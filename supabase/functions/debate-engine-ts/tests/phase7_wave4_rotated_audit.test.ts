@@ -605,6 +605,7 @@ async function runSection1Checks(): Promise<void> {
           challenge_standing: 'PROP-DEPENDENT',
           conceded_links: 1,
           challenger_conceded_links: 1,
+          raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
         },
         {
           seat: 'chatgpt',
@@ -613,6 +614,7 @@ async function runSection1Checks(): Promise<void> {
           challenge_standing: 'PROP-DEPENDENT',
           conceded_links: 1,
           challenger_conceded_links: 1,
+          raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
         },
       ],
     });
@@ -625,6 +627,7 @@ async function runSection1Checks(): Promise<void> {
           challenge_standing: 'SELF-SUPPORTED',
           conceded_links: 0,
           challenger_conceded_links: 0,
+          raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
         },
         {
           seat: 'chatgpt',
@@ -633,6 +636,7 @@ async function runSection1Checks(): Promise<void> {
           challenge_standing: 'SELF-SUPPORTED',
           conceded_links: 0,
           challenger_conceded_links: 0,
+          raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
         },
       ],
     });
@@ -645,6 +649,7 @@ async function runSection1Checks(): Promise<void> {
           challenge_standing: 'COLLAPSED',
           conceded_links: 2,
           challenger_conceded_links: 2,
+          raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
         },
         {
           seat: 'chatgpt',
@@ -653,6 +658,7 @@ async function runSection1Checks(): Promise<void> {
           challenge_standing: 'COLLAPSED',
           conceded_links: 2,
           challenger_conceded_links: 2,
+          raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
         },
       ],
     });

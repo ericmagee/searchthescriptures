@@ -564,6 +564,7 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
         conceded_links: 0,
         challenger_conceded_links: 0,
         engine_result_word: 'DEFENDER WINS',
+        raw_text: 'HELD\nKEYSTONE: D6 -- STANDS',
       },
       {
         seat: 'qwen4max',
@@ -573,6 +574,7 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
         conceded_links: 2,
         challenger_conceded_links: 0,
         engine_result_word: 'CHALLENGER WINS',
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
       },
     ],
   });
@@ -584,9 +586,9 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
   const scoreCfo = runScorePanel({
     cfo_sides: ['CHALLENGER'],
     judgments: [
-      { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 2, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS' },
-      { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 5, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS' },
-      { seat: 'qwen4max', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2, engine_result_word: 'UNDERDETERMINED' },
+      { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 2, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS', raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN' },
+      { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 5, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS', raw_text: 'BROKEN\nKEYSTONE: D6 -- WITHDRAWN' },
+      { seat: 'qwen4max', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2, engine_result_word: 'UNDERDETERMINED', raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN' },
     ],
   });
   assert.equal(scoreCfo.outcome, 'UNDERDETERMINED');
@@ -634,9 +636,9 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
       ],
     },
     judgments: [
-      { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 2, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS' },
-      { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 5, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS' },
-      { seat: 'qwen4max', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2, engine_result_word: 'UNDERDETERMINED' },
+      { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 2, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS', raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN' },
+      { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 5, challenger_conceded_links: 1, engine_result_word: 'CHALLENGER WINS', raw_text: 'BROKEN\nKEYSTONE: D6 -- WITHDRAWN' },
+      { seat: 'qwen4max', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2, engine_result_word: 'UNDERDETERMINED', raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN' },
     ],
   });
   assert.equal(scoreCiteBlock.outcome, 'UNGRADED \u2014 REVIEW');

@@ -167,9 +167,13 @@ export interface Option1ChainSurvivalResult {
  * - Tag-agnostic across `HELD` / `PARTIAL` / `BROKEN` (`G1`/`G2`).
  * - `R3`/`N1`: never coerces `null`/`undefined` counts to `0` (`NaN` lets label `COLLAPSED` govern;
  *   finite numeric `c >= 2` always collapses even if standing text is stale).
- * - `C1(a)`: explicitly empty `verdict_raw` fails closed to `UNDERDETERMINED` in TS in BOTH
- *   collapsed and non-collapsed cases (note: live SQL `judgment_result_word('', seat, 'COLLAPSED')`
- *   returns `NULL` / uncounted; `0/869` stored rows have empty `verdict_raw`).
+ * - `C1(a)` + `WALL-15857 F1/N2`: missing (`undefined`), `null`, or empty `verdict_raw` fails closed
+ *   to `UNDERDETERMINED` in TS in BOTH collapsed and non-collapsed cases. SQL parity on NEW Wave AT
+ *   runs rests on the `[AUDIT v61 ... WORD: ...]` line written by the Wave AT engine
+ *   (`public.judgment_result_word` reads that stored v61 word, so historical pre-Wave-AT rows keep
+ *   their old stored v61 words, while new runs match TS/SQL 1:1 on all non-empty seats and
+ *   empty/missing raw returns `UNDERDETERMINED` in TS vs `NULL` uncounted in SQL; `0/869` stored rows
+ *   have empty `verdict_raw`).
  * - `R2`: non-empty `verdict_raw` with missing `KEYSTONE:` line (`keyState = null`): if Defender is
  *   `COLLAPSED` and Challenger survives -> `CHALLENGER WINS`; else -> `UNDERDETERMINED`.
  */

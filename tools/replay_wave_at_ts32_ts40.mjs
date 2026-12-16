@@ -7,11 +7,14 @@
  * Reads ONLY the git-tracked fixture `supabase/functions/debate-engine-ts/tests/fixtures/wave_at_ts32_ts40_judgments.json`
  * (zero dependency on untracked `inputs/`).
  *
- * SQL Parity Note (`C1(a)`, WALL-15849 / WALL-15851):
- *   When `verdict_raw` is empty (`''`), TS (`ert386` and `runScorePanel`) fails closed to
- *   `'UNDERDETERMINED'` in BOTH collapsed and non-collapsed cases. Live SQL
- *   `public.judgment_result_word('', seat, 'COLLAPSED')` returns `NULL` (uncounted; `0/869` stored
- *   `debate_judgments` rows carry empty `verdict_raw`).
+ * SQL Parity Note (`C1(a)`, `WALL-15849`, `WALL-15851`, `WALL-15857 F1/N2`):
+ *   Parity on NEW Wave AT runs rests on the `[AUDIT v61 ... WORD: ...]` line written by the Wave AT
+ *   engine (`public.judgment_result_word` reads that stored v61 word, so historical pre-Wave-AT rows
+ *   keep their old stored v61 words, while new runs match TS/SQL 1:1 on all non-empty seats). When
+ *   `verdict_raw` / `raw_text` is empty, `null`, or omitted (`undefined`), TS (`ert386` and
+ *   `runScorePanel`) fails closed to `'UNDERDETERMINED'` in BOTH collapsed and non-collapsed cases,
+ *   whereas live SQL `public.judgment_result_word('', seat, 'COLLAPSED')` returns `NULL` (uncounted;
+ *   `0/869` stored `debate_judgments` rows carry empty `verdict_raw`).
  *
  * Usage:
  *   node --experimental-strip-types tools/replay_wave_at_ts32_ts40.mjs
@@ -296,6 +299,17 @@ const c1aScoreNonCollapsed = runScorePanel({
   ],
 });
 assert.equal(c1aScoreNonCollapsed.outcome, 'UNDERDETERMINED', 'C1(a): runScorePanel empty/null raw_text + non-collapsed -> UNDERDETERMINED');
+
+// WALL-15857 F1: raw_text: undefined across BROKEN, HELD, PARTIAL ALL return UNDERDETERMINED
+for (const vt of ['BROKEN', 'HELD', 'PARTIAL']) {
+  const f1UndefPanel = runScorePanel({
+    judgments: [
+      { seat: 's1', framework_verdict: vt, defense_standing: 'COLLAPSED', conceded_links: 2, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0 },
+      { seat: 's2', framework_verdict: vt, defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0 },
+    ],
+  });
+  assert.equal(f1UndefPanel.outcome, 'UNDERDETERMINED', `WALL-15857 F1: raw_text: undefined (${vt}) -> UNDERDETERMINED`);
+}
 
 // R2: Non-empty verdict_raw with missing KEYSTONE: line (keyState = null)
 const r2Collapsed = ert386('PARTIAL\nDEFENSE STANDING: COLLAPSED\nCHALLENGE STANDING: SELF-SUPPORTED\n', 'sol', {

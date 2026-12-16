@@ -46,7 +46,12 @@ import {
   isRuleOrCountOnlyL4,
   runDeterministicCureAudit,
 } from '../core/panel_cure_audit.ts';
-import { checkEnforcerFourLayerSubstance, ert386, rd386 } from '../core/panel_pipeline.ts';
+import {
+  checkEnforcerFourLayerSubstance,
+  ert386,
+  rd386,
+  syncPostSendBackJudgmentLines,
+} from '../core/panel_pipeline.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
 import { handleRequest } from '../index.ts';
 import {
@@ -223,6 +228,96 @@ test('WAT-1: Option 1 shared evaluateOption1ChainSurvival (G1/G2/C1(a)/R2/R3/N1)
     }).outcome,
     'UNDERDETERMINED',
   );
+
+  // WALL-15857 F1: omitted/undefined raw_text returns UNDERDETERMINED across BROKEN, HELD, PARTIAL
+  // (never coercing keyState from verdict_tag)
+  for (const vt of ['BROKEN', 'HELD', 'PARTIAL'] as const) {
+    assert.equal(
+      runScorePanel({
+        judgments: [
+          { seat: 's1', framework_verdict: vt, defense_standing: 'COLLAPSED', conceded_links: 2, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0 },
+          { seat: 's2', framework_verdict: vt, defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0 },
+        ],
+      }).outcome,
+      'UNDERDETERMINED',
+      `WALL-15857 F1: raw_text: undefined with ${vt} must return UNDERDETERMINED`,
+    );
+    assert.equal(
+      runScorePanel({
+        judgments: [
+          { seat: 's1', framework_verdict: vt, defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0, engine_result_word: 'DEFENDER WINS' },
+          { seat: 's2', framework_verdict: vt, defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0, engine_result_word: 'DEFENDER WINS' },
+        ],
+      }).outcome,
+      'UNDERDETERMINED',
+      `WALL-15857 F1: raw_text: undefined with ${vt} + ew=DEFENDER WINS must still fail closed to UNDERDETERMINED`,
+    );
+  }
+
+  // WALL-15857 N1: un-tagged raw collision lines track the LAST grade per normalized (D<n>, C<m>) pair
+  // (later regrade to UNDERDETERMINED/RETRACTED replaces earlier DEFENDER/CHALLENGER LINK BROKEN)
+  const regradedDefRaw = [
+    'HELD -- Regraded.',
+    'KEYSTONE: D6 -- STANDS',
+    'D2 vs C1 (Luke 1:35): DEFENDER LINK BROKEN -- initial break',
+    'D2 vs C1 (Luke 1:35): UNDERDETERMINED -- regraded on send-back',
+  ].join('\n');
+  assert.equal(
+    runScorePanel({
+      judgments: [
+        { seat: 's1', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0, raw_text: regradedDefRaw },
+        { seat: 's2', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0, raw_text: regradedDefRaw },
+      ],
+    }).outcome,
+    'DEFENDER PREVAILS',
+    'WALL-15857 N1: regraded D2 vs C1 UNDERDETERMINED supersedes earlier DEFENDER LINK BROKEN',
+  );
+  const regradedChalRaw = [
+    'PARTIAL -- Regraded.',
+    'KEYSTONE: D6 -- STANDS',
+    'D1 vs C3 (Matthew 1:20): CHALLENGER LINK BROKEN -- initial break',
+    'D1 vs C3 (Matthew 1:20): RETRACTED -- superseded',
+  ].join('\n');
+  assert.equal(
+    runScorePanel({
+      judgments: [
+        { seat: 's1', framework_verdict: 'PARTIAL', defense_standing: 'COLLAPSED', conceded_links: 2, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0, raw_text: regradedChalRaw },
+        { seat: 's2', framework_verdict: 'PARTIAL', defense_standing: 'COLLAPSED', conceded_links: 2, challenge_standing: 'SELF-SUPPORTED', challenger_conceded_links: 0, raw_text: regradedChalRaw },
+      ],
+    }).outcome,
+    'CHALLENGER PREVAILS',
+    'WALL-15857 N1: retracted D1 vs C3 replaces earlier CHALLENGER LINK BROKEN so surviving Challenger wins',
+  );
+
+  // WALL-15857 N3: syncPostSendBackJudgmentLines flips RESULT, WHICH HOLDS, and FINAL to CHALLENGER
+  // on a CHALLENGER WINS seat driven strictly by DEFENSE STANDING: COLLAPSED alone (KEYSTONE: STANDS, 0 broken links)
+  const collapsedOnlyRaw = [
+    'PARTIAL -- Defender standing collapsed.',
+    'RESULT: UNDERDETERMINED -- stale pre-Wave-AT result.',
+    'CLAUSE: PARTIAL-2 -- n=6 w=0 k=0',
+    'KEYSTONE: D6 -- STANDS -- D6 has 0 broken collisions.',
+    'DEFENSE STANDING: COLLAPSED -- L=6 c=2',
+    'CONCEDED LINKS: 2 -- Premise 1, Premise 2.',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CHALLENGER CONCEDED LINKS: 0',
+    'COLLISION POINTS',
+    'D6 vs C1 (Acts 2:30): UNDERDETERMINED -- POINT: P6 -- open.',
+    'LINK TALLY',
+    'P6: SPLIT -- BASIS: open.',
+    'TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 1',
+    'FINAL: DEFENDER',
+    'WHICH HOLDS: DEFENDER -- stale pre-Wave-AT which holds.',
+  ].join('\n');
+  const syncedCollapsedOnly = syncPostSendBackJudgmentLines(collapsedOnlyRaw, {
+    syncStandingAndResult: true,
+    origVerdict: 'PARTIAL',
+    movedConcededSides: ['DEFENDER'],
+  });
+  assert.match(syncedCollapsedOnly.text, /^RESULT:\s*CHALLENGER WINS\s+\[superseded original UNDERDETERMINED/m);
+  assert.match(syncedCollapsedOnly.text, /^WHICH HOLDS:\s*CHALLENGER\s+--\s+\[superseded original DEFENDER/m);
+  assert.match(syncedCollapsedOnly.text, /^FINAL:\s*CHALLENGER\s+--\s+\[superseded original DEFENDER/m);
+  assert.match(syncedCollapsedOnly.text, /^KEYSTONE:\s*D6\s+--\s+STANDS/m);
+  assert.match(syncedCollapsedOnly.text, /^CLAUSE:\s*PARTIAL-2\b/m);
 
   // JSON-wrapped raw_text (unwrapReasoningText): production JSON verdict_raw with KEYSTONE inside "reasoning"
   const jsonWrappedRaw = JSON.stringify({

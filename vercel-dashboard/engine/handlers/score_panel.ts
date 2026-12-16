@@ -126,28 +126,44 @@ function extractRawCollisionBrokenCounts(
       chalBroken: bl.includes('CHALLENGER LINK BROKEN') ? 1 : 0,
     };
   }
-  let defBroken = 0;
-  let chalBroken = 0;
+  // WALL-15857 N1: track the LAST grade per normalized (D<n>, C<m>) pair so a later
+  // regrade or retraction replaces an earlier broken grade instead of double-counting.
+  const pairGrade = new Map<string, 'def' | 'chal' | 'other'>();
   for (const rawLine of unwrapReasoningText(txt).replace(/[*_`]+/g, '').split(/\r?\n/)) {
     const line = rawLine.replace(/^[\s\-\u2022>#]+/, '').trim();
-    if (/^(?:P\d+\s*[:.)-]\s*)?D\d+\s+vs\.?\s+C\d+[^\n]*:\s*DEFENDER\s+LINK\s+BROKEN\b/i.test(line)) {
-      defBroken++;
-    } else if (/^(?:P\d+\s*[:.)-]\s*)?D\d+\s+vs\.?\s+C\d+[^\n]*:\s*CHALLENGER\s+LINK\s+BROKEN\b/i.test(line)) {
-      chalBroken++;
+    const m = line.match(/^(?:P\d+\s*[:.)-]\s*)?(D\d+)\s+vs\.?\s+(C\d+)\b([^\n]*)/i);
+    if (!m) continue;
+    const pairKey = `${m[1].toUpperCase()} vs ${m[2].toUpperCase()}`;
+    const gradeTail = (m[3] || '').replace(/^\s*\([^)]*\)/, '').trim();
+    if (/^:\s*DEFENDER\s+LINK\s+BROKEN\b/i.test(gradeTail)) {
+      pairGrade.set(pairKey, 'def');
+    } else if (/^:\s*CHALLENGER\s+LINK\s+BROKEN\b/i.test(gradeTail)) {
+      pairGrade.set(pairKey, 'chal');
+    } else if (/^(?::\s*)?(?:UNDERDETERMINED|STANDS|RETRACTED|SUPERSEDED|SPARED|NO\s+BREAK)\b/i.test(gradeTail)) {
+      pairGrade.set(pairKey, 'other');
     }
+  }
+  let defBroken = 0;
+  let chalBroken = 0;
+  for (const g of pairGrade.values()) {
+    if (g === 'def') defBroken++;
+    else if (g === 'chal') chalBroken++;
   }
   return { defBroken, chalBroken };
 }
 
 /**
- * Wave AT (`v0.56.0`, `Ruling 122` Option 1, `WALL-15831/15835/15841 G1 & G2`, `WALL-15849 C1(a)`):
+ * Wave AT (`v0.56.0`, `Ruling 122` Option 1, `WALL-15831/15835/15841 G1 & G2`, `WALL-15849 C1(a)`, `WALL-15857 F1/N1/N2`):
  * Step 1 per-seat outcome word via shared tag-agnostic `evaluateOption1ChainSurvival`.
  * - Uses `evaluateOption1ChainSurvival` for BOTH the `engine_result_word` (`ew`) guard and fallback
  *   across `HELD`/`PARTIAL`/`BROKEN` (zero verdict-tag branching).
  * - `R3`: passes raw numeric counts through without null-to-0 coercion (`null`/`undefined` -> `null`).
- * - `C1(a)`: explicitly empty/null `raw_text` fails closed to `UNDERDETERMINED` in TS in both
- *   collapsed and non-collapsed cases (live SQL `judgment_result_word('', seat, 'COLLAPSED')`
- *   returns `NULL` / uncounted; `0/869` stored rows have empty `verdict_raw`).
+ * - `C1(a)` + `WALL-15857 F1`: missing (`undefined`), `null`, or empty/whitespace `raw_text` ALL fail
+ *   closed to `UNDERDETERMINED` in TS (never coercing `keyState` from `verdict_tag`).
+ * - `WALL-15857 N2` SQL parity: parity on NEW Wave AT runs rests on the `[AUDIT v61 ... WORD: ...]`
+ *   line written by the Wave AT engine (`public.judgment_result_word` reads that stored v61 word, so
+ *   historical pre-Wave-AT rows keep their old stored v61 words, while new runs match TS/SQL 1:1 on
+ *   all non-empty seats and empty/missing raw returns `UNDERDETERMINED` in TS vs `NULL` uncounted in SQL).
  * - `R2`: non-empty `raw_text` with missing `KEYSTONE:` line (`keyState = null`): returns
  *   `CHALLENGER WINS` when Defender is `COLLAPSED` and Challenger survives, else `UNDERDETERMINED`.
  */
@@ -155,10 +171,11 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
   const v = normVerdict(j.framework_verdict);
   if (v === 'OTHER') return 'UNDERDETERMINED';
 
-  const hasExplicitRawProp = j.raw_text !== undefined;
+  // WALL-15857 F1: treat missing (`undefined`), `null`, and empty/whitespace `raw_text` identically
+  // as emptyRawText=true (never coerce keyState from verdict_tag).
   const rawStr = String(j.raw_text ?? '');
   const hasNonEmptyRaw = Boolean(rawStr.trim());
-  const emptyRawText = hasExplicitRawProp && !hasNonEmptyRaw;
+  const emptyRawText = !hasNonEmptyRaw;
 
   // R3: never coerce null/undefined conceded counts to 0
   const dc =
@@ -171,13 +188,7 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
       : null;
 
   const { defBroken, chalBroken } = extractRawCollisionBrokenCounts(j.raw_text, j.seat);
-  const keyState = hasNonEmptyRaw
-    ? extractKeystoneStateFromRaw(j.raw_text)
-    : hasExplicitRawProp
-      ? null
-      : v === 'BROKEN'
-        ? 'BROKEN'
-        : 'STANDS';
+  const keyState = hasNonEmptyRaw ? extractKeystoneStateFromRaw(j.raw_text) : null;
 
   const derived = evaluateOption1ChainSurvival({
     verdict: v,

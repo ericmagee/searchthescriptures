@@ -568,6 +568,7 @@ async function run(): Promise<void> {
         challenge_standing: 'PROP-DEPENDENT',
         conceded_links: 0,
         challenger_conceded_links: 1,
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
         removed: false,
       },
       {
@@ -577,6 +578,7 @@ async function run(): Promise<void> {
         challenge_standing: 'SELF-SUPPORTED',
         conceded_links: 1,
         challenger_conceded_links: 0,
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
         removed: true,
       },
       {
@@ -586,6 +588,7 @@ async function run(): Promise<void> {
         challenge_standing: 'PROP-DEPENDENT',
         conceded_links: 1,
         challenger_conceded_links: 1,
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
         removed: false,
       },
     ],
@@ -608,6 +611,7 @@ async function run(): Promise<void> {
         challenge_standing: 'SELF-SUPPORTED',
         conceded_links: 2,
         challenger_conceded_links: 0,
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
       },
       {
         seat: 'seat_2',
@@ -616,6 +620,7 @@ async function run(): Promise<void> {
         challenge_standing: 'SELF-SUPPORTED',
         conceded_links: 1,
         challenger_conceded_links: 0,
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
       },
       {
         seat: 'seat_3',
@@ -624,6 +629,7 @@ async function run(): Promise<void> {
         challenge_standing: 'PROP-DEPENDENT',
         conceded_links: 1,
         challenger_conceded_links: 1,
+        raw_text: 'BROKEN\nKEYSTONE: D6 -- BROKEN',
       },
     ],
   });

@@ -218,6 +218,7 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     challenge_standing: String(j.challenge_standing || ''),
     conceded_links: Number(j.conceded_links || 0),
     challenger_conceded_links: Number(j.challenger_conceded_links || 0),
+    raw_text: String(j.verdict_raw || ''),
     removed: false,
   }));
   const res = await executeEdge('score-panel', {

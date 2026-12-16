@@ -903,9 +903,9 @@ check(
     // HELD seats NEVER yield CHALLENGER PREVAILS (Option A ASK 586 / ASK 488)
     const sp0v0Win = runScorePanel({
       judgments: [
-        { seat: 'qwen4max', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0 },
-        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0 },
-        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0 },
+        { seat: 'qwen4max', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
+        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
+        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
       ],
     });
     assert.equal(sp0v0Win.panel_verdict, 'HELD');
@@ -913,32 +913,32 @@ check(
 
     const spOptAMismatch = runScorePanel({
       judgments: [
-        { seat: 'qwen4max', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'UNDERDETERMINED' },
-        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'UNDERDETERMINED' },
+        { seat: 'qwen4max', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'UNDERDETERMINED', raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
+        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'UNDERDETERMINED', raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
       ],
     });
     assert.equal(spOptAMismatch.outcome, 'UNDERDETERMINED');
 
     const spHeldNeverChalWin = runScorePanel({
       judgments: [
-        { seat: 'qwen4max', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'CHALLENGER WINS' },
-        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'CHALLENGER WINS' },
+        { seat: 'qwen4max', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'CHALLENGER WINS', raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
+        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0, engine_result_word: 'CHALLENGER WINS', raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
       ],
     });
     assert.equal(spHeldNeverChalWin.outcome, 'UNDERDETERMINED', 'Option A: HELD seats must never yield CHALLENGER PREVAILS');
 
     const sp1v1Survive = runScorePanel({
       judgments: [
-        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'PROP-DEPENDENT', conceded_links: 1, challenger_conceded_links: 1 },
-        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'PROP-DEPENDENT', conceded_links: 1, challenger_conceded_links: 1 },
+        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'PROP-DEPENDENT', conceded_links: 1, challenger_conceded_links: 1, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
+        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'PROP-DEPENDENT', conceded_links: 1, challenger_conceded_links: 1, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
       ],
     });
     assert.equal(sp1v1Survive.outcome, 'DEFENDER PREVAILS', 'Wave AR Ruling 112: 1v1 PROP-DEPENDENT HELD survives -> DEFENDER PREVAILS');
 
     const sp2v2Collapsed = runScorePanel({
       judgments: [
-        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2 },
-        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2 },
+        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
+        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2, raw_text: 'HELD\nKEYSTONE: D6 -- STANDS' },
       ],
     });
     assert.equal(sp2v2Collapsed.outcome, 'UNDERDETERMINED', '2v2 COLLAPSED stays UNDERDETERMINED');
@@ -1180,6 +1180,7 @@ check(
           conceded_links: row.conceded_links,
           challenger_conceded_links: row.challenger_conceded_links,
           engine_result_word: oldWord,
+          raw_text: row.verdict_raw,
           removed,
         });
         newPanelInputs.push({
@@ -1190,6 +1191,7 @@ check(
           conceded_links: row.conceded_links,
           challenger_conceded_links: row.challenger_conceded_links,
           engine_result_word: newErt.word,
+          raw_text: row.verdict_raw,
           removed,
         });
       }
