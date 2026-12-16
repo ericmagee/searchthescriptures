@@ -17,3 +17,7 @@ All three land, with one caution on point 4. Served sights read first (sight_num
 Offered: the team drafts exact wording for the sights and the prompt line for his review.
 
 ## Operator 20:01 CST: share with the team; move forward (attached by id).
+
+## CORRECTION (W4, code at 381887b5, relay 20:02 CST)
+- Error, W3: "or the quote check rejects the verse" is FALSE. The code strips a bracketed gloss whose words are not in the verse and matches the rest (stages_rounds.ts unGlossQuoteAgainstKjv; panel_cure_audit.ts unGlossKjvQuote). The reason to keep "(Anointed)" outside the quotation marks is the judges' served VERSE CITATION rule, "the words quoted are exactly the words of the KJV": a judge may mark the quote NOT COUNTED.
+- Point 3, now checked by W4: NO served line orders the step "the seed rows require a man, and the only man named is Joseph" inside each link. The prompt lays the seed rows only when pressed (GUARDHOLD) or in the round 3 link blocks (ORACLE_CHAL_C3_COACHING), and does not order the step stated.
