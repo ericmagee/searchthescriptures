@@ -2517,15 +2517,15 @@ export interface DefenderKeystoneCountedPremiseHit {
 }
 
 /**
- * Wave AR (`BUG-R38-1` / Commitment 15 shared helper):
+ * Wave AR (`BUG-R38-1`):
  * Resolves whether a judgment's `CONCEDED LINKS` line already counts the Defender Keystone `D<n>`'s
- * own link or mapped `DR2` premise (reused by both `enforceCommitment15Keystone` and the Stage-1
- * `E-KEY RIGHT: STANDS` flip-flop guard in `orchestrator/stages_panel.ts`).
+ * own link or mapped `DR2` premise (used by the Stage-1 `E-KEY RIGHT: STANDS` flip-flop guard in
+ * `orchestrator/stages_panel.ts`).
  */
 export function findDefenderKeystoneCountedPremise(
   rawText: string,
   rounds?: { DR2?: string | null } | null,
-  opts?: { requireExplicitConcededWhenDr2Absent?: boolean; fallbackKeystoneLine?: string | null },
+  opts?: { fallbackKeystoneLine?: string | null },
 ): DefenderKeystoneCountedPremiseHit {
   const empty: DefenderKeystoneCountedPremiseHit = {
     counted: false,
@@ -2582,17 +2582,7 @@ export function findDefenderKeystoneCountedPremise(
     if (inlineMapped !== undefined) {
       mappedPrem = inlineMapped;
     } else if (countedPrems.includes(keyNum)) {
-      if (opts?.requireExplicitConcededWhenDr2Absent) {
-        const hasExplicitConcededPrem =
-          /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
-          new RegExp(
-            `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
-            'im',
-          ).test(unwrapped);
-        if (hasExplicitConcededPrem) mappedPrem = keyNum;
-      } else {
-        mappedPrem = keyNum;
-      }
+      mappedPrem = keyNum;
     }
   }
   return {
@@ -2641,23 +2631,47 @@ export function enforceCommitment15Keystone(
     const kClean = kRaw.replace(/[*_`]+/g, '').trim();
     const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i);
     if (km && km[2].toUpperCase() === 'STANDS') {
-      const hit = findDefenderKeystoneCountedPremise(input, rounds, {
-        requireExplicitConcededWhenDr2Absent: true,
-      });
-      if (hit.counted && hit.keyNum !== null) {
-        const keyNum = hit.keyNum;
-        const mappedPrem = hit.mappedPrem;
-        const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
-        const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
-        const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
-        const origSuffix = origTail ? `; original: ${origTail}` : '';
-        lines[kIdx] =
-          `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
-        const syncedText = syncKeystoneRulingCard(lines.join('\n'), `D${keyNum}`, 'BROKEN');
-        lines = syncedText.split('\n');
-        changed = true;
-        defKeyNum = keyNum;
-        defMappedPrem = mappedPrem;
+      const keyNum = Number(km[1]);
+      const dConcClean = dConcLine.replace(/[*_`]+/g, '').trim();
+      const dConcM = dConcClean.match(/^CONCEDED\s+LINKS\s*:\s*(\d+)/i);
+      const dConc = dConcM ? Number(dConcM[1]) : 0;
+      if (dConc > 0) {
+        const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
+        const dConcStripped = dConcClean.replace(
+          /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
+          '',
+        );
+        const directLinkHit = new RegExp(
+          `\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
+          'i',
+        ).test(dConcStripped);
+        const premToLink = rounds?.DR2 ? parsePremiseToLinkMap(rounds.DR2) : new Map<number, number>();
+        let mappedPrem: number | null = null;
+        if (premToLink.size > 0) {
+          const found = countedPrems.find(p => premToLink.get(p) === keyNum);
+          if (found !== undefined) mappedPrem = found;
+        } else if (countedPrems.includes(keyNum)) {
+          const hasExplicitConcededPrem =
+            /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
+            new RegExp(
+              `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
+              'im',
+            ).test(input);
+          if (hasExplicitConcededPrem) mappedPrem = keyNum;
+        }
+        if (directLinkHit || mappedPrem !== null) {
+          const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
+          const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
+          const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
+          const origSuffix = origTail ? `; original: ${origTail}` : '';
+          lines[kIdx] =
+            `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
+          const syncedText = syncKeystoneRulingCard(lines.join('\n'), `D${keyNum}`, 'BROKEN');
+          lines = syncedText.split('\n');
+          changed = true;
+          defKeyNum = keyNum;
+          defMappedPrem = mappedPrem;
+        }
       }
     }
   }

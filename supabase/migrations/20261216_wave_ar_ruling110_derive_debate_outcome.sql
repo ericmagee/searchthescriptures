@@ -4,9 +4,25 @@
 -- ZERO changes to public.aggregate_debate_panel(uuid) or public.judgment_result_word(text, text, text).
 --
 -- DEPLOY NOTE: Before live execution (requires explicit operator approval + two-team PASS),
--- replace the v_ruling110_from placeholder timestamp below with the exact live UTC deploy timestamp,
--- prefix with `SET LOCAL truth.session_id = 'Anti_Neon_C1';`, assert prior prosrc md5, and verify
+-- replace 'infinity'::timestamptz below with the exact live UTC deploy timestamp,
+-- prefix with `SET LOCAL truth.session_id = 'Anti_Neon_C1';`, and verify
 -- EXECUTE grants (§8 ASK 494 A2) and audit_log coverage (§30).
+
+-- Pre-write prior-state assertion (operational_doc s30): fail closed if live derive_debate_outcome moved.
+DO $$
+DECLARE
+  v_cur_md5 text;
+BEGIN
+  SELECT md5(prosrc)
+    INTO v_cur_md5
+    FROM pg_proc
+   WHERE proname = 'derive_debate_outcome'
+     AND pronamespace = 'public'::regnamespace;
+  IF v_cur_md5 IS DISTINCT FROM 'a59400d86bcb232bc0d81bf7cad71b3e' THEN
+    RAISE EXCEPTION 'derive_debate_outcome prosrc md5 mismatch: expected a59400d86bcb232bc0d81bf7cad71b3e, got %', v_cur_md5;
+  END IF;
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION public.derive_debate_outcome(p_debate_id uuid)
  RETURNS jsonb
@@ -59,11 +75,12 @@ DECLARE
   -- ENGINE RESULT tag lists under BROKEN LINES a line graded LINK BROKEN against the side that would prevail (operator 22:26 CST 11-19).
   v_517_from constant timestamptz := '2026-11-23 13:22:24.408187+00';
   -- Wave AR (Rulings 110, 112, 113; 2026-12-15): debates created at or after this cutover timestamp
-  -- (PLACEHOLDER: set to exact live UTC deploy timestamp before applying) use Step 2 2-of-3 panel
-  -- majority directly across counted seats' judgment_result_word(), replacing d5_outcome_for,
-  -- ASK 404 tie rules, ASK 488 unanimous-panel rule, and C0's PROP-DEPENDENT clause (COLLAPSED only),
-  -- while preserving ASK 517 BROKEN LINES, pkgCFO, KJV Citation Rule, and the 2-seat 1-1 carveout.
-  v_ruling110_from constant timestamptz := '2026-12-16 05:30:00+00';
+  -- (safe 'infinity' default prevents accidental historical re-derivation if applied verbatim) use
+  -- Step 2 2-of-3 panel majority directly across counted seats' judgment_result_word(), replacing
+  -- d5_outcome_for, ASK 404 tie rules, ASK 488 unanimous-panel rule, and C0's PROP-DEPENDENT clause
+  -- (COLLAPSED only), while preserving ASK 517 BROKEN LINES, pkgCFO, KJV Citation Rule, and the
+  -- 2-seat 1-1 carveout.
+  v_ruling110_from constant timestamptz := 'infinity'::timestamptz; -- REPLACE 'infinity' WITH LIVE DEPLOY UTC AT APPLY TIME
   v_dw int;
   v_cw int;
 BEGIN

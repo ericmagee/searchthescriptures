@@ -216,142 +216,137 @@ test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exa
   assert.equal(countOccurrences(JUDGE_ENFORCER_JAGR, r107Sentence), 2);
 });
 
-test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel replay on Live Debates 38 & 37 + all edge cases', () => {
-  // ---- Replay 1: Live Debate 38 (2-0-1 -> CHALLENGER PREVAILS) ----
-  const r38Qwen = rd386({
-    verdict: 'BROKEN',
-    dst: 'COLLAPSED',
-    cst: 'COLLAPSED',
-    cd: 2,
-    cc: 2,
-    key: 'KEYSTONE: D6 -- BROKEN -- D6 broken at collision',
-    col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
+test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on Live Debates 38 & 37 (rows 1479..1484) + all edge cases', () => {
+  // ---- Real Stored-Row Replay (operational_doc s27): rows 1479..1484 from git-tracked fixture ----
+  interface StoredWaveArRow {
+    run: 'TS37' | 'TS38';
+    id: number;
+    debate_id: string;
+    judge_seat: string;
+    judge_api_model: string;
+    verdict_tag: string;
+    defense_standing: string;
+    conceded_links: number;
+    challenge_standing: string;
+    challenger_conceded_links: number;
+    drv_uncured: number;
+    truncated: boolean;
+    verdict_raw: string;
+  }
+  const fixturePath = path.join(ENGINE_ROOT, 'tests', 'fixtures', 'wave_ar_r37_r38_judgments.json');
+  assert.equal(fs.existsSync(fixturePath), true, 'Missing git-tracked Run 37/38 stored-row fixture');
+  const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as {
+    runs: { TS37: StoredWaveArRow[]; TS38: StoredWaveArRow[] };
+  };
+  assert.deepEqual(
+    fixture.runs.TS37.map(r => r.id),
+    [1479, 1480, 1481],
+    'TS37 fixture must hold exact stored rows 1479..1481',
+  );
+  assert.deepEqual(
+    fixture.runs.TS38.map(r => r.id),
+    [1482, 1483, 1484],
+    'TS38 fixture must hold exact stored rows 1482..1484',
+  );
+
+  // ---- Replay 1: Live Debate 38 real stored rows 1482..1484 (2-0-1 -> CHALLENGER PREVAILS) ----
+  const r38Ert = fixture.runs.TS38.map(row => {
+    assert.ok(row.verdict_raw.length > 30000, `Row ${row.id} must carry full stored verdict_raw`);
+    const ert = ert386(row.verdict_raw, row.judge_seat, {
+      verdict_tag: row.verdict_tag,
+      defense_standing: row.defense_standing,
+      challenge_standing: row.challenge_standing,
+      conceded_links: row.conceded_links,
+      challenger_conceded_links: row.challenger_conceded_links,
+    });
+    return { row, ert };
   });
-  const r38Sol = rd386({
-    verdict: 'BROKEN',
-    dst: 'COLLAPSED',
-    cst: 'PROP-DEPENDENT',
-    cd: 2,
-    cc: 1,
-    key: 'KEYSTONE: D6 -- BROKEN -- D6 broken at collision',
-    col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
-  });
-  const r38DeepSeek = rd386({
-    verdict: 'BROKEN',
-    dst: 'COLLAPSED',
-    cst: 'PROP-DEPENDENT',
-    cd: 5,
-    cc: 1,
-    key: 'KEYSTONE: D6 -- WITHDRAWN -- defender withdrew D6',
-    col: [],
-  });
-  assert.equal(r38Qwen.word, 'UNDERDETERMINED');
-  assert.equal(r38Sol.word, 'CHALLENGER WINS');
-  assert.equal(r38DeepSeek.word, 'CHALLENGER WINS');
+  assert.equal(r38Ert.find(x => x.row.id === 1482)!.ert.word, 'UNDERDETERMINED');
+  assert.equal(r38Ert.find(x => x.row.id === 1483)!.ert.word, 'CHALLENGER WINS');
+  assert.equal(r38Ert.find(x => x.row.id === 1484)!.ert.word, 'CHALLENGER WINS');
 
   const score38 = runScorePanel({
     run_token: 'ODV1-mxpcjl42-z5rp0rt3',
-    judgments: [
-      {
-        seat: 'qwen4max',
-        framework_verdict: 'BROKEN',
-        defense_standing: 'COLLAPSED',
-        challenge_standing: 'COLLAPSED',
-        conceded_links: 2,
-        challenger_conceded_links: 2,
-        engine_result_word: r38Qwen.word,
-      },
-      {
-        seat: 'sol',
-        framework_verdict: 'BROKEN',
-        defense_standing: 'COLLAPSED',
-        challenge_standing: 'PROP-DEPENDENT',
-        conceded_links: 2,
-        challenger_conceded_links: 1,
-        engine_result_word: r38Sol.word,
-      },
-      {
-        seat: 'deepseek',
-        framework_verdict: 'BROKEN',
-        defense_standing: 'COLLAPSED',
-        challenge_standing: 'PROP-DEPENDENT',
-        conceded_links: 5,
-        challenger_conceded_links: 1,
-        engine_result_word: r38DeepSeek.word,
-      },
-    ],
+    judgments: r38Ert.map(({ row, ert }) => ({
+      seat: row.judge_seat,
+      framework_verdict: row.verdict_tag,
+      defense_standing: row.defense_standing,
+      challenge_standing: row.challenge_standing,
+      conceded_links: row.conceded_links,
+      challenger_conceded_links: row.challenger_conceded_links,
+      engine_result_word: ert.word,
+      raw_text: ert.updatedRaw,
+      removed: Number(row.drv_uncured || 0) > 0 || Boolean(row.truncated),
+    })),
   });
   assert.equal(score38.panel_verdict, 'BROKEN');
   assert.equal(score38.outcome, 'CHALLENGER PREVAILS');
   assert.equal(score38.panel_split, '3-0');
 
-  // ---- Replay 2: Live Debate 37 (1-1-1 -> UNDERDETERMINED) ----
-  const r37Qwen = rd386({
-    verdict: 'HELD',
-    dst: 'PROP-DEPENDENT',
-    cst: 'COLLAPSED',
-    cd: 1,
-    cc: 4,
-    key: 'KEYSTONE: D6 -- STANDS',
-    col: [{ link: 'D1 vs C1', grade: 'UNDERDETERMINED' }],
+  // Verify raw-only path (without pre-supplied engine_result_word) matches identically on real stored rows
+  const score38RawOnly = runScorePanel({
+    run_token: 'ODV1-mxpcjl42-z5rp0rt3',
+    judgments: r38Ert.map(({ row, ert }) => ({
+      seat: row.judge_seat,
+      framework_verdict: row.verdict_tag,
+      defense_standing: row.defense_standing,
+      challenge_standing: row.challenge_standing,
+      conceded_links: row.conceded_links,
+      challenger_conceded_links: row.challenger_conceded_links,
+      raw_text: ert.updatedRaw,
+      removed: Number(row.drv_uncured || 0) > 0 || Boolean(row.truncated),
+    })),
   });
-  const r37Sol = rd386({
-    verdict: 'BROKEN',
-    dst: 'PROP-DEPENDENT',
-    cst: 'SELF-SUPPORTED',
-    cd: 1,
-    cc: 0,
-    key: 'KEYSTONE: D6 -- BROKEN',
-    col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
+  assert.equal(score38RawOnly.outcome, 'CHALLENGER PREVAILS');
+
+  // ---- Replay 2: Live Debate 37 real stored rows 1479..1481 (1-1-1 -> UNDERDETERMINED) ----
+  const r37Ert = fixture.runs.TS37.map(row => {
+    assert.ok(row.verdict_raw.length > 30000, `Row ${row.id} must carry full stored verdict_raw`);
+    const ert = ert386(row.verdict_raw, row.judge_seat, {
+      verdict_tag: row.verdict_tag,
+      defense_standing: row.defense_standing,
+      challenge_standing: row.challenge_standing,
+      conceded_links: row.conceded_links,
+      challenger_conceded_links: row.challenger_conceded_links,
+    });
+    return { row, ert };
   });
-  const r37DeepSeek = rd386({
-    verdict: 'BROKEN',
-    dst: 'COLLAPSED',
-    cst: 'COLLAPSED',
-    cd: 5,
-    cc: 4,
-    key: 'KEYSTONE: D6 -- BROKEN',
-    col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
-  });
-  assert.equal(r37Qwen.word, 'DEFENDER WINS');
-  assert.equal(r37Sol.word, 'CHALLENGER WINS');
-  assert.equal(r37DeepSeek.word, 'UNDERDETERMINED');
+  assert.equal(r37Ert.find(x => x.row.id === 1479)!.ert.word, 'DEFENDER WINS');
+  assert.equal(r37Ert.find(x => x.row.id === 1480)!.ert.word, 'CHALLENGER WINS');
+  assert.equal(r37Ert.find(x => x.row.id === 1481)!.ert.word, 'UNDERDETERMINED');
 
   const score37 = runScorePanel({
     run_token: 'ODV1-run37-replay',
-    judgments: [
-      {
-        seat: 'qwen4max',
-        framework_verdict: 'HELD',
-        defense_standing: 'PROP-DEPENDENT',
-        challenge_standing: 'COLLAPSED',
-        conceded_links: 1,
-        challenger_conceded_links: 4,
-        engine_result_word: r37Qwen.word,
-      },
-      {
-        seat: 'sol',
-        framework_verdict: 'BROKEN',
-        defense_standing: 'PROP-DEPENDENT',
-        challenge_standing: 'SELF-SUPPORTED',
-        conceded_links: 1,
-        challenger_conceded_links: 0,
-        engine_result_word: r37Sol.word,
-      },
-      {
-        seat: 'deepseek',
-        framework_verdict: 'BROKEN',
-        defense_standing: 'COLLAPSED',
-        challenge_standing: 'COLLAPSED',
-        conceded_links: 5,
-        challenger_conceded_links: 4,
-        engine_result_word: r37DeepSeek.word,
-      },
-    ],
+    judgments: r37Ert.map(({ row, ert }) => ({
+      seat: row.judge_seat,
+      framework_verdict: row.verdict_tag,
+      defense_standing: row.defense_standing,
+      challenge_standing: row.challenge_standing,
+      conceded_links: row.conceded_links,
+      challenger_conceded_links: row.challenger_conceded_links,
+      engine_result_word: ert.word,
+      raw_text: ert.updatedRaw,
+      removed: Number(row.drv_uncured || 0) > 0 || Boolean(row.truncated),
+    })),
   });
   assert.equal(score37.panel_verdict, 'BROKEN');
   assert.equal(score37.outcome, 'UNDERDETERMINED');
   assert.equal(score37.panel_split, '2-1');
+
+  const score37RawOnly = runScorePanel({
+    run_token: 'ODV1-run37-replay',
+    judgments: r37Ert.map(({ row, ert }) => ({
+      seat: row.judge_seat,
+      framework_verdict: row.verdict_tag,
+      defense_standing: row.defense_standing,
+      challenge_standing: row.challenge_standing,
+      conceded_links: row.conceded_links,
+      challenger_conceded_links: row.challenger_conceded_links,
+      raw_text: ert.updatedRaw,
+      removed: Number(row.drv_uncured || 0) > 0 || Boolean(row.truncated),
+    })),
+  });
+  assert.equal(score37RawOnly.outcome, 'UNDERDETERMINED');
 
   // ---- Edge Cases ----
   // 1. 0-0 unbroken tie -> DEFENDER WINS
@@ -938,7 +933,13 @@ test('WAR-6: Offline SQL migration draft checks (timestamp fence, parens, grants
   assert.equal(fs.existsSync(migPath), true, 'Wave AR SQL migration draft must exist');
   const sql = fs.readFileSync(migPath, 'utf8');
 
-  // Balanced parentheses in $function$...$function$ (§21)
+  // Balanced parentheses in EVERY dollar-quoted block (`DO $$...$$` and `$function$...$function$`) (§21)
+  const doMatch = sql.match(/DO\s+\$\$([\s\S]*?)\$\$;/);
+  assert.ok(doMatch, 'missing DO $$ pre-write prior-state assertion block');
+  const doBody = doMatch[1];
+  assert.equal(doBody.split('(').length - 1, doBody.split(')').length - 1, 'unbalanced parens in DO $$ block');
+  assert.equal(doBody.includes('a59400d86bcb232bc0d81bf7cad71b3e'), true, 'DO $$ block must assert live derive_debate_outcome prosrc md5');
+
   const fnMatch = sql.match(/\$function\$([\s\S]*?)\$function\$/);
   assert.ok(fnMatch, 'missing $function$ body');
   const body = fnMatch[1];
@@ -950,12 +951,12 @@ test('WAR-6: Offline SQL migration draft checks (timestamp fence, parens, grants
   assert.equal(/[\u2014\u2013]/.test(sql), false);
   assert.equal(/\beric\b/i.test(sql), false);
 
-  // Required Wave AR clauses & §8 ASK 494 A2 grants
+  // Required Wave AR clauses, safe 'infinity' placeholder (N1), & §8 ASK 494 A2 grants
   assert.equal(sql.includes('CREATE OR REPLACE FUNCTION public.derive_debate_outcome(p_debate_id uuid)'), true);
   assert.equal(sql.includes('aggregate_debate_panel('), true);
   assert.equal(sql.includes('CREATE OR REPLACE FUNCTION public.aggregate_debate_panel'), false);
   assert.equal(sql.includes('CREATE OR REPLACE FUNCTION public.judgment_result_word'), false);
-  assert.equal(sql.includes('v_ruling110_from constant timestamptz'), true);
+  assert.equal(sql.includes("v_ruling110_from constant timestamptz := 'infinity'::timestamptz;"), true);
   assert.equal(sql.includes('IF v_created >= v_ruling110_from THEN'), true);
   assert.equal(sql.includes('IF v_nc < 2 OR (v_nc = 2 AND v_fv = \'CONTESTED\') THEN'), true);
   assert.equal(sql.includes('IF v_dw * 2 > v_nc THEN'), true);
