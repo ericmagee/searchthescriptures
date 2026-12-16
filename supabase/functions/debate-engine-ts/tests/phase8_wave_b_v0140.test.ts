@@ -358,10 +358,10 @@ async function main(): Promise<void> {
 
     check(
       'WB-02',
-      'rd386/ert386 Clause A (HELD, Wave AR Rulings 110/112): 0v3 and 0v0 surviving Defender -> DEFENDER WINS; COLLAPSED Defender -> UNDERDETERMINED',
+      'rd386/ert386 Clause A (HELD, Wave AT Ruling 122): 0v3 and 0v0 surviving Defender -> DEFENDER WINS; COLLAPSED Defender vs surviving Challenger -> CHALLENGER WINS',
       rDef.word === 'DEFENDER WINS' &&
         r0v0.word === 'DEFENDER WINS' &&
-        rHeldCollapsed.word === 'UNDERDETERMINED',
+        rHeldCollapsed.word === 'CHALLENGER WINS',
       `0v3=${rDef.word} 0v0=${r0v0.word} collapsed=${rHeldCollapsed.word}`,
     );
 
@@ -429,8 +429,8 @@ async function main(): Promise<void> {
 
     check(
       'WB-03',
-      'rd386/ert386 Clause B (BROKEN): chal-only break -> UNDERDETERMINED; confirmed challenger close-contradiction -> UNDERDETERMINED; genuine defender break + broken keystone -> CHALLENGER WINS',
-      rChalOnly.word === 'UNDERDETERMINED' &&
+      'rd386/ert386 Clause B (Wave AT Ruling 122 tag-agnostic Option 1): chal-only break with surviving Defender -> DEFENDER WINS; confirmed challenger close-contradiction -> UNDERDETERMINED; genuine defender break + broken keystone -> CHALLENGER WINS',
+      rChalOnly.word === 'DEFENDER WINS' &&
         rCloseCon.word === 'UNDERDETERMINED' &&
         rDefLost.word === 'CHALLENGER WINS',
       `chalOnly=${rChalOnly.word} closeCon=${rCloseCon.word} defLost=${rDefLost.word}`,
@@ -454,13 +454,31 @@ async function main(): Promise<void> {
       conceded_links: 3,
       challenger_conceded_links: 0,
     });
+    const rawKeystoneStandsNonCollapsed = [
+      'D1 vs C1: DEFENDER LINK BROKEN',
+      'CONCEDED LINKS: 1',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: PROP-DEPENDENT',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: BROKEN',
+      'RESULT: CHALLENGER WINS',
+    ].join('\n');
+    const rKsStandsNonCollapsed = ert386(rawKeystoneStandsNonCollapsed, 'grok', {
+      verdict_tag: 'BROKEN',
+      defense_standing: 'PROP-DEPENDENT',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 1,
+      challenger_conceded_links: 0,
+    });
     check(
       'WB-04',
-      'rd386/ert386 Clause C (KEYSTONE STANDS): BROKEN with KEYSTONE STANDS -> UNDERDETERMINED + WHY: KEYSTONE is STANDS (negative control BROKEN keystone stays CHALLENGER WINS)',
-      rKsStands.word === 'UNDERDETERMINED' &&
-        /KEYSTONE(?:\s+is)?\s+STANDS/i.test(String(rKsStands.why || '')) &&
+      'rd386/ert386 Clause C (Wave AT Ruling 122): COLLAPSED defender + surviving challenger -> CHALLENGER WINS even with KEYSTONE STANDS; non-collapsed defender with KEYSTONE STANDS + DEFENDER LINK BROKEN -> UNDERDETERMINED',
+      rKsStands.word === 'CHALLENGER WINS' &&
+        rKsStandsNonCollapsed.word === 'UNDERDETERMINED' &&
+        /DEFENDER LINK BROKEN|KEYSTONE/i.test(String(rKsStandsNonCollapsed.why || '')) &&
         rDefLost.word === 'CHALLENGER WINS',
-      `ksStands=${rKsStands.word}/${rKsStands.why}`,
+      `ksStandsCol=${rKsStands.word} ksStandsProp=${rKsStandsNonCollapsed.word}/${rKsStandsNonCollapsed.why}`,
     );
 
     // Wave AR (Ruling 112): 1v1 PROP-DEPENDENT HELD (1 strike survives) -> DEFENDER WINS; 2v2 COLLAPSED HELD -> UNDERDETERMINED

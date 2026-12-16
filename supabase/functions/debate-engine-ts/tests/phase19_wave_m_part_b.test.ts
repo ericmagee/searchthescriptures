@@ -236,15 +236,15 @@ check(
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'When the defender\'s chain survives (verdict is HELD or PARTIAL, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
+        'When the defender\'s chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
       ),
-      'Wave AR 2.4 A: Line 2 RESULT must state two-step link-survival DEFENDER WINS rule',
+      'Wave AT Spot 1A: Line 2 RESULT must state tag-agnostic two-step link-survival DEFENDER WINS rule',
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'on an unbroken tied seat (HELD or PARTIAL, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat\'s deciding vote.',
+        '(including on an unbroken tied seat: 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS)',
       ),
-      'Wave AR 2.4 C: WHOLE POSITIONS must close cleanly on WHICH HOLDS: DEFENDER deciding vote with no dead CHALLENGER > DEFENDER clause',
+      'Wave AT Spot 1B: WHOLE POSITIONS must close cleanly on RESULT governing WHICH HOLDS/FINAL with no dead CHALLENGER > DEFENDER clause',
     );
 
     // K-TALLY commitment mapping, LIVE status, & G6 non-evicting soft cure set
@@ -830,10 +830,10 @@ check(
     assert.equal(v2Misaligned.word, 'DEFENDER WINS', 'V2: misaligned 0/2/0 tally must NEVER turn unbroken 0v0 HELD into UNDERDETERMINED');
     assert.equal(v2Misaligned.tie, false);
 
-    // Wave AR (Rulings 110 & 112): surviving Defender (HELD, KEYSTONE: STANDS, not COLLAPSED, 0 broken) -> DEFENDER WINS
-    // regardless of whichHolds; COLLAPSED Defender or DEFENDER LINK BROKEN -> UNDERDETERMINED
+    // Wave AT (Rulings 110/112/122): surviving Defender -> DEFENDER WINS regardless of whichHolds;
+    // COLLAPSED Defender vs surviving Challenger -> CHALLENGER WINS; 2v2 COLLAPSED -> UNDERDETERMINED
     assert.equal(rd386({ ...base0v0, whichHolds: null, tally: null }).word, 'DEFENDER WINS');
-    assert.equal(rd386({ ...base0v0, dst: 'COLLAPSED', cd: 2, tally: null }).word, 'UNDERDETERMINED');
+    assert.equal(rd386({ ...base0v0, dst: 'COLLAPSED', cd: 2, tally: null }).word, 'CHALLENGER WINS');
 
     // Wave AR (Ruling 112): 1v1 PROP-DEPENDENT (1 strike survives) with HELD & KEYSTONE: STANDS -> DEFENDER WINS;
     // 2v2 COLLAPSED stays UNDERDETERMINED

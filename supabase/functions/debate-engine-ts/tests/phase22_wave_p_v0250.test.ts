@@ -1227,9 +1227,9 @@ test('WP-13 (N5): ert386 emits Wave AR Ruling 110/112/113 two-step link-survival
   assert.equal(e0v0.word, 'DEFENDER WINS');
   assert.ok(
     e0v0.tag.includes(
-      'RULE: Ruling 110/112/113 two-step link-survival scoring (engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS);',
+      'RULE: Ruling 110/112/113/122 two-step link-survival scoring (Option 1: COLLAPSED or KEYSTONE BROKEN/WITHDRAWN fails Defender chain);',
     ),
-    `expected Wave AR two-step link-survival RULE text on 0v0 HELD, got: ${e0v0.tag}`,
+    `expected Wave AT two-step link-survival RULE text on 0v0 HELD, got: ${e0v0.tag}`,
   );
   assert.equal(e0v0.tag.includes('KB-0030'), false, '0v0 unbroken HELD tag must not cite retired tie rule KB-0030');
 
@@ -1263,9 +1263,9 @@ test('WP-13 (N5): ert386 emits Wave AR Ruling 110/112/113 two-step link-survival
   assert.equal(e2v2.word, 'UNDERDETERMINED');
   assert.ok(
     e2v2.tag.includes(
-      'RULE: Ruling 110/112/113 two-step link-survival scoring (engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS);',
+      'RULE: Ruling 110/112/113/122 two-step link-survival scoring (Option 1: COLLAPSED or KEYSTONE BROKEN/WITHDRAWN fails Defender chain);',
     ),
-    `expected Wave AR two-step link-survival RULE text on 2v2 collapsed seat, got: ${e2v2.tag}`,
+    `expected Wave AT two-step link-survival RULE text on 2v2 collapsed seat, got: ${e2v2.tag}`,
   );
 });
 

@@ -492,8 +492,8 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
 
   const c3O = buildRoundUserPrompt({ ...args, roundKey: 'C3', isOracle: true });
   assert.ok(c3O.includes('POSITIVE LAID ROWS OVER BARE ABSENCE.'));
-  assert.ok(c3O.includes('AND inside your own DR3 LINK blocks'));
-  assert.ok(c3O.includes('no LINK block is ruled IMPOSED'));
+  assert.ok(c3O.includes('inside every DR3 LINK block, AND inside your DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT (D1..Dn) section'));
+  assert.ok(c3O.includes('so those positive rows stand on the floor for DR4'));
   assert.ok(c3O.includes('Never grant that an unproven competing carrier (such as an unproven maternal line) stands beside the named line.'));
   assert.ok(c3O.includes('father-naming rows, flesh-seed/loins rows, and contextual rows'));
   assert.ok(c3O.includes('DEFENDER CR3 GRANTS AND DROPPED LIMBS (MANDATORY IN DR3).'));

@@ -979,9 +979,8 @@ async function main(): Promise<void> {
   });
   check(
     'AM-26',
-    '#9 two-strike rd386 fix bars COLLAPSED defender from DEFENDER WINS on HELD (yields UNDERDETERMINED) while preserving SELF-SUPPORTED win',
-    rdCollapsedProp.word === 'UNDERDETERMINED' &&
-      String(rdCollapsedProp.why || '').includes('DEFENSE STANDING is COLLAPSED') &&
+    '#9 two-strike rd386 fix (Wave AT Ruling 122): COLLAPSED defender vs surviving challenger -> CHALLENGER WINS; COLLAPSED + CHALLENGER LINK BROKEN -> UNDERDETERMINED; SELF-SUPPORTED -> DEFENDER WINS',
+    rdCollapsedProp.word === 'CHALLENGER WINS' &&
       rdCollapsedChBroken.word === 'UNDERDETERMINED' &&
       rdSelfSupportedProp.word === 'DEFENDER WINS',
     `cProp=${rdCollapsedProp.word}, cChB=${rdCollapsedChBroken.word}, ssProp=${rdSelfSupportedProp.word}`,

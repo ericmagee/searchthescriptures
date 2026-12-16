@@ -914,7 +914,7 @@ test('WAL-3: Two-strike collapse helper, checkStandingCountSync, core/gate.ts R6
   const sckHits = scanSck624SelfCheck(badStandings).filter(x => x.rule === 'E-GCA');
   assert.equal(sckHits.length, 2);
 
-  // Option #2: COLLAPSED alone (k=0, w=0) -> PARTIAL-2 / UNDERDETERMINED, NEVER BROKEN
+  // Wave AT Ruling 122: COLLAPSED alone (k=0, w=0) vs surviving Challenger -> PARTIAL-2 / CHALLENGER WINS, NEVER BROKEN
   const opt2 = syncPostSendBackJudgmentLines(
     [
       'HELD -- D6 stands.',
@@ -930,7 +930,7 @@ test('WAL-3: Two-strike collapse helper, checkStandingCountSync, core/gate.ts R6
   );
   assert.ok(/CLAUSE:\s*PARTIAL-2\b/i.test(opt2.text));
   assert.ok(!/CLAUSE:\s*BROKEN/i.test(opt2.text));
-  assert.ok(/RESULT:\s*UNDERDETERMINED/i.test(opt2.text));
+  assert.ok(/RESULT:\s*CHALLENGER\s+WINS/i.test(opt2.text));
 });
 
 // ============================================================================

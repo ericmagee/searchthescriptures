@@ -195,7 +195,7 @@ async function main(): Promise<void> {
   console.log('\n4. WALL-14726 a: Judge Line 2 Exact Tie Clause & Rulings 382/383 Neutrality');
   {
     const exactTieClause =
-      "When the defender's chain survives (verdict is HELD or PARTIAL, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat's deciding vote).";
+      "When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat's deciding vote).";
     const hasExactTieClause = PANEL_JUDGE_SYS_BASE.includes(exactTieClause);
     const panelNeutral =
       !/\bDG-\d+\b/i.test(PANEL_JUDGE_SYS_BASE) &&

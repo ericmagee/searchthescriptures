@@ -171,9 +171,9 @@ test('WAR-2: Part 1 Debate Oracle Prompt Twin (B0, B1, revised B2, B3) exact wor
 });
 
 test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exact 7/7 sites', () => {
-  // 2.4 A: Line 2 RESULT rule (updated per Wave AS Ruling 118 / Spot 3C)
+  // 2.4 A: Line 2 RESULT rule (updated per Wave AT Ruling 122 / Spot 1A)
   const line2Expected =
-    'Line 2, exactly: RESULT: DEFENDER WINS | CHALLENGER WINS | UNDERDETERMINED -- one sentence a reader with no background understands. When the defender\'s chain survives (verdict is HELD or PARTIAL, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote). When the defender\'s chain fails (KEYSTONE: BROKEN or WITHDRAWN) AND the challenger\'s chain survives (CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. A RESULT against the defender requires your KEYSTONE line to read BROKEN or WITHDRAWN (never STANDS); if KEYSTONE reads STANDS and DEFENSE STANDING is COLLAPSED (or a defender link is broken at a collision), write UNDERDETERMINED. Otherwise, RESULT is UNDERDETERMINED. The sentence gives the reason.';
+    'Line 2, exactly: RESULT: DEFENDER WINS | CHALLENGER WINS | UNDERDETERMINED -- one sentence a reader with no background understands. When the defender\'s chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote). When the defender\'s chain fails (DEFENSE STANDING is COLLAPSED [2 or more conceded/unexhibited premises] OR KEYSTONE is BROKEN or WITHDRAWN) AND the challenger\'s chain survives (CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. KEYSTONE reads BROKEN or WITHDRAWN only on a textual break or withdrawal. When both chains fail, or when KEYSTONE reads STANDS with DEFENSE STANDING not COLLAPSED but a defender link is broken at a collision, write UNDERDETERMINED. Otherwise, RESULT is UNDERDETERMINED. The sentence gives the reason.';
   assert.equal(PANEL_JUDGE_SYS_BASE.includes(line2Expected), true);
 
   // Draft rulebook patch appends BAR directly after "Otherwise, RESULT is UNDERDETERMINED."
@@ -195,8 +195,8 @@ test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exa
     assert.equal(s.includes('When neither chain breaks and both standings and conceded counts are equal'), false);
   }
 
-  // 2.4 C: Commitment 17 tail single occurrence (updated per Wave AS Ruling 118 / Spot 3C)
-  const c17Expected = '(HELD or PARTIAL, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS)';
+  // 2.4 C: Commitment 17 tail single occurrence (updated per Wave AT Ruling 122 / Spot 1B)
+  const c17Expected = '(including on an unbroken tied seat: 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS)';
   assert.equal(countOccurrences(PANEL_JUDGE_SYS_BASE, c17Expected), 1);
   assert.equal(
     PANEL_JUDGE_SYS_BASE.includes('(HELD, 0 broken links, equal standings and conceded counts, KEYSTONE: STANDS)'),
@@ -405,7 +405,7 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
     'CHALLENGER WINS',
   );
 
-  // 5. KEYSTONE null/missing -> UNDERDETERMINED (NEVER CHALLENGER WINS)
+  // 5. Wave AT R2: KEYSTONE null/missing + COLLAPSED defender + surviving challenger -> CHALLENGER WINS; non-collapsed -> UNDERDETERMINED
   assert.equal(
     rd386({
       verdict: 'BROKEN',
@@ -416,10 +416,22 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
       key: null,
       col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
     }).word,
+    'CHALLENGER WINS',
+  );
+  assert.equal(
+    rd386({
+      verdict: 'BROKEN',
+      dst: 'PROP-DEPENDENT',
+      cst: 'SELF-SUPPORTED',
+      cd: 1,
+      cc: 0,
+      key: null,
+      col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
+    }).word,
     'UNDERDETERMINED',
   );
 
-  // 6. KEYSTONE UNDERDETERMINED -> UNDERDETERMINED (NEVER CHALLENGER WINS)
+  // 6. Wave AT Ruling 122: KEYSTONE UNDERDETERMINED + COLLAPSED defender -> CHALLENGER WINS; non-collapsed -> UNDERDETERMINED
   assert.equal(
     rd386({
       verdict: 'BROKEN',
@@ -430,10 +442,22 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
       key: 'KEYSTONE: D6 -- UNDERDETERMINED',
       col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
     }).word,
+    'CHALLENGER WINS',
+  );
+  assert.equal(
+    rd386({
+      verdict: 'BROKEN',
+      dst: 'PROP-DEPENDENT',
+      cst: 'SELF-SUPPORTED',
+      cd: 1,
+      cc: 0,
+      key: 'KEYSTONE: D6 -- UNDERDETERMINED',
+      col: [{ link: 'D6 vs C4', grade: 'DEFENDER LINK BROKEN' }],
+    }).word,
     'UNDERDETERMINED',
   );
 
-  // 7. KEYSTONE STANDS on BROKEN -> UNDERDETERMINED
+  // 7. KEYSTONE STANDS on non-collapsed defender with DEFENDER LINK BROKEN -> UNDERDETERMINED
   assert.equal(
     rd386({
       verdict: 'BROKEN',
@@ -447,7 +471,7 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
     'UNDERDETERMINED',
   );
 
-  // 8. KEYSTONE STANDS + COLLAPSED defender -> UNDERDETERMINED
+  // 8. Wave AT Ruling 122: KEYSTONE STANDS + COLLAPSED defender + surviving challenger -> CHALLENGER WINS
   assert.equal(
     rd386({
       verdict: 'HELD',
@@ -458,10 +482,11 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
       key: 'KEYSTONE: D6 -- STANDS',
       col: [],
     }).word,
-    'UNDERDETERMINED',
+    'CHALLENGER WINS',
   );
 
-  // 9. PARTIAL non-collapsed + KEYSTONE STANDS + 0 DEFENDER LINK BROKEN -> DEFENDER WINS (Ruling 118); PARTIAL COLLAPSED -> UNDERDETERMINED
+  // 9. PARTIAL non-collapsed + KEYSTONE STANDS + 0 DEFENDER LINK BROKEN -> DEFENDER WINS (Ruling 118);
+  //    PARTIAL COLLAPSED + surviving challenger -> CHALLENGER WINS (Ruling 122)
   assert.equal(
     rd386({
       verdict: 'PARTIAL',
@@ -484,7 +509,7 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
       key: 'KEYSTONE: D6 -- STANDS',
       col: [],
     }).word,
-    'UNDERDETERMINED',
+    'CHALLENGER WINS',
   );
 
   // 10. EXCLUSIVITY UNMET -> UNDERDETERMINED (both sides)
@@ -616,15 +641,24 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
   });
   assert.equal(scoreCiteBlock.outcome, 'UNGRADED \u2014 REVIEW');
 
-  // 14. DEF-WAR-1 regressions: strict positive keystone check in runScorePanel when raw_text is present
-  // (missing KEYSTONE, space-separated KEYSTONE: D6 STANDS, and bulleted - KEYSTONE: D6 -- STANDS must all yield UNDERDETERMINED)
+  // 14. DEF-WAR-1 / Wave AT R2 + Ruling 122 regressions in runScorePanel when raw_text is present:
+  //     When DEFENSE STANDING is COLLAPSED + Challenger survives, non-empty raw_text yields CHALLENGER PREVAILS;
+  //     when DEFENSE STANDING is non-collapsed (PROP-DEPENDENT), missing KEYSTONE or KEYSTONE STANDS + DEFENDER LINK BROKEN stays UNDERDETERMINED.
   const scoreMissingKeystone = runScorePanel({
     judgments: [
       { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 2, challenger_conceded_links: 0, raw_text: 'BROKEN -- no keystone line written.' },
       { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 2, challenger_conceded_links: 0, raw_text: 'BROKEN -- no keystone line written.' },
     ],
   });
-  assert.equal(scoreMissingKeystone.outcome, 'UNDERDETERMINED', 'DEF-WAR-1: missing KEYSTONE in raw_text must NEVER yield CHALLENGER PREVAILS');
+  assert.equal(scoreMissingKeystone.outcome, 'CHALLENGER PREVAILS', 'Wave AT R2: COLLAPSED + surviving challenger with non-empty raw_text missing KEYSTONE yields CHALLENGER PREVAILS');
+
+  const scoreMissingKeystoneNonCollapsed = runScorePanel({
+    judgments: [
+      { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'SELF-SUPPORTED', conceded_links: 1, challenger_conceded_links: 0, raw_text: 'BROKEN -- no keystone line written.' },
+      { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'SELF-SUPPORTED', conceded_links: 1, challenger_conceded_links: 0, raw_text: 'BROKEN -- no keystone line written.' },
+    ],
+  });
+  assert.equal(scoreMissingKeystoneNonCollapsed.outcome, 'UNDERDETERMINED', 'DEF-WAR-1 / R2: non-collapsed missing KEYSTONE in raw_text must NEVER yield CHALLENGER PREVAILS');
 
   const scoreSpaceKeystoneStands = runScorePanel({
     judgments: [
@@ -632,7 +666,15 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
       { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'COLLAPSED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 2, challenger_conceded_links: 0, raw_text: 'BROKEN\n- KEYSTONE: D6 -- STANDS\nRESULT: CHALLENGER WINS' },
     ],
   });
-  assert.equal(scoreSpaceKeystoneStands.outcome, 'UNDERDETERMINED', 'DEF-WAR-1: space-separated or bulleted KEYSTONE: D6 STANDS must NEVER yield CHALLENGER PREVAILS');
+  assert.equal(scoreSpaceKeystoneStands.outcome, 'CHALLENGER PREVAILS', 'Wave AT Ruling 122: COLLAPSED + surviving challenger yields CHALLENGER PREVAILS even when KEYSTONE reads STANDS');
+
+  const scoreSpaceKeystoneStandsNonCollapsed = runScorePanel({
+    judgments: [
+      { seat: 'sol', framework_verdict: 'BROKEN', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'SELF-SUPPORTED', conceded_links: 1, challenger_conceded_links: 0, raw_text: 'BROKEN\nKEYSTONE: D6 STANDS\nD2 vs C1: DEFENDER LINK BROKEN\nRESULT: CHALLENGER WINS' },
+      { seat: 'deepseek', framework_verdict: 'BROKEN', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'SELF-SUPPORTED', conceded_links: 1, challenger_conceded_links: 0, raw_text: 'BROKEN\n- KEYSTONE: D6 -- STANDS\nD2 vs C1: DEFENDER LINK BROKEN\nRESULT: CHALLENGER WINS' },
+    ],
+  });
+  assert.equal(scoreSpaceKeystoneStandsNonCollapsed.outcome, 'UNDERDETERMINED', 'DEF-WAR-1: non-collapsed space-separated or bulleted KEYSTONE: D6 STANDS + DEFENDER LINK BROKEN must stay UNDERDETERMINED');
 
   const scoreSpaceKeystoneBroken = runScorePanel({
     judgments: [

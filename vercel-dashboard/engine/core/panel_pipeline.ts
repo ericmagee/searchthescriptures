@@ -12,6 +12,7 @@
  * Pure Web Standard TypeScript (zero node:* imports, zero raw em/en dashes, zero CRLF).
  */
 
+import { evaluateOption1ChainSurvival } from './contracts.ts';
 import {
   b7Diff,
   buildSyntheticRetractionLine,
@@ -5086,6 +5087,7 @@ export function syncPostSendBackJudgmentLines(
             ? { defender: tally5b.defender, challenger: tally5b.challenger, split: tally5b.split }
             : null,
           exclusivity: P5b.exclusivity ? P5b.exclusivity.raw : null,
+          emptyRawText: !String(text || '').trim(),
         });
         if (r5b.word && r5b.word !== writtenWord) {
           const leadWs = (resRawLine.match(/^(\s*)/) || ['', ''])[1];
@@ -6694,6 +6696,8 @@ export interface Rd386Input {
   tally?: Rd386TallyInput | null;
   /** Optional draft `EXCLUSIVITY:` line for `BAR` precedence. */
   exclusivity?: string | null;
+  /** Wave AT (`C1(a)`): true when `verdict_raw` is explicitly empty/missing -> `UNDERDETERMINED`. */
+  emptyRawText?: boolean;
 }
 
 export interface Rd386Result {
@@ -7098,14 +7102,15 @@ function checkExclusivityBar(
 }
 
 /**
- * Wave AR (`Rulings 110, 112, 113`; two-step systematic link-survival scoring):
- * Step 1 per-seat deterministic outcome word (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`):
- * - Defender survives (`HELD`, `KEYSTONE: STANDS`, not `COLLAPSED` [0 or 1 failed premises],
- *   0 `DEFENDER LINK BROKEN` collisions, exclusivity met) -> `'DEFENDER WINS'`.
- * - Else if `BROKEN` AND positive keystone failure (`KEYSTONE: BROKEN` or `KEYSTONE: WITHDRAWN` --
- *   NEVER `!== 'STANDS'`, so missing/null/`UNDERDETERMINED` keystone never yields `CHALLENGER WINS`)
- *   AND Challenger survives (not `COLLAPSED` [0 or 1 failed premises], 0 `CHALLENGER LINK BROKEN`
- *   collisions, exclusivity met) -> `'CHALLENGER WINS'`.
+ * Wave AT (`v0.56.0`, `Rulings 110, 112, 113, 122` Option 1; `WALL-15831/15835/15841/15849`):
+ * Step 1 per-seat deterministic outcome word (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`)
+ * delegated to the single shared tag-agnostic `evaluateOption1ChainSurvival` helper (`core/contracts.ts`):
+ * - Defender chain survives (`KEYSTONE: STANDS`, not `COLLAPSED` [`c <= 1`], `0` `DEFENDER LINK BROKEN`
+ *   collisions, exclusivity met) -> `'DEFENDER WINS'`.
+ * - Defender chain fails (`DEFENSE STANDING: COLLAPSED` [`c >= 2`] OR `KEYSTONE: BROKEN/WITHDRAWN`)
+ *   AND Challenger chain survives (challenge standing present, not `COLLAPSED` [`c <= 1`], `0`
+ *   `CHALLENGER LINK BROKEN` collisions, exclusivity met) -> `'CHALLENGER WINS'`.
+ * - Empty `verdict_raw` (`emptyRawText: true`, `C1(a)`) -> `'UNDERDETERMINED'`.
  * - Else -> `'UNDERDETERMINED'`.
  */
 export function rd386(i: Rd386Input | null | undefined): Rd386Result {
@@ -7119,59 +7124,42 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
   const keyState = ks586(i?.key);
   const defBrokenLinks = col.filter(z => z.grade === 'DEFENDER LINK BROKEN').length;
   const chalBrokenLinks = col.filter(z => z.grade === 'CHALLENGER LINK BROKEN').length;
-  const defCollapsed =
-    i?.dst === 'COLLAPSED' || (typeof i?.cd === 'number' && Number.isFinite(i.cd) && i.cd >= 2);
-  const chalCollapsed =
-    i?.cst === 'COLLAPSED' || (typeof i?.cc === 'number' && Number.isFinite(i.cc) && i.cc >= 2);
   const defExclBarred = checkExclusivityBar('DEFENDER WINS', i?.key, i?.exclusivity);
   const chalExclBarred = checkExclusivityBar('CHALLENGER WINS', i?.key, i?.exclusivity);
 
-  if (w === 'HELD' || w === 'PARTIAL') {
-    // Wave AS (`Ruling 118`, `WALL-15813/15814`): a PARTIAL judge with 0 textual `DEFENDER LINK BROKEN`
-    // collisions, `KEYSTONE: STANDS`, and `DEFENSE STANDING != COLLAPSED` (`c <= 1`) scores `DEFENDER WINS`
-    // by default; a `COLLAPSED` defense (`c >= 2`) with `KEYSTONE: STANDS` stays `UNDERDETERMINED`.
-    if (keyState === 'STANDS' && !defCollapsed && defBrokenLinks === 0 && !defExclBarred) {
-      const isUnbroken0v0 =
-        w === 'HELD' &&
-        i?.dst === 'SELF-SUPPORTED' &&
-        i?.cst === 'SELF-SUPPORTED' &&
-        i?.cd === 0 &&
-        i?.cc === 0 &&
-        col.length > 0 &&
-        !col.some(z => !z.grade) &&
-        chalBrokenLinks === 0;
-      return {
-        word: 'DEFENDER WINS',
-        tie: false,
-        why: null,
-        ...(isUnbroken0v0 ? { unbroken0v0Held: true } : {}),
-      };
-    }
-    const why = defExclBarred
-      ? defExclBarred
-      : defCollapsed
-        ? 'DEFENSE STANDING is COLLAPSED (Rulings 110 & 118 / two-strike rule: a COLLAPSED defender cannot hold DEFENDER WINS)'
-        : defBrokenLinks > 0
-          ? `${defBrokenLinks} DEFENDER LINK BROKEN collision(s) (Rulings 110 & 118: DEFENDER WINS requires 0 defender broken links)`
-          : `KEYSTONE is ${keyState || 'missing'} (Rulings 110 & 118: DEFENDER WINS requires KEYSTONE: STANDS)`;
-    return { word: 'UNDERDETERMINED', tie: false, why };
-  }
+  const res = evaluateOption1ChainSurvival({
+    verdict: w,
+    defenseStanding: i?.dst,
+    challengeStanding: i?.cst,
+    defenderConceded: i?.cd,
+    challengerConceded: i?.cc,
+    defenderBrokenLinks: defBrokenLinks,
+    challengerBrokenLinks: chalBrokenLinks,
+    keyState,
+    emptyRawText: i?.emptyRawText === true,
+    defenderExclusivityBar: defExclBarred,
+    challengerExclusivityBar: chalExclBarred,
+    nullOnMissingChallengeInfo: true,
+  });
 
-  if (!i?.cst && (typeof i?.cc !== 'number' || !Number.isFinite(i.cc))) {
-    return { word: null, tie: false, why: 'no challenge standing' };
+  if (res.word === 'DEFENDER WINS') {
+    const isUnbroken0v0 =
+      w === 'HELD' &&
+      i?.dst === 'SELF-SUPPORTED' &&
+      i?.cst === 'SELF-SUPPORTED' &&
+      i?.cd === 0 &&
+      i?.cc === 0 &&
+      col.length > 0 &&
+      !col.some(z => !z.grade) &&
+      chalBrokenLinks === 0;
+    return {
+      word: 'DEFENDER WINS',
+      tie: false,
+      why: null,
+      ...(isUnbroken0v0 ? { unbroken0v0Held: true } : {}),
+    };
   }
-  const keystoneFailedPositively = keyState === 'BROKEN' || keyState === 'WITHDRAWN';
-  if (keystoneFailedPositively && !chalCollapsed && chalBrokenLinks === 0 && !chalExclBarred) {
-    return { word: 'CHALLENGER WINS', tie: false, why: null };
-  }
-  const why = !keystoneFailedPositively
-    ? `KEYSTONE is ${keyState || 'missing'} (Ruling 110 / 113: CHALLENGER WINS requires positive KEYSTONE: BROKEN or WITHDRAWN)`
-    : chalExclBarred
-      ? chalExclBarred
-      : chalCollapsed
-        ? 'CHALLENGE STANDING is COLLAPSED (Ruling 110 / two-strike rule: a COLLAPSED challenger cannot hold CHALLENGER WINS)'
-        : `${chalBrokenLinks} CHALLENGER LINK BROKEN collision(s) (Ruling 110: CHALLENGER WINS requires 0 challenger broken links)`;
-  return { word: 'UNDERDETERMINED', tie: false, why };
+  return { word: res.word, tie: false, why: res.why };
 }
 
 /**
@@ -7306,6 +7294,7 @@ export function ert386(
       ? { defender: parsedTally.defender, challenger: parsedTally.challenger, split: parsedTally.split }
       : null,
     exclusivity: P.exclusivity ? P.exclusivity.raw : null,
+    emptyRawText: !String(origRaw || '').trim(),
   });
 
   const lb = c400
@@ -7341,7 +7330,7 @@ export function ert386(
   })();
 
   const ruleText =
-    'Ruling 110/112/113 two-step link-survival scoring (engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS)';
+    'Ruling 110/112/113/122 two-step link-survival scoring (Option 1: COLLAPSED or KEYSTONE BROKEN/WITHDRAWN fails Defender chain)';
   const tag =
     `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${r.word || 'none'}; RULE: ${ruleText}; INPUTS: VERDICT ${v || 'none'}, DEFENSE STANDING ${dst || 'none'}, CHALLENGE STANDING ${cst || 'none'}, CONCEDED ${cd == null ? '?' : cd} and ${cc == null ? '?' : cc}, BROKEN LINES ${lb.length ? lb.join(', ') : 'none'}` +
     `${ret.length ? `, RETRACTED ${ret.join(', ')}` : ''}` +

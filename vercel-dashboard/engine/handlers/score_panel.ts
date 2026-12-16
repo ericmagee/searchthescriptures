@@ -1,4 +1,4 @@
-import { ContractError } from '../core/contracts.ts';
+import { ContractError, evaluateOption1ChainSurvival } from '../core/contracts.ts';
 
 export interface PanelSeatScoreInput {
   seat: string;
@@ -82,8 +82,25 @@ function extractLastAuditV61BrokenLines(rawText: string | null | undefined, seat
   return lastBl;
 }
 
+function unwrapReasoningText(rawText: string | null | undefined): string {
+  const s = String(rawText || '');
+  if (!s) return '';
+  if (s.trim().startsWith('{') || /"reasoning"\s*:\s*"/.test(s)) {
+    const m = s.match(/"reasoning"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (m) {
+      try {
+        const parsed = JSON.parse(`"${m[1]}"`);
+        if (typeof parsed === 'string' && parsed.trim()) return parsed;
+      } catch {
+        // fall through to raw string
+      }
+    }
+  }
+  return s;
+}
+
 function extractKeystoneStateFromRaw(rawText: string | null | undefined): string | null {
-  const txt = String(rawText || '').replace(/[*_`]+/g, '');
+  const txt = unwrapReasoningText(rawText).replace(/[*_`]+/g, '');
   if (!txt) return null;
   for (const rawLine of txt.split(/\r?\n/)) {
     const line = rawLine.replace(/^[\s\-\u2022>#]+/, '').trim();
@@ -95,49 +112,94 @@ function extractKeystoneStateFromRaw(rawText: string | null | undefined): string
   return null;
 }
 
+function extractRawCollisionBrokenCounts(
+  rawText: string | null | undefined,
+  seat: string,
+): { defBroken: number; chalBroken: number } {
+  const txt = String(rawText || '');
+  if (!txt) return { defBroken: 0, chalBroken: 0 };
+  const hasV61 = /\[AUDIT v61: ENGINE RESULT -- SEAT:/i.test(txt);
+  if (hasV61) {
+    const bl = extractLastAuditV61BrokenLines(txt, seat);
+    return {
+      defBroken: bl.includes('DEFENDER LINK BROKEN') ? 1 : 0,
+      chalBroken: bl.includes('CHALLENGER LINK BROKEN') ? 1 : 0,
+    };
+  }
+  let defBroken = 0;
+  let chalBroken = 0;
+  for (const rawLine of unwrapReasoningText(txt).replace(/[*_`]+/g, '').split(/\r?\n/)) {
+    const line = rawLine.replace(/^[\s\-\u2022>#]+/, '').trim();
+    if (/^(?:P\d+\s*[:.)-]\s*)?D\d+\s+vs\.?\s+C\d+[^\n]*:\s*DEFENDER\s+LINK\s+BROKEN\b/i.test(line)) {
+      defBroken++;
+    } else if (/^(?:P\d+\s*[:.)-]\s*)?D\d+\s+vs\.?\s+C\d+[^\n]*:\s*CHALLENGER\s+LINK\s+BROKEN\b/i.test(line)) {
+      chalBroken++;
+    }
+  }
+  return { defBroken, chalBroken };
+}
+
 /**
- * Wave AR (`Rulings 110, 112, 113`) + Wave AS (`Ruling 118`, `WALL-15813/15814`): Step 1 per-seat outcome word.
- * Uses authoritative `engine_result_word` when supplied; otherwise falls back to exact Step 1
- * link-survival rules (`HELD` or `PARTIAL` + positive `KEYSTONE: STANDS` when raw present + Defender not
- * collapsed + 0 defender broken -> `DEFENDER WINS`; `BROKEN` + positive keystone
- * `BROKEN`/`WITHDRAWN` when raw present + Challenger not collapsed + 0 challenger broken ->
- * `CHALLENGER WINS`; else `UNDERDETERMINED`). Fail-safe on NULL `challenge_standing` + NULL
- * `challenger_conceded_links` (never fabricates `CHALLENGER WINS`).
+ * Wave AT (`v0.56.0`, `Ruling 122` Option 1, `WALL-15831/15835/15841 G1 & G2`, `WALL-15849 C1(a)`):
+ * Step 1 per-seat outcome word via shared tag-agnostic `evaluateOption1ChainSurvival`.
+ * - Uses `evaluateOption1ChainSurvival` for BOTH the `engine_result_word` (`ew`) guard and fallback
+ *   across `HELD`/`PARTIAL`/`BROKEN` (zero verdict-tag branching).
+ * - `R3`: passes raw numeric counts through without null-to-0 coercion (`null`/`undefined` -> `null`).
+ * - `C1(a)`: explicitly empty/null `raw_text` fails closed to `UNDERDETERMINED` in TS in both
+ *   collapsed and non-collapsed cases (live SQL `judgment_result_word('', seat, 'COLLAPSED')`
+ *   returns `NULL` / uncounted; `0/869` stored rows have empty `verdict_raw`).
+ * - `R2`: non-empty `raw_text` with missing `KEYSTONE:` line (`keyState = null`): returns
+ *   `CHALLENGER WINS` when Defender is `COLLAPSED` and Challenger survives, else `UNDERDETERMINED`.
  */
 function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' {
   const v = normVerdict(j.framework_verdict);
-  const ew = normEngineWord(j.engine_result_word);
-  if (ew !== null) {
-    if (ew === 'CHALLENGER WINS' && v !== 'BROKEN') return 'UNDERDETERMINED';
-    if (ew === 'DEFENDER WINS' && v !== 'HELD' && v !== 'PARTIAL') return 'UNDERDETERMINED';
-    return ew;
-  }
-  const ds = String(j.defense_standing || '').trim().toUpperCase();
-  const cs = String(j.challenge_standing || '').trim().toUpperCase();
-  const dc = Number(j.conceded_links || 0);
-  const cc = Number(j.challenger_conceded_links || 0);
-  const bl = extractLastAuditV61BrokenLines(j.raw_text, j.seat);
-  const hasDefBroken = bl.includes('DEFENDER LINK BROKEN');
-  const hasChalBroken = bl.includes('CHALLENGER LINK BROKEN');
-  const hasRaw = Boolean(String(j.raw_text || '').trim());
-  const keyState = extractKeystoneStateFromRaw(j.raw_text);
+  if (v === 'OTHER') return 'UNDERDETERMINED';
 
-  if (v === 'HELD' || v === 'PARTIAL') {
-    const defCollapsed = ds === 'COLLAPSED' || dc >= 2;
-    const keyOk = hasRaw ? keyState === 'STANDS' : true;
-    return !defCollapsed && !hasDefBroken && keyOk ? 'DEFENDER WINS' : 'UNDERDETERMINED';
+  const hasExplicitRawProp = j.raw_text !== undefined;
+  const rawStr = String(j.raw_text ?? '');
+  const hasNonEmptyRaw = Boolean(rawStr.trim());
+  const emptyRawText = hasExplicitRawProp && !hasNonEmptyRaw;
+
+  // R3: never coerce null/undefined conceded counts to 0
+  const dc =
+    typeof j.conceded_links === 'number' && Number.isFinite(j.conceded_links)
+      ? j.conceded_links
+      : null;
+  const cc =
+    typeof j.challenger_conceded_links === 'number' && Number.isFinite(j.challenger_conceded_links)
+      ? j.challenger_conceded_links
+      : null;
+
+  const { defBroken, chalBroken } = extractRawCollisionBrokenCounts(j.raw_text, j.seat);
+  const keyState = hasNonEmptyRaw
+    ? extractKeystoneStateFromRaw(j.raw_text)
+    : hasExplicitRawProp
+      ? null
+      : v === 'BROKEN'
+        ? 'BROKEN'
+        : 'STANDS';
+
+  const derived = evaluateOption1ChainSurvival({
+    verdict: v,
+    defenseStanding: j.defense_standing,
+    challengeStanding: j.challenge_standing,
+    defenderConceded: dc,
+    challengerConceded: cc,
+    defenderBrokenLinks: defBroken,
+    challengerBrokenLinks: chalBroken,
+    keyState,
+    emptyRawText,
+  });
+
+  const ew = normEngineWord(j.engine_result_word);
+  if (ew === null) {
+    return derived.word ?? 'UNDERDETERMINED';
   }
-  if (v === 'BROKEN') {
-    const hasChallengeInfo =
-      Boolean(cs) || (typeof j.challenger_conceded_links === 'number' && Number.isFinite(j.challenger_conceded_links));
-    if (!hasChallengeInfo) return 'UNDERDETERMINED';
-    const chalCollapsed = cs === 'COLLAPSED' || cc >= 2;
-    const keyFailedPositively = hasRaw
-      ? keyState === 'BROKEN' || keyState === 'WITHDRAWN'
-      : true;
-    return !chalCollapsed && !hasChalBroken && keyFailedPositively ? 'CHALLENGER WINS' : 'UNDERDETERMINED';
+  if (ew === 'UNDERDETERMINED') {
+    return 'UNDERDETERMINED';
   }
-  return 'UNDERDETERMINED';
+  // Authoritative `ew` (`DEFENDER WINS` or `CHALLENGER WINS`) must agree with tag-agnostic Option 1 chain survival.
+  return derived.word === ew ? ew : 'UNDERDETERMINED';
 }
 
 function citationRuleBlocksSide(

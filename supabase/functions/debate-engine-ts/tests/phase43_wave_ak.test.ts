@@ -836,7 +836,7 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15 retired in Wave AS): bare K-SC RE
   const outTerra = scored.panel_judgments[0];
   assert.equal(outTerra.framework_verdict, 'PARTIAL');
   assert.equal(outTerra.verdict_tag, 'PARTIAL');
-  assert.equal(outTerra.engine_result_word, 'UNDERDETERMINED');
+  assert.equal(outTerra.engine_result_word, 'CHALLENGER WINS');
   assert.match(outTerra.raw_text, /KEYSTONE: D6 -- STANDS/);
   assert.equal(/superseded original STANDS under Commitment 15/.test(outTerra.raw_text), false);
 });

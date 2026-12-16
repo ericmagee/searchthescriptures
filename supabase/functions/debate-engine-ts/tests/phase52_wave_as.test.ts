@@ -188,14 +188,14 @@ const SAMPLE_ROUNDS_TEXT = [
 // WAS-0: Version Bump, Health 200 OK, 44/44 Mirror Parity, Hygiene, Draft Patch
 // ============================================================================
 
-test('WAS-0: SERVICE_VERSION === 0.55.0, /health 200 OK, 44/44 Vercel mirror byte parity, clean hygiene, draft rulebook patches OK', async () => {
-  assert.equal(SERVICE_VERSION, '0.55.0');
+test('WAS-0: SERVICE_VERSION >= 0.55.0, /health 200 OK, 44/44 Vercel mirror byte parity, clean hygiene, draft rulebook patches OK', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:5[5-9]|[6-9]\d)\.\d+$/);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as { ok: boolean; service_version: string };
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.55.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
@@ -258,8 +258,8 @@ test('WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail
       key: 'KEYSTONE: D6 -- STANDS',
       col: [],
     }).word,
-    'UNDERDETERMINED',
-    'Ruling 118: PARTIAL COLLAPSED (c=2) stays UNDERDETERMINED',
+    'CHALLENGER WINS',
+    'Wave AT Ruling 122: PARTIAL COLLAPSED (c=2) vs surviving Challenger -> CHALLENGER WINS',
   );
   assert.equal(
     rd386({
@@ -530,16 +530,16 @@ test('WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail
     syncedDef.text,
   );
 
-  // UNDERDETERMINED must leave WHICH HOLDS & FINAL untouched
+  // UNDERDETERMINED (2v2 COLLAPSED) must leave WHICH HOLDS & FINAL untouched
   const undRaw = [
-    'PARTIAL -- Collapsed.',
+    'PARTIAL -- Both sides collapsed.',
     'RESULT: DEFENDER WINS -- stale.',
     'CLAUSE: PARTIAL-2 -- n=6 w=0 k=0',
     'KEYSTONE: D6 -- STANDS',
     'DEFENSE STANDING: COLLAPSED -- L=6 c=2',
     'CONCEDED LINKS: 2',
-    'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
-    'CHALLENGER CONCEDED LINKS: 0',
+    'CHALLENGE STANDING: COLLAPSED -- L=6 c=2',
+    'CHALLENGER CONCEDED LINKS: 2',
     'FINAL: DEFENDER',
     'WHICH HOLDS: DEFENDER -- kept untouched on UNDERDETERMINED.',
   ].join('\n');
@@ -572,7 +572,7 @@ test('WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail
   assert.ok(POSTURE_HEADS[14].includes('separate from premise standing'));
   assert.ok(JUDGE_ENFORCER_JAGR.includes(spot3aSentence));
   assert.ok(CURE_RULE_GENERAL.includes('K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn]'));
-  assert.ok(PANEL_JUDGE_SYS_BASE.includes('verdict is HELD or PARTIAL, KEYSTONE: STANDS'));
+  assert.ok(PANEL_JUDGE_SYS_BASE.includes("When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions)"));
 });
 
 // ============================================================================
