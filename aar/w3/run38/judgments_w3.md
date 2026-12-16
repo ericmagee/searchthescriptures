@@ -80,3 +80,8 @@ NOT READ by me: the rounds (W1), enforcer rows and send-back items (W4), panel_p
 - qwen4max's one CHALLENGER tally point is P5, D6 vs C1 on Acts 2:30 (DEFENDER LINK BROKEN, FORCED); cross-seat line 2 applies to sol and deepseek only.
 - Prompt line confirmed by W1 at both commits; Mark 7:13 is in it and no round laid it.
 - sol: W1 reads the stored BROKEN as coming from DEFENSE COLLAPSED c=2 only.
+
+## After W4's check (W4 relay 19:26 CST 12-15; aar/w4/run38_firstrun_w4.md, last section; rows NOT READ by me)
+- deepseek D6 vs C6 moved twice: first by a pass-1 cure of a K-SU item (row 90243) that carried a grade change the cure code does not guard; then by send-back S5 (row 90357) from enforcer row 90273 (E-COL, right UNDERDETERMINED), second sample ergo row 90350 APPROVE. The override shows [L1] Romans 1:3, [L2] G4690, [L3] six verses and an [L4]; so the layers are on it in form. Suspicion told to the operator is now CHECKED: the move is real; the send-back carried layers; the first move came through an engine gap.
+- sol: S1 send-back wrote KEYSTONE BROKEN (Commitment 15); the ruling tail "yields PARTIAL-2" was left by a pattern miss; WHICH HOLDS and FINAL are not recomputed. k counts DEFENDER LINK BROKEN pairs only, so BROKEN-2 with k=0 is the code's defined state.
+- Commitment 8 holds no fact test; the ANSWER CHECK rule does, and Wave AQ added "A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact." qwen4max's Commitment 8 MISSES on labeled [L4] answers (Mark 7:8 [DR3] among them) go against that sentence: first-run measure of Wave AQ item 3 NOT MET in that seat.
