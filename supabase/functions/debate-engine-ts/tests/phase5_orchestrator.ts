@@ -65,6 +65,7 @@ async function main(): Promise<void> {
               challenge_standing: 'PROP-DEPENDENT',
               conceded_links: 0,
               challenger_conceded_links: 1,
+              reasoning: 'KEYSTONE: D1 -- STANDS -- Defender chain holds.',
               drv_items: [{ rule: 'K-V', four_layer_ok: true }, { rule: 'K-W' }, { rule: 'K-CMT' }],
             }),
             prompt_tokens: 120,

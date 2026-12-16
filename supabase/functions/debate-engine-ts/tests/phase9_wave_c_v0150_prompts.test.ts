@@ -485,7 +485,7 @@ async function main(): Promise<void> {
   console.log('\n5. Target 5 (F1): Judge Prompt Line 2 Exact 08.0/rd386 Alignment & Rulings 382/383');
   {
     const hasHeldRule = PANEL_JUDGE_SYS_BASE.includes(
-      "HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN. When HELD stands on an unbroken tied seat (0 broken links, equal standings and equal conceded counts, KEYSTONE: STANDS, and WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's chain-breaking burden (Commitment 8), so RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat's deciding vote). Every other HELD case gives UNDERDETERMINED.",
+      "When the defender's chain survives (verdict is HELD, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat's deciding vote).",
     );
     const panelNeutral =
       !/\bDG-\d+\b/i.test(PANEL_JUDGE_SYS_BASE) &&

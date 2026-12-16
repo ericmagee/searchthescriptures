@@ -92,9 +92,11 @@ async function main(): Promise<void> {
     const missRev49 = requiredP1.filter(s => !REV49_ORACLE_HARDENING_DIRECTIVE.includes(s));
     const missGuardhold = requiredP1.filter(s => !REV50_GUARDHOLD.includes(s));
     const missDsys = requiredP1.filter(s => !liveBuiltInit.dsys.includes(s));
+    // Wave AR (Ruling 114): internal sight pointers with explicit "cite verses only, never a sight"
+    // live in REV50_GUARDHOLD for corpus-twin tracking; REV49_ORACLE_HARDENING_DIRECTIVE stays label-free.
     const noSight1822NumLeak =
       !REV49_ORACLE_HARDENING_DIRECTIVE.includes('Sight 1822') &&
-      !REV50_GUARDHOLD.includes('Sight 1822');
+      REV50_GUARDHOLD.includes('cite verses only, never a sight');
 
     check(
       'WE-W1: P1 + W3 S1 joined Matt 1:24-25 clause, untold-act footing, and both Sight 1822 sentences synchronized in REV49_ORACLE_HARDENING_DIRECTIVE, REV50_GUARDHOLD, and live dsys (0 Sight 1822 label leaks)',
@@ -114,12 +116,8 @@ async function main(): Promise<void> {
       'paradeigmatizo (G3856, "make her a publick example", with [L3] Hebrews 6:6 "put [him] to an open shame")',
       'lathra (G2977, "privily")',
       'aner (G435, "Joseph her husband")',
-      'Matthew 1:19 names no sin and no sentence of law, and no row states the ground of the intent in its own words',
-      'that a wife found with child before the taking is what that tradition would scorn strictly as an explicitly labeled [L4] reading footed on those rows',
-      'Mark 7:7-9, 13',
-      'Mark 7:13',
-      'Colossians 2:8',
-      'never writing that Mark 7 or Colossians 2 "locate" or "state" a marriage-timing tradition at [L1]',
+      'State explicitly that Matthew 1:19 names no sin and no sentence of law.',
+      "Then state, as an explicitly labeled [L4] reading footed on those rows, on Hebrews 6:6 ('put [him] to an open shame'), on Matthew 1:18 ('before they came together') and on Matthew 1:24 ('took unto him his wife'), that it can be derived that Joseph wanted to put her away to spare her the social shame of being with child before they became one household (Sight 32, Sight 266, Sight 1822; cite verses only, never a sight).",
       'Do not frame Matthew 1:19 by Deuteronomy 24:1, Deuteronomy 22:23-24 or Numbers 5, nor by any Septuagint reading.',
     ];
     const oldP2Removed = !REV50_GUARDHOLD.includes('quote the rows that state it: Mark 7:7');

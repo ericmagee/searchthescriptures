@@ -1188,8 +1188,8 @@ test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades gr
 // WP-13 (WALL-15157 Item 3 / N5): AUDIT v61 ENGINE RESULT RULE: Text
 // ============================================================================
 
-test('WP-13 (N5): ert386 emits Wave M Commitment 8 RULE text on unbroken 0v0 HELD seats while preserving KB-0030 on 1v1 ties', () => {
-  // 1. Wave M unbroken 0v0 HELD seat
+test('WP-13 (N5): ert386 emits Wave AR Ruling 110/112/113 two-step link-survival RULE text across surviving and collapsed seats', () => {
+  // 1. Unbroken 0v0 HELD seat -> DEFENDER WINS
   const r0v0 = rd386({
     verdict: 'HELD',
     dst: 'SELF-SUPPORTED',
@@ -1227,13 +1227,14 @@ test('WP-13 (N5): ert386 emits Wave M Commitment 8 RULE text on unbroken 0v0 HEL
   assert.equal(e0v0.word, 'DEFENDER WINS');
   assert.ok(
     e0v0.tag.includes(
-      'RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the Wave M unbroken 0v0 HELD clause (Commitment 8);',
+      'RULE: Ruling 110/112/113 two-step link-survival scoring (engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS);',
     ),
-    `expected Wave M Commitment 8 RULE text on 0v0 HELD, got: ${e0v0.tag}`,
+    `expected Wave AR two-step link-survival RULE text on 0v0 HELD, got: ${e0v0.tag}`,
   );
-  assert.equal(e0v0.tag.includes('KB-0030'), false, '0v0 unbroken HELD tag must not cite tie rule KB-0030');
+  assert.equal(e0v0.tag.includes('KB-0030'), false, '0v0 unbroken HELD tag must not cite retired tie rule KB-0030');
 
-  // 2. Genuine 1v1 PROP-DEPENDENT tie keeps tie rule KB-0030
+  // 2. Wave AR (Ruling 112): 1v1 PROP-DEPENDENT HELD (1 strike survives) -> DEFENDER WINS;
+  // 2v2 COLLAPSED HELD -> UNDERDETERMINED
   const r1v1 = rd386({
     verdict: 'HELD',
     dst: 'PROP-DEPENDENT',
@@ -1244,25 +1245,27 @@ test('WP-13 (N5): ert386 emits Wave M Commitment 8 RULE text on unbroken 0v0 HEL
     key: 'KEYSTONE: D6 -- STANDS',
     whichHolds: 'DEFENDER',
   });
-  assert.equal(r1v1.word, 'UNDERDETERMINED');
+  assert.equal(r1v1.word, 'DEFENDER WINS');
   assert.equal(Boolean(r1v1.unbroken0v0Held), false);
 
-  const raw1v1 = raw0v0
-    .replace('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0', 'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1')
-    .replace('CONCEDED LINKS: 0', 'CONCEDED LINKS: 1')
-    .replace('CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0', 'CHALLENGE STANDING: PROP-DEPENDENT -- L=6 c=1')
-    .replace('CHALLENGER CONCEDED LINKS: 0', 'CHALLENGER CONCEDED LINKS: 1');
-  const e1v1 = ert386(raw1v1, 'sol', {
+  const raw2v2Collapsed = raw0v0
+    .replace('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0', 'DEFENSE STANDING: COLLAPSED -- L=6 c=2')
+    .replace('CONCEDED LINKS: 0', 'CONCEDED LINKS: 2')
+    .replace('CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0', 'CHALLENGE STANDING: COLLAPSED -- L=6 c=2')
+    .replace('CHALLENGER CONCEDED LINKS: 0', 'CHALLENGER CONCEDED LINKS: 2');
+  const e2v2 = ert386(raw2v2Collapsed, 'sol', {
     verdict_tag: 'HELD',
-    defense_standing: 'PROP-DEPENDENT',
-    challenge_standing: 'PROP-DEPENDENT',
-    conceded_links: 1,
-    challenger_conceded_links: 1,
+    defense_standing: 'COLLAPSED',
+    challenge_standing: 'COLLAPSED',
+    conceded_links: 2,
+    challenger_conceded_links: 2,
   });
-  assert.equal(e1v1.word, 'UNDERDETERMINED');
+  assert.equal(e2v2.word, 'UNDERDETERMINED');
   assert.ok(
-    e1v1.tag.includes('RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030;'),
-    `expected tie rule KB-0030 on 1v1 tie, got: ${e1v1.tag}`,
+    e2v2.tag.includes(
+      'RULE: Ruling 110/112/113 two-step link-survival scoring (engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS);',
+    ),
+    `expected Wave AR two-step link-survival RULE text on 2v2 collapsed seat, got: ${e2v2.tag}`,
   );
 });
 

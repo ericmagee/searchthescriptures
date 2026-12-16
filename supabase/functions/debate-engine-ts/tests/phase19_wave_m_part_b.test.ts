@@ -138,7 +138,7 @@ check(
     const c7Phrase =
       "In my LINK TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions; Commitment 8's standard of a fact that the quoted rows, read together, do not give stays on the collision and answer grades themselves). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.";
     const c8Phrase =
-      "When neither chain breaks and both standings and conceded counts are equal, the defender's unbroken chain stands under this chain-breaking burden, and LINK TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
+      "When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING not COLLAPSED [0 or 1 conceded/unexhibited premises], 0 DEFENDER LINK BROKEN collisions, and no EXCLUSIVITY UNMET), the defender's unbroken chain stands under this chain-breaking burden, and LINK TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
     const c17Phrase =
       'At the verdict I set the two whole positions side by side, read each with all its witnesses together, and name the one that holds; my grades and LINK TALLY FINAL line agree with it, and on an unbroken tied seat my WHICH HOLDS line is my deciding vote.';
 
@@ -200,7 +200,7 @@ check(
       PANEL_JUDGE_SYS_BASE.includes('ANSWER CHECK counts are shown for visibility only and do not mechanically decide the tally.'),
     );
     assert.ok(
-      PANEL_JUDGE_SYS_BASE.includes('UNDERDETERMINED when, read together, they leave the topic open.'),
+      PANEL_JUDGE_SYS_BASE.includes('Otherwise, RESULT is UNDERDETERMINED.'),
       'Draft anchor sentence must remain verbatim in PANEL_JUDGE_SYS_BASE',
     );
 
@@ -236,15 +236,15 @@ check(
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'the defender\'s chain survived the challenger\'s chain-breaking burden (Commitment 8), so RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
+        'When the defender\'s chain survives (verdict is HELD, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
       ),
-      'V2: Line 2 RESULT must state crisp unbroken 0v0 HELD -> DEFENDER WINS pure-tally rule',
+      'Wave AR 2.4 A: Line 2 RESULT must state two-step link-survival DEFENDER WINS rule',
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'on an unbroken tied seat (HELD, 0 broken links, equal standings and conceded counts, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat\'s deciding vote.',
+        'on an unbroken tied seat (HELD, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat\'s deciding vote.',
       ),
-      'V2: WHOLE POSITIONS must close cleanly on WHICH HOLDS: DEFENDER deciding vote with no dead CHALLENGER > DEFENDER clause',
+      'Wave AR 2.4 C: WHOLE POSITIONS must close cleanly on WHICH HOLDS: DEFENDER deciding vote with no dead CHALLENGER > DEFENDER clause',
     );
 
     // K-TALLY commitment mapping, LIVE status, & G6 non-evicting soft cure set
@@ -830,12 +830,14 @@ check(
     assert.equal(v2Misaligned.word, 'DEFENDER WINS', 'V2: misaligned 0/2/0 tally must NEVER turn unbroken 0v0 HELD into UNDERDETERMINED');
     assert.equal(v2Misaligned.tie, false);
 
-    // Missing WHICH HOLDS: DEFENDER on 0v0 HELD stays UNDERDETERMINED
-    assert.equal(rd386({ ...base0v0, whichHolds: null, tally: null }).word, 'UNDERDETERMINED');
-    assert.equal(rd386({ ...base0v0, whichHolds: 'CHALLENGER', tally: null }).word, 'UNDERDETERMINED');
+    // Wave AR (Rulings 110 & 112): surviving Defender (HELD, KEYSTONE: STANDS, not COLLAPSED, 0 broken) -> DEFENDER WINS
+    // regardless of whichHolds; COLLAPSED Defender or DEFENDER LINK BROKEN -> UNDERDETERMINED
+    assert.equal(rd386({ ...base0v0, whichHolds: null, tally: null }).word, 'DEFENDER WINS');
+    assert.equal(rd386({ ...base0v0, dst: 'COLLAPSED', cd: 2, tally: null }).word, 'UNDERDETERMINED');
 
-    // 1v1 PROP-DEPENDENT symmetric tie stays UNDERDETERMINED (KB-0030 preserved)
-    const tie1v1 = rd386({
+    // Wave AR (Ruling 112): 1v1 PROP-DEPENDENT (1 strike survives) with HELD & KEYSTONE: STANDS -> DEFENDER WINS;
+    // 2v2 COLLAPSED stays UNDERDETERMINED
+    const surv1v1 = rd386({
       verdict: 'HELD',
       dst: 'PROP-DEPENDENT',
       cst: 'PROP-DEPENDENT',
@@ -845,8 +847,19 @@ check(
       key: 'KEYSTONE: D1 -- STANDS',
       whichHolds: 'DEFENDER',
     });
-    assert.equal(tie1v1.word, 'UNDERDETERMINED');
-    assert.equal(tie1v1.tie, true);
+    assert.equal(surv1v1.word, 'DEFENDER WINS');
+    assert.equal(surv1v1.tie, false);
+    const col2v2 = rd386({
+      verdict: 'HELD',
+      dst: 'COLLAPSED',
+      cst: 'COLLAPSED',
+      cd: 2,
+      cc: 2,
+      col: [{ link: 'D1 vs C1', grade: 'STANDS' }],
+      key: 'KEYSTONE: D1 -- STANDS',
+      whichHolds: 'DEFENDER',
+    });
+    assert.equal(col2v2.word, 'UNDERDETERMINED');
 
     // Non-tie HELD (0v1) and CHALLENGER LINK BROKEN preserve DEFENDER WINS; BROKEN preserves ASK 586 J1
     assert.equal(
@@ -914,13 +927,21 @@ check(
     });
     assert.equal(spHeldNeverChalWin.outcome, 'UNDERDETERMINED', 'Option A: HELD seats must never yield CHALLENGER PREVAILS');
 
-    const sp1v1Tie = runScorePanel({
+    const sp1v1Survive = runScorePanel({
       judgments: [
         { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'PROP-DEPENDENT', conceded_links: 1, challenger_conceded_links: 1 },
         { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'PROP-DEPENDENT', challenge_standing: 'PROP-DEPENDENT', conceded_links: 1, challenger_conceded_links: 1 },
       ],
     });
-    assert.equal(sp1v1Tie.outcome, 'UNDERDETERMINED', '1v1 PROP-DEPENDENT tie stays UNDERDETERMINED');
+    assert.equal(sp1v1Survive.outcome, 'DEFENDER PREVAILS', 'Wave AR Ruling 112: 1v1 PROP-DEPENDENT HELD survives -> DEFENDER PREVAILS');
+
+    const sp2v2Collapsed = runScorePanel({
+      judgments: [
+        { seat: 'sol', framework_verdict: 'HELD', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2 },
+        { seat: 'chatgpt', framework_verdict: 'HELD', defense_standing: 'COLLAPSED', challenge_standing: 'COLLAPSED', conceded_links: 2, challenger_conceded_links: 2 },
+      ],
+    });
+    assert.equal(sp2v2Collapsed.outcome, 'UNDERDETERMINED', '2v2 COLLAPSED stays UNDERDETERMINED');
   },
 );
 
@@ -1058,7 +1079,7 @@ check(
       {
         run: 'TS7',
         expectedOldOutcome: 'UNDERDETERMINED',
-        expectedNewOutcome: 'UNDERDETERMINED',
+        expectedNewOutcome: 'CHALLENGER PREVAILS',
         rows: loadRun('TS7', 'run_ts7_judgments.json'),
       },
       {
@@ -1094,7 +1115,11 @@ check(
       [1382, 1383, 1384, 1385, 1386, 1387, 1388, 1389, 1390, 1391, 1392, 1393, 1394, 1395, 1396, 1397, 1398, 1399],
     );
 
-    const expectedFlippedIds = new Set([1388, 1391, 1394, 1397, 1398, 1399]);
+    // Wave AR (Rulings 110 & 112): 6 unbroken 0v0 HELD rows flip UNDERDETERMINED -> DEFENDER WINS,
+    // PLUS 3 BROKEN PROP-DEPENDENT (c=1) Challenger rows (1384 TS6, 1385/1386 TS7) flip UNDERDETERMINED -> CHALLENGER WINS
+    // (TS6 stays 2-1 DEFENDER PREVAILS; TS7 flips UNDERDETERMINED -> 3-0 CHALLENGER PREVAILS; historical DB rows remain timestamp-fenced).
+    const expectedFlippedIds = new Set([1384, 1385, 1386, 1388, 1391, 1394, 1397, 1398, 1399]);
+    const chalFlippedIds = new Set([1384, 1385, 1386]);
     const flippedIds: number[] = [];
     const unchangedIds: number[] = [];
 
@@ -1107,7 +1132,7 @@ check(
           ? storedV61Matches[storedV61Matches.length - 1][1].trim().toUpperCase()
           : null;
 
-        // Recompute under Wave M Part B ert386
+        // Recompute under Wave AR ert386
         const newErt = ert386(row.verdict_raw, row.seat, {
           verdict_tag: row.verdict_tag,
           defense_standing: row.defense_standing,
@@ -1130,12 +1155,16 @@ check(
 
         if (newErt.word !== oldWord) {
           assert.equal(oldWord, 'UNDERDETERMINED', `Row ${row.id} unexpected oldWord=${oldWord}`);
-          assert.equal(newErt.word, 'DEFENDER WINS', `Row ${row.id} unexpected newWord=${newErt.word}`);
-          assert.equal(
-            extractWhichHoldsSide(krulText(row.verdict_raw).T),
-            'DEFENDER',
-            `Flipped row ${row.id} must have WHICH HOLDS: DEFENDER`,
-          );
+          if (chalFlippedIds.has(row.id)) {
+            assert.equal(newErt.word, 'CHALLENGER WINS', `Row ${row.id} unexpected newWord=${newErt.word}`);
+          } else {
+            assert.equal(newErt.word, 'DEFENDER WINS', `Row ${row.id} unexpected newWord=${newErt.word}`);
+            assert.equal(
+              extractWhichHoldsSide(krulText(row.verdict_raw).T),
+              'DEFENDER',
+              `Flipped row ${row.id} must have WHICH HOLDS: DEFENDER`,
+            );
+          }
           flippedIds.push(row.id);
         } else {
           unchangedIds.push(row.id);
@@ -1191,8 +1220,8 @@ check(
       }
     }
 
-    assert.equal(flippedIds.length, 6, `Expected 6/18 flipped rows, got ${flippedIds.length}: ${flippedIds.join(',')}`);
-    assert.equal(unchangedIds.length, 12, `Expected 12/18 untouched rows, got ${unchangedIds.length}`);
+    assert.equal(flippedIds.length, 9, `Expected 9/18 flipped rows (6 0v0 HELD + 3 PROP-DEPENDENT BROKEN), got ${flippedIds.length}: ${flippedIds.join(',')}`);
+    assert.equal(unchangedIds.length, 9, `Expected 9/18 untouched rows, got ${unchangedIds.length}`);
     assert.deepEqual(flippedIds, [...expectedFlippedIds]);
 
     // Synthetic Pure Tally & WALL-15099 V2 misaligned 0/2/0 replay over real stored Run 11 row 1398 (sol)
@@ -1261,7 +1290,7 @@ check(
       call_costs: [],
     };
     const md = formatDebateMarkdown(cp);
-    assert.ok(md.includes('Unbroken-chain tie rule (Wave M / Commitment 8)'));
+    assert.ok(md.includes('Unbroken-chain survival rule (Rulings 110 & 112 / Commitment 8)'));
     assert.equal(md.includes('resolves to UNDERDETERMINED unless the judge states a clear winner'), false);
 
     // Verify 44/44 runtime TS mirror byte parity

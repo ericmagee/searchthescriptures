@@ -8,17 +8,22 @@ export interface PanelSeatScoreInput {
   conceded_links: number;
   challenger_conceded_links: number;
   /**
-   * Optional per-seat `[AUDIT v61] WORD` / `rd386` derived outcome word.
-   * Callers should supply `engine_result_word` from `parse_judgment` so `HELD` KB-0030
-   * ties (e.g. `0v0` `SELF-SUPPORTED` vs `SELF-SUPPORTED`) derive `UNDERDETERMINED` accurately.
+   * Authoritative per-seat Step 1 `[AUDIT v61] WORD` / `rd386` outcome word
+   * (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`).
    */
   engine_result_word?: string | null;
+  /** Optional raw judgment text carrying `[AUDIT v61: ENGINE RESULT ... BROKEN LINES ...]` & `KEYSTONE:`. */
+  raw_text?: string | null;
   removed?: boolean;
 }
 
 export interface ScorePanelInput {
   run_token?: string;
   judgments: PanelSeatScoreInput[];
+  /** Optional confirmed closing contradiction / conceded-ground forfeit sides (`pkgCFO`: `'DEFENDER' | 'CHALLENGER'`). */
+  cfo_sides?: string[] | null;
+  /** Optional KJV citation check payload (`{ unavailable?: boolean, items?: Array<{ side?, load_bearing?, status? }> }`). */
+  citation_check?: Record<string, unknown> | null;
 }
 
 export interface SeatConsistencyFlag {
@@ -65,43 +70,90 @@ function normEngineWord(raw: unknown): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UN
   return null;
 }
 
-/**
- * Live `LIB[1286]` `rd386` / `ASK 404` (ruling 494) per-seat outcome word for BROKEN seats:
- * `BROKEN` yields `CHALLENGER WINS` only when `challenge_standing === 'SELF-SUPPORTED'`
- * (and not overridden to `UNDERDETERMINED` by `engine_result_word`); otherwise `UNDERDETERMINED`.
- */
-function seatBrokenYieldsChallengerWin(j: PanelSeatScoreInput): boolean {
-  const ew = normEngineWord(j.engine_result_word);
-  if (ew !== null) return ew === 'CHALLENGER WINS';
-  const cs = String(j.challenge_standing || '').trim().toUpperCase();
-  return cs === 'SELF-SUPPORTED';
+function extractLastAuditV61BrokenLines(rawText: string | null | undefined, seat: string): string {
+  const txt = String(rawText || '');
+  if (!txt) return '';
+  let lastBl = '';
+  for (const m of txt.matchAll(/\[AUDIT v61: ENGINE RESULT -- SEAT: ([^;\]]*); ([^\]]*)\]/g)) {
+    if (seat && m[1].trim() !== seat.trim()) continue;
+    const blM = m[2].match(/BROKEN LINES ([^;]*)/);
+    if (blM) lastBl = blM[1];
+  }
+  return lastBl;
+}
+
+function extractKeystoneStateFromRaw(rawText: string | null | undefined): string | null {
+  const txt = String(rawText || '').replace(/[*_`]+/g, '');
+  if (!txt) return null;
+  for (const rawLine of txt.split(/\r?\n/)) {
+    const line = rawLine.replace(/^[\s\-\u2022>#]+/, '').trim();
+    const m = line.match(
+      /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
+    );
+    if (m) return m[1].toUpperCase();
+  }
+  return null;
 }
 
 /**
- * Live `LIB[1286]` `rd386` + Wave M Part B (`WALL-15080 3b & 4(i)` Option A) per-seat outcome word
- * for HELD seats:
- * - When `engine_result_word` is supplied (authoritative `ert386`/`rd386` output), requires
- *   `'DEFENDER WINS'` (so Option A `c > d` Commitment 17 mismatches, `BAR` overrides, and
- *   missing `WHICH HOLDS: DEFENDER` seats stay `UNDERDETERMINED`; `HELD` seats never yield
- *   `CHALLENGER WINS`, preserving `ASK 586` Keystone Lock & `ASK 488`).
- * - When `engine_result_word` is omitted, an unbroken `0v0` `SELF-SUPPORTED` vs `SELF-SUPPORTED`
- *   `HELD` seat yields `DEFENDER WINS` (`true`), while `ds !== 'SELF-SUPPORTED'` or `dc > 0 && dc >= cc`
- *   (e.g. `1v1` `PROP-DEPENDENT` tie) still yields `UNDERDETERMINED` (`false`).
+ * Wave AR (`Rulings 110, 112, 113`): Step 1 per-seat outcome word.
+ * Uses authoritative `engine_result_word` when supplied; otherwise falls back to exact Step 1
+ * link-survival rules (`HELD` + positive `KEYSTONE: STANDS` when raw present + Defender not
+ * collapsed + 0 defender broken -> `DEFENDER WINS`; `BROKEN` + positive keystone
+ * `BROKEN`/`WITHDRAWN` when raw present + Challenger not collapsed + 0 challenger broken ->
+ * `CHALLENGER WINS`; else `UNDERDETERMINED`).
  */
-function seatHeldYieldsDefenderWin(j: PanelSeatScoreInput): boolean {
+function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' {
+  const v = normVerdict(j.framework_verdict);
   const ew = normEngineWord(j.engine_result_word);
-  if (ew !== null) return ew === 'DEFENDER WINS';
+  if (ew !== null) {
+    if (ew === 'CHALLENGER WINS' && v !== 'BROKEN') return 'UNDERDETERMINED';
+    if (ew === 'DEFENDER WINS' && v !== 'HELD') return 'UNDERDETERMINED';
+    return ew;
+  }
   const ds = String(j.defense_standing || '').trim().toUpperCase();
   const cs = String(j.challenge_standing || '').trim().toUpperCase();
   const dc = Number(j.conceded_links || 0);
   const cc = Number(j.challenger_conceded_links || 0);
-  if (ds && ds !== 'SELF-SUPPORTED') return false;
-  if (dc > 0 && dc >= cc) return false;
-  // Unbroken 0v0 HELD (SELF-SUPPORTED vs SELF-SUPPORTED) yields DEFENDER WINS under Wave M Part B
-  // Option A + Commitment 8 chain-breaking burden (WALL-15080 3b & 4(i)); non-SELF-SUPPORTED or
-  // dc > 0 symmetric ties remain UNDERDETERMINED above.
-  if (ds === 'SELF-SUPPORTED' && cs === 'SELF-SUPPORTED' && dc === 0 && cc === 0) return true;
-  return true;
+  const bl = extractLastAuditV61BrokenLines(j.raw_text, j.seat);
+  const hasDefBroken = bl.includes('DEFENDER LINK BROKEN');
+  const hasChalBroken = bl.includes('CHALLENGER LINK BROKEN');
+  const hasRaw = Boolean(String(j.raw_text || '').trim());
+  const keyState = extractKeystoneStateFromRaw(j.raw_text);
+
+  if (v === 'HELD') {
+    const defCollapsed = ds === 'COLLAPSED' || dc >= 2;
+    const keyOk = hasRaw ? keyState === 'STANDS' : true;
+    return !defCollapsed && !hasDefBroken && keyOk ? 'DEFENDER WINS' : 'UNDERDETERMINED';
+  }
+  if (v === 'BROKEN') {
+    const chalCollapsed = cs === 'COLLAPSED' || cc >= 2;
+    const keyFailedPositively = hasRaw
+      ? keyState === 'BROKEN' || keyState === 'WITHDRAWN'
+      : true;
+    return !chalCollapsed && !hasChalBroken && keyFailedPositively ? 'CHALLENGER WINS' : 'UNDERDETERMINED';
+  }
+  return 'UNDERDETERMINED';
+}
+
+function citationRuleBlocksSide(
+  citationCheck: Record<string, unknown> | null | undefined,
+  prevailingSide: 'DEFENDER' | 'CHALLENGER',
+): boolean {
+  if (!citationCheck || typeof citationCheck !== 'object') return false;
+  if (citationCheck.unavailable === true) return true;
+  const items = Array.isArray(citationCheck.items) ? citationCheck.items : [];
+  return items.some(it => {
+    if (!it || typeof it !== 'object') return false;
+    const rec = it as Record<string, unknown>;
+    const side = String(rec.side || '').trim().toUpperCase();
+    const status = String(rec.status || '').trim().toUpperCase();
+    return (
+      side === prevailingSide &&
+      rec.load_bearing === true &&
+      (status.startsWith('WORDING NOT FOUND IN ') || status === 'CITED VERSE DOES NOT EXIST')
+    );
+  });
 }
 
 export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
@@ -145,37 +197,83 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
 
   // Panel quorum requires at least 2 seated judges (matches live derive_debate_outcome quorum).
   if (seated.length >= 2) {
-    const maj = Math.floor(seated.length / 2) + 1;
+    const nc = seated.length;
+    const maj = Math.floor(nc / 2) + 1;
+    let isTwoSeatContested = false;
+
     if (counts.HELD >= maj) {
       panel_verdict = 'HELD';
-      const defWins = seated.filter(
-        j => normVerdict(j.framework_verdict) === 'HELD' && seatHeldYieldsDefenderWin(j),
-      ).length;
-      outcome = defWins >= maj ? 'DEFENDER PREVAILS' : 'UNDERDETERMINED';
-      panel_split = `${counts.HELD}-${seated.length - counts.HELD}${removedSuffix}`;
+      panel_split = `${counts.HELD}-${nc - counts.HELD}${removedSuffix}`;
     } else if (counts.BROKEN >= maj) {
       panel_verdict = 'BROKEN';
-      const chalWins = seated.filter(
-        j => normVerdict(j.framework_verdict) === 'BROKEN' && seatBrokenYieldsChallengerWin(j),
-      ).length;
-      outcome = chalWins >= maj ? 'CHALLENGER PREVAILS' : 'UNDERDETERMINED';
-      panel_split = `${counts.BROKEN}-${seated.length - counts.BROKEN}${removedSuffix}`;
+      panel_split = `${counts.BROKEN}-${nc - counts.BROKEN}${removedSuffix}`;
     } else if (counts.PARTIAL >= maj) {
       panel_verdict = 'PARTIAL';
-      const defWins = seated.filter(j => normEngineWord(j.engine_result_word) === 'DEFENDER WINS').length;
-      const chalWins = seated.filter(j => normEngineWord(j.engine_result_word) === 'CHALLENGER WINS').length;
-      outcome = defWins >= maj ? 'DEFENDER PREVAILS' : chalWins >= maj ? 'CHALLENGER PREVAILS' : 'UNDERDETERMINED';
-      panel_split = `${counts.PARTIAL}-${seated.length - counts.PARTIAL}${removedSuffix}`;
-    } else if (seated.length === 2 && counts.OTHER < 2) {
-      // Live Postgres derive_debate_outcome (Run 45417): any 2-seat 1-1 disagreement across the
-      // closed set ['HELD', 'PARTIAL', 'BROKEN'] yields CONTESTED / UNGRADED -- REVIEW / 1-1.
+      panel_split = `${counts.PARTIAL}-${nc - counts.PARTIAL}${removedSuffix}`;
+    } else if (nc === 2 && counts.OTHER < 2) {
+      // Live Postgres derive_debate_outcome (Run 45417) 2-seat 1-1 contested ungraded carveout.
+      isTwoSeatContested = true;
       panel_verdict = 'CONTESTED';
       outcome = 'UNGRADED \u2014 REVIEW';
       panel_split = `1-1${removedSuffix}`;
     } else {
       panel_verdict = 'SPLIT';
-      outcome = 'SPLIT';
       panel_split = `${counts.HELD}-${counts.BROKEN}-${counts.PARTIAL + counts.OTHER}${removedSuffix}`;
+    }
+
+    if (!isTwoSeatContested) {
+      // Step 2 (Rulings 110, 112, 113): uniform strict majority (> 50%, e.g. 2-of-3) across
+      // ALL seated judges' Step 1 outcome words (`dw * 2 > nc`, `cw * 2 > nc`).
+      let dw = 0;
+      let cw = 0;
+      for (const j of seated) {
+        const sw = seatStep1ResultWord(j);
+        if (sw === 'DEFENDER WINS') dw++;
+        else if (sw === 'CHALLENGER WINS') cw++;
+      }
+      if (dw * 2 > nc) {
+        outcome = 'DEFENDER PREVAILS';
+      } else if (cw * 2 > nc) {
+        outcome = 'CHALLENGER PREVAILS';
+      } else {
+        outcome = 'UNDERDETERMINED';
+      }
+
+      // Standing integrity override 1: pkgCFO (confirmed closing contradiction / conceded-ground forfeit)
+      const cfoSet = new Set((input.cfo_sides || []).map(s => String(s || '').trim().toUpperCase()));
+      if (cfoSet.has('DEFENDER') && outcome === 'DEFENDER PREVAILS') {
+        outcome = 'UNDERDETERMINED';
+      }
+      if (cfoSet.has('CHALLENGER') && outcome === 'CHALLENGER PREVAILS') {
+        outcome = 'UNDERDETERMINED';
+      }
+
+      // Standing integrity override 2: C0 (`^COLLAPSED` only -- 2+ strikes; PROP-DEPENDENT removed per Ruling 112)
+      // + ASK 517 (`BROKEN LINES`) on >= 2 seated judges against the prevailing side.
+      if (outcome === 'DEFENDER PREVAILS' || outcome === 'CHALLENGER PREVAILS') {
+        const isChal = outcome === 'CHALLENGER PREVAILS';
+        const brokenNeedle = isChal ? 'CHALLENGER LINK BROKEN' : 'DEFENDER LINK BROKEN';
+        const collapsedOrBrokenCount = seated.filter(j => {
+          const st = String(isChal ? j.challenge_standing : j.defense_standing || '')
+            .trim()
+            .toUpperCase();
+          const conc = Number(isChal ? j.challenger_conceded_links : j.conceded_links || 0);
+          const bl = extractLastAuditV61BrokenLines(j.raw_text, j.seat);
+          return st === 'COLLAPSED' || conc >= 2 || (Boolean(bl) && bl.includes(brokenNeedle));
+        }).length;
+        if (collapsedOrBrokenCount >= 2) {
+          outcome = 'UNDERDETERMINED';
+        }
+      }
+
+      // Standing integrity override 3: KJV Citation Rule
+      if (outcome === 'DEFENDER PREVAILS' || outcome === 'CHALLENGER PREVAILS') {
+        const prevSide: 'DEFENDER' | 'CHALLENGER' =
+          outcome === 'DEFENDER PREVAILS' ? 'DEFENDER' : 'CHALLENGER';
+        if (citationRuleBlocksSide(input.citation_check, prevSide)) {
+          outcome = 'UNGRADED \u2014 REVIEW';
+        }
+      }
     }
   } else if (seated.length === 1) {
     // Live derive_debate_outcome parity: 1 seated judge is below 2-seat quorum -> UNGRADED / UNGRADED -- REVIEW

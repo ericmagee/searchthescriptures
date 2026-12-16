@@ -297,17 +297,17 @@ test('WU-2: Synthesis rubric and D3/C3/D4/C4 debater templates align symmetrical
 // WU-3: Oracle-Only REV50_GUARDHOLD MATTHEW 1:19 Line Alignment (WALL-15332)
 // ============================================================================
 
-test('WU-3: Oracle-only REV50_GUARDHOLD MATTHEW 1:19 carries exact WALL-15332 swap, preserves [L4]/Mark 7/Col 2:8, and never leaks outside Oracle dsys', () => {
+test('WU-3: Oracle-only REV50_GUARDHOLD MATTHEW 1:19 carries Wave AR B0/B1 social-shame wording and never leaks outside Oracle dsys', () => {
   const OLD_PHRASE = 'the stigma of the broken tradition of waiting for the ceremony';
-  const NEW_PHRASE = 'that a wife found with child before the taking is what that tradition would scorn';
+  const NEW_PHRASE = 'the social shame of being with child before they became one household';
 
   // Exact swap verified on REV50_GUARDHOLD
   assert.ok(!REV50_GUARDHOLD.includes(OLD_PHRASE), 'old ceremony phrase must be removed from REV50_GUARDHOLD');
   assert.ok(
     REV50_GUARDHOLD.includes(
-      `Then state ${NEW_PHRASE} strictly as an explicitly labeled [L4] reading footed on those rows and on Mark 7:7-9, 13`,
+      "Then state, as an explicitly labeled [L4] reading footed on those rows, on Hebrews 6:6 ('put [him] to an open shame'), on Matthew 1:18 ('before they came together') and on Matthew 1:24 ('took unto him his wife'), that it can be derived that Joseph wanted to put her away to spare her the social shame of being with child before they became one household (Sight 32, Sight 266, Sight 1822; cite verses only, never a sight).",
     ),
-    'exact WALL-15332 phrase + [L4] + Mark 7:7-9, 13 context must stand intact in REV50_GUARDHOLD',
+    'exact Wave AR B1 social-shame reading must stand intact in REV50_GUARDHOLD',
   );
 
   // Rest of MATTHEW 1:19 clause 100% preserved
@@ -317,13 +317,7 @@ test('WU-3: Oracle-only REV50_GUARDHOLD MATTHEW 1:19 carries exact WALL-15332 sw
     'paradeigmatizo (G3856, "make her a publick example", with [L3] Hebrews 6:6 "put [him] to an open shame")',
     'lathra (G2977, "privily")',
     'aner (G435, "Joseph her husband")',
-    'State explicitly that Matthew 1:19 names no sin and no sentence of law, and no row states the ground of the intent in its own words.',
-    "Mark 7:7 'Howbeit in vain do they worship me, teaching [for] doctrines the commandments of men'",
-    "Mark 7:8 'For laying aside the commandment of God, ye hold the tradition of men'",
-    "Mark 7:9 'Full well ye reject the commandment of God, that ye may keep your own tradition'",
-    "Mark 7:13 'Making the word of God of none effect through your tradition'",
-    "Colossians 2:8 ('after the tradition of men, after the rudiments of the world, and not after Christ')",
-    'never writing that Mark 7 or Colossians 2 "locate" or "state" a marriage-timing tradition at [L1].',
+    'State explicitly that Matthew 1:19 names no sin and no sentence of law.',
     'Do not frame Matthew 1:19 by Deuteronomy 24:1, Deuteronomy 22:23-24 or Numbers 5, nor by any Septuagint reading.',
   ]) {
     assert.ok(REV50_GUARDHOLD.includes(mustKeep), `REV50_GUARDHOLD must preserve: ${mustKeep}`);

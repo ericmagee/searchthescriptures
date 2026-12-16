@@ -48,6 +48,7 @@ import {
   ert386,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
+  findDefenderKeystoneCountedPremise,
   runAlternateMerge,
   runCureEvaluate,
   runEnforcerAudit,
@@ -4185,6 +4186,119 @@ export function groupEPremDisagreementsForSendBack(
 }
 
 /**
+ * Wave AR (`BUG-R38-1`, code-only Enforcer flip-flop guard):
+ * Before queueing Stage-1 send-backs (covering BOTH primary panel AND alternate/reserve panel paths),
+ * suppresses any Stage-1 `E-KEY RIGHT: STANDS` override (logging it `RECORD-ONLY`) whenever that seat
+ * already counts the Defender Keystone `D<n>`'s own premise in `CONCEDED LINKS` (even if `E-PREM`
+ * also proposes sparing that premise). Send-back then tests ONLY `E-PREM`, and Commitment 15
+ * resolves `KEYSTONE` cleanly afterward without flipping `STANDS -> BROKEN` at Gate 1.
+ */
+export function suppressStage1ConflictingEKeyStands(
+  disagreements: ReturnType<typeof runEnforcerAudit>['disagreements'],
+  jeRows: EnforcerLogEntry[],
+  seatOutcomes: JudgeSeatOutcome[],
+  rounds: DebateRoundsMap | null | undefined,
+  meta?: { run_token?: string; seat_role?: 'panel' | 'alternate' },
+): {
+  disagreements: ReturnType<typeof runEnforcerAudit>['disagreements'];
+  jeRows: EnforcerLogEntry[];
+  suppressed: Array<{ seat: string; id: string; keyNum: number; mappedPrem: number | null; reason: string }>;
+} {
+  const seatMap = new Map<string, JudgeSeatOutcome>();
+  for (const j of seatOutcomes || []) {
+    if (j && j.seat) seatMap.set(j.seat, j);
+  }
+  const suppressedByKey = new Map<
+    string,
+    { seat: string; id: string; keyNum: number; mappedPrem: number | null; reason: string; flagged_line: string }
+  >();
+  const kept: ReturnType<typeof runEnforcerAudit>['disagreements'] = [];
+
+  for (const d of disagreements || []) {
+    const isEKey = String(d.rule || '').trim().toUpperCase() === 'E-KEY';
+    const rightUp = String(d.right || '').trim().toUpperCase();
+    const proposesStands =
+      rightUp === 'STANDS' ||
+      (!rightUp && /\bRIGHT\s*:\s*STANDS\b/i.test(String(d.reason || '')));
+    if (isEKey && proposesStands) {
+      const outcome = seatMap.get(d.seat);
+      if (outcome) {
+        const hit = findDefenderKeystoneCountedPremise(outcome.raw_text, rounds, {
+          fallbackKeystoneLine: d.flagged_line,
+        });
+        if (hit.counted && hit.keyNum !== null) {
+          const premNote = hit.mappedPrem !== null ? ` (Premise ${hit.mappedPrem})` : '';
+          const guardNote =
+            `RECORD-ONLY (BUG-R38-1 Stage-1 E-KEY flip-flop guard): suppressed E-KEY RIGHT: STANDS because seat ${d.seat} ` +
+            `already counts Keystone D${hit.keyNum}${premNote} in CONCEDED LINKS (Commitment 15); send-back tests E-PREM only`;
+          suppressedByKey.set(`${d.seat}|${d.id}`, {
+            seat: d.seat,
+            id: d.id,
+            keyNum: hit.keyNum,
+            mappedPrem: hit.mappedPrem,
+            reason: guardNote,
+            flagged_line: d.flagged_line,
+          });
+          continue;
+        }
+      }
+    }
+    kept.push(d);
+  }
+
+  if (suppressedByKey.size === 0) {
+    return { disagreements: kept, jeRows, suppressed: [] };
+  }
+
+  const matchedKeys = new Set<string>();
+  const updatedRows = (jeRows || []).map(r => {
+    const rk = `${r.seat}|${r.item}`;
+    const sup = suppressedByKey.get(rk);
+    if (sup && String(r.rule || '').toUpperCase() === 'E-KEY' && r.cure_status === 'DISAGREE') {
+      matchedKeys.add(rk);
+      return {
+        ...r,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `${sup.reason} -- ${String(r.cure_reason || '').trim()}`.trim(),
+      };
+    }
+    return r;
+  });
+
+  const nowIso = new Date().toISOString();
+  for (const [rk, sup] of suppressedByKey.entries()) {
+    if (matchedKeys.has(rk)) continue;
+    const outcome = seatMap.get(sup.seat);
+    updatedRows.push({
+      run_token: meta?.run_token || '',
+      seat: sup.seat,
+      seat_role: meta?.seat_role || 'panel',
+      judge_model: outcome?.api_model || '',
+      kind: 'enforcer',
+      rule: 'E-KEY',
+      item: sup.id,
+      flagged_line: sup.flagged_line,
+      response_line: null,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: sup.reason,
+      at: nowIso,
+    });
+  }
+
+  return {
+    disagreements: kept,
+    jeRows: updatedRows,
+    suppressed: [...suppressedByKey.values()].map(({ seat, id, keyNum, mappedPrem, reason }) => ({
+      seat,
+      id,
+      keyNum,
+      mappedPrem,
+      reason,
+    })),
+  };
+}
+
+/**
  * Shared Stage 15 / Alternate Enforcer runner (`NEW-TS2-3` + `NEW-TS2-5`):
  * 1. Runs K-S3 Cure Follow-Up Enforcer (honoring Rev 45 v2 Trim D-d1).
  * 2. Runs the 2-message cached Judge Enforcer (`buildJudgeEnforcerMessages`, shared
@@ -4769,18 +4883,30 @@ async function runJudgeEnforcerForSeats(
       }
     }
 
+    // Wave AR (`BUG-R38-1`): suppress Stage-1 `E-KEY RIGHT: STANDS` overrides (logging RECORD-ONLY)
+    // whenever that seat already counts the Defender Keystone's own premise in CONCEDED LINKS,
+    // BEFORE Oversight and Send-Back queueing (covers BOTH primary panel and alternate paths).
+    const eKeyGuard = suppressStage1ConflictingEKeyStands(
+      jeAudit.disagreements,
+      jeRows,
+      seatOutcomes,
+      cp.rounds,
+      { run_token: cp.run_token, seat_role: seatRole },
+    );
+    let finalDisagreements = eKeyGuard.disagreements;
+    jeRows = eKeyGuard.jeRows;
+
     // Wave AJ (`W-AJ-6`): Second-Enforcer Oversight Gate (`E-ERGO-OVERSIGHT`) over ALL surviving
     // live Primary Enforcer `DISAGREE`s (`E-HOLD`/`E-RES`/`E-KEY`/`E-PREM`/`E-COL`/`E-ANS`/`E-TALLY`)
     // BEFORE `appendDisagreementsToSeatMap`. Any Ergo `VETO` strips the disagreement so it NEVER
     // reaches the judge send-back prompt! (Code-made candidates with `four_layer_ok !== true` go
     // through `groundSendBackCandidatesWithEnforcer` below, which runs its own Oversight Gate.)
-    const livePrimaryDisagrees = jeAudit.disagreements.filter(
+    const livePrimaryDisagrees = finalDisagreements.filter(
       d =>
         d.four_layer_ok === true &&
         !(d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) &&
         !isDeterministicTallyRule(d.rule),
     );
-    let finalDisagreements = jeAudit.disagreements;
     if (livePrimaryDisagrees.length > 0) {
       const ovItems: ErgoOversightItem[] = livePrimaryDisagrees.map(d => ({
         id: `${d.seat}|${d.id}`,
@@ -4796,7 +4922,7 @@ async function runJudgeEnforcerForSeats(
       });
       for (const c of ovRes.costs) newCosts.push(c);
       if (ovRes.vetoedById.size > 0) {
-        finalDisagreements = jeAudit.disagreements.filter(d => !ovRes.vetoedById.has(`${d.seat}|${d.id}`));
+        finalDisagreements = finalDisagreements.filter(d => !ovRes.vetoedById.has(`${d.seat}|${d.id}`));
         jeRows = jeRows.map(r => {
           const rk = `${r.seat}|${r.item}`;
           const vReason = ovRes.vetoedById.get(rk);
@@ -8231,8 +8357,17 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     ...alt2Swept,
     ...alt3Swept,
   ];
+  const cfoSides = [
+    ...new Set(
+      confirmedClose
+        .map(x => String(x?.side || '').trim().toUpperCase())
+        .filter(s => s === 'DEFENDER' || s === 'CHALLENGER'),
+    ),
+  ];
   const score = runScorePanel({
     run_token: cp.run_token,
+    cfo_sides: cfoSides,
+    citation_check: cp.grounding_full?.citation_check || null,
     judgments: allJudgments.map(j => ({
       seat: j.seat,
       framework_verdict: j.framework_verdict,
@@ -8241,6 +8376,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       conceded_links: j.conceded_links,
       challenger_conceded_links: j.challenger_conceded_links,
       engine_result_word: j.engine_result_word,
+      raw_text: j.raw_text,
       removed: j.removed,
     })),
   });

@@ -350,7 +350,7 @@ test('WM-A3a (BUG-TS11-GATE-STALE-LINES): supersedes stale RESULT, standalone DE
   const chainMarkLine = lines.find(l => l.startsWith('DEFENDER CHAIN MARK:'))!;
 
   assert.ok(
-    resLine.startsWith('RESULT: UNDERDETERMINED [superseded original CHALLENGER WINS after send-back recompute (pkgRCD)] -- The record\'s own account'),
+    resLine.startsWith('RESULT: DEFENDER WINS [superseded original CHALLENGER WINS after send-back recompute (pkgRCD)] -- The record\'s own account'),
     `unexpected RESULT line: ${resLine}`,
   );
   assert.ok(

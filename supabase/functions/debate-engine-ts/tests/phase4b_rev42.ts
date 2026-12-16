@@ -592,10 +592,10 @@ async function run(): Promise<void> {
   });
   assert(
     run45270Score.panel_verdict === 'BROKEN' &&
-      run45270Score.outcome === 'UNDERDETERMINED' &&
+      run45270Score.outcome === 'CHALLENGER PREVAILS' &&
       run45270Score.seated_count === 2 &&
       run45270Score.removed_count === 1,
-    'P4c-1 (Run 45270 parity): BROKEN 2-0 with PROP-DEPENDENT challenge_standing derives UNDERDETERMINED (matches live derive_debate_outcome)',
+    'P4c-1 (Wave AR Ruling 110/112): BROKEN 2-0 with PROP-DEPENDENT challenge_standing (1 strike, survived) derives CHALLENGER PREVAILS',
   );
 
   const chalPrevails = runScorePanel({

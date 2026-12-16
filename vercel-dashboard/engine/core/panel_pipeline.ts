@@ -2508,6 +2508,102 @@ export interface PostSendBackSyncResult {
  * line to `BROKEN` with full non-destructive `[superseded original STANDS under Commitment 15 (pkgRCD): ...]`
  * provenance and syncs any stale `RULING -- D<n> keystone -- STANDS` card.
  */
+export interface DefenderKeystoneCountedPremiseHit {
+  counted: boolean;
+  keyNum: number | null;
+  keyState: string | null;
+  directLinkHit: boolean;
+  mappedPrem: number | null;
+}
+
+/**
+ * Wave AR (`BUG-R38-1` / Commitment 15 shared helper):
+ * Resolves whether a judgment's `CONCEDED LINKS` line already counts the Defender Keystone `D<n>`'s
+ * own link or mapped `DR2` premise (reused by both `enforceCommitment15Keystone` and the Stage-1
+ * `E-KEY RIGHT: STANDS` flip-flop guard in `orchestrator/stages_panel.ts`).
+ */
+export function findDefenderKeystoneCountedPremise(
+  rawText: string,
+  rounds?: { DR2?: string | null } | null,
+  opts?: { requireExplicitConcededWhenDr2Absent?: boolean; fallbackKeystoneLine?: string | null },
+): DefenderKeystoneCountedPremiseHit {
+  const empty: DefenderKeystoneCountedPremiseHit = {
+    counted: false,
+    keyNum: null,
+    keyState: null,
+    directLinkHit: false,
+    mappedPrem: null,
+  };
+  const input = String(rawText || '');
+  if (!input.trim()) return empty;
+  const unwrapped = krulText(input).T || input;
+  const lines = unwrapped.split('\n');
+  const cleanLeading = (s: string): string => s.replace(/[*_`]+/g, '').replace(/^[\s\-\u2022>#]+/, '').trim();
+  const kLine =
+    lines.find(l => /^KEYSTONE\s*:/i.test(cleanLeading(l))) ||
+    (opts?.fallbackKeystoneLine && /^KEYSTONE\s*:/i.test(cleanLeading(opts.fallbackKeystoneLine))
+      ? opts.fallbackKeystoneLine
+      : null);
+  const dConcLine = lines.find(l => /^CONCEDED\s+LINKS\s*:/i.test(cleanLeading(l)));
+  if (!kLine || !dConcLine) return empty;
+  const kClean = cleanLeading(kLine);
+  const km = kClean.match(
+    /^KEYSTONE\s*:\s*D(\d+)(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
+  );
+  if (!km) return empty;
+  const keyNum = Number(km[1]);
+  const keyState = km[2].toUpperCase();
+  const dConcClean = cleanLeading(dConcLine);
+  const dConcM = dConcClean.match(/^CONCEDED\s+LINKS\s*:\s*(\d+)/i);
+  const dConc = dConcM ? Number(dConcM[1]) : 0;
+  if (dConc <= 0) {
+    return { counted: false, keyNum, keyState, directLinkHit: false, mappedPrem: null };
+  }
+  const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
+  const dConcStripped = dConcClean.replace(
+    /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
+    '',
+  );
+  const directLinkHit = new RegExp(
+    `\\b(?:LINK\\s+${keyNum}|D${keyNum})\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
+    'i',
+  ).test(dConcStripped);
+  const premToLink = rounds?.DR2 ? parsePremiseToLinkMap(rounds.DR2, 'D') : new Map<number, number>();
+  let mappedPrem: number | null = null;
+  if (premToLink.size > 0) {
+    const found = countedPrems.find(p => premToLink.get(p) === keyNum);
+    if (found !== undefined) mappedPrem = found;
+  } else {
+    const inlineMapped = countedPrems.find(p =>
+      new RegExp(`\\bPremise\\s+${p}\\b[^;\\n]{0,40}\\(\\s*(?:LINK\\s+${keyNum}|D${keyNum})\\b`, 'i').test(
+        dConcStripped,
+      ),
+    );
+    if (inlineMapped !== undefined) {
+      mappedPrem = inlineMapped;
+    } else if (countedPrems.includes(keyNum)) {
+      if (opts?.requireExplicitConcededWhenDr2Absent) {
+        const hasExplicitConcededPrem =
+          /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
+          new RegExp(
+            `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
+            'im',
+          ).test(unwrapped);
+        if (hasExplicitConcededPrem) mappedPrem = keyNum;
+      } else {
+        mappedPrem = keyNum;
+      }
+    }
+  }
+  return {
+    counted: directLinkHit || mappedPrem !== null,
+    keyNum,
+    keyState,
+    directLinkHit,
+    mappedPrem,
+  };
+}
+
 export function enforceCommitment15Keystone(
   rawText: string,
   rounds?: { DR2?: string | null; CR3?: string | null; DR3?: string | null } | null,
@@ -2545,47 +2641,23 @@ export function enforceCommitment15Keystone(
     const kClean = kRaw.replace(/[*_`]+/g, '').trim();
     const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i);
     if (km && km[2].toUpperCase() === 'STANDS') {
-      const keyNum = Number(km[1]);
-      const dConcClean = dConcLine.replace(/[*_`]+/g, '').trim();
-      const dConcM = dConcClean.match(/^CONCEDED\s+LINKS\s*:\s*(\d+)/i);
-      const dConc = dConcM ? Number(dConcM[1]) : 0;
-      if (dConc > 0) {
-        const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
-        const dConcStripped = dConcClean.replace(
-          /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
-          '',
-        );
-        const directLinkHit = new RegExp(
-          `\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
-          'i',
-        ).test(dConcStripped);
-        const premToLink = rounds?.DR2 ? parsePremiseToLinkMap(rounds.DR2) : new Map<number, number>();
-        let mappedPrem: number | null = null;
-        if (premToLink.size > 0) {
-          const found = countedPrems.find(p => premToLink.get(p) === keyNum);
-          if (found !== undefined) mappedPrem = found;
-        } else if (countedPrems.includes(keyNum)) {
-          const hasExplicitConcededPrem =
-            /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
-            new RegExp(
-              `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
-              'im',
-            ).test(input);
-          if (hasExplicitConcededPrem) mappedPrem = keyNum;
-        }
-        if (directLinkHit || mappedPrem !== null) {
-          const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
-          const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
-          const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
-          const origSuffix = origTail ? `; original: ${origTail}` : '';
-          lines[kIdx] =
-            `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
-          const syncedText = syncKeystoneRulingCard(lines.join('\n'), `D${keyNum}`, 'BROKEN');
-          lines = syncedText.split('\n');
-          changed = true;
-          defKeyNum = keyNum;
-          defMappedPrem = mappedPrem;
-        }
+      const hit = findDefenderKeystoneCountedPremise(input, rounds, {
+        requireExplicitConcededWhenDr2Absent: true,
+      });
+      if (hit.counted && hit.keyNum !== null) {
+        const keyNum = hit.keyNum;
+        const mappedPrem = hit.mappedPrem;
+        const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
+        const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
+        const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
+        const origSuffix = origTail ? `; original: ${origTail}` : '';
+        lines[kIdx] =
+          `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
+        const syncedText = syncKeystoneRulingCard(lines.join('\n'), `D${keyNum}`, 'BROKEN');
+        lines = syncedText.split('\n');
+        changed = true;
+        defKeyNum = keyNum;
+        defMappedPrem = mappedPrem;
       }
     }
   }
@@ -6796,7 +6868,7 @@ export function ks586(k: unknown): string | null {
     .replace(/^[\s\-\u2022>#]+/, '')
     .trim();
   const m = t.match(
-    /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
+    /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
   );
   return m ? m[1].toUpperCase() : null;
 }
@@ -7094,9 +7166,15 @@ function checkExclusivityBar(
 }
 
 /**
- * Exact live n8n `LIB[1286]` `rd386` (`ASK 386`, `ASK 404`, `ASK 517 S5`, `ASK 586 J1`, `KB-0030`)
- * + Wave M Part B (`WALL-15080 3b & 4(i)` Option A unbroken-chain `0v0 HELD` rule + Draft `BAR`):
- * derives the authoritative per-seat `WORD` (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`).
+ * Wave AR (`Rulings 110, 112, 113`; two-step systematic link-survival scoring):
+ * Step 1 per-seat deterministic outcome word (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`):
+ * - Defender survives (`HELD`, `KEYSTONE: STANDS`, not `COLLAPSED` [0 or 1 failed premises],
+ *   0 `DEFENDER LINK BROKEN` collisions, exclusivity met) -> `'DEFENDER WINS'`.
+ * - Else if `BROKEN` AND positive keystone failure (`KEYSTONE: BROKEN` or `KEYSTONE: WITHDRAWN` --
+ *   NEVER `!== 'STANDS'`, so missing/null/`UNDERDETERMINED` keystone never yields `CHALLENGER WINS`)
+ *   AND Challenger survives (not `COLLAPSED` [0 or 1 failed premises], 0 `CHALLENGER LINK BROKEN`
+ *   collisions, exclusivity met) -> `'CHALLENGER WINS'`.
+ * - Else -> `'UNDERDETERMINED'`.
  */
 export function rd386(i: Rd386Input | null | undefined): Rd386Result {
   const w = String(i?.verdict || '')
@@ -7107,80 +7185,65 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
   }
   const col = ap399(i?.col, i?.retracted);
   const keyState = ks586(i?.key);
-  const whSide = extractWhichHoldsSide(i?.whichHolds);
-  let r: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
-  let k586: string | null = null;
-  if (w === 'BROKEN') {
-    if (!i?.cst) return { word: null, tie: false, why: 'no challenge standing' };
-    r =
-      i.cst === 'SELF-SUPPORTED' && !col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
-        ? 'CHALLENGER WINS'
-        : 'UNDERDETERMINED';
-    if (r === 'CHALLENGER WINS' && keyState === 'STANDS') {
-      r = 'UNDERDETERMINED';
-      k586 =
-        'KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN)';
+  const defBrokenLinks = col.filter(z => z.grade === 'DEFENDER LINK BROKEN').length;
+  const chalBrokenLinks = col.filter(z => z.grade === 'CHALLENGER LINK BROKEN').length;
+  const defCollapsed =
+    i?.dst === 'COLLAPSED' || (typeof i?.cd === 'number' && Number.isFinite(i.cd) && i.cd >= 2);
+  const chalCollapsed =
+    i?.cst === 'COLLAPSED' || (typeof i?.cc === 'number' && Number.isFinite(i.cc) && i.cc >= 2);
+  const defExclBarred = checkExclusivityBar('DEFENDER WINS', i?.key, i?.exclusivity);
+  const chalExclBarred = checkExclusivityBar('CHALLENGER WINS', i?.key, i?.exclusivity);
+
+  if (w === 'HELD') {
+    if (keyState === 'STANDS' && !defCollapsed && defBrokenLinks === 0 && !defExclBarred) {
+      const isUnbroken0v0 =
+        i?.dst === 'SELF-SUPPORTED' &&
+        i?.cst === 'SELF-SUPPORTED' &&
+        i?.cd === 0 &&
+        i?.cc === 0 &&
+        col.length > 0 &&
+        !col.some(z => !z.grade) &&
+        chalBrokenLinks === 0;
+      return {
+        word: 'DEFENDER WINS',
+        tie: false,
+        why: null,
+        ...(isUnbroken0v0 ? { unbroken0v0Held: true } : {}),
+      };
     }
-  } else if (w === 'PARTIAL') {
-    r = 'UNDERDETERMINED';
-  } else {
-    if (!i?.cst) return { word: null, tie: false, why: 'no challenge standing' };
-    if (i?.dst === 'COLLAPSED') {
-      // Wave AM Stage 2 (#9 two-strike engine fix): a COLLAPSED defender (c >= 2 or c >= L)
-      // cannot win on HELD even when the judge omitted a CLAUSE line (KB-0030 / two-strike rule).
-      r = 'UNDERDETERMINED';
-      k586 =
-        'DEFENSE STANDING is COLLAPSED (KB-0030 / two-strike rule: a COLLAPSED defender cannot hold DEFENDER WINS)';
-    } else {
-      r =
-        i.cst !== 'SELF-SUPPORTED' || col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
-          ? 'DEFENDER WINS'
-          : 'UNDERDETERMINED';
-    }
+    const why = defExclBarred
+      ? defExclBarred
+      : defCollapsed
+        ? 'DEFENSE STANDING is COLLAPSED (Ruling 110 / two-strike rule: a COLLAPSED defender cannot hold DEFENDER WINS)'
+        : defBrokenLinks > 0
+          ? `${defBrokenLinks} DEFENDER LINK BROKEN collision(s) (Ruling 110: DEFENDER WINS requires 0 defender broken links)`
+          : `KEYSTONE is ${keyState || 'missing'} (Ruling 110: DEFENDER WINS requires KEYSTONE: STANDS)`;
+    return { word: 'UNDERDETERMINED', tie: false, why };
   }
 
-  const tie =
-    col.length > 0 &&
-    Boolean(i?.dst) &&
-    Boolean(i?.cst) &&
-    typeof i?.cd === 'number' &&
-    typeof i?.cc === 'number' &&
-    !col.some(z => !z.grade) &&
-    !col.some(z => /LINK BROKEN$/.test(String(z.grade || ''))) &&
-    i.dst === i.cst &&
-    i.cd === i.cc;
-
-  // Wave M Part B (`WALL-15080 3b & 4(i)`, `WALL-15093 G2/G5`, `WALL-15099 V2`):
-  // On an unbroken 0v0 HELD tied seat (SELF-SUPPORTED vs SELF-SUPPORTED, 0v0, 0 broken links,
-  // KEYSTONE: STANDS, WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's
-  // Commitment 8 chain-breaking burden, so RESULT is ALWAYS DEFENDER WINS (subject only to
-  // draft EXCLUSIVITY BAR). Under Pure Tally (G2) all open collisions tally SPLIT (0-0 / n SPLIT),
-  // and a rejected misaligned tally can NEVER turn an unbroken 0v0 HELD seat back to UNDERDETERMINED (V2).
-  const isUnbroken0v0Held =
-    w === 'HELD' &&
-    tie &&
-    i?.dst === 'SELF-SUPPORTED' &&
-    i?.cst === 'SELF-SUPPORTED' &&
-    i?.cd === 0 &&
-    i?.cc === 0 &&
-    keyState === 'STANDS';
-
-  if (isUnbroken0v0Held) {
-    if (whSide === 'DEFENDER') {
-      const barWhy = checkExclusivityBar('DEFENDER WINS', i?.key, i?.exclusivity);
-      if (barWhy) return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
-      return { word: 'DEFENDER WINS', tie: false, why: null, unbroken0v0Held: true };
-    }
+  if (w === 'PARTIAL') {
+    return {
+      word: 'UNDERDETERMINED',
+      tie: false,
+      why: 'verdict is PARTIAL (Ruling 110: neither side wins on PARTIAL)',
+    };
   }
 
-  if (tie && (r === 'DEFENDER WINS' || r === 'CHALLENGER WINS')) {
-    return { word: 'UNDERDETERMINED', tie: true, why: k586 };
+  if (!i?.cst && (typeof i?.cc !== 'number' || !Number.isFinite(i.cc))) {
+    return { word: null, tie: false, why: 'no challenge standing' };
   }
-  const barWhy = checkExclusivityBar(r, i?.key, i?.exclusivity);
-  if (barWhy) {
-    return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
+  const keystoneFailedPositively = keyState === 'BROKEN' || keyState === 'WITHDRAWN';
+  if (keystoneFailedPositively && !chalCollapsed && chalBrokenLinks === 0 && !chalExclBarred) {
+    return { word: 'CHALLENGER WINS', tie: false, why: null };
   }
-  return { word: r, tie: false, why: k586 };
+  const why = !keystoneFailedPositively
+    ? `KEYSTONE is ${keyState || 'missing'} (Ruling 110 / 113: CHALLENGER WINS requires positive KEYSTONE: BROKEN or WITHDRAWN)`
+    : chalExclBarred
+      ? chalExclBarred
+      : chalCollapsed
+        ? 'CHALLENGE STANDING is COLLAPSED (Ruling 110 / two-strike rule: a COLLAPSED challenger cannot hold CHALLENGER WINS)'
+        : `${chalBrokenLinks} CHALLENGER LINK BROKEN collision(s) (Ruling 110: CHALLENGER WINS requires 0 challenger broken links)`;
+  return { word: 'UNDERDETERMINED', tie: false, why };
 }
 
 /**
@@ -7349,9 +7412,8 @@ export function ert386(
     return s.includes(`[AUDIT v62: KEYSTONE CITES A RETRACTED LINE (ASK 402, TRIAL, record only) -- SEAT: ${seat};`) ? '' : t;
   })();
 
-  const ruleText = r.unbroken0v0Held
-    ? 'engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the Wave M unbroken 0v0 HELD clause (Commitment 8)'
-    : 'engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030';
+  const ruleText =
+    'Ruling 110/112/113 two-step link-survival scoring (engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS)';
   const tag =
     `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${r.word || 'none'}; RULE: ${ruleText}; INPUTS: VERDICT ${v || 'none'}, DEFENSE STANDING ${dst || 'none'}, CHALLENGE STANDING ${cst || 'none'}, CONCEDED ${cd == null ? '?' : cd} and ${cc == null ? '?' : cc}, BROKEN LINES ${lb.length ? lb.join(', ') : 'none'}` +
     `${ret.length ? `, RETRACTED ${ret.join(', ')}` : ''}` +

@@ -671,7 +671,7 @@ export function formatDebateMarkdown(
       String(j.framework_verdict || '').toUpperCase() === 'HELD' &&
       Number(j.conceded_links || 0) === 0 &&
       Number(j.challenger_conceded_links || 0) === 0
-        ? '\n\n*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
+        ? '\n\n*Unbroken-chain survival rule (Rulings 110 & 112 / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and 0 DEFENDER LINK BROKEN collisions resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
         : '';
     return (
       cleaned +

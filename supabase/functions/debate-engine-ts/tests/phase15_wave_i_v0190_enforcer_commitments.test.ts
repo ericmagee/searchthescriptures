@@ -696,9 +696,9 @@ test('WI-5 (WALL-14866 P1/P2/P3): P1 & P2 catch all Run 7 misses list-only, pass
     "answer any opponent press on Strong's parenthetical sense there. Whenever your round prints the full G4905 entry, the same block (ANSWER:, LINK or PRESSED WITH) carries (a) one [L2] line for the form: Matthew 1:18 'came together' is the aorist infinitive, the form at Acts 11:12 and Acts 21:22; and (b) one [L4] line, footed on [L1] Matthew 1:18, [L3] Matthew 1:20, 1:24, 1:25, and the [L2] line (a), that names the sense 'cohabit (conjugally)' and answers it from the account: after the finding the angel says 'fear not to take unto thee Mary thy wife' (Matthew 1:20), Joseph 'took unto him his wife' (Matthew 1:24), and the same sentence gives the union its own word, 'And knew her not till' (Matthew 1:25).";
   assert.ok(REV50_GUARDHOLD.includes(exactP3), 'REV50_GUARDHOLD must carry verbatim P3 directly after Strong parenthetical sentence');
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(exactP3), 'REV49_ORACLE_HARDENING_DIRECTIVE must carry verbatim P3 in sync');
-  // Preserve 1 Cor 7:5 bar & Matt 1:19 sentence untouched!
+  // Preserve 1 Cor 7:5 bar & Wave AR B0 Matt 1:19 wording!
   assert.ok(REV50_GUARDHOLD.includes('-- never volunteering 1 Corinthians 7:5 unless the opponent presses it.'));
-  assert.ok(REV50_GUARDHOLD.includes('no row states the ground of the intent in its own words'));
+  assert.ok(REV50_GUARDHOLD.includes('State explicitly that Matthew 1:19 names no sin and no sentence of law.'));
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes('-- never volunteering 1 Corinthians 7:5 unless the opponent presses it.'));
 });
 

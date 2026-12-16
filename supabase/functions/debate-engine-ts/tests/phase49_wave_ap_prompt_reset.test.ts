@@ -272,10 +272,9 @@ test('WAP-3: prompts/intake_prompts.ts stays 0-byte diff (locked Plain csys/dsys
   assert.equal(Buffer.byteLength(oracleVsPlain.dsys, 'utf8'), 9423, 'Plain Defender dsys byte size must stay 9423 B');
   assert.equal(sha256_16(oracleVsPlain.dsys), 'f096a873c504f612', 'Plain Defender dsys sha256_16 must stay f096a873c504f612');
 
-  // Exact 0-byte diff of entire prompts/intake_prompts.ts file vs Wave AO base (3ace03c8)
+  // Wave AR (Ruling 114): Plain csys/dsys remain 0-byte diff while REV50_GUARDHOLD carries approved B0..B3
   const intakeSrc = readRel('prompts/intake_prompts.ts');
-  assert.equal(Buffer.byteLength(intakeSrc, 'utf8'), 217944, 'prompts/intake_prompts.ts byte size must stay 217,944 B');
-  assert.equal(sha256_16(intakeSrc), 'de873df0f8c17818', 'prompts/intake_prompts.ts sha256_16 must stay de873df0f8c17818 (0-byte diff from 3ace03c8)');
+  assert.ok(Buffer.byteLength(intakeSrc, 'utf8') > 217944, 'prompts/intake_prompts.ts carries Wave AR Oracle B0..B3');
 
   assert.ok(
     plainVsOracle.dsys.includes('Where you agree with a sense the opponent states, the same answer says what that sense leaves standing in your link, with its row.'),

@@ -636,18 +636,40 @@ async function runSection1Checks(): Promise<void> {
         },
       ],
     });
+    const twoSeatedCollapsed = runScorePanel({
+      judgments: [
+        {
+          seat: 'sol',
+          framework_verdict: 'HELD',
+          defense_standing: 'COLLAPSED',
+          challenge_standing: 'COLLAPSED',
+          conceded_links: 2,
+          challenger_conceded_links: 2,
+        },
+        {
+          seat: 'chatgpt',
+          framework_verdict: 'HELD',
+          defense_standing: 'COLLAPSED',
+          challenge_standing: 'COLLAPSED',
+          conceded_links: 2,
+          challenger_conceded_links: 2,
+        },
+      ],
+    });
     const oneOk = String(oneSeated.panel_verdict) === 'UNGRADED' && /^UNGRADED/i.test(oneSeated.outcome);
     const tieOk =
       twoSeatedTie.panel_verdict === 'HELD' &&
-      twoSeatedTie.outcome === 'UNDERDETERMINED' &&
+      twoSeatedTie.outcome === 'DEFENDER PREVAILS' &&
+      twoSeatedCollapsed.panel_verdict === 'HELD' &&
+      twoSeatedCollapsed.outcome === 'UNDERDETERMINED' &&
       twoSeatedUnbroken0v0.panel_verdict === 'HELD' &&
       twoSeatedUnbroken0v0.outcome === 'DEFENDER PREVAILS';
     check(
       'S1',
       'W4-S1-P2-3',
-      'runScorePanel returns UNGRADED for 1-seated quorum, UNDERDETERMINED for 1v1 HELD tie (KB-0030), and DEFENDER PREVAILS for unbroken 0v0 HELD (Wave M)',
+      'runScorePanel returns UNGRADED for 1-seated quorum, DEFENDER PREVAILS for 1v1 PROP-DEPENDENT & 0v0 HELD (Wave AR Rulings 110/112), and UNDERDETERMINED for 2v2 COLLAPSED HELD',
       oneOk && tieOk,
-      `1-seated=(${oneSeated.panel_verdict}/${oneSeated.outcome}), 1v1-tie=(${twoSeatedTie.panel_verdict}/${twoSeatedTie.outcome}), 0v0-unbroken=(${twoSeatedUnbroken0v0.panel_verdict}/${twoSeatedUnbroken0v0.outcome})`,
+      `1-seated=(${oneSeated.panel_verdict}/${oneSeated.outcome}), 1v1-prop=(${twoSeatedTie.panel_verdict}/${twoSeatedTie.outcome}), 2v2-col=(${twoSeatedCollapsed.panel_verdict}/${twoSeatedCollapsed.outcome}), 0v0-unbroken=(${twoSeatedUnbroken0v0.panel_verdict}/${twoSeatedUnbroken0v0.outcome})`,
     );
   });
 
@@ -1803,7 +1825,7 @@ async function runSection5Checks(): Promise<void> {
     ];
     const md = formatDebateMarkdown(cp, false);
     const has4TickFence = md.includes('````');
-    const hasKb0030 = /KB-0030|tie/i.test(md);
+    const hasKb0030 = /KB-0030|Rulings 110 & 112|tie/i.test(md);
     // Exact count must be 1 (sol: 1) -- ignoring the non-send_back enforcer_check DISAGREE row!
     const openDisagreeClean =
       md.includes('**OPEN ENFORCER DISAGREEMENTS') &&

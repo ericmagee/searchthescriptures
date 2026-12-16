@@ -338,12 +338,31 @@ async function main(): Promise<void> {
       challenger_conceded_links: 0,
     });
 
+    const rawHeldCollapsed = [
+      'D1 vs C1: STANDS',
+      'CONCEDED LINKS: 2',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: COLLAPSED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: DEFENDER WINS',
+    ].join('\n');
+    const rHeldCollapsed = ert386(rawHeldCollapsed, 'grok', {
+      verdict_tag: 'HELD',
+      defense_standing: 'COLLAPSED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 2,
+      challenger_conceded_links: 0,
+    });
+
     check(
       'WB-02',
-      'rd386/ert386 Clause A (HELD): 0v3 PROP-DEPENDENT vs COLLAPSED -> DEFENDER WINS; 0v0 SELF-SUPPORTED vs SELF-SUPPORTED -> UNDERDETERMINED',
+      'rd386/ert386 Clause A (HELD, Wave AR Rulings 110/112): 0v3 and 0v0 surviving Defender -> DEFENDER WINS; COLLAPSED Defender -> UNDERDETERMINED',
       rDef.word === 'DEFENDER WINS' &&
-        r0v0.word === 'UNDERDETERMINED',
-      `0v3=${rDef.word} 0v0=${r0v0.word}`,
+        r0v0.word === 'DEFENDER WINS' &&
+        rHeldCollapsed.word === 'UNDERDETERMINED',
+      `0v3=${rDef.word} 0v0=${r0v0.word} collapsed=${rHeldCollapsed.word}`,
     );
 
     const rawBrokenChalOnly = [
@@ -386,7 +405,7 @@ async function main(): Promise<void> {
         conceded_links: 0,
         challenger_conceded_links: 0,
       },
-      [{ side: 'challenger', link: 2 }],
+      [{ side: 'challenger', link: 3 }],
     );
 
     const rawBrokenDefLost = [
@@ -437,15 +456,15 @@ async function main(): Promise<void> {
     });
     check(
       'WB-04',
-      'rd386/ert386 Clause C (KEYSTONE STANDS): BROKEN with KEYSTONE STANDS -> UNDERDETERMINED + WHY: KEYSTONE STANDS (negative control BROKEN keystone stays CHALLENGER WINS)',
+      'rd386/ert386 Clause C (KEYSTONE STANDS): BROKEN with KEYSTONE STANDS -> UNDERDETERMINED + WHY: KEYSTONE is STANDS (negative control BROKEN keystone stays CHALLENGER WINS)',
       rKsStands.word === 'UNDERDETERMINED' &&
-        /KEYSTONE STANDS/i.test(String(rKsStands.why || '')) &&
+        /KEYSTONE(?:\s+is)?\s+STANDS/i.test(String(rKsStands.why || '')) &&
         rDefLost.word === 'CHALLENGER WINS',
       `ksStands=${rKsStands.word}/${rKsStands.why}`,
     );
 
-    // KB-0030 symmetric tie: equal standing, equal conceded count, zero broken links
-    const rTie = rd386({
+    // Wave AR (Ruling 112): 1v1 PROP-DEPENDENT HELD (1 strike survives) -> DEFENDER WINS; 2v2 COLLAPSED HELD -> UNDERDETERMINED
+    const rSurv1v1 = rd386({
       verdict: 'HELD',
       dst: 'PROP-DEPENDENT',
       cst: 'PROP-DEPENDENT',
@@ -455,11 +474,21 @@ async function main(): Promise<void> {
       retracted: [],
       key: 'KEYSTONE: D1 -- STANDS',
     });
+    const rCol2v2 = rd386({
+      verdict: 'HELD',
+      dst: 'COLLAPSED',
+      cst: 'COLLAPSED',
+      cd: 2,
+      cc: 2,
+      col: [{ link: 'D1 vs C1', grade: 'STANDS' }],
+      retracted: [],
+      key: 'KEYSTONE: D1 -- STANDS',
+    });
     check(
       'WB-05',
-      'rd386 Clause D (KB-0030 symmetric tie): HELD PROP-DEPENDENT 1v1 with 0 broken links -> UNDERDETERMINED with tie=true',
-      rTie.word === 'UNDERDETERMINED' && rTie.tie === true,
-      `tie=${rTie.word}/tie=${rTie.tie}`,
+      'rd386 Clause D (Wave AR Ruling 112): HELD PROP-DEPENDENT 1v1 -> DEFENDER WINS; COLLAPSED 2v2 -> UNDERDETERMINED',
+      rSurv1v1.word === 'DEFENDER WINS' && rSurv1v1.tie === false && rCol2v2.word === 'UNDERDETERMINED',
+      `surv1v1=${rSurv1v1.word}/tie=${rSurv1v1.tie} col2v2=${rCol2v2.word}`,
     );
 
     // WB-06: ert386 stamps [AUDIT v61: ENGINE RESULT ...] idempotently + stageScorePanel sweep + formatDebateMarkdown strips AUDIT v61

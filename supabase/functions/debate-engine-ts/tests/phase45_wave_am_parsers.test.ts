@@ -974,6 +974,7 @@ async function main(): Promise<void> {
     cst: 'PROP-DEPENDENT',
     cd: 0,
     cc: 1,
+    key: 'KEYSTONE: D6 -- STANDS',
     col: [],
   });
   check(

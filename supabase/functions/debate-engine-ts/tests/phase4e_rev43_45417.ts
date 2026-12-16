@@ -124,8 +124,8 @@ async function main(): Promise<void> {
     ],
   });
   assert(
-    sp3Split.panel_verdict === 'SPLIT' && sp3Split.outcome === 'SPLIT' && sp3Split.panel_split === '1-1-1',
-    `P4e-1c: score-panel 3-seat 1-1-1 retains SPLIT / SPLIT / 1-1-1`,
+    sp3Split.panel_verdict === 'SPLIT' && sp3Split.outcome === 'UNDERDETERMINED' && sp3Split.panel_split === '1-1-1',
+    `P4e-1c (Wave AR Ruling 110): score-panel 3-seat 1-1-1 yields SPLIT / UNDERDETERMINED / 1-1-1`,
   );
 
   // 3. Synthetic REFP canonicalization & false-prefix rejection tests
