@@ -8584,6 +8584,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   ];
   const score = runScorePanel({
     run_token: cp.run_token,
+    expected_panel_size: panelSwept.length || 3,
     cfo_sides: cfoSides,
     citation_check: cp.grounding_full?.citation_check || null,
     judgments: allJudgments.map(j => ({

@@ -461,6 +461,41 @@ export function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C',
 }
 
 /**
+ * Wave AX (`BUG-R43-4`): extract the lead pressed verse reference(s) from each witness line
+ * under the `PRESSED WITH:` block of a premise list entry (`b7EntryFor(R, sd, n)`).
+ * Reads only the lead witness segment before `"..."` / `-- MEANS:` / `[L1..L4]` so supporting
+ * `[L3]` citations later on the line are never conflated with the pressed witness itself.
+ */
+export function b7PressedRefsFromEntry(entry: string | null | undefined): string[] {
+  const txt = String(entry || '');
+  if (!txt) return [];
+  const pwIdx = txt.search(/\bPRESSED\s+WITH\s*:/i);
+  if (pwIdx < 0) return [];
+  const afterPw = txt.slice(pwIdx).replace(/^PRESSED\s+WITH\s*:\s*/i, '');
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of afterPw.split(/\r?\n/)) {
+    const clean = rawLine
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .trim();
+    if (!clean) continue;
+    if (/^(?:STEP|ASSUMES|ROWS\s+GIVE|DEFENDER|CHALLENGER|##)\b/i.test(clean)) break;
+    const head = clean
+      .split(/(?:["\u201c]|(?:--|\u2014|\u2013)\s*MEANS\s*:|\[\s*L[1-4]\s*\])/i)[0]
+      .trim();
+    if (!head || !/^(?:[1-3]\s+)?[A-Za-z][A-Za-z.\s]{1,24}\s+\d+\s*:\s*\d+/i.test(head)) continue;
+    for (const r of b7Refs(head)) {
+      if (!seen.has(r)) {
+        seen.add(r);
+        out.push(r);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Pure TypeScript port of Rev 47 `4a` twin fix (`LIB[2981]` `VG` VOID premise `entry(sd, n)`):
  * parses bold markdown premise headers like `**5.** The challenger wrote...` cleanly.
  */
@@ -836,8 +871,13 @@ export function scanAnswerCheckContradictions(rawText: unknown): AnswerCheckCont
 }
 
 /**
- * Rev 18 OBJ-18D (LIB[2508]): diff T0 -> T1 to raise ONLY newly introduced E-B7
- * self-contradictions for Gate / Late Gate routing.
+ * Rev 18 OBJ-18D (LIB[2508]) + Wave AX (`BUG-R43-4`): diff T0 -> T1 to raise newly
+ * introduced E-B7 self-contradictions for Gate / Late Gate routing, covering BOTH:
+ * (1) prose-cited refs on the `CONCEDED LINKS` count line (`b7Scan`), AND
+ * (2) when `T0` is non-empty and send-back/Gate flipped an `ANSWER CHECK` verse from
+ *     non-`MEETS` (`MISSES`/`FAILS`) to all-`MEETS` in `T1`, EVERY counted `UNEXHIBITED`
+ *     premise whose listed `PRESSED WITH:` verse set (`b7PressedRefsFromEntry`) contains
+ *     that flipped verse (fixes Run 43 `DeepSeek Flash 1497` Premise 2 `Matthew 1:20 [DR3]`).
  */
 export function b7Diff(
   T0: string,
@@ -849,6 +889,7 @@ export function b7Diff(
   const s1 = b7Scan(T1, R);
   const m0 = new Map(s0.map(x => [x.key, new Set(x.refs)]));
   const out: B7DiffItem[] = [];
+  const outByKey = new Map<string, B7DiffItem>();
   const cut = (s: string, n: number): string => {
     const str = String(s || '');
     return str.length > n ? `${str.slice(0, n)} [...]` : str;
@@ -872,7 +913,7 @@ export function b7Diff(
     const hasEntry = Boolean(c.entry && c.entry.trim());
     const itemLive = B7_LIVE && hasEntry;
     const baseWhy = `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${c.n} UNEXHIBITED on ${V}, while every ANSWER CHECK line on ${V} for the ${c.sideW}'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE ${c.n}: ${hasEntry ? cut(c.entry, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${c.n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`;
-    out.push({
+    const item: B7DiffItem = {
       kind: 'SELF-CONTRADICTION',
       src: 'E-GATE B7',
       key: c.key,
@@ -890,7 +931,262 @@ export function b7Diff(
         means: means.map(x => x.slice(0, 600)),
         ac: own.map(a => a.slice(0, 900)),
       },
-    });
+    };
+    out.push(item);
+    outByKey.set(c.key, item);
+  }
+
+  // Wave AX (`BUG-R43-4` Part a): when diffing a real `T0 -> T1` transition with rounds present,
+  // check every counted `UNEXHIBITED` premise whose listed `PRESSED WITH:` verse set includes
+  // any `ANSWER CHECK` verse that flipped from non-`MEETS` in `T0` to all-`MEETS` in `T1`.
+  if (String(T0 || '').trim() && R) {
+    const parseAcLines = (raw: string) =>
+      String(raw || '')
+        .split('\n')
+        .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, ''))
+        .filter(l => l && !/^\[(?:AUDIT|EXTRACTOR)\b/.test(l) && /^ANSWER CHECK:/.test(l))
+        .map(a => ({ a, p: b7ParseAc(a) }))
+        .filter((x): x is { a: string; p: NonNullable<ReturnType<typeof b7ParseAc>> } => x.p !== null);
+
+    const acs0 = parseAcLines(T0);
+    const acs1 = parseAcLines(T1);
+    const ls1 = String(T1 || '')
+      .split('\n')
+      .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, ''))
+      .filter(l => l && !/^\[(?:AUDIT|EXTRACTOR)\b/.test(l));
+
+    const seenPrem = new Set<string>();
+    for (const l of ls1) {
+      const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+      if (!h) continue;
+      const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
+      const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
+      for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
+        const pm = seg.match(/^premises?\s+(\d+)/i);
+        if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
+        const n = Number(pm[1]);
+        const pKey = `${sd}|${n}`;
+        if (seenPrem.has(pKey)) continue;
+        seenPrem.add(pKey);
+
+        const e = b7EntryFor(R, sd, n) || '';
+        const pressedRefs = b7PressedRefsFromEntry(e);
+        if (pressedRefs.length === 0) continue;
+
+        const flippedRefs: string[] = [];
+        const byRef: Record<string, Array<{ l: string; m: string }>> = {};
+        const own: string[] = [];
+        const means: string[] = [];
+
+        for (const r of pressedRefs) {
+          const o1 = acs1.filter(x => x.p.rl === rl && b7Refs(x.p.v).has(r));
+          if (!o1.length || !o1.every(x => x.p.g === 'MEETS')) continue;
+          const o0 = acs0.filter(x => x.p.rl === rl && b7Refs(x.p.v).has(r));
+          const hadNonMeetsInT0 = o0.some(x => x.p.g !== 'MEETS');
+          if (!hadNonMeetsInT0) continue;
+          flippedRefs.push(r);
+          byRef[r] = o1.map(x => ({ l: x.a, m: x.p.m }));
+          for (const x of o1) {
+            if (!own.includes(x.a)) own.push(x.a);
+            if (x.p.m && !means.includes(x.p.m)) means.push(x.p.m);
+          }
+        }
+        if (flippedRefs.length === 0) continue;
+
+        const b7Key = `E-B7|${sd}|${n}`;
+        const side: 'DEFENDER' | 'CHALLENGER' = sd === 'D' ? 'DEFENDER' : 'CHALLENGER';
+        const sideW: 'defender' | 'challenger' = sd === 'D' ? 'defender' : 'challenger';
+        const roundTag: 'CR' | 'DR' = `${rl}R` as 'CR' | 'DR';
+        const hitObj: B7ScanHit = {
+          sd,
+          n,
+          key: b7Key,
+          refs: flippedRefs,
+          byRef,
+          verses: flippedRefs.map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase())).join(', '),
+          side,
+          sideW,
+          round: roundTag,
+          line: l,
+          seg: seg.trim(),
+          entry: e,
+          means,
+          ac: own,
+        };
+        if (typeof skip === 'function' && skip(hitObj)) continue;
+
+        const existing = outByKey.get(b7Key);
+        if (existing) {
+          let mergedAny = false;
+          for (const r of flippedRefs) {
+            if (!existing.b7.refs.includes(r)) {
+              existing.b7.refs.push(r);
+              mergedAny = true;
+            }
+          }
+          for (const a of own) {
+            if (!existing.lines.includes(a)) existing.lines.push(a);
+            if (!existing.b7.ac.includes(a.slice(0, 900))) existing.b7.ac.push(a.slice(0, 900));
+          }
+          for (const m of means) {
+            if (!existing.b7.means.includes(m.slice(0, 600))) existing.b7.means.push(m.slice(0, 600));
+          }
+          if (mergedAny) {
+            existing.b7.verses = existing.b7.refs
+              .map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase()))
+              .join(', ');
+          }
+          continue;
+        }
+
+        const V = flippedRefs.map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase())).join(', ');
+        const S = side === 'CHALLENGER' ? 'CHALLENGER ' : '';
+        const hasEntry = Boolean(e.trim());
+        const itemLive = B7_LIVE && hasEntry;
+        const baseWhy = `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${n} UNEXHIBITED, and its listed PRESSED WITH witness ${V} now reads MEETS after send-back across every ANSWER CHECK line for the ${sideW}'s answer. Re-decide for yourself whether premise ${n} still stands UNEXHIBITED. PREMISE ${n}: ${hasEntry ? cut(e, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`;
+        const item: B7DiffItem = {
+          kind: 'SELF-CONTRADICTION',
+          src: 'E-GATE B7',
+          key: b7Key,
+          lines: [l].concat(own),
+          live: itemLive,
+          why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
+          b7: {
+            side,
+            n,
+            refs: flippedRefs,
+            verses: V,
+            round: roundTag,
+            entry: e.slice(0, 1500),
+            seg: seg.trim().slice(0, 600),
+            means: means.map(x => x.slice(0, 600)),
+            ac: own.map(a => a.slice(0, 900)),
+          },
+        };
+        out.push(item);
+        outByKey.set(b7Key, item);
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Wave AX (`BUG-R43-4` Part b, Commitment 5 consistency check, `Ruling 127` judge re-offer,
+ * `Ruling 73` non-evicting `SOFT`): mechanically scan a judgment text against the round
+ * premise lists (`DR2` / `CR3`) and return an `E-GATE B7` judge re-offer item for EVERY
+ * counted `UNEXHIBITED` premise where 100% of its listed `PRESSED WITH:` verses have
+ * `ANSWER CHECK` lines and every one of them reads `MEETS` (0 `MISSES`/`FAILS`).
+ * The Enforcer never re-grades the premise; the judge always re-decides at Gate.
+ */
+export function b7ScanZeroUnmetPresses(
+  T: string,
+  R?: DebateRoundsMap | null,
+  skip?: (c: B7ScanHit) => boolean,
+): B7DiffItem[] {
+  if (!R) return [];
+  const ls = String(T || '')
+    .split('\n')
+    .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, ''))
+    .filter(l => l && !/^\[(?:AUDIT|EXTRACTOR)\b/.test(l));
+  const acs = ls
+    .filter(l => /^ANSWER CHECK:/.test(l))
+    .map(a => ({ a, p: b7ParseAc(a) }))
+    .filter((x): x is { a: string; p: NonNullable<ReturnType<typeof b7ParseAc>> } => x.p !== null);
+  if (acs.length === 0) return [];
+
+  const out: B7DiffItem[] = [];
+  const seen = new Set<string>();
+  const cut = (s: string, n: number): string => {
+    const str = String(s || '');
+    return str.length > n ? `${str.slice(0, n)} [...]` : str;
+  };
+
+  for (const l of ls) {
+    const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+    if (!h) continue;
+    const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
+    const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
+
+    for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
+      const pm = seg.match(/^premises?\s+(\d+)/i);
+      if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
+      const n = Number(pm[1]);
+      const pKey = `${sd}|${n}`;
+      if (seen.has(pKey)) continue;
+      seen.add(pKey);
+
+      const e = b7EntryFor(R, sd, n) || '';
+      const pressedRefs = b7PressedRefsFromEntry(e);
+      if (pressedRefs.length === 0) continue;
+
+      let allPressedMeets = true;
+      const byRef: Record<string, Array<{ l: string; m: string }>> = {};
+      const own: string[] = [];
+      const means: string[] = [];
+
+      for (const r of pressedRefs) {
+        const matched = acs.filter(x => x.p.rl === rl && b7Refs(x.p.v).has(r));
+        if (!matched.length || !matched.every(x => x.p.g === 'MEETS')) {
+          allPressedMeets = false;
+          break;
+        }
+        byRef[r] = matched.map(x => ({ l: x.a, m: x.p.m }));
+        for (const x of matched) {
+          if (!own.includes(x.a)) own.push(x.a);
+          if (x.p.m && !means.includes(x.p.m)) means.push(x.p.m);
+        }
+      }
+      if (!allPressedMeets) continue;
+
+      const b7Key = `E-B7|${sd}|${n}`;
+      const side: 'DEFENDER' | 'CHALLENGER' = sd === 'D' ? 'DEFENDER' : 'CHALLENGER';
+      const sideW: 'defender' | 'challenger' = sd === 'D' ? 'defender' : 'challenger';
+      const roundTag: 'CR' | 'DR' = `${rl}R` as 'CR' | 'DR';
+      const V = pressedRefs.map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase())).join(', ');
+      const hitObj: B7ScanHit = {
+        sd,
+        n,
+        key: b7Key,
+        refs: pressedRefs,
+        byRef,
+        verses: V,
+        side,
+        sideW,
+        round: roundTag,
+        line: l,
+        seg: seg.trim(),
+        entry: e,
+        means,
+        ac: own,
+      };
+      if (typeof skip === 'function' && skip(hitObj)) continue;
+
+      const S = side === 'CHALLENGER' ? 'CHALLENGER ' : '';
+      const hasEntry = Boolean(e.trim());
+      const itemLive = B7_LIVE && hasEntry;
+      const baseWhy = `COMMITMENT 5 ZERO-UNMET-PRESS CHECK (E-B7, pkgEB7): your ${S}CONCEDED LINKS line counts premise ${n} UNEXHIBITED, yet 100% of its listed PRESSED WITH witnesses (${V}) read MEETS across every ANSWER CHECK line for the ${sideW}'s answer (0 MISSES/FAILS). Re-decide for yourself whether premise ${n} still stands UNEXHIBITED. PREMISE ${n}: ${hasEntry ? cut(e, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${n} counted UNEXHIBITED, or CHANGE TO an ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying why premise ${n} remains UNEXHIBITED despite all listed presses reading MEETS.`;
+      out.push({
+        kind: 'SELF-CONTRADICTION',
+        src: 'E-GATE B7',
+        key: b7Key,
+        lines: [l].concat(own),
+        live: itemLive,
+        why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
+        b7: {
+          side,
+          n,
+          refs: pressedRefs,
+          verses: V,
+          round: roundTag,
+          entry: e.slice(0, 1500),
+          seg: seg.trim().slice(0, 600),
+          means: means.map(x => x.slice(0, 600)),
+          ac: own.map(a => a.slice(0, 900)),
+        },
+      });
+    }
   }
   return out;
 }
@@ -2456,7 +2752,7 @@ export interface ParsedRoundTally {
   challenger: number;
   split: number;
   stated_total: { defender: number; challenger: number; split: number; raw_line: string } | null;
-  final_side: 'DEFENDER' | 'CHALLENGER' | null;
+  final_side: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED' | null;
   final_raw: string | null;
   has_tally_header: boolean;
 }
@@ -2533,14 +2829,14 @@ export function parseRoundTally(rawText: unknown): ParsedRoundTally {
   let hasTallyHeader = false;
   let inTallyBlock = false;
   let statedTotal: ParsedRoundTally['stated_total'] = null;
-  let finalSide: 'DEFENDER' | 'CHALLENGER' | null = null;
+  let finalSide: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED' | null = null;
   let finalRaw: string | null = null;
 
   const entryRe =
     /^P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*:\s*(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))(.*)$/i;
   const totalRe =
     /^TALLY\s+TOTAL\s*:\s*DEFENDER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*CHALLENGER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*SPLIT\s*(?:=|:)?\s*(\d+)\b/i;
-  const finalRe = /^FINAL\s*:\s*(DEFENDER|CHALLENGER)\b/i;
+  const finalRe = /^FINAL\s*:\s*(DEFENDER|CHALLENGER|UNDERDETERMINED)\b/i;
 
   for (const raw of lines) {
     const clean = raw
@@ -2599,7 +2895,7 @@ export function parseRoundTally(rawText: unknown): ParsedRoundTally {
 
     const fm = clean.match(finalRe);
     if (fm) {
-      finalSide = fm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+      finalSide = fm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED';
       finalRaw = raw.trim();
       continue;
     }
@@ -2865,19 +3161,44 @@ export function checkKTally(
     }
   }
 
-  if (parsed.final_side && whichHolds && parsed.final_side !== whichHolds) {
-    violations.push({
-      code: 'FINAL_MISMATCH',
-      link: 'FINAL',
-      line: parsed.final_raw || `FINAL: ${parsed.final_side}`,
-      why: `FINAL: ${parsed.final_side} disagrees with WHICH HOLDS: ${whichHolds} (Commitment 17)`,
-    });
-  } else if (parsed.has_tally_header && !parsed.final_side && whichHolds) {
+  // Wave AX (`BUG-R43-2`): accept `FINAL: UNDERDETERMINED` cleanly when body `RESULT:` is
+  // `UNDERDETERMINED` (while keeping `FINAL === WHICH HOLDS` on decisive seats and remaining
+  // backwards-compatible with pre-sync `UNDERDETERMINED` rows whose `FINAL:` still matches `WHICH HOLDS`).
+  let bodyResultWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null = null;
+  for (const raw of String(unwrapped || '').split('\n')) {
+    const clean = raw
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .trim();
+    if (!clean || /^\[AUDIT\b/i.test(clean)) continue;
+    const rm = clean.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
+    if (rm) {
+      bodyResultWord = rm[1].replace(/\s+/g, ' ').toUpperCase() as
+        | 'DEFENDER WINS'
+        | 'CHALLENGER WINS'
+        | 'UNDERDETERMINED';
+    }
+  }
+  const expectedMissingFinal: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED' | null =
+    bodyResultWord === 'UNDERDETERMINED' ? 'UNDERDETERMINED' : whichHolds;
+
+  if (parsed.final_side) {
+    const validUndeterminedFinal =
+      bodyResultWord === 'UNDERDETERMINED' && parsed.final_side === 'UNDERDETERMINED';
+    if (!validUndeterminedFinal && whichHolds && parsed.final_side !== whichHolds) {
+      violations.push({
+        code: 'FINAL_MISMATCH',
+        link: 'FINAL',
+        line: parsed.final_raw || `FINAL: ${parsed.final_side}`,
+        why: `FINAL: ${parsed.final_side} disagrees with WHICH HOLDS: ${whichHolds} (Commitment 17)`,
+      });
+    }
+  } else if (parsed.has_tally_header && expectedMissingFinal) {
     violations.push({
       code: 'MISSING_FINAL',
       link: 'FINAL',
       line: 'FINAL line missing',
-      why: `ROUND TALLY is missing its closing FINAL: ${whichHolds} line (Commitment 17)`,
+      why: `ROUND TALLY is missing its closing FINAL: ${expectedMissingFinal} line (Commitment 17)`,
     });
   }
 

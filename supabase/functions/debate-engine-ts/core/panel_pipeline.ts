@@ -15,6 +15,7 @@
 import { evaluateOption1ChainSurvival } from './contracts.ts';
 import {
   b7Diff,
+  b7ScanZeroUnmetPresses,
   buildSyntheticRetractionLine,
   checkKTally,
   computeEffectivePremiseDenominator,
@@ -4402,6 +4403,75 @@ export function syncPostSendBackJudgmentLines(
   const changedAnswerChecks = Array.isArray(opts?.changedAnswerChecks)
     ? opts.changedAnswerChecks.filter(x => x && x.delta_meets !== 0)
     : [];
+  const extractBodyResultWord = (
+    linesArr: string[],
+  ): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null => {
+    let found: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null = null;
+    for (const rawL of linesArr) {
+      const cl = rawL
+        .replace(/[*_`]+/g, '')
+        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+        .trim();
+      if (!cl || /^\[AUDIT\b/i.test(cl)) continue;
+      const m = cl.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
+      if (m) {
+        found = m[1].replace(/\s+/g, ' ').toUpperCase() as
+          | 'DEFENDER WINS'
+          | 'CHALLENGER WINS'
+          | 'UNDERDETERMINED';
+      }
+    }
+    return found;
+  };
+  const syncFinalLine = (
+    linesArr: string[],
+    targetFinal: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED',
+    allowInsert: boolean,
+    insertAfterIdx: number,
+    sourceLabel: string,
+  ): boolean => {
+    const finalLineRe =
+      /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*FINAL\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER|UNDERDETERMINED)\b(.*)$/i;
+    const fIdx = linesArr.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && finalLineRe.test(l));
+    if (fIdx >= 0) {
+      const fm = linesArr[fIdx].match(finalLineRe)!;
+      const curFinal = fm[2].toUpperCase() as 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED';
+      if (curFinal === targetFinal) return false;
+      const prevOrigM = (fm[3] || '').match(
+        /\[superseded\s+original\s+(DEFENDER|CHALLENGER|UNDERDETERMINED)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]/i,
+      );
+      const origFinal = (prevOrigM ? prevOrigM[1].toUpperCase() : curFinal) as
+        | 'DEFENDER'
+        | 'CHALLENGER'
+        | 'UNDERDETERMINED';
+      const restAfter = (fm[3] || '')
+        .replace(
+          /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|UNDERDETERMINED)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
+          '',
+        )
+        .trim();
+      const tailPart = restAfter
+        ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
+          ? ` ${restAfter}`
+          : ` -- ${restAfter}`
+        : '';
+      linesArr[fIdx] =
+        targetFinal === origFinal
+          ? `${fm[1]}${targetFinal}${tailPart}`
+          : `${fm[1]}${targetFinal} -- [superseded original ${origFinal} after send-back recompute (pkgRCD)]${tailPart}`;
+      return true;
+    }
+    if (allowInsert && insertAfterIdx >= 0) {
+      linesArr.splice(insertAfterIdx + 1, 0, `FINAL: ${targetFinal} -- [synced by pkgRCD from ${sourceLabel}]`);
+      return true;
+    }
+    return false;
+  };
+  const bodyResult5cEntry = extractBodyResultWord(textLines);
+  const hasUndeterminedFinalMismatch5c =
+    bodyResult5cEntry === 'UNDERDETERMINED' &&
+    Boolean(parsedTally5c.final_side) &&
+    parsedTally5c.final_side !== 'UNDERDETERMINED';
   if (
     parsedTally5c.present &&
     (movedLinks.size > 0 ||
@@ -4413,6 +4483,7 @@ export function syncPostSendBackJudgmentLines(
       keystoneCardSynced ||
       retractedForced > 0 ||
       hasSupersededTallyLine5c ||
+      hasUndeterminedFinalMismatch5c ||
       (tallyCheck5c && !tallyCheck5c.ok))
   ) {
     const pointToPair5c = new Map<string, string>();
@@ -5002,44 +5073,34 @@ export function syncPostSendBackJudgmentLines(
       }
     }
 
+    // Wave AX (`BUG-R43-2`): derive `FINAL:` from `RESULT:` when `RESULT:` is `UNDERDETERMINED`
+    // (syncing `FINAL: UNDERDETERMINED` instead of inheriting `WHICH HOLDS: DEFENDER/CHALLENGER`),
+    // while keeping `FINAL: CHALLENGER` on `CHALLENGER WINS` and `FINAL: DEFENDER` on `DEFENDER WINS`.
+    const bodyResult5c = extractBodyResultWord(textLines);
     const whichHolds5c = extractWhichHoldsSide(textLines.join('\n'));
-    if (whichHolds5c) {
-      const finalLineRe5c =
-        /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*FINAL\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER)\b(.*)$/i;
-      const fIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && finalLineRe5c.test(l));
-      if (fIdx >= 0) {
-        const fm = textLines[fIdx].match(finalLineRe5c)!;
-        const curFinal = fm[2].toUpperCase();
-        if (curFinal !== whichHolds5c) {
-          const restAfter = (fm[3] || '')
-            .replace(
-              /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
-              '',
-            )
-            .trim();
-          const tailPart = restAfter
-            ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
-              ? ` ${restAfter}`
-              : ` -- ${restAfter}`
-            : '';
-          textLines[fIdx] =
-            `${fm[1]}${whichHolds5c} -- [superseded original ${curFinal} after send-back recompute (pkgRCD)]${tailPart}`;
-          tallyChanged = true;
-        }
-      } else if (parsedTally5c.has_tally_header) {
-        // Wave AV (`BUG-R42-4`): when a judgment has a ROUND/LINK TALLY block but omits `FINAL:`
-        // completely (`DeepSeek Flash 1494`), append canonical `FINAL: <DEFENDER|CHALLENGER>`
-        // immediately after `TALLY TOTAL:` (or the last `P<n>` line) cleanly & idempotently.
-        const insertAfterIdx =
-          tIdx >= 0
-            ? tIdx
-            : pEntries5c.length > 0
-              ? pEntries5c[pEntries5c.length - 1].lineIdx
-              : -1;
-        if (insertAfterIdx >= 0) {
-          textLines.splice(insertAfterIdx + 1, 0, `FINAL: ${whichHolds5c} -- [synced by pkgRCD from WHICH HOLDS]`);
-          tallyChanged = true;
-        }
+    const wantFinal5c: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED' | null =
+      bodyResult5c === 'UNDERDETERMINED'
+        ? 'UNDERDETERMINED'
+        : bodyResult5c === 'CHALLENGER WINS' && opts?.whichHoldsChanged !== true
+          ? 'CHALLENGER'
+          : bodyResult5c === 'DEFENDER WINS' && opts?.whichHoldsChanged !== true
+            ? 'DEFENDER'
+            : whichHolds5c ||
+              (bodyResult5c === 'CHALLENGER WINS'
+                ? 'CHALLENGER'
+                : bodyResult5c === 'DEFENDER WINS'
+                  ? 'DEFENDER'
+                  : null);
+    if (wantFinal5c) {
+      const insertAfterIdx =
+        tIdx >= 0
+          ? tIdx
+          : pEntries5c.length > 0
+            ? pEntries5c[pEntries5c.length - 1].lineIdx
+            : -1;
+      const finalSource5c = bodyResult5c === 'UNDERDETERMINED' ? 'RESULT' : 'WHICH HOLDS';
+      if (syncFinalLine(textLines, wantFinal5c, parsedTally5c.has_tally_header, insertAfterIdx, finalSource5c)) {
+        tallyChanged = true;
       }
     }
 
@@ -5137,63 +5198,56 @@ export function syncPostSendBackJudgmentLines(
           updatedCards++;
         }
 
-        // Wave AS (`WALL-15804`): whenever recomputed RESULT is `DEFENDER WINS` or `CHALLENGER WINS`,
-        // idempotently supersede any contradicting `WHICH HOLDS:` and `FINAL:` lines while preserving
-        // judge prose verbatim. Never modify when `UNDERDETERMINED` or when a line is absent.
+        // Wave AS (`WALL-15804`) + Wave AX (`BUG-R43-2`):
+        // - Whenever recomputed RESULT is `DEFENDER WINS` or `CHALLENGER WINS`, idempotently
+        //   supersede any contradicting `WHICH HOLDS:` and `FINAL:` lines while preserving
+        //   judge prose verbatim. Leave `WHICH HOLDS:` untouched on `UNDERDETERMINED`.
+        // - Whenever recomputed RESULT is `UNDERDETERMINED`, sync `FINAL:` cleanly to
+        //   `UNDERDETERMINED` (never leaving stale `FINAL: DEFENDER`/`FINAL: CHALLENGER`).
         const activeResultWord5b = r5b.word || writtenWord;
-        const wantSide5b: 'DEFENDER' | 'CHALLENGER' | null =
+        const wantWhSide5b: 'DEFENDER' | 'CHALLENGER' | null =
           activeResultWord5b === 'CHALLENGER WINS'
             ? 'CHALLENGER'
             : activeResultWord5b === 'DEFENDER WINS'
               ? 'DEFENDER'
               : null;
-        if (wantSide5b) {
+        const wantFinal5b: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED' | null =
+          activeResultWord5b === 'CHALLENGER WINS'
+            ? 'CHALLENGER'
+            : activeResultWord5b === 'DEFENDER WINS'
+              ? 'DEFENDER'
+              : activeResultWord5b === 'UNDERDETERMINED'
+                ? 'UNDERDETERMINED'
+                : null;
+        if (wantWhSide5b || wantFinal5b) {
           let sideLineChanged = false;
-          const whLineRe5b =
-            /^((?:[^\n]*?(?:\||;)\s*|\s*(?:[-\u2022>]|#+|\d+[.)])?\s*)[*_`]*WHICH\s+HOLDS\s*[*_`]*:\s*[*_`]*["\u201c]?\s*)(DEFENDER|CHALLENGER)\b([^\n]*)$/i;
-          const whIdx5b = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && whLineRe5b.test(l));
-          if (whIdx5b >= 0) {
-            const whm = textLines[whIdx5b].match(whLineRe5b)!;
-            const curWh = whm[2].toUpperCase();
-            if (curWh !== wantSide5b) {
-              const restAfter = (whm[3] || '')
-                .replace(
-                  /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
-                  '',
-                )
-                .trim();
-              const tailPart = restAfter
-                ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
-                  ? ` ${restAfter}`
-                  : ` -- ${restAfter}`
-                : '';
-              textLines[whIdx5b] =
-                `${whm[1]}${wantSide5b} -- [superseded original ${curWh} after send-back recompute (pkgRCD)]${tailPart}`;
-              sideLineChanged = true;
+          if (wantWhSide5b) {
+            const whLineRe5b =
+              /^((?:[^\n]*?(?:\||;)\s*|\s*(?:[-\u2022>]|#+|\d+[.)])?\s*)[*_`]*WHICH\s+HOLDS\s*[*_`]*:\s*[*_`]*["\u201c]?\s*)(DEFENDER|CHALLENGER)\b([^\n]*)$/i;
+            const whIdx5b = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && whLineRe5b.test(l));
+            if (whIdx5b >= 0) {
+              const whm = textLines[whIdx5b].match(whLineRe5b)!;
+              const curWh = whm[2].toUpperCase();
+              if (curWh !== wantWhSide5b) {
+                const restAfter = (whm[3] || '')
+                  .replace(
+                    /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
+                    '',
+                  )
+                  .trim();
+                const tailPart = restAfter
+                  ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
+                    ? ` ${restAfter}`
+                    : ` -- ${restAfter}`
+                  : '';
+                textLines[whIdx5b] =
+                  `${whm[1]}${wantWhSide5b} -- [superseded original ${curWh} after send-back recompute (pkgRCD)]${tailPart}`;
+                sideLineChanged = true;
+              }
             }
           }
-          const finalLineRe5b =
-            /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*FINAL\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER)\b(.*)$/i;
-          const fIdx5b = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && finalLineRe5b.test(l));
-          if (fIdx5b >= 0) {
-            const fm5b = textLines[fIdx5b].match(finalLineRe5b)!;
-            const curFinal5b = fm5b[2].toUpperCase();
-            if (curFinal5b !== wantSide5b) {
-              const restAfter = (fm5b[3] || '')
-                .replace(
-                  /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
-                  '',
-                )
-                .trim();
-              const tailPart = restAfter
-                ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
-                  ? ` ${restAfter}`
-                  : ` -- ${restAfter}`
-                : '';
-              textLines[fIdx5b] =
-                `${fm5b[1]}${wantSide5b} -- [superseded original ${curFinal5b} after send-back recompute (pkgRCD)]${tailPart}`;
-              sideLineChanged = true;
-            }
+          if (wantFinal5b && syncFinalLine(textLines, wantFinal5b, false, -1, 'RESULT')) {
+            sideLineChanged = true;
           }
           if (sideLineChanged) {
             text = textLines.join('\n');
@@ -6001,6 +6055,31 @@ export function runRereadAndGate(
     }
   }
 
+  // Wave AX (`BUG-R43-4` Part b, Commitment 5 consistency check, Ruling 127 judge re-offer,
+  // Ruling 73 non-evicting SOFT): mechanically offer back to the judge any counted UNEXHIBITED
+  // premise where 100% of its listed PRESSED WITH witnesses read MEETS (0 MISSES/FAILS).
+  // Strictly non-evicting (`SOFT`), deduplicated by key, and skipped on Late Gate.
+  if (!opts?.isLateGate) {
+    const zeroUnmetB7 = b7ScanZeroUnmetPresses(text, rounds);
+    for (const b7Item of zeroUnmetB7) {
+      if (!gateItems.some(g => g.key === b7Item.key)) {
+        gateItems.push({
+          gid: `G${gateItems.length + 1}`,
+          kind: b7Item.kind,
+          src: b7Item.src,
+          key: b7Item.key,
+          lines: b7Item.lines,
+          live: b7Item.live,
+          soft: true,
+          eviction_tier: 'SOFT',
+          b7: b7Item.b7,
+          why: b7Item.why,
+          four_layer_ok: false,
+        });
+      }
+    }
+  }
+
   // NEW-TS1-5: merge actionable E-REREAD DISAGREE / pkgDLU / explicit extraGateItems into Gate BEFORE SCK624
   for (const extra of opts?.extraGateItems || []) {
     if (!gateItems.some(g => g.key === extra.key)) {
@@ -6369,21 +6448,42 @@ export function runRereadAndGate(
     }
   }
 
-  // Wave M (`BUG-TS11-GATE-STALE-LINES`): if send-back or Gate moved any link or conceded count
-  // and Gate either had 0 items or the judge declined a soft E-SCK rewrite, run one final idempotent
-  // sync pass so stale DEFENSE/CHALLENGE STANDING or RESULT lines never persist to debate_judgments.
+  // Wave M (`BUG-TS11-GATE-STALE-LINES`) + Wave AX (`BUG-R43-2` / `DEF-WAX-1`):
+  // if send-back or Gate moved any link or conceded count, or if a clean 0-sendback / 0-cure
+  // `UNDERDETERMINED` seat still carries a stale `FINAL: DEFENDER`/`CHALLENGER` (or omits `FINAL:`),
+  // run one final idempotent sync pass so stale STANDING, RESULT, or FINAL lines never persist.
   const finalWhichHoldsChanged =
     extractWhichHoldsSide(T0) !== extractWhichHoldsSide(text);
   const finalTallyParsed = parseRoundTally(text);
+  let bodyResultAfterGate: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null = null;
+  for (const rawL of String(text || '').split('\n')) {
+    const cl = rawL
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .trim();
+    if (!cl || /^\[AUDIT\b/i.test(cl)) continue;
+    const rm = cl.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
+    if (rm) {
+      bodyResultAfterGate = rm[1].replace(/\s+/g, ' ').toUpperCase() as
+        | 'DEFENDER WINS'
+        | 'CHALLENGER WINS'
+        | 'UNDERDETERMINED';
+    }
+  }
   const missingFinalAfterGate =
     finalTallyParsed.has_tally_header &&
     !finalTallyParsed.final_side &&
-    Boolean(extractWhichHoldsSide(text));
+    (Boolean(extractWhichHoldsSide(text)) || bodyResultAfterGate === 'UNDERDETERMINED');
+  const undeterminedFinalMismatchAfterGate =
+    bodyResultAfterGate === 'UNDERDETERMINED' &&
+    Boolean(finalTallyParsed.final_side) &&
+    finalTallyParsed.final_side !== 'UNDERDETERMINED';
   if (
     allMovedLinksAcrossSbAndGate.size > 0 ||
     allMovedConcededSidesAcrossSbAndGate.size > 0 ||
     finalWhichHoldsChanged ||
-    missingFinalAfterGate
+    missingFinalAfterGate ||
+    undeterminedFinalMismatchAfterGate
   ) {
     text = syncPostSendBackJudgmentLines(text, {
       movedLinks: allMovedLinksAcrossSbAndGate,

@@ -20,6 +20,8 @@ export interface PanelSeatScoreInput {
 export interface ScorePanelInput {
   run_token?: string;
   judgments: PanelSeatScoreInput[];
+  /** Optional expected number of panel seats (default: `Math.min(3, judgments.length)`). */
+  expected_panel_size?: number;
   /** Optional confirmed closing contradiction / conceded-ground forfeit sides (`pkgCFO`: `'DEFENDER' | 'CHALLENGER'`). */
   cfo_sides?: string[] | null;
   /** Optional KJV citation check payload (`{ unavailable?: boolean, items?: Array<{ side?, load_bearing?, status? }> }`). */
@@ -240,6 +242,17 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
 
   const seated = input.judgments.filter(j => j && j.removed !== true);
   const removedCount = input.judgments.length - seated.length;
+  // Wave AX: count unseated/uncounted panel seats (e.g. 2 of 3 seated -> 1 not counted),
+  // never raw failed alternate-attempt counts (6 failed attempts on 3-seat panel -> 1 not counted;
+  // 3 of 3 seated via alternate substitution -> 0 not counted, no suffix).
+  const expectedPanelSize =
+    typeof input.expected_panel_size === 'number' &&
+    Number.isFinite(input.expected_panel_size) &&
+    input.expected_panel_size > 0
+      ? Math.floor(input.expected_panel_size)
+      : Math.min(3, input.judgments.length);
+  const uncountedPanelSeats =
+    removedCount > 0 ? Math.max(0, expectedPanelSize - seated.length) : 0;
   const counts: Record<string, number> = { HELD: 0, PARTIAL: 0, BROKEN: 0, OTHER: 0 };
   const flags: SeatConsistencyFlag[] = [];
   let defConceded = 0;
@@ -270,7 +283,8 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
   let panel_verdict: ScorePanelResult['panel_verdict'] = 'NO VERDICT';
   let outcome: ScorePanelResult['outcome'] = 'NO VERDICT';
   let panel_split: string | null = null;
-  const removedSuffix = removedCount > 0 ? ` (${removedCount} not counted: debate rule)` : '';
+  const removedSuffix =
+    uncountedPanelSeats > 0 ? ` (${uncountedPanelSeats} not counted: debate rule)` : '';
 
   // Panel quorum requires at least 2 seated judges (matches live derive_debate_outcome quorum).
   if (seated.length >= 2) {
