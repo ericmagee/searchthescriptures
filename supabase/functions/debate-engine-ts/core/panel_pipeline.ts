@@ -1216,6 +1216,34 @@ export function parseConcededLinksPerPremise(
 }
 
 /**
+ * Wave AY (`Ruling 138`): deterministic Dual-`SELF-SUPPORTED` detector (`E-DSS` / `K-DSS`).
+ * Parses live `DEFENSE STANDING:` and `CHALLENGE STANDING:` lines from unwrapped judgment text
+ * first (matching `syncOutcomeScalarsFromText`), falling back to structured standings when absent.
+ */
+export function hasDualSelfSupportedStanding(
+  rawText: unknown,
+  fallbackDef?: string | null,
+  fallbackChal?: string | null,
+): boolean {
+  const unwrapped = krulText(rawText).T;
+  let lineDef: string | null = null;
+  let lineChal: string | null = null;
+  for (const rawLine of String(unwrapped || '').split('\n')) {
+    const parsed = __RL.readLine(rawLine);
+    if (!parsed.form || !parsed.f) continue;
+    if (parsed.form === 'STANDING') {
+      const side = String(parsed.f.side || '').toUpperCase();
+      const stand = String(parsed.f.standing || '').toUpperCase();
+      if (side === 'DEFENSE' && stand) lineDef = stand;
+      if (side === 'CHALLENGE' && stand) lineChal = stand;
+    }
+  }
+  const defStand = (lineDef || String(fallbackDef || '')).trim().toUpperCase();
+  const chalStand = (lineChal || String(fallbackChal || '')).trim().toUpperCase();
+  return defStand === 'SELF-SUPPORTED' && chalStand === 'SELF-SUPPORTED';
+}
+
+/**
  * Wave AU (`v0.57.0`, `Ruling 127`): Enforcer rules stripped from Stage-1 premise/result
  * second-guessing across primary and alternate paths.
  */
@@ -1276,6 +1304,29 @@ export function extractJudgeEnforcerItems(
       } else if (/^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i.test(ln)) {
         out.push({ id: `T${++seq}.1`, seat: j.seat, rule: 'E-TALLY', line: ln });
       }
+    }
+    // Wave AY (`Ruling 138`): emit 1 warm-cache `E-DSS` (`H<n>.1`, SOFT tier) alarm item when
+    // both opposing sides are graded `SELF-SUPPORTED` on the same seat. Zero items on normal seats.
+    if (hasDualSelfSupportedStanding(raw, j.defense_standing, j.challenge_standing)) {
+      const summaryLines = raw
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => {
+          const c = l.replace(/[*_`]+/g, '').trim();
+          return /^(?:DEFENSE\s+STANDING|CHALLENGE\s+STANDING|KEYSTONE|RESULT)\s*:/i.test(c);
+        });
+      const dssLine =
+        summaryLines.length > 0
+          ? summaryLines.join(' | ')
+          : 'DEFENSE STANDING: SELF-SUPPORTED | CHALLENGE STANDING: SELF-SUPPORTED';
+      out.push({
+        id: `H${++seq}.1`,
+        seat: j.seat,
+        rule: 'E-DSS',
+        line: dssLine,
+        grade: 'SELF-SUPPORTED',
+        at_issue_lines: atIssueLines,
+      });
     }
   }
   return out;
@@ -1349,6 +1400,7 @@ export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
   'E-GATE M',
   'K-RECHK',
   'E-REVCLOSE',
+  'E-DSS',
 ]);
 
 export const ENFORCER_FOUR_LAYER_HOLD_PREFIX =
@@ -2327,6 +2379,31 @@ export function runEnforcerAudit(
           at: nowIso,
         });
       }
+    }
+
+    // Wave AY (`Ruling 138`): deterministic `K-DSS` RECORD-ONLY bell telemetry whenever a seat
+    // grades both opposing sides `SELF-SUPPORTED` (always recorded even if Enforcer agrees).
+    if (hasDualSelfSupportedStanding(seatText, j.defense_standing, j.challenge_standing)) {
+      const dssLines = seatText
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => /^(?:DEFENSE|CHALLENGE)\s+STANDING\s*:/i.test(l.replace(/[*_`]+/g, '')));
+      logs.push({
+        run_token: runToken,
+        seat: j.seat,
+        seat_role: seatRole,
+        judge_model: j.api_model,
+        kind: 'enforcer_check',
+        rule: 'K-DSS',
+        item: 'DUAL-SELF-SUPPORTED',
+        flagged_line:
+          dssLines.join(' | ') ||
+          'DEFENSE STANDING: SELF-SUPPORTED | CHALLENGE STANDING: SELF-SUPPORTED',
+        cure_status: 'RECORD-ONLY',
+        cure_reason:
+          'Ruling 138 Dual SELF-SUPPORTED alarm triggered: both DEFENSE STANDING and CHALLENGE STANDING graded SELF-SUPPORTED',
+        at: nowIso,
+      });
     }
   }
 
@@ -5383,6 +5460,7 @@ export function runRereadAndGate(
     lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
   }> = [];
   let appliedAnySb = false;
+  let dssUpdatedStructure = false;
   let sbTransportFailDelta = 0;
   let sbSilentUncured = 0;
   const silentGateKeys = new Set<string>();
@@ -5687,10 +5765,29 @@ export function runRereadAndGate(
           }
         }
         if (!keepFl.ok) {
+          const isDssRule =
+            String(it.rule || '').toUpperCase() === 'E-DSS' ||
+            String(it.rule || '').toUpperCase() === 'K-DSS';
           const keepFlWhy = formatPipelineFourLayerReject(
             'Send-Back KEEP rejected: kept judge line',
             keepFl.reason,
           );
+          if (isDssRule) {
+            logs.push({
+              run_token: runToken,
+              seat: outcome.seat,
+              seat_role: seatRole,
+              judge_model: outcome.api_model,
+              kind: 'send_back',
+              rule: String(it.rule || 'E-DSS'),
+              item: it.sid,
+              flagged_line: it.line,
+              cure_status: 'RECORD-ONLY',
+              cure_reason: `Wave B SOFT 1-time question (Ruling 138 E-DSS KEEP recorded without Gate/eviction): ${keepFlWhy}`,
+              at: nowIso,
+            });
+            continue;
+          }
           notAppliedCandidates.push({
             kind: 'NOT APPLIED',
             sid: it.sid,
@@ -5715,6 +5812,66 @@ export function runRereadAndGate(
       }
 
       if (ans && ans.ans === 'CHANGE' && ans.to) {
+        const isDssRule =
+          String(it.rule || '').toUpperCase() === 'E-DSS' ||
+          String(it.rule || '').toUpperCase() === 'K-DSS';
+        if (isDssRule) {
+          const dssTargetSpecs = resolveDssMultiTargetChanges(
+            text,
+            it.sid,
+            ans.to,
+            sbReplyText || '',
+          );
+          const validDssChanges: SendBackItemSpec[] = [];
+          let lastDssRejectWhy = '';
+          for (let ci = 0; ci < dssTargetSpecs.length; ci++) {
+            const spec = dssTargetSpecs[ci];
+            const bnsWhy = bnsRefuse(spec.to, bnsFacts);
+            if (bnsWhy) {
+              lastDssRejectWhy = bnsWhy;
+              continue;
+            }
+            if (isSubstantiveJudgeRewriteLine(spec.to) && !isPureStatedConcessionLine(spec.to, ans.why)) {
+              const fl = sbFourLayerCheck(
+                [spec.to, ans.why].filter(Boolean).join(' | '),
+                String(it.rule || 'E-DSS'),
+                spec.targetLine,
+              );
+              if (!fl.ok) {
+                lastDssRejectWhy = formatPipelineFourLayerReject('Send-Back CHANGE TO', fl.reason);
+                continue;
+              }
+            }
+            validDssChanges.push({
+              ...it,
+              sid: ci === 0 ? it.sid : `${it.sid}_${ci + 1}`,
+              line: spec.targetLine,
+              ans: 'CHANGE',
+              to: spec.to,
+            });
+          }
+          if (validDssChanges.length > 0) {
+            for (const vc of validDssChanges) changes.push(vc);
+            dssUpdatedStructure = true;
+          } else {
+            logs.push({
+              run_token: runToken,
+              seat: outcome.seat,
+              seat_role: seatRole,
+              judge_model: outcome.api_model,
+              kind: 'send_back',
+              rule: String(it.rule || 'E-DSS'),
+              item: it.sid,
+              flagged_line: it.line || null,
+              cure_status: 'RECORD-ONLY',
+              cure_reason:
+                lastDssRejectWhy ||
+                'Wave B SOFT 1-time question (Ruling 138 E-DSS CHANGE TO had no resolvable target line; recorded without Gate/eviction)',
+              at: nowIso,
+            });
+          }
+          continue;
+        }
         // Exact Rev 49 vp1Oor2024 (`LIB[2688]`) validation on E-OOR CHANGE TO
         if (it.rule === 'E-OOR') {
           const oorCheck = vp1Oor2024(ans.to, rounds);
@@ -5861,8 +6018,10 @@ export function runRereadAndGate(
     appliedAnySb = applied.applied.length > 0;
     for (const iss of applied.issues) {
       const origCh = changes.find(c => c.sid === iss.sid);
-      const isSoftTallyNotApplied = String(origCh?.rule || '').toUpperCase() === 'E-TALLY';
-      if (iss.kind === 'NOT APPLIED' && !isSoftTallyNotApplied) {
+      const origRuleUp = String(origCh?.rule || '').toUpperCase();
+      const isSoftNonEvictingNotApplied =
+        origRuleUp === 'E-TALLY' || origRuleUp === 'E-DSS' || origRuleUp === 'K-DSS';
+      if (iss.kind === 'NOT APPLIED' && !isSoftNonEvictingNotApplied) {
         const bnsReason = iss.to ? bnsRefuse(iss.to, bnsFacts) : null;
         notAppliedCandidates.push({
           kind: iss.kind,
@@ -5879,10 +6038,10 @@ export function runRereadAndGate(
         seat_role: seatRole,
         judge_model: outcome.api_model,
         kind: 'send_back',
-        rule: 'E-APPLY',
+        rule: origRuleUp === 'E-DSS' || origRuleUp === 'K-DSS' ? origRuleUp : 'E-APPLY',
         item: iss.sid,
         flagged_line: iss.lines?.[0] || null,
-        cure_status: iss.kind,
+        cure_status: origRuleUp === 'E-DSS' || origRuleUp === 'K-DSS' ? 'RECORD-ONLY' : iss.kind,
         cure_reason: iss.why,
         at: nowIso,
       });
@@ -6483,7 +6642,8 @@ export function runRereadAndGate(
     allMovedConcededSidesAcrossSbAndGate.size > 0 ||
     finalWhichHoldsChanged ||
     missingFinalAfterGate ||
-    undeterminedFinalMismatchAfterGate
+    undeterminedFinalMismatchAfterGate ||
+    dssUpdatedStructure
   ) {
     text = syncPostSendBackJudgmentLines(text, {
       movedLinks: allMovedLinksAcrossSbAndGate,
@@ -7299,6 +7459,455 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     };
   }
   return { word: res.word, tie: false, why: res.why };
+}
+
+/**
+ * Wave AY (`Ruling 138`): resolves multi-target structural rewrites emitted in response to an
+ * `E-DSS` / `K-DSS` Send-Back (`D<n> vs C<m>`, `KEYSTONE:`, `RESULT:`, `WHICH HOLDS:`,
+ * `DEFENSE STANDING:`, `CHALLENGE STANDING:`, `CONCEDED LINKS:`, `CHALLENGER CONCEDED LINKS:`)
+ * to each clause's own physical target line in the judge text so `sbApply` updates every
+ * affected line cleanly without failing `NOT APPLIED` on the combined `E-DSS` summary header.
+ */
+function resolveDssMultiTargetChanges(
+  text: string,
+  sid: string,
+  primaryAnsTo: string,
+  sbReplyText: string,
+): Array<{ targetLine: string; to: string }> {
+  const STRUCT_HEAD_RE =
+    /^(D\d+\s+vs\.?\s+C\d+|KEYSTONE|RESULT|WHICH\s+HOLDS|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS)\b/i;
+  const rawClauses: string[] = [];
+  const pushClause = (raw: string) => {
+    const cleaned = String(raw || '')
+      .replace(/^[\s*\u2022\-]+/, '')
+      .replace(/^CHANGE(?:\s+TO)?\s*:\s*/i, '')
+      .trim();
+    if (!cleaned) return;
+    // Allow `; ` or newline-separated multi-target structural clauses inside a single `CHANGE TO:`
+    const pieces = cleaned
+      .split(/\r?\n|;\s+(?=(?:D\d+\s+vs\.?\s+C\d+|KEYSTONE|RESULT|WHICH\s+HOLDS|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS)\b)/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    for (const p of pieces) {
+      if (STRUCT_HEAD_RE.test(p.replace(/[*_`]+/g, '').trim())) {
+        if (!rawClauses.includes(p)) rawClauses.push(p);
+      }
+    }
+  };
+
+  pushClause(primaryAnsTo);
+
+  // Also scan `sbReplyText` for additional `SENDBACK: <sid> || CHANGE TO: ...` lines or bare
+  // structural lines emitted immediately under `<sid>` before the next `SENDBACK: S<other>`.
+  const unwrapped = krulText(sbReplyText).T;
+  const sidEsc = sid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sameSidRe = new RegExp(
+    `^\\s*(?:[-\\u2022>*]\\s+|\\d+[.)]\\s+)?(?:SEND-?BACK\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*${sidEsc}\\b(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(?::|\\||--|\\u2014|\\u2013)(.*)$`,
+    'i',
+  );
+  const otherSidRe =
+    /^\s*(?:[-\u2022>*]\s+|\d+[.)]\s+)?(?:SEND-?BACK\s*:?\s*)?(?:ITEM\s*)?#?\s*S\d+\b/i;
+  let inSidBlock = false;
+  for (const rawLine of String(unwrapped || '').split(/\r?\n/)) {
+    const ln = rawLine.trim();
+    if (!ln) continue;
+    const sm = ln.match(sameSidRe);
+    if (sm) {
+      inSidBlock = true;
+      const body = sm[1].trim();
+      const chM = body.match(/CHANGE(?:\s+TO)?\s*:?\s*([\s\S]*?)(?:\s*\|\|\s*[\s\S]*)?$/i);
+      if (chM && chM[1]) pushClause(chM[1]);
+      continue;
+    }
+    if (otherSidRe.test(ln)) {
+      inSidBlock = false;
+      continue;
+    }
+    if (inSidBlock) {
+      const stripped = ln.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, '').trim();
+      if (STRUCT_HEAD_RE.test(stripped)) {
+        const beforePipe = ln.split('||')[0].trim();
+        pushClause(beforePipe);
+      }
+    }
+  }
+
+  const textLines = String(text || '').split('\n');
+  const isSafeLine = (line: string): boolean => {
+    const t = line.trim();
+    if (!t || t.length > 4000) return false;
+    if (/^\[(?:AUDIT|EXTRACTOR)\b/i.test(t)) return false;
+    if (/^\{\s*"verdict_tag"\s*:/i.test(t)) return false;
+    return true;
+  };
+  const findPhysicalTarget = (clause: string): string | null => {
+    const cleanClause = clause.replace(/[*_`]+/g, '').trim();
+    const pairM = cleanClause.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (pairM) {
+      const pairRx = new RegExp(`^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*[*_\`]*${pairM[1]}\\s+vs\\.?\\s+${pairM[2]}\\b`, 'i');
+      const hit = textLines.find(l => isSafeLine(l) && pairRx.test(l));
+      if (hit) return hit;
+      const fallbackRx = new RegExp(`\\b${pairM[1]}\\s+vs\\.?\\s+${pairM[2]}\\b`, 'i');
+      return textLines.find(l => isSafeLine(l) && !/^\s*P\d+\s*:/i.test(l.replace(/[*_`]+/g, '')) && fallbackRx.test(l)) || null;
+    }
+    const headM = cleanClause.match(
+      /^(KEYSTONE|RESULT|WHICH\s+HOLDS|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS)\s*:/i,
+    );
+    if (headM) {
+      const headPat = headM[1].replace(/\s+/g, '\\s+');
+      const headRx = new RegExp(`^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*[*_\`]*${headPat}\\s*:`, 'i');
+      return textLines.find(l => isSafeLine(l) && headRx.test(l)) || null;
+    }
+    return null;
+  };
+
+  const out: Array<{ targetLine: string; to: string }> = [];
+  const seenTargets = new Set<string>();
+  for (const clause of rawClauses) {
+    const targetLine = findPhysicalTarget(clause);
+    if (!targetLine) continue;
+    const key = targetLine.trim();
+    if (seenTargets.has(key)) continue;
+    seenTargets.add(key);
+    out.push({ targetLine, to: clause });
+  }
+  return out;
+}
+
+export interface AuxiliaryNarrowingSideResult {
+  side: 'DEFENDER' | 'CHALLENGER';
+  base_c: number;
+  counted_premises: number[];
+  spared_narrowed_premises: number[];
+  effective_spared: number;
+  free_allowance: number;
+  excess: number;
+  effective_c: number;
+  old_standing: string | null;
+  new_standing: string | null;
+  audit_tag: string | null;
+}
+
+export interface AuxiliaryNarrowingCapResult {
+  defender: AuxiliaryNarrowingSideResult;
+  challenger: AuxiliaryNarrowingSideResult;
+  any_excess: boolean;
+  audit_tags: string[];
+}
+
+const AUX_NARROW_CUE_RE =
+  /\bSUPPORTED\s*,\s*NARROWED\b|\bnarrow(?:s|ed|ing)?\b|\b(?:is|are|was|were|be|being)\s+(?:dropped|withdrawn|removed|abandoned)\b|\b(?:drops?|dropping|withdrew|withdraws?|withdrawing|remov(?:e|es|ed|ing)|abandons?|abandoned)\s+(?:only|that|the|a|an|its|household|cancellation|identity|gloss|shorthand|step|range|rule|argument|claim|requirement|auxiliary)\b|\b(?:the|its|only|in\s+its|that)\s+(?:kept|retained)\s+(?:[a-z-]+\s+){0,2}(?:limb|words|form|argument|reading|clock|sign|application|conception|construction|reckoning|origin|question|comparison)\b|\bauxiliary\s+(?:ground|argument|gloss|step|chronology|genealogy|narrowing)s?\b/i;
+
+const AUX_NARROW_CAP_RULE_CUE_RE =
+  /\(1b\)|\bauxiliary\s+narrowing\s+cap\b|\bstarting\s+with\s+the\s+3rd\b|\bfree\s+narrowing/i;
+
+function stripQuotedSpansForNarrowing(s: string): string {
+  return String(s || '')
+    .replace(/"[^"\n]{0,400}"/g, ' ')
+    .replace(/\u201c[^\u201d\n]{0,400}\u201d/g, ' ');
+}
+
+function parsePremiseNumList(raw: string): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  const s = String(raw || '').trim();
+  // Support explicit `Premises 2 and 3`, `Premises 1, 2, 3`, or `Premise 4` (never expand range `1-6`)
+  for (const m of s.matchAll(/\b(\d{1,2})\b/g)) {
+    const n = Number(m[1]);
+    if (Number.isInteger(n) && n > 0 && n <= 20 && !seen.has(n)) {
+      seen.add(n);
+      out.push(n);
+    }
+  }
+  return out;
+}
+
+/**
+ * Wave AY (`Ruling 140`): deterministic 2-free-then-1-for-1 auxiliary narrowing counter
+ * (`max(0, spared_narrowings - 2)`, symmetric across Defender and Challenger).
+ * Anti-double-count: counts ONLY spared narrowed premises NOT already counted into `c`.
+ * Idempotent: strips `[AUDIT ...]` lines and never uses `+=` on previously adjusted counts.
+ */
+export function extractAuxiliaryNarrowingCapForSeat(
+  rawText: unknown,
+  outcome?: Partial<JudgeSeatOutcome> | null,
+): AuxiliaryNarrowingCapResult {
+  const { T, J } = krulText(rawText);
+  const lines = String(T || '')
+    .split('\n')
+    .map(l => l.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, '').trim())
+    .filter(l => Boolean(l) && !/^\[(?:AUDIT|EXTRACTOR)\b/i.test(l));
+
+  const analyzeSide = (side: 'DEFENDER' | 'CHALLENGER'): AuxiliaryNarrowingSideResult => {
+    const isDef = side === 'DEFENDER';
+    const concRe = isDef ? /^CONCEDED\s+LINKS\s*:(.*)$/i : /^CHALLENGER\s+CONCEDED\s+LINKS\s*:(.*)$/i;
+    const concLine = lines.find(l => concRe.test(l)) || '';
+    const concBody = concLine ? (concLine.match(concRe)?.[1] || '').trim() : '';
+
+    // Base count from conceded line integer first (never from previously cap-adjusted outcome scalar).
+    const lineNumM = concBody.match(/^(\d+)\b/);
+    let baseC = lineNumM ? Number(lineNumM[1]) : 0;
+    if (!lineNumM) {
+      const jsonVal = isDef
+        ? (J as Record<string, unknown> | null)?.conceded_links
+        : (J as Record<string, unknown> | null)?.challenger_conceded_links;
+      if (typeof jsonVal === 'number' && Number.isInteger(jsonVal) && jsonVal >= 0) {
+        baseC = jsonVal;
+      } else {
+        const fbVal = isDef ? outcome?.conceded_links : outcome?.challenger_conceded_links;
+        if (typeof fbVal === 'number' && Number.isInteger(fbVal) && fbVal >= 0) baseC = fbVal;
+      }
+    }
+
+    const countedSet = new Set<number>();
+    const narrowedSet = new Set<number>();
+
+    // Source 1: Structured JSON arrays (`counted_premises_defender` / `counted_premises_challenger` or `premises`)
+    const jRec = J as Record<string, unknown> | null;
+    const jsonCountedArr = isDef
+      ? jRec?.counted_premises_defender ?? (outcome as Record<string, unknown> | null)?.counted_premises_defender
+      : jRec?.counted_premises_challenger ?? (outcome as Record<string, unknown> | null)?.counted_premises_challenger;
+    if (Array.isArray(jsonCountedArr)) {
+      for (const v of jsonCountedArr) {
+        const n = Number(v);
+        if (Number.isInteger(n) && n > 0 && n <= 20) countedSet.add(n);
+      }
+    }
+    if (Array.isArray(jRec?.premises)) {
+      for (const p of jRec.premises as Array<Record<string, unknown>>) {
+        const pSide = String(p?.side || '').toUpperCase();
+        if (pSide && pSide !== side) continue;
+        const n = Number(p?.premise ?? p?.num ?? p?.n);
+        const st = String(p?.status ?? p?.grade ?? '').toUpperCase();
+        if (Number.isInteger(n) && n > 0 && n <= 20) {
+          if (/\b(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/.test(st) && !/\b(?:NOT\s+COUNTED|SPARED)\b/.test(st)) {
+            countedSet.add(n);
+          } else if (/\bNARROWED\b/.test(st)) {
+            narrowedSet.add(n);
+          }
+        }
+      }
+    }
+
+    // Source 2 & 3: Dedicated `<SIDE> PREMISE <n>:`, `PREMISE ITEMIZATION: <SIDE> <n> --`, and `RULING -- <side> premise <n> --`
+    const sidePat = isDef ? 'DEFENDER' : 'CHALLENGER';
+    const dedPremRe = new RegExp(`^${sidePat}\\s+PREMISE\\s+(\\d{1,2})\\s*:(.*)$`, 'i');
+    const itemPremRe = new RegExp(
+      `^PREMISE\\s+ITEMIZATION\\s*:\\s*${sidePat}\\s+(?:PREMISE\\s+)?(\\d{1,2})\\s*(?:--|\\u2014|\\u2013|:)(.*)$`,
+      'i',
+    );
+    const rulingPremRe = new RegExp(
+      `^RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*${sidePat}\\s+premise\\s+(\\d{1,2})\\b(.*)$`,
+      'i',
+    );
+    let hasCapRuleCue = AUX_NARROW_CAP_RULE_CUE_RE.test(concLine);
+
+    for (const ln of lines) {
+      let n: number | null = null;
+      let rest = '';
+      let isItemization = false;
+      const mDed = ln.match(dedPremRe);
+      const mItem = !mDed ? ln.match(itemPremRe) : null;
+      const mRul = !mDed && !mItem ? ln.match(rulingPremRe) : null;
+      if (mDed) {
+        n = Number(mDed[1]);
+        rest = mDed[2];
+      } else if (mItem) {
+        n = Number(mItem[1]);
+        rest = mItem[2];
+        isItemization = true;
+      } else if (mRul) {
+        n = Number(mRul[1]);
+        rest = mRul[2];
+      } else {
+        continue;
+      }
+      if (!Number.isInteger(n) || n <= 0 || n > 20) continue;
+      if (AUX_NARROW_CAP_RULE_CUE_RE.test(rest)) hasCapRuleCue = true;
+
+      const unquoted = stripQuotedSpansForNarrowing(rest);
+      const headChunk = (unquoted.split(/(?:--|\u2014|\u2013|\|)/)[0] || unquoted).trim();
+      const headNegCleaned = headChunk.replace(
+        /\b(?:not|no\s+longer|never)\s+(?:a\s+|an\s+|still\s+)?(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT|counted)\b/gi,
+        'SPARED',
+      );
+      const isExplicitlyNotCounted =
+        /^\s*(?:not\s+counted|uncounted|spared|supported|holds?|stands?)\b/i.test(headNegCleaned);
+
+      let isCounted = false;
+      if (isItemization) {
+        isCounted =
+          !isExplicitlyNotCounted &&
+          /^\s*(?:counted|CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(headNegCleaned);
+      } else if (mDed) {
+        isCounted =
+          /^\s*(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(headNegCleaned) ||
+          (!isExplicitlyNotCounted &&
+            /\b(?:CONCEDED\s*\(|UNEXHIBITED|STILL-ASSERT)\b/i.test(headNegCleaned));
+      } else {
+        // RULING -- <side> premise <n> -- ...
+        const rulGrade = headNegCleaned.replace(/^[\s:\-\u2014\u2013]+/, '');
+        isCounted =
+          !isExplicitlyNotCounted &&
+          /\b(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(rulGrade) &&
+          !/\b(?:NOT\s+CONCEDED|NOT\s+COUNTED|SPARED|SUPPORTED)\b/i.test(rulGrade);
+      }
+
+      if (isCounted) {
+        countedSet.add(n);
+      } else if (AUX_NARROW_CUE_RE.test(unquoted)) {
+        narrowedSet.add(n);
+      }
+    }
+
+    // Source 4: Inline clauses inside `CONCEDED LINKS:` / `CHALLENGER CONCEDED LINKS:`
+    if (concBody) {
+      const unquotedConc = stripQuotedSpansForNarrowing(concBody);
+      // 4a. Counted inline premises outside `SPARED:` tail (when baseC > 0)
+      if (baseC > 0) {
+        const beforeSpared = unquotedConc.split(/\bSPARED\s*:/i)[0] || '';
+        const cleanedBeforeSpared = beforeSpared
+          .replace(
+            /\b(?:no\s+(?:link|premise)s?|none|neither)\b[^.;\n]*\b(?:CONCEDED|UNEXHIBITED|VOID|counted)\b[^.;\n]*/gi,
+            '',
+          )
+          .replace(
+            /\b(?:not|no\s+longer|never)\s+(?:still\s+)?(?:CONCEDED|UNEXHIBITED|VOID|counted)\b/gi,
+            'SPARED',
+          );
+        for (const seg of cleanedBeforeSpared.split(/(?=\bPremises?\s+\d)/i)) {
+          const pm = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)(?!\s*[-\u2013\u2014]\s*\d)/i);
+          if (!pm) continue;
+          const statusIdx = seg.search(/\b(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i);
+          if (statusIdx < 0) continue;
+          if (/\b(?:SPARED|SUPPORTED)\b/i.test(seg.slice(0, statusIdx))) continue;
+          for (const n of parsePremiseNumList(pm[1])) countedSet.add(n);
+        }
+      }
+
+      // 4b. Spared narrowed premises inside sentence-split clauses of `CONCEDED LINKS`
+      // (preserve intra-premise `;` clauses like `Premise 6 is spared: ...; the kept clock comparison...`,
+      // splitting on `;` only when followed by a new `Premise(s) N` segment).
+      const sentences = unquotedConc
+        .split(/(?:\.\s+|\|\s*|;\s*(?=\bPremises?\s+\d))/i)
+        .map(s => s.trim())
+        .filter(Boolean);
+      for (const sent of sentences) {
+        // Explicitly skip collective summary headers like `Premises 1-6 spared` without narrowing cues
+        if (
+          /^(?:\d+\s*(?:--|\u2014|\u2013|-|:)\s*)?(?:SPARED\s*:\s*)?Premises?\s+\d+(?:\s*[-\u2013\u2014]\s*\d+|\s*,\s*\d+)*\s*(?:are\s+)?spared\b/i.test(
+            sent,
+          ) &&
+          !AUX_NARROW_CUE_RE.test(sent)
+        ) {
+          continue;
+        }
+        // Narrative patterns: `narrows premise 4`, `narrowed premises 4 and 6`, `premise 4 narrows`
+        for (const nm of sent.matchAll(
+          /\bnarrow(?:s|ed|ing)?\s+premises?\s+(\d{1,2}(?:\s*(?:,|and)\s*\d{1,2})*)/gi,
+        )) {
+          for (const n of parsePremiseNumList(nm[1])) narrowedSet.add(n);
+        }
+        for (const nm of sent.matchAll(
+          /\bpremises?\s+(\d{1,2}(?:\s*(?:,|and)\s*\d{1,2})*)\s+(?:narrows?|is\s+narrowed|are\s+narrowed)/gi,
+        )) {
+          for (const n of parsePremiseNumList(nm[1])) narrowedSet.add(n);
+        }
+        // Segmented `Premise N:` / `Premises 2 and 3:` clauses carrying a narrowing cue
+        for (const seg of sent.split(/(?=\bPremises?\s+\d)/i)) {
+          const pm = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)(?!\s*[-\u2013\u2014]\s*\d)/i);
+          if (!pm) continue;
+          const restSeg = seg.slice(pm[0].length);
+          if (AUX_NARROW_CUE_RE.test(restSeg)) {
+            for (const n of parsePremiseNumList(pm[1])) narrowedSet.add(n);
+          }
+        }
+      }
+    }
+
+    const countedList = [...countedSet].sort((a, b) => a - b);
+    const sparedOnly = [...narrowedSet].filter(n => !countedSet.has(n)).sort((a, b) => a - b);
+    const unattributedCap = hasCapRuleCue ? Math.max(0, baseC - countedSet.size) : 0;
+    const effectiveSpared = Math.max(0, sparedOnly.length - unattributedCap);
+    const excess = Math.max(0, effectiveSpared - 2);
+    const baseCountEff = Math.max(baseC, countedSet.size);
+    const effectiveC = baseCountEff + excess;
+
+    const oldStand =
+      deriveStandingForErt386(T, side, null, baseCountEff) ||
+      (isDef ? outcome?.defense_standing : outcome?.challenge_standing) ||
+      null;
+    const newStand = deriveStandingForErt386(T, side, oldStand, effectiveC) || oldStand;
+    const seatLabel = String(outcome?.seat || 'unknown');
+    const auditTag =
+      excess > 0
+        ? `[AUDIT v63: AUXILIARY NARROWING CAP (Ruling 140) -- SEAT: ${seatLabel}; SIDE: ${side}; BASE_C: ${baseCountEff}; SPARED_NARROWED: [${sparedOnly.join(',')}]; FREE: 2; EXCESS: +${excess}; EFF_C: ${effectiveC}; STANDING: ${oldStand || 'UNKNOWN'} -> ${newStand || 'UNKNOWN'}; END]`
+        : null;
+
+    return {
+      side,
+      base_c: baseCountEff,
+      counted_premises: countedList,
+      spared_narrowed_premises: sparedOnly,
+      effective_spared: effectiveSpared,
+      free_allowance: 2,
+      excess,
+      effective_c: effectiveC,
+      old_standing: oldStand || null,
+      new_standing: newStand || null,
+      audit_tag: auditTag,
+    };
+  };
+
+  const defender = analyzeSide('DEFENDER');
+  const challenger = analyzeSide('CHALLENGER');
+  const auditTags = [defender.audit_tag, challenger.audit_tag].filter((t): t is string => Boolean(t));
+  return {
+    defender,
+    challenger,
+    any_excess: defender.excess > 0 || challenger.excess > 0,
+    audit_tags: auditTags,
+  };
+}
+
+/**
+ * Wave AY (`Ruling 140`): applies the 2-free-then-1-for-1 auxiliary narrowing cap to a
+ * `JudgeSeatOutcome`, returning updated counts, standings, `conceded_split`, and idempotent
+ * `[AUDIT v63: AUXILIARY NARROWING CAP (Ruling 140) ...]` tags.
+ */
+export function applyAuxiliaryNarrowingCap(
+  outcome: JudgeSeatOutcome,
+): { outcome: JudgeSeatOutcome; cap: AuxiliaryNarrowingCapResult } {
+  const cap = extractAuxiliaryNarrowingCapForSeat(outcome.raw_text || '', outcome);
+  if (!cap.any_excess) {
+    return { outcome, cap };
+  }
+  const defC = cap.defender.excess > 0 ? cap.defender.effective_c : outcome.conceded_links;
+  const chalC = cap.challenger.excess > 0 ? cap.challenger.effective_c : outcome.challenger_conceded_links;
+  const defStand =
+    cap.defender.excess > 0 && cap.defender.new_standing
+      ? cap.defender.new_standing
+      : outcome.defense_standing;
+  const chalStand =
+    cap.challenger.excess > 0 && cap.challenger.new_standing
+      ? cap.challenger.new_standing
+      : outcome.challenge_standing;
+  const nextMarks = [
+    ...(outcome.audit_marks || []).filter(m => !m.includes('AUDIT v63: AUXILIARY NARROWING CAP')),
+    ...cap.audit_tags,
+  ];
+  return {
+    cap,
+    outcome: {
+      ...outcome,
+      conceded_links: defC,
+      challenger_conceded_links: chalC,
+      conceded_split: `${defC}v${chalC}`,
+      defense_standing: defStand,
+      challenge_standing: chalStand,
+      audit_marks: nextMarks,
+    },
+  };
 }
 
 /**

@@ -41,10 +41,12 @@ import {
   type PressedWitnessMeta,
 } from '../core/panel_cure_audit.ts';
 import {
+  applyAuxiliaryNarrowingCap,
   checkEnforcerFourLayerSubstance,
   deriveStandingForErt386,
   e4lCanonDbBook,
   ert386,
+  extractAuxiliaryNarrowingCapForSeat,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
   findDefenderKeystoneCountedPremise,
@@ -1055,27 +1057,47 @@ export function applyErt386AndCpdSync(
       ? outcome
       : { ...outcome, verdict_tag: outcome.framework_verdict };
   }
-  const marks = [...(outcome.audit_marks || [])].filter(m => !m.includes('AUDIT v61: ENGINE RESULT'));
+  const marks = [...(outcome.audit_marks || [])].filter(
+    m => !m.includes('AUDIT v61: ENGINE RESULT') && !m.includes('AUDIT v63: AUXILIARY NARROWING CAP'),
+  );
   // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / K-SU collision lines so 0 duplicate `GROUND:`
   // markers ever survive into `debate_judgments`.
-  const raw = sweepDuplicateGroundMarkersInText(String(outcome.raw_text || ''));
+  const rawSwept = sweepDuplicateGroundMarkersInText(String(outcome.raw_text || ''));
+  // Strip any prior `[AUDIT v63: AUXILIARY NARROWING CAP ...]` lines before recomputing for idempotency.
+  const rawBase = rawSwept
+    .split('\n')
+    .filter(l => !l.includes('AUDIT v63: AUXILIARY NARROWING CAP'))
+    .join('\n');
+  // Wave AY (`Ruling 140`): deterministic 2-free-then-1-for-1 auxiliary narrowing cap (`max(0, spared - 2)`),
+  // symmetric across Defender & Challenger, updating effective counts & standings before `ert386`.
+  const { outcome: cappedOutcome, cap } = applyAuxiliaryNarrowingCap({
+    ...outcome,
+    raw_text: rawBase,
+  });
+  for (const t of cap.audit_tags) {
+    if (!marks.includes(t)) marks.push(t);
+  }
   // Wave B v2 (`WALL-14689`/`WALL-14690` `(a)`): derive standing from counts + L_eff before ert386
   // so soft E-GCA(b) stale standing (e.g. row 1354 sol) never corrupts rd386 or saved standings.
   const derivedDefStanding =
-    deriveStandingForErt386(raw, 'DEFENDER', outcome.defense_standing, outcome.conceded_links) ||
-    outcome.defense_standing;
+    deriveStandingForErt386(rawBase, 'DEFENDER', cappedOutcome.defense_standing, cappedOutcome.conceded_links) ||
+    cappedOutcome.defense_standing;
   const derivedChalStanding =
-    deriveStandingForErt386(raw, 'CHALLENGER', outcome.challenge_standing, outcome.challenger_conceded_links) ||
-    outcome.challenge_standing;
+    deriveStandingForErt386(
+      rawBase,
+      'CHALLENGER',
+      cappedOutcome.challenge_standing,
+      cappedOutcome.challenger_conceded_links,
+    ) || cappedOutcome.challenge_standing;
   const ert = ert386(
-    raw,
+    rawBase,
     outcome.seat,
     {
       verdict_tag: outcome.framework_verdict,
       defense_standing: derivedDefStanding,
       challenge_standing: derivedChalStanding,
-      conceded_links: outcome.conceded_links,
-      challenger_conceded_links: outcome.challenger_conceded_links,
+      conceded_links: cappedOutcome.conceded_links,
+      challenger_conceded_links: cappedOutcome.challenger_conceded_links,
     },
     confirmedClose || null,
     { skipIfIdentical: true },
@@ -1084,10 +1106,14 @@ export function applyErt386AndCpdSync(
   if (ert.v62Tag && !marks.includes(ert.v62Tag)) {
     marks.push(ert.v62Tag);
   }
+  const finalRaw =
+    cap.audit_tags.length > 0
+      ? `${ert.updatedRaw.trimEnd()}\n${cap.audit_tags.join('\n')}`
+      : ert.updatedRaw;
   if (preCounts) {
     for (const [side, preN, curN] of [
-      ['DEFENDER', preCounts.conceded_links, outcome.conceded_links],
-      ['CHALLENGER', preCounts.challenger_conceded_links, outcome.challenger_conceded_links],
+      ['DEFENDER', preCounts.conceded_links, cappedOutcome.conceded_links],
+      ['CHALLENGER', preCounts.challenger_conceded_links, cappedOutcome.challenger_conceded_links],
     ] as const) {
       if (preN != null && Number.isInteger(curN) && preN !== curN) {
         const cpdTag = `[AUDIT v50: COUNTED PREMISES DERIVED (pkgCPD) -- SEAT: ${outcome.seat}; SIDE: ${side}; COUNT: ${preN} to ${curN}; record-only, it removes no seat ; END]`;
@@ -1098,14 +1124,60 @@ export function applyErt386AndCpdSync(
     }
   }
   return {
-    ...outcome,
+    ...cappedOutcome,
     verdict_tag: outcome.framework_verdict,
+    conceded_links: cappedOutcome.conceded_links,
+    challenger_conceded_links: cappedOutcome.challenger_conceded_links,
+    conceded_split: `${cappedOutcome.conceded_links}v${cappedOutcome.challenger_conceded_links}`,
     defense_standing: derivedDefStanding,
     challenge_standing: derivedChalStanding,
-    raw_text: ert.updatedRaw,
+    raw_text: finalRaw,
     engine_result_word: ert.word || outcome.engine_result_word || null,
     audit_marks: marks,
   };
+}
+
+function buildNarrowingCapAuditLogs(
+  runToken: string,
+  outcomes: JudgeSeatOutcome[],
+  seatRole: 'panel' | 'alternate',
+  existingLogs: EnforcerLogEntry[],
+): EnforcerLogEntry[] {
+  const seen = new Set<string>();
+  for (const lg of existingLogs || []) {
+    if (lg.rule === 'E-NARROW' && lg.seat && lg.item) {
+      seen.add(`${lg.seat}|${String(lg.item).toUpperCase()}`);
+    }
+  }
+  const out: EnforcerLogEntry[] = [];
+  const nowIso = new Date().toISOString();
+  for (const j of outcomes || []) {
+    if (!j || j.removed || !j.raw_text) continue;
+    const cap = extractAuxiliaryNarrowingCapForSeat(j.raw_text, j);
+    for (const sideRes of [cap.defender, cap.challenger]) {
+      if (sideRes.excess <= 0 && sideRes.spared_narrowed_premises.length === 0) continue;
+      const key = `${j.seat}|${sideRes.side}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        run_token: runToken,
+        seat: j.seat,
+        seat_role: seatRole,
+        judge_model: j.api_model,
+        kind: 'enforcer_check',
+        rule: 'E-NARROW',
+        item: sideRes.side,
+        flagged_line: sideRes.audit_tag || `${sideRes.side} SPARED_NARROWED=[${sideRes.spared_narrowed_premises.join(',')}]`,
+        cure_status: 'RECORD-ONLY',
+        cure_reason:
+          sideRes.excess > 0
+            ? `Ruling 140 Auxiliary Narrowing Cap applied: base_c=${sideRes.base_c}, spared_narrowed=[${sideRes.spared_narrowed_premises.join(',')}], free=2, excess=+${sideRes.excess}, eff_c=${sideRes.effective_c} (${sideRes.old_standing || 'UNKNOWN'} -> ${sideRes.new_standing || 'UNKNOWN'})`
+            : `Ruling 140 Auxiliary Narrowing Cap within free allowance (${sideRes.spared_narrowed_premises.length}/2): base_c=${sideRes.base_c}, spared_narrowed=[${sideRes.spared_narrowed_premises.join(',')}], excess=+0`,
+        at: nowIso,
+      });
+    }
+  }
+  return out;
 }
 
 function collectConfirmedCloseForErt(cp: DebateCheckpoint): Array<{ side?: string; link?: number | string }> {
@@ -1193,60 +1265,73 @@ export function isMechanicalValidatorRejection(reason: string, rule?: string): b
   );
 }
 
-export function overlayItemReplyLines(
-  originalReply: string,
-  retryReply: string,
-  prefix: 'SENDBACK' | 'GATE',
-  allowedIds: ReadonlySet<string>,
-): string {
-  const unwrapText = (raw: string): string => {
-    const s = String(raw || '').trim();
-    if (!s) return '';
-    if (s.startsWith('{')) {
-      try {
-        const obj = JSON.parse(s) as { reasoning?: unknown };
-        if (typeof obj?.reasoning === 'string' && obj.reasoning.trim()) return obj.reasoning;
-      } catch {
-        // plain text fallback
-      }
+/**
+ * Wave AY (`BUG-R47-2`): shared JSON/fenced-JSON `.reasoning` unwrapper used by BOTH
+ * `overlayItemReplyLines` and `overlayGradeLockedFormatRetry` so JSON-wrapped Send-Back/Gate
+ * replies (raw `{ "reasoning": ... }` or markdown-fenced ```json ... ```) are always unwrapped
+ * before extracting `SENDBACK:` / `GATE:` blocks.
+ */
+export function unwrapReplyReasoning(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  let candidate = s;
+  const fenceM = candidate.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i);
+  if (fenceM && fenceM[1]) {
+    candidate = fenceM[1].trim();
+  }
+  if (candidate.startsWith('{')) {
+    try {
+      const obj = JSON.parse(candidate) as { reasoning?: unknown };
+      if (typeof obj?.reasoning === 'string' && obj.reasoning.trim()) return obj.reasoning;
+    } catch {
+      // plain text fallback
     }
-    return s;
-  };
+  }
+  return s;
+}
+
+function extractPrefixedReplyBlocks(
+  text: string,
+  prefix: 'SENDBACK' | 'GATE',
+): { lines: string[]; blocks: Map<string, string>; spanByStart: Map<number, { id: string; endIdx: number }> } {
   const idPrefix = prefix === 'SENDBACK' ? 'S' : 'G';
   const lineRe = new RegExp(
     `^\\s*(?:[*_\`\\-\\u2022>]*\\s*|\\d+[.)]\\s+)?(?:${prefix}\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*(${idPrefix}\\d+)(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(?::|\\||--|\\u2014|\\u2013)`,
     'i',
   );
   const emptyChangeHdrRe = /(?:CHANGED?(?:\s+TO)?|DIFFERENT\s+POINT)\s*:?\s*(?:\|{1,2}\s*)?$/i;
-  const extractBlocks = (
-    text: string,
-  ): { lines: string[]; blocks: Map<string, string>; spanByStart: Map<number, { id: string; endIdx: number }> } => {
-    const lines = String(text || '').split(/\r?\n/);
-    const blocks = new Map<string, string>();
-    const spanByStart = new Map<number, { id: string; endIdx: number }>();
-    for (let i = 0; i < lines.length; i++) {
-      const m = lines[i].match(lineRe);
-      if (!m) continue;
-      const id = m[1].toUpperCase();
-      const trimmed = lines[i].trim();
-      let block = trimmed;
-      let endIdx = i;
-      if (emptyChangeHdrRe.test(trimmed)) {
-        let nextIdx = i + 1;
-        if (nextIdx < lines.length && !lines[nextIdx].trim()) nextIdx++;
-        if (nextIdx < lines.length && lines[nextIdx].trim() && !lineRe.test(lines[nextIdx])) {
-          block = `${trimmed}\n${lines[nextIdx].trim()}`;
-          endIdx = nextIdx;
-        }
+  const lines = String(text || '').split(/\r?\n/);
+  const blocks = new Map<string, string>();
+  const spanByStart = new Map<number, { id: string; endIdx: number }>();
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(lineRe);
+    if (!m) continue;
+    const id = m[1].toUpperCase();
+    const trimmed = lines[i].trim();
+    let block = trimmed;
+    let endIdx = i;
+    if (emptyChangeHdrRe.test(trimmed)) {
+      let nextIdx = i + 1;
+      if (nextIdx < lines.length && !lines[nextIdx].trim()) nextIdx++;
+      if (nextIdx < lines.length && lines[nextIdx].trim() && !lineRe.test(lines[nextIdx])) {
+        block = `${trimmed}\n${lines[nextIdx].trim()}`;
+        endIdx = nextIdx;
       }
-      blocks.set(id, block);
-      spanByStart.set(i, { id, endIdx });
-      i = endIdx;
     }
-    return { lines, blocks, spanByStart };
-  };
+    blocks.set(id, block);
+    spanByStart.set(i, { id, endIdx });
+    i = endIdx;
+  }
+  return { lines, blocks, spanByStart };
+}
 
-  const retryParsed = extractBlocks(unwrapText(retryReply));
+export function overlayItemReplyLines(
+  originalReply: string,
+  retryReply: string,
+  prefix: 'SENDBACK' | 'GATE',
+  allowedIds: ReadonlySet<string>,
+): string {
+  const retryParsed = extractPrefixedReplyBlocks(unwrapReplyReasoning(retryReply), prefix);
   const updates = new Map<string, string>();
   for (const [id, block] of retryParsed.blocks.entries()) {
     if (!allowedIds.has(id)) continue;
@@ -1254,7 +1339,7 @@ export function overlayItemReplyLines(
   }
   if (updates.size === 0) return originalReply;
 
-  const origParsed = extractBlocks(unwrapText(originalReply));
+  const origParsed = extractPrefixedReplyBlocks(unwrapReplyReasoning(originalReply), prefix);
   const replaced = new Set<string>();
   const merged: string[] = [];
   for (let i = 0; i < origParsed.lines.length; i++) {
@@ -1342,36 +1427,10 @@ export function overlayGradeLockedFormatRetry(
   allowedIds: ReadonlySet<string>,
   gradeLockedIds: ReadonlySet<string>,
 ): { merged: string; rejectedGradeFlips: Array<{ id: string; orig: string; got: string }> } {
-  const idPrefix = prefix === 'SENDBACK' ? 'S' : 'G';
-  const lineRe = new RegExp(
-    `^\\s*(?:[*_\`\\-\\u2022>]*\\s*|\\d+[.)]\\s+)?(?:${prefix}\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*(${idPrefix}\\d+)(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(?::|\\||--|\\u2014|\\u2013)`,
-    'i',
-  );
-  const emptyChangeHdrRe = /(?:CHANGED?(?:\s+TO)?|DIFFERENT\s+POINT)\s*:?\s*(?:\|{1,2}\s*)?$/i;
-  const collectBlocks = (text: string): Map<string, string> => {
-    const lines = String(text || '').split(/\r?\n/);
-    const out = new Map<string, string>();
-    for (let i = 0; i < lines.length; i++) {
-      const m = lines[i].match(lineRe);
-      if (!m) continue;
-      const id = m[1].toUpperCase();
-      const trimmed = lines[i].trim();
-      let block = trimmed;
-      if (emptyChangeHdrRe.test(trimmed)) {
-        let nextIdx = i + 1;
-        if (nextIdx < lines.length && !lines[nextIdx].trim()) nextIdx++;
-        if (nextIdx < lines.length && lines[nextIdx].trim() && !lineRe.test(lines[nextIdx])) {
-          block = `${trimmed}\n${lines[nextIdx].trim()}`;
-          i = nextIdx;
-        }
-      }
-      out.set(id, block);
-    }
-    return out;
-  };
-
-  const origById = collectBlocks(originalReply);
-  const retryById = collectBlocks(retryReply);
+  const unwrappedOrig = unwrapReplyReasoning(originalReply);
+  const unwrappedRetry = unwrapReplyReasoning(retryReply);
+  const origById = extractPrefixedReplyBlocks(unwrappedOrig, prefix).blocks;
+  const retryById = extractPrefixedReplyBlocks(unwrappedRetry, prefix).blocks;
 
   const rejectedGradeFlips: Array<{ id: string; orig: string; got: string }> = [];
   const acceptedIds = new Set<string>();
@@ -5468,6 +5527,8 @@ async function runSeatRereadAndGateFromPending(
     'E-REVCLOSE',
     'E-L2G',
     'E-GRT',
+    'E-DSS',
+    'K-DSS',
   ]);
   const changedItems = rereadEnabled
     ? pending.sb_items.filter(it => {
@@ -5868,20 +5929,37 @@ async function runSeatRereadAndGateFromPending(
     Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS
   ) {
     const answeredMap = parseSendBackReply(effectiveSbReply, pending.sb_items);
+    const zeroParsedSb = pending.sb_items.length > 0 && Object.keys(answeredMap).length === 0;
     const failedSbMech: Array<{ id: string; reason: string; keepCapOnly?: boolean }> = [];
+    const softNoAnswerCandidates: Array<{ id: string; reason: string }> = [];
     const seenSbId = new Set<string>();
+    const seenSoftSbId = new Set<string>();
     for (const lg of preGate.logs) {
-      if (
-        lg.kind !== 'send_back' ||
-        (lg.cure_status !== 'UNCURED' && lg.cure_status !== 'NOT APPLIED')
-      ) {
-        continue;
-      }
+      if (lg.kind !== 'send_back') continue;
       const sidM = String(lg.item || '').trim().toUpperCase().match(/^(S\d+)\b/);
       const sid = sidM ? sidM[1] : '';
-      if (!sid || seenSbId.has(sid)) continue;
-      const parsedAns = answeredMap[sid];
+      if (!sid) continue;
+      const parsedAns = answeredMap[sid] || answeredMap[String(lg.item || '').trim()];
       const reasonStr = String(lg.cure_reason || '');
+      // Wave AY (`BUG-R47-1`): capture unanswered Wave B SOFT `SEND-BACK NO ANSWER` items
+      // (excluding `'exempt/record-only'` informational notices) so they piggyback whenever a
+      // format retry fires OR when the judge emitted `0/N` parseable `SENDBACK:` lines (`zeroParsedSb`).
+      if (
+        lg.cure_status === 'RECORD-ONLY' &&
+        !parsedAns &&
+        /^SEND-BACK\s+NO\s+ANSWER\s*\(\s*Wave B SOFT\b/i.test(reasonStr) &&
+        !/exempt\/record-only/i.test(reasonStr)
+      ) {
+        if (!seenSoftSbId.has(sid)) {
+          seenSoftSbId.add(sid);
+          softNoAnswerCandidates.push({ id: sid, reason: reasonStr });
+        }
+        continue;
+      }
+      if (lg.cure_status !== 'UNCURED' && lg.cure_status !== 'NOT APPLIED') {
+        continue;
+      }
+      if (seenSbId.has(sid)) continue;
       // Wave AM (`1B`): include `WRITTEN, NOT READ` and omitted/silent Send-Back items in the
       // single bounded `E-SENDBACK-RETRY` alongside mechanical validator rejections (never pkgBNS).
       const isUnparsedOrSilent =
@@ -5893,6 +5971,14 @@ async function runSeatRereadAndGateFromPending(
         parsedAns && parsedAns.ans === 'KEEP' && isMechanicalCapOnlyRejection(reasonStr),
       );
       failedSbMech.push({ id: sid, reason: reasonStr, keepCapOnly });
+    }
+    if (failedSbMech.length > 0 || zeroParsedSb) {
+      for (const softCand of softNoAnswerCandidates) {
+        if (!seenSbId.has(softCand.id)) {
+          seenSbId.add(softCand.id);
+          failedSbMech.push({ id: softCand.id, reason: softCand.reason });
+        }
+      }
     }
     if (failedSbMech.length > 0) {
       const retryPrompt = buildMechanicalFormatRetryPrompt('SENDBACK', failedSbMech);
@@ -8562,11 +8648,21 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   const alt1Swept = sweepErt(cp.alt1_judgments);
   const alt2Swept = sweepErt(cp.alt2_judgments);
   const alt3Swept = sweepErt(cp.alt3_judgments || []);
+  const existingLogs = cp.enforcer_log || [];
+  const narrowingLogs = [
+    ...buildNarrowingCapAuditLogs(cp.run_token, panelSwept, 'panel', existingLogs),
+    ...buildNarrowingCapAuditLogs(
+      cp.run_token,
+      [...alt1Swept, ...alt2Swept, ...alt3Swept],
+      'alternate',
+      existingLogs,
+    ),
+  ];
   const merged = runAlternateMerge(
     panelSwept,
     alt1Swept,
     alt2Swept,
-    cp.enforcer_log,
+    [...existingLogs, ...narrowingLogs],
     alt3Swept,
   );
   const allJudgments = [

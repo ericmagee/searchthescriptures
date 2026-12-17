@@ -652,6 +652,84 @@ function b7Result(ok: boolean, w: string): B7CureResult {
  * CONCEDED LINKS line counts Premise N UNEXHIBITED on verse V while every ANSWER CHECK line
  * on V for that side's answer reads MEETS.
  */
+/**
+ * Wave AY (`BUG-R45-1`): extracts positively counted `UNEXHIBITED` premise numbers and their
+ * matching clause segments from a `CONCEDED LINKS:` / `CHALLENGER CONCEDED LINKS:` line.
+ * Short-circuits on `0` counts and strips negative phrases ("none VOID, conceded or unexhibited",
+ * "not UNEXHIBITED") and `SPARED:`/`VOID:` tails so zero-concession lines never false-fire
+ * `b7Scan`, `b7Diff`, `b7ScanZeroUnmetPresses`, or `K-UNX`/`K-UNX-A`.
+ */
+export function extractCountedUnexhibitedPremiseEntries(
+  line: string,
+): Array<{ n: number; seg: string }> {
+  const clean = String(line || '').replace(/[*_`]+/g, '').trim();
+  if (!clean) return [];
+  const colonIdx = clean.indexOf(':');
+  const body = (colonIdx >= 0 ? clean.slice(colonIdx + 1) : clean).trim();
+  if (!body || /^\s*0\b/.test(body)) return [];
+
+  const clauses = body.split(/;\s*|(?=\b(?:SPARED|VOID)\s*:)/i);
+  const out: Array<{ n: number; seg: string }> = [];
+  const seen = new Set<number>();
+
+  for (const rawClause of clauses) {
+    if (/^\s*(?:SPARED|VOID)\s*:/i.test(rawClause)) continue;
+    const clauseClean = rawClause
+      .replace(
+        /\b(?:no\s+(?:link|premise)s?|none|neither)\b[^.;\n]*\b(?:CONCEDED|UNEXHIBITED|counted)\b[^.;\n]*/gi,
+        '',
+      )
+      .replace(
+        /\b(?:not|no\s+longer|never)\s+(?:still\s+)?(?:CONCEDED|UNEXHIBITED|counted)\b/gi,
+        'SPARED',
+      );
+    const segments = clauseClean.split(/(?=\bPremises?\s+\d)/i);
+    const segStates = segments.map(seg => {
+      const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
+      const unxIdx = seg.search(/\bUNEXHIBITED\b/i);
+      const hasUnx = unxIdx >= 0;
+      const preUnx = hasUnx ? seg.slice(0, unxIdx) : seg;
+      const hasPluralUnx = /\b(?:each|all|both)\b[^.;\n]{0,24}\bUNEXHIBITED\b/i.test(seg);
+      const hasSpared = /\b(?:SPARED|VOID)\b/i.test(preUnx);
+      const hasOtherStatus = /\b(?:HOLDS?|STANDS?|SUPPORTED|FOOTED|ANSWERED|MET)\b/i.test(preUnx);
+      return { seg, head, hasUnx, hasPluralUnx, hasSpared, hasOtherStatus };
+    });
+
+    for (let i = 0; i < segStates.length; i++) {
+      const st = segStates[i];
+      if (!st.head) continue;
+      if (st.hasSpared) continue;
+      let isUnx = st.hasUnx;
+      let effSeg = st.seg.trim();
+      if (!isUnx && !st.hasOtherStatus) {
+        for (let j = i + 1; j < segStates.length; j++) {
+          if (segStates[j].hasSpared || segStates[j].hasOtherStatus) break;
+          if (segStates[j].hasPluralUnx) {
+            isUnx = true;
+            effSeg = `${effSeg} ${segStates[j].seg.trim()}`.trim();
+            break;
+          }
+        }
+      }
+      if (!isUnx) continue;
+      const nums = (st.head[1].match(/\d+/g) || [])
+        .map(Number)
+        .filter(n => Number.isInteger(n) && n > 0 && n <= 20);
+      for (const n of nums) {
+        if (!seen.has(n)) {
+          seen.add(n);
+          out.push({ n, seg: effSeg });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function extractCountedUnexhibitedPremiseNums(line: string): number[] {
+  return extractCountedUnexhibitedPremiseEntries(line).map(e => e.n);
+}
+
 export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
   const ls = String(T || '')
     .split('\n')
@@ -671,10 +749,7 @@ export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
     const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
     const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
 
-    for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
-      const pm = seg.match(/^premises?\s+(\d+)/i);
-      if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
-      const n = Number(pm[1]);
+    for (const { n, seg } of extractCountedUnexhibitedPremiseEntries(l)) {
       const hit: string[] = [];
       const own: string[] = [];
       const byRef: Record<string, Array<{ l: string; m: string }>> = {};
@@ -961,10 +1036,7 @@ export function b7Diff(
       if (!h) continue;
       const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
       const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
-      for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
-        const pm = seg.match(/^premises?\s+(\d+)/i);
-        if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
-        const n = Number(pm[1]);
+      for (const { n, seg } of extractCountedUnexhibitedPremiseEntries(l)) {
         const pKey = `${sd}|${n}`;
         if (seenPrem.has(pKey)) continue;
         seenPrem.add(pKey);
@@ -1109,10 +1181,7 @@ export function b7ScanZeroUnmetPresses(
     const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
     const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
 
-    for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
-      const pm = seg.match(/^premises?\s+(\d+)/i);
-      if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
-      const n = Number(pm[1]);
+    for (const { n, seg } of extractCountedUnexhibitedPremiseEntries(l)) {
       const pKey = `${sd}|${n}`;
       if (seen.has(pKey)) continue;
       seen.add(pKey);
@@ -1397,6 +1466,8 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-TALLY': 'LIVE',
   'K-L4LEN': 'LIVE',
   'E-ACCON': 'LIVE',
+  'K-DSS': 'LIVE',
+  'E-DSS': 'LIVE',
   'K-CNT': 'TRIAL',
 };
 
@@ -1602,6 +1673,8 @@ export const SOFT_CURE_QUESTION_RULES: ReadonlySet<string> = new Set([
   'K-N',
   'K-S',
   'E-ACCON',
+  'K-DSS',
+  'E-DSS',
 ]);
 
 /**

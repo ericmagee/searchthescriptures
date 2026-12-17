@@ -4472,8 +4472,20 @@ export function auditSynthesisChecksSK(
     `(?<![A-Za-z0-9])(${CANONICAL_BOOK_REGEX_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})\\s*[-\\u2013\\u2014]\\s*(\\d{1,3})(?!\\d|:\\d)`,
     'gi',
   );
+  let inSection1MethodIntro = false;
   for (const l of lines) {
+    const cleanHead = l.replace(/[*_`]+/g, '').trim();
+    if (/^#{1,4}\s+1\.\s*How\s+to\s+Read\s+This\s+Debate\b/i.test(cleanHead)) {
+      inSection1MethodIntro = true;
+    } else if (/^#{1,4}\s+[2-9]\./i.test(cleanHead)) {
+      inSection1MethodIntro = false;
+    }
     if (/\bboth\s+(?:sides|debaters)\b/i.test(l)) {
+      const isMethodIntroLine =
+        inSection1MethodIntro ||
+        /\b(?:same\s+method|drawn\s+from\s+Isaiah\s+28:10|four[- ]layer\s+method|how\s+to\s+read\s+this\s+debate)\b/i.test(
+          l,
+        );
       const oneSided: string[] = [];
       const seenOneSided = new Set<string>();
       const pushOneSided = (k: string) => {
@@ -4497,6 +4509,7 @@ export function auditSynthesisChecksSK(
       });
       const standaloneRefs = extractScopedVerseKeys(lWithoutRanges, 12);
       for (const r of standaloneRefs) {
+        if (isMethodIntroLine && r.toLowerCase() === 'isaiah 28:10') continue;
         if (!(defRefs.has(r) && chalRefs.has(r))) {
           pushOneSided(r);
         }

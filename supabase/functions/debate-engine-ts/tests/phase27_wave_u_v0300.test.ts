@@ -151,17 +151,18 @@ test('WU-1: panel_prompts.ts carries exact 3-point narrowing rule (LOAD-BEARING 
   assert.ok(defStand.includes(standExpectedDef), 'DEFENSE STANDING must carry narrowed-limb qualifier');
   assert.ok(chalStand.includes(standExpectedChal), 'CHALLENGE STANDING must carry symmetric narrowed-limb qualifier');
 
-  // Exact 3-point narrowing clause must appear identically in BOTH Defender and Challenger conceded-link rules
+  // Exact 3-point narrowing clause + Ruling 140 (1b) Auxiliary Narrowing Cap must appear identically in BOTH Defender and Challenger conceded-link rules
   const expectedClause1 =
-    'NARROWING (both sides alike): (1) LOAD-BEARING DROP: a dropped limb is CONCEDED (it enters c) when the side\'s stated position (its R1 Position line) needs that limb. ' +
-    'A narrowing is spared ONLY when the kept limb by itself still carries the position. ' +
-    'On each narrowed link, quote the position sentence and name the kept words that carry it, or count the link CONCEDED; when spared, grade the narrowed link on the footing left after the narrowing. ' +
-    '(2) STILL-ASSERT: a kept limb, or an R4 close sentence, that re-asserts what a dropped limb carried makes that link UNEXHIBITED and counted (this applies the existing rule to the close; it is not a new press). ' +
+    'NARROWING (both sides alike): (1) LOAD-BEARING DROP: a dropped or withdrawn limb is CONCEDED (it enters c) when any sentence of the side\'s stated R1 Position (not only its first sentence) or declared chain link needs that limb. ' +
+    'A narrowing is spared ONLY when the kept limb by itself still carries every touched R1 Position sentence. ' +
+    'On each narrowed link, quote every touched R1 Position sentence and name the kept words that carry it, or count the link CONCEDED; when spared, grade the narrowed link on the footing left after the narrowing. ' +
+    '(1b) AUXILIARY NARROWING CAP: each side gets at most 2 spared auxiliary narrowings across its listed premises; starting with the 3rd spared narrowing (not already counted under CONCEDED (stated), (1), or (2)), each additional spared narrowing counts 1-for-1 into c (CONCEDED LINKS / CHALLENGER CONCEDED LINKS), i.e., max(0, spared_narrowings - 2). ' +
+    '(2) STILL-ASSERT: a kept limb, a block [L4] sentence, or an R4 close sentence that re-asserts what a dropped or withdrawn limb carried, including relabeled as [L4], makes that link UNEXHIBITED and counted (this applies the existing rule to the block and close; it is not a new press; undropped footed [L4]s remain tested on their lower layers). ' +
     '(3) OUTSIDE APPEAL: a block or close that rests on an appeal naming no row in the record ("the standard reading", consensus, tradition) carries no weight, and a link resting on it is UNEXHIBITED. ' +
     'A cited record row is not an outside appeal; this covers proof by reference (ASK 569) and lexicon or corpus rows cited by number;';
 
   const expectedClause2 =
-    'when a kept limb or an R4 close sentence re-asserts what a dropped limb carried (this applies the existing rule to the close; it is not a new press), ' +
+    'when a kept limb, a block [L4] sentence, or an R4 close sentence re-asserts what a dropped or withdrawn limb carried, including relabeled as [L4] (this applies the existing rule to the block and close; it is not a new press), ' +
     'or when a block or close rests on an outside appeal naming no row in the record ("the standard reading", consensus, tradition; a cited record row is not an outside appeal, including proof by reference (ASK 569) and lexicon or corpus rows cited by number)';
 
   assert.ok(defLine.includes(expectedClause1), 'DEFENDER CONCEDED LINKS missing exact 3-point narrowing Clause 1');
@@ -677,7 +678,7 @@ test('WU-6 (DEF-WU-1): K-N suppresses compliant Wave U LOAD-BEARING DROP rulings
 test('WU-7 (DEF-W1-U1): ENFORCER_FOLLOWUP_RULES RULE K-W carries exact WALL-15348 load-bearing-drop exception before "If the side no longer claims the fact", renders in buildEnforcerFollowupMessages, and deterministic K-W accepts load-bearing CONCEDED cleanly', () => {
   const EXACT_KW_CLAUSE =
     "When the withdrawn or granted fact is one the side's stated R1 Position needs (NARROWING (1) LOAD-BEARING DROP), " +
-    'CONCEDED is right and STANDS WITHOUT IT is wrong: AGREE with CONCEDED, and DISAGREE with STANDS WITHOUT IT, quoting the position sentence. ';
+    'CONCEDED is right and STANDS WITHOUT IT is wrong: AGREE with CONCEDED, and DISAGREE with STANDS WITHOUT IT, quoting every touched R1 Position sentence (not only the first); re-asserting a withdrawn fact relabeled as [L4] still counts as claiming it under STILL-ASSERT. ';
 
   // 1. Exact verbatim placement immediately before "If the side no longer claims the fact"
   assert.ok(

@@ -20,6 +20,7 @@ import {
   drvStripQ,
   enfLive,
   enfStatus,
+  extractCountedUnexhibitedPremiseNums,
   extractLineL4Spans,
   hasKsuCompanionInRound,
   isPureTallyLine,
@@ -1692,7 +1693,7 @@ export function runDeterministicCureAudit(
     }
     return f > 0 && m === 0;
   };
-  if (dConcLine && /\bUNEXHIBITED\b/i.test(dConcLine) && !/\[L[1-4]\]|\b(?:layer|footing|unanswered|both\s+not\s+stated)\b/i.test(dConcLine)) {
+  if (dConcLine && extractCountedUnexhibitedPremiseNums(dConcLine).length > 0 && !/\[L[1-4]\]|\b(?:layer|footing|unanswered|both\s+not\s+stated)\b/i.test(dConcLine)) {
     const dRefs = [...dConcLine.matchAll(/\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+)\b/g)].map(m => m[1]);
     const acFailedAll = dRefs.length > 0 && dRefs.every(rf => ['CR2', 'CR3', 'CR4'].some(rk => unxAcFail(judgeText, rf, rk)));
     pushItem('K-UNX', {
@@ -1937,10 +1938,42 @@ export function runDeterministicCureAudit(
     }
   }
 
-  // K-KJV (TRIAL): verify KJV quotes in judgment when kjvMap is available (`NEW-TS2-4` tightened regex)
+  // K-KJV (TRIAL): verify KJV quotes in judgment when kjvMap is available (`NEW-TS2-4` tightened regex;
+  // Wave AY `BUG-R45-3`: skip `CITATION CHECK:` exclusion reports where judges quote debaters' flagged
+  // misquotes solely to mark them `NOT COUNTED`).
   if (opts.kjvMap) {
     const seenKjv = new Set<string>();
+    let inCitationCheckBlock = false;
     for (const rawLine of rawLines) {
+      const strippedLead = rawLine.replace(/[*_`]+/g, '').trim();
+      const isBulletOrIndent = /^(?:[-\u2022>*]|\d+[.)])\s+/.test(strippedLead) || /^\s{2,}\S/.test(rawLine);
+      const cleanLine = strippedLead.replace(/^(?:[-\u2022>*]|\d+[.)])\s+/, '').trim();
+      if (/^CITATION\s+CHECK(?:\s*(?:\[L[1-4]\]|GLOSSES|CLOSE))?\s*:/i.test(cleanLine)) {
+        inCitationCheckBlock = true;
+        continue;
+      }
+      if (inCitationCheckBlock) {
+        if (!cleanLine) {
+          inCitationCheckBlock = false;
+          continue;
+        }
+        if (
+          !isBulletOrIndent &&
+          /^(?:(?:#+\s*)?(?:D\d+\s+vs\.?\s+C\d+|ANSWER\s+CHECK|KEYSTONE|WHICH\s+HOLDS|RESULT|FINAL|EXCLUSIVITY|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|POINTS\s+AT\s+ISSUE|TALLY|RULING|CONTRADICTIONS|SILENCE|SAME\s+TEST|OUT-OF-ROUND|PREMISE\s+ITEMIZATION)\b)/i.test(
+            cleanLine,
+          )
+        ) {
+          inCitationCheckBlock = false;
+        } else {
+          continue;
+        }
+      }
+      if (
+        /^\[(?:CR|DR)[1-4]\]/i.test(cleanLine) &&
+        /\b(?:NOT\s+COUNTED|words\s+of\b|differs\s+from)\b/i.test(cleanLine)
+      ) {
+        continue;
+      }
       KJV_AUDIT_QUOTED_VERSE_RE.lastIndex = 0;
       let qm: RegExpExecArray | null;
       while ((qm = KJV_AUDIT_QUOTED_VERSE_RE.exec(rawLine)) !== null) {

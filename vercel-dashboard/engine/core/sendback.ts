@@ -1145,6 +1145,7 @@ export function classifySendBackEvictionTier(
   if (item.eviction_tier === 'SOFT' || item.soft === true) return 'SOFT';
   if (isSendBackSilenceExempt(item, assumeEnforce)) return 'SOFT';
   const r = String(item.rule || '').trim().toUpperCase();
+  if (r === 'E-DSS' || r === 'K-DSS') return 'SOFT';
   const kind = String(item.kind || '').trim().toUpperCase();
   const key = String(item.key || '');
   const line = String(item.line || '').replace(/[*_`]+/g, '').trim();

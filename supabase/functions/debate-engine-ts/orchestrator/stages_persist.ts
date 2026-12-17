@@ -910,6 +910,21 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
 
   // P0-22: 7 missing audit lines + ASK 646 judge-order note + ASK 588 QR note
   const auditLines: string[] = [...(cp.enforcer_state?.review_notes || [])];
+  // Wave AY (`Ruling 140`): surface seated `[AUDIT v63: AUXILIARY NARROWING CAP (Ruling 140) ...]`
+  // marks from panel & alternate judgments into `debate_results.review_notes` (deduped).
+  for (const j of [
+    ...(cp.panel_judgments || []),
+    ...(cp.alt1_judgments || []),
+    ...(cp.alt2_judgments || []),
+    ...(cp.alt3_judgments || []),
+  ]) {
+    if (!j || j.removed) continue;
+    for (const mk of j.audit_marks || []) {
+      if (mk.includes('AUDIT v63: AUXILIARY NARROWING CAP') && !auditLines.includes(mk)) {
+        auditLines.push(mk);
+      }
+    }
+  }
   if (cp.grounding_summary?.defender_new_verses_audit) {
     auditLines.push(cp.grounding_summary.defender_new_verses_audit);
   }
@@ -1054,18 +1069,14 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     auditLines.push(`[AUDIT: CLOSE PRESS LIST (CR4) -- answers=${closePresses}]`);
   }
   if (cp.rounds.CR1) {
-    // Wave D (`BUG-TS5-8`): Defender R1 (`claude_r1.txt:389-401`) may declare its chain as
-    // `DECLARED CHAIN` followed by bare `1. [L4]`..`6. [L4]` items rather than `D1..D6`.
-    let dLinksCount = (cp.rounds.CR1.match(/^\s*(?:#+\s*|(?:[-\u2022]|\d+[.)])\s*)?[*_`]*\s*(?:D\d+|LINK\s+\d+)\b/gim) || []).length;
-    if (dLinksCount === 0) {
-      const chainIdx = cp.rounds.CR1.search(/^\s*(?:#+\s*)?[*_`]*\s*DECLARED\s+CHAIN\b/im);
-      if (chainIdx >= 0) {
-        const afterChain = cp.rounds.CR1.slice(chainIdx);
-        const stopIdx = afterChain.search(/\n\s*(?:#+\s*)?[*_`]*\s*(?:PRESSES\s+AGAINST|KEYSTONE|SUMMARY|CLOSING)\b/i);
-        const chainSlice = stopIdx > 0 ? afterChain.slice(0, stopIdx) : afterChain;
-        dLinksCount = (chainSlice.match(/^\s*(?:[-\u2022]\s*)?[*_`]*\s*\d+[.)]\s+\S/gm) || []).length;
-      }
-    }
+    // Wave D (`BUG-TS5-8`) + Wave AY (`BUG-R45-4`): prefer canonical `parseDeclaredLinks`
+    // (`## DECLARED CHAIN` `1..6`) when present so prose `## Link 1..5:` headings never shadow
+    // a 6-item `DECLARED CHAIN` block; keep heading scan as fallback when no `DECLARED CHAIN` exists.
+    const parsedLinks = parseDeclaredLinks(cp.rounds.CR1, 'D');
+    const headingCount = (
+      cp.rounds.CR1.match(/^\s*(?:#+\s*|(?:[-\u2022]|\d+[.)])\s*)?[*_`]*\s*(?:D\d+|LINK\s+\d+)\b/gim) || []
+    ).length;
+    const dLinksCount = parsedLinks.length > 0 ? parsedLinks.length : headingCount;
     auditLines.push(`[AUDIT: CR1 CHECK (record-only) -- declared_links=${dLinksCount}]`);
   }
   for (const [who, rk, txt] of [
