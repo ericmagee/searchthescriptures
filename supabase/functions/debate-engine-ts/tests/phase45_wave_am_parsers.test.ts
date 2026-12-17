@@ -1151,14 +1151,15 @@ async function main(): Promise<void> {
   const dsPreflightSrc = fs.readFileSync(path.resolve(process.cwd(), 'tools', 'preflight_providers.mjs'), 'utf8');
   check(
     'AM-31',
-    '#3459 deepseek passes stageAcceptPosture and stageResolveSeats as panel judge, stays excluded from enforcer rosters, and is active in preflight_providers.mjs',
+    '#3459 / Ruling 145: deepseek passes stageAcceptPosture and stageResolveSeats as panel judge (skips enforcer2 collision -> ergo), sits #2 in unified enforcer rosters, and is active in preflight_providers.mjs',
     postureSeenSeats.includes('deepseek') &&
       dsAfterPosture.posture_accepted.deepseek === true &&
       seatedJudgeNames.includes('deepseek') &&
-      !(PRIMARY_ENFORCER_ROSTER as readonly string[]).includes('deepseek') &&
-      !(BACKUP_ENFORCER_ROSTER as readonly string[]).includes('deepseek') &&
+      (PRIMARY_ENFORCER_ROSTER as readonly string[])[1] === 'deepseek' &&
+      (BACKUP_ENFORCER_ROSTER as readonly string[])[1] === 'deepseek' &&
+      dsResolved.seats?.enforcer2?.seat === 'ergo' &&
       dsPreflightSrc.includes("deepseek: { provider: 'deepseek', model: 'deepseek-flash' }"),
-    `posture=${dsAfterPosture.posture_accepted.deepseek}, judges=${JSON.stringify(seatedJudgeNames)}`,
+    `posture=${dsAfterPosture.posture_accepted.deepseek}, judges=${JSON.stringify(seatedJudgeNames)}, enforcer2=${dsResolved.seats?.enforcer2?.seat}`,
   );
 
   // AM-32 (Option A #5/#24 6-word floor removed + 2 Held Open Decisions + Item 1/4 lock checks)

@@ -3517,9 +3517,9 @@ export function parseMidDebateGrantsReply(replyText: string): MidDebateGrantEntr
   // `" -- ` inside verbatim debater grants NEVER corrupt `quote`, while trailing `-- detail`
   // clauses that themselves contain quotes (e.g. `-- keeps Luke 1:35 "Holy Ghost"`) stay intact!
   const reWithDetail =
-    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*--\s*\[?(CR[1-3]|DR[1-3])\]?\s*--\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*--\s*["\u201c](.{6,600})["\u201d]\s*--\s*((?:(?!\s--\s).)*)$/i;
+    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014|\u2013)\s*\[?(CR[1-3]|DR[1-3])\]?\s*(?:--|\u2014|\u2013)\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*(?:--|\u2014|\u2013)\s*["\u201c](.{6,600})["\u201d]\s*(?:--|\u2014|\u2013)\s*((?:(?!\s(?:--|\u2014|\u2013)\s).)*)$/i;
   const reNoDetail =
-    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*--\s*\[?(CR[1-3]|DR[1-3])\]?\s*--\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*--\s*["\u201c](.{6,600})["\u201d]\s*$/i;
+    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014|\u2013)\s*\[?(CR[1-3]|DR[1-3])\]?\s*(?:--|\u2014|\u2013)\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*(?:--|\u2014|\u2013)\s*["\u201c](.{6,600})["\u201d]\s*$/i;
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || /^GRANT-LEDGER:\s*NONE\b/i.test(line)) continue;
@@ -3842,7 +3842,18 @@ export async function runMidDebateConcededGroundForfeitCheck(
   const nowIso = new Date().toISOString();
   const stageLabel = `FORFEIT_CHECK_${phase}`;
   const primarySeat = cp.seats?.enforcer || null;
-  const oversightSeat = cp.seats?.enforcer2 || null;
+  const seatedJudgeSeats = new Set<string>([
+    ...((cp.seats?.judges || []).map(j => j.seat)),
+    ...((cp.panel_judgments || []).filter(j => !j.removed).map(j => j.seat)),
+  ]);
+  const rawEnf2 = cp.seats?.enforcer2 || null;
+  const oversightSeat =
+    rawEnf2 &&
+    rawEnf2.api_model &&
+    rawEnf2.seat !== primarySeat?.seat &&
+    !seatedJudgeSeats.has(rawEnf2.seat)
+      ? rawEnf2
+      : null;
 
   // Fail closed to non-forfeit if transport, Primary Enforcer, or Oversight Enforcer is absent
   if (!transports || !primarySeat || !oversightSeat) {
@@ -7129,11 +7140,11 @@ interface ParsedCloseConLine {
   raw_line: string;
 }
 
-function parseCloseEnforcerReply(text: string): ParsedCloseConLine[] {
+export function parseCloseEnforcerReply(text: string): ParsedCloseConLine[] {
   const out: ParsedCloseConLine[] = [];
   const lines = String(text || '').split(/\r?\n/);
   const re =
-    /^CLOSE-CONTRADICTION:\s*(\S+)\s*--\s*(DEFENDER|CHALLENGER)\s*--\s*LINK\s+([A-Za-z0-9.: -]+?)\s*--\s*(CONFIRMED|REVERSED READING|REVERSED|NOT A CONTRADICTION)\s*--\s*EARLIER\s*\[([^\]]+)\]\s*["\u201c]([\s\S]*?)["\u201d]\s*--\s*CLOSING\s*\[([^\]]+)\]\s*["\u201c]([\s\S]*?)["\u201d](?:\s*--\s*([\s\S]*))?$/i;
+    /^CLOSE-CONTRADICTION:\s*(\S+)\s*(?:--|\u2014|\u2013)\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014|\u2013)\s*LINK\s+([A-Za-z0-9.: -]+?)\s*(?:--|\u2014|\u2013)\s*(CONFIRMED|REVERSED READING|REVERSED|NOT A CONTRADICTION)\s*(?:--|\u2014|\u2013)\s*EARLIER\s*\[([^\]]+)\]\s*["\u201c]([\s\S]*?)["\u201d]\s*(?:--|\u2014|\u2013)\s*CLOSING\s*\[([^\]]+)\]\s*["\u201c]([\s\S]*?)["\u201d](?:\s*(?:--|\u2014|\u2013)\s*([\s\S]*))?$/i;
   for (const ln of lines) {
     const t = ln.trim();
     const m = t.match(re);
@@ -7197,9 +7208,9 @@ export function parseAssumeAndPressReply(
   const lines = String(replyText || '').split(/\r?\n/);
 
   const acRe =
-    /^ASSUME-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*--\s*FACT\s+(\d+)\s*["\u201c]([\s\S]*?)["\u201d]\s*--\s*(STATED|NOT STATED|INFERRED ACT)\s*--([\s\S]*)$/i;
+    /^ASSUME-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*(?:--|\u2014|\u2013)\s*FACT\s+(\d+)\s*["\u201c]([\s\S]*?)["\u201d]\s*(?:--|\u2014|\u2013)\s*(STATED|NOT STATED|INFERRED ACT)\s*(?:--|\u2014|\u2013)([\s\S]*)$/i;
   const pcRe =
-    /^PRESS-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*--\s*([^-]+?)\s*--\s*(FOOTED|NOT FOOTED)\s*--([\s\S]*)$/i;
+    /^PRESS-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*(?:--|\u2014|\u2013)\s*((?:(?!(?:--|\u2014|\u2013)).)+?)\s*(?:--|\u2014|\u2013)\s*(FOOTED|NOT FOOTED)\s*(?:--|\u2014|\u2013)([\s\S]*)$/i;
 
   for (const ln of lines) {
     const t = ln.trim();

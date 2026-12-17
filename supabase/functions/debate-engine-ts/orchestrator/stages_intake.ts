@@ -35,9 +35,9 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-/** Wave R v0.27.1 (operator 05:54/06:00/08:17 CST; WALL-15230 Option 1): unified Enforcer primary, Copy 2, and failover priority roster (`grok` last). */
-export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
-/** Wave R v0.27.1 (operator 05:54/06:00/08:17 CST; WALL-15230 Option 1): Enforcer Copy 2 and failover priority roster (`grok` last). */
+/** Wave AZ (`Ruling 145`, 2026-12-17 16:07 CST): unified 8-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`deepseek` immediately after `sol62` and ahead of `ergo`; `grok` last). */
+export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'deepseek', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
+/** Wave AZ (`Ruling 145`, 2026-12-17 16:07 CST): Enforcer Copy 2/oversight and failover priority roster (`deepseek` ahead of `ergo`; `grok` last). */
 export const BACKUP_ENFORCER_ROSTER = PRIMARY_ENFORCER_ROSTER;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',
@@ -368,7 +368,7 @@ export async function acceptEnforcerPostureForSeat(
 ): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
-  const maxTok = Math.min(postureMaxTokens(m), 4096);
+  const maxTok = Math.min(postureMaxTokens(m), 8192);
   const firstUserMsg = { role: 'user', content: ENFORCER_POSTURE_PROMPT };
   const acceptSessionId = `${cp.run_token}:enforcer_accept:${m.seat}`.slice(0, 128);
   const acceptConvId = `odv1-${cp.run_token}`;
@@ -559,28 +559,26 @@ export async function stageAcceptPosture(
     throw new Error(`FAIL-CLOSED: Accept Build: no judge seat to ask. run_token=${cp.run_token}`);
   }
 
-  let seatsToAsk = ordered;
-  if (cp.flags.lazy_accept) {
-    const explicitPanelEligible = ordered.filter(m => panelSet.has(m.seat));
-    const altEligible = ordered.filter(m => !panelSet.has(m.seat));
-    const top3: ModelSeatConfig[] = explicitPanelEligible.slice(0, 3);
-    if (top3.length < 3) {
-      const seededFams = new Set(top3.map(famOf).filter(Boolean));
-      const seededSeats = new Set(top3.map(j => j.seat));
-      top3.push(...pickPanelWithFamilyDiversity(altEligible, 3 - top3.length, seededFams, seededSeats));
-    }
-    seatsToAsk = top3;
+  const explicitPanelEligible = ordered.filter(m => panelSet.has(m.seat));
+  const altEligible = ordered.filter(m => !panelSet.has(m.seat));
+  const top3: ModelSeatConfig[] = explicitPanelEligible.slice(0, 3);
+  if (top3.length < 3) {
+    const seededFams = new Set(top3.map(famOf).filter(Boolean));
+    const seededSeats = new Set(top3.map(j => j.seat));
+    top3.push(...pickPanelWithFamilyDiversity(altEligible, 3 - top3.length, seededFams, seededSeats));
   }
+  const seatsToAsk = cp.flags.lazy_accept ? top3 : ordered;
   if (!seatsToAsk.length) {
     throw new Error(`FAIL-CLOSED: Accept Build: no judge seat to ask. run_token=${cp.run_token}`);
   }
 
-  // Wave AJ (`W-AJ-7`): resolve primary Enforcer (`enf637`, e.g. `sol62`) AND backup Enforcer
-  // (`enforcer2`, e.g. `ergo`) and run their compact 6-commitment Enforcer Posture Acceptance IN
-  // PARALLEL with panel judges (0 added wall-clock latency). Stored strictly in isolated
-  // `cp.enforcer_posture_exchanges` (NEVER in `cp.posture_accepted` so ASK 608 stays airtight!).
+  // Wave AJ (`W-AJ-7`) + Wave AZ (`Ruling 145`): resolve primary Enforcer (`enf637`, e.g. `sol62`)
+  // AND backup Enforcer (`enforcer2`, e.g. `deepseek`) against the explicit top-3 panel seats
+  // (`top3`, so `lazy_accept === false` does not exclude an alternate-order `enforcer2` candidate
+  // from Enforcer Posture Acceptance) and run their compact 6-commitment Enforcer Posture IN
+  // PARALLEL with panel judges. Stored strictly in isolated `cp.enforcer_posture_exchanges`.
   const primaryEnfSeat = enf637 ? bySeat.get(enf637) || null : null;
-  const judgeSeatNames = new Set(seatsToAsk.map(s => s.seat));
+  const judgeSeatNames = new Set(top3.map(s => s.seat));
   const backupEnfSeat = selectBackupEnforcer(
     cp.model_catalog,
     primaryEnfSeat,
@@ -915,9 +913,17 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     judgePool.find(j => j.seat !== 'sonnet' && (!enforcer || j.seat !== enforcer.seat)) ||
     null;
 
-  // Final ASK 608 guard (`Resolve Seats L26`): fail closed if enforcer somehow collided with any judge role.
-  if (enforcer && [...judges.map(j => j.seat), reserve?.seat, singleJudge?.seat].includes(enforcer.seat)) {
+  // Final ASK 608 guard (`Resolve Seats L26`): fail closed if enforcer or enforcer2 collided with any judge role.
+  if (enforcer && [...judges.map(j => j.seat), reserve?.seat, ...alternates.map(a => a.seat), singleJudge?.seat].includes(enforcer.seat)) {
     failResolve(`ENFORCER: candidate enforcer seat "${enforcer.seat}" is seated as a judge in this run (ASK 608).`);
+  }
+  if (
+    enforcer2 &&
+    (judges.some(j => j.seat === enforcer2.seat) ||
+      (remainingNoEnf2.length > 0 &&
+        [reserve?.seat, ...alternates.map(a => a.seat), singleJudge?.seat].includes(enforcer2.seat)))
+  ) {
+    failResolve(`ENFORCER2: backup enforcer seat "${enforcer2.seat}" collided with a judge/reserve/alternate seat in this run (ASK 608).`);
   }
 
   // Synthesis seat (`deepseek_debate` from live model_config_jfl; null if absent in minimal mocks)

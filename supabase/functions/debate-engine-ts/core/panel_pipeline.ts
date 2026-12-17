@@ -4410,7 +4410,34 @@ export function syncPostSendBackJudgmentLines(
   const defStand =
     defStandLine?.replace(/[*_`]+/g, '').match(/DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]?.toUpperCase() ||
     null;
-  const keyState = km ? km[2].toUpperCase() : null;
+  let keyState = km ? km[2].toUpperCase() : null;
+  // Wave AZ (`BUG-R48-3`): when `0` textual `DEFENDER LINK BROKEN` collisions remain and the
+  // keystone is not `WITHDRAWN`, reconcile a stale standalone `KEYSTONE: D<n> -- BROKEN` line
+  // whenever that keystone link moved off broken or an updated `WHICH HOLDS:` line (e.g. Gate
+  // `E-SCK` `94684`) explicitly states `KEYSTONE: D<n> -- STANDS`.
+  if (km && keyState === 'BROKEN' && actualDefBroken === 0) {
+    const kId = km[1].toUpperCase();
+    const isWithdrawnK = getLinkActualGrade(kId) === 'WITHDRAWN';
+    const whichHoldsStatesKeyStands = textLines.some(
+      l =>
+        /^\s*[*_`]*WHICH\s+HOLDS\s*:/i.test(l) &&
+        new RegExp(`\\bKEYSTONE\\s*:\\s*${kId}\\s*(?:--|\\u2014|\\u2013|-|:)\\s*STANDS\\b`, 'i').test(
+          l.replace(/[*_`]+/g, ''),
+        ),
+    );
+    if (!isWithdrawnK && (movedLinks.has(kId) || whichHoldsStatesKeyStands)) {
+      const keyIdx = textLines.findIndex(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
+      if (keyIdx >= 0 && !/\[superseded\s+original\s+BROKEN\b/i.test(textLines[keyIdx])) {
+        const leadWs = (textLines[keyIdx].match(/^(\s*)/) || ['', ''])[1];
+        textLines[keyIdx] =
+          `${leadWs}KEYSTONE: ${kId} -- STANDS -- [superseded original BROKEN after send-back/gate recompute (pkgRCD): 0 textual DEFENDER LINK BROKEN collisions]`;
+        text = textLines.join('\n');
+        keyState = 'STANDS';
+        keystoneCardSynced = true;
+        updatedCards++;
+      }
+    }
+  }
 
   const clauseIdx = textLines.findIndex(l => /^\s*[*_`]*CLAUSE\s*:/i.test(l));
   let derivedVerdict: 'BROKEN' | 'PARTIAL' | 'HELD' | null = null;
@@ -5406,6 +5433,8 @@ export interface RereadAndGateOptions {
   acxSourceQuotes?: string[];
   assumeEnforce?: boolean;
   isLateGate?: boolean;
+  /** Wave AZ (`BUG-R48-3` / `DEF-WAZ-1`): primary `E-RECHK` keys vetoed by Ergo Oversight at `PANEL_GATE_GROUND` so vetoed items downgrade their `K-RECHK` telemetry and never re-queue via `postGateTotalRechk`. */
+  vetoedPrimaryGateKeys?: string[];
 }
 
 /**
@@ -6170,9 +6199,17 @@ export function runRereadAndGate(
         isSoftCureQuestion({ rule: rh.rule }) ||
         (String(rh.rule || '').toUpperCase() === 'K-G7' && isStandingVsCountKG7Rechk(rh.line, rh.why, rh.id));
       const rKey = `E-RECHK|${rh.rule}|${rh.id}`;
+      const isVetoedRechk = Array.isArray(opts?.vetoedPrimaryGateKeys) && opts.vetoedPrimaryGateKeys.includes(rKey);
       // Wave B (`BUG-TS4-9`): K-RECHK itself is a non-evicting detector/router (Gate logs CURED/UNCURED
       // and decides eviction for live items), so K-RECHK always records `RECORD-ONLY`.
       // Wave N (`BUG-TS12-1` `B2`): `K-TALLY` inside `K-RECHK` stays SOFT / non-evicting.
+      // Wave AZ (`BUG-R48-3` / `DEF-WAZ-1`): when an `E-RECHK` Gate candidate was vetoed/dropped
+      // at `PANEL_GATE_GROUND`, record the downgraded `GATE CANDIDATE HELD/VETOED` reason directly.
+      const baseRechkReason = isLiveRechk
+        ? isSoftRechk
+          ? `K-RECHK (${rh.rule}, SOFT non-evicting) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
+          : `K-RECHK (${rh.rule}) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
+        : `K-RECHK (${rh.rule}, TRIAL) newly introduced on send-back rewrite (record-only, not routed to Gate): ${rh.why}`;
       logs.push({
         run_token: runToken,
         seat: outcome.seat,
@@ -6183,11 +6220,9 @@ export function runRereadAndGate(
         item: rh.id,
         flagged_line: rh.line,
         cure_status: 'RECORD-ONLY',
-        cure_reason: isLiveRechk
-          ? isSoftRechk
-            ? `K-RECHK (${rh.rule}, SOFT non-evicting) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
-            : `K-RECHK (${rh.rule}) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
-          : `K-RECHK (${rh.rule}, TRIAL) newly introduced on send-back rewrite (record-only, not routed to Gate): ${rh.why}`,
+        cure_reason: isVetoedRechk
+          ? `GATE CANDIDATE HELD/VETOED (E-ERGO-OVERSIGHT): ${baseRechkReason.replace(/\s*\(routed to Gate\)/gi, '')}`
+          : baseRechkReason,
         at: nowIso,
       });
       if (!isLiveRechk) continue;
@@ -6530,6 +6565,44 @@ export function runRereadAndGate(
               four_layer_ok: false,
             });
           }
+        }
+      }
+
+      // Wave AZ (`BUG-R48-3`): collect newly introduced or unpresented post-Gate `K-RECHK (K-SC)`
+      // hits (`KEYSTONE: D<n> -- BROKEN` with `0` `DEFENDER LINK BROKEN` collisions) into
+      // `lateGateItems` as non-evicting `SOFT` (`four_layer_ok: false` so `runSeatLateGate`
+      // grounds them through Primary Enforcer + Amazon Ergo 1.0 Oversight per `WALL-15514`).
+      const postGateOnlyRechk = runRechk2024(preGateTextForSync, text, { rounds });
+      const postGateTotalRechk = runRechk2024(T0, text, { rounds });
+      const blockedPrimaryRechkKeys = new Set([
+        ...gateItems.map(g => g.key),
+        ...(opts?.vetoedPrimaryGateKeys || []),
+      ]);
+      const postGateRechkCandidates = [
+        ...postGateOnlyRechk.filter(rh => rh.status === 'NEW' && rh.rule === 'K-SC'),
+        ...postGateTotalRechk.filter(
+          rh =>
+            rh.status === 'NEW' &&
+            rh.rule === 'K-SC' &&
+            !blockedPrimaryRechkKeys.has(`E-RECHK|${rh.rule}|${rh.id}`),
+        ),
+      ];
+      for (const rh of postGateRechkCandidates) {
+        const lKey = `LATE_RECHK|${rh.rule}|${rh.id}`;
+        if (!lateGateItems.some(lg => lg.key === lKey)) {
+          const rechkLines = [rh.line, ...(Array.isArray(rh.extra_lines) ? rh.extra_lines : [])].filter(Boolean);
+          lateGateItems.push({
+            gid: `G${lateGateItems.length + 1}`,
+            kind: 'RECHK',
+            src: 'E-RECHK',
+            key: lKey,
+            lines: rechkLines.length > 0 ? rechkLines : [rh.line],
+            live: true,
+            soft: true,
+            eviction_tier: 'SOFT',
+            why: `K-RECHK (${rh.rule}) post-Gate: ${rh.why}. CHANGE TO a compliant line or RETRACTED.`,
+            four_layer_ok: false,
+          });
         }
       }
     }

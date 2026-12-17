@@ -1241,14 +1241,14 @@ test('WR-12: Real Run 15 archive replay verifies BUG-TS15-1, 2, 3, 4, 5, 6, 8, 9
 // WR-13: Operator Enforcer Copy 2 & Failover Roster (05:54/06:00 CST) + SQL
 // ============================================================================
 
-test('WR-13 (WALL-15230 Option 1): Unified 7-seat Enforcer primary, Copy 2 & failover roster follows sol62->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced v0.27.1 offline SQL candidate', async () => {
+test('WR-13 (WALL-15230 Option 1 / Ruling 145): Unified 8-seat Enforcer primary, Copy 2 & failover roster follows sol62->deepseek->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced v0.27.1 offline SQL candidate', async () => {
   assert.deepEqual(
     [...PRIMARY_ENFORCER_ROSTER],
-    ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'],
+    ['sol62', 'deepseek', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'],
   );
   assert.deepEqual(
     [...BACKUP_ENFORCER_ROSTER],
-    ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'],
+    ['sol62', 'deepseek', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'],
   );
 
   const fullCatalog: ModelSeatConfig[] = [

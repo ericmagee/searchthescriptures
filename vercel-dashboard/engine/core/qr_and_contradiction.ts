@@ -1047,7 +1047,7 @@ export function buildJudgeContradictionRequests(
 }
 
 const CLOSE_CONTRADICTION_PARSE_RE =
-  /^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)\s*\**\s*--\s*(DEFENDER|CHALLENGER)\s*--\s*LINK\s*(\d+)\s*--\s*(CONFIRMED|NOT A CONTRADICTION)\s*--\s*EARLIER\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*--\s*CLOSING\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*(?:--\s*(.*?))?[\s*_]*$/i;
+  /^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)\s*\**\s*(?:--|\u2014|\u2013)\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014|\u2013)\s*LINK\s*(\d+)\s*(?:--|\u2014|\u2013)\s*(CONFIRMED|NOT A CONTRADICTION)\s*(?:--|\u2014|\u2013)\s*EARLIER\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*(?:--|\u2014|\u2013)\s*CLOSING\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*(?:(?:--|\u2014|\u2013)\s*(.*?))?[\s*_]*$/i;
 
 export interface JudgeContradictionReplyInput {
   copy: 1 | 2;

@@ -612,6 +612,117 @@ export function splitCompoundStandingConcededChange(
   return null;
 }
 
+const STANDING_OR_CONCEDED_LABELS = new Set<string>([
+  'DEFENSE STANDING',
+  'CHALLENGE STANDING',
+  'CONCEDED LINKS',
+  'CHALLENGER CONCEDED LINKS',
+]);
+
+/**
+ * Wave AZ (`BUG-R48-1`): when a Gate `CHANGE TO` targeting a `CONCEDED LINKS` / `STANDING`
+ * header begins with unanchored prose (`Premise 5 is spared: ... CHALLENGER CONCEDED LINKS: 1 ...`),
+ * extract the embedded `${targetLab}: ...` clause so `sbApply` keeps the line anchored for
+ * `__RL.readLine` and never clobbers a validly anchored line with unlabelled prose.
+ */
+export function extractAnchoredStandingOrConcededClause(
+  to: unknown,
+  targetLab: string | null,
+): string | null {
+  if (!targetLab || !STANDING_OR_CONCEDED_LABELS.has(targetLab)) return null;
+  const raw = String(to == null ? '' : to)
+    .replace(/\\+"/g, '"')
+    .trim()
+    .replace(/^["\u201c]+([\s\S]*?)["\u201d]+$/, '$1')
+    .trim();
+  if (!raw) return null;
+  if (gateLineLabel(raw) === targetLab) return raw;
+  const labPattern = targetLab
+    .split(/\s+/)
+    .map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('\\s+');
+  const negLookbehind = targetLab === 'CONCEDED LINKS' ? '(?<!CHALLENGER\\s+)' : '';
+  const re = new RegExp(
+    `(?:^|(?:[.!?;\\n]|\\|\\|?)\\s*)${negLookbehind}([*_\`]*${labPattern}[*_\`]*\\s*:[*_\`]*[\\s\\S]*)$`,
+    'i',
+  );
+  const m = re.exec(raw);
+  if (!m || !m[1]) return null;
+  const extracted = m[1].trim();
+  return gateLineLabel(extracted) === targetLab ? extracted : null;
+}
+
+export interface EmbeddedHeaderClause {
+  label: 'RESULT' | 'KEYSTONE';
+  line: string;
+  keystoneLink?: string;
+}
+
+const EMBEDDED_RESULT_CLAUSE_RE =
+  /(^|(?:[.!?;\n]|\|\|?)\s*)RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b([^;\n]*?)(?=(?:\s*(?:;|CLAUSE\s*:|KEYSTONE\s*:|DEFENSE\s+STANDING\s*:|CHALLENGE\s+STANDING\s*:|CONCEDED\s+LINKS\s*:|CHALLENGER\s+CONCEDED\s+LINKS\s*:|WHICH\s+HOLDS\s*:|FINAL\s*:|\|\||$)))/gi;
+
+const EMBEDDED_KEYSTONE_CLAUSE_RE =
+  /(^|(?:[.!?;\n]|\|\|?)\s*)KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013)\s*(STANDS|BROKEN|WITHDRAWN|UNDETERMINED)\b([^;\n]*?)(?=(?:\s*(?:;|CLAUSE\s*:|RESULT\s*:|DEFENSE\s+STANDING\s*:|CHALLENGE\s+STANDING\s*:|CONCEDED\s+LINKS\s*:|CHALLENGER\s+CONCEDED\s+LINKS\s*:|WHICH\s+HOLDS\s*:|FINAL\s*:|\|\||$)))/gi;
+
+function isInsideQuotesAt(s: string, idx: number): boolean {
+  let inStraight = false;
+  let curlyDepth = 0;
+  for (let i = 0; i < idx && i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"') inStraight = !inStraight;
+    else if (ch === '\u201c') curlyDepth++;
+    else if (ch === '\u201d' && curlyDepth > 0) curlyDepth--;
+  }
+  return inStraight || curlyDepth > 0;
+}
+
+/**
+ * Wave AZ (`WALL-15895` Item 1 / `DEF-W15895-1`): when a Gate `CHANGE TO` applied to a
+ * non-`RESULT` / non-`KEYSTONE` line (such as `WHICH HOLDS:` / `FINAL:` on TS48 `1511` G3
+ * `94684`) embeds an explicit clause-anchored, unquoted `RESULT:` and/or `KEYSTONE:` clause
+ * inside the replacement text, extract those header clauses so `gateEvaluateReply` also syncs
+ * the standalone `RESULT:` and `KEYSTONE:` lines cleanly without leaving stale contradictory
+ * lines underneath or false-firing on mid-sentence prose mentions.
+ */
+export function extractEmbeddedResultAndKeystoneClauses(to: unknown): EmbeddedHeaderClause[] {
+  const s = String(to == null ? '' : to)
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .trim();
+  if (!s) return [];
+  const out: EmbeddedHeaderClause[] = [];
+
+  for (const resM of s.matchAll(EMBEDDED_RESULT_CLAUSE_RE)) {
+    const tokenIdx = (resM.index ?? 0) + String(resM[1] || '').length;
+    if (isInsideQuotesAt(s, tokenIdx)) continue;
+    const word = resM[2].replace(/\s+/g, ' ').trim().toUpperCase();
+    const rawTail = String(resM[3] || '').trim().replace(/;+\s*$/, '').trim();
+    const tail = /^[.,;:]+$/.test(rawTail) ? '' : rawTail;
+    out.push({
+      label: 'RESULT',
+      line: tail ? `RESULT: ${word} ${tail}` : `RESULT: ${word}`,
+    });
+    break;
+  }
+
+  for (const keyM of s.matchAll(EMBEDDED_KEYSTONE_CLAUSE_RE)) {
+    const tokenIdx = (keyM.index ?? 0) + String(keyM[1] || '').length;
+    if (isInsideQuotesAt(s, tokenIdx)) continue;
+    const link = keyM[2].toUpperCase();
+    const status = keyM[3].toUpperCase();
+    const rawTail = String(keyM[4] || '').trim().replace(/^[.,;:\s]+/, '').replace(/;+\s*$/, '').trim();
+    const tail = /^[.,;:]+$/.test(rawTail) ? '' : rawTail;
+    out.push({
+      label: 'KEYSTONE',
+      line: tail ? `KEYSTONE: ${link} -- ${status} ${tail}` : `KEYSTONE: ${link} -- ${status}`,
+      keystoneLink: link,
+    });
+    break;
+  }
+
+  return out;
+}
+
 /**
  * Port of live gateLineFor2024 (LIB[1764..1766]): selects the matching target line from a
  * multi-line gate item's `lines[]` by header/label or ANSWER CHECK verse+round, preventing
@@ -802,12 +913,46 @@ export function gateEvaluateReply(
         }
       }
       const isForcedAdd = x.kind === 'RULE K-G4' && FORCED_HEAD_RE.test(a.to.trim());
-      // Wave AQ (`BUG-R37-1` + W4 `N3`): restrict compound standing+conceded splitting strictly
-      // to standing-vs-count Gate items (`E-SCK` standing-vs-count or `E-RECHK|K-G7|`).
+      const targetLineForGate = gateLineFor(x, a.to);
+      const targetLabForGate = gateLineLabel(targetLineForGate);
+      // Wave AZ (`BUG-R48-1`): label-preserving same-label dedup helper shared by compound
+      // standing+conceded splits and single-line `CONCEDED LINKS` / `STANDING` Gate edits.
+      // NEVER overwrites an already-anchored `${lab}:` replacement with unanchored prose.
+      const pushOrDedupLabelledGateChange = (entry: SendBackItemSpec): void => {
+        const entryLab = gateLineLabel(entry.line);
+        let normalizedTo = entry.to;
+        if (entryLab && STANDING_OR_CONCEDED_LABELS.has(entryLab) && gateLineLabel(normalizedTo) !== entryLab) {
+          const anchored = extractAnchoredStandingOrConcededClause(normalizedTo, entryLab);
+          if (anchored) normalizedTo = anchored;
+        }
+        if (entryLab && STANDING_OR_CONCEDED_LABELS.has(entryLab)) {
+          const prevIdx = gateChanges.findIndex(gc => gateLineLabel(gc.line) === entryLab);
+          if (prevIdx >= 0) {
+            const prevHasLabel = gateLineLabel(gateChanges[prevIdx].to) === entryLab;
+            const nextHasLabel = gateLineLabel(normalizedTo) === entryLab;
+            gateChanges[prevIdx] = {
+              ...gateChanges[prevIdx],
+              to: prevHasLabel && !nextHasLabel ? gateChanges[prevIdx].to : normalizedTo,
+              why: [gateChanges[prevIdx].why, entry.why].filter(Boolean).join(' ; '),
+            };
+            dedupedGateTargetByGid.set(entry.sid, gateChanges[prevIdx].sid);
+            return;
+          }
+        }
+        gateChanges.push({
+          ...entry,
+          to: normalizedTo,
+        });
+      };
+      // Wave AQ (`BUG-R37-1` + W4 `N3`) + Wave AZ (`BUG-R48-1`): trigger compound standing+conceded
+      // splitting on standing-vs-count Gate items, `E-GATE B7` (`x.b7`), and any Gate edit whose
+      // target line is `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` / `DEFENSE STANDING` / `CHALLENGE STANDING`.
       const isStandingVsCountGate =
         (x.kind === 'STANDING VS COUNT' && x.src === 'E-SCK') ||
         (x.src === 'E-SCK' && String(x.key || '').includes('GCA_STAND|')) ||
-        (x.src === 'E-RECHK' && String(x.key || '').startsWith('E-RECHK|K-G7|'));
+        (x.src === 'E-RECHK' && String(x.key || '').startsWith('E-RECHK|K-G7|')) ||
+        Boolean(x.b7) ||
+        Boolean(targetLabForGate && STANDING_OR_CONCEDED_LABELS.has(targetLabForGate));
       const compoundStandingParts =
         !isForcedAdd && isStandingVsCountGate ? splitCompoundStandingConcededChange(a.to) : null;
       if (compoundStandingParts && compoundStandingParts.length === 2) {
@@ -833,7 +978,7 @@ export function gateEvaluateReply(
           }
         }
         if (compoundEntries.length === 2) {
-          for (const entry of compoundEntries) gateChanges.push(entry);
+          for (const entry of compoundEntries) pushOrDedupLabelledGateChange(entry);
           continue;
         }
       }
@@ -913,25 +1058,18 @@ export function gateEvaluateReply(
           continue;
         }
       }
-      const targetLineForChange = gateLineFor(x, a.to);
-      const targetLab = gateLineLabel(targetLineForChange);
-      if (
-        !isForcedAdd &&
-        (targetLab === 'CONCEDED LINKS' || targetLab === 'CHALLENGER CONCEDED LINKS') &&
-        gateChanges.some(gc => gateLineLabel(gc.line) === targetLab)
-      ) {
-        // Deduplicate same-target `CONCEDED LINKS:` edit when `G1`/`G2` already queued a replacement;
-        // update the queued entry in place and link `x.gid` -> `prevSid` so `appliedSet` reflects it cleanly.
-        const prevIdx = gateChanges.findIndex(gc => gateLineLabel(gc.line) === targetLab);
-        if (prevIdx >= 0) {
-          gateChanges[prevIdx] = {
-            ...gateChanges[prevIdx],
-            to: a.to,
-            why: [gateChanges[prevIdx].why, a.why].filter(Boolean).join(' ; '),
-          };
-          dedupedGateTargetByGid.set(x.gid, gateChanges[prevIdx].sid);
-          continue;
-        }
+      const targetLineForChange = targetLineForGate;
+      const targetLab = targetLabForGate;
+      if (!isForcedAdd && targetLab && STANDING_OR_CONCEDED_LABELS.has(targetLab)) {
+        pushOrDedupLabelledGateChange({
+          sid: x.gid,
+          line: targetLineForChange,
+          rule: 'E-GATE',
+          ans: 'CHANGE',
+          to: a.to,
+          why: a.why,
+        });
+        continue;
       }
       gateChanges.push({
         sid: x.gid,
@@ -942,6 +1080,49 @@ export function gateEvaluateReply(
         why: a.why,
         ...(isForcedAdd ? { forced_add: true } : {}),
       });
+    }
+  }
+
+  // Wave AZ (`WALL-15895` Item 1): if any applied Gate replacement on a non-`RESULT` /
+  // non-`KEYSTONE` line (e.g. `WHICH HOLDS:`) embeds an explicit `RESULT:` and/or `KEYSTONE:`
+  // clause, also sync the matching standalone `RESULT:` / `KEYSTONE:` line in `baseTextT1`
+  // unless an explicit direct Gate edit already targets that standalone header.
+  if (gateChanges.length > 0) {
+    const baseLinesForHeaderSync = String(cureUnwrap(baseTextT1) || baseTextT1 || '').split('\n');
+    const coveredHeaderLabels = new Set<string>(
+      gateChanges
+        .map(gc => gateLineLabel(gc.line))
+        .filter((lab): lab is string => Boolean(lab)),
+    );
+    const snapshotChanges = [...gateChanges];
+    for (const gc of snapshotChanges) {
+      if (gc.forced_add) continue;
+      const gcLab = gateLineLabel(gc.line);
+      const embedded = extractEmbeddedResultAndKeystoneClauses(gc.to);
+      for (const clause of embedded) {
+        if (clause.label === gcLab || coveredHeaderLabels.has(clause.label)) continue;
+        let fromBase: string | undefined;
+        if (clause.label === 'KEYSTONE' && clause.keystoneLink) {
+          const linkRe = new RegExp(`\\b${clause.keystoneLink}\\b`, 'i');
+          fromBase =
+            baseLinesForHeaderSync.find(ln => gateLineLabel(ln) === 'KEYSTONE' && linkRe.test(ln)) ||
+            baseLinesForHeaderSync.find(ln => gateLineLabel(ln) === 'KEYSTONE');
+        } else {
+          fromBase = baseLinesForHeaderSync.find(ln => gateLineLabel(ln) === clause.label);
+        }
+        if (!fromBase) continue;
+        const cleanTarget = stripSyntheticRulingCardSuffix(fromBase);
+        if (!cleanTarget) continue;
+        coveredHeaderLabels.add(clause.label);
+        gateChanges.push({
+          sid: gc.sid,
+          line: cleanTarget,
+          rule: 'E-GATE',
+          ans: 'CHANGE',
+          to: clause.line,
+          why: gc.why,
+        });
+      }
     }
   }
 

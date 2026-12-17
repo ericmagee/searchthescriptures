@@ -1223,9 +1223,10 @@ export function mergeEnforcerSeatsUsed(
  * backup/failover Enforcer during this run (`enforcer_seats_used` + enforcer-stage `call_costs`),
  * so no enforcer seat can ever be seated as a panel/alternate judge in the same run.
  */
-function collectEnforcerSeatsUsed(cp: DebateCheckpoint): Set<string> {
+export function collectEnforcerSeatsUsed(cp: DebateCheckpoint): Set<string> {
   const used = new Set<string>();
   if (cp.seats?.enforcer?.seat) used.add(cp.seats.enforcer.seat);
+  if (cp.seats?.enforcer2?.seat) used.add(cp.seats.enforcer2.seat);
   for (const s of cp.enforcer_seats_used || []) {
     if (s) used.add(s);
   }
@@ -1258,11 +1259,43 @@ export function isMechanicalValidatorRejection(reason: string, rule?: string): b
   const r = String(reason || '');
   const rl = String(rule || '').toUpperCase();
   if (!r.trim()) return false;
-  if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b/i.test(r)) return false;
+  if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b|\bKEEP\s+rejected\b|\brouted\s+to\s+Gate\b/i.test(r)) return false;
   if (rl === 'E-HOLD-UNA' || rl === 'E-OOR' || rl === 'E-LAY') return true;
   return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
     r,
   );
+}
+
+/**
+ * Wave AZ (`BUG-R48-3` / `DEF-WAZ-1`): downgrade matching `K-RECHK` `(routed to Gate)` rows in
+ * any log array (`preGate.logs`, fresh `postGate.logs`, or fresh `finalNoGate.logs`) when their
+ * `E-RECHK` Gate candidate was vetoed/dropped at `PANEL_GATE_GROUND`.
+ */
+export function applyVetoedRechkLogDowngrade(
+  logs: EnforcerLogEntry[],
+  vetoedRechkKeys: ReadonlyArray<string>,
+): number {
+  if (!vetoedRechkKeys.length || !logs.length) return 0;
+  let updated = 0;
+  for (const rawKey of vetoedRechkKeys) {
+    const keyParts = String(rawKey || '').split('|');
+    const rechkRule = keyParts[1] || '';
+    const rechkId = keyParts.slice(2).join('|').trim();
+    for (const lr of logs) {
+      if (lr.kind !== 'send_back' || lr.rule !== 'K-RECHK') continue;
+      const curReason = String(lr.cure_reason || '');
+      if (curReason.startsWith('GATE CANDIDATE HELD/VETOED (E-ERGO-OVERSIGHT):')) continue;
+      const matchesRow = rechkId
+        ? String(lr.item || '').trim() === rechkId &&
+          (!rechkRule || curReason.includes(`K-RECHK (${rechkRule}`))
+        : Boolean(rechkRule && curReason.includes(`K-RECHK (${rechkRule}`));
+      if (matchesRow) {
+        lr.cure_reason = `GATE CANDIDATE HELD/VETOED (E-ERGO-OVERSIGHT): ${curReason.replace(/\s*\(routed to Gate\)/gi, '')}`;
+        updated++;
+      }
+    }
+  }
+  return updated;
 }
 
 /**
@@ -6134,6 +6167,7 @@ async function runSeatRereadAndGateFromPending(
   // (including `E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`) through
   // `groundSendBackCandidatesWithEnforcer`, and send/evaluate ONLY `four_layer_ok === true` items!
   const groundedGateItems: GateItemSpec[] = [];
+  const vetoedRechkKeys: string[] = [];
   if (!alreadyDisqualifiedBeforeGate && preGate.gate_items.length > 0) {
     const ungroundedGateCands: SendBackGroundCandidate[] = [];
     for (const g of preGate.gate_items) {
@@ -6209,8 +6243,17 @@ async function runSeatRereadAndGateFromPending(
             }
           }
         }
+      } else if (g.src === 'E-RECHK') {
+        // Wave AZ (`BUG-R48-3` / `DEF-WAZ-1`): record vetoed/dropped `E-RECHK` Gate candidates so
+        // `preGate.logs`, fresh `postGate.logs`, and fresh `finalNoGate.logs` all downgrade their
+        // `K-RECHK` `(routed to Gate)` rows and `postGateTotalRechk` never re-queues them.
+        const vKey = String(g.key || '').trim();
+        if (vKey && !vetoedRechkKeys.includes(vKey)) vetoedRechkKeys.push(vKey);
       }
       // Fail-closed: ungrounded Gate items are NOT sent and NOT evaluated as `no answer`.
+    }
+    if (vetoedRechkKeys.length > 0) {
+      applyVetoedRechkLogDowngrade(preGate.logs, vetoedRechkKeys);
     }
   }
 
@@ -6267,7 +6310,13 @@ async function runSeatRereadAndGateFromPending(
         bnsFacts,
         cp.run_token,
         seatRole,
-        { rounds: cp.rounds, kjvMap: gateKjvMap, extraGateItems, groundedGateItems },
+        {
+          rounds: cp.rounds,
+          kjvMap: gateKjvMap,
+          extraGateItems,
+          groundedGateItems,
+          vetoedPrimaryGateKeys: vetoedRechkKeys,
+        },
       );
 
       // Wave AG (`#3237` / `#3239` Item 5): Single bounded `GATE_FORMAT_RETRY` for answered Gate
@@ -6324,7 +6373,13 @@ async function runSeatRereadAndGateFromPending(
               bnsFacts,
               cp.run_token,
               seatRole,
-              { rounds: cp.rounds, kjvMap: gateKjvMap, extraGateItems, groundedGateItems },
+              {
+                rounds: cp.rounds,
+                kjvMap: gateKjvMap,
+                extraGateItems,
+                groundedGateItems,
+                vetoedPrimaryGateKeys: vetoedRechkKeys,
+              },
             );
             const gRetryIds = failedGateMech.map(x => x.id);
             const gRemainingIds = gRetryIds.filter(id =>
@@ -6392,6 +6447,9 @@ async function runSeatRereadAndGateFromPending(
               : row,
           )
         : extraLogs;
+      if (vetoedRechkKeys.length > 0) {
+        applyVetoedRechkLogDowngrade(postGate.logs, vetoedRechkKeys);
+      }
       const confirmedClose = collectConfirmedCloseForErt(cp);
       return {
         outcome: applyErt386AndCpdSync(
@@ -6420,9 +6478,18 @@ async function runSeatRereadAndGateFromPending(
           bnsFacts,
           cp.run_token,
           seatRole,
-          { rounds: cp.rounds, kjvMap: sbKjvMap, extraGateItems, groundedGateItems: [] },
+          {
+            rounds: cp.rounds,
+            kjvMap: sbKjvMap,
+            extraGateItems,
+            groundedGateItems: [],
+            vetoedPrimaryGateKeys: vetoedRechkKeys,
+          },
         )
       : preGate;
+  if (vetoedRechkKeys.length > 0) {
+    applyVetoedRechkLogDowngrade(finalNoGate.logs, vetoedRechkKeys);
+  }
 
   return {
     outcome: applyErt386AndCpdSync(
