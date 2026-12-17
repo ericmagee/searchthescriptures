@@ -2159,7 +2159,11 @@ export function runEnforcerAudit(
   };
   if (!opts?.skipDeterministicScans) for (const j of outcomes) {
     if (j.removed || !j.raw_text) continue;
-    const unaHits = scanPkgUnaLines(j.raw_text);
+    // Wave AV (`BUG-R42-1`): unwrap JSON-wrapped judge payloads once via `krulText` before running
+    // deterministic line-based scans (`E-HOLD-UNA`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-REVCLOSE`) so
+    // seats whose `raw_text` remained JSON-wrapped after curing never skip `E-LAY`.
+    const seatText = krulText(j.raw_text).T || j.raw_text;
+    const unaHits = scanPkgUnaLines(seatText);
     for (const u of unaHits) {
       const existing = disagreements.find(
         d => d.seat === j.seat && d.flagged_line.trim().toLowerCase() === u.flagged_line.trim().toLowerCase(),
@@ -2194,7 +2198,7 @@ export function runEnforcerAudit(
     }
 
     if (opts?.rounds) {
-      for (const oor of scanPkgOorCloseConcessions(j.raw_text, opts.rounds)) {
+      for (const oor of scanPkgOorCloseConcessions(seatText, opts.rounds)) {
         const oorLine = oor.flagged_line || oor.snippet;
         if (hasDisagreement(j.seat, 'E-OOR', oorLine)) continue;
         const id = `OOR${++detSeq}.1`;
@@ -2220,7 +2224,7 @@ export function runEnforcerAudit(
           at: nowIso,
         });
       }
-      for (const ch of scanEChainFootedMark(j.raw_text, opts.rounds)) {
+      for (const ch of scanEChainFootedMark(seatText, opts.rounds)) {
         if (hasDisagreement(j.seat, 'E-CHAIN', ch.line)) continue;
         const id = `CHN${++detSeq}.1`;
         disagreements.push({
@@ -2249,7 +2253,7 @@ export function runEnforcerAudit(
 
     // Exact Rev 49 LIB[2912] / LIB[3497] pkgLAY (`E-LAY`) in Send-Back/Enforcer stage (AFTER PANEL_CURING & ENFORCERS)
     if (opts?.rounds || opts?.kjvMap) {
-      const layHits = scanPkgLayFourLayerProof(j.raw_text, opts?.kjvMap || null, opts?.rounds || null);
+      const layHits = scanPkgLayFourLayerProof(seatText, opts?.kjvMap || null, opts?.rounds || null);
       for (const y of layHits) {
         const layMeta = { kind: y.kind, trial: Boolean(y.trial), link: y.link, ...(y.nocol ? { nocol: true } : {}) };
         const layWhy = `LAYERS (pkgLAY, Commitment 13, ${y.trial ? 'TRIAL' : 'ENFORCED'}): ${y.why}`;
@@ -2306,7 +2310,7 @@ export function runEnforcerAudit(
     }
 
     if (opts?.closeConfirmed && opts.closeConfirmed.length > 0) {
-      for (const rv of rev590Hits(j.raw_text, opts.closeConfirmed)) {
+      for (const rv of rev590Hits(seatText, opts.closeConfirmed)) {
         logs.push({
           run_token: runToken,
           seat: j.seat,
@@ -2379,7 +2383,8 @@ export function runSendBackBuild(
 
   // Exact Rev 49 LIB[2912]: inject LIVE pkgLAY (`E-LAY`) items in Send Back Build when requested
   if (opts?.injectELay && opts?.verdictRaw) {
-    const layHits = scanPkgLayFourLayerProof(opts.verdictRaw, opts.kjvMap || null, opts.rounds || null);
+    const unwrappedVerdict = krulText(opts.verdictRaw).T || opts.verdictRaw;
+    const layHits = scanPkgLayFourLayerProof(unwrappedVerdict, opts.kjvMap || null, opts.rounds || null);
     for (const y of layHits) {
       if (y.trial) continue;
       const normY = y.line.replace(/[*_`]+/g, '').trim();
@@ -3731,6 +3736,11 @@ export function syncPostSendBackJudgmentLines(
       sideForTail = 'DEFENDER';
     } else if (/^CHALLENGE\s+STANDING\s*:/i.test(clean)) {
       sideForTail = 'CHALLENGER';
+    } else if (/^CONCEDED\s+LINKS\s*:/i.test(clean)) {
+      // Wave AV (`BUG-R42-4`): stamp stale retracted `<SIDE> LINK BROKEN at P<n>` notes on CONCEDED LINKS lines (`1496 L19`).
+      sideForTail = 'DEFENDER';
+    } else if (/^CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(clean)) {
+      sideForTail = 'CHALLENGER';
     } else if (/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN)\b/i.test(clean)) {
       sideForTail = 'DEFENDER';
     } else if (/^RESULT\s*:/i.test(clean)) {
@@ -3739,15 +3749,40 @@ export function syncPostSendBackJudgmentLines(
       /^(?:(?:BROKEN|HELD|PARTIAL)\s*(?:\.|--|\u2014|\u2013)|FLOATING\s*\[L4\]\s*:)/i.test(clean) &&
       (movedLinks.size > 0 || movedConcededSides.size > 0)
     ) {
-      // Wave S (`BUG-TS16-2`) + Wave Z (`BUG-TS22-5`): stamp stale retracted link, standing, AND
-      // zero-conceded failure prose on opening summary (`HELD.` / `HELD --` / `BROKEN.` / `PARTIAL.`)
-      // and `FLOATING [L4]:` lines when recompute cleared that side (`1432 L12`, `1434 L1`, `1434 L21`).
+      // Wave S (`BUG-TS16-2`) + Wave Z (`BUG-TS22-5`) + Wave AV (`BUG-R42-4`): stamp stale retracted link,
+      // standing, un-numbered `<SIDE> LINK BROKEN`, AND zero-conceded failure prose on opening summary
+      // (`HELD.` / `HELD --` / `BROKEN.` / `PARTIAL.`) and `FLOATING [L4]:` lines when recompute cleared that side.
       let curOpen = raw;
       const markedOpen = markSupersededStaleLinkTail(raw, 'BOTH');
       if (markedOpen) {
         curOpen = markedOpen;
       }
       const openNotes: string[] = [];
+      const addClearedSideBreakNote = (side: 'DEFENDER' | 'CHALLENGER'): void => {
+        if (sideHasAnyRemainingBrokenLink(side)) return;
+        const prefix = side === 'DEFENDER' ? 'D' : 'C';
+        const clearedIds = [...movedLinks]
+          .filter(id => id.startsWith(prefix))
+          .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+        if (clearedIds.length === 0) return;
+        const breakRe =
+          side === 'DEFENDER'
+            ? /\bDEFENDER\s+LINK\s+BROKEN\b/i
+            : /\bCHALLENGER\s+LINK\s+BROKEN\b/i;
+        const negBreakRe =
+          side === 'DEFENDER'
+            ? /\b(?:no|zero|0|neither|not)\s+DEFENDER\s+LINK\s+BROKEN\b/i
+            : /\b(?:no|zero|0|neither|not)\s+CHALLENGER\s+LINK\s+BROKEN\b/i;
+        if (!breakRe.test(clean) || negBreakRe.test(clean)) return;
+        const desc = clearedIds
+          .map(id => `${id} is now ${getLinkActualGrade(id) || 'UNDERDETERMINED'}`)
+          .join(', ');
+        if (!curOpen.includes(desc)) {
+          openNotes.push(`${desc}; prior failure note no longer stands`);
+        }
+      };
+      addClearedSideBreakNote('DEFENDER');
+      addClearedSideBreakNote('CHALLENGER');
       const staleChalProp =
         movedConcededSides.has('CHALLENGER') &&
         chalConcededTotal === 0 &&
@@ -4892,10 +4927,11 @@ export function syncPostSendBackJudgmentLines(
       ? `ANSWER CHECKS: DEF ${acStats.DEF.meets}/${acStats.DEF.total} MEETS (${acStats.DEF.misses} MISSES, ${acStats.DEF.fails} FAILS) | CHAL ${acStats.CHAL.meets}/${acStats.CHAL.total} MEETS (${acStats.CHAL.misses} MISSES, ${acStats.CHAL.fails} FAILS)`
       : null;
 
+    let tIdx = -1;
     if (pLineCount > 0) {
       const totalLineRe5c =
         /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*TALLY\s+TOTAL\s*[*_`]*:\s*[*_`]*)(DEFENDER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*CHALLENGER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*SPLIT\s*(?:=|:)?\s*(\d+))([^\r\n]*)(\r?)$/i;
-      const tIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && totalLineRe5c.test(l));
+      tIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && totalLineRe5c.test(l));
       if (tIdx >= 0) {
         const tm = textLines[tIdx].match(totalLineRe5c)!;
         const oldD = Number(tm[3]);
@@ -4987,6 +5023,20 @@ export function syncPostSendBackJudgmentLines(
             : '';
           textLines[fIdx] =
             `${fm[1]}${whichHolds5c} -- [superseded original ${curFinal} after send-back recompute (pkgRCD)]${tailPart}`;
+          tallyChanged = true;
+        }
+      } else if (parsedTally5c.has_tally_header) {
+        // Wave AV (`BUG-R42-4`): when a judgment has a ROUND/LINK TALLY block but omits `FINAL:`
+        // completely (`DeepSeek Flash 1494`), append canonical `FINAL: <DEFENDER|CHALLENGER>`
+        // immediately after `TALLY TOTAL:` (or the last `P<n>` line) cleanly & idempotently.
+        const insertAfterIdx =
+          tIdx >= 0
+            ? tIdx
+            : pEntries5c.length > 0
+              ? pEntries5c[pEntries5c.length - 1].lineIdx
+              : -1;
+        if (insertAfterIdx >= 0) {
+          textLines.splice(insertAfterIdx + 1, 0, `FINAL: ${whichHolds5c} -- [synced by pkgRCD from WHICH HOLDS]`);
           tallyChanged = true;
         }
       }
@@ -5365,12 +5415,13 @@ export function runRereadAndGate(
             const gKey = `E-LAY|${it.sid}`;
             silentGateKeys.add(gKey);
             silentItemsMeta.push({ sid: silentSidUp, key: gKey, rule: silentRuleStr });
+            const origSilentDetail = String(it.why || '').trim();
             eLayGateQueue.push({
               sid: it.sid,
               key: gKey,
               line: it.line || '',
               lay: itLay || undefined,
-              why: `SILENT: no written answer to E-LAY send-back ${it.sid} (${itLay?.kind || 'LAYERS'}); counted in drv_uncured (LIB[2784]). Write CHANGE TO with [L1], [L2], [L3], and [L4].`,
+              why: `SILENT: no written answer to E-LAY send-back ${it.sid} (${itLay?.kind || 'LAYERS'}); counted in drv_uncured (LIB[2784]). Write CHANGE TO with [L1], [L2], [L3], and [L4].${origSilentDetail ? ` Original defect: ${origSilentDetail}` : ''}`,
             });
           } else {
             const gKey = `SILENT|${it.sid}`;
@@ -5466,12 +5517,18 @@ export function runRereadAndGate(
       // Exact Rev 49 LIB[2796] + LIB[3951]: E-LAY Send-Back evaluation (KEEP uncured -> Gate E-LAY; CHANGE TO verified via full LIB[3497] LAY.cure)
       if (it.rule === 'E-LAY' && !(itLay && itLay.trial)) {
         if (ans && ans.ans === 'KEEP') {
+          // Wave AV (`BUG-R42-2`): preserve original E-LAY detector reason (e.g., missing `"D6 vs C<m>"`
+          // collision label) when routing KEEP -> Gate so the judge is never blindfolded at Gate.
+          const origKeepDetail = String(it.why || '').trim();
+          const labelHint = /collision\s+label|names\s+no\s+collision\s+line|D\d+\s+vs\.?\s+C/i.test(origKeepDetail)
+            ? ' Name the collision label (D<n> vs C<m>) and'
+            : '';
           eLayGateQueue.push({
             sid: it.sid,
             key: `E-LAY|${it.sid}`,
             line: it.line || '',
             lay: itLay || undefined,
-            why: `KEEP does not cure E-LAY (${itLay?.kind || 'LAYERS'}): CHANGE TO with [L1], [L2], [L3], and [L4].`,
+            why: `KEEP does not cure E-LAY (${itLay?.kind || 'LAYERS'}):${labelHint} CHANGE TO with [L1], [L2], [L3], and [L4].${origKeepDetail ? ` Original defect: ${origKeepDetail}` : ''}`,
           });
           logs.push({
             run_token: runToken,
@@ -6318,10 +6375,16 @@ export function runRereadAndGate(
   // sync pass so stale DEFENSE/CHALLENGE STANDING or RESULT lines never persist to debate_judgments.
   const finalWhichHoldsChanged =
     extractWhichHoldsSide(T0) !== extractWhichHoldsSide(text);
+  const finalTallyParsed = parseRoundTally(text);
+  const missingFinalAfterGate =
+    finalTallyParsed.has_tally_header &&
+    !finalTallyParsed.final_side &&
+    Boolean(extractWhichHoldsSide(text));
   if (
     allMovedLinksAcrossSbAndGate.size > 0 ||
     allMovedConcededSidesAcrossSbAndGate.size > 0 ||
-    finalWhichHoldsChanged
+    finalWhichHoldsChanged ||
+    missingFinalAfterGate
   ) {
     text = syncPostSendBackJudgmentLines(text, {
       movedLinks: allMovedLinksAcrossSbAndGate,

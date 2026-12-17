@@ -101,8 +101,51 @@ const CLAUSE_WHY: Record<string, string> = {
   'BROKEN-2': 'the defender withdrew more than half of the links it declared, or withdrew its conclusion link',
   'PARTIAL-1': 'the defender withdrew at least one declared link',
   'PARTIAL-2': "the defender's defense standing is COLLAPSED",
-  'HELD-1': 'none of the conditions for BROKEN or PARTIAL was met',
+  'PARTIAL-3': "the defender's keystone link had an unmet exclusivity charge",
+  'HELD-1': 'none of the conditions for BROKEN or chain collapse was met',
 };
+
+/**
+ * Wave AV (`v0.58.0`, Ruling 131): resolves the authoritative per-seat transcript outcome
+ * (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`) without returning `PARTIAL`.
+ * Priority: last `[AUDIT v61: ENGINE RESULT ... WORD: ...]` line in `raw_text`, else
+ * `RESULT:` line in `raw_text`, else non-`PARTIAL` `framework_verdict`, else `UNDERDETERMINED`.
+ */
+export function resolveSeatTranscriptOutcome(j: JudgeSeatOutcome): string {
+  const raw = String(j.raw_text || '');
+  let lastAuditWord = '';
+  const auditRe = /\[AUDIT\s+v61:\s*ENGINE\s+RESULT[^\]]*?\bWORD:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = auditRe.exec(raw)) !== null) {
+    lastAuditWord = m[1].toUpperCase();
+  }
+  if (lastAuditWord) return lastAuditWord;
+  const resM = raw.match(/^\s*(?:[*_`]+\s*)?RESULT\s*:\s*(?:[*_`]+\s*)?(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)\b/im);
+  if (resM) return resM[1].toUpperCase();
+  const fv = String(j.framework_verdict || '').trim().toUpperCase();
+  if (fv && fv !== 'PARTIAL') return fv;
+  return 'UNDERDETERMINED';
+}
+
+function hasDecisiveResultLine(raw: string): boolean {
+  return /^\s*(?:[*_`]+\s*)?RESULT\s*:\s*(?:[*_`]+\s*)?(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)\b/im.test(
+    String(raw || ''),
+  );
+}
+
+function stripLegacyPartialPrefix(cleaned: string, rawForCheck?: string): string {
+  const src = rawForCheck != null ? rawForCheck : cleaned;
+  if (!hasDecisiveResultLine(src)) return cleaned;
+  const lines = String(cleaned || '').split('\n');
+  const cpIdx = lines.findIndex(l => /^\s*(?:#{1,4}\s*)?COLLISION\s+POINTS\b/i.test(l));
+  const limit = cpIdx >= 0 ? cpIdx : Math.min(lines.length, 25);
+  for (let i = 0; i < limit; i++) {
+    if (/^\s*PARTIAL(?:\s*(?:\.|:|--|\u2014|\u2013))(?:\s+|$)/.test(lines[i])) {
+      lines[i] = lines[i].replace(/^\s*PARTIAL(?:\s*(?:\.|:|--|\u2014|\u2013))\s*/, '');
+    }
+  }
+  return lines.join('\n');
+}
 
 export function formatModelDisplayName(engine: unknown, apiModel?: unknown): string {
   const eng = String(engine ?? '').trim() || 'unknown';
@@ -154,13 +197,23 @@ export function expandPlainRuleLines(md: string): string {
   return md
     .replace(
       /^CLAUSE: ((BROKEN|PARTIAL|HELD)-\d) -- counted after the judge's cure(?:; retracted: (.*))?$/gm,
-      (_m, code: string, word: string, rx?: string) =>
-        `Rule applied: ${word}, because ${CLAUSE_WHY[code] || `the judge applied rule ${code}`} (the clause counted after the judge's cure${rx ? `; retracted: ${rx}` : ''}).`,
+      (_m, code: string, word: string, rx?: string) => {
+        const why = CLAUSE_WHY[code] || `the judge applied rule ${code}`;
+        const tail = ` (the clause counted after the judge's cure${rx ? `; retracted: ${rx}` : ''}).`;
+        return word === 'PARTIAL'
+          ? `Rule applied: ${why}${tail}`
+          : `Rule applied: ${word}, because ${why}${tail}`;
+      },
     )
     .replace(
       /^(> )?CLAUSE:\s*((BROKEN|PARTIAL|HELD)-\d)\s*(?:(?:--|\u2014|\u2013)\s*)?n=(\d+)\s+w=(\d+)\s+k=(\d+)\s*$/gm,
-      (_m, qt: string, code: string, word: string, n: string, w: string, k: string) =>
-        `${qt || ''}Rule applied: ${word}, because ${CLAUSE_WHY[code] || `the judge applied rule ${code}`}. The defender declared ${n} links, withdrew ${w}, and the challenger refuted ${k}.`,
+      (_m, qt: string, code: string, word: string, n: string, w: string, k: string) => {
+        const why = CLAUSE_WHY[code] || `the judge applied rule ${code}`;
+        const lead = word === 'PARTIAL'
+          ? `Rule applied: ${why}.`
+          : `Rule applied: ${word}, because ${why}.`;
+        return `${qt || ''}${lead} The defender declared ${n} links, withdrew ${w}, and the challenger refuted ${k}.`;
+      },
     );
 }
 
@@ -445,8 +498,8 @@ export function formatDebateMarkdown(
           .map(
             (j, idx) =>
               `### Partial judge ${idx + 1} (${j.seat} -- ${j.api_model}, ${j.role})\n` +
-              `**Verdict:** ${j.framework_verdict} | **DEF:** ${j.defense_standing} (${j.conceded_links}) | **CHAL:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
-              expandPlainRuleLines(j.raw_text || ''),
+              `**Result:** ${resolveSeatTranscriptOutcome(j)} | **DEF:** ${j.defense_standing} (${j.conceded_links}) | **CHAL:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
+              expandPlainRuleLines(stripLegacyPartialPrefix(j.raw_text || '', j.raw_text || '')),
           )
           .join('\n\n')
       : '';
@@ -494,11 +547,11 @@ export function formatDebateMarkdown(
   const forfeitRec = cp.mid_debate_forfeit || null;
   const outcome =
     forfeitRec?.outcome || cp.panel_meta?.derived_outcome?.outcome || cp.score_result?.outcome || 'NO VERDICT';
-  const panelVerdict =
-    forfeitRec?.framework_verdict ||
-    cp.panel_meta?.derived_outcome?.panel_verdict ||
-    cp.score_result?.panel_verdict ||
-    'NO VERDICT';
+  const panelSplit =
+    forfeitRec?.panel_split ||
+    cp.panel_meta?.derived_outcome?.panel_split ||
+    cp.score_result?.panel_split ||
+    '';
   const forfeitSec = forfeitRec
     ? [
         '## Whole-Debate Forfeit (Conceded Ground)',
@@ -518,7 +571,7 @@ export function formatDebateMarkdown(
   const headerLines = [
     '# TRUTH App Debate',
     ...(cp.panel_meta?.panel_failed ? [`> **RUN INCOMPLETE:** ${cp.panel_meta.panel_failed}`] : []),
-    `**Outcome:** ${outcome} (${panelVerdict})`,
+    `**Outcome:** ${outcome}${panelSplit ? ` (${panelSplit})` : ''}`,
     `**Topic:** ${cp.request.topic}`,
     `**Defender:** ${D} (${cp.request.defender.profile})`,
     `**Challenger:** ${C} (${cp.request.challenger.profile})`,
@@ -526,7 +579,7 @@ export function formatDebateMarkdown(
       seated
         .map(
           (j, idx) =>
-            `- Panel judge ${idx + 1}: ${j.seat} (${j.api_model}) -- ${j.framework_verdict} (${j.defense_standing} ${j.conceded_links} vs ${j.challenge_standing} ${j.challenger_conceded_links})`,
+            `- Panel judge ${idx + 1}: ${j.seat} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links})`,
         )
         .join('\n'),
     (() => {
@@ -557,10 +610,10 @@ export function formatDebateMarkdown(
     '| Field | Value |',
     '|---|---|',
     `| Outcome | ${outcome} |`,
-    `| Panel Verdict | ${panelVerdict} |`,
+    `| Panel Split | ${panelSplit || 'none'} |`,
     ...seated.map(
       (j, idx) =>
-        `| Panel judge ${idx + 1} (${j.seat}) | ${j.framework_verdict} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links}) |`,
+        `| Panel judge ${idx + 1} (${j.seat}) | ${resolveSeatTranscriptOutcome(j)} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links}) |`,
     ),
     `| Reserve | ${cp.seats?.reserve ? `${cp.seats.reserve.seat} (${cp.seats.reserve.api_model})` : 'none'} |`,
     `| Run token | ${cp.run_token} (${date}) |`,
@@ -596,7 +649,7 @@ export function formatDebateMarkdown(
   const altSec = altRows.length
     ? '## Alternate judges\n\n' +
       altRows
-        .map(a => `- ${a.seat} (${a.api_model}, ${a.role}): ${a.removed ? 'NOT SEATED (' + (a.removed_reason || 'uncured') + ')' : 'SEATED (' + a.framework_verdict + ')'}`)
+        .map(a => `- ${a.seat} (${a.api_model}, ${a.role}): ${a.removed ? 'NOT SEATED (' + (a.removed_reason || 'uncured') + ')' : 'SEATED (' + resolveSeatTranscriptOutcome(a) + ')'}`)
         .join('\n')
     : '';
 
@@ -653,7 +706,8 @@ export function formatDebateMarkdown(
   const formatJudgeBody = (j: JudgeSeatOutcome): string => {
     const raw = String(j.raw_text || '');
     const cureLogs = cp.enforcer_log.filter(e => e.seat === j.seat && e.kind === 'cure');
-    const cleaned = noMarkers(raw);
+    const decisiveRes = hasDecisiveResultLine(raw);
+    const cleaned = stripLegacyPartialPrefix(noMarkers(raw), raw);
     const cureNotes: string[] = [];
     if (cureLogs.length) {
       const curedItems = cureLogs.filter(e => String(e.cure_status || '').toUpperCase() === 'CURED');
@@ -664,7 +718,10 @@ export function formatDebateMarkdown(
       }
       const superseded = cureLogs.filter(e => e.flagged_line && e.response_line && String(e.cure_status || '').toUpperCase() === 'CURED');
       for (const s of superseded.slice(0, 4)) {
-        cureNotes.push(`> *Superseded by the cure (${s.rule}):* ${String(s.flagged_line).slice(0, 200)}`);
+        const flaggedDisp = decisiveRes
+          ? String(s.flagged_line).replace(/^\s*PARTIAL(?:\s*(?:\.|:|--|\u2014|\u2013))\s*/, '')
+          : String(s.flagged_line);
+        cureNotes.push(`> *Superseded by the cure (${s.rule}):* ${flaggedDisp.slice(0, 200)}`);
       }
     }
     const tieNotice =
@@ -683,7 +740,7 @@ export function formatDebateMarkdown(
     .map(
       (j, idx) =>
         `## Panel judge ${idx + 1} (${j.seat} -- ${j.api_model})\n\n` +
-        `**Verdict:** ${j.framework_verdict} | **Defense Standing:** ${j.defense_standing} (${j.conceded_links}) | **Challenge Standing:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
+        `**Result:** ${resolveSeatTranscriptOutcome(j)} | **Defense Standing:** ${j.defense_standing} (${j.conceded_links}) | **Challenge Standing:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
         formatJudgeBody(j),
     )
     .join('\n\n');
@@ -691,7 +748,9 @@ export function formatDebateMarkdown(
   // 11. Removed seats + completion stamp (Central time + elapsed m min s s per Format Markdown L179)
   const removedSec = removed.length
     ? '## Removed seats\n\n' +
-      removed.map(j => `### ${j.seat} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${noMarkers(j.raw_text)}`).join('\n\n')
+      removed
+        .map(j => `### ${j.seat} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(j.raw_text), j.raw_text)}`)
+        .join('\n\n')
     : '';
   const nowDate = new Date();
   const startMs = cp.created_at ? Date.parse(cp.created_at) : NaN;

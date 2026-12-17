@@ -2353,7 +2353,9 @@ export function eLayGateCure2024(
   const isAdv =
     kind === 'RESULT'
       ? GATE_LAY_ADV_RK_RE.test((to.match(/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead)
-      : GATE_LAY_ADV_RK_RE.test((to.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead);
+      : /\b(?:BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(
+          (to.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead,
+        );
 
   if (isAdv) {
     const r4 = gateLayLyr4(combined, opts?.kjvMap);
@@ -2368,13 +2370,37 @@ export function eLayGateCure2024(
     };
   }
   const c1 = gateLayCheckL1(combined, opts?.kjvMap, true);
-  const ok = hasLabel && c1.ok;
+  if (hasLabel && c1.ok) {
+    return {
+      cured: true,
+      why: `E-LAY ${kind} cured with collision label and counted [L1]`,
+    };
+  }
+  // Wave AV (`BUG-R42-2` / `Ruling 73`): on non-adverse `KEYSTONE: D<n> -- STANDS` or
+  // `RESULT: UNDERDETERMINED|HELD`, once full `[L1]+[L2]+[L3]+[L4]` pass, missing collision label
+  // (`D<n> vs C<m>`) is RECORD-ONLY (non-evicting) so a footed STANDS judge is never evicted solely
+  // for `!hasLabel`. Adverse `BROKEN` / `WITHDRAWN` lines remain strict above.
+  if (!hasLabel) {
+    const r4NonAdv = gateLayLyr4(combined, opts?.kjvMap);
+    if (r4NonAdv.ok) {
+      return {
+        cured: true,
+        why: `E-LAY ${kind} cured with [L1]+[L2]+[L3]+[L4] (missing collision label recorded-only, non-evicting per Ruling 73)`,
+      };
+    }
+    if (!c1.ok) {
+      return {
+        cured: false,
+        why: `E-LAY ${kind} still carries no counted [L1]: ${c1.why}`,
+      };
+    }
+    return {
+      cured: false,
+      why: `E-LAY ${kind} still names no collision label (D<n> vs C<m>) and is missing: ${r4NonAdv.why}`,
+    };
+  }
   return {
-    cured: ok,
-    why: ok
-      ? `E-LAY ${kind} cured with collision label and counted [L1]`
-      : !hasLabel
-        ? `E-LAY ${kind} still names no collision label (D<n> vs C<m>)`
-        : `E-LAY ${kind} still carries no counted [L1]: ${c1.why}`,
+    cured: false,
+    why: `E-LAY ${kind} still carries no counted [L1]: ${c1.why}`,
   };
 }

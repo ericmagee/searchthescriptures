@@ -3984,8 +3984,11 @@ export function scanPkgLayFourLayerProof(
   kjvMap?: Map<string, string> | Record<string, string> | null,
   rounds?: DebateRoundsMap | null,
 ): PkgLayFinding[] {
+  // Wave AV (`BUG-R42-1`): unwrap JSON-wrapped judge payloads (`{"reasoning":"...\\n..."}`) via `krulText`
+  // before line-splitting so `E-LAY` scans symmetrically across all primary & alternate seats.
+  const unwrappedText = krulText(String(judgeText || '')).T || String(judgeText || '');
   const out: PkgLayFinding[] = [];
-  const G = layGMap(judgeText);
+  const G = layGMap(unwrappedText);
   const sC = rounds
     ? (['CR1', 'CR2', 'CR3', 'CR4'] as const)
         .map(k => layOwn(rounds[k] || ''))
@@ -3999,7 +4002,7 @@ export function scanPkgLayFourLayerProof(
         .join(' | ')
     : '';
   const hasRounds = Boolean(sC || sD);
-  const allLines = String(judgeText || '').split('\n');
+  const allLines = unwrappedText.split('\n');
 
   for (const raw of allLines) {
     const l = raw.trim();

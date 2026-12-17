@@ -3780,6 +3780,56 @@ export function isBlockedPremiseRegradeRight(right?: string | null): boolean {
 }
 
 /**
+ * Wave AV (`BUG-R42-3`, closing `Ruling 127` guard gap on `E-LAY RESULT` & `E-LAY KEYSTONE`):
+ * identifies `E-LAY` candidates targeting `RESULT:` or `KEYSTONE:` lines so Primary Enforcer
+ * grounding checks four-layer presence ONLY and cannot smuggle `RIGHT: DOES NOT FOLLOW` or
+ * opposite-direction verdict/keystone flips through `E-LAY` (rows `92207`, `92215`).
+ */
+export function isElayResultOrKeystoneCandidate(
+  rule: string,
+  flaggedLine: string,
+  detectorNote = '',
+): boolean {
+  if (String(rule || '').trim().toUpperCase() !== 'E-LAY') return false;
+  const cleanLine = String(flaggedLine || '').replace(/[*_`]+/g, '').trim();
+  const note = String(detectorNote || '');
+  return (
+    /^(?:RESULT|KEYSTONE)\s*:/i.test(cleanLine) ||
+    /\b(?:LAYERS\s+(?:RESULT|KEYSTONE)|an?\s+(?:adverse\s+)?(?:RESULT|KEYSTONE)\s+line)\b/i.test(note)
+  );
+}
+
+export function isBlockedElayRegradeRight(
+  rule: string,
+  flaggedLine: string,
+  right?: string | null,
+  detectorNote = '',
+): boolean {
+  const normRight = String(right || '').replace(/[*_`]+/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!normRight) return false;
+  if (isElayAdversePremCandidate(rule, flaggedLine, detectorNote)) {
+    return isBlockedPremiseRegradeRight(normRight);
+  }
+  if (!isElayResultOrKeystoneCandidate(rule, flaggedLine, detectorNote)) {
+    return false;
+  }
+  if (isBlockedPremiseRegradeRight(normRight)) return true;
+  const cleanLine = String(flaggedLine || '').replace(/[*_`]+/g, '').trim();
+  if (/^RESULT\s*:/i.test(cleanLine)) {
+    const curM = cleanLine.match(/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i);
+    const curGrade = curM ? curM[1].replace(/\s+/g, ' ').toUpperCase() : '';
+    const rightVerdictM = normRight.match(/^(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)$/);
+    if (rightVerdictM && (!curGrade || rightVerdictM[1] !== curGrade)) return true;
+  } else if (/^KEYSTONE\s*:/i.test(cleanLine)) {
+    const curM = cleanLine.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i);
+    const curGrade = curM ? curM[1].replace(/\s+/g, ' ').toUpperCase() : '';
+    const rightKeyM = normRight.match(/^(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)$/);
+    if (rightKeyM && (!curGrade || rightKeyM[1] !== curGrade)) return true;
+  }
+  return false;
+}
+
+/**
  * Shared cached Enforcer grounding helper (`WALL-15510/15514`, `#3080` architecture):
  * Routes code-detected Send-Back candidates (`pkgUNA`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-R398`, `E-ASSUME`)
  * AND Gate/Late-Gate candidates (`E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`)
@@ -3921,7 +3971,7 @@ export async function groundSendBackCandidatesWithEnforcer(
   for (const { promptId, cand } of promptRows) {
     const hit = parsed.v2[promptId.toUpperCase()];
     if (!hit || hit.v !== 'DISAGREE') continue;
-    if (isElayAdversePremCandidate(cand.rule, cand.flagged_line, cand.detector_note) && isBlockedPremiseRegradeRight(hit.right)) {
+    if (isBlockedElayRegradeRight(cand.rule, cand.flagged_line, hit.right, cand.detector_note)) {
       continue;
     }
     const chk = checkEnforcerFourLayerSubstance(
@@ -4028,7 +4078,10 @@ export async function groundSendBackCandidatesWithEnforcer(
       });
       continue;
     }
-    if (isElayAdversePremCandidate(cand.rule, cand.flagged_line, cand.detector_note) && isBlockedPremiseRegradeRight(hit.right)) {
+    if (isBlockedElayRegradeRight(cand.rule, cand.flagged_line, hit.right, cand.detector_note)) {
+      const kindTag = isElayAdversePremCandidate(cand.rule, cand.flagged_line, cand.detector_note)
+        ? 'E-LAY ADVERSE-PREM enforces missing [L1]-[L4] layers on UNEXHIBITED lines only'
+        : 'E-LAY RESULT/KEYSTONE enforces [L1]-[L4] layer presence only';
       logs.push({
         run_token: cp.run_token,
         seat: cand.seat,
@@ -4039,7 +4092,7 @@ export async function groundSendBackCandidatesWithEnforcer(
         flagged_line: cand.flagged_line,
         response_line: `${promptId} -- DISAGREE -- RIGHT: ${hit.right} -- ${hit.why}`,
         cure_status: 'HELD',
-        cure_reason: `ENFORCER HELD (Ruling 127: E-LAY ADVERSE-PREM enforces missing [L1]-[L4] layers on UNEXHIBITED lines only and cannot re-grade RIGHT: ${hit.right}): ${hit.why}`,
+        cure_reason: `ENFORCER HELD (Ruling 127: ${kindTag} and cannot re-grade RIGHT: ${hit.right}): ${hit.why}`,
         at: nowIso,
       });
       continue;
@@ -5141,12 +5194,16 @@ async function runJudgeEnforcerForSeats(
       if (
         g &&
         g.four_layer_ok === true &&
-        !(
-          isElayAdversePremCandidate(String(rest.rule || ''), String(rest.line || ''), String(rest.why || '')) &&
-          isBlockedPremiseRegradeRight(g.right)
-        )
+        !isBlockedElayRegradeRight(String(rest.rule || ''), String(rest.line || ''), g.right, String(rest.why || ''))
       ) {
-        const whyGrounded = g.right ? `(right: ${g.right}) ${g.why}` : g.why;
+        // Wave AV (`BUG-R42-2`): preserve original detector reason (e.g., missing `"D6 vs C<m>"` collision
+        // label on `E-LAY KEYSTONE`) alongside Enforcer four-layer grounding so the judge is never blindfolded.
+        const origDetectorWhy = String(rest.why || '').trim();
+        const enforcerGroundWhy = g.right ? `(right: ${g.right}) ${g.why}` : g.why;
+        const whyGrounded =
+          origDetectorWhy && !enforcerGroundWhy.includes(origDetectorWhy)
+            ? `${origDetectorWhy} | ENFORCER GROUNDING: ${enforcerGroundWhy}`
+            : enforcerGroundWhy;
         verified.push({
           ...rest,
           sid: `S${verified.length + 1}`,
@@ -6012,11 +6069,24 @@ async function runSeatRereadAndGateFromPending(
         continue;
       }
       const gr = gateGroundMap.get(g.gid);
-      if (gr && gr.four_layer_ok === true) {
+      const gateFlagLine = (g.lines && g.lines[0]) ? g.lines[0] : (g.why || g.kind);
+      if (
+        gr &&
+        gr.four_layer_ok === true &&
+        !isBlockedElayRegradeRight(String(g.src || 'E-GATE'), gateFlagLine, gr.right, `${g.kind}: ${g.why || g.kind}`)
+      ) {
+        // Wave AV (`BUG-R42-2`): preserve original Gate detector reason alongside Enforcer grounding
+        // so the judge always sees exact missing requirements (e.g., collision label) at Gate.
+        const origGateWhy = String(g.why || '').trim();
+        const enforcerGateWhy = gr.right ? `(right: ${gr.right}) ${gr.why}` : gr.why;
+        const combinedGateWhy =
+          origGateWhy && !enforcerGateWhy.includes(origGateWhy)
+            ? `${origGateWhy} | ENFORCER GROUNDING: ${enforcerGateWhy}`
+            : enforcerGateWhy;
         groundedGateItems.push({
           ...g,
           gid: `G${groundedGateItems.length + 1}`,
-          why: gr.right ? `(right: ${gr.right}) ${gr.why}` : gr.why,
+          why: combinedGateWhy,
           four_layer_ok: true,
         });
       } else if (g.kind === 'NOT APPLIED') {
