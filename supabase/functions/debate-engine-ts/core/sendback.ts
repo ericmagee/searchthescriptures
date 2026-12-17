@@ -1117,45 +1117,65 @@ export function isSendBackSilenceExempt(
 }
 
 /**
- * Wave B (`WALL-14653` W1 `(a)-(c)`): classifies a Send-Back / Gate item into `'HARD'` vs `'SOFT'`.
- * - SOFT items are sent back ONCE to the judge and recorded; silence or non-change NEVER evicts.
- *   Includes: explicit `soft`/`eviction_tier === 'SOFT'`, `isSendBackSilenceExempt` items,
- *   1-time ruling-mismatch questions (`E-RES` / `RESULT DIFFERS`), `E-CHAIN`, `E-REVCLOSE`,
- *   `E-L2G`, `E-GRT`, and SOFT `E-SCK` sub-checks (everything except HARD `E-GCA(a)` `GCA_PAIR|`,
- *   `E-RTL RETRACTION` `RTL_RETRACT|`, `E-WHL` `WHL_AGREEMENT`, `E-KSC` `KSC|`).
- * - HARD items continue to route to Gate and evict on uncured/silence.
+ * Wave B (`WALL-14653` W1 `(a)-(c)`) + Wave AW (`Ruling 73` Hard-Unusable-Only Eviction Allowlist):
+ * classifies a Send-Back / Gate item into `'HARD'` vs `'SOFT'`.
+ * - `'HARD'` is STRICTLY restricted to Group A.3 substantive adverse `BROKEN` claims ONLY:
+ *   1. `E-SCK`: `KSC|`, `RTL_RETRACT|`, and `GCA_PAIR|` when one conflicting grade is `BROKEN`.
+ *   2. `E-LAY`: ONLY adverse `BROKEN` / `WITHDRAWN` collision, keystone, or `RESULT: BROKEN` lines.
+ * - ALL other Send-Back rules (`E-OOR`, `E-ANS`, `E-COL`, `E-KEY`, `E-HOLD`, `E-B7`, `E-ASSUME`,
+ *   `E-RECHK`, `E-REREAD`, `E-WHL`, `E-RES`, `E-TALLY`, `E-CHAIN`, `E-REVCLOSE`, non-adverse `E-LAY`)
+ *   still run and cure normally, but return `'SOFT'` so uncured/silent items record cleanly and NEVER evict.
  */
 export function classifySendBackEvictionTier(
-  item: (SendBackSilenceCheckItem & { kind?: string; key?: string; soft?: boolean; eviction_tier?: 'HARD' | 'SOFT' }) | null | undefined,
+  item:
+    | (SendBackSilenceCheckItem & {
+        kind?: string;
+        key?: string;
+        line?: string;
+        why?: string;
+        lay?: { kind?: string };
+        soft?: boolean;
+        eviction_tier?: 'HARD' | 'SOFT';
+      })
+    | null
+    | undefined,
   assumeEnforce = false,
 ): 'HARD' | 'SOFT' {
   if (!item) return 'SOFT';
   if (item.eviction_tier === 'SOFT' || item.soft === true) return 'SOFT';
-  if (item.eviction_tier === 'HARD') return 'HARD';
   if (isSendBackSilenceExempt(item, assumeEnforce)) return 'SOFT';
   const r = String(item.rule || '').trim().toUpperCase();
   const kind = String(item.kind || '').trim().toUpperCase();
   const key = String(item.key || '');
-  if (
-    r === 'E-RES' ||
-    kind === 'RESULT DIFFERS' ||
-    r === 'E-TALLY' ||
-    r === 'E-CHAIN' ||
-    r === 'E-REVCLOSE' ||
-    r === 'E-L2G' ||
-    r === 'E-GRT'
-  ) {
+  const line = String(item.line || '').replace(/[*_`]+/g, '').trim();
+
+  if (r === 'E-SCK') {
+    if (key.includes('KSC|') || key.includes('RTL_RETRACT|')) return 'HARD';
+    if (key.includes('GCA_PAIR|')) {
+      const detail = `${line}\n${String(item.why || '')}`.trim();
+      return !detail || /\bBROKEN\b/i.test(detail) ? 'HARD' : 'SOFT';
+    }
     return 'SOFT';
   }
-  if (r === 'E-SCK') {
-    const isHardKey =
-      key.includes('GCA_PAIR|') ||
-      key.includes('RTL_RETRACT|') ||
-      key.includes('WHL_AGREEMENT') ||
-      key.includes('KSC|');
-    return isHardKey ? 'HARD' : 'SOFT';
+
+  if (r === 'E-LAY' || kind === 'LAYERS') {
+    const layKind = String(item.lay?.kind || '').trim().toUpperCase();
+    if (layKind === 'STANDS-L1' || layKind === 'ADVERSE-AC' || layKind === 'ADVERSE-PREM') return 'SOFT';
+    if (/^ANSWER\s+CHECK\s*:/i.test(line) || /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(line)) {
+      return 'SOFT';
+    }
+    if (layKind === 'KEYSTONE' || /^KEYSTONE\s*:/i.test(line)) {
+      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN)\b/i.test(line) ? 'HARD' : 'SOFT';
+    }
+    if (layKind === 'RESULT' || /^RESULT\s*:/i.test(line)) {
+      return /^RESULT\s*:\s*(?:\([^)]*\)\s*)?BROKEN\b/i.test(line) ? 'HARD' : 'SOFT';
+    }
+    return /\b(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b|^FORCED\b/i.test(line) ? 'HARD' : 'SOFT';
   }
-  return 'HARD';
+
+  if (item.eviction_tier === 'HARD' && kind === 'RULE K-G4') return 'HARD';
+
+  return 'SOFT';
 }
 
 /**

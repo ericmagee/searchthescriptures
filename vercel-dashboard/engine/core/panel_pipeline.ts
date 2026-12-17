@@ -71,6 +71,7 @@ import {
   gateForcedSegs2024,
   gateLineFor,
   gbEmit2024,
+  isHardEvictingGateItem,
   isHardSck624Item,
   scanSck624SelfCheck,
   type BnsFactSpec,
@@ -5926,6 +5927,8 @@ export function runRereadAndGate(
           key: b7Item.key,
           lines: b7Item.lines,
           live: b7Item.live,
+          soft: true,
+          eviction_tier: 'SOFT',
           b7: b7Item.b7,
           why: b7Item.why,
           four_layer_ok: false,
@@ -6232,6 +6235,8 @@ export function runRereadAndGate(
               key: b7Item.key,
               lines: b7Item.lines || [],
               live: b7Item.live !== false,
+              soft: true,
+              eviction_tier: 'SOFT',
               b7: b7Item.b7,
               ...(lateEntry.g ? { parent_gid: lateEntry.g } : {}),
               why: b7Item.why,
@@ -6280,8 +6285,8 @@ export function runRereadAndGate(
               key: lKey,
               lines: postSck.lines,
               live: true,
-              soft: false,
-              eviction_tier: 'HARD',
+              soft: true,
+              eviction_tier: 'SOFT',
               ...(matchedParentGid ? { parent_gid: matchedParentGid } : {}),
               why: `${postSck.why}. A KEEP does not cure this item (ASK 624.5).`,
               four_layer_ok: false,
@@ -6291,14 +6296,10 @@ export function runRereadAndGate(
       }
     }
 
-    const isSoftGateItem = (g: GateItemSpec | undefined): boolean =>
-      Boolean(
-        g &&
-          (g.soft === true ||
-            g.eviction_tier === 'SOFT' ||
-            g.kind === 'RESULT DIFFERS' ||
-            g.src === 'E-RES'),
-      );
+    // Wave AW (`Ruling 73`): unify Gate eviction strictly on `isHardEvictingGateItem` (Group A.3
+    // adverse BROKEN claims only). Every non-allowlisted Gate item still runs and logs cleanly as
+    // `RECORD-ONLY`, never incrementing `gateUncured` or `drv_uncured` and never evicting the seat.
+    const isSoftGateItem = (g: GateItemSpec | undefined): boolean => !isHardEvictingGateItem(g);
 
     for (const r of evalRes.res) {
       const srcItem = gateItems.find(g => g.gid === r.gid);
@@ -6359,9 +6360,7 @@ export function runRereadAndGate(
       });
     }
   } else if (gateItems.length > 0 && !gateReplyText) {
-    const liveUnanswered = gateItems.filter(
-      g => g.live && !g.soft && g.eviction_tier !== 'SOFT' && g.kind !== 'RESULT DIFFERS' && g.src !== 'E-RES',
-    );
+    const liveUnanswered = gateItems.filter(g => isHardEvictingGateItem(g));
     gateUncured = liveUnanswered.length;
     for (const g of liveUnanswered) {
       uncuredGateReasons.push(

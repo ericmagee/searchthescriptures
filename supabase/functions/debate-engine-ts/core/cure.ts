@@ -1287,20 +1287,93 @@ export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
 }
 
 /**
- * Wave B (`WALL-14653` W1 `(a)`) + Wave M v2 (`WALL-15093 G6`): 1-time soft cure rules sent once
- * to the judge and recorded, without FUM re-ask or seat eviction if left uncured/silent.
+ * Wave B (`WALL-14653` W1 `(a)`) + Wave M v2 (`WALL-15093 G6`) + Wave AW (`Ruling 73`):
+ * non-evicting cure rules sent once to the judge and recorded without FUM re-ask or seat eviction.
  */
-export const SOFT_CURE_QUESTION_RULES: ReadonlySet<string> = new Set(['K-G6', 'K-TALLY']);
+export const SOFT_CURE_QUESTION_RULES: ReadonlySet<string> = new Set([
+  'K-G6',
+  'K-TALLY',
+  'K-L4LEN',
+  'K-FCR3',
+  'K-G3',
+  'K-G7',
+  'K-G8',
+  'K-V',
+  'K-F',
+  'K-S3',
+  'K-CON',
+  'K-SU',
+  'K-N',
+  'K-S',
+  'E-ACCON',
+]);
 
-/** Returns true for 1-time soft cure items (`K-G6`, `K-TALLY`). */
-export function isSoftCureQuestion(item: CureRuleItemLike | null | undefined): boolean {
-  return Boolean(item && SOFT_CURE_QUESTION_RULES.has(String(item.rule || '').trim()));
+/**
+ * Wave AW (`Ruling 73` Hard-Unusable-Only Eviction Allowlist):
+ * explicit, auditable Group A.3 allowlist of live cure rules permitted to increment `drv_uncured`
+ * and evict a judge seat. Strictly limited to substantive unfooted adverse `BROKEN` claims ONLY:
+ * - `K-B`, `K-C`, `K-U`, `K-G1`, `K-G4`
+ * - `K-SC` ONLY on `DEFENDER/CHALLENGER LINK BROKEN` or `KEYSTONE BROKEN` (NOT stale premise-card `RULING Premise`)
+ * - `K-LYR` ONLY when tagging an unfooted adverse `BROKEN` / `WITHDRAWN` line (NOT `STANDS`/`ADVERSE-AC`/`ADVERSE-PREM`)
+ * ALL mechanical, length (`K-L4LEN`), formatting, counting, and `TRIAL` rules return `false`.
+ */
+export const HARD_EVICTING_CURE_RULES: ReadonlySet<string> = new Set([
+  'K-B',
+  'K-C',
+  'K-U',
+  'K-G1',
+  'K-G4',
+  'K-SC',
+  'K-LYR',
+]);
+
+export function isHardEvictingCureRule(item: CureRuleItemLike | null | undefined): boolean {
+  if (!item || item.trial_skipped) return false;
+  if (!enfLive(item)) return false;
+  const r = String(item.rule || '').trim().toUpperCase();
+  if (!HARD_EVICTING_CURE_RULES.has(r)) return false;
+  if (r === 'K-SC') {
+    const link = String((item as { link?: string }).link || '').trim();
+    const why = String(item.why || '');
+    const line = String(item.line || '').replace(/[*_`]+/g, '').trim();
+    if (/^RULING\s+(?:DEFENDER|CHALLENGER)\s+Premise\s+\d+/i.test(link) || /\bspared\s+premise\b/i.test(why)) {
+      return false;
+    }
+    return /\b(?:BROKEN|KEYSTONE)\b/i.test(`${link}\n${line}\n${why}`);
+  }
+  if (r === 'K-LYR') {
+    const line = String(item.line || '').replace(/[*_`]+/g, '').trim();
+    const why = String(item.why || '');
+    if (
+      /^ANSWER\s+CHECK\s*:/i.test(line) ||
+      /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(line) ||
+      /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\bSTANDS\b/i.test(line) ||
+      /^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:HELD|UNDERDETERMINED|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS)\b/i.test(line)
+    ) {
+      return false;
+    }
+    return /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b|^FORCED\b/i.test(`${line}\n${why}`);
+  }
+  return true;
 }
 
-/** Matches live `LIB[518]` `enfUncured` + Wave B W1 `(a)` soft 1-time ruling-question exclusion. */
+/** Returns true for non-evicting cure items (all non-allowlisted LIVE cure rules + TRIAL rules). */
+export function isSoftCureQuestion(item: CureRuleItemLike | null | undefined): boolean {
+  if (!item) return false;
+  const r = String(item.rule || '').trim().toUpperCase();
+  if (SOFT_CURE_QUESTION_RULES.has(r)) return true;
+  if (enfLive(item) && !isHardEvictingCureRule(item)) return true;
+  return false;
+}
+
+/**
+ * Wave AW (`Ruling 73` + Silent-TRIAL Trap Fix): counts ONLY uncured items on the Group A.3
+ * `isHardEvictingCureRule` allowlist. Never counts `TRIAL` items (even if silent under
+ * `cure_trial_resend=true`) and never counts stripped mechanical/length/counting rules (`K-L4LEN`, etc.).
+ */
 export function enfUncured(items: Array<CureRuleItemLike | null | undefined> | null | undefined): number {
   return (items || []).filter(
-    x => x && x.status !== 'CURED' && !isSoftCureQuestion(x) && (enfLive(x) || enfSilent(x)),
+    x => Boolean(x && x.status !== 'CURED' && isHardEvictingCureRule(x)),
   ).length;
 }
 
@@ -1398,7 +1471,7 @@ export function enfTrialWhy(item: CureRuleItemLike | null | undefined, why?: str
     : item && item.trial_skipped
       ? 'TRIAL rule (skipped LLM cure under cure_trial_resend=false; it removes no seat)'
       : enfSilent(item)
-        ? 'TRIAL rule, NO WRITTEN RESPONSE: counts in drv_uncured like a LIVE item (silence count)'
+        ? 'TRIAL rule (no written response; recorded only, it removes no seat)'
         : 'TRIAL rule (recorded and answered; it removes no seat)';
   if (enfLive(item)) return base;
   return base + (why ? ': ' + why : '');

@@ -278,15 +278,24 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     const maj = Math.floor(nc / 2) + 1;
     let isTwoSeatContested = false;
 
+    // Step 2 (Rulings 110, 112, 113 + Wave AW Run 43 `panel_split` fix): compute Step 2
+    // outcome counts `(dw, cw, uw)` BEFORE `panel_split` so 3 `PARTIAL` judges splitting
+    // `2-1` on Step 1 outcome words emit `panel_split = "2-1"`, not legacy `"3-0"`.
+    let dw = 0;
+    let cw = 0;
+    for (const j of seated) {
+      const sw = seatStep1ResultWord(j);
+      if (sw === 'DEFENDER WINS') dw++;
+      else if (sw === 'CHALLENGER WINS') cw++;
+    }
+    const uw = nc - dw - cw;
+
     if (counts.HELD >= maj) {
       panel_verdict = 'HELD';
-      panel_split = `${counts.HELD}-${nc - counts.HELD}${removedSuffix}`;
     } else if (counts.BROKEN >= maj) {
       panel_verdict = 'BROKEN';
-      panel_split = `${counts.BROKEN}-${nc - counts.BROKEN}${removedSuffix}`;
     } else if (counts.PARTIAL >= maj) {
       panel_verdict = 'PARTIAL';
-      panel_split = `${counts.PARTIAL}-${nc - counts.PARTIAL}${removedSuffix}`;
     } else if (nc === 2 && counts.OTHER < 2) {
       // Live Postgres derive_debate_outcome (Run 45417) 2-seat 1-1 contested ungraded carveout.
       isTwoSeatContested = true;
@@ -295,25 +304,24 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
       panel_split = `1-1${removedSuffix}`;
     } else {
       panel_verdict = 'SPLIT';
-      panel_split = `${counts.HELD}-${counts.BROKEN}-${counts.PARTIAL + counts.OTHER}${removedSuffix}`;
     }
 
     if (!isTwoSeatContested) {
-      // Step 2 (Rulings 110, 112, 113): uniform strict majority (> 50%, e.g. 2-of-3) across
-      // ALL seated judges' Step 1 outcome words (`dw * 2 > nc`, `cw * 2 > nc`).
-      let dw = 0;
-      let cw = 0;
-      for (const j of seated) {
-        const sw = seatStep1ResultWord(j);
-        if (sw === 'DEFENDER WINS') dw++;
-        else if (sw === 'CHALLENGER WINS') cw++;
-      }
       if (dw * 2 > nc) {
         outcome = 'DEFENDER PREVAILS';
+        panel_split = `${dw}-${nc - dw}${removedSuffix}`;
       } else if (cw * 2 > nc) {
         outcome = 'CHALLENGER PREVAILS';
+        panel_split = `${cw}-${nc - cw}${removedSuffix}`;
       } else {
         outcome = 'UNDERDETERMINED';
+        if (uw === nc) {
+          panel_split = `${uw}-0${removedSuffix}`;
+        } else if (uw === 0) {
+          panel_split = `${Math.max(dw, cw)}-${Math.min(dw, cw)}${removedSuffix}`;
+        } else {
+          panel_split = `${dw}-${cw}-${uw}${removedSuffix}`;
+        }
       }
 
       // Standing integrity override 1: pkgCFO (confirmed closing contradiction / conceded-ground forfeit)

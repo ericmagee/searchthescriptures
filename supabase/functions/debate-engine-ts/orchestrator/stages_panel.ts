@@ -954,15 +954,28 @@ export function parseJudgeSeatResponse(
       const vt = typeof parsedJson.verdict_tag === 'string' ? parsedJson.verdict_tag.trim().toUpperCase() : '';
       const ds = typeof parsedJson.defense_standing === 'string' ? parsedJson.defense_standing.trim().toUpperCase() : '';
       const cs = typeof parsedJson.challenge_standing === 'string' ? parsedJson.challenge_standing.trim().toUpperCase() : '';
+      const missingJsonFields: string[] = [];
       if (VALID_VERDICT_TAGS.has(vt)) verdictTag = vt;
       else parseFailReason = `invalid JSON verdict_tag "${vt || '(missing)'}"`;
       if (VALID_STANDINGS.has(ds)) defStanding = ds;
+      else missingJsonFields.push(`defense_standing="${ds || '(missing)'}"`);
       if (VALID_STANDINGS.has(cs)) chalStanding = cs;
+      else missingJsonFields.push(`challenge_standing="${cs || '(missing)'}"`);
       if (Number.isInteger(parsedJson.conceded_links) && Number(parsedJson.conceded_links) >= 0) {
         defConceded = Number(parsedJson.conceded_links);
+      } else {
+        missingJsonFields.push(`conceded_links=${JSON.stringify(parsedJson.conceded_links)}`);
       }
-      if (Number.isInteger(parsedJson.challenger_conceded_links) && Number(parsedJson.challenger_conceded_links) >= 0) {
+      if (
+        Number.isInteger(parsedJson.challenger_conceded_links) &&
+        Number(parsedJson.challenger_conceded_links) >= 0
+      ) {
         chalConceded = Number(parsedJson.challenger_conceded_links);
+      } else {
+        missingJsonFields.push(`challenger_conceded_links=${JSON.stringify(parsedJson.challenger_conceded_links)}`);
+      }
+      if (missingJsonFields.length > 0 && !parseFailReason) {
+        parseFailReason = `missing/invalid required JSON schema field(s): ${missingJsonFields.join(', ')}`;
       }
       if (Array.isArray(parsedJson.drv_items)) {
         drvItems = parsedJson.drv_items as CureRuleItemLike[];
@@ -990,7 +1003,7 @@ export function parseJudgeSeatResponse(
     }
   }
 
-  const failed = !verdictTag || !VALID_VERDICT_TAGS.has(verdictTag);
+  const failed = !verdictTag || !VALID_VERDICT_TAGS.has(verdictTag) || Boolean(parseFailReason);
   const finalVerdict = failed ? 'UNPARSEABLE' : verdictTag!;
 
   return {
@@ -5756,6 +5769,8 @@ async function runSeatRereadAndGateFromPending(
           key: `E-REREAD|${x.it.sid}|${String(x.it.rule || '')}`,
           lines: [x.to],
           live: true,
+          soft: true,
+          eviction_tier: 'SOFT',
           four_layer_ok: true,
           why:
             `Second reading (E-REREAD ${x.rrId}, pkgDLU) disagreed with your replaced deciding line` +

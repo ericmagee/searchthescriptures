@@ -1386,16 +1386,70 @@ export interface Sck624Item {
 }
 
 /**
- * Wave B (`WALL-14653` W1 `(b)`): splits `E-SCK` (`SCK624`) into HARD (evicting) vs SOFT (1-time question, non-evicting):
- * - HARD: `E-GCA (a)` (`GCA_PAIR|`), `E-RTL RETRACTION` (`RTL_RETRACT|`), `E-WHL` (`WHL_AGREEMENT`), `E-KSC` (`KSC|`).
- * - SOFT: `E-GCA (b)` (`GCA_STAND|`) and `E-RTL` non-retraction ruling mismatch (`RTL_RESULT_*`, `RTL_CHAL_KEYSTONE`).
+ * Wave B (`WALL-14653` W1 `(b)`) + Wave AW (`Ruling 73`): splits `E-SCK` (`SCK624`) into
+ * Group A.3 HARD (substantive adverse `BROKEN` contradictions) vs SOFT (non-evicting):
+ * - HARD: `E-KSC` (`KSC|`), `E-RTL RETRACTION` (`RTL_RETRACT|`), and `E-GCA (a)` (`GCA_PAIR|` when one grade is `BROKEN`).
+ * - SOFT: `E-WHL` (`WHL_AGREEMENT`), `E-GCA (b)` (`GCA_STAND|`), non-`BROKEN` `GCA_PAIR|`, and `E-RTL` non-retraction mismatches.
  */
-export function isHardSck624Item(item: Pick<Sck624Item, 'rule' | 'key'> | null | undefined): boolean {
+export function isHardSck624Item(
+  item: (Pick<Sck624Item, 'rule' | 'key'> & { why?: string; lines?: string[] }) | null | undefined,
+): boolean {
   if (!item) return false;
   const k = String(item.key || '');
-  if (item.rule === 'E-WHL' || item.rule === 'E-KSC') return true;
-  if (item.rule === 'E-GCA') return k.startsWith('GCA_PAIR|');
+  if (item.rule === 'E-KSC') return true;
   if (item.rule === 'E-RTL') return k.startsWith('RTL_RETRACT|');
+  if (item.rule === 'E-GCA' && k.startsWith('GCA_PAIR|')) {
+    const detail = `${String(item.why || '')}\n${Array.isArray(item.lines) ? item.lines.join('\n') : ''}`.trim();
+    if (!detail) return true;
+    return /\bBROKEN\b/i.test(detail);
+  }
+  return false;
+}
+
+/**
+ * Wave AW (`Ruling 73` Hard-Unusable-Only Eviction Allowlist):
+ * centralized, auditable Gate eviction allowlist strictly limited to Group A.3 substantive
+ * unfooted adverse `BROKEN` claims:
+ * - `E-SCK` (excluding `LATE_SCK624|`): `E-KSC` (`KSC|`), `E-RTL` (`RTL_RETRACT|`), and `E-GCA` (`GCA_PAIR|` with `BROKEN`)
+ * - `E-LAY` / `LAYERS`: ONLY adverse `BROKEN` / `WITHDRAWN` collision, keystone, or `RESULT: BROKEN` lines
+ * - `RULE K-G4`: unanswered `LINK BROKEN` vs `ANSWER CHECK MEETS` without `FORCED`
+ * EVERY other Gate item (`E-WHL`, `E-OOR`, `E-B7`, `E-ANS`, `E-COL`, `E-KEY`, `E-ASSUME`, `E-RECHK`,
+ * `E-REREAD`, `LATE_SCK624`, non-adverse `E-LAY`, `NOT APPLIED` on non-`BROKEN` items) returns `false`.
+ */
+export function isHardEvictingGateItem(g: GateItemSpec | null | undefined): boolean {
+  if (!g || g.live === false || g.soft === true || g.eviction_tier === 'SOFT') return false;
+  const src = String(g.src || '').trim().toUpperCase();
+  const kind = String(g.kind || '').trim().toUpperCase();
+  const key = String(g.key || '');
+  const line0 = String((g.lines && g.lines[0]) || '').replace(/[*_`]+/g, '').trim();
+  const detail = `${line0}\n${String(g.why || '')}`;
+
+  if (key.startsWith('LATE_SCK624|')) return false;
+
+  if (src === 'E-SCK') {
+    if (key.includes('KSC|') || kind === 'SCK624 E-KSC') return true;
+    if (key.includes('RTL_RETRACT|')) return true;
+    if (key.includes('GCA_PAIR|')) return /\bBROKEN\b/i.test(detail);
+    return false;
+  }
+
+  if (src === 'E-LAY' || kind === 'LAYERS') {
+    const layKind = String(g.lay?.kind || '').trim().toUpperCase();
+    if (layKind === 'STANDS-L1' || layKind === 'ADVERSE-AC' || layKind === 'ADVERSE-PREM') return false;
+    if (/^ANSWER\s+CHECK\s*:/i.test(line0) || /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(line0)) {
+      return false;
+    }
+    if (layKind === 'KEYSTONE' || /^KEYSTONE\s*:/i.test(line0)) {
+      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN)\b/i.test(line0);
+    }
+    if (layKind === 'RESULT' || /^RESULT\s*:/i.test(line0)) {
+      return /^RESULT\s*:\s*(?:\([^)]*\)\s*)?BROKEN\b/i.test(line0);
+    }
+    return /\b(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b|^FORCED\b/i.test(line0);
+  }
+
+  if (kind === 'RULE K-G4') return true;
+
   return false;
 }
 
@@ -1551,11 +1605,12 @@ export function scanSck624SelfCheck(
     const uniq = [...new Set(entries.map(e => e.grade))];
     if (uniq.length > 1) {
       seq++;
+      const hasBrokenGrade = uniq.some(gr => /\bBROKEN\b/i.test(gr));
       out.push({
         sid: `SCK${seq}`,
         rule: 'E-GCA',
         key: `GCA_PAIR|${pair}`,
-        eviction_tier: 'HARD',
+        eviction_tier: hasBrokenGrade ? 'HARD' : 'SOFT',
         lines: entries.map(e => e.line),
         why: `SCK624 (E-GCA): TWO GRADES on ${pair} (${uniq.join(' vs ')}). You keep the decision. KEEP or CHANGE TO one line so both agree.`,
       });
@@ -1628,14 +1683,29 @@ export function scanSck624SelfCheck(
   checkSideStanding('DEFENDER', dStand, dConc);
   checkSideStanding('CHALLENGER', cStand, cConc);
 
+  // Wave AW (`Ruling 122` Option 1 chain-survival consistency):
+  // When `DEFENSE STANDING: COLLAPSED` and `CHALLENGE STANDING` is `SELF-SUPPORTED` or `PROP-DEPENDENT`,
+  // `PARTIAL` + `KEYSTONE: D<k> -- STANDS` + `RESULT: CHALLENGER WINS` + `WHICH HOLDS: CHALLENGER`
+  // is 100% consistent and must NEVER trigger `E-RTL` or `E-WHL` (Run 44 `GPT-6.3 Astra` fix!).
+  const defStandVal =
+    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+  const chalStandVal =
+    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+  const option1ChallengerWins =
+    defStandVal === 'COLLAPSED' && (chalStandVal === 'SELF-SUPPORTED' || chalStandVal === 'PROP-DEPENDENT');
+  const option1DefenderWins =
+    chalStandVal === 'COLLAPSED' && (defStandVal === 'SELF-SUPPORTED' || defStandVal === 'PROP-DEPENDENT');
+
   // 3. E-RTL: RESULT disagrees with DEFENDER LINK BROKEN / KEYSTONE (SOFT 1-time ruling question),
   //    OR RETRACTION LEFT STANDING (HARD)
+  let parsedResWord: string | null = null;
   if (resLine) {
     const rm = resLine.match(/^RESULT\s*:\s*(HELD|BROKEN|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
     const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
     const keyState = km ? km[2].toUpperCase() : null;
     if (rm) {
-      const rWord = rm[1].toUpperCase();
+      const rWord = rm[1].replace(/\s+/g, ' ').toUpperCase();
+      parsedResWord = rWord;
       const saysHeld = rWord === 'HELD' || rWord === 'DEFENDER WINS';
       const saysBroken = rWord === 'BROKEN' || rWord === 'CHALLENGER WINS';
       if (saysHeld && (defBrokenCount >= 1 || keyState === 'BROKEN' || keyState === 'WITHDRAWN')) {
@@ -1650,6 +1720,7 @@ export function scanSck624SelfCheck(
         });
       } else if (
         saysBroken &&
+        !option1ChallengerWins &&
         defBrokenCount === 0 &&
         keyState !== 'BROKEN' &&
         keyState !== 'WITHDRAWN' &&
@@ -1665,7 +1736,7 @@ export function scanSck624SelfCheck(
           lines: [resLine],
           why: `SCK624 (E-RTL): RESULT (${rWord}) disagrees with 0 DEFENDER LINK BROKEN lines`,
         });
-      } else if (rWord === 'CHALLENGER WINS' && keyState === 'STANDS') {
+      } else if (rWord === 'CHALLENGER WINS' && keyState === 'STANDS' && !option1ChallengerWins) {
         seq++;
         out.push({
           sid: `SCK${seq}`,
@@ -1698,21 +1769,35 @@ export function scanSck624SelfCheck(
     }
   }
 
-  // 4. E-WHL: WHICH HOLDS agrees with verdict word / RESULT (`WHL507`) (HARD)
+  // 4. E-WHL: WHICH HOLDS agrees with Option 1 surviving-chain / RESULT / verdict word (`WHL507`) (SOFT per Wave AW)
   const wh = whl507Read(txt);
   const vWord = whl507Verdict(txt, opts?.verdictWord || null);
-  if (wh.w && wh.side && vWord) {
-    const badChallenger = wh.side === 'CHALLENGER' && vWord !== 'BROKEN';
-    const badDefender = wh.side === 'DEFENDER' && vWord === 'BROKEN';
+  if (wh.w && wh.side && (parsedResWord || vWord || option1ChallengerWins || option1DefenderWins)) {
+    let badChallenger = false;
+    let badDefender = false;
+    let refLabel: string = parsedResWord || vWord || 'RESULT';
+    if (parsedResWord === 'CHALLENGER WINS' || option1ChallengerWins) {
+      badChallenger = false;
+      badDefender = parsedResWord === 'CHALLENGER WINS' && wh.side === 'DEFENDER';
+      refLabel = parsedResWord || 'CHALLENGER WINS';
+    } else if (parsedResWord === 'DEFENDER WINS' || option1DefenderWins) {
+      badDefender = false;
+      badChallenger = parsedResWord === 'DEFENDER WINS' && wh.side === 'CHALLENGER';
+      refLabel = parsedResWord || 'DEFENDER WINS';
+    } else if (vWord) {
+      badChallenger = wh.side === 'CHALLENGER' && vWord !== 'BROKEN';
+      badDefender = wh.side === 'DEFENDER' && vWord === 'BROKEN';
+      refLabel = vWord;
+    }
     if (badChallenger || badDefender) {
       seq++;
       out.push({
         sid: `SCK${seq}`,
         rule: 'E-WHL',
         key: 'WHL_AGREEMENT',
-        eviction_tier: 'HARD',
+        eviction_tier: 'SOFT',
         lines: resLine ? [wh.w, resLine] : [wh.w],
-        why: `SCK624 (E-WHL): WHICH HOLDS (${wh.side}) disagrees with verdict/RESULT (${vWord})`,
+        why: `SCK624 (E-WHL): WHICH HOLDS (${wh.side}) disagrees with verdict/RESULT (${refLabel})`,
       });
     }
   }

@@ -549,8 +549,8 @@ export function formatDebateMarkdown(
     forfeitRec?.outcome || cp.panel_meta?.derived_outcome?.outcome || cp.score_result?.outcome || 'NO VERDICT';
   const panelSplit =
     forfeitRec?.panel_split ||
-    cp.panel_meta?.derived_outcome?.panel_split ||
     cp.score_result?.panel_split ||
+    cp.panel_meta?.derived_outcome?.panel_split ||
     '';
   const forfeitSec = forfeitRec
     ? [
