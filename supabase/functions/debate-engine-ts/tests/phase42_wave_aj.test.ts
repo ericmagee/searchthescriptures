@@ -1767,7 +1767,7 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
         const ids = [...userText.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*([A-Z]\d+\.\d+)/g)].map(m => m[1]);
         if (req.stage === 'JUDGE_ENFORCER') {
           return {
-            text: ids.map(id => `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_ERGO_APPROVE_WHY}`).join('\n'),
+            text: ids.map(id => `ENFORCER: ${id} -- DISAGREE -- RIGHT: STANDS -- ${VALID_ERGO_APPROVE_WHY}`).join('\n'),
             finish_reason: 'stop',
             prompt_tokens: 1000,
             completion_tokens: 150,

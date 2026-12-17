@@ -772,18 +772,17 @@ export function runCureEvaluate(
   }
 
   // Apply REV50-5b WHICH HOLDS sync + REV50-5c opening verdict prose sync on updated raw_text
-  const whMatch = updatedRaw.match(/^WHICH HOLDS:[^\n]*$/m);
-  if (whMatch) {
-    const wh = syncWhichHoldsAfterCure(
-      whMatch[0],
-      outcome.framework_verdict,
-      outcome.engine_result_word || null,
-      false,
-    );
-    if (wh.changed && wh.new_line) {
-      updatedRaw = updatedRaw.replace(whMatch[0], wh.new_line);
-      syncNotes.push(`WHICH HOLDS synced -> ${wh.want_side}`);
-    }
+  // Wave AU (`BUG-R41-1`): delegate directly to `syncWhichHoldsAfterCure` so both line-start and
+  // inline `| WHICH HOLDS:` / `; WHICH HOLDS:` lines sync cleanly while preserving prefixes before `|`.
+  const wh = syncWhichHoldsAfterCure(
+    updatedRaw,
+    outcome.framework_verdict,
+    outcome.engine_result_word || null,
+    false,
+  );
+  if (wh.changed && wh.old_line && wh.new_line) {
+    updatedRaw = updatedRaw.replace(wh.old_line, wh.new_line);
+    syncNotes.push(`WHICH HOLDS synced -> ${wh.want_side}`);
   }
   const openSync = syncOpeningVerdictProse(
     updatedRaw,
@@ -1215,11 +1214,18 @@ export function parseConcededLinksPerPremise(
 }
 
 /**
- * Extracts checkable Judge Enforcer items (`E-ANS`, `E-COL`, `E-PREM`, `E-HOLD`, `E-KEY`, `E-RES`)
+ * Wave AU (`v0.57.0`, `Ruling 127`): Enforcer rules stripped from Stage-1 premise/result
+ * second-guessing across primary and alternate paths.
+ */
+export const RULING_127_STRIPPED_ENFORCER_RULES = new Set<string>(['E-PREM', 'E-HOLD', 'E-RES']);
+
+/**
+ * Extracts checkable Judge Enforcer items (`E-ANS`, `E-COL`, `E-KEY`, `E-TALLY`)
  * from seated judgments so stageEnforcers can run the real cached Judge Enforcer check
  * (`NEW-TS1-8`), respecting `LIB[2976]` unproven-prefix skipping (`isR398UnprovenPrefixLine`),
  * `pkgECB`/`pkgECS` closing-contradiction stamp guards (`shouldSkipCollisionForCloseCon`),
- * and `BUG-45606-1` `AT ISSUE:` extraction (`extractAtIssueLines`).
+ * `BUG-45606-1` `AT ISSUE:` extraction (`extractAtIssueLines`), and Wave AU (`Ruling 127`)
+ * stripping of `E-PREM`, `E-HOLD`, and `E-RES` premise/result second-guessing.
  */
 export function extractJudgeEnforcerItems(
   outcomes: JudgeSeatOutcome[],
@@ -1256,40 +1262,6 @@ export function extractJudgeEnforcerItems(
           grade: colGm ? colGm[1].replace(/\s+/g, ' ').toUpperCase() : undefined,
           at_issue_lines: atIssueLines,
         });
-      } else if (/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(ln)) {
-        const perPremise = parseConcededLinksPerPremise(ln);
-        if (perPremise.length > 0) {
-          for (const p of perPremise) {
-            out.push({
-              id: `P${++seq}.1`,
-              seat: j.seat,
-              rule: 'E-PREM',
-              line: `${p.side} PREMISE ${p.premise_num} (${p.grade}) -- ${p.clause} [source: ${p.header_label}: ${p.declared_count ?? '?'}]`,
-              grade: p.grade,
-              target_line: ln,
-              premise_num: p.premise_num,
-            });
-          }
-        } else {
-          const zeroM = ln.replace(/[*_`]+/g, '').trim().match(/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*0\b/i);
-          out.push({
-            id: `P${++seq}.1`,
-            seat: j.seat,
-            rule: 'E-PREM',
-            line: ln,
-            target_line: ln,
-            ...(zeroM ? { grade: 'SPARED' } : {}),
-          });
-        }
-      } else if (/^WHICH\s+HOLDS\s*:/i.test(ln)) {
-        const holdGm = ln.match(/^WHICH\s+HOLDS\s*:\s*(DEFENDER|CHALLENGER|NEITHER|UNDERDETERMINED)\b/i);
-        out.push({
-          id: `H${++seq}.1`,
-          seat: j.seat,
-          rule: 'E-HOLD',
-          line: ln,
-          grade: holdGm ? holdGm[1].toUpperCase() : undefined,
-        });
       } else if (/^KEYSTONE\s*:/i.test(ln)) {
         const keyGm = ln.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:)\s*)?(STANDS|BROKEN|WITHDRAWN)\b/i);
         out.push({
@@ -1298,15 +1270,6 @@ export function extractJudgeEnforcerItems(
           rule: 'E-KEY',
           line: ln,
           grade: keyGm ? keyGm[1].toUpperCase() : undefined,
-        });
-      } else if (/^RESULT\s*:/i.test(ln)) {
-        const resGm = ln.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
-        out.push({
-          id: `R${++seq}.1`,
-          seat: j.seat,
-          rule: 'E-RES',
-          line: ln,
-          grade: resGm ? resGm[1].replace(/\s+/g, ' ').toUpperCase() : undefined,
         });
       } else if (/^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i.test(ln)) {
         out.push({ id: `T${++seq}.1`, seat: j.seat, rule: 'E-TALLY', line: ln });
@@ -2125,7 +2088,21 @@ export function runEnforcerAudit(
           cureReason = `${e4l.reason}: ${hit.why}`;
         }
       }
-      const heldNow = sameGradeHeld || ecwHeld || tallyVoteHeld || e4lHeld;
+      // Wave AU (`Ruling 127` defense-in-depth): never emit `DISAGREE` for stripped premise/result
+      // rules (`E-PREM`, `E-HOLD`, `E-RES`) even if passed directly to `runEnforcerAudit`.
+      let ruling127Held = false;
+      if (
+        !sameGradeHeld &&
+        !ecwHeld &&
+        !tallyVoteHeld &&
+        !e4lHeld &&
+        hit.v === 'DISAGREE' &&
+        RULING_127_STRIPPED_ENFORCER_RULES.has(it.rule)
+      ) {
+        ruling127Held = true;
+        cureReason = `ENFORCER HELD (Ruling 127: ${it.rule} premise/result second-guessing stripped): ${hit.why}`;
+      }
+      const heldNow = sameGradeHeld || ecwHeld || tallyVoteHeld || e4lHeld || ruling127Held;
 
       // Exact Rev 49 UND.isUndBroken (`E-HOLD-UND`, `ASK 515`) & `pkgUNA` (`E-HOLD-UNA`) tagging
       const undMeta: { kind: 'E-HOLD-UND' | 'E-HOLD-UNA' } | undefined =
@@ -5122,7 +5099,7 @@ export function syncPostSendBackJudgmentLines(
         if (wantSide5b) {
           let sideLineChanged = false;
           const whLineRe5b =
-            /^(\s*(?:[-\u2022>]|#+|\d+[.)])?\s*[*_`]*WHICH\s+HOLDS\s*[*_`]*:\s*[*_`]*["\u201c]?\s*)(DEFENDER|CHALLENGER)\b(.*)$/i;
+            /^((?:[^\n]*?(?:\||;)\s*|\s*(?:[-\u2022>]|#+|\d+[.)])?\s*)[*_`]*WHICH\s+HOLDS\s*[*_`]*:\s*[*_`]*["\u201c]?\s*)(DEFENDER|CHALLENGER)\b([^\n]*)$/i;
           const whIdx5b = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && whLineRe5b.test(l));
           if (whIdx5b >= 0) {
             const whm = textLines[whIdx5b].match(whLineRe5b)!;

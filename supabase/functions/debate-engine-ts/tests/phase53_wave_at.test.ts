@@ -105,14 +105,15 @@ function walkRuntimeTs(rootDir: string, rel = ''): string[] {
 // WAT-0: Version Bump 0.56.0, Health 200 OK, 44/44 Mirror Parity, Hygiene, Draft Patch
 // ============================================================================
 
-test('WAT-0: SERVICE_VERSION === 0.56.0, /health 200 OK, 44/44 mirror byte parity, clean hygiene, draft patch OK', async () => {
-  assert.equal(SERVICE_VERSION, '0.56.0');
+test('WAT-0: SERVICE_VERSION >= 0.56.0, /health 200 OK, 44/44 mirror byte parity, clean hygiene, draft patch OK', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 56, `Expected SERVICE_VERSION >= 0.56.0, got ${SERVICE_VERSION}`);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as { ok: boolean; service_version: string };
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.56.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);

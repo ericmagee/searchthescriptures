@@ -620,29 +620,17 @@ test('WU-6 (DEF-WU-1): K-N suppresses compliant Wave U LOAD-BEARING DROP rulings
   ].join('\n');
   assert.equal(getKN(formDChal).length, 0, 'Form D (Challenger RULING card citing R1 Position / load-bearing drop) must NOT fire K-N');
 
-  // Negative Control 1: bare ungrounded narrowing called CONCEDED (stated) -> K-N STILL fires (live: true) with Wave U rationale
+  // Wave AU (`Ruling 127`): K-N(a) premise-narrowing second-guessing is stripped (0 K-N hits on narrowing lines)
+  // while K-N(b) non-1611-KJV / Septuagint check remains active.
   const negBare = mkBaseJudgment(
     'CONCEDED LINKS: 1 -- Premise 2 (D3): CONCEDED (stated) -- "LINK 3: NARROWED TO: the lexical scope only".',
   );
-  const knNeg = getKN(negBare);
-  assert.equal(knNeg.length, 1, 'Negative control (bare ungrounded narrowing) must still fire K-N');
-  assert.equal(knNeg[0].live, true, 'K-N must remain live: true');
-  assert.ok(
-    !knNeg[0].why.includes('a narrowing is not a concession'),
-    `K-N why text must drop retired blanket phrase, got: ${knNeg[0].why}`,
-  );
-  assert.ok(
-    knNeg[0].why.includes('R1 position') && knNeg[0].why.includes('dropped limb'),
-    `K-N why text must state Wave U load-bearing-drop rule, got: ${knNeg[0].why}`,
-  );
+  assert.equal(getKN(negBare).length, 0, 'Wave AU Ruling 127: K-N(a) narrowing second-guessing stripped');
 
-  // Negative Control 2: mixed line -- Premise 1 valid load-bearing drop, Premise 2 bare narrowing -> ONLY Premise 2 fires K-N
   const negMixed = mkBaseJudgment(
     'CONCEDED LINKS: 2 -- Premise 1 (D1): CONCEDED (stated) -- "LINK 1: NARROWED TO: text only" (R1 Position needs that limb); Premise 2 (D3): CONCEDED (stated) -- "LINK 3: NARROWED TO: narrowed sense only".',
   );
-  const knMixed = getKN(negMixed);
-  assert.equal(knMixed.length, 1, 'Mixed line must suppress Premise 1 and still catch bare Premise 2');
-  assert.equal(knMixed[0].premise, 2, 'Mixed line K-N hit must be on Premise 2');
+  assert.equal(getKN(negMixed).length, 0, 'Wave AU Ruling 127: mixed narrowing line emits 0 K-N(a) hits');
 
   // core/cure.ts evaluateCureReplySubstance K-N check:
   // (a) Restated CONCEDED (stated) invoking Wave U load-bearing-drop / R1-position test (without bare "drop") -> CURED

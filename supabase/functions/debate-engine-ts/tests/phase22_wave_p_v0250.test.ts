@@ -1125,10 +1125,13 @@ test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades gr
     removed: false,
   } as any;
   const extracted = extractJudgeEnforcerItems([outcome]);
-  const eHold = extracted.find(it => it.rule === 'E-HOLD');
-  const eRes = extracted.find(it => it.rule === 'E-RES');
   const eTally = extracted.find(it => it.rule === 'E-TALLY');
-  assert.ok(eHold && eRes && eTally, 'must extract E-HOLD, E-RES, and E-TALLY');
+  assert.ok(eTally, 'must still extract E-TALLY');
+  // Wave AU (`Ruling 127`): E-HOLD & E-RES are stripped from Stage-1 extraction; construct synthetic items to test same-grade & Ruling 127 hold guards directly
+  assert.equal(extracted.find(it => it.rule === 'E-HOLD'), undefined, 'Wave AU Ruling 127: E-HOLD stripped from extractJudgeEnforcerItems');
+  assert.equal(extracted.find(it => it.rule === 'E-RES'), undefined, 'Wave AU Ruling 127: E-RES stripped from extractJudgeEnforcerItems');
+  const eHold = { id: 'H1.1', seat: outcome.seat, rule: 'E-HOLD' as const, line: 'WHICH HOLDS: DEFENDER -- sample', grade: 'DEFENDER' };
+  const eRes = { id: 'R1.1', seat: outcome.seat, rule: 'E-RES' as const, line: 'RESULT: DEFENDER WINS -- sample', grade: 'DEFENDER WINS' };
 
   const kjvMap = new Map<string, string>([
     ['romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
@@ -1139,10 +1142,10 @@ test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades gr
     'Acts 2:30 "of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"';
 
   const sameGradeReply = [
-    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: DEFENDER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" [L4] Defender already holds.`,
-    `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: DEFENDER WINS -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" [L4] Defender already wins.`,
+    `ENFORCER: ${eHold.id} -- DISAGREE -- RIGHT: DEFENDER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" [L4] Defender already holds.`,
+    `ENFORCER: ${eRes.id} -- DISAGREE -- RIGHT: DEFENDER WINS -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" [L4] Defender already wins.`,
   ].join('\n');
-  const sameAudit = runEnforcerAudit([outcome], [eHold!, eRes!], sameGradeReply, 'WP12-SAME', 'panel', roundsText, {
+  const sameAudit = runEnforcerAudit([outcome], [eHold, eRes], sameGradeReply, 'WP12-SAME', 'panel', roundsText, {
     kjvMap,
     skipDeterministicScans: true,
     skipKs3Followup: true,
@@ -1152,24 +1155,24 @@ test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades gr
   assert.ok(sameAudit.logs.some(l => String(l.cure_reason || '').includes('same-grade E-HOLD')));
   assert.ok(sameAudit.logs.some(l => String(l.cure_reason || '').includes('same-grade E-RES')));
 
-  // 3. Positive controls: genuine different-grade E-HOLD & E-RES still enter disagreements, and E-TALLY RIGHT: DEFENDER stays WALL-15075 HELD
+  // 3. Wave AU (`Ruling 127`): different-grade E-HOLD & E-RES are ALSO held by Ruling 127 defense-in-depth, and E-TALLY RIGHT: DEFENDER stays WALL-15075 HELD
   const diffGradeReply = [
-    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing "seed of David" with "fruit of his loins" shifts the holding to Challenger.`,
-    `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading "seed of David" with "fruit of his loins" places both flesh claims in tension.`,
+    `ENFORCER: ${eHold.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing "seed of David" with "fruit of his loins" shifts the holding to Challenger.`,
+    `ENFORCER: ${eRes.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading "seed of David" with "fruit of his loins" places both flesh claims in tension.`,
     `ENFORCER: ${eTally!.id} -- DISAGREE -- RIGHT: DEFENDER -- Enforcer attempts vote override on E-TALLY.`,
   ].join('\n');
-  const diffAudit = runEnforcerAudit([outcome], [eHold!, eRes!, eTally!], diffGradeReply, 'WP12-DIFF', 'panel', roundsText, {
+  const diffAudit = runEnforcerAudit([outcome], [eHold, eRes, eTally!], diffGradeReply, 'WP12-DIFF', 'panel', roundsText, {
     kjvMap,
     skipDeterministicScans: true,
     skipKs3Followup: true,
   });
   assert.equal(
     diffAudit.disagreements.length,
-    2,
-    `different-grade E-HOLD & E-RES must produce 2 disagreements while E-TALLY override stays HELD; logs=${JSON.stringify(diffAudit.logs)}`,
+    0,
+    `Wave AU Ruling 127: E-HOLD & E-RES are held defense-in-depth and E-TALLY stays HELD; logs=${JSON.stringify(diffAudit.logs)}`,
   );
-  assert.equal(diffAudit.disagreements.find(d => d.rule === 'E-HOLD')?.right, 'CHALLENGER');
-  assert.equal(diffAudit.disagreements.find(d => d.rule === 'E-RES')?.right, 'UNDERDETERMINED');
+  assert.ok(diffAudit.logs.some(l => l.rule === 'E-HOLD' && l.cure_status === 'HELD' && String(l.cure_reason || '').includes('Ruling 127')));
+  assert.ok(diffAudit.logs.some(l => l.rule === 'E-RES' && l.cure_status === 'HELD' && String(l.cure_reason || '').includes('Ruling 127')));
   const tallyLog = diffAudit.logs.find(l => l.rule === 'E-TALLY');
   assert.equal(tallyLog?.cure_status, 'HELD');
   assert.ok(String(tallyLog?.cure_reason || '').includes('WALL-15075'));

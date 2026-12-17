@@ -2298,10 +2298,20 @@ export function syncWhichHoldsAfterCure(
     return { changed: false, old_line: null, new_line: null, want_side: null };
   }
   const wl = String(judgmentText || '')
+    .replace(/\r/g, '')
     .split('\n')
-    .find(l => /^\s*(?:[-\u2022>]|#+)?\s*[*_`]*WHICH HOLDS\s*:/i.test(l));
+    .find(
+      l =>
+        !/^\s*\[AUDIT\b/i.test(l) &&
+        /(?:^\s*(?:[-\u2022>]|#+)?\s*|\|\s*|;\s*)[*_`]*WHICH\s+HOLDS\s*[*_`]*:/i.test(l),
+    );
   if (!wl) return { changed: false, old_line: null, new_line: null, want_side: null };
-  const wm = wl.replace(/[*_`]+/g, '').match(/WHICH HOLDS\s*:\s*["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i);
+  const tailM = wl.match(
+    /^((?:[^\n]*?(?:\||;)\s*|\s*(?:[-\u2022>]|#+)?\s*))([*_`]*WHICH\s+HOLDS\s*[*_`]*:\s*[\s\S]*)$/i,
+  );
+  const prefixBeforeWh = tailM ? tailM[1] : '';
+  const whSegment = tailM ? tailM[2] : wl;
+  const wm = whSegment.replace(/[*_`]+/g, '').match(/WHICH\s+HOLDS\s*:\s*["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i);
   const ws = wm ? wm[1].toUpperCase() : null;
   let want: 'DEFENDER' | 'CHALLENGER' | null = null;
   if (/\bCHALLENGER\s+WINS\b/.test(resUpper)) {
@@ -2315,10 +2325,11 @@ export function syncWhichHoldsAfterCure(
   }
   if (!want) return { changed: false, old_line: wl, new_line: null, want_side: null };
   if (ws && ws !== want) {
+    const replacementTail = `WHICH HOLDS: ${want} -- DECIDES [L4]: "Recomputed after the cure from the cured lines (verdict ${word}, RESULT ${resultLine || 'none'}; superseded original ${ws} line)." -- FROM: see RESULT and KEYSTONE -- MEETS: [CURED] "see cured collision lines" -- WHY IT FAILS: superseded after cure recompute.`;
     return {
       changed: true,
       old_line: wl,
-      new_line: `WHICH HOLDS: ${want} -- DECIDES [L4]: "Recomputed after the cure from the cured lines (verdict ${word}, RESULT ${resultLine || 'none'}; superseded original ${ws} line)." -- FROM: see RESULT and KEYSTONE -- MEETS: [CURED] "see cured collision lines" -- WHY IT FAILS: superseded after cure recompute.`,
+      new_line: `${prefixBeforeWh}${replacementTail}`,
       want_side: want,
     };
   }

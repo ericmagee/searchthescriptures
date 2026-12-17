@@ -1430,21 +1430,31 @@ export function whl507Read(text: unknown): {
   side: 'DEFENDER' | 'CHALLENGER' | null;
   wtext: string;
 } {
-  const s = String(text || '').replace(/\\+"/g, '"').replace(/[*_`]+/g, '');
+  const s = String(text || '').replace(/\r/g, '').replace(/\\+"/g, '"').replace(/[*_`]+/g, '');
   const PRE = '^[ \\t]*(?:[-\u2022>]|#+)?[ \\t]*';
   const DP = new RegExp(`${PRE}DEFENDER(?:'|\u2019)?S POSITION\\s*:(.*)$`, 'im');
   const CP = new RegExp(`${PRE}CHALLENGER(?:'|\u2019)?S POSITION\\s*:(.*)$`, 'im');
-  const WH = new RegExp(`${PRE}WHICH HOLDS\\s*:\\s*(.*)$`, 'im');
+  const WH_INLINE = /(?:^[ \t]*(?:[-\u2022>]|#+)?[ \t]*|\|\s*|;\s*)(WHICH\s+HOLDS\s*:\s*(.*))$/i;
   const d = s.match(DP);
   const c = s.match(CP);
-  const w = s.match(WH);
-  const sm = w ? w[1].match(/^["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i) : null;
+  let wFull: string | null = null;
+  let wTail = '';
+  for (const ln of s.split('\n')) {
+    if (/^\s*(?:\[AUDIT\b|["\u201c])/i.test(ln)) continue;
+    const wm = ln.match(WH_INLINE);
+    if (wm) {
+      wFull = wm[1].trim();
+      wTail = wm[2];
+      break;
+    }
+  }
+  const sm = wFull ? wTail.match(/^["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i) : null;
   return {
     d: d ? d[0].trim() : null,
     c: c ? c[0].trim() : null,
-    w: w ? w[0].trim() : null,
+    w: wFull,
     side: sm ? (sm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER') : null,
-    wtext: w ? w[1] : '',
+    wtext: wTail,
   };
 }
 

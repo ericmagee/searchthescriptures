@@ -457,14 +457,14 @@ async function main(): Promise<void> {
       },
     ]);
     check(
-      'P6e-3a (NEW-TS2-3 + Wave AQ per-premise E-PREM on real Neon 1361): extracts exact 85 Judge Enforcer items (62 E-ANS, 8 E-COL, 12 per-premise E-PREM, 1 E-HOLD, 1 E-KEY, 1 E-RES)',
-      neonItems.length === 85 &&
+      'P6e-3a (NEW-TS2-3 + Wave AU Ruling 127 on real Neon 1361): extracts exact 71 Judge Enforcer items (62 E-ANS, 8 E-COL, 1 E-KEY; 0 stripped E-PREM/E-HOLD/E-RES)',
+      neonItems.length === 71 &&
         neonItems.filter(x => x.rule === 'E-ANS').length === 62 &&
         neonItems.filter(x => x.rule === 'E-COL').length === 8 &&
-        neonItems.filter(x => x.rule === 'E-PREM').length === 12 &&
-        neonItems.filter(x => x.rule === 'E-HOLD').length === 1 &&
+        neonItems.filter(x => x.rule === 'E-PREM').length === 0 &&
+        neonItems.filter(x => x.rule === 'E-HOLD').length === 0 &&
         neonItems.filter(x => x.rule === 'E-KEY').length === 1 &&
-        neonItems.filter(x => x.rule === 'E-RES').length === 1,
+        neonItems.filter(x => x.rule === 'E-RES').length === 0,
       `total=${neonItems.length}`,
     );
 
@@ -496,7 +496,7 @@ async function main(): Promise<void> {
       return tightenL4Str(neon1361);
     })();
     const capturedReqs: LlmCallRequest[] = [];
-    const resItem = neonItems.find(x => x.rule === 'E-RES')!;
+    const targetAltItem = neonItems.find(x => x.rule === 'E-KEY')!;
     const cpAltBad = makeCheckpoint({
       stage_cursor: 'ALTERNATE_PASS_1',
       rounds: ts2Rounds,
@@ -588,22 +588,22 @@ async function main(): Promise<void> {
           }
           if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             const lines = neonItems.map(it =>
-              it.id === resItem.id
-                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" place both claims in textual tension.`
+              it.id === targetAltItem.id
+                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" break the defender keystone.`
                 : `ENFORCER: ${it.id} -- AGREE -- Matches the quoted round text.`,
             );
             return { text: lines.join('\n'), prompt_tokens: 68000, cached_tokens: 66000, completion_tokens: 1200 };
           }
           if (req.stage === 'ALTERNATE_PASS_1_SENDBACK') {
             return {
-              text: 'SENDBACK: S1 || CHANGE TO: RESULT: DEFENDER WINS -- Restated after send-back -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" uphold the restated defender chain. || Quoted deciding words stand.',
+              text: 'SENDBACK: S1 || CHANGE TO: KEYSTONE: D1 -- STANDS -- Restated after send-back -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" uphold the restated defender keystone. || Quoted deciding words stand.',
               prompt_tokens: 60000,
               completion_tokens: 200,
             };
           }
           if (req.stage === 'ALTERNATE_PASS_1_REREAD') {
             return {
-              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Separating "seed of David" from "before they came together" breaks the claim.`,
+              text: `ENFORCER: ${targetAltItem.id} -- DISAGREE -- RIGHT: BROKEN -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Separating "seed of David" from "before they came together" breaks the keystone.`,
               prompt_tokens: 68000,
               cached_tokens: 66000,
               completion_tokens: 150,
@@ -643,7 +643,7 @@ async function main(): Promise<void> {
       r => 'reasoning' in (r as unknown as Record<string, unknown>) || 'reasoning_effort' in (r as unknown as Record<string, unknown>),
     );
     check(
-      'P6e-3b (NEW-TS2-3 + NEW-TS2-5 + §27): ALTERNATE_PASS_1 runs 85-item Enforcer -> Send-Back -> Reread -> Gate with 2-msg cached prefix & removes uncured alt',
+      'P6e-3b (NEW-TS2-3 + NEW-TS2-5 + §27 + Wave AU): ALTERNATE_PASS_1 runs 71-item Enforcer -> Send-Back -> Reread -> Gate with 2-msg cached prefix & removes uncured alt',
       Boolean(enfReq) &&
         Boolean(rrReq) &&
         enfReq!.messages.length === 2 &&
@@ -652,7 +652,7 @@ async function main(): Promise<void> {
         rrReq!.messages[0].content === expectedPrefix &&
         enfReq!.cache_key === `${cpAltBad.run_token}:judge_enforcer:sol62` &&
         rrReq!.cache_key === `${cpAltBad.run_token}:judge_enforcer:sol62` &&
-        altEnfRows.length === 85 &&
+        altEnfRows.length === 71 &&
         altBadOut.alt1_judgments[0]?.removed === true &&
         altBadOut.stage_cursor === 'ALTERNATE_PASS_2' &&
         !altHasDgLeak &&
@@ -703,8 +703,8 @@ async function main(): Promise<void> {
         r.rule !== 'E-ENF-FORMAT-RETRY',
     );
     check(
-      'P6e-3c (NEW-TS2-3 known-good control): 0 DISAGREEs -> 85 alternate enforcer_check rows, 0 send-back calls, neon seated cleanly',
-      altGoodRows.length === 85 &&
+      'P6e-3c (NEW-TS2-3 + Wave AU known-good control): 0 DISAGREEs -> 71 alternate enforcer_check rows, 0 send-back calls, neon seated cleanly',
+      altGoodRows.length === 71 &&
         !goodStages.includes('ALTERNATE_PASS_1_SENDBACK') &&
         altGoodOut.alt1_judgments[0]?.removed === false &&
         altGoodOut.stage_cursor === 'SCORE_PANEL',

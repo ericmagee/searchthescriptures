@@ -48,6 +48,7 @@ import {
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
   findDefenderKeystoneCountedPremise,
+  RULING_127_STRIPPED_ENFORCER_RULES,
   runAlternateMerge,
   runCureEvaluate,
   runEnforcerAudit,
@@ -3757,6 +3758,28 @@ export async function runErgoOversightGate(
 }
 
 /**
+ * Wave AU (`Ruling 127` backdoor closure): identifies `E-LAY` (`ADVERSE-PREM`) candidates targeting
+ * `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` and blocks `PANEL_CODE_SB_GROUND` from emitting
+ * or applying `RIGHT: SPARED` / `RIGHT: COUNTED` / `RIGHT: DOES NOT FOLLOW` premise re-grades.
+ */
+export function isElayAdversePremCandidate(
+  rule: string,
+  flaggedLine: string,
+  detectorNote = '',
+): boolean {
+  if (String(rule || '').trim().toUpperCase() !== 'E-LAY') return false;
+  const cleanLine = String(flaggedLine || '').replace(/[*_`]+/g, '').trim();
+  return (
+    /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(cleanLine) ||
+    /\bADVERSE-PREM\b/i.test(String(detectorNote || ''))
+  );
+}
+
+export function isBlockedPremiseRegradeRight(right?: string | null): boolean {
+  return /^(?:SPARED|COUNTED|DOES\s+NOT\s+FOLLOW)$/i.test(String(right || '').trim());
+}
+
+/**
  * Shared cached Enforcer grounding helper (`WALL-15510/15514`, `#3080` architecture):
  * Routes code-detected Send-Back candidates (`pkgUNA`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-R398`, `E-ASSUME`)
  * AND Gate/Late-Gate candidates (`E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`)
@@ -3898,6 +3921,9 @@ export async function groundSendBackCandidatesWithEnforcer(
   for (const { promptId, cand } of promptRows) {
     const hit = parsed.v2[promptId.toUpperCase()];
     if (!hit || hit.v !== 'DISAGREE') continue;
+    if (isElayAdversePremCandidate(cand.rule, cand.flagged_line, cand.detector_note) && isBlockedPremiseRegradeRight(hit.right)) {
+      continue;
+    }
     const chk = checkEnforcerFourLayerSubstance(
       hit.why,
       cand.rule,
@@ -3998,6 +4024,22 @@ export async function groundSendBackCandidatesWithEnforcer(
         response_line: hit ? `${promptId} -- ${hit.v}${hit.right ? ` -- RIGHT: ${hit.right}` : ''} -- ${hit.why}` : null,
         cure_status: 'HELD',
         cure_reason: `ENFORCER HELD (E-4L code/gate candidate declined/omitted: ${hit ? hit.v : 'NO REPLY'}): ${cand.detector_note}`,
+        at: nowIso,
+      });
+      continue;
+    }
+    if (isElayAdversePremCandidate(cand.rule, cand.flagged_line, cand.detector_note) && isBlockedPremiseRegradeRight(hit.right)) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: cand.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: cand.rule,
+        item: cand.id,
+        flagged_line: cand.flagged_line,
+        response_line: `${promptId} -- DISAGREE -- RIGHT: ${hit.right} -- ${hit.why}`,
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER HELD (Ruling 127: E-LAY ADVERSE-PREM enforces missing [L1]-[L4] layers on UNEXHIBITED lines only and cannot re-grade RIGHT: ${hit.right}): ${hit.why}`,
         at: nowIso,
       });
       continue;
@@ -4577,7 +4619,9 @@ async function runJudgeEnforcerForSeats(
 
   // 2. Core Substantive Judge Enforcer (batch primer #0 + parallel rest + split retry + pkgES2 resend + ASK 608 failover)
   //    + ALWAYS run deterministic Send-Back scans (`E-LAY`/`E-OOR`/`E-CHAIN`/`E-HOLD-UNA`/`E-REVCLOSE`) even when `jeItems.length === 0` (P1-S3-3)!
-  const jeItems = extractJudgeEnforcerItems(activeSeats);
+  const jeItems = extractJudgeEnforcerItems(activeSeats).filter(
+    it => !RULING_127_STRIPPED_ENFORCER_RULES.has(it.rule),
+  );
   const closeConfirmedList = [
     ...(Array.isArray(cp.close_enforcer?.confirmed) ? (cp.close_enforcer!.confirmed as Array<{ side?: string; link?: number | string; why?: string }>) : []),
     ...(Array.isArray(cp.judge_contradiction_confirmed) ? (cp.judge_contradiction_confirmed as Array<{ side?: string; link?: number | string; why?: string }>) : []),
@@ -5094,7 +5138,14 @@ async function runJudgeEnforcerForSeats(
         continue;
       }
       const g = groundedCodeMap.get(gid);
-      if (g && g.four_layer_ok === true) {
+      if (
+        g &&
+        g.four_layer_ok === true &&
+        !(
+          isElayAdversePremCandidate(String(rest.rule || ''), String(rest.line || ''), String(rest.why || '')) &&
+          isBlockedPremiseRegradeRight(g.right)
+        )
+      ) {
         const whyGrounded = g.right ? `(right: ${g.right}) ${g.why}` : g.why;
         verified.push({
           ...rest,

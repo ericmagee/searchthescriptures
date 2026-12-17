@@ -588,13 +588,18 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
   // NEW-TS2-6: short-circuit when the leading conceded count is 0 (prevents trailing
   // "No link is CONCEDED (stated)" prose from falsely marking the last spared premise as counted).
   if (/^\s*0\b/.test(body)) return [];
+  const declM = body.match(/^\s*(\d+)\b/);
+  const declCount = declM ? Number(declM[1]) : 0;
   // Wave D (`BUG-TS5-1` / `WALL-14742 B4`): split into clauses on `;` or before `SPARED:`/`VOID:`
   // first so a comma-joined list with one shared trailing status (e.g., `Premise 1 (LINK 4),
   // Premise 2 (LINK 6), Premise 3 (LINK 3), Premise 4 (LINK 5), each UNEXHIBITED`) propagates
   // `UNEXHIBITED`/`CONCEDED` across unmarked preceding premises in the SAME clause without
   // ever pulling in any segment explicitly marked `SPARED` or `VOID`.
   const clauses = body.split(/;\s*|(?=\b(?:SPARED|VOID)\s*:)/i);
-  for (const rawClause of clauses) {
+  const CLAUSE_NEGATING_STATUS_RE =
+    /\b(?:SPARED|VOID|HOLDS?|STANDS?|STANDING|SURVIV(?:E|ES|ED|ING)|RETAIN(?:S|ED|ING)?|KEPT|EXHIBITED|SUPPORTED|FOOTED|ANSWERED|MET)\b/i;
+  for (let clauseIdx = 0; clauseIdx < clauses.length; clauseIdx++) {
+    const rawClause = clauses[clauseIdx];
     if (/^\s*(?:SPARED|VOID)\s*:/i.test(rawClause)) continue;
     const clauseClean = rawClause
       .replace(
@@ -605,6 +610,9 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
         /\b(?:not|no\s+longer|never)\s+(?:still\s+)?(?:CONCEDED|UNEXHIBITED|counted)\b/gi,
         'SPARED',
       );
+    const isImmediatePostDashSummary =
+      clauseIdx === 0 && /^\s*\d+\s*(?:--|\u2014|\u2013|-|:)\s*Premises?\s+\d/i.test(clauseClean);
+    const clauseHasNegatingStatus = CLAUSE_NEGATING_STATUS_RE.test(clauseClean);
     const segments = clauseClean.split(/(?=\bPremises?\s+\d)/i);
     // Track whether a shared trailing plural (`each`/`all`/`both` + `UNEXHIBITED`/`CONCEDED`/`counted`)
     // applies to unmarked comma-joined items (`WALL-14755 A3`: NEVER back-propagate from singular
@@ -642,6 +650,26 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
             break;
           }
           if (segStates[j].hasCounted) break;
+        }
+        // Wave AU (`BUG-R41-2`): accept a statusless plural/list summary segment (e.g. Run 41 `1493` L19
+        // `CHALLENGER CONCEDED LINKS: 2 -- Premises 4 and 5; CHALLENGE STANDING: COLLAPSED.`) when not
+        // negated in that clause and either it is the immediate post-dash summary matching `declCount`
+        // or `declCount >= 2` with a bare plural premise list segment.
+        if (!isCounted && !clauseHasNegatingStatus) {
+          const headNums = [...st.head[1].matchAll(/\d+/g)]
+            .map(m => Number(m[0]))
+            .filter(n => Number.isInteger(n) && n >= 1);
+          const headSegCount = segStates.filter(s => s.head).length;
+          const isBarePluralList = headNums.length >= 2 && /^Premises?\s+[\d,\s]+(?:and\s+\d+)?\.?$/i.test(st.seg.trim());
+          const isSolePostDashSummary =
+            isImmediatePostDashSummary &&
+            headSegCount === 1 &&
+            declCount > 0 &&
+            headNums.length === declCount &&
+            /^Premises?\s+[\d,\s]+(?:and\s+\d+)?\.?$/i.test(st.seg.trim());
+          if (isSolePostDashSummary || (declCount >= 2 && isBarePluralList)) {
+            isCounted = true;
+          }
         }
       }
       if (!isCounted) continue;
@@ -1322,7 +1350,7 @@ export function runDeterministicCureAudit(
     for (const line of lines) {
       const clean = line.replace(/[*_`]+/g, '').trim();
       let label: string | null = null;
-      if (/^WHICH\s+HOLDS\s*:/i.test(clean)) label = 'WHICH HOLDS';
+      if (!/^\[AUDIT\b/i.test(clean) && /(?:^|\|\s*|;\s*)WHICH\s+HOLDS\s*:/i.test(clean)) label = 'WHICH HOLDS';
       else {
         const pm = clean.match(/^(D\d+\s+vs\.?\s+C\d+)\b/i);
         if (pm) label = pm[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ');
@@ -1358,138 +1386,8 @@ export function runDeterministicCureAudit(
   //     exact Rev 49 LIB[2912] placement, AFTER PANEL_CURING & ENFORCERS -- never here.)
   // ---------------------------------------------------------------------------
 
-  // K-N (LIVE, LIB[711] knLines + Commitment 12 non-KJV/LXX footing + Wave U DEF-WU-1):
-  // (a) Premise counted CONCEDED (stated) on words that only narrow a limb without surrendering it
-  //     AND without invoking Wave U's (1) LOAD-BEARING DROP / R1-position test on the line or matching RULING card.
-  const KN_NARROW_RE = /\b(?:narrow(?:s|ed|ing)?|qualif(?:y|ies|ied)|limit(?:s|ed|ing)?|clarif(?:y|ies|ied)|refin(?:e|es|ed)|bound(?:s|ed)?\s+(?:the|its|my)|in\s+part\s+only|only\s+as\s+to)\b/i;
-  const KN_SURR_RE = /\b(?:withdraw(?:s|n|ing)?|withdrew|conced(?:e|es|ed|ing)|surrender(?:s|ed)?|abandon(?:s|ed)?|drop(?:s|ped)?|retract(?:s|ed)?|give[sn]?\s+up|gave\s+up|cannot\s+sustain|no\s+longer\s+claim)\b/i;
-  const KN_LOAD_BEARING_DROP_RE =
-    /\b(?:load[\s-]*bearing(?:\s+drop)?|R1\s+position|stated\s+position|position\s+(?:line|sentence)|dropped\s+limb|needs?\s+(?:that|the)\s+(?:dropped\s+)?limb|still\s+carries|carr(?:y|ies)\s+(?:the|its|their)\s+position|kept\s+(?:limb|words)\b[^.;\n]{0,60}\b(?:carry|carries|position))\b/i;
-  const getMatchingRulingCardText = (
-    side: 'DEFENDER' | 'CHALLENGER',
-    premiseNum: number | undefined,
-    linkNum: number | undefined,
-  ): string => {
-    const oppRe = side === 'DEFENDER' ? /\bchallenger\b/i : /\bdefender\b/i;
-    const pfx = side === 'DEFENDER' ? 'D' : 'C';
-    for (let li = 0; li < lines.length; li++) {
-      const hdr = lines[li].replace(/[*_`]+/g, '').trim();
-      if (!/^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(hdr)) continue;
-      if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(hdr)) continue;
-      if (oppRe.test(hdr)) continue;
-      if (premiseNum !== undefined || linkNum !== undefined) {
-        const matchPrem =
-          premiseNum !== undefined && new RegExp(`\\bPremise\\s+${premiseNum}\\b`, 'i').test(hdr);
-        const matchLink =
-          linkNum !== undefined &&
-          (new RegExp(`\\b${pfx}${linkNum}\\b`).test(hdr) || new RegExp(`\\bLINK\\s+${linkNum}\\b`, 'i').test(hdr));
-        if (!matchPrem && !matchLink) continue;
-      }
-      const blockLines = [hdr];
-      for (let lj = li + 1; lj < lines.length && lj <= li + 8; lj++) {
-        const sub = lines[lj].replace(/[*_`]+/g, '').trim();
-        if (!sub || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(sub) || /^\[AUDIT\b/.test(sub)) break;
-        blockLines.push(sub);
-      }
-      return blockLines.join(' ');
-    }
-    return '';
-  };
-  const hasMatchingLoadBearingCard = (
-    side: 'DEFENDER' | 'CHALLENGER',
-    premiseNum: number | undefined,
-    linkNum: number | undefined,
-  ): boolean => {
-    const cardTxt = getMatchingRulingCardText(side, premiseNum, linkNum);
-    return Boolean(cardTxt && KN_LOAD_BEARING_DROP_RE.test(cardTxt));
-  };
-  // Wave AS (`WALL-15805` Item 4, Run 39 `chatgpt 1486` Premises 3 & 6): inspect Link Examination
-  // round (`CR3` for DEFENDER, `DR3` for CHALLENGER) to detect when a `LINK <n>` block is headed
-  // `NARROWED TO:` (dropping one limb while keeping another) rather than a full-link `CONCEDED`.
-  const extractNarrowedLinkBlockKeptLimb = (
-    side: 'DEFENDER' | 'CHALLENGER',
-    linkNum: number | undefined,
-  ): string | null => {
-    if (linkNum === undefined) return null;
-    const rdRaw = String(side === 'DEFENDER' ? rounds.CR3 || '' : rounds.DR3 || '');
-    if (!rdRaw.trim()) return null;
-    const scopedRd =
-      side === 'DEFENDER'
-        ? (() => {
-            const ci = rdRaw.search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
-            return ci >= 0 ? rdRaw.slice(0, ci) : rdRaw;
-          })()
-        : rdRaw;
-    const rx = new RegExp(
-      `(?:^|\\n)\\s*(?:[#>*\\-\\u2022\\s]*)(?:\\*{1,2})?\\s*LINK\\s+${linkNum}(?:\\s*\\[\\s*premise\\s+\\d+\\s*\\])?\\s*:\\s*NARROWED\\s+TO\\s*:\\s*([^\\n]{6,260})`,
-      'i',
-    );
-    const m = scopedRd.match(rx);
-    return m ? m[1].replace(/[*_`]+/g, '').trim() : null;
-  };
-  const defPremToLinkKn = parseLinkCountFromDr2(rounds.DR2);
-  const chalPremToLinkKn = parseLinkCountFromDr2(rounds.CR3);
-  for (const [sd, cLine] of [
-    ['DEFENDER', dConcLine],
-    ['CHALLENGER', cConcLine],
-  ] as const) {
-    if (!cLine) continue;
-    const label = sd === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
-    const segs = cLine.split(/;|\.(?=\s|$)/);
-    for (let si = 0; si < segs.length; si++) {
-      const seg = segs[si];
-      if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(seg)) continue;
-      const pm = seg.match(/\bpremise\s+(\d+)\b/i);
-      const premNum = pm ? Number(pm[1]) : undefined;
-      const lm = seg.match(sd === 'DEFENDER' ? /\bD(\d+)\b|\bLINK\s+(\d+)\b/i : /\bC(\d+)\b|\bLINK\s+(\d+)\b/i);
-      const explicitLinkNum = lm ? Number(lm[1] || lm[2]) : undefined;
-      const mappedLinkNum =
-        explicitLinkNum ??
-        (premNum !== undefined ? (sd === 'DEFENDER' ? defPremToLinkKn : chalPremToLinkKn).get(premNum) : undefined);
-      const qs = [...seg.matchAll(/["\u201c]([^"\u201d\n]{4,300})["\u201d]/g)].map(m => m[1]);
-      const inlineNarrowHit = qs.length > 0 && qs.every(q => KN_NARROW_RE.test(q) && !KN_SURR_RE.test(q));
-      const narrowedKeptLimb = extractNarrowedLinkBlockKeptLimb(sd, mappedLinkNum);
-      const cardTextForPrem = getMatchingRulingCardText(sd, premNum, mappedLinkNum);
-      const cardQuotesDropOnly =
-        Boolean(cardTextForPrem) &&
-        /\bNAMED\s+BY\s*:\s*["\u201c]\s*Dropped\b/i.test(cardTextForPrem) &&
-        !/\b(?:R1|CR1|DR1)\b/i.test(cardTextForPrem);
-      const narrowedBlockHit = Boolean(narrowedKeptLimb) || cardQuotesDropOnly;
-      if (inlineNarrowHit || narrowedBlockHit) {
-        // Include companion follow-on segments explaining this same premise (until another premise/ruling begins)
-        const windowSegs = [seg];
-        for (let sj = si + 1; sj < segs.length; sj++) {
-          const nxt = segs[sj];
-          const nxtPrem = nxt.match(/\bpremise\s+(\d+)\b/i);
-          if (nxtPrem && (premNum === undefined || Number(nxtPrem[1]) !== premNum)) break;
-          if (!nxtPrem && /\b(?:CONCEDED\s*\(|UNEXHIBITED|SPARED|VOID)\b/i.test(nxt)) break;
-          windowSegs.push(nxt);
-        }
-        const segWindow = windowSegs.join(' ');
-        const hasR1AndKeptTest =
-          (KN_LOAD_BEARING_DROP_RE.test(segWindow) || hasMatchingLoadBearingCard(sd, premNum, mappedLinkNum)) &&
-          (!narrowedBlockHit ||
-            /\b(?:CR1|DR1|R1|declared\s+(?:chain|position|link)|kept\s+limb|carries?\s+(?:the\s+)?(?:R1|stated)\s+position)\b/i.test(
-              `${segWindow} ${cardTextForPrem}`,
-            ));
-        if (hasR1AndKeptTest) {
-          continue;
-        }
-        const keptSnippet = narrowedKeptLimb ? ` (Link Examination NARROWED TO kept limb: "${narrowedKeptLimb.slice(0, 140)}")` : '';
-        pushItem(
-          'K-N',
-          {
-            side: sd,
-            link: premNum !== undefined ? `${label} Premise ${premNum}` : label,
-            premise: premNum,
-            line: cLine,
-            why: `${label} counts premise ${pm ? pm[1] : '?'} CONCEDED (stated) on a NARROWED TO: block${keptSnippet} without applying NARROWING (1) load-bearing-drop test: a narrowing is spared whenever the kept limb by itself still carries the side's stated R1 position; to count a narrowed link as CONCEDED (stated), quote the R1 position sentence and prove why the kept limb cannot carry it without the dropped limb, otherwise spare the narrowing (LIB[711] / NARROWING (1))`,
-          },
-          `[AUDIT v23: DEBATE RULE VIOLATION (K-N) -- ${label} counts narrowing (Premise ${pm ? pm[1] : '?'}) as CONCEDED (stated) without NARROWING (1) kept-limb test]`,
-        );
-      }
-    }
-  }
+  // K-N (LIVE, Commitment 12 non-KJV/LXX footing; Wave AU `Ruling 127` stripped K-N(a)
+  // premise-narrowing second-guessing while keeping K-N(b) non-1611-KJV / Septuagint check active):
   // (b) Non-1611-KJV translation / Septuagint cited as scripture footing on a deciding line
   const NON_KJV_FOOTING_RE = /\b(?:NIV|ESV|NASB|NRSV|NLT|RSV|CSB|ASV|Septuagint|LXX)\b/i;
   for (const line of lines) {
@@ -4240,12 +4138,12 @@ export function scanPkgLayFourLayerProof(
       continue;
     }
 
-    // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED or CONCEDED > 0; WALL-15572)
+    // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED > 0; Wave AU Ruling 127: UNEXHIBITED lines ONLY)
     const cm = lc.match(/^(?:(DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:(.*)$/i);
     if (
       cm &&
       !/^\s*0\b/.test(cm[2].trim()) &&
-      /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(cm[2]) &&
+      /\bUNEXHIBITED\b/i.test(cm[2]) &&
       !isPureStatedConcessionLine(lc)
     ) {
       const sd: 'DEFENDER' | 'CHALLENGER' = cm[1] && /^CHALLENGER$/i.test(cm[1]) ? 'CHALLENGER' : 'DEFENDER';
@@ -4258,7 +4156,7 @@ export function scanPkgLayFourLayerProof(
           side: sd,
           link: `${sd} CONCEDED LINKS`,
           line: l,
-          why: `an UNEXHIBITED/CONCEDED count missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
+          why: `an UNEXHIBITED count missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
         });
       }
       continue;

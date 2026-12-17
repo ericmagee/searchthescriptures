@@ -1099,7 +1099,7 @@ test('WAS-5c (BUG-R39-3 + WALL-15805 #5 + Symmetric E-KEY + WALL-15805 #4 K-N): 
     'APPLIED: In [CR3] LINK 6: NARROWED TO: Hebrews 7:14. Dropped: "that the name-giver house reckons the tribe." Counted CONCEDED (stated).',
   ].join('\n');
   const knBad = runDeterministicCureAudit(gpt1486Bad, { rounds: knRounds }).items.filter(i => i.rule === 'K-N');
-  assert.equal(knBad.length, 2, `Expected 2 K-N hits on chatgpt 1486 shape, got ${knBad.length}`);
+  assert.equal(knBad.length, 0, `Wave AU Ruling 127: K-N(a) narrowing second-guessing stripped (0 hits), got ${knBad.length}`);
 
   const gptGoodNarrowingTest = [
     'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1',

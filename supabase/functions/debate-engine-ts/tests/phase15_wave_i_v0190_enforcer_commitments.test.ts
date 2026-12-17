@@ -372,17 +372,18 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
   const itemsA = extractJudgeEnforcerItems([seatA]);
   const itemsB = extractJudgeEnforcerItems([seatB]);
   const b1 = itemsA.find(x => x.rule === 'E-COL')!;
-  const h1 = itemsA.find(x => x.rule === 'E-HOLD')!;
   const b2 = itemsB.find(x => x.rule === 'E-COL')!;
-  const p2 = itemsB.find(x => x.rule === 'E-PREM')!;
-  assert.ok(b1 && h1 && b2 && p2);
+  assert.ok(b1 && b2);
+  // Wave AU (`Ruling 127`): E-HOLD & E-PREM are no longer extracted for Stage-1 second-guessing
+  assert.equal(itemsA.find(x => x.rule === 'E-HOLD'), undefined);
+  assert.equal(itemsB.find(x => x.rule === 'E-PREM'), undefined);
 
-  // Assign distinct IDs simulating combined panel batch
+  // Assign distinct IDs simulating combined panel batch (keep synthetic H1.1/P2.1 for parseEs2Replies & Ruling 127 hold check)
   const combinedItems = [
     { ...b1, id: 'B1.1' },
-    { ...h1, id: 'H1.1' },
+    { id: 'H1.1', seat: seatA.seat, rule: 'E-HOLD' as const, line: 'WHICH HOLDS: DEFENDER -- sample', grade: 'DEFENDER' },
     { ...b2, id: 'B2.1' },
-    { ...p2, id: 'P2.1' },
+    { id: 'P2.1', seat: seatB.seat, rule: 'E-PREM' as const, line: 'CHALLENGER CONCEDED LINKS: 1 -- counted: Premise 4: UNEXHIBITED (stricter [L4] bar applied only to challenger).' },
   ];
   const enforcerReply = [
     'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] "without form, and void" with "God created the heaven" defeats narrow dismissal. -- OPEN: defender cites "In the beginning God created the heaven and the earth" while challenger cites "And the earth was without form, and void".',
@@ -423,7 +424,8 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
   assert.equal(parsedEs2.v2['P2.1']?.right, 'SPARED');
   assert.equal(parsedEs2.v2['H1.1']?.right, 'DOES NOT FOLLOW');
 
-  // Catch 5: ecwGateCheck MUST NOT intercept E-COL RIGHT: UNDERDETERMINED (either side) or E-HOLD RIGHT: DOES NOT FOLLOW
+  // Catch 5 + Wave AU (`Ruling 127`): ecwGateCheck MUST NOT intercept E-COL RIGHT: UNDERDETERMINED (either side),
+  // while E-HOLD and E-PREM are held by Ruling 127 (leaving 2 live E-COL disagreements).
   const audit = runEnforcerAudit(
     [seatA, seatB],
     combinedItems,
@@ -433,7 +435,8 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
     wi3Rounds,
     { kjvMap: wi3Kjv, skipDeterministicScans: true, skipKs3Followup: true },
   );
-  assert.equal(audit.disagreements.length, 4);
+  assert.equal(audit.disagreements.length, 2);
+  assert.ok(audit.disagreements.every(d => d.rule === 'E-COL'));
   for (const d of audit.disagreements) {
     assert.equal(d.und, undefined, `Catch 5: ${d.id} must not set und`);
   }
@@ -511,9 +514,9 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
   const jeCalls: LlmCallRequest[] = [];
   const extracted = extractJudgeEnforcerItems([seatOutcome]);
   const colId = extracted.find(x => x.rule === 'E-COL')!.id;
-  const premId = extracted.find(x => x.rule === 'E-PREM')!.id;
-  const holdId = extracted.find(x => x.rule === 'E-HOLD')!.id;
   const keyId = extracted.find(x => x.rule === 'E-KEY')!.id;
+  assert.equal(extracted.find(x => x.rule === 'E-PREM'), undefined, 'Wave AU Ruling 127: E-PREM stripped');
+  assert.equal(extracted.find(x => x.rule === 'E-HOLD'), undefined, 'Wave AU Ruling 127: E-HOLD stripped');
 
   const mockTransports: OrchestratorTransports = {
     db: {} as OrchestratorTransports['db'],
@@ -537,8 +540,6 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
         return {
           text: [
             `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" beside "God created" defeats narrow dismissal. -- OPEN: defender cites "In the beginning God created the heaven and the earth" while challenger cites "And the earth was without form, and void".`,
-            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- [L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] "the heaven and the earth" and "without form, and void" show it exhibited.`,
-            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] "the earth was without form" beside "God created the heaven" refutes it.`,
             `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- [L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] "In the beginning God created" and "the earth was without form" sustain D3.`,
           ].join('\n'),
           prompt_tokens: 200,
@@ -564,15 +565,15 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
     'Catch 2: stale inline eKeyNote must be removed from user batch text',
   );
 
-  // Catch 3: sb_items.why carries `(right: ...)` prefix AND preserves `enforcer_right`
+  // Catch 3: sb_items.why carries `(right: ...)` prefix AND preserves `enforcer_right` (E-PREM/E-HOLD stripped per Ruling 127)
   const sbItems = (afterEnf.panel_judgments[0].sb_items || []) as Array<Record<string, unknown>>;
   const sbCol = sbItems.find(x => x.rule === 'E-COL')!;
-  const sbPrem = sbItems.find(x => x.rule === 'E-PREM')!;
-  const sbHold = sbItems.find(x => x.rule === 'E-HOLD')!;
+  const sbKey = sbItems.find(x => x.rule === 'E-KEY')!;
   assert.ok(String(sbCol.why).startsWith('(right: UNDERDETERMINED) '), `got: ${String(sbCol.why)}`);
   assert.equal(sbCol.enforcer_right, 'UNDERDETERMINED');
-  assert.ok(String(sbPrem.why).startsWith('(right: SPARED) '), `got: ${String(sbPrem.why)}`);
-  assert.ok(String(sbHold.why).startsWith('(right: DOES NOT FOLLOW) '), `got: ${String(sbHold.why)}`);
+  assert.ok(String(sbKey.why).startsWith('(right: STANDS) '), `got: ${String(sbKey.why)}`);
+  assert.equal(sbItems.find(x => x.rule === 'E-PREM'), undefined);
+  assert.equal(sbItems.find(x => x.rule === 'E-HOLD'), undefined);
 
   // buildSendBackUserPrompt surfaces `(right: UNDERDETERMINED)` to the judge
   const renderedSb = buildSendBackUserPrompt([

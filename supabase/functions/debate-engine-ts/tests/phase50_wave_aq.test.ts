@@ -703,42 +703,51 @@ test('WAQ-7 (RULE E-PREM per-premise extraction): Real Run 37 judgments (qwen4ma
       raw_text: fs.readFileSync(path.join(RUN37_DIR, fname), 'utf8'),
     });
 
-  // 1. qwen4max: Defender 6 items (P3 COUNTED, P1/2/4/5/6 SPARED); Challenger 6 items (P1/3/4/6 COUNTED, P2/5 SPARED)
-  const qItems = extractJudgeEnforcerItems([loadSeat('qwen4max', 'judge_1479_qwen4max.txt')]).filter(i => i.rule === 'E-PREM');
-  const qDef = qItems.filter(i => i.line.startsWith('DEFENDER PREMISE '));
-  const qChal = qItems.filter(i => i.line.startsWith('CHALLENGER PREMISE '));
+  // Wave AU (`Ruling 127`): extractJudgeEnforcerItems emits 0 E-PREM items, while parseConcededLinksPerPremise
+  // retains exact per-premise parsing on all 4 Run 37 seats.
+  const extractConcededLines = (fname: string) =>
+    fs
+      .readFileSync(path.join(RUN37_DIR, fname), 'utf8')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(l => /^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(l));
+
+  // 1. qwen4max: 0 E-PREM extracted; parseConcededLinksPerPremise yields 6 Defender + 6 Challenger
+  assert.equal(extractJudgeEnforcerItems([loadSeat('qwen4max', 'judge_1479_qwen4max.txt')]).filter(i => i.rule === 'E-PREM').length, 0);
+  const qLines = extractConcededLines('judge_1479_qwen4max.txt');
+  const qDef = parseConcededLinksPerPremise(qLines.find(l => /^CONCEDED/i.test(l)) || '');
+  const qChal = parseConcededLinksPerPremise(qLines.find(l => /^CHALLENGER/i.test(l)) || '');
   assert.deepEqual(qDef.map(i => [i.premise_num, i.grade]), [[1, 'SPARED'], [2, 'SPARED'], [3, 'COUNTED'], [4, 'SPARED'], [5, 'SPARED'], [6, 'SPARED']]);
   assert.deepEqual(qChal.map(i => [i.premise_num, i.grade]), [[1, 'COUNTED'], [2, 'SPARED'], [3, 'COUNTED'], [4, 'COUNTED'], [5, 'SPARED'], [6, 'COUNTED']]);
-  assert.ok(qDef.every(i => /^CONCEDED LINKS: 1\b/.test(String(i.target_line || ''))));
 
-  // 2. sol: Defender 6 items (P1..5 SPARED via range 1-5, P6 COUNTED); Challenger 6 items (P1..6 SPARED via range 1-6)
-  const sItems = extractJudgeEnforcerItems([loadSeat('sol', 'judge_1480_sol.txt')]).filter(i => i.rule === 'E-PREM');
-  const sDef = sItems.filter(i => i.line.startsWith('DEFENDER PREMISE '));
-  const sChal = sItems.filter(i => i.line.startsWith('CHALLENGER PREMISE '));
+  // 2. sol: 0 E-PREM extracted; parseConcededLinksPerPremise yields 6 Defender + 6 Challenger
+  assert.equal(extractJudgeEnforcerItems([loadSeat('sol', 'judge_1480_sol.txt')]).filter(i => i.rule === 'E-PREM').length, 0);
+  const sLines = extractConcededLines('judge_1480_sol.txt');
+  const sDef = parseConcededLinksPerPremise(sLines.find(l => /^CONCEDED/i.test(l)) || '');
+  const sChal = parseConcededLinksPerPremise(sLines.find(l => /^CHALLENGER/i.test(l)) || '');
   assert.deepEqual(sDef.map(i => [i.premise_num, i.grade]), [[1, 'SPARED'], [2, 'SPARED'], [3, 'SPARED'], [4, 'SPARED'], [5, 'SPARED'], [6, 'COUNTED']]);
   assert.deepEqual(sChal.map(i => [i.premise_num, i.grade]), [[1, 'SPARED'], [2, 'SPARED'], [3, 'SPARED'], [4, 'SPARED'], [5, 'SPARED'], [6, 'SPARED']]);
 
-  // 3. deepseek: Defender 6 items (P1 SPARED, P2..6 COUNTED); Challenger 4 items (P2..5 COUNTED)
-  const dItems = extractJudgeEnforcerItems([loadSeat('deepseek', 'judge_1481_deepseek.txt')]).filter(i => i.rule === 'E-PREM');
-  const dDef = dItems.filter(i => i.line.startsWith('DEFENDER PREMISE '));
-  const dChal = dItems.filter(i => i.line.startsWith('CHALLENGER PREMISE '));
+  // 3. deepseek: 0 E-PREM extracted; parseConcededLinksPerPremise yields 6 Defender + 4 Challenger
+  assert.equal(extractJudgeEnforcerItems([loadSeat('deepseek', 'judge_1481_deepseek.txt')]).filter(i => i.rule === 'E-PREM').length, 0);
+  const dLines = extractConcededLines('judge_1481_deepseek.txt');
+  const dDef = parseConcededLinksPerPremise(dLines.find(l => /^CONCEDED/i.test(l)) || '');
+  const dChal = parseConcededLinksPerPremise(dLines.find(l => /^CHALLENGER/i.test(l)) || '');
   assert.deepEqual(dDef.map(i => [i.premise_num, i.grade]), [[1, 'SPARED'], [2, 'COUNTED'], [3, 'COUNTED'], [4, 'COUNTED'], [5, 'COUNTED'], [6, 'COUNTED']]);
   assert.deepEqual(dChal.map(i => [i.premise_num, i.grade]), [[2, 'COUNTED'], [3, 'COUNTED'], [4, 'COUNTED'], [5, 'COUNTED']]);
 
-  // 4. chatgpt: Defender 6 items (P1/2/6 SPARED, P3/4/5 COUNTED, 0 duplicate premises from follow-up prose!); Challenger 2 items (P1/3 SPARED)
-  const cItems = extractJudgeEnforcerItems([loadSeat('chatgpt', 'judge_evicted_chatgpt.txt')]).filter(i => i.rule === 'E-PREM');
-  const cDef = cItems.filter(i => i.line.startsWith('DEFENDER PREMISE '));
-  const cChal = cItems.filter(i => i.line.startsWith('CHALLENGER PREMISE '));
+  // 4. chatgpt: 0 E-PREM extracted; parseConcededLinksPerPremise yields 6 Defender + 2 Challenger
+  assert.equal(extractJudgeEnforcerItems([loadSeat('chatgpt', 'judge_evicted_chatgpt.txt')]).filter(i => i.rule === 'E-PREM').length, 0);
+  const cLines = extractConcededLines('judge_evicted_chatgpt.txt');
+  const cDef = parseConcededLinksPerPremise(cLines.find(l => /^CONCEDED/i.test(l)) || '');
+  const cChal = parseConcededLinksPerPremise(cLines.find(l => /^CHALLENGER/i.test(l)) || '');
   assert.deepEqual(cDef.map(i => [i.premise_num, i.grade]), [[1, 'SPARED'], [2, 'SPARED'], [3, 'COUNTED'], [4, 'COUNTED'], [5, 'COUNTED'], [6, 'SPARED']]);
   assert.deepEqual(cChal.map(i => [i.premise_num, i.grade]), [[1, 'SPARED'], [3, 'SPARED']]);
 
-  // 5. 0-count fallback when no premise numbers appear
+  // 5. 0-count fallback: parseConcededLinksPerPremise returns 0 and extractJudgeEnforcerItems emits 0 E-PREM (Ruling 127)
   assert.equal(parseConcededLinksPerPremise('CONCEDED LINKS: 0 -- none.').length, 0);
   const zeroItems = extractJudgeEnforcerItems([makeOutcome({ seat: 'sol', raw_text: 'CONCEDED LINKS: 0 -- none.' })]);
-  assert.equal(zeroItems.length, 1);
-  assert.equal(zeroItems[0].rule, 'E-PREM');
-  assert.equal(zeroItems[0].grade, 'SPARED');
-  assert.equal(zeroItems[0].target_line, 'CONCEDED LINKS: 0 -- none.');
+  assert.equal(zeroItems.length, 0);
 
   // 6. DEF-WAQ-4a: Oxford comma + trailing ranges (never drop trailing premises!)
   assert.deepEqual(
@@ -808,9 +817,7 @@ test('WAQ-7 (RULE E-PREM per-premise extraction): Real Run 37 judgments (qwen4ma
     'WALL-15771 F1: parsed COUNTED (1) !== declared (2) MUST fail closed to []',
   );
   const mismatchItems = extractJudgeEnforcerItems([makeOutcome({ seat: 'chatgpt', raw_text: mismatchCountLine })]);
-  assert.equal(mismatchItems.length, 1, 'Mismatching count MUST fall back to 1 whole-line E-PREM item');
-  assert.equal(mismatchItems[0].rule, 'E-PREM');
-  assert.equal(mismatchItems[0].line, mismatchCountLine);
+  assert.equal(mismatchItems.length, 0, 'Wave AU Ruling 127: extractJudgeEnforcerItems emits 0 E-PREM items');
 
   const undecidedPremLine =
     'CONCEDED LINKS: 2 -- Premise 3: CONCEDED. Premise 4: CONCEDED. Premise 1: noted in closing remarks.';
@@ -820,7 +827,7 @@ test('WAQ-7 (RULE E-PREM per-premise extraction): Real Run 37 judgments (qwen4ma
     'WALL-15771 F1: undecided premise wording MUST fail closed to [] (never default to COUNTED)',
   );
   const undecidedItems = extractJudgeEnforcerItems([makeOutcome({ seat: 'chatgpt', raw_text: undecidedPremLine })]);
-  assert.equal(undecidedItems.length, 1, 'Undecided premise MUST fall back to 1 whole-line E-PREM item');
+  assert.equal(undecidedItems.length, 0, 'Wave AU Ruling 127: extractJudgeEnforcerItems emits 0 E-PREM items');
   assert.equal(
     extractReplacedWordGrade('E-PREM', undecidedPremLine, 'DEFENDER PREMISE 1'),
     '',

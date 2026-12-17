@@ -467,16 +467,25 @@ test('WAG-4 (Item 7 B7): stripGrantLabelsForStrongs strips unparenthesized G1..G
   }
 });
 
-test('WAG-5 (Item 8 WALL-15572): ADVERSE-PREM fires on CONCEDED, layAllRulCards is symmetric on E-PREM KEEP, Section 5 header fixed', () => {
-  // 5a. ADVERSE-PREM fires on CONCEDED (> 0, non-stated) as well as UNEXHIBITED
+test('WAG-5 (Item 8 WALL-15572 + Wave AU Ruling 127): ADVERSE-PREM fires on UNEXHIBITED only, layAllRulCards is symmetric, Section 5 header intact', () => {
+  // 5a. Wave AU (`Ruling 127`): ADVERSE-PREM fires on unlayered UNEXHIBITED (> 0) ONLY, NOT on CONCEDED-only lines
   const unlayeredConceded = [
     'CONCEDED LINKS: 1 -- Premise 2: CONCEDED (narrowing drop) -- kept words fail to carry the claim.',
     'DEFENSE STANDING: PROP-DEPENDENT -- L=3 c=1 -- one conceded premise.',
   ].join('\n');
-  const hits = scanPkgLayFourLayerProof(unlayeredConceded, KJV27);
+  assert.equal(
+    scanPkgLayFourLayerProof(unlayeredConceded, KJV27).some(h => h.kind === 'ADVERSE-PREM'),
+    false,
+    'Wave AU Ruling 127: ADVERSE-PREM must NOT fire on non-UNEXHIBITED CONCEDED lines',
+  );
+  const unlayeredUnex = [
+    'CONCEDED LINKS: 1 -- Premise 2: UNEXHIBITED -- no verse footing provided.',
+    'DEFENSE STANDING: PROP-DEPENDENT -- L=3 c=1 -- one unexhibited premise.',
+  ].join('\n');
+  const hits = scanPkgLayFourLayerProof(unlayeredUnex, KJV27);
   assert.ok(
     hits.some(h => h.kind === 'ADVERSE-PREM'),
-    `ADVERSE-PREM must fire on unlayered CONCEDED (> 0), got: ${JSON.stringify(hits.map(h => h.kind))}`,
+    `ADVERSE-PREM must fire on unlayered UNEXHIBITED (> 0), got: ${JSON.stringify(hits.map(h => h.kind))}`,
   );
 
   // 5b. Pure stated concession is NOT falsely hit by ADVERSE-PREM
@@ -500,11 +509,11 @@ test('WAG-5 (Item 8 WALL-15572): ADVERSE-PREM fires on CONCEDED, layAllRulCards 
   assert.equal(layAllRulCards(txtWithCards, 'DEFENDER').length, 2);
   assert.equal(layAllRulCards(txtWithCards, 'CHALLENGER').length, 1);
 
-  // 5d. Section 4 & Section 5 header comments updated in panel_cure_audit.ts (WALL-15572)
+  // 5d. Section 4 & Section 5 header comments updated in panel_cure_audit.ts (Wave AU Ruling 127 + WALL-15572)
   const auditSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'core', 'panel_cure_audit.ts'), 'utf8');
   assert.ok(
-    auditSrc.includes('// 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED or CONCEDED > 0; WALL-15572)'),
-    'Section 4 header comment must document ADVERSE-PREM on both UNEXHIBITED and CONCEDED',
+    auditSrc.includes('// 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED > 0; Wave AU Ruling 127: UNEXHIBITED lines ONLY)'),
+    'Section 4 header comment must document ADVERSE-PREM on UNEXHIBITED lines ONLY',
   );
   assert.ok(
     auditSrc.includes('// 5. KEYSTONE & RESULT (symmetric full 4-layer proof + collision label in BOTH directions, Wave AF B3 / WALL-15572)'),
