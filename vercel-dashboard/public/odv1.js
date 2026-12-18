@@ -29,7 +29,9 @@ function odSide(e,p,m){return odRName(e,m)+(String(p||'')==='oracle'?' as The Or
 function odOpts(pre,sel){return ODV1_PICK.map(function(x){var off=!!ODV1_NOKEY[x[0]];var ver=ODV1_VER[x[0]];return '<option value="'+x[0]+'"'+(off?' disabled':'')+(x[0]===sel&&!off?' selected':'')+'>'+pre+esc(x[1])+(ver?' ('+esc(ver)+')':'')+(off?' (key needed)':'')+'</option>';}).join('');}
 function odOracle(me,other){if(odVal(me)==='oracle'){var o=document.getElementById(other);if(o)o.value='plain';}}
 function odJName(e,m){return odMName(m)||(e==='deepseek'?'DeepSeek':odEng(e));}
-function odJudgeWord(j){
+function odJudgeWord(j,row){
+ var rw=String(j&&j.result_word||'').trim().toUpperCase();
+ if(rw==='DEFENDER WINS'||rw==='CHALLENGER WINS'||rw==='UNDERDETERMINED')return rw;
  var raw=String(j&&j.verdict_raw||'');
  if(raw){
   var m,last=null,re=/\[AUDIT\s+v61:\s*ENGINE\s+RESULT[^\]]*\bWORD:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/gi;
@@ -41,21 +43,46 @@ function odJudgeWord(j){
  }
  var v=String(j&&j.verdict||'').trim().toUpperCase();
  if(v==='DEFENDER WINS'||v==='CHALLENGER WINS'||v==='UNDERDETERMINED')return v;
+ var dsRaw=String(j&&j.defense_standing||'').trim().toUpperCase();
+ var csRaw=String(j&&j.challenge_standing||'').trim().toUpperCase();
+ var ds=(dsRaw&&dsRaw!=='UNKNOWN')?dsRaw:'';
+ var cs=(csRaw&&csRaw!=='UNKNOWN')?csRaw:'';
+ var dc=(j&&j.conceded_links!==null&&j.conceded_links!==undefined&&j.conceded_links!==''&&isFinite(Number(j.conceded_links)))?Number(j.conceded_links):NaN;
+ var cc=(j&&j.challenger_conceded_links!==null&&j.challenger_conceded_links!==undefined&&j.challenger_conceded_links!==''&&isFinite(Number(j.challenger_conceded_links)))?Number(j.challenger_conceded_links):NaN;
+ var defCollapsed=(ds==='COLLAPSED'||(isFinite(dc)&&dc>=2));
+ var chalCollapsed=(cs==='COLLAPSED'||(isFinite(cc)&&cc>=2));
+ var hasDefInfo=Boolean(ds)||isFinite(dc);
+ var hasChalInfo=Boolean(cs)||isFinite(cc);
+ var createdMs=(row&&row.created_at)?Date.parse(row.created_at):NaN;
+ var r110From=Date.parse('2026-12-16T12:49:30Z');
+ var isR110=isNaN(createdMs)?(hasDefInfo||hasChalInfo):(createdMs>=r110From);
+ if(isR110){
+  var defFailed=(v==='BROKEN'||v==='WITHDRAWN'||v==='FORFEITED'||defCollapsed);
+  var chalFailed=(v==='CHALLENGER_BROKEN'||v==='CHALLENGER_FORFEITED'||chalCollapsed);
+  if(v==='CHALLENGER_BROKEN'||v==='CHALLENGER_FORFEITED')return defFailed?'UNDERDETERMINED':'DEFENDER WINS';
+  if(defFailed){
+   if(!hasChalInfo)return (v==='BROKEN'||v==='WITHDRAWN'||v==='FORFEITED')?v:'UNDERDETERMINED';
+   return chalFailed?'UNDERDETERMINED':'CHALLENGER WINS';
+  }
+  if(v==='HELD')return 'DEFENDER WINS';
+  if(/^PARTIAL(?:[-_\s]\d+)?$/.test(v))return hasDefInfo?'DEFENDER WINS':'UNDERDETERMINED';
+  return v||'?';
+ }
  if(v==='HELD')return 'DEFENDER WINS';
- if(v==='PARTIAL')return 'UNDERDETERMINED';
+ if(/^PARTIAL(?:[-_\s]\d+)?$/.test(v))return 'UNDERDETERMINED';
  if(v==='BROKEN'){
-  var ds=String(j&&j.defense_standing||'').toUpperCase(),cs=String(j&&j.challenge_standing||'').toUpperCase();
-  if(ds&&cs)return (/COLLAPSED/.test(ds)&&!/COLLAPSED/.test(cs))?'CHALLENGER WINS':'UNDERDETERMINED';
+  if(cs==='SELF-SUPPORTED')return 'CHALLENGER WINS';
+  if(hasDefInfo||hasChalInfo)return 'UNDERDETERMINED';
   return 'BROKEN';
  }
  return v||'?';
 }
-function odOutcomeSplit(js,fallbackSplit){
+function odOutcomeSplit(js,fallbackSplit,row){
  var arr=js||[],nc=arr.length;
  if(!nc)return String(fallbackSplit||'');
  var dw=0,cw=0,uw=0;
  for(var i=0;i<nc;i++){
-  var w=odJudgeWord(arr[i]);
+  var w=odJudgeWord(arr[i],row);
   if(w==='DEFENDER WINS')dw++;
   else if(w==='CHALLENGER WINS')cw++;
   else uw++;
@@ -73,7 +100,7 @@ function odPanelDisp(d){
  if(!pv)return '';
  return pv.toUpperCase()==='PARTIAL'?'UNDERDETERMINED':pv;
 }
-function odJLine(js){return (js||[]).map(function(j){return odJName(j.seat,j.model)+' '+odJudgeWord(j);}).join(' &middot; ');}
+function odJLine(js,row){return (js||[]).map(function(j){return odJName(j.seat,j.model)+' '+odJudgeWord(j,row);}).join(' &middot; ');}
 /* Wave AZ (`Ruling 131` / `#3971`): display actual Step 1/2 chain-survival outcomes per judge and panel, zero PARTIAL badges. */
 function odVSideT(d){return "each judge's chain-survival outcome between "+odRName(d&&d.defender_engine,d&&d.defender_model)+" (Defender) and "+odRName(d&&d.challenger_engine,d&&d.challenger_model)+" (Challenger)";}
 /* Times shown in Central, as the Summary's Date row already is (2026-10-17). */
@@ -98,7 +125,7 @@ function renderOdv1(){
  odLoadEng();
  return loadOdv1List('<p class="stamp">Any engine in either seat. One seat may argue as The Oracle (with the record); the other is plain. The engine seats a panel of three judges, none of them a debater or of a debater&#39;s family; Claude never judges. Live progress is tracked in Queue. Saved to debate_results.</p>');
 }
-function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at),pd=odPanelDisp(r)||'?',ps=String(r.panel_split||'').trim();return '<div class="item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span></div><span class="tag '+odTagCls(pd)+'">Panel: '+esc(pd)+(ps?' ('+esc(ps)+')':'')+'</span><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
+function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at),pd=odPanelDisp(r)||'?',ps=String(r.panel_split||'').trim();return '<div class="item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges,r)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span></div><span class="tag '+odTagCls(pd)+'">Panel: '+esc(pd)+(ps?' ('+esc(ps)+')':'')+'</span><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
 function launchOdv1(){
  var topic=odVal('odtopic').trim();if(topic.length<6){showErr('Give a fuller topic.');return;}clrErr();
  var a={p_topic:topic,p_def_engine:odVal('oddeng'),p_def_profile:odVal('oddprof'),p_ch_engine:odVal('odceng'),p_ch_profile:odVal('odcprof')};
@@ -136,7 +163,7 @@ function odOpen(id){
   var D=odSide(d.defender_engine,d.defender_profile,d.defender_model),C=odSide(d.challenger_engine,d.challenger_profile,d.challenger_model);
   var J=d.judges||[];
   var panelDisp=odPanelDisp(d);
-  var step2Split=odOutcomeSplit(J,d.panel_split);
+  var step2Split=odOutcomeSplit(J,d.panel_split,d);
   var h=x+'<h3>'+esc(d.topic||'')+'</h3><div class="meta"><span class="tag t-teal">'+esc(D)+' defends</span><span class="tag t-gold">'+esc(C)+' challenges</span><span class="tag '+odTagCls(panelDisp)+'">Panel: '+esc(panelDisp||'?')+(step2Split?' ('+esc(step2Split)+')':'')+'</span><span class="tag t-mut">'+esc(odCT(d.created_at))+'</span>'+(d.note?'<span class="tag t-red">'+esc(d.note)+'</span>':'')+'</div>';
   h+='<p class="stamp">Every grade on this page shows '+esc(odVSideT(d))+'.</p>';
   /* Summary block: who argued what, who won, how it was judged, when (operator order 2026-10-08). */
@@ -149,10 +176,10 @@ function odOpen(id){
    +row('Result',esc(won))
    +row('Defender',esc(odRName(d.defender_engine,d.defender_model))+' ('+esc(d.defender_model||'model not recorded')+'), '+prof(d.defender_profile)+', arguing '+esc(dpos))
    +row('Challenger',esc(odRName(d.challenger_engine,d.challenger_model))+' ('+esc(d.challenger_model||'model not recorded')+'), '+prof(d.challenger_profile)+', arguing '+esc(cpos))
-   +row('Panel',esc(panelDisp||'not finished')+(step2Split?' ('+esc(step2Split)+')':'')+(J.length?' &middot; '+odJLine(J):''))
+   +row('Panel',esc(panelDisp||'not finished')+(step2Split?' ('+esc(step2Split)+')':'')+(J.length?' &middot; '+odJLine(J,d):''))
    +row('Date',esc(ctm(d.created_at))+(d.run_token?' &middot; run '+esc(d.run_token):''))
    +'</div>';
-  h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){var jw=odJudgeWord(j);return '<div class="item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub">'+esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):'')+'</span></div><span class="tag '+odTagCls(jw)+'">'+esc(jw)+'</span></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(step2Split)+'</span></div><span class="tag '+odTagCls(panelDisp)+'">'+esc(panelDisp||'?')+'</span></div></div>';
+  h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){var jw=odJudgeWord(j,d);return '<div class="item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub">'+esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):'')+'</span></div><span class="tag '+odTagCls(jw)+'">'+esc(jw)+'</span></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(step2Split)+'</span></div><span class="tag '+odTagCls(panelDisp)+'">'+esc(panelDisp||'?')+'</span></div></div>';
   h+=turn('Defender &mdash; '+esc(D)+' &middot; Constructive [CR1]','who-def',odSAN(d.def_r1));
   h+=turn('Challenger &mdash; '+esc(C)+' &middot; Constructive [DR1]','who-cha',odSAN(d.cha_r1));
   h+=turn('Defender &mdash; '+esc(D)+' &middot; Rebuttal [CR2]','who-def',odSAN(d.def_r2));
@@ -161,7 +188,7 @@ function odOpen(id){
   h+=turn('Challenger &mdash; '+esc(C)+' &middot; Link Examination [DR3]','who-cha',odSAN(d.cha_r3));
   if(d.def_r4) h+=turn('Defender &mdash; '+esc(D)+' &middot; Closing Statement [CR4]','who-def',odSAN(d.def_r4));
   if(d.cha_r4) h+=turn('Challenger &mdash; '+esc(C)+' &middot; Closing Statement [DR4]','who-cha',odSAN(d.cha_r4));
-  J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j)),'who-syn',odSAN(j.verdict_raw));});
+  J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j,d)),'who-syn',odSAN(j.verdict_raw));});
   sh.innerHTML=h;
  }).catch(sheetFail);
 }
