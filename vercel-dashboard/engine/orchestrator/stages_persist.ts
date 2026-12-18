@@ -95,6 +95,7 @@ const DISPLAY_FALLBACK: Record<string, string> = {
   sol62: 'Sol 6.2',
   argon: 'Argon',
   neon: 'Neon',
+  helium: 'Google Gemini Helium',
 };
 
 /**

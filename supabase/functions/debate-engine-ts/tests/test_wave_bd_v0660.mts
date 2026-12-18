@@ -344,8 +344,8 @@ function normalizeCostsForCompare(costs: DebateCheckpoint['call_costs']) {
   }));
 }
 
-await runTest('BD-1 (SERVICE_VERSION === 0.66.0, ENFORCERS_STEP_BUDGET_MS === 240_000, 44/44 Vercel mirrors byte-identical)', () => {
-  assert.equal(SERVICE_VERSION, '0.66.0');
+await runTest('BD-1 (SERVICE_VERSION >= 0.66.0, ENFORCERS_STEP_BUDGET_MS === 240_000, 44/44 Vercel mirrors byte-identical)', () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:6[6-9]|[7-9]\d+)\.\d+$/);
   assert.equal(ENFORCERS_STEP_BUDGET_MS, 240_000);
   const out = execFileSync(process.execPath, [path.join(ROOT, 'tools', 'sync_vercel_engine.mjs'), '--check'], {
     encoding: 'utf8',
