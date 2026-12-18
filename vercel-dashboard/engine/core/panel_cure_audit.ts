@@ -1861,6 +1861,15 @@ export function runDeterministicCureAudit(
   }
 
   // Reverse check (LIVE K-SC): stale RULING card contradicting COLLISION POINTS or CONCEDED LINKS
+  // Wave BC (`WALL-15923 1(b)`): fail closed when `CONCEDED LINKS: N` yields fewer parsed premise
+  // numbers than declared `N` (`parsed.size < declaredCount`) so truncated/corrupted lines never
+  // emit false `K-SC` / `K-RECHK` "while CONCEDED LINKS spares Premise X" findings (`TS51 1519 sol`).
+  const readDeclaredConceded = (ln: string | undefined): number | null => {
+    const m = ln ? ln.replace(/[*_`]+/g, '').match(/CONCEDED\s+LINKS\s*:\s*(\d+)/i) : null;
+    return m ? Number(m[1]) : null;
+  };
+  const defDeclaredConc = readDeclaredConceded(dConcLine);
+  const chalDeclaredConc = readDeclaredConceded(cConcLine);
   const defCountedPrems = new Set<number>(dConcLine ? extractCountedPremiseNumsFromLine(dConcLine) : []);
   const chalCountedPrems = new Set<number>(cConcLine ? extractCountedPremiseNumsFromLine(cConcLine) : []);
   if (Array.isArray(J?.counted_premises_defender)) {
@@ -1869,6 +1878,8 @@ export function runDeterministicCureAudit(
   if (Array.isArray(J?.counted_premises_challenger)) {
     for (const n of J.counted_premises_challenger) if (Number.isInteger(Number(n))) chalCountedPrems.add(Number(n));
   }
+  const defCountComplete = defDeclaredConc === null || defCountedPrems.size >= defDeclaredConc;
+  const chalCountComplete = chalDeclaredConc === null || chalCountedPrems.size >= chalDeclaredConc;
 
   for (const rLine of rulingLinesRaw) {
     const rClean = rLine.replace(/[*_`]+/g, '').trim();
@@ -1920,7 +1931,7 @@ export function runDeterministicCureAudit(
       !/\b(?:SPARED|VOID)\b/.test(rGrade)
     ) {
       const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(premSideRaw) ? 'DEFENDER' : 'CHALLENGER';
-      const hasSideLine = side === 'DEFENDER' ? Boolean(dConcLine) : Boolean(cConcLine);
+      const hasSideLine = side === 'DEFENDER' ? Boolean(dConcLine) && defCountComplete : Boolean(cConcLine) && chalCountComplete;
       const countedSet = side === 'DEFENDER' ? defCountedPrems : chalCountedPrems;
       if (hasSideLine && !countedSet.has(premNum)) {
         pushItem(
@@ -2276,14 +2287,20 @@ export function applyCureReplyEdits(
         .replace(/[\u2018\u2019]/g, "'")
         .replace(/\s+/g, ' ')
         .trim();
+    // Wave BC (`BUG-R51-2`): keep `rawL4SpanRe` stop boundaries aligned 1:1 with `extractLineL4Spans`
+    // (`Premise \d+:`, `;\s*Premise`, `RULING`, `CONCEDED LINKS`, `OPEN:`) so in-place `K-L4LEN`
+    // splicing can never overwrite subsequent premises on a multi-premise line.
     const rawL4SpanRe =
-      /((?:[*_`]*DECIDES\s+)?[*_`]*\[L4\][*_`]*\s*:?\s*)(?:(["\u201c])([^"\u201d\n]+)(["\u201d])|((?:(?!(?:\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\s*\||\s*[*_`]*\[L[1-4]\])).)+))/gi;
+      /((?:[*_`]*DECIDES\s+)?[*_`]*\[L4\][*_`]*\s*:?\s*)(?:(["\u201c])([^"\u201d\n]+)(["\u201d])|((?:(?!(?:\s*(?:--|\u2014|\u2013)\s*[*_`]*?(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS|OPEN)[*_`]*\s*:|(?<=[.!?])\s+[*_`]*OPEN[*_`]*\s*:|\s*;\s*[*_`]*Premise\b|\s+[*_`]*Premise\s+\d+[*_`]*\s*:|\s+[*_`]*(?:CHALLENGER\s+)?CONCEDED\s+LINKS[*_`]*\s*:|\s+[*_`]*RULING[*_`]*\s*(?:--|\u2014|\u2013|:)|\s*\||\s*[*_`]*\[L[1-4]\])).)+))/gi;
     const l4LenItems = nonTallyItems.filter(
       it => String(it?.rule || '').toUpperCase() === 'K-L4LEN' && (!it.status || String(it.status).toUpperCase() === 'CURED'),
     );
     const textLines = text.split('\n');
     for (const it of l4LenItems) {
-      const respSrc = String((it as { response_line?: string }).response_line || '');
+      const respSrc = String((it as { response_line?: string }).response_line || '').replace(
+        /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:(?:CURED|CHANGE(?:\s+TO)?|RESTATED)\s*(?:--|\u2014|\u2013|:|\|\|)?\s*)?K-L4LEN(?:\s*\([^)\n]*\))?\s*(?::|--|\|\||\u2014|\u2013)\s*/i,
+        '',
+      );
       const tightSpans = extractLineL4Spans(respSrc).filter(sp => sp.measured.length <= L4_MAX_CHARS);
       if (tightSpans.length === 0) continue;
       const origLine = String(it.line || '').trim();
@@ -4522,7 +4539,7 @@ export function auditPostRecomputeContradictions(text: string): {
       const alClean = lines[j].replace(/[*_`]+/g, '').trim();
       if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(alClean)) break;
       if (/^APPLIED(?:\s*\[[^\]]*\])?\s*:/i.test(alClean)) {
-        if (/\[superseded\s+after\s+send-back\s+recompute/i.test(alClean)) break;
+        if (/\[superseded\s+(?:after\s+send-back\s+)?recompute/i.test(alClean)) break;
         if (
           /\b(?:so\s+the\s+premise\s+and\s+keystone\s+fail|the\s+record\s+shows\s+it\s+does\s+not|answers?\s+to\s+[^.;]{1,60}\s+MISS\b|reduces\s+of\s+the\s+Holy\s+Ghost|places?\s+a\s+begetting\s+inside\s+the\s+espousal|fails?\s+at\s+collision|not\s+established\s+by\s+the\s+cited\s+rows)\b/i.test(
             alClean,

@@ -1492,6 +1492,7 @@ export function rewriteVerdictSummary(
   text: string,
   originalTag: string | null | undefined,
   finalTag: string | null | undefined,
+  hadSendBack = true,
 ): VerdictSummaryRewriteResult {
   const f0 = String(originalTag || '').trim().toUpperCase();
   const f1 = String(finalTag || '').trim().toUpperCase();
@@ -1500,12 +1501,13 @@ export function rewriteVerdictSummary(
   }
   const rx = new RegExp(`^[ \\t*_]*${f0}\\b[*_]*(?=\\s*(?:--|[:.]|\\(|\\u2014|\\u2013|\\s+[A-Z\\[]))`);
   const replacements: Array<[string, string]> = [];
+  const reasonPhrase = hadSendBack ? 'after send-back' : 'on recompute';
   let changed = false;
   const out = String(text || '')
     .split('\n')
     .map(l => {
       if (rx.test(l) && !/^\s*VERDICT\s+SUMMARY\s*:/i.test(l)) {
-        const nw = `VERDICT SUMMARY: ${f1} (superseded original ${f0.toLowerCase()} summary after send-back; see RESULT and KEYSTONE)`;
+        const nw = `VERDICT SUMMARY: ${f1} (superseded original ${f0.toLowerCase()} summary ${reasonPhrase}; see RESULT and KEYSTONE)`;
         replacements.push([l, nw]);
         changed = true;
         return nw;
@@ -1626,8 +1628,11 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     .replace(/[\u2018\u2019]/g, "'");
   const out: Array<{ raw: string; measured: string }> = [];
   const headRe = /(?:DECIDES\s+)?\[L4\]\s*:?\s*/gi;
+  // Wave BC (`BUG-R51-2`): bound `[L4]` spans before any subsequent premise/ruling/header marker
+  // (`Premise \d+:`, `;\s*Premise`, `RULING`, `CONCEDED LINKS`) so a multi-premise line like TS51
+  // `1519 sol` `L17` can never match from Premise 3 across Premises 4 & 5 into another `[L1]`.
   const stopRe =
-    /\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS|OPEN)\s*:|(?<=[.!?])\s+OPEN\s*:|\s*\||\s*\[L([1-4])\]/gi;
+    /\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS|OPEN)\s*:|(?<=[.!?])\s+OPEN\s*:|\s*;\s*Premise\b|\s+Premise\s+\d+\s*:|\s+(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:|\s+RULING\s*(?:--|\u2014|\u2013|:)|\s*\||\s*\[L([1-4])\]/gi;
   let hm: RegExpExecArray | null;
   while ((hm = headRe.exec(clean)) !== null) {
     const beforeTag = clean.slice(0, hm.index);

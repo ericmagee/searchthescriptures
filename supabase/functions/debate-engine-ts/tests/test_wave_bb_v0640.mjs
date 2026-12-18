@@ -48,7 +48,7 @@ const jTerra = ts50Judgments.find(j => j.id === 1517);
 assert.ok(jErgo && jSol && jTerra, 'Real stored TS50 judgments 1515/1516/1517 must exist');
 
 await runTest('BB-1 (Version + Ruling 153 ember11 preserved)', () => {
-  assert.equal(SERVICE_VERSION, '0.64.0');
+  assert.match(SERVICE_VERSION, /^0\.(?:6[4-9]|[7-9]\d+)\.\d+$/);
   const san = sanitizeProviderRequest({
     fam: 'meta',
     model: 'meta/muse-ember-1.1',

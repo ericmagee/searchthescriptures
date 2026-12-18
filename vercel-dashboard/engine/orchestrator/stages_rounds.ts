@@ -70,7 +70,7 @@ import {
   JUDGE_ENFORCER_SYS,
 } from '../prompts/panel_prompts.ts';
 import { runErgoOversightGate } from './stages_panel.ts';
-import { toCallCostEntry } from './transports.ts';
+import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -3904,6 +3904,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
   );
 
   let primaryReply = '';
+  const primaryT0 = Date.now();
   try {
     const res = await transports.llm.call({
       stage: stageLabel,
@@ -3921,9 +3922,14 @@ export async function runMidDebateConcededGroundForfeitCheck(
     costs.push(toCallCostEntry(stageLabel, primarySeat.seat, primarySeat.api_model, res));
     primaryReply = String(res.text || '');
   } catch (err) {
-    const partialCost = (err as { call_cost?: CallCostEntry } | null)?.call_cost;
-    if (partialCost && typeof partialCost === 'object') costs.push(partialCost);
     const errMsg = err instanceof Error ? err.message : String(err);
+    const partialCost = (err as { call_cost?: CallCostEntry } | null)?.call_cost;
+    if (partialCost && typeof partialCost === 'object') {
+      costs.push(partialCost);
+    } else {
+      // Wave BC (`BUG-R51-3` sibling): fail-closed unpriced timeout/error entry for `s30` cost accounting.
+      costs.push(toFailedCallCostEntry(stageLabel, primarySeat.seat, primarySeat.api_model, Date.now() - primaryT0, errMsg));
+    }
     for (const c of candidates) {
       logs.push({
         run_token: cp.run_token,
@@ -4181,6 +4187,7 @@ export async function stageMidDebateGrants(
 
   const timeoutMs = Math.max(50, opts?.timeoutMs ?? MID_DEBATE_GRANTS_TIMEOUT_MS);
   const newCosts = [...cp.call_costs];
+  const t0 = Date.now();
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     const llmPromise = transports.llm.call({
@@ -4284,6 +4291,11 @@ export async function stageMidDebateGrants(
     const partialCost = (err as { call_cost?: CallCostEntry } | null)?.call_cost;
     if (partialCost && typeof partialCost === 'object') {
       newCosts.push(partialCost);
+    } else {
+      // Wave BC (`BUG-R51-3`): emit fail-closed unpriced timeout/error entry (`cost_usd: null`,
+      // `priced: false`, `finish_reason: 'timeout' | 'error'`, `elapsed_ms`) so timed-out
+      // `MID_DEBATE_GRANTS_R2`/`R3` calls never vanish silently from `call_costs` (`s30`).
+      newCosts.push(toFailedCallCostEntry(stageId, ergoSeat.seat, ergoSeat.api_model, Date.now() - t0, msg));
     }
     const note = `[AUDIT: ${stageId} SKIPPED -- ${msg}; falling back to deterministic harvestSideGrants]`;
     const skippedRes = {

@@ -1191,9 +1191,11 @@ export function syncKeystoneRulingCard(
   text: string,
   keystoneId: string,
   newStatus: 'STANDS' | 'BROKEN' | 'WITHDRAWN',
+  hadSendBack = true,
 ): string {
   const kid = String(keystoneId || '').trim().toUpperCase();
   if (!/^D\d+$/.test(kid)) return String(text || '');
+  const recomputeTag = hadSendBack ? 'after send-back recompute (pkgRCD)' : 'recompute (pkgRCD)';
   const kmRx = new RegExp(`^(?:LINK\\s+)?${kid}(?:\\s*\\([^)]*\\))?$`, 'i');
   const lines = String(text || '').split('\n');
   const headerRe =
@@ -1232,19 +1234,19 @@ export function syncKeystoneRulingCard(
       if (!al.trim() || /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) {
         break;
       }
-      if (/^\s*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:/i.test(alClean)) {
+      if (/^\s*APPLIED(?:\s*\[superseded\s+(?:after\s+send-back\s+)?recompute[^\]]*\])?\s*:/i.test(alClean)) {
         const prefixAppliedSupersede = () => {
           const leadWs = (al.match(/^(\s*)/) || ['', ''])[1];
           const bodyMatch = al.match(
-            /^\s*[*_`]*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*[*_`]*:\s*[*_`]*(.*)$/i,
+            /^\s*[*_`]*APPLIED(?:\s*\[superseded\s+(?:after\s+send-back\s+)?recompute[^\]]*\])?\s*[*_`]*:\s*[*_`]*(.*)$/i,
           );
           const originalBody = (
             bodyMatch
               ? bodyMatch[1]
-              : alClean.replace(/^APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:\s*/i, '')
+              : alClean.replace(/^APPLIED(?:\s*\[superseded\s+(?:after\s+send-back\s+)?recompute[^\]]*\])?\s*:\s*/i, '')
           ).trim();
           lines[j] =
-            `${leadWs}APPLIED [superseded after send-back recompute (pkgRCD): grade moved to ${newStatus}]: ${originalBody}`;
+            `${leadWs}APPLIED [superseded ${recomputeTag}: grade moved to ${newStatus}]: ${originalBody}`;
         };
         if (newStatus === 'STANDS') {
           prefixAppliedSupersede();
