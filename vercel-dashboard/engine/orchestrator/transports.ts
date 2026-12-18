@@ -2219,7 +2219,7 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           jfl_note: r.jfl_note != null ? String(r.jfl_note) : undefined,
           pricing_model: r.pricing_model != null ? String(r.pricing_model) : undefined,
           can_judge: r.can_judge !== false,
-          can_enforce: r.can_enforce === true || ['ember11', 'sol62', 'grok', 'neon'].includes(String(r.seat || '')),
+          can_enforce: r.can_enforce === true || ['helium', 'sol62', 'ember11', 'grok', 'neon'].includes(String(r.seat || '')),
           can_debate: r.can_debate !== false,
         });
       }
