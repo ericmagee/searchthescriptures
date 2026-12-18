@@ -21,3 +21,6 @@ Not checked by me: the other prompt constants whole; the plain defender prompt; 
 - Line 2 as reworded ("answering order"), with its note setting it apart from line 100's text-order rule: PASS.
 - Line 1 with "within the [L3] 6-verse cap" (cap sentence found at line 88: "at most 6 verses MAX per block"): F1 STANDS. The rule still orders the whole range quoted wherever a served range is cited; Sight 1822 cites Matthew 1:18-25, eight verses, which cannot be quoted whole within six, so the line cannot be kept there; a five-verse range (Hebrews 2:14-18) would take nearly the whole block. The fault it answers is a wrong reference for quoted words. Wanted as before: "Cite quoted words to the verse that holds them; where a served row cites them by a range, cite that range."
 - Sight 1829 section unchanged: AGREE, with the two further live sentences named above.
+
+## d3 (md5 f168fa52): PASS
+Diff against d2 is the title, line 1 and its note, and the 1829 sentence only. Line 1 reads "QUOTED WORDS TO THEIR VERSE. Cite quoted words to the verse that holds them; where a served row cites them by a range, cite that range." The 1829 section names PRESSED-WORD ANSWER and the parallel-witness sentence. Line 2 unchanged from d2 (PASS). Not checked by me: the round line numbers in the note to AG.
