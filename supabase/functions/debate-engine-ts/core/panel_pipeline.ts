@@ -915,11 +915,13 @@ export function runCureEvaluate(
         cureMovedPairs.push({ pair: pairKey, old_grade: oldG, new_grade: newG });
       }
     }
+    const cureChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(outcome.raw_text, updatedRaw);
     const postCureSync = syncPostSendBackJudgmentLines(updatedRaw, {
       origVerdict: outcome.framework_verdict,
       syncStandingAndResult: true,
       rounds: rounds || null,
       ...(cureMovedPairs.length > 0 ? { movedPairs: cureMovedPairs } : {}),
+      ...(cureChangedAnswerChecks.length > 0 ? { changedAnswerChecks: cureChangedAnswerChecks } : {}),
     });
     if (postCureSync.text !== updatedRaw) {
       updatedRaw = postCureSync.text;
@@ -2765,57 +2767,118 @@ export interface ChangedAnswerCheckDelta {
  * send-back or Gate edits), returning exact side + verse + `delta_meets` (`+1` / `-1`) +
  * explicit `premise_num`/`link_id` (when tagged) + neighbor verses for Step `5c` tally sync.
  */
-export function collectChangedAnswerChecksBetweenTexts(
-  beforeText: string,
-  afterText: string,
-): ChangedAnswerCheckDelta[] {
-  const parseLines = (
-    txt: string,
-  ): Array<{
-    side: 'DEF' | 'CHAL';
+interface ParsedAnswerCheckEntry {
+  lineIdx: number;
+  side: 'DEF' | 'CHAL';
+  verse: string;
+  grade: 'MEETS' | 'MISSES' | 'FAILS';
+  premise_num: number | null;
+  link_id: string | null;
+}
+
+/**
+ * Wave BB (`BUG-R50-2`): Parse all `ANSWER CHECK:` lines with `MEETS|MISSES|FAILS`, tolerating
+ * `[CRn]`/`[DRn]`-omitted Send-Back/Gate `CHANGE TO` updates (e.g. TS50 Terra L50 `ANSWER CHECK:
+ * Hebrews 7:14 -- MEETS`, L57 `ANSWER CHECK: Isaiah 7:14 -- MEETS`) by inheriting side from the
+ * nearest preceding (or following) tagged `ANSWER CHECK:` line.
+ */
+function parseAnswerCheckEntries(lines: string[]): ParsedAnswerCheckEntry[] {
+  const raw: Array<{
+    lineIdx: number;
+    explicitSide: 'DEF' | 'CHAL' | null;
     verse: string;
     grade: 'MEETS' | 'MISSES' | 'FAILS';
     premise_num: number | null;
     link_id: string | null;
-  }> => {
-    const out: Array<{
-      side: 'DEF' | 'CHAL';
-      verse: string;
-      grade: 'MEETS' | 'MISSES' | 'FAILS';
-      premise_num: number | null;
-      link_id: string | null;
-    }> = [];
-    for (const rawL of String(txt || '').split('\n')) {
-      const cl = rawL
-        .replace(/[*_`]+/g, '')
-        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
-        .trim();
-      if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
-      const sm =
-        cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) ||
-        cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
-      if (!sm) continue;
-      const gm = cl.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/i);
-      if (!gm) continue;
-      const vm = cl.match(/^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)/i);
-      const side: 'DEF' | 'CHAL' = /^CR/i.test(sm[1]) ? 'DEF' : 'CHAL';
-      const grade = gm[1].toUpperCase() as 'MEETS' | 'MISSES' | 'FAILS';
-      const headerPart = cl.split(/(?:--|\u2014|\u2013)\s*MEANS\s*:/i)[0] || sm[0];
-      const premM = headerPart.match(/\b(?:(defender|challenger)\s+)?Premise\s+(\d+)\b/i);
-      const premSideOk =
-        !premM ||
-        !premM[1] ||
-        (side === 'DEF' ? /^d/i.test(premM[1]) : /^c/i.test(premM[1]));
-      const premiseNum = premM && premSideOk ? Number(premM[2]) : null;
-      const linkM = headerPart.match(side === 'DEF' ? /\b(D\d+)\b/i : /\b(C\d+)\b/i);
-      const linkId = linkM ? linkM[1].toUpperCase() : null;
-      out.push({ side, verse: (vm ? vm[1] : '').trim(), grade, premise_num: premiseNum, link_id: linkId });
+    headerPart: string;
+  }> = [];
+  for (let idx = 0; idx < lines.length; idx++) {
+    const cl = lines[idx]
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .trim();
+    if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
+    const gm = cl.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/i);
+    if (!gm) continue;
+    const sm =
+      cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) ||
+      cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
+    let explicitSide: 'DEF' | 'CHAL' | null = sm ? (/^CR/i.test(sm[1]) ? 'DEF' : 'CHAL') : null;
+    const headerPart =
+      cl.split(/(?:--|\u2014|\u2013)\s*(?:MEANS\s*:|ANSWER\s*:|MEETS\b|MISSES\b|FAILS\b)/i)[0] ||
+      (sm ? sm[0] : cl);
+    if (!explicitSide) {
+      if (/\bDEFENDER\b/i.test(headerPart)) explicitSide = 'DEF';
+      else if (/\bCHALLENGER\b/i.test(headerPart)) explicitSide = 'CHAL';
     }
-    return out;
-  };
+    const vm = cl.match(/^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)/i);
+    const grade = gm[1].toUpperCase() as 'MEETS' | 'MISSES' | 'FAILS';
+    const premM = headerPart.match(/\b(?:(defender|challenger)\s+)?Premise\s+(\d+)\b/i);
+    const linkM =
+      explicitSide === 'DEF'
+        ? headerPart.match(/\b(D\d+)\b/i)
+        : explicitSide === 'CHAL'
+          ? headerPart.match(/\b(C\d+)\b/i)
+          : headerPart.match(/\b([DC]\d+)\b/i);
+    if (!explicitSide && linkM) {
+      explicitSide = /^D/i.test(linkM[1]) ? 'DEF' : 'CHAL';
+    }
+    raw.push({
+      lineIdx: idx,
+      explicitSide,
+      verse: (vm ? vm[1] : '').trim(),
+      grade,
+      premise_num: premM ? Number(premM[2]) : null,
+      link_id: linkM ? linkM[1].toUpperCase() : null,
+      headerPart,
+    });
+  }
+  const out: ParsedAnswerCheckEntry[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    let side = raw[i].explicitSide;
+    if (!side) {
+      for (let p = i - 1; p >= 0; p--) {
+        if (raw[p].explicitSide) {
+          side = raw[p].explicitSide;
+          break;
+        }
+      }
+    }
+    if (!side) {
+      for (let n = i + 1; n < raw.length; n++) {
+        if (raw[n].explicitSide) {
+          side = raw[n].explicitSide;
+          break;
+        }
+      }
+    }
+    if (!side) continue;
+    let premiseNum = raw[i].premise_num;
+    if (premiseNum !== null) {
+      const pm = raw[i].headerPart.match(/\b(defender|challenger)\s+Premise\s+\d+\b/i);
+      if (pm && (side === 'DEF' ? !/^d/i.test(pm[1]) : !/^c/i.test(pm[1]))) {
+        premiseNum = null;
+      }
+    }
+    out.push({
+      lineIdx: raw[i].lineIdx,
+      side,
+      verse: raw[i].verse,
+      grade: raw[i].grade,
+      premise_num: premiseNum,
+      link_id: raw[i].link_id,
+    });
+  }
+  return out;
+}
+
+export function collectChangedAnswerChecksBetweenTexts(
+  beforeText: string,
+  afterText: string,
+): ChangedAnswerCheckDelta[] {
   // Wave R (`BUG-TS15-4`): unwrap JSON-wrapped judgment payloads before scanning ANSWER CHECK lines.
-  const before = parseLines(krulText(beforeText).T);
-  const after = parseLines(krulText(afterText).T);
+  const before = parseAnswerCheckEntries(String(krulText(beforeText).T || '').split('\n'));
+  const after = parseAnswerCheckEntries(String(krulText(afterText).T || '').split('\n'));
   const deltas: ChangedAnswerCheckDelta[] = [];
   for (const side of ['DEF', 'CHAL'] as const) {
     const bSide = before.filter(x => x.side === side);
@@ -4500,7 +4563,10 @@ export function syncPostSendBackJudgmentLines(
     ? checkKTally(text, { allowMissingForLegacy: false })
     : null;
   const hasSupersededTallyLine5c = textLines.some(l =>
-    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*P\d+\b[^\n]*\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT)\s+after\s+send-back\s+recompute/i.test(
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*P\d+\b[^\n]*\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT|DEF|CHAL)\b[^\]]*after\s+send-back\s+recompute/i.test(
+      l,
+    ) ||
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*TALLY\s+TOTAL\b[^\n]*\[superseded\s+original\s+(?:TALLY\s+TOTAL|ANSWER\s+CHECKS)\b[^\]]*after\s+send-back\s+recompute/i.test(
       l,
     ),
   );
@@ -4778,33 +4844,24 @@ export function syncPostSendBackJudgmentLines(
       else sCnt++;
     }
 
+    const parsedAc5c = parseAnswerCheckEntries(textLines);
     const acStats = {
       DEF: { meets: 0, misses: 0, fails: 0, total: 0 },
       CHAL: { meets: 0, misses: 0, fails: 0, total: 0 },
     };
-    for (const rawL of textLines) {
-      const cl = rawL
-        .replace(/[*_`]+/g, '')
-        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
-        .trim();
-      if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
-      const sm = cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) || cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
-      if (!sm) continue;
-      const sideKey = /^CR/i.test(sm[1]) ? 'DEF' : 'CHAL';
-      const gm = cl.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/i);
-      if (!gm) continue;
-      const g = gm[1].toUpperCase();
-      if (g === 'MEETS') acStats[sideKey].meets++;
-      else if (g === 'MISSES') acStats[sideKey].misses++;
-      else acStats[sideKey].fails++;
-      acStats[sideKey].total++;
+    for (const ent of parsedAc5c) {
+      if (ent.grade === 'MEETS') acStats[ent.side].meets++;
+      else if (ent.grade === 'MISSES') acStats[ent.side].misses++;
+      else acStats[ent.side].fails++;
+      acStats[ent.side].total++;
     }
 
-    // Wave Q (`BUG-TS14-2`): sync per-point `ANSWER CHECKS: DEF m/t MEETS, CHAL a/b MEETS` when
-    // `E-ANS` send-back / Gate flips changed `ANSWER CHECK:` grades (`qwen4max 1406 L106-108`,
-    // `chatgpt 1408 L108`), keeping per-point numerators bounded within `[0, total]` and consistent
-    // with the recomputed `TALLY TOTAL` counts.
-    if (changedAnswerChecks.length > 0 && pEntries5c.length > 0) {
+    // Wave Q (`BUG-TS14-2`) + Wave BB (`BUG-R50-2`): recompute per-point `ANSWER CHECKS: DEF m/t MEETS,
+    // CHAL a/b MEETS` directly from the final post-Send-Back/Gate `ANSWER CHECK:` lines whenever the
+    // `P1..Pn` totals align cleanly with `parsedAc5c` (fixing both judge initial miscounts like TS50
+    // Ergo `P5: 8/8 -> 6/8` and `[CR4]`-omitted `CHANGE TO` updates like TS50 Terra `P6: 4/8 -> 6/8`),
+    // falling back to the bounded `changedAnswerChecks` delta router for synthetic/partial fixtures.
+    if (pEntries5c.length > 0 && (changedAnswerChecks.length > 0 || parsedAc5c.length > 0)) {
       const normRefTokens = (v: string): { full: string; bookChap: string; verses: number[] } => {
         const clean = v.replace(/\s+/g, ' ').trim();
         const m = clean.match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)(?:\s*-\s*(\d+))?/i);
@@ -4887,8 +4944,11 @@ export function syncPostSendBackJudgmentLines(
         textLines[lineIdx] = `${lineNoCr}${cr}`;
         return true;
       };
-      const getEntryCtxLow = (ent: { ptKey: string; pairKey: string | null }): string => {
+      const getEntryCtxLow = (ent: { lineIdx?: number; ptKey: string; pairKey: string | null }): string => {
         const parts: string[] = [pointContextText5c.get(ent.ptKey) || ''];
+        if (typeof ent.lineIdx === 'number' && textLines[ent.lineIdx]) {
+          parts.push(textLines[ent.lineIdx]);
+        }
         if (ent.pairKey) {
           for (const lk of ent.pairKey.split(/\s+VS\s+/i)) {
             const rCtx = linkRulingContext5c.get(lk.toUpperCase());
@@ -4898,182 +4958,285 @@ export function syncPostSendBackJudgmentLines(
         return parts.join(' ').replace(/\bPsalm\b/gi, 'Psalms').toLowerCase();
       };
 
-      // Build same-side ANSWER CHECK verse sequence so even callers without explicit `neighbor_verses`
-      // get block-aware neighbor affinity (e.g. `Isaiah 7:14` surrounded by `Matthew 1:23` & `Luke 1:34` -> `P6`).
-      const acSideVerses: Record<'DEF' | 'CHAL', string[]> = { DEF: [], CHAL: [] };
-      for (const rawL of textLines) {
-        const cl = rawL
-          .replace(/[*_`]+/g, '')
-          .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
-          .trim();
-        if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
-        const sm =
-          cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) ||
-          cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
-        if (!sm) continue;
-        const vm = cl.match(/^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)/i);
-        if (!vm) continue;
-        acSideVerses[/^CR/i.test(sm[1]) ? 'DEF' : 'CHAL'].push(vm[1].trim());
+      // Wave BB (`BUG-R50-2`): Direct final-`ANSWER CHECK` alignment recomputation per side.
+      // Aligns each `P1..Pn` (size `t_i`) to its exact non-overlapping ordered slice of final
+      // `ANSWER CHECK:` lines (`sum(t_i) <= sideAc.length`), eliminating cumulative delta drift
+      // over judge-written initial numerators. Sides whose `ANSWER CHECK:` lines carry explicit
+      // `premise_num`/`link_id` tags (`WW-5b` non-contiguous order) skip contiguous slicing and
+      // stay on Pass 0 exact link/premise routing.
+      const directlyRecomputedSides = new Set<'DEF' | 'CHAL'>();
+      for (const side of ['DEF', 'CHAL'] as const) {
+        const sideAc = parsedAc5c.filter(x => x.side === side);
+        if (sideAc.length === 0) continue;
+        if (sideAc.some(x => x.link_id !== null || x.premise_num !== null)) continue;
+        const pCounts = pEntries5c.map(ent => getPointSideCount(ent.lineIdx, side));
+        if (!pCounts.every((c): c is { m: number; t: number } => Boolean(c && c.t > 0))) continue;
+        const totals = pCounts.map(c => c.t);
+        const sumT = totals.reduce((a, b) => a + b, 0);
+        const N = sideAc.length;
+        const K = pEntries5c.length;
+        if (sumT <= 0 || sumT > N) continue;
+
+        const ctxLows = pEntries5c.map(ent => getEntryCtxLow(ent));
+        const suffixMin = new Array<number>(K + 1).fill(0);
+        for (let i = K - 1; i >= 0; i--) suffixMin[i] = suffixMin[i + 1] + totals[i];
+
+        const windowVerseScore = (i: number, s: number): number => {
+          let sc = 0;
+          const ctx = ctxLows[i];
+          const t = totals[i];
+          for (let j = s; j < s + t; j++) {
+            sc += ctxMatchesVerse(ctx, sideAc[j].verse);
+          }
+          return sc;
+        };
+
+        let starts: number[] | null = null;
+        if (sumT === N) {
+          starts = [];
+          let cur = 0;
+          for (let i = 0; i < K; i++) {
+            starts.push(cur);
+            cur += totals[i];
+          }
+        } else {
+          // Exact DP over ordered non-overlapping windows `[s_i, s_i + t_i - 1]`
+          const NEG = -1e9;
+          const dp: number[][] = Array.from({ length: K }, () => new Array<number>(N).fill(NEG));
+          const prevStart: number[][] = Array.from({ length: K }, () => new Array<number>(N).fill(-1));
+          const maxStart0 = N - suffixMin[0];
+          for (let s = 0; s <= maxStart0; s++) {
+            dp[0][s] = windowVerseScore(0, s);
+          }
+          for (let i = 1; i < K; i++) {
+            const minS = totals.slice(0, i).reduce((a, b) => a + b, 0);
+            const maxS = N - suffixMin[i];
+            for (let s = minS; s <= maxS; s++) {
+              const wSc = windowVerseScore(i, s);
+              let bestVal = NEG;
+              let bestP = -1;
+              const prevLen = totals[i - 1];
+              for (let p = 0; p + prevLen <= s; p++) {
+                if (dp[i - 1][p] <= NEG / 2) continue;
+                const contigBonus = p + prevLen === s ? 0.01 : 0;
+                const cand = dp[i - 1][p] + wSc + contigBonus;
+                if (cand > bestVal) {
+                  bestVal = cand;
+                  bestP = p;
+                }
+              }
+              if (bestP >= 0) {
+                dp[i][s] = bestVal;
+                prevStart[i][s] = bestP;
+              }
+            }
+          }
+          let bestEndVal = NEG;
+          let bestLastS = -1;
+          for (let s = 0; s <= N - totals[K - 1]; s++) {
+            if (dp[K - 1][s] > bestEndVal) {
+              bestEndVal = dp[K - 1][s];
+              bestLastS = s;
+            }
+          }
+          if (bestLastS >= 0) {
+            const candStarts = new Array<number>(K).fill(0);
+            let curS = bestLastS;
+            for (let i = K - 1; i >= 0; i--) {
+              candStarts[i] = curS;
+              curS = prevStart[i][curS];
+            }
+            const groundedCount = candStarts.filter((st, idx) => windowVerseScore(idx, st) > 0).length;
+            if (bestEndVal > 0 && groundedCount >= Math.ceil(K / 2)) {
+              starts = candStarts;
+            }
+          }
+        }
+
+        if (starts) {
+          directlyRecomputedSides.add(side);
+          for (let i = 0; i < K; i++) {
+            const st = starts[i];
+            const t = totals[i];
+            let meetsCnt = 0;
+            for (let j = st; j < st + t; j++) {
+              if (sideAc[j].grade === 'MEETS') meetsCnt++;
+            }
+            if (setPointSideCount(pEntries5c[i].lineIdx, side, meetsCnt)) {
+              tallyChanged = true;
+            }
+          }
+        }
       }
-      const lookupNeighbors = (fl: ChangedAnswerCheckDelta, occCursor: Map<string, number>): string[] => {
-        if (Array.isArray(fl.neighbor_verses) && fl.neighbor_verses.length > 0) {
-          return fl.neighbor_verses;
-        }
-        const seq = acSideVerses[fl.side];
-        const targetTok = normRefTokens(fl.verse);
-        const cKey = `${fl.side}|${targetTok.full}`;
-        const startAt = occCursor.get(cKey) || 0;
-        let foundIdx = -1;
-        for (let k = startAt; k < seq.length; k++) {
-          const kt = normRefTokens(seq[k]);
-          if (
-            kt.full === targetTok.full ||
-            (kt.bookChap && kt.bookChap === targetTok.bookChap && kt.verses.some(v => targetTok.verses.includes(v)))
-          ) {
-            foundIdx = k;
-            occCursor.set(cKey, k + 1);
-            break;
-          }
-        }
-        if (foundIdx < 0) return [];
-        const outN: string[] = [];
-        for (let d = 1; d <= 4; d++) {
-          if (foundIdx - d >= 0) outN.push(seq[foundIdx - d]);
-          if (foundIdx + d < seq.length) outN.push(seq[foundIdx + d]);
-        }
-        return outN;
-      };
-      const occCursor = new Map<string, number>();
-      const enrichedFlips = changedAnswerChecks.map(fl => ({
-        fl,
-        neighbors: lookupNeighbors(fl, occCursor),
-      }));
 
-      // Score each eligible P<n> using direct verse match (+10 exact / +3 chapter),
-      // neighbor-block verse match (weighted closer neighbors first), and moved-point tie-breaker (+2).
-      // Require positive verse or neighbor evidence unless strictly 1 eligible point has headroom.
-      const scoreFlipForEntry = (
-        fl: ChangedAnswerCheckDelta,
-        neighbors: string[],
-        ent: { lineIdx: number; ptKey: string; pairKey: string | null; pLineMoved: boolean },
-      ): { total: number; evidence: number; exact: boolean } => {
-        const cnt = getPointSideCount(ent.lineIdx, fl.side);
-        if (!cnt || cnt.t <= 0) return { total: -1, evidence: 0, exact: false };
-        const nextM = cnt.m + fl.delta_meets;
-        if (nextM < 0 || nextM > cnt.t) return { total: -1, evidence: 0, exact: false };
-        const ctxLow = getEntryCtxLow(ent);
-        const vScore = ctxMatchesVerse(ctxLow, fl.verse);
-        let nScore = 0;
-        for (let ni = 0; ni < neighbors.length; ni++) {
-          const nm = ctxMatchesVerse(ctxLow, neighbors[ni]);
-          if (nm >= 10) nScore += ni < 2 ? 6 : 3;
+      const fallbackAnswerChecks = changedAnswerChecks.filter(fl => !directlyRecomputedSides.has(fl.side));
+      if (fallbackAnswerChecks.length > 0) {
+        // Build same-side ANSWER CHECK verse sequence so even callers without explicit `neighbor_verses`
+        // get block-aware neighbor affinity (e.g. `Isaiah 7:14` surrounded by `Matthew 1:23` & `Luke 1:34` -> `P6`).
+        const acSideVerses: Record<'DEF' | 'CHAL', string[]> = { DEF: [], CHAL: [] };
+        for (const ent of parsedAc5c) {
+          if (ent.verse) acSideVerses[ent.side].push(ent.verse);
         }
-        const evidence = vScore + nScore;
-        const moveBonus = ent.pLineMoved ? 2 : 0;
-        return { total: evidence + moveBonus, evidence, exact: vScore >= 10 };
-      };
-      // Wave W (`BUG-TS19-5`): Pass 0 routes `ANSWER CHECK:` flips that carry an explicit
-      // `link_id` or `premise_num` mapped via `defPremToLink`/`chalPremToLink` (e.g. Run 19
-      // `sol 1424` `[CR4, defender Premise 2]` -> `D6` -> `P6` and `[CR4, defender Premise 3]`
-      // -> `D5` -> `P5`) DIRECTLY to their exact `P<n>` entry BEFORE verse/neighbor heuristics
-      // so shared verses (`Luke 1:35`, `Matthew 1:18`) can never cross-contaminate adjacent points.
-      const resolveFlipTargetLink = (fl: ChangedAnswerCheckDelta): string | null => {
-        if (fl.link_id && /^[DC]\d+$/i.test(fl.link_id)) return fl.link_id.toUpperCase();
-        if (typeof fl.premise_num === 'number' && fl.premise_num > 0) {
-          const pMap = fl.side === 'DEF' ? defPremToLink : chalPremToLink;
-          const mappedNum = pMap.get(fl.premise_num);
-          if (typeof mappedNum === 'number' && mappedNum > 0) {
-            return `${fl.side === 'DEF' ? 'D' : 'C'}${mappedNum}`;
+        const lookupNeighbors = (fl: ChangedAnswerCheckDelta, occCursor: Map<string, number>): string[] => {
+          if (Array.isArray(fl.neighbor_verses) && fl.neighbor_verses.length > 0) {
+            return fl.neighbor_verses;
           }
-        }
-        return null;
-      };
-      // Wave AA (`BUG-TS23-6` / Run 23 `1435 L75-81`): shared guard across ALL 3 routing passes
-      // (Pass 0 exact link, Pass 1 exact verse, Pass 2 neighbor/fallback) so `pkgRCD` NEVER inflates
-      // the sum of per-point `P1..Pn` `ANSWER CHECKS:` numerators past `acStats[side].meets` (or drags
-      // it below on negative delta).
-      const canApplyPointSideDelta = (side: 'DEF' | 'CHAL', delta: number): boolean => {
-        if (acStats[side].total <= 0) return true;
-        let sideSum = 0;
-        let sideTotal = 0;
-        for (const pe of pEntries5c) {
-          const pc = getPointSideCount(pe.lineIdx, side);
-          if (pc) {
-            sideSum += pc.m;
-            sideTotal += pc.t;
+          const seq = acSideVerses[fl.side];
+          const targetTok = normRefTokens(fl.verse);
+          const cKey = `${fl.side}|${targetTok.full}`;
+          const startAt = occCursor.get(cKey) || 0;
+          let foundIdx = -1;
+          for (let k = startAt; k < seq.length; k++) {
+            const kt = normRefTokens(seq[k]);
+            if (
+              kt.full === targetTok.full ||
+              (kt.bookChap && kt.bookChap === targetTok.bookChap && kt.verses.some(v => targetTok.verses.includes(v)))
+            ) {
+              foundIdx = k;
+              occCursor.set(cKey, k + 1);
+              break;
+            }
           }
-        }
-        if (sideTotal !== acStats[side].total) return true;
-        if (delta > 0 && sideSum >= acStats[side].meets) return false;
-        if (delta < 0 && sideSum <= acStats[side].meets) return false;
-        return true;
-      };
+          if (foundIdx < 0) return [];
+          const outN: string[] = [];
+          for (let d = 1; d <= 4; d++) {
+            if (foundIdx - d >= 0) outN.push(seq[foundIdx - d]);
+            if (foundIdx + d < seq.length) outN.push(seq[foundIdx + d]);
+          }
+          return outN;
+        };
+        const occCursor = new Map<string, number>();
+        const enrichedFlips = fallbackAnswerChecks.map(fl => ({
+          fl,
+          neighbors: lookupNeighbors(fl, occCursor),
+        }));
 
-      const pass0Rem: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
-      for (const item of enrichedFlips) {
-        const targetLink = resolveFlipTargetLink(item.fl);
-        if (targetLink) {
-          const exactLinkEntries = pEntries5c.filter(ent => {
-            if (!ent.pairKey) return false;
-            const parts = ent.pairKey.split(/\s+VS\s+/i).map(s => s.trim().toUpperCase());
-            if (!parts.includes(targetLink)) return false;
-            const cur = getPointSideCount(ent.lineIdx, item.fl.side);
-            return Boolean(cur && cur.t > 0 && cur.m + item.fl.delta_meets >= 0 && cur.m + item.fl.delta_meets <= cur.t);
-          });
-          if (exactLinkEntries.length === 1) {
-            const chosen = exactLinkEntries[0];
-            const cur = getPointSideCount(chosen.lineIdx, item.fl.side)!;
+        // Score each eligible P<n> using direct verse match (+10 exact / +3 chapter),
+        // neighbor-block verse match (weighted closer neighbors first), and moved-point tie-breaker (+2).
+        // Require positive verse or neighbor evidence unless strictly 1 eligible point has headroom.
+        const scoreFlipForEntry = (
+          fl: ChangedAnswerCheckDelta,
+          neighbors: string[],
+          ent: { lineIdx: number; ptKey: string; pairKey: string | null; pLineMoved: boolean },
+        ): { total: number; evidence: number; exact: boolean } => {
+          const cnt = getPointSideCount(ent.lineIdx, fl.side);
+          if (!cnt || cnt.t <= 0) return { total: -1, evidence: 0, exact: false };
+          const nextM = cnt.m + fl.delta_meets;
+          if (nextM < 0 || nextM > cnt.t) return { total: -1, evidence: 0, exact: false };
+          const ctxLow = getEntryCtxLow(ent);
+          const vScore = ctxMatchesVerse(ctxLow, fl.verse);
+          let nScore = 0;
+          for (let ni = 0; ni < neighbors.length; ni++) {
+            const nm = ctxMatchesVerse(ctxLow, neighbors[ni]);
+            if (nm >= 10) nScore += ni < 2 ? 6 : 3;
+          }
+          const evidence = vScore + nScore;
+          const moveBonus = ent.pLineMoved ? 2 : 0;
+          return { total: evidence + moveBonus, evidence, exact: vScore >= 10 };
+        };
+        // Wave W (`BUG-TS19-5`): Pass 0 routes `ANSWER CHECK:` flips that carry an explicit
+        // `link_id` or `premise_num` mapped via `defPremToLink`/`chalPremToLink` (e.g. Run 19
+        // `sol 1424` `[CR4, defender Premise 2]` -> `D6` -> `P6` and `[CR4, defender Premise 3]`
+        // -> `D5` -> `P5`) DIRECTLY to their exact `P<n>` entry BEFORE verse/neighbor heuristics
+        // so shared verses (`Luke 1:35`, `Matthew 1:18`) can never cross-contaminate adjacent points.
+        const resolveFlipTargetLink = (fl: ChangedAnswerCheckDelta): string | null => {
+          if (fl.link_id && /^[DC]\d+$/i.test(fl.link_id)) return fl.link_id.toUpperCase();
+          if (typeof fl.premise_num === 'number' && fl.premise_num > 0) {
+            const pMap = fl.side === 'DEF' ? defPremToLink : chalPremToLink;
+            const mappedNum = pMap.get(fl.premise_num);
+            if (typeof mappedNum === 'number' && mappedNum > 0) {
+              return `${fl.side === 'DEF' ? 'D' : 'C'}${mappedNum}`;
+            }
+          }
+          return null;
+        };
+        // Wave AA (`BUG-TS23-6` / Run 23 `1435 L75-81`): shared guard across ALL 3 routing passes
+        // (Pass 0 exact link, Pass 1 exact verse, Pass 2 neighbor/fallback) so `pkgRCD` NEVER inflates
+        // the sum of per-point `P1..Pn` `ANSWER CHECKS:` numerators past `acStats[side].meets` (or drags
+        // it below on negative delta).
+        const canApplyPointSideDelta = (side: 'DEF' | 'CHAL', delta: number): boolean => {
+          if (acStats[side].total <= 0) return true;
+          let sideSum = 0;
+          let sideTotal = 0;
+          for (const pe of pEntries5c) {
+            const pc = getPointSideCount(pe.lineIdx, side);
+            if (pc) {
+              sideSum += pc.m;
+              sideTotal += pc.t;
+            }
+          }
+          if (sideTotal !== acStats[side].total) return true;
+          if (delta > 0 && sideSum >= acStats[side].meets) return false;
+          if (delta < 0 && sideSum <= acStats[side].meets) return false;
+          return true;
+        };
+
+        const pass0Rem: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
+        for (const item of enrichedFlips) {
+          const targetLink = resolveFlipTargetLink(item.fl);
+          if (targetLink) {
+            const exactLinkEntries = pEntries5c.filter(ent => {
+              if (!ent.pairKey) return false;
+              const parts = ent.pairKey.split(/\s+VS\s+/i).map(s => s.trim().toUpperCase());
+              if (!parts.includes(targetLink)) return false;
+              const cur = getPointSideCount(ent.lineIdx, item.fl.side);
+              return Boolean(cur && cur.t > 0 && cur.m + item.fl.delta_meets >= 0 && cur.m + item.fl.delta_meets <= cur.t);
+            });
+            if (exactLinkEntries.length === 1) {
+              const chosen = exactLinkEntries[0];
+              const cur = getPointSideCount(chosen.lineIdx, item.fl.side)!;
+              if (
+                canApplyPointSideDelta(item.fl.side, item.fl.delta_meets) &&
+                setPointSideCount(chosen.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)
+              ) {
+                tallyChanged = true;
+              }
+              continue;
+            }
+          }
+          pass0Rem.push(item);
+        }
+
+        const remainingFlips: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
+        for (const item of pass0Rem) {
+          const scored = pEntries5c
+            .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
+            .filter(x => x.sc.total >= 0 && x.sc.exact);
+          const maxScore = scored.reduce((acc, x) => Math.max(acc, x.sc.total), -1);
+          const winners = scored.filter(x => x.sc.total === maxScore);
+          if (winners.length === 1) {
+            const cur = getPointSideCount(winners[0].ent.lineIdx, item.fl.side)!;
             if (
               canApplyPointSideDelta(item.fl.side, item.fl.delta_meets) &&
-              setPointSideCount(chosen.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)
+              setPointSideCount(winners[0].ent.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)
             ) {
               tallyChanged = true;
             }
-            continue;
+          } else {
+            remainingFlips.push(item);
           }
         }
-        pass0Rem.push(item);
-      }
-
-      const remainingFlips: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
-      for (const item of pass0Rem) {
-        const scored = pEntries5c
-          .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
-          .filter(x => x.sc.total >= 0 && x.sc.exact);
-        const maxScore = scored.reduce((acc, x) => Math.max(acc, x.sc.total), -1);
-        const winners = scored.filter(x => x.sc.total === maxScore);
-        if (winners.length === 1) {
-          const cur = getPointSideCount(winners[0].ent.lineIdx, item.fl.side)!;
+        for (const item of remainingFlips) {
+          const eligible = pEntries5c
+            .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
+            .filter(x => x.sc.total >= 0);
+          if (eligible.length === 0) continue;
+          const withEvidence = eligible.filter(x => x.sc.evidence > 0);
+          const pool = withEvidence.length > 0 ? withEvidence : eligible.length === 1 ? eligible : [];
+          if (pool.length === 0) continue;
+          const maxScore = pool.reduce((acc, x) => Math.max(acc, x.sc.total), -1);
+          const winners = pool.filter(x => x.sc.total === maxScore);
+          const chosen = winners[0].ent;
+          const cur = getPointSideCount(chosen.lineIdx, item.fl.side);
           if (
             canApplyPointSideDelta(item.fl.side, item.fl.delta_meets) &&
-            setPointSideCount(winners[0].ent.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)
+            cur &&
+            cur.m + item.fl.delta_meets >= 0 &&
+            cur.m + item.fl.delta_meets <= cur.t
           ) {
-            tallyChanged = true;
-          }
-        } else {
-          remainingFlips.push(item);
-        }
-      }
-      for (const item of remainingFlips) {
-        const eligible = pEntries5c
-          .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
-          .filter(x => x.sc.total >= 0);
-        if (eligible.length === 0) continue;
-        const withEvidence = eligible.filter(x => x.sc.evidence > 0);
-        const pool = withEvidence.length > 0 ? withEvidence : eligible.length === 1 ? eligible : [];
-        if (pool.length === 0) continue;
-        const maxScore = pool.reduce((acc, x) => Math.max(acc, x.sc.total), -1);
-        const winners = pool.filter(x => x.sc.total === maxScore);
-        const chosen = winners[0].ent;
-        const cur = getPointSideCount(chosen.lineIdx, item.fl.side);
-        if (
-          canApplyPointSideDelta(item.fl.side, item.fl.delta_meets) &&
-          cur &&
-          cur.m + item.fl.delta_meets >= 0 &&
-          cur.m + item.fl.delta_meets <= cur.t
-        ) {
-          if (setPointSideCount(chosen.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)) {
-            tallyChanged = true;
+            if (setPointSideCount(chosen.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)) {
+              tallyChanged = true;
+            }
           }
         }
       }
@@ -5687,27 +5850,6 @@ export function runRereadAndGate(
         }
       }
 
-      // Exact Rev 49 ECW.keep3: log grounded KEEP citation on E-COL/E-HOLD when present
-      if (ans && ans.ans === 'KEEP' && (it.rule === 'E-COL' || it.rule === 'E-HOLD')) {
-        const roundsAll = Object.values(rounds || {}).filter(Boolean).join('\n');
-        const k3 = ecwKeep3(ans.why || ans.line, roundsAll, extractAtIssueLines(text));
-        if (k3) {
-          logs.push({
-            run_token: runToken,
-            seat: outcome.seat,
-            seat_role: seatRole,
-            judge_model: outcome.api_model,
-            kind: 'send_back',
-            rule: it.rule,
-            item: it.sid,
-            flagged_line: it.line || null,
-            cure_status: 'CURED',
-            cure_reason: `KEEP that ${k3}`,
-            at: nowIso,
-          });
-        }
-      }
-
       // Exact Rev 49 LIB[2796] + LIB[3951]: E-LAY Send-Back evaluation (KEEP uncured -> Gate E-LAY; CHANGE TO verified via full LIB[3497] LAY.cure)
       if (it.rule === 'E-LAY' && !(itLay && itLay.trial)) {
         if (ans && ans.ans === 'KEEP') {
@@ -5869,6 +6011,29 @@ export function runRereadAndGate(
             at: nowIso,
           });
           continue;
+        }
+      }
+
+      // Wave BB (`BUG-R50-1`): log Rev 49 ECW.keep3 `CURED` strictly AFTER symmetric `keepFl`
+      // four-layer check passes so a rejected `[L4] > 130c` KEEP never emits contradictory
+      // `CURED` + `UNCURED` rows (`TS50` Terra `95500/95501`, Sol `95512/95513`).
+      if (ans && ans.ans === 'KEEP' && (it.rule === 'E-COL' || it.rule === 'E-HOLD')) {
+        const roundsAll = Object.values(rounds || {}).filter(Boolean).join('\n');
+        const k3 = ecwKeep3(ans.why || ans.line, roundsAll, extractAtIssueLines(text));
+        if (k3) {
+          logs.push({
+            run_token: runToken,
+            seat: outcome.seat,
+            seat_role: seatRole,
+            judge_model: outcome.api_model,
+            kind: 'send_back',
+            rule: it.rule,
+            item: it.sid,
+            flagged_line: it.line || null,
+            cure_status: 'CURED',
+            cure_reason: `KEEP that ${k3}`,
+            at: nowIso,
+          });
         }
       }
 

@@ -139,7 +139,7 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
     if (/^(?:deepseek\/)?deepseek-/.test(m)) return 'deepseek';
     if (/^(?:xiaomi\/)?mimo-/.test(m)) return 'mimo';
     if (/^(?:qwen\/)?qwen4-max$/i.test(m)) return 'qwen';
-    if (/^(?:meta\/)?muse-spark-/i.test(m)) return 'meta';
+    if (/^(?:meta\/)?muse-(?:spark|ember)-/i.test(m)) return 'meta';
     if (/^(?:z-ai\/|zai\/|zhipu\/)?glm-/i.test(m)) return 'zai';
     if (/^(?:global\.|us\.|eu\.|ap\.)?(?:amazon[./])?ergo-/i.test(m)) return 'bedrock';
     if (/^(?:minimax\/)?minimax-m\d/i.test(m)) return 'minimax';

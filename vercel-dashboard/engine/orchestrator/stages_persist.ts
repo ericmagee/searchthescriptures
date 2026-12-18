@@ -90,6 +90,7 @@ const DISPLAY_FALLBACK: Record<string, string> = {
   qwen4max: 'Qwen 4 Max',
   deepseek: 'DeepSeek',
   spark: 'Spark',
+  ember11: 'Meta Muse Ember 1.1',
   minimax4: 'MiniMax M4',
   sol62: 'Sol 6.2',
   argon: 'Argon',

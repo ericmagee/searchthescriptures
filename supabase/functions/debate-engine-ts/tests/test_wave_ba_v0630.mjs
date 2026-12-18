@@ -56,8 +56,8 @@ function runTest(name, fn) {
   console.log(`PASS: ${name}`);
 }
 
-runTest('SERVICE_VERSION bumped to 0.63.0', () => {
-  assert.equal(SERVICE_VERSION, '0.63.0');
+runTest('SERVICE_VERSION is >= 0.63.0', () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:6[3-9]|[7-9]\d+)\.\d+$/);
 });
 
 // ============================================================================
