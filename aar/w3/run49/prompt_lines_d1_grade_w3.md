@@ -16,3 +16,8 @@ All four quotes are in the file at d047eb5a2 (line 103 once-per-round quote rule
 GUARDED LEXICON SELECTION and COMPLETE SERVED FOOTING bind as W1 says. Two more live sentences of line 105 bear directly on the Run 49 press at 1 Corinthians 7:5 and should be named to AG beside them: PRESSED-WORD ANSWER ("the reading your served rows give for the pressed words themselves") and "When citing a parallel witness from served rows, account for every clause in that verse." The second is the rule the "defraud" and "incontinency" press tests; the sight now holds those words.
 
 Not checked by me: the other prompt constants whole; the plain defender prompt; whether d047eb5a2 is the live commit (W1's word).
+
+## d2 (md5 af10dfb3)
+- Line 2 as reworded ("answering order"), with its note setting it apart from line 100's text-order rule: PASS.
+- Line 1 with "within the [L3] 6-verse cap" (cap sentence found at line 88: "at most 6 verses MAX per block"): F1 STANDS. The rule still orders the whole range quoted wherever a served range is cited; Sight 1822 cites Matthew 1:18-25, eight verses, which cannot be quoted whole within six, so the line cannot be kept there; a five-verse range (Hebrews 2:14-18) would take nearly the whole block. The fault it answers is a wrong reference for quoted words. Wanted as before: "Cite quoted words to the verse that holds them; where a served row cites them by a range, cite that range."
+- Sight 1829 section unchanged: AGREE, with the two further live sentences named above.
