@@ -32,3 +32,12 @@ N1. "the begetter is named apart (38:18)": 38:18 says "him"; the base says "the 
 N2. Not in the corpus, offered to the team as added evidence for the verb press, W4 to mark TRUE before any use: the five gennao-with-ek rows of Matthew 1:3, 1:5, 1:6, 1:16 above (ek names the mother every time; the begetter is the subject of "begat"). This is a new addition, not a restatement; it needs its own line in the card if the team wants it.
 
 Not checked by me: notes column, embedding, the matching Oracle prompt lines for AG.
+
+## d3 (pairs1822_d3.json md5 86ce2847, marked whole 6708cc72): PASS
+- My apply to the live base (88c8e82b, 49396): md5 b18931c2e833b6f3587c1828c05e49f7, length 51808. MATCH. One pair, anchor once, nothing deleted.
+- F1 met: the line reads "Do not lay the anointing or any other verse before the clause is answered."
+- F2 met: the Anointed step is laid at [L4], footed on Christos (G5547) "anointed, i.e. the Messiah" and on Matthew 1:18 "the birth of Jesus Christ", both in the live base.
+- F3 met: item 2 orders the sight's own [L4] with tag and footing, quoted through "as these 12 do."
+- N1 met. N2 left out by W1 to keep the scope; agreed.
+- Every quoted span of the added block is in the live summary.
+Not checked by me: notes column, embedding, the matching Oracle prompt lines for AG.
