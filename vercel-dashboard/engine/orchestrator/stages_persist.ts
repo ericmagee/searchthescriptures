@@ -79,7 +79,7 @@ const DISPLAY_ACRONYMS: Record<string, string> = {
 
 const DISPLAY_FALLBACK: Record<string, string> = {
   claude: 'Claude',
-  chatgpt: 'OpenAI',
+  chatgpt: 'GPT-6.1 Terra',
   gemini: 'Gemini',
   grok: 'Grok',
   mimo: 'MiMo',
@@ -95,6 +95,15 @@ const DISPLAY_FALLBACK: Record<string, string> = {
   argon: 'Argon',
   neon: 'Neon',
 };
+
+/**
+ * Wave BA (`v0.63.0`, Ruling 148): maps legacy internal DB seat key `'chatgpt'` -> `'terra'`
+ * for rendered transcript display labels only; DB seat keys remain untouched.
+ */
+export function formatTranscriptSeat(seat: string | null | undefined): string {
+  const raw = String(seat ?? '').trim();
+  return raw.toLowerCase() === 'chatgpt' ? 'terra' : raw;
+}
 
 const CLAUSE_WHY: Record<string, string> = {
   'BROKEN-1': "the challenger refuted at least one of the defender's declared links from the text",
@@ -497,7 +506,7 @@ export function formatDebateMarkdown(
         partialJudges
           .map(
             (j, idx) =>
-              `### Partial judge ${idx + 1} (${j.seat} -- ${j.api_model}, ${j.role})\n` +
+              `### Partial judge ${idx + 1} (${formatTranscriptSeat(j.seat)} -- ${j.api_model}, ${j.role})\n` +
               `**Result:** ${resolveSeatTranscriptOutcome(j)} | **DEF:** ${j.defense_standing} (${j.conceded_links}) | **CHAL:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
               expandPlainRuleLines(stripLegacyPartialPrefix(j.raw_text || '', j.raw_text || '')),
           )
@@ -510,7 +519,10 @@ export function formatDebateMarkdown(
       ? '## Enforcer send-back\n\n' +
         `Items sent: ${incSbItems.length}\n\n| Seat | Rule | Item | Status |\n|---|---|---|---|\n` +
         incSbItems
-          .map(s => `| ${String(s.seat || '')} | ${String(s.rule || '')} | ${String(s.item || '')} | ${String(s.status || '')} |`)
+          .map(
+            s =>
+              `| ${formatTranscriptSeat(String(s.seat || ''))} | ${String(s.rule || '')} | ${String(s.item || '')} | ${String(s.status || '')} |`,
+          )
           .join('\n')
       : '';
     const incCostSec = (cp.call_costs || []).length ? buildCostSectionMarkdown(cp, opts) : '';
@@ -561,8 +573,8 @@ export function formatDebateMarkdown(
             `### Finding ${idx + 1} (${f.side})\n` +
             `- **Prior Withdrawal/Concession [${f.prior_round}]:** "${f.prior_concession_quote}"\n` +
             `- **Later Affirmative Reliance [${f.later_round}]:** "${f.later_reliance_quote}"\n` +
-            `- **Primary Enforcer (${f.enforcer_seat}):** ${f.enforcer_why}\n` +
-            `- **Oversight Enforcer (${f.oversight_seat}):** ${f.oversight_why}`,
+            `- **Primary Enforcer (${formatTranscriptSeat(f.enforcer_seat)}):** ${f.enforcer_why}\n` +
+            `- **Oversight Enforcer (${formatTranscriptSeat(f.oversight_seat)}):** ${f.oversight_why}`,
         ),
       ].join('\n\n')
     : '';
@@ -579,7 +591,7 @@ export function formatDebateMarkdown(
       seated
         .map(
           (j, idx) =>
-            `- Panel judge ${idx + 1}: ${j.seat} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links})`,
+            `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links})`,
         )
         .join('\n'),
     (() => {
@@ -592,7 +604,7 @@ export function formatDebateMarkdown(
       );
       const bySeat = new Map<string, number>();
       for (const e of openEnf) {
-        const s = String(e.seat || 'unknown');
+        const s = formatTranscriptSeat(String(e.seat || 'unknown'));
         bySeat.set(s, (bySeat.get(s) || 0) + 1);
       }
       const seatSummary = bySeat.size
@@ -613,9 +625,9 @@ export function formatDebateMarkdown(
     `| Panel Split | ${panelSplit || 'none'} |`,
     ...seated.map(
       (j, idx) =>
-        `| Panel judge ${idx + 1} (${j.seat}) | ${resolveSeatTranscriptOutcome(j)} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links}) |`,
+        `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links}) |`,
     ),
-    `| Reserve | ${cp.seats?.reserve ? `${cp.seats.reserve.seat} (${cp.seats.reserve.api_model})` : 'none'} |`,
+    `| Reserve | ${cp.seats?.reserve ? `${formatTranscriptSeat(cp.seats.reserve.seat)} (${cp.seats.reserve.api_model})` : 'none'} |`,
     `| Run token | ${cp.run_token} (${date}) |`,
   ].join('\n');
 
@@ -641,7 +653,7 @@ export function formatDebateMarkdown(
   const drvr = allJudgments.filter(j => j.drv_uncured > 0);
   const drvSec = drvr.length
     ? '## Debate rule violations\n\n| Seat | Role | Model | Uncured |\n|---|---|---|---|\n' +
-      drvr.map(j => `| ${j.seat} | ${j.role} | ${j.api_model} | ${j.drv_uncured} |`).join('\n')
+      drvr.map(j => `| ${formatTranscriptSeat(j.seat)} | ${j.role} | ${j.api_model} | ${j.drv_uncured} |`).join('\n')
     : '';
 
   // 5. Alternate judges
@@ -649,7 +661,7 @@ export function formatDebateMarkdown(
   const altSec = altRows.length
     ? '## Alternate judges\n\n' +
       altRows
-        .map(a => `- ${a.seat} (${a.api_model}, ${a.role}): ${a.removed ? 'NOT SEATED (' + (a.removed_reason || 'uncured') + ')' : 'SEATED (' + resolveSeatTranscriptOutcome(a) + ')'}`)
+        .map(a => `- ${formatTranscriptSeat(a.seat)} (${a.api_model}, ${a.role}): ${a.removed ? 'NOT SEATED (' + (a.removed_reason || 'uncured') + ')' : 'SEATED (' + resolveSeatTranscriptOutcome(a) + ')'}`)
         .join('\n')
     : '';
 
@@ -659,7 +671,7 @@ export function formatDebateMarkdown(
     ? '## Enforcer send-back\n\n' +
       `Items sent: ${sbItems.length}\n\n| Seat | Rule | Item | Status |\n|---|---|---|---|\n` +
       sbItems
-        .map(s => `| ${String(s.seat || '')} | ${String(s.rule || '')} | ${String(s.item || '')} | ${String(s.status || '')} |`)
+        .map(s => `| ${formatTranscriptSeat(String(s.seat || ''))} | ${String(s.rule || '')} | ${String(s.item || '')} | ${String(s.status || '')} |`)
         .join('\n')
     : '';
 
@@ -739,7 +751,7 @@ export function formatDebateMarkdown(
   const judgesSec = seated
     .map(
       (j, idx) =>
-        `## Panel judge ${idx + 1} (${j.seat} -- ${j.api_model})\n\n` +
+        `## Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)} -- ${j.api_model})\n\n` +
         `**Result:** ${resolveSeatTranscriptOutcome(j)} | **Defense Standing:** ${j.defense_standing} (${j.conceded_links}) | **Challenge Standing:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
         formatJudgeBody(j),
     )
@@ -749,7 +761,7 @@ export function formatDebateMarkdown(
   const removedSec = removed.length
     ? '## Removed seats\n\n' +
       removed
-        .map(j => `### ${j.seat} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(j.raw_text), j.raw_text)}`)
+        .map(j => `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(j.raw_text), j.raw_text)}`)
         .join('\n\n')
     : '';
   const nowDate = new Date();
@@ -787,7 +799,7 @@ export function formatDebateMarkdown(
       ? exchanges
           .map(
             ex =>
-              `### ${ex.seat}: ${ex.status}${ex.placed ? '' : ' -- not seated'}\n\n${quoteBlock(ex.first_reply)}` +
+              `### ${formatTranscriptSeat(ex.seat)}: ${ex.status}${ex.placed ? '' : ' -- not seated'}\n\n${quoteBlock(ex.first_reply)}` +
               (ex.return_reply != null
                 ? `\n\nReturned once (${(ex.faults || []).join('; ')}):\n\n${quoteBlock(ex.return_reply)}`
                 : ''),
@@ -818,28 +830,28 @@ export function formatDebateMarkdown(
   if (rawPanelPrompts.length > 0) {
     for (const p of rawPanelPrompts) {
       const joined = p.messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
-      pushPromptBlock(`${p.seat} (${p.api_model})`, joined);
+      pushPromptBlock(`${formatTranscriptSeat(p.seat)} (${p.api_model})`, joined);
     }
   }
   if (cp.panel_meta?.prompts_sent && cp.panel_meta.prompts_sent.length > 0) {
     for (const p of cp.panel_meta.prompts_sent) {
-      pushPromptBlock(`${p.seat} (${p.stage})`, String(p.text || ''));
+      pushPromptBlock(`${formatTranscriptSeat(p.seat)} (${p.stage})`, String(p.text || ''));
     }
   }
   const promptTextMap = (cp as unknown as { panel_prompt_texts?: Record<string, string> }).panel_prompt_texts;
   if (!rawPanelPrompts.length && promptTextMap && typeof promptTextMap === 'object') {
     for (const [seat, text] of Object.entries(promptTextMap)) {
-      pushPromptBlock(seat, String(text || ''));
+      pushPromptBlock(formatTranscriptSeat(seat), String(text || ''));
     }
   }
   // Include Cure prompts + Cure replies from enforcer_log
   for (const e of cp.enforcer_log) {
     if (e.kind !== 'cure') continue;
     if (e.prompt_sent && String(e.prompt_sent).trim()) {
-      pushPromptBlock(`${e.seat} (cure prompt: ${e.rule || 'cure'})`, String(e.prompt_sent));
+      pushPromptBlock(`${formatTranscriptSeat(e.seat)} (cure prompt: ${e.rule || 'cure'})`, String(e.prompt_sent));
     }
     if (e.full_reply && String(e.full_reply).trim()) {
-      pushPromptBlock(`${e.seat} (cure reply: ${e.rule || 'cure'})`, String(e.full_reply));
+      pushPromptBlock(`${formatTranscriptSeat(e.seat)} (cure reply: ${e.rule || 'cure'})`, String(e.full_reply));
     }
   }
   const sentSec =

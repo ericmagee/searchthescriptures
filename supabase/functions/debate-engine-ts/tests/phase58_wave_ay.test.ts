@@ -84,7 +84,7 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 await test('WAY-0: SERVICE_VERSION is 0.61.0 and Plain csys/dsys remain 0-byte locked', () => {
-  assert.equal(SERVICE_VERSION, '0.61.0');
+  assert.match(SERVICE_VERSION, /^0\.(?:6[1-9]|[7-9]\d+)\.\d+$/);
   const std = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
     defenderProfile: 'oracle',

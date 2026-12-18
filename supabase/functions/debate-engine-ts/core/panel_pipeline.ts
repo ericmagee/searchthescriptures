@@ -5438,6 +5438,38 @@ export interface RereadAndGateOptions {
 }
 
 /**
+ * Wave BA (`WALL-15903 A3`, `Ruling 150`): returns `true` when an `E-TALLY` Send-Back `CHANGE TO`
+ * reply keeps the exact same active `(DEFENDER|CHALLENGER) LINK BROKEN` verdict as `flaggedLine`
+ * while only swapping the tally winner label (`DEFENDER`/`CHALLENGER`/`SPLIT`).
+ */
+export function isLabelOnlyETallyKeepBreak(
+  flaggedLine: string | null | undefined,
+  toLine: string | null | undefined,
+): boolean {
+  const clean = (s: string | null | undefined) => String(s || '').replace(/[*_`]+/g, '').trim();
+  const f = clean(flaggedLine);
+  const t = clean(toLine);
+  if (!f || !t) return false;
+  const extractActiveBreak = (s: string): 'DEFENDER LINK BROKEN' | 'CHALLENGER LINK BROKEN' | null => {
+    const stripped = s.replace(
+      /\b(?:not|no\s+longer|withdraw(?:s|n|ing)?|retract(?:s|ed|ing)?|clear(?:s|ed|ing)?)\s+(?:a\s+|the\s+)?(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/gi,
+      '',
+    );
+    const m = stripped.match(/\b(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i);
+    return m ? (`${m[1].toUpperCase()} LINK BROKEN` as 'DEFENDER LINK BROKEN' | 'CHALLENGER LINK BROKEN') : null;
+  };
+  const fBreak = extractActiveBreak(f);
+  const tBreak = extractActiveBreak(t);
+  if (!fBreak || !tBreak || fBreak !== tBreak) return false;
+  const tallyLabelRe =
+    /^(?:[-\u2022]\s*)?(?:P\d+\s*\(\s*D\d+\s+vs\.?\s+C\d+\s*\)|D\d+\s+vs\.?\s+C\d+)\s*:\s*(DEFENDER|CHALLENGER|SPLIT)\b/i;
+  const fm = f.match(tallyLabelRe);
+  const tm = t.match(tallyLabelRe);
+  if (!fm || !tm) return false;
+  return fm[1].toUpperCase() !== tm[1].toUpperCase();
+}
+
+/**
  * Applies a judge's Send-Back reply, runs post-send-back `b7Diff(T0, T1, rounds)` and
  * `E-SCK` standing-vs-count reconciliation (`NEW-TS1-4`), merges any `E-REREAD` `DISAGREE`/
  * `pkgDLU` Gate items (`NEW-TS1-5`), deduplicates `NOT APPLIED` Gate items (`REV50-1d`),
@@ -6022,6 +6054,30 @@ export function runRereadAndGate(
             });
             continue;
           }
+        }
+        // Wave BA (`WALL-15903 A3`, `Ruling 150`): reject label-only `E-TALLY` swaps that keep
+        // the flagged `(DEFENDER|CHALLENGER) LINK BROKEN` standing while only changing the tally
+        // winner label (`CHALLENGER -> DEFENDER`). Preserves `WALL-15099 V1` non-evicting safety.
+        if (
+          String(it.rule || '').toUpperCase() === 'E-TALLY' &&
+          it.four_layer_ok === true &&
+          isLabelOnlyETallyKeepBreak(it.line, ans.to)
+        ) {
+          logs.push({
+            run_token: runToken,
+            seat: outcome.seat,
+            seat_role: seatRole,
+            judge_model: outcome.api_model,
+            kind: 'send_back',
+            rule: 'E-TALLY',
+            item: it.sid,
+            flagged_line: it.line || null,
+            cure_status: 'UNCURED',
+            cure_reason:
+              'WALL-15903 A3: E-TALLY reply kept the flagged LINK BROKEN intact and changed only the tally label',
+            at: nowIso,
+          });
+          continue;
         }
         changes.push({ ...it, ans: 'CHANGE', to: ans.to });
         // WALL-15099 V1: E-TALLY send-backs can NEVER emit FORCED additions onto prior rulings
@@ -7672,7 +7728,7 @@ const AUX_NARROW_CUE_RE =
   /\bSUPPORTED\s*,\s*NARROWED\b|\bnarrow(?:s|ed|ing)?\b|\b(?:is|are|was|were|be|being)\s+(?:dropped|withdrawn|removed|abandoned)\b|\b(?:drops?|dropping|withdrew|withdraws?|withdrawing|remov(?:e|es|ed|ing)|abandons?|abandoned)\s+(?:only|that|the|a|an|its|household|cancellation|identity|gloss|shorthand|step|range|rule|argument|claim|requirement|auxiliary)\b|\b(?:the|its|only|in\s+its|that)\s+(?:kept|retained)\s+(?:[a-z-]+\s+){0,2}(?:limb|words|form|argument|reading|clock|sign|application|conception|construction|reckoning|origin|question|comparison)\b|\bauxiliary\s+(?:ground|argument|gloss|step|chronology|genealogy|narrowing)s?\b/i;
 
 const AUX_NARROW_CAP_RULE_CUE_RE =
-  /\(1b\)|\bauxiliary\s+narrowing\s+cap\b|\bstarting\s+with\s+the\s+3rd\b|\bfree\s+narrowing/i;
+  /\(1b\)|\bauxiliary[-\s]+narrowing\s+cap\b|\bstarting\s+with\s+the\s+3rd\b|\bfree\s+narrowing/i;
 
 function stripQuotedSpansForNarrowing(s: string): string {
   return String(s || '')
@@ -7714,11 +7770,24 @@ export function extractAuxiliaryNarrowingCapForSeat(
   const analyzeSide = (side: 'DEFENDER' | 'CHALLENGER'): AuxiliaryNarrowingSideResult => {
     const isDef = side === 'DEFENDER';
     const concRe = isDef ? /^CONCEDED\s+LINKS\s*:(.*)$/i : /^CHALLENGER\s+CONCEDED\s+LINKS\s*:(.*)$/i;
-    const concLine = lines.find(l => concRe.test(l)) || '';
-    const concBody = concLine ? (concLine.match(concRe)?.[1] || '').trim() : '';
+    const concIdx = lines.findIndex(l => concRe.test(l));
+    const concLine = concIdx >= 0 ? lines[concIdx] : '';
+    const concContLines: string[] = [];
+    if (concIdx >= 0) {
+      for (let j = concIdx + 1; j < lines.length; j++) {
+        if (/^(?:Premises?\s+\d|SPARED\s*:)/i.test(lines[j])) {
+          concContLines.push(lines[j]);
+        } else {
+          break;
+        }
+      }
+    }
+    const concHeaderBody = concLine ? (concLine.match(concRe)?.[1] || '').trim() : '';
+    const concBody = [concHeaderBody, ...concContLines].filter(Boolean).join('; ');
+    const concBlock = [concLine, ...concContLines].filter(Boolean).join('\n');
 
     // Base count from conceded line integer first (never from previously cap-adjusted outcome scalar).
-    const lineNumM = concBody.match(/^(\d+)\b/);
+    const lineNumM = concHeaderBody.match(/^(\d+)\b/);
     let baseC = lineNumM ? Number(lineNumM[1]) : 0;
     if (!lineNumM) {
       const jsonVal = isDef
@@ -7762,26 +7831,33 @@ export function extractAuxiliaryNarrowingCapForSeat(
       }
     }
 
-    // Source 2 & 3: Dedicated `<SIDE> PREMISE <n>:`, `PREMISE ITEMIZATION: <SIDE> <n> --`, and `RULING -- <side> premise <n> --`
+    // Source 2 & 3: Dedicated `<SIDE> PREMISE <n>:`, `PREMISE ITEMIZATION: <SIDE> <n> --`,
+    // `NARROWING AUDIT -- <SIDE> PREMISE <n>:`, and `RULING -- <side> premise <n> --`
     const sidePat = isDef ? 'DEFENDER' : 'CHALLENGER';
     const dedPremRe = new RegExp(`^${sidePat}\\s+PREMISE\\s+(\\d{1,2})\\s*:(.*)$`, 'i');
     const itemPremRe = new RegExp(
       `^PREMISE\\s+ITEMIZATION\\s*:\\s*${sidePat}\\s+(?:PREMISE\\s+)?(\\d{1,2})\\s*(?:--|\\u2014|\\u2013|:)(.*)$`,
       'i',
     );
+    const narAuditRe = new RegExp(
+      `^NARROWING\\s+AUDIT\\s*(?:--|\\u2014|\\u2013|:)\\s*${sidePat}\\s+PREMISE\\s+(\\d{1,2})\\s*(?::|--|\\u2014|\\u2013)(.*)$`,
+      'i',
+    );
     const rulingPremRe = new RegExp(
       `^RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*${sidePat}\\s+premise\\s+(\\d{1,2})\\b(.*)$`,
       'i',
     );
-    let hasCapRuleCue = AUX_NARROW_CAP_RULE_CUE_RE.test(concLine);
+    let hasCapRuleCue = AUX_NARROW_CAP_RULE_CUE_RE.test(concBlock);
 
     for (const ln of lines) {
       let n: number | null = null;
       let rest = '';
       let isItemization = false;
+      let isNarAudit = false;
       const mDed = ln.match(dedPremRe);
       const mItem = !mDed ? ln.match(itemPremRe) : null;
-      const mRul = !mDed && !mItem ? ln.match(rulingPremRe) : null;
+      const mNar = !mDed && !mItem ? ln.match(narAuditRe) : null;
+      const mRul = !mDed && !mItem && !mNar ? ln.match(rulingPremRe) : null;
       if (mDed) {
         n = Number(mDed[1]);
         rest = mDed[2];
@@ -7789,6 +7865,10 @@ export function extractAuxiliaryNarrowingCapForSeat(
         n = Number(mItem[1]);
         rest = mItem[2];
         isItemization = true;
+      } else if (mNar) {
+        n = Number(mNar[1]);
+        rest = mNar[2];
+        isNarAudit = true;
       } else if (mRul) {
         n = Number(mRul[1]);
         rest = mRul[2];
@@ -7799,7 +7879,10 @@ export function extractAuxiliaryNarrowingCapForSeat(
       if (AUX_NARROW_CAP_RULE_CUE_RE.test(rest)) hasCapRuleCue = true;
 
       const unquoted = stripQuotedSpansForNarrowing(rest);
-      const headChunk = (unquoted.split(/(?:--|\u2014|\u2013|\|)/)[0] || unquoted).trim();
+      // Wave BA (`BUG-R49-1`): strip leading separators (`--`, em/en dash, `:`, `|`) before
+      // splitting so `RULING -- Defender premise 3 -- CONCEDED ...` never yields `headChunk = ''`.
+      const unquotedTrim = unquoted.replace(/^[\s:\-\u2014\u2013|]+/, '');
+      const headChunk = (unquotedTrim.split(/(?:--|\u2014|\u2013|\|)/)[0] || unquotedTrim).trim();
       const headNegCleaned = headChunk.replace(
         /\b(?:not|no\s+longer|never)\s+(?:a\s+|an\s+|still\s+)?(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT|counted)\b/gi,
         'SPARED',
@@ -7812,6 +7895,13 @@ export function extractAuxiliaryNarrowingCapForSeat(
         isCounted =
           !isExplicitlyNotCounted &&
           /^\s*(?:counted|CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(headNegCleaned);
+      } else if (isNarAudit) {
+        isCounted =
+          !isExplicitlyNotCounted &&
+          (/^\s*(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(headNegCleaned) ||
+            /\b(?:counted\s+defect|premise\s+is\s+counted|therefore\s+counts\s+under\s+the\s+cap|counts\s+under\s+the\s+(?:auxiliary[-\s]+narrowing\s+)?cap)\b/i.test(
+              unquoted,
+            ));
       } else if (mDed) {
         isCounted =
           /^\s*(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(headNegCleaned) ||
@@ -7822,8 +7912,9 @@ export function extractAuxiliaryNarrowingCapForSeat(
         const rulGrade = headNegCleaned.replace(/^[\s:\-\u2014\u2013]+/, '');
         isCounted =
           !isExplicitlyNotCounted &&
-          /\b(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(rulGrade) &&
-          !/\b(?:NOT\s+CONCEDED|NOT\s+COUNTED|SPARED|SUPPORTED)\b/i.test(rulGrade);
+          (/^\s*(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(rulGrade) ||
+            (/\b(?:CONCEDED|UNEXHIBITED|VOID|STILL-ASSERT)\b/i.test(rulGrade) &&
+              !/\b(?:NOT\s+CONCEDED|NOT\s+COUNTED|SPARED|SUPPORTED)\b/i.test(rulGrade)));
       }
 
       if (isCounted) {

@@ -6,6 +6,7 @@ import {
   computeEffectivePremiseDenominator,
   countVoidPremisesForSide,
   cureUnwrap,
+  extractCountedUnexhibitedPremiseEntries,
   type B7DiffItem,
   type B7Metadata,
   type DebateRoundsMap,
@@ -515,6 +516,8 @@ function gateLineLabel(s: unknown): string | null {
   if (pair) return `${pair[1].toUpperCase()} VS ${pair[2].toUpperCase()}`;
   const head = u.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS|DEFENSE STANDING|CHALLENGE STANDING|KEYSTONE|RESULT|CLAUSE)\s*:/i);
   if (head) return head[1].toUpperCase();
+  const prem = u.match(/^Premise\s+(\d+)\s*:/i);
+  if (prem) return `PREMISE ${Number(prem[1])}`;
   return null;
 }
 
@@ -1126,6 +1129,106 @@ export function gateEvaluateReply(
     }
   }
 
+  // Wave BA (`DEF-WBA-1`): keep multiline `CONCEDED LINKS:` / `CHALLENGER CONCEDED LINKS:`
+  // headers and their `Premise <n>:` continuation lines synchronized when `E-GATE B7` cures
+  // via either a `Premise <n>:` replacement (decrement parent header integer count) OR a parent
+  // header replacement (mark stale `Premise <n>:` continuation line `SPARED`).
+  if (gateChanges.length > 0) {
+    const itemByGid = new Map(gateItems.map(it => [it.gid, it]));
+    const coveredConcLabels = new Set<string>(
+      gateChanges
+        .map(gc => gateLineLabel(gc.line))
+        .filter((lab): lab is string => lab === 'CONCEDED LINKS' || lab === 'CHALLENGER CONCEDED LINKS'),
+    );
+    const parentDecByLabel = new Map<string, { headerLine: string; sid: string; why?: string; dec: number }>();
+    const staleContSyncs: SendBackItemSpec[] = [];
+    const snapshotB7Changes = [...gateChanges];
+
+    for (const gc of snapshotB7Changes) {
+      if (gc.forced_add) continue;
+      const gcLab = gateLineLabel(gc.line);
+      // Direction B (`DEF-WBA-3`): when ANY Gate edit replaces a parent `CONCEDED LINKS:` /
+      // `CHALLENGER CONCEDED LINKS:` header line, sync ALL sibling multiline `Premise <n>:`
+      // continuation lines for that side across `gateItems` (including items deduplicated into `gc.sid`).
+      if (gcLab === 'CONCEDED LINKS' || gcLab === 'CHALLENGER CONCEDED LINKS') {
+        const remainingUnx = new Set(extractCountedUnexhibitedPremiseEntries(gc.to).map(e => e.n));
+        for (const sib of gateItems) {
+          if (!sib.b7 || !Array.isArray(sib.lines) || sib.lines.length < 2) continue;
+          if (gateLineLabel(sib.lines[0]) !== gcLab) continue;
+          const sibCont = sib.lines[1];
+          const sibContLab = gateLineLabel(sibCont);
+          if (!sibContLab || !/^PREMISE \d+$/.test(sibContLab)) continue;
+          if (remainingUnx.has(Number(sib.b7.n))) continue;
+          const alreadyTargetsCont =
+            gateChanges.some(c => c.line === sibCont) || staleContSyncs.some(c => c.line === sibCont);
+          if (!alreadyTargetsCont) {
+            staleContSyncs.push({
+              sid: gc.sid,
+              line: sibCont,
+              rule: 'E-GATE',
+              ans: 'CHANGE',
+              to: `Premise ${sib.b7.n}: SPARED -- [superseded by updated ${gcLab} header in Gate]`,
+              why: gc.why,
+            });
+          }
+        }
+        continue;
+      }
+
+      const item = itemByGid.get(gc.sid);
+      if (!item?.b7 || !Array.isArray(item.lines) || item.lines.length < 2) continue;
+      const headerCand = item.lines[0];
+      const contCand = item.lines[1];
+      const headerLab = gateLineLabel(headerCand);
+      const contLab = gateLineLabel(contCand);
+      if (
+        (headerLab !== 'CONCEDED LINKS' && headerLab !== 'CHALLENGER CONCEDED LINKS') ||
+        !contLab ||
+        !/^PREMISE \d+$/.test(contLab)
+      ) {
+        continue;
+      }
+      if (gcLab === contLab) {
+        // Direction A: judge replaced `Premise <n>:` continuation line -> decrement parent header count
+        const stillUnx = extractCountedUnexhibitedPremiseEntries(`${headerLab}: ${gc.to}`).some(
+          e => e.n === Number(item.b7!.n),
+        );
+        const stillOtherCounted =
+          /\b(?:CONCEDED|VOID|STILL-ASSERT)\b/i.test(gc.to) &&
+          !/\b(?:NOT\s+CONCEDED|NOT\s+COUNTED|SPARED)\b/i.test(gc.to);
+        if (!stillUnx && !stillOtherCounted && !coveredConcLabels.has(headerLab)) {
+          const prev = parentDecByLabel.get(headerLab);
+          if (prev) {
+            prev.dec += 1;
+          } else {
+            parentDecByLabel.set(headerLab, { headerLine: headerCand, sid: gc.sid, why: gc.why, dec: 1 });
+          }
+        }
+      }
+    }
+
+    for (const [headerLab, info] of parentDecByLabel.entries()) {
+      const hm = info.headerLine.match(/^(\s*[*_`]*)(CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS)(\s*:\s*)(\d+)(.*)$/i);
+      if (!hm) continue;
+      const oldN = Number(hm[4]);
+      const newN = Math.max(0, oldN - info.dec);
+      if (newN === oldN) continue;
+      const updatedHeader = `${hm[1]}${hm[2]}${hm[3]}${newN}${hm[5]}`;
+      coveredConcLabels.add(headerLab);
+      gateChanges.push({
+        sid: info.sid,
+        line: info.headerLine,
+        rule: 'E-GATE',
+        ans: 'CHANGE',
+        to: updatedHeader,
+        why: info.why,
+      });
+    }
+    for (const sc of staleContSyncs) {
+      gateChanges.push(sc);
+    }
+  }
+
   const appliedRes = sbApply(baseTextT1, gateChanges);
   const appliedSet = new Set(appliedRes.applied);
   for (const [dupGid, mergedSid] of dedupedGateTargetByGid.entries()) {
@@ -1157,6 +1260,7 @@ export function gateEvaluateReply(
   const res: GateCureEvalEntry[] = [];
   const b7NowList = b7Diff('', T2, rounds);
   const b7NowKeys = new Set(b7NowList.map(z => z.key));
+  const gateItemByGid = new Map(gateItems.map(it => [it.gid, it]));
 
   for (const x of gateItems) {
     const a = A[x.gid];
@@ -1198,7 +1302,12 @@ export function gateEvaluateReply(
     if (x.b7) {
       const others = Object.keys(A)
         .filter(k => k !== x.gid && A[k] && A[k].ans === 'CHANGE' && A[k].to && appliedSet.has(k))
-        .map(k => ({ sid: k, to: A[k].to, why: A[k].why }));
+        .map(k => ({
+          sid: k,
+          to: A[k].to,
+          why: A[k].why,
+          side: gateItemByGid.get(k)?.b7?.side,
+        }));
       const bc = b7Cure({ gid: x.gid, b7: x.b7 }, a, others);
       if (a.ans === 'CHANGE' && !appliedSet.has(x.gid)) {
         res.push({ gid: x.gid, key: x.key, cured: false, why: `the gate change was not applied (${bc.why})` });
@@ -1224,22 +1333,33 @@ export function gateEvaluateReply(
             .trim()
             .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
           const clMatch = cleanTo.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+          const pmMatch = !clMatch ? cleanTo.match(/^Premise\s+(\d+)\s*:(.*)$/i) : null;
+          let stillSeg: string | null = null;
+          let checkSide: 'DEFENDER' | 'CHALLENGER' = x.b7.side === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER';
           if (clMatch) {
-            const stillSeg =
+            stillSeg =
               clMatch[2].split(/(?=\bpremises?\s+\d+)/i).find(seg => {
                 const pm = seg.match(/^premises?\s+(\d+)/i);
                 return Boolean(pm && Number(pm[1]) === Number(x.b7!.n) && /\bUNEXHIBITED\b/i.test(seg));
               }) || null;
-            if (stillSeg) {
-              const keptRefs = [...b7GRefs(stillSeg)];
-              const side: 'DEFENDER' | 'CHALLENGER' =
-                x.b7.side === 'CHALLENGER' || /^CHALLENGER/i.test(clMatch[1]) ? 'CHALLENGER' : 'DEFENDER';
-              const missesChk = b7HasRemainingMissesPress(T2, side, keptRefs);
-              if (!missesChk.hasMisses) {
-                noRemainingMissesWhy = missesChk.hasSideAcs
-                  ? `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but premise ${x.b7.n} has no remaining MISSES/FAILS-graded pressed witness on the corrected text (pkgEB7)`
-                  : `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but the corrected text has no ANSWER CHECK lines for ${side} verifying a remaining MISSES/FAILS pressed witness for premise ${x.b7.n} (pkgEB7)`;
-              }
+            if (/^CHALLENGER/i.test(clMatch[1])) checkSide = 'CHALLENGER';
+          } else if (
+            pmMatch &&
+            Number(pmMatch[1]) === Number(x.b7.n) &&
+            extractCountedUnexhibitedPremiseEntries(`CONCEDED LINKS: ${cleanTo}`).some(
+              e => e.n === Number(x.b7!.n),
+            )
+          ) {
+            // Wave BA (`DEF-WBA-4`): enforce Wave A `pkgEB7` multi-press guard on multiline `Premise <n>:` cures too.
+            stillSeg = cleanTo;
+          }
+          if (stillSeg) {
+            const keptRefs = [...b7GRefs(stillSeg)];
+            const missesChk = b7HasRemainingMissesPress(T2, checkSide, keptRefs);
+            if (!missesChk.hasMisses) {
+              noRemainingMissesWhy = missesChk.hasSideAcs
+                ? `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but premise ${x.b7.n} has no remaining MISSES/FAILS-graded pressed witness on the corrected text (pkgEB7)`
+                : `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but the corrected text has no ANSWER CHECK lines for ${checkSide} verifying a remaining MISSES/FAILS pressed witness for premise ${x.b7.n} (pkgEB7)`;
             }
           }
         }
@@ -1796,6 +1916,39 @@ export function scanSck624SelfCheck(
         why: `SCK624 (E-GCA): TWO GRADES on ${pair} (${uniq.join(' vs ')}). You keep the decision. KEEP or CHANGE TO one line so both agree.`,
       });
     }
+  }
+
+  // 1b. Wave BA (`BUG-R49-2`): E-GCA (a) contradiction between `COLLISION POINTS` (`LINK BROKEN`)
+  //     and `LINK TALLY` (`P<n> (D<i> vs C<j>): SPLIT|DEFENDER|CHALLENGER`).
+  const tallyRe =
+    /^(?:[-\u2022]\s*)?P\d+\s*\(\s*(D\d+)\s+vs\.?\s+(C\d+)\s*\)\s*:\s*(SPLIT|DEFENDER|CHALLENGER)\b/i;
+  for (const l of lines) {
+    const tm = l.match(tallyRe);
+    if (!tm) continue;
+    const pair = `${tm[1].toUpperCase()} vs ${tm[2].toUpperCase()}`;
+    const tallySide = tm[3].toUpperCase();
+    const colEntries = pairGrades.get(pair);
+    if (!colEntries || colEntries.length === 0) continue;
+    const brokenDef = colEntries.find(e => e.grade === 'DEFENDER LINK BROKEN');
+    const brokenChal = colEntries.find(e => e.grade === 'CHALLENGER LINK BROKEN');
+    const conflict =
+      brokenDef && (tallySide === 'SPLIT' || tallySide === 'DEFENDER')
+        ? brokenDef
+        : brokenChal && (tallySide === 'SPLIT' || tallySide === 'CHALLENGER')
+          ? brokenChal
+          : null;
+    if (!conflict) continue;
+    const key = `GCA_PAIR|${pair}|TALLY`;
+    if (out.some(it => it.key === key)) continue;
+    seq++;
+    out.push({
+      sid: `SCK${seq}`,
+      rule: 'E-GCA',
+      key,
+      eviction_tier: 'HARD',
+      lines: [conflict.line, l],
+      why: `SCK624 (E-GCA): COLLISION POINTS grades ${pair} as ${conflict.grade}, but LINK TALLY grades ${pair} as ${tallySide}. You keep the decision. CHANGE TO one line so COLLISION POINTS and LINK TALLY agree.`,
+    });
   }
 
   // 2. E-GCA (b): standing vs conceded count for BOTH DEFENSE STANDING and CHALLENGE STANDING

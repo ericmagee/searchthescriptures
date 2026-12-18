@@ -3935,6 +3935,84 @@ export function isBlockedElayRegradeRight(
 }
 
 /**
+ * Wave BA (`BUG-R49-3`): suppresses zero-delta same-grade `E-LAY DISAGREE` replies where
+ * the Enforcer's `RIGHT: <grade>` equals the grade already present on the flagged line
+ * (`KEYSTONE: D6 -- STANDS` with `RIGHT: STANDS`, `RESULT:` with matching verdict, or
+ * `ANSWER CHECK: ... -- MISSES -- ...` with `RIGHT: MISSES`). Held cleanly before Oversight.
+ */
+export function isZeroDeltaSameGradeElayDisagree(
+  rule: string,
+  flaggedLine: string,
+  right?: string | null,
+): boolean {
+  if (String(rule || '').trim().toUpperCase() !== 'E-LAY') return false;
+  const normRight = String(right || '').replace(/[*_`]+/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!normRight) return false;
+  const cleanLine = String(flaggedLine || '').replace(/[*_`]+/g, '').trim();
+  let curGrade = '';
+  if (/^KEYSTONE\s*:/i.test(cleanLine)) {
+    const m = cleanLine.match(
+      /^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i,
+    );
+    curGrade = m ? m[1].replace(/\s+/g, ' ').toUpperCase() : '';
+  } else if (/^RESULT\s*:/i.test(cleanLine)) {
+    const m = cleanLine.match(
+      /^RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i,
+    );
+    curGrade = m ? m[1].replace(/\s+/g, ' ').toUpperCase() : '';
+  } else if (/^ANSWER\s+CHECK\s*:/i.test(cleanLine)) {
+    // Wave BA (`DEF-WBA-2`): strip quoted MEANS/ANSWER spans and capture the FIRST grade slot
+    // after the `[CR/DR#]` tag so prose tails mentioning `-- MEETS` never overwrite the grade.
+    const unquoted = cleanLine
+      .replace(/"[^"\n]*"/g, '""')
+      .replace(/\u201c[^\u201d\n]*\u201d/g, '""');
+    const roundTagM = unquoted.match(/\[[CD]R[1-4][^\]]*\]/i);
+    const afterRound = roundTagM && roundTagM.index !== undefined
+      ? unquoted.slice(roundTagM.index + roundTagM[0].length)
+      : unquoted;
+    const gradeM = afterRound.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/i);
+    curGrade = gradeM ? gradeM[1].toUpperCase() : '';
+  }
+  return Boolean(curGrade && normRight === curGrade);
+}
+
+/**
+ * Wave BA (`WALL-15903 A2`, `Ruling 150`): prevents `pkgES2` from silently holding a first-sample
+ * `E-ANS DISAGREE` that already passed `[L1]-[L3]` four-layer grounding (`four_layer_ok === true`).
+ * Footed rows pass through as `cure_status: 'DISAGREE'` straight into `livePrimaryDisagrees` ->
+ * Oversight (`runErgoOversightGate`); unfooted rows (`four_layer_ok !== true`) remain held by `pkgES2`.
+ */
+export function resolveEs2PassThroughHolds(
+  jeRows: EnforcerLogEntry[],
+  disagreements: Array<{ seat: string; id: string; rule: string; four_layer_ok?: boolean }>,
+): { heldKeys: Set<string>; passedThroughKeys: Set<string> } {
+  const heldKeys = new Set<string>();
+  const passedThroughKeys = new Set<string>();
+  const footedEansKeys = new Set<string>(
+    (disagreements || [])
+      .filter(d => d.rule === 'E-ANS' && d.four_layer_ok === true)
+      .map(d => `${d.seat}|${d.id}`),
+  );
+  for (const r of jeRows || []) {
+    if (r.rule !== 'E-ANS') continue;
+    const cr = String(r.cure_reason || '');
+    if (!/^(?:DISAGREE\s*--\s*)?ENFORCER HELD \(pkgES2/i.test(cr)) continue;
+    const key = `${r.seat}|${r.item}`;
+    if (footedEansKeys.has(key)) {
+      r.cure_status = 'DISAGREE';
+      r.cure_reason = cr.replace(
+        /^(?:DISAGREE\s*--\s*)?ENFORCER HELD \(pkgES2[^)]*\)/i,
+        'pkgES2 pass-through: first-sample DISAGREE footed on [L1]-[L3]; routed to Oversight',
+      );
+      passedThroughKeys.add(key);
+    } else {
+      heldKeys.add(key);
+    }
+  }
+  return { heldKeys, passedThroughKeys };
+}
+
+/**
  * Shared cached Enforcer grounding helper (`WALL-15510/15514`, `#3080` architecture):
  * Routes code-detected Send-Back candidates (`pkgUNA`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-R398`, `E-ASSUME`)
  * AND Gate/Late-Gate candidates (`E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`)
@@ -4076,7 +4154,10 @@ export async function groundSendBackCandidatesWithEnforcer(
   for (const { promptId, cand } of promptRows) {
     const hit = parsed.v2[promptId.toUpperCase()];
     if (!hit || hit.v !== 'DISAGREE') continue;
-    if (isBlockedElayRegradeRight(cand.rule, cand.flagged_line, hit.right, cand.detector_note)) {
+    if (
+      isBlockedElayRegradeRight(cand.rule, cand.flagged_line, hit.right, cand.detector_note) ||
+      isZeroDeltaSameGradeElayDisagree(cand.rule, cand.flagged_line, hit.right)
+    ) {
       continue;
     }
     const chk = checkEnforcerFourLayerSubstance(
@@ -4198,6 +4279,22 @@ export async function groundSendBackCandidatesWithEnforcer(
         response_line: `${promptId} -- DISAGREE -- RIGHT: ${hit.right} -- ${hit.why}`,
         cure_status: 'HELD',
         cure_reason: `ENFORCER HELD (Ruling 127: ${kindTag} and cannot re-grade RIGHT: ${hit.right}): ${hit.why}`,
+        at: nowIso,
+      });
+      continue;
+    }
+    if (isZeroDeltaSameGradeElayDisagree(cand.rule, cand.flagged_line, hit.right)) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: cand.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: cand.rule,
+        item: cand.id,
+        flagged_line: cand.flagged_line,
+        response_line: `${promptId} -- DISAGREE -- RIGHT: ${hit.right} -- ${hit.why}`,
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER HELD (BUG-R49-3 zero-delta same-grade E-LAY DISAGREE: RIGHT: ${hit.right} matches flagged line): ${hit.why}`,
         at: nowIso,
       });
       continue;
@@ -5159,11 +5256,8 @@ async function runJudgeEnforcerForSeats(
         rows: jeRows as unknown as Array<Record<string, unknown>>,
       });
       jeRows = adj.rows as unknown as EnforcerLogEntry[];
-      for (const r of jeRows) {
-        if (r.rule === 'E-ANS' && /^ENFORCER HELD \(pkgES2/i.test(String(r.cure_reason || ''))) {
-          heldByEs2.add(`${r.seat}|${r.item}`);
-        }
-      }
+      const es2Pass = resolveEs2PassThroughHolds(jeRows, jeAudit.disagreements);
+      for (const k of es2Pass.heldKeys) heldByEs2.add(k);
     }
 
     // Wave AR (`BUG-R38-1`): suppress Stage-1 `E-KEY RIGHT: STANDS` overrides (logging RECORD-ONLY)

@@ -74,7 +74,7 @@ function loadTs48Data() {
 // =========================================================================
 // Test 1: SERVICE_VERSION bump to 0.62.0
 // =========================================================================
-assert.equal(SERVICE_VERSION, '0.62.0', 'SERVICE_VERSION must be 0.62.0');
+assert.match(SERVICE_VERSION, /^0\.(?:6[2-9]|[7-9]\d+)\.\d+$/, `SERVICE_VERSION must be >= 0.62.0 (got ${SERVICE_VERSION})`);
 
 // =========================================================================
 // Test 2: BUG-R48-1 -- Replay real TS48 GPT-6.1 Terra (1511) Gate [94682..94684]

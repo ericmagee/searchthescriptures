@@ -79,6 +79,7 @@ export interface B7ScanHit {
   sideW: 'defender' | 'challenger';
   round: 'CR' | 'DR';
   line: string;
+  headerLine?: string;
   seg: string;
   entry: string;
   means: string[];
@@ -107,6 +108,7 @@ export interface B7OtherChange {
   rule?: string;
   to?: string;
   why?: string;
+  side?: 'DEFENDER' | 'CHALLENGER';
 }
 
 export interface B7CureResult {
@@ -596,6 +598,61 @@ function b7ChkTo(
     };
   }
 
+  // Wave BA (`DEF-WBA-1`): allow multiline `Premise <n>:` continuation line cures on `E-GATE B7`.
+  const pm = to.match(/^Premise\s+(\d+)\s*:(.*)$/i);
+  if (pm) {
+    const pNum = Number(pm[1]);
+    if (pNum !== Number(p.n)) {
+      return {
+        ok: false,
+        kind: 'CL',
+        why: `the CHANGE TO targets premise ${pNum} rather than premise ${p.n}`,
+      };
+    }
+    const stillEntry = extractCountedUnexhibitedPremiseEntries(`CONCEDED LINKS: ${to}`).find(
+      e => e.n === Number(p.n),
+    );
+    if (!stillEntry) {
+      if (bnsLocked) {
+        return {
+          ok: false,
+          kind: 'CL',
+          why: `premise ${p.n} is locked UNEXHIBITED by ASSUME-CHECK (both_not_stated) and cannot be dropped via CONCEDED LINKS`,
+        };
+      }
+      return {
+        ok: true,
+        kind: 'CL',
+        why: `the CHANGE TO no longer counts premise ${p.n} UNEXHIBITED`,
+      };
+    }
+    const offendingRefs = new Set((p.refs || []).map(r => String(r || '').toLowerCase()).filter(Boolean));
+    if (offendingRefs.size > 0) {
+      const keptRefs = [...b7GRefs(stillEntry.seg)];
+      const stillCitesOffending = keptRefs.filter(r => offendingRefs.has(r));
+      const otherRemainingRefs = keptRefs.filter(r => !offendingRefs.has(r));
+      if (stillCitesOffending.length === 0 && otherRemainingRefs.length > 0) {
+        return {
+          ok: true,
+          kind: 'CL',
+          why: `the CHANGE TO excludes ${p.verses || 'the MEETS witness(es)'} from premise ${p.n}'s counted witnesses while retaining other counted witness(es) (${otherRemainingRefs.join(', ')})`,
+        };
+      }
+      if (stillCitesOffending.length > 0) {
+        return {
+          ok: false,
+          kind: 'CL',
+          why: `the CHANGE TO still counts premise ${p.n} UNEXHIBITED on ${stillCitesOffending.join(', ')}`,
+        };
+      }
+    }
+    return {
+      ok: false,
+      kind: 'CL',
+      why: `the CHANGE TO still counts premise ${p.n} UNEXHIBITED`,
+    };
+  }
+
   const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R(?:\d(?:\s*[;,]\s*(?:CR|DR)\d)*)?/);
   if (m) {
     const on = [...b7Refs(m[1])].some(r => (p.refs || []).includes(r));
@@ -632,6 +689,8 @@ function b7ChKey(rawTo: unknown): string | null {
     .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
   const h = to.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
   if (h) return `CL|${/^CHALLENGER/i.test(h[1]) ? 'C' : 'D'}`;
+  const pm = to.match(/^Premise\s+(\d+)\s*:/i);
+  if (pm) return `CL_PREM|${Number(pm[1])}`;
   const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*((?:CR|DR)[1-4])/i);
   if (m) {
     const rs = [...b7Refs(m[1])].sort().join(',');
@@ -730,6 +789,57 @@ export function extractCountedUnexhibitedPremiseNums(line: string): number[] {
   return extractCountedUnexhibitedPremiseEntries(line).map(e => e.n);
 }
 
+export interface ConcededLinksPremiseBlock {
+  sd: 'C' | 'D';
+  rl: 'C' | 'D';
+  headerLine: string;
+  entries: Array<{ n: number; seg: string; targetLine: string }>;
+}
+
+/**
+ * Wave BA (`BUG-R49-2`): collects counted `UNEXHIBITED` premise entries from both single-line
+ * `CONCEDED LINKS:` / `CHALLENGER CONCEDED LINKS:` headers AND immediately following multiline
+ * `Premise <n>:` continuation lines (e.g. `qwen4max 1512 L24..L28`). Preserves the exact physical
+ * judgment line (`targetLine`) so `E-GATE B7` / `sbApply` can target the premise line cleanly.
+ */
+export function collectConcededLinksPremiseLines(lines: string[]): ConcededLinksPremiseBlock[] {
+  const blocks: ConcededLinksPremiseBlock[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+    if (!h) continue;
+    const headerPrefix = h[1];
+    const headerBody = String(h[2] || '').trim();
+    const sd: 'C' | 'D' = /^CHALLENGER/i.test(headerPrefix) ? 'C' : 'D';
+    const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
+    const entries: Array<{ n: number; seg: string; targetLine: string }> = [];
+    const seenN = new Set<number>();
+
+    for (const e of extractCountedUnexhibitedPremiseEntries(l)) {
+      if (!seenN.has(e.n)) {
+        seenN.add(e.n);
+        entries.push({ n: e.n, seg: e.seg, targetLine: l });
+      }
+    }
+
+    if (!/^\s*0\b/.test(headerBody)) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const cont = lines[j];
+        if (!/^Premises?\s+\d/i.test(cont)) break;
+        for (const e of extractCountedUnexhibitedPremiseEntries(`${headerPrefix}: ${cont}`)) {
+          if (!seenN.has(e.n)) {
+            seenN.add(e.n);
+            entries.push({ n: e.n, seg: e.seg, targetLine: cont });
+          }
+        }
+      }
+    }
+
+    blocks.push({ sd, rl, headerLine: l, entries });
+  }
+  return blocks;
+}
+
 export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
   const ls = String(T || '')
     .split('\n')
@@ -743,13 +853,8 @@ export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
   const out: B7ScanHit[] = [];
   const seen = new Set<string>();
 
-  for (const l of ls) {
-    const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
-    if (!h) continue;
-    const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
-    const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
-
-    for (const { n, seg } of extractCountedUnexhibitedPremiseEntries(l)) {
+  for (const { sd, rl, headerLine, entries } of collectConcededLinksPremiseLines(ls)) {
+    for (const { n, seg, targetLine } of entries) {
       const hit: string[] = [];
       const own: string[] = [];
       const byRef: Record<string, Array<{ l: string; m: string }>> = {};
@@ -785,7 +890,8 @@ export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
         side: sd === 'D' ? 'DEFENDER' : 'CHALLENGER',
         sideW: sd === 'D' ? 'defender' : 'challenger',
         round: `${rl}R` as 'CR' | 'DR',
-        line: l,
+        line: targetLine,
+        headerLine,
         seg: seg.trim(),
         entry: e,
         means,
@@ -988,11 +1094,12 @@ export function b7Diff(
     const hasEntry = Boolean(c.entry && c.entry.trim());
     const itemLive = B7_LIVE && hasEntry;
     const baseWhy = `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${c.n} UNEXHIBITED on ${V}, while every ANSWER CHECK line on ${V} for the ${c.sideW}'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE ${c.n}: ${hasEntry ? cut(c.entry, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${c.n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`;
+    const b7Lines = c.headerLine && c.headerLine !== c.line ? [c.headerLine, c.line] : [c.line];
     const item: B7DiffItem = {
       kind: 'SELF-CONTRADICTION',
       src: 'E-GATE B7',
       key: c.key,
-      lines: [c.line].concat(own),
+      lines: b7Lines.concat(own),
       live: itemLive,
       why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
       b7: {
@@ -1031,12 +1138,8 @@ export function b7Diff(
       .filter(l => l && !/^\[(?:AUDIT|EXTRACTOR)\b/.test(l));
 
     const seenPrem = new Set<string>();
-    for (const l of ls1) {
-      const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
-      if (!h) continue;
-      const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
-      const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
-      for (const { n, seg } of extractCountedUnexhibitedPremiseEntries(l)) {
+    for (const { sd, rl, headerLine, entries } of collectConcededLinksPremiseLines(ls1)) {
+      for (const { n, seg, targetLine } of entries) {
         const pKey = `${sd}|${n}`;
         if (seenPrem.has(pKey)) continue;
         seenPrem.add(pKey);
@@ -1079,7 +1182,8 @@ export function b7Diff(
           side,
           sideW,
           round: roundTag,
-          line: l,
+          line: targetLine,
+          headerLine,
           seg: seg.trim(),
           entry: e,
           means,
@@ -1116,11 +1220,12 @@ export function b7Diff(
         const hasEntry = Boolean(e.trim());
         const itemLive = B7_LIVE && hasEntry;
         const baseWhy = `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${n} UNEXHIBITED, and its listed PRESSED WITH witness ${V} now reads MEETS after send-back across every ANSWER CHECK line for the ${sideW}'s answer. Re-decide for yourself whether premise ${n} still stands UNEXHIBITED. PREMISE ${n}: ${hasEntry ? cut(e, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`;
+        const b7Lines = headerLine && headerLine !== targetLine ? [headerLine, targetLine] : [targetLine];
         const item: B7DiffItem = {
           kind: 'SELF-CONTRADICTION',
           src: 'E-GATE B7',
           key: b7Key,
-          lines: [l].concat(own),
+          lines: b7Lines.concat(own),
           live: itemLive,
           why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
           b7: {
@@ -1175,13 +1280,8 @@ export function b7ScanZeroUnmetPresses(
     return str.length > n ? `${str.slice(0, n)} [...]` : str;
   };
 
-  for (const l of ls) {
-    const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
-    if (!h) continue;
-    const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
-    const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
-
-    for (const { n, seg } of extractCountedUnexhibitedPremiseEntries(l)) {
+  for (const { sd, rl, headerLine, entries } of collectConcededLinksPremiseLines(ls)) {
+    for (const { n, seg, targetLine } of entries) {
       const pKey = `${sd}|${n}`;
       if (seen.has(pKey)) continue;
       seen.add(pKey);
@@ -1224,7 +1324,8 @@ export function b7ScanZeroUnmetPresses(
         side,
         sideW,
         round: roundTag,
-        line: l,
+        line: targetLine,
+        headerLine,
         seg: seg.trim(),
         entry: e,
         means,
@@ -1236,11 +1337,12 @@ export function b7ScanZeroUnmetPresses(
       const hasEntry = Boolean(e.trim());
       const itemLive = B7_LIVE && hasEntry;
       const baseWhy = `COMMITMENT 5 ZERO-UNMET-PRESS CHECK (E-B7, pkgEB7): your ${S}CONCEDED LINKS line counts premise ${n} UNEXHIBITED, yet 100% of its listed PRESSED WITH witnesses (${V}) read MEETS across every ANSWER CHECK line for the ${sideW}'s answer (0 MISSES/FAILS). Re-decide for yourself whether premise ${n} still stands UNEXHIBITED. PREMISE ${n}: ${hasEntry ? cut(e, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${n} counted UNEXHIBITED, or CHANGE TO an ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying why premise ${n} remains UNEXHIBITED despite all listed presses reading MEETS.`;
+      const b7Lines = headerLine && headerLine !== targetLine ? [headerLine, targetLine] : [targetLine];
       out.push({
         kind: 'SELF-CONTRADICTION',
         src: 'E-GATE B7',
         key: b7Key,
-        lines: [l].concat(own),
+        lines: b7Lines.concat(own),
         live: itemLive,
         why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
         b7: {
@@ -1325,15 +1427,24 @@ export function b7Cure(
       const m = String(x.sid || x.gid || '').match(/(\d+)/);
       return m ? Number(m[1]) : 1e9;
     };
-    const eff = new Map<string, { sid: string; to: string }>();
-    const selfArr = a.ans === 'CHANGE' && a.to ? [{ sid: me, to: a.to }] : [];
+    const eff = new Map<string, { sid: string; to: string; side?: 'DEFENDER' | 'CHALLENGER' }>();
+    const selfArr: Array<{ sid: string; to: string; side?: 'DEFENDER' | 'CHALLENGER' }> =
+      a.ans === 'CHANGE' && a.to ? [{ sid: me, to: a.to, side: p.side }] : [];
     const otherArr = others
       .filter((o): o is B7OtherChange & { to: string } => Boolean(o && o.to))
-      .map(o => ({ sid: o.sid || o.gid || '', to: o.to }));
+      .map(o => ({ sid: o.sid || o.gid || '', to: o.to, side: o.side }));
     const seq = selfArr.concat(otherArr).sort((x, y) => ord(x) - ord(y));
     for (const o of seq) {
       const k = b7ChKey(o.to);
-      if (k) eff.set(k, o);
+      if (!k) continue;
+      // Wave BA (`DEF-WBA-5`): bare `Premise <n>:` lines carry no side prefix, so never allow
+      // an opposite-side or side-unattributed `Premise <n>:` change in `others` to collide or cure.
+      if (k.startsWith('CL_PREM|')) {
+        if (o.sid !== me && (!o.side || o.side !== p.side)) continue;
+        eff.set(`${k}|${o.side || p.side || 'UNKNOWN'}`, o);
+      } else {
+        eff.set(k, o);
+      }
     }
     for (const o of eff.values()) {
       if (o.sid === me) continue;
