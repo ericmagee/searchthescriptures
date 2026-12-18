@@ -5132,7 +5132,7 @@ const FORWARD_CITE_RE = new RegExp(
 );
 
 const REVERSE_CITE_RE = new RegExp(
-  `["\\u201c]([^"\\u201d\\n]{12,400})["\\u201d][ \\t]*\\**[ \\t]*(?:\\(\\s*|[-\\u2013\\u2014]+[ \\t]*\\**[ \\t]*)(?<![A-Za-z0-9])(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
+  `["\\u201c]([^"\\u201d\\n]{12,400})["\\u201d][ \\t]*\\**[ \\t]*(?:\\(\\s*|[-\\u2013\\u2014]+[ \\t]*\\**[ \\t]*|,[ \\t]*(?=(?:${CITATION_BOOK_PAT})\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-\\u2013]\\s*\\d{1,3})?(?:[;,.)\\]]|$)))(?<![A-Za-z0-9])(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
   'g',
 );
 
@@ -5709,6 +5709,18 @@ export function scanAndVerifyCitations(
           FORWARD_CITE_RE.lastIndex = gapStart + closeParenRel + 1;
           continue;
         }
+        // Wave BE (`WALL-15934` Item K / Ruling 165): never let a semicolon-separated paired
+        // reverse citation (`("quote1", Ref1; "quote2", Ref2)` -- Run 52 `CR2 L208` Ruth 4:13 /
+        // Genesis 21:1-2) bridge across `; ` from `Ref1` into `"quote2"`.
+        const semiRel = gap.indexOf(';');
+        const isSemicolonReverseCite =
+          semiRel >= 0 &&
+          /["\u201d][ \t]*\**[ \t]*(?:,[ \t]*|\([^()\n]{0,40}|[-\u2013\u2014]+[ \t]*)$/.test(beforeRef);
+        if (isSemicolonReverseCite) {
+          const gapStart = openQuoteIdx - gap.length;
+          FORWARD_CITE_RE.lastIndex = gapStart + semiRel + 1;
+          continue;
+        }
         const citeForm = isValidCiteGap(gap);
         let book = normBookName(m[1]);
         let ch = Number(m[2]);
@@ -5811,19 +5823,53 @@ export function scanAndVerifyCitations(
           }
           if (forwardQuoteStarts.has(m.index)) continue;
           const quote = m[1].trim();
-          const book = normBookName(m[2]);
-          const ch = Number(m[3]);
-          const v1 = Number(m[4]);
-          const v2 = m[5] ? Number(m[5]) : v1;
+          let book = normBookName(m[2]);
+          let ch = Number(m[3]);
+          let v1 = Number(m[4]);
+          let v2 = m[5] ? Number(m[5]) : v1;
           lastCitedRef = { book, ch, v1, v2 };
           if (opts?.kjvFetchFailed) continue;
-          const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
+          let ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
           const kjv = getKjvRange(book, ch, v1, v2);
           if (!kjv && !isRangeInFetchedSet(book, ch, v1, v2)) continue;
 
           const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + m.index + 1);
           const citeForm = !/\d/.test(quote);
-          const { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
+          let { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
+          // Wave BE (`WALL-15934` Item K / Ruling 165): when a parenthetical reverse citation lists
+          // multiple refs (`"in all things" (Hebrews 2:14, 2:17)` -- Run 52 `CR3 L272`), check the
+          // companion ref(s) inside the SAME `(...)` before flagging `WORDS ARE AT` / mismatch.
+          if (!status.startsWith('MATCHES') && /\([^()\n]*$/.test(m[0])) {
+            const afterMatch = scanLine.slice(m.index + m[0].length);
+            const closeIdx = afterMatch.indexOf(')');
+            if (closeIdx > 0 && closeIdx <= 100 && !afterMatch.slice(0, closeIdx).includes('(')) {
+              const parenListText = `${ref}${afterMatch.slice(0, closeIdx)}`;
+              const companionKeys = extractScopedVerseKeys(parenListText, 12);
+              for (const ck of companionKeys) {
+                const cm = ck.match(/^(.+?)\s+(\d+):(\d+)$/);
+                if (!cm) continue;
+                const cBook = normBookName(cm[1]);
+                const cCh = Number(cm[2]);
+                const cV = Number(cm[3]);
+                const cRef = `${cBook} ${cCh}:${cV}`;
+                if (cRef.toLowerCase() === ref.toLowerCase()) continue;
+                const cKjv = getKjvRange(cBook, cCh, cV, cV);
+                if (!cKjv) continue;
+                const cClass = classifyQuote(cBook, cCh, cV, cV, cRef, quote, cKjv);
+                if (cClass.status.startsWith('MATCHES')) {
+                  book = cBook;
+                  ch = cCh;
+                  v1 = cV;
+                  v2 = cV;
+                  ref = cRef;
+                  status = cClass.status;
+                  bookQuery = cClass.bookQuery;
+                  lastCitedRef = { book, ch, v1, v2 };
+                  break;
+                }
+              }
+            }
+          }
           if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing, scanLine.slice(0, m.index))) continue;
 
           const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;

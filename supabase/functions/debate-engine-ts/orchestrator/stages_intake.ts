@@ -35,9 +35,9 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-/** Wave AZ (`Ruling 145`, 2026-12-17 16:07 CST): unified 8-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`deepseek` immediately after `sol62` and ahead of `ergo`; `grok` last). */
-export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'deepseek', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
-/** Wave AZ (`Ruling 145`, 2026-12-17 16:07 CST): Enforcer Copy 2/oversight and failover priority roster (`deepseek` ahead of `ergo`; `grok` last). */
+/** Wave BE (`Ruling 163/164`, 2026-12-18 14:12 CST): unified 7-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`ember11` primary, `sol62` backup/oversight, `qwen4max` & `deepseek` removed; `grok` last). */
+export const PRIMARY_ENFORCER_ROSTER = ['ember11', 'sol62', 'ergo', 'spark', 'minimax4', 'neon', 'grok'] as const;
+/** Wave BE (`Ruling 163/164`, 2026-12-18 14:12 CST): Enforcer Copy 2/oversight and failover priority roster (`ember11` primary, `sol62` backup/oversight; `grok` last). */
 export const BACKUP_ENFORCER_ROSTER = PRIMARY_ENFORCER_ROSTER;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',
@@ -572,8 +572,8 @@ export async function stageAcceptPosture(
     throw new Error(`FAIL-CLOSED: Accept Build: no judge seat to ask. run_token=${cp.run_token}`);
   }
 
-  // Wave AJ (`W-AJ-7`) + Wave AZ (`Ruling 145`): resolve primary Enforcer (`enf637`, e.g. `sol62`)
-  // AND backup Enforcer (`enforcer2`, e.g. `deepseek`) against the explicit top-3 panel seats
+  // Wave AJ (`W-AJ-7`) + Wave BE (`Ruling 163/164`): resolve primary Enforcer (`enf637`, e.g. `ember11`)
+  // AND backup Enforcer (`enforcer2`, e.g. `sol62`) against the explicit top-3 panel seats
   // (`top3`, so `lazy_accept === false` does not exclude an alternate-order `enforcer2` candidate
   // from Enforcer Posture Acceptance) and run their compact 6-commitment Enforcer Posture IN
   // PARALLEL with panel judges. Stored strictly in isolated `cp.enforcer_posture_exchanges`.
@@ -662,7 +662,7 @@ export function isPostureAccepted(replyText: unknown): boolean {
 /**
  * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 3 (`Resolve Seats` `__EF2`), updated
  * in Wave R v2 (operator 05:54/06:00 CST): picks the first active seat in
- * `BACKUP_ENFORCER_ROSTER` (`['sol62','ergo','spark','qwen4max','minimax4','neon','grok']`)
+ * `BACKUP_ENFORCER_ROSTER` (`['ember11','sol62','ergo','spark','minimax4','neon','grok']`)
  * whose seat and provider family differ from the primary `enforcer`, whose family and model
  * do not collide with either debater, whose seat is not in `excludedSeats` (such as seated
  * panel judges), and whose `max_tokens` (when present) is `> 0`. Returns `null` when none eligible.
@@ -795,7 +795,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
 
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
 
-  // Live ASK 608 primary enforcer selection (Resolve Seats L24; WALL-15230 Option 1): unified 7-seat `PRIMARY_ENFORCER_ROSTER` non-debating; fail closed!
+  // Live ASK 608 primary enforcer selection (Resolve Seats L24; Wave BE Ruling 163/164): unified 7-seat `PRIMARY_ENFORCER_ROSTER` non-debating; fail closed!
   let enforcer: ModelSeatConfig | null = null;
   const enfReasons: string[] = [];
   for (const seatName of PRIMARY_ENFORCER_ROSTER) {

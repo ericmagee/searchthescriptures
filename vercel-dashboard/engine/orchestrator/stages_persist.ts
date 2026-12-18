@@ -1,3 +1,4 @@
+import { krulText } from '../core/cure.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
@@ -43,12 +44,26 @@ export function resolveCallCostUsd(
   }
   if (Array.isArray(priceRows) && priceRows.length) {
     const rawModel = String(c.m || c.model || '').trim().toLowerCase();
-    const slug = rawModel.replace(/^[^/]+\//, '');
-    const hit = priceRows.find(r => {
+    const slug = rawModel
+      .replace(/^models\//, '')
+      .replace(/^[^/]+\//, '')
+      .replace(/^(claude-[a-z-]+-)(\d+)\.(\d+)/, '$1$2-$3');
+    let hit: Record<string, unknown> | undefined;
+    let bestLen = -1;
+    for (const r of priceRows) {
       const m = String(r.model ?? r.api_model ?? r.model_id ?? r.name ?? '').trim().toLowerCase();
-      if (!m) return false;
-      return m === rawModel || m === slug || m.replace(/^[^/]+\//, '') === slug;
-    });
+      if (!m) continue;
+      const mSlug = m.replace(/^[^/]+\//, '');
+      const exact = m === rawModel || m === slug || mSlug === slug;
+      const prefix = !exact && (slug.startsWith(`${mSlug}-`) || rawModel.startsWith(`${m}-`));
+      if (exact || prefix) {
+        const score = exact ? 10_000 + mSlug.length : mSlug.length;
+        if (score > bestLen) {
+          bestLen = score;
+          hit = r;
+        }
+      }
+    }
     if (hit) {
       const inRate = readNumField(hit, ['input_per_m', 'in_per_m', 'input_per_mtok', 'input_price', 'in_usd_per_m']) ?? 0;
       const outRate = readNumField(hit, ['output_per_m', 'out_per_m', 'output_per_mtok', 'output_price', 'out_usd_per_m']) ?? 0;
@@ -60,7 +75,10 @@ export function resolveCallCostUsd(
       const w5Tok = c.ov ? 0 : Number(c.w5 ?? 0);
       const w1Tok = Number(c.w1 ?? 0);
       const oTok = Number(c.o ?? c.completion_tokens ?? 0);
-      const usd = (iTok * inRate + crTok * crRate + w5Tok * w5Rate + w1Tok * w1Rate + oTok * outRate) / 1_000_000;
+      const rawUsd = (iTok * inRate + crTok * crRate + w5Tok * w5Rate + w1Tok * w1Rate + oTok * outRate) / 1_000_000;
+      // Wave BE (`BUG-TS52-4`): match Postgres `record_debate_row_tokens` per-call `round(..., 6)`
+      // so per-model sums and grand total match stored `debate_results.call_costs` / `run_cost_usd` 1:1.
+      const usd = Math.round((rawUsd + 1e-12) * 1_000_000) / 1_000_000;
       if (Number.isFinite(usd)) {
         return { usd, src: 'price list' };
       }
@@ -117,10 +135,25 @@ const CLAUSE_WHY: Record<string, string> = {
 };
 
 /**
+ * Wave BE (`BUG-TS52-1`): unwraps clean zero-cure structured JSON judge payloads
+ * (`{"verdict_tag":...,"reasoning":"..."}` with optional trailing `[AUDIT v...]` footer)
+ * into readable prose before Drive transcript rendering. Leaves plain prose untouched.
+ */
+export function unwrapJudgeTextForDisplay(raw: unknown): string {
+  const src = String(raw ?? '');
+  const trimmed = src.trim();
+  if (!trimmed.startsWith('{') && !/^```(?:json)?\s*\{/i.test(trimmed)) return src;
+  const { T, J } = krulText(src);
+  if (J && T && T !== src) return T;
+  if (!J && T && T !== src && !T.trim().startsWith('{')) return T;
+  return src;
+}
+
+/**
  * Wave AV (`v0.58.0`, Ruling 131): resolves the authoritative per-seat transcript outcome
  * (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`) without returning `PARTIAL`.
  * Priority: last `[AUDIT v61: ENGINE RESULT ... WORD: ...]` line in `raw_text`, else
- * `RESULT:` line in `raw_text`, else non-`PARTIAL` `framework_verdict`, else `UNDERDETERMINED`.
+ * `RESULT:` line in unwrapped `raw_text`, else non-`PARTIAL` `framework_verdict`, else `UNDERDETERMINED`.
  */
 export function resolveSeatTranscriptOutcome(j: JudgeSeatOutcome): string {
   const raw = String(j.raw_text || '');
@@ -131,7 +164,8 @@ export function resolveSeatTranscriptOutcome(j: JudgeSeatOutcome): string {
     lastAuditWord = m[1].toUpperCase();
   }
   if (lastAuditWord) return lastAuditWord;
-  const resM = raw.match(/^\s*(?:[*_`]+\s*)?RESULT\s*:\s*(?:[*_`]+\s*)?(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)\b/im);
+  const unwrapped = unwrapJudgeTextForDisplay(raw);
+  const resM = unwrapped.match(/^\s*(?:[*_`]+\s*)?RESULT\s*:\s*(?:[*_`]+\s*)?(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)\b/im);
   if (resM) return resM[1].toUpperCase();
   const fv = String(j.framework_verdict || '').trim().toUpperCase();
   if (fv && fv !== 'PARTIAL') return fv;
@@ -510,11 +544,16 @@ export function formatDebateMarkdown(
             (j, idx) =>
               `### Partial judge ${idx + 1} (${formatTranscriptSeat(j.seat)} -- ${j.api_model}, ${j.role})\n` +
               `**Result:** ${resolveSeatTranscriptOutcome(j)} | **DEF:** ${j.defense_standing} (${j.conceded_links}) | **CHAL:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
-              expandPlainRuleLines(stripLegacyPartialPrefix(j.raw_text || '', j.raw_text || '')),
+              expandPlainRuleLines(
+                stripLegacyPartialPrefix(
+                  unwrapJudgeTextForDisplay(j.raw_text || ''),
+                  unwrapJudgeTextForDisplay(j.raw_text || ''),
+                ),
+              ),
           )
           .join('\n\n')
       : '';
-    const leadSingleJudge = partialJudges[0]?.raw_text || null;
+    const leadSingleJudge = partialJudges[0]?.raw_text ? unwrapJudgeTextForDisplay(partialJudges[0].raw_text) : null;
     const singleJudgeSec = `## Single judge\n\n${leadSingleJudge ? expandPlainRuleLines(leadSingleJudge) : '(not produced)'}`;
     const incSbItems = cp.enforcer_state?.sb_items || [];
     const incSbSec = incSbItems.length
@@ -718,7 +757,7 @@ export function formatDebateMarkdown(
       .join('\n')
       .trim();
   const formatJudgeBody = (j: JudgeSeatOutcome): string => {
-    const raw = String(j.raw_text || '');
+    const raw = unwrapJudgeTextForDisplay(j.raw_text || '');
     const cureLogs = cp.enforcer_log.filter(e => e.seat === j.seat && e.kind === 'cure');
     const decisiveRes = hasDecisiveResultLine(raw);
     const cleaned = stripLegacyPartialPrefix(noMarkers(raw), raw);
@@ -763,7 +802,10 @@ export function formatDebateMarkdown(
   const removedSec = removed.length
     ? '## Removed seats\n\n' +
       removed
-        .map(j => `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(j.raw_text), j.raw_text)}`)
+        .map(j => {
+          const disp = unwrapJudgeTextForDisplay(j.raw_text || '');
+          return `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}`;
+        })
         .join('\n\n')
     : '';
   const nowDate = new Date();
@@ -1805,10 +1847,17 @@ export async function stagePersistAndDrive(
       modelPrices = null;
     }
   }
-  const runCostUsd =
+  let runCostUsd =
     tokenRes && typeof tokenRes === 'object' && tokenRes.run_cost_usd != null
       ? Number(tokenRes.run_cost_usd)
       : null;
+  if (runCostUsd == null && transports.db.readRunCostUsd) {
+    try {
+      runCostUsd = await transports.db.readRunCostUsd(cp.run_token);
+    } catch {
+      runCostUsd = null;
+    }
+  }
 
   // 7. Save to Drive (14-section Markdown + exact live filename)
   const updatedCp: DebateCheckpoint = {
@@ -1989,10 +2038,18 @@ export async function runFailureSalvage(
     }
   }
 
+  let salvageRunCostUsd: number | null = null;
   if (!cp.flags.regrade_dry) {
     try {
       const salvageTokens = buildDebateRowTokensPayload(cp.run_token, cp.call_costs, { salvage: true });
-      await transports.db.recordDebateRowTokens(salvageTokens);
+      const salvageTokenRes = (await transports.db.recordDebateRowTokens(salvageTokens)) as
+        | { run_cost_usd?: number | null }
+        | void;
+      if (salvageTokenRes && typeof salvageTokenRes === 'object' && salvageTokenRes.run_cost_usd != null) {
+        salvageRunCostUsd = Number(salvageTokenRes.run_cost_usd);
+      } else if (transports.db.readRunCostUsd) {
+        salvageRunCostUsd = await transports.db.readRunCostUsd(cp.run_token).catch(() => null);
+      }
     } catch (err) {
       await logSalvageErr('recordDebateRowTokens', err);
     }
@@ -2015,7 +2072,10 @@ export async function runFailureSalvage(
       const uploaded = await transports.drive.createTextFile({
         folderId,
         name: fileName,
-        content: formatDebateMarkdown(failedCp, true, { modelPrices: salvageModelPrices }),
+        content: formatDebateMarkdown(failedCp, true, {
+          modelPrices: salvageModelPrices,
+          runCostUsd: salvageRunCostUsd,
+        }),
         convertToGoogleDocument: false,
       });
       if (!uploaded || !uploaded.fileId) {

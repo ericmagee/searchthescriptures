@@ -699,6 +699,8 @@ export interface DbTransport {
   readStrongCounts?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
   readSightLinks?(ids: number[], limit?: number): Promise<Array<Record<string, unknown>>>;
   readModelPrices?(): Promise<Array<Record<string, unknown>>>;
+  /** Wave BE (`BUG-TS52-4`): reads exact stored `debate_results.run_cost_usd` after `record_debate_row_tokens` (which returns updated row count integer) so Drive transcript total matches DB 1:1. */
+  readRunCostUsd?(runToken: string): Promise<number | null>;
   readRegradeSource(runToken: string): Promise<{
     rounds: DebateRoundsMap;
     judgments: JudgeSeatOutcome[];

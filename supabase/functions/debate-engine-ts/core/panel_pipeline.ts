@@ -183,8 +183,10 @@ function extractFrameworkVerdictFromText(
 
 function extractPairGradesFromText(text: string): Record<string, string> {
   const out: Record<string, string> = {};
+  // Wave BE (`BUG-TS52-2`): accept `--` / `\u2014` / `\u2013` separator alongside `:` / whitespace
+  // so post-send-back rewrites like `D3 vs C5 -- UNDERDETERMINED;` parse cleanly into pkgRCD.
   const rx =
-    /^(?:[-\u2022]|\d+[.)])?\s*(?:P\d+\s*[:.)-]?\s*)?(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?(?:[^:\n]*:\s*|\s+)(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
+    /^(?:[-\u2022]|\d+[.)])?\s*(?:P\d+\s*[:.)-]?\s*)?(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?(?:[^:\n]*:\s*|\s*(?:--|\u2014|\u2013)\s*|\s+)(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
   for (const raw of String(text || '').split('\n')) {
     const clean = raw.replace(/[*_`]+/g, '').trim();
     const m = clean.match(rx);
@@ -1953,6 +1955,19 @@ export function checkEnforcerFourLayerSubstance(
       ]
         .map(m => String(m[1] || m[2] || '').trim())
         .filter(Boolean);
+      // Wave BE (`WALL-15934` Item S2 / Ruling 165, Run 52 `96365` `B6.1`): also preserve
+      // round-tagged side quotes containing inner straight double quotes (e.g.
+      // `[DR4] "the line of "begat" reaches Joseph";`) so embedded term quotes do not split
+      // one 6+ word side quotation into two <6-word fragments.
+      for (const seg of openMatch[1].split(/;\s*|(?=\[(?:CR|DR)[1-4]\])/i)) {
+        const tm = seg.match(/^\s*\[(?:CR|DR)[1-4]\]\s*["\u201c]([^;\n]{6,400})["\u201d]/i);
+        if (tm && tm[1]) {
+          const inner = tm[1].trim();
+          if (inner && !/["\u201d]\s*(?:vs\.?|versus|and|or)\s*["\u201c]/i.test(inner)) {
+            openQuotes.push(inner);
+          }
+        }
+      }
       const distinctSixWordQuotes = [
         ...new Set(
           openQuotes
@@ -4680,8 +4695,9 @@ export function syncPostSendBackJudgmentLines(
     // (`DEFENDER LINK BROKEN`, `CHALLENGER LINK BROKEN`, `UNDERDETERMINED`, `STANDS`), including
     // trailing `<grade>` after `WITHDRAWN AFTER AN UNANSWERED WITNESS -- `; leave bare `WITHDRAWN`
     // and unserved `BOTH BROKEN` untouched.
+    // Wave BE (`BUG-TS52-2`): accept `--` / `\u2014` / `\u2013` separator alongside `:` / whitespace.
     const colPairRe5c =
-      /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?(?:[^:\n]*:\s*|\s+)(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
+      /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?(?:[^:\n]*:\s*|\s*(?:--|\u2014|\u2013)\s*|\s+)(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
     const retractedSet5c = new Set<string>();
     for (const rm of text.matchAll(/\[AUDIT v21:[^\]]*?; RETRACTED: ([^\]]*)\]/g)) {
       for (const tok of rm[1].split(/\s*,\s*/)) {

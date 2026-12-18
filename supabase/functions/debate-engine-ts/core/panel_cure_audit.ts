@@ -1470,7 +1470,8 @@ export function runDeterministicCureAudit(
       !clean ||
       /^\[AUDIT\b/i.test(clean) ||
       !/\[L4\]/i.test(clean) ||
-      /^FLOATING\s+\[L4\](?:\s+CHECK)?\s*:/i.test(clean)
+      /^FLOATING\s+\[L4\](?:\s+CHECK)?\s*:/i.test(clean) ||
+      /^(?:[-\u2022]|\d+[.)])?\s*RULE\s*:/i.test(clean)
     ) {
       continue;
     }
@@ -2304,13 +2305,17 @@ export function applyCureReplyEdits(
       const tightSpans = extractLineL4Spans(respSrc).filter(sp => sp.measured.length <= L4_MAX_CHARS);
       if (tightSpans.length === 0) continue;
       const origLine = String(it.line || '').trim();
+      // Wave BE (`BUG-TS52-3`): never target or splice into a `RULE:` citation line.
+      const isRuleQuoteLine = (ln: string): boolean =>
+        /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULE[*_`]*\s*:/i.test(String(ln || ''));
+      if (isRuleQuoteLine(origLine)) continue;
       const origSpans = extractLineL4Spans(origLine).filter(sp => sp.measured.length > L4_MAX_CHARS);
       const oldSpanNorm = origSpans.length > 0 ? normForL4Match(origSpans[0].raw) : '';
       const origLineNorm = normForL4Match(origLine);
       const newSpan = tightSpans[0].measured;
 
       const targetIdx = textLines.findIndex(ln => {
-        if (!isSafeSingleLineTarget(ln)) return false;
+        if (!isSafeSingleLineTarget(ln) || isRuleQuoteLine(ln)) return false;
         if (oldSpanNorm && (ln.includes(origSpans[0].raw) || normForL4Match(ln).includes(oldSpanNorm))) return true;
         if (origLineNorm && origLineNorm.length >= 24 && normForL4Match(ln).startsWith(origLineNorm.slice(0, 120))) {
           return extractLineL4Spans(ln).some(sp => sp.measured.length > L4_MAX_CHARS);

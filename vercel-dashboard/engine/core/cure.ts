@@ -1639,7 +1639,13 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     const tagLen = (hm[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
     const afterTag = clean.slice(hm.index + tagLen);
     // Wave AM (`A1`): skip diagnostic `FLOATING [L4] CHECK:` / `FLOATING [L4]:` heading lines.
+    // Wave BE (`BUG-TS52-3`): skip quoted `RULE:` lines (e.g. `RULE: Commitment 13 -- "... DECIDES [L4] ..."`).
     const lineStartIdx = beforeTag.lastIndexOf('\n') + 1;
+    const lineEndIdx = clean.indexOf('\n', lineStartIdx);
+    const curLineText = lineEndIdx >= 0 ? clean.slice(lineStartIdx, lineEndIdx) : clean.slice(lineStartIdx);
+    if (/^\s*(?:[-\u2022]|\d+[.)])?\s*RULE\s*:/i.test(curLineText)) {
+      continue;
+    }
     const lineStartToTag = beforeTag.slice(lineStartIdx);
     if (/^\s*FLOATING\s*$/i.test(lineStartToTag) && (/^\s*:/.test(afterTag) || /^\s*CHECK\b/i.test(afterTag))) {
       continue;

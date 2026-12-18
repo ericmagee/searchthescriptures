@@ -5234,6 +5234,8 @@ async function runJudgeEnforcerForSeats(
           for (const c of fmtCall.costs) newCosts.push(c);
           const fmtReplyText = String(fmtCall.res.text || '');
           let fmtRecovered = 0;
+          const retry1HeldByItem = new Map<string, EnforcerLogEntry>();
+          const recoveredItemIds = new Set<string>();
           if (fmtReplyText.trim()) {
             retryBuiltBatches.push({
               ids: fmtItems.map(it => ({
@@ -5266,6 +5268,9 @@ async function runJudgeEnforcerForSeats(
               if (!fr.item || fr.item === 'ENFORCER_FOLLOWUP') continue;
               if (fr.cure_status !== 'HELD' && fr.cure_status !== 'UNACKNOWLEDGED') {
                 recoveredRowsByItem.set(fr.item, fr);
+                recoveredItemIds.add(fr.item);
+              } else if (fr.cure_status === 'HELD') {
+                retry1HeldByItem.set(fr.item, fr);
               }
             }
             if (recoveredRowsByItem.size > 0) {
@@ -5304,6 +5309,135 @@ async function runJudgeEnforcerForSeats(
             cure_reason: `ENFORCER FORMAT RETRY (${enfStage}): attempted=${e4lHeldTargets.length} recovered=${fmtRecovered}`,
             at: new Date().toISOString(),
           });
+
+          // Wave BE (`WALL-15934` Item S2 / Ruling 165): bounded 1-shot targeted tighten retry
+          // (`E-ENF-FORMAT-RETRY-2`) for any `[L4] > 130c` item that still survived retry 1 HELD
+          // (respects `shouldYield()` step budget; 0 extra calls when retry 1 recovered all items).
+          const isL4LenHold = (reason: unknown): boolean =>
+            /\[L4\]\s+is\s+\d+\s+chars|L4\s+field\s+length\s+MAX\s+is\s+130/i.test(String(reason || ''));
+          const survivingL4Targets = e4lHeldTargets
+            .filter(t => {
+              if (recoveredItemIds.has(t.item.id)) return false;
+              const latest = retry1HeldByItem.get(t.item.id) || t.row;
+              return (
+                latest.cure_status === 'HELD' &&
+                /^ENFORCER HELD \(E-4L\b/i.test(String(latest.cure_reason || '')) &&
+                (isL4LenHold(t.row.cure_reason) || isL4LenHold(latest.cure_reason))
+              );
+            })
+            .map(t => ({
+              item: t.item,
+              row: retry1HeldByItem.get(t.item.id) || t.row,
+            }));
+
+          if (survivingL4Targets.length > 0 && !shouldYield()) {
+            const fmt2Items = survivingL4Targets.map(t => t.item);
+            const fmt2ErrorList = survivingL4Targets
+              .map(t => {
+                const prevResp = t.row.response_line ? `\nPREVIOUS REPLY: ${t.row.response_line}` : '';
+                return (
+                  `ITEM ${t.item.id.split('.')[0]} (${t.item.rule}; seat ${t.item.seat}):\n` +
+                  `REPLY LINE DUE FOR THIS ITEM: ${t.item.id}\n` +
+                  `FLAGGED JUDGE LINE: ${t.item.line}${prevResp}\n` +
+                  `VALIDATOR ERROR: ${String(t.row.cure_reason || '')}`
+                );
+              })
+              .join('\n\n');
+            const fmt2User =
+              'TARGETED [L4] TIGHTEN RETRY (E-ENF-FORMAT-RETRY-2): Your previous retry still failed deterministic validation below. ' +
+              'Keep your substantive ruling, [L1], [L2], and [L3] unchanged; tighten ONLY [L4] strictly to 120 characters or fewer ' +
+              `(strictly <= 130 chars; ${L4_MAX_CHARS_RULE}) and fix any listed OPEN/quote violation (use single quotes inside double quotes), replying with ONE ENFORCER: <id> line per listed ID:\n\n` +
+              fmt2ErrorList;
+            const fmt2Msgs = [
+              { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+              { role: 'user', content: fmt2User },
+            ];
+            try {
+              const fmt2Call = await callEnforcerWithFailover(
+                cp,
+                transports,
+                `${enfStage}_FORMAT_RETRY_2`,
+                'judge_enforcer',
+                fmt2Msgs,
+                { temperature: 0 },
+              );
+              for (const c of fmt2Call.costs) newCosts.push(c);
+              const fmt2ReplyText = String(fmt2Call.res.text || '');
+              let fmt2Recovered = 0;
+              if (fmt2ReplyText.trim()) {
+                retryBuiltBatches.push({
+                  ids: fmt2Items.map(it => ({
+                    id: it.id,
+                    seat: it.seat,
+                    rule: it.rule,
+                    grade: it.grade,
+                    flagged_line: it.line,
+                    item: it.id,
+                  })),
+                  body: {
+                    model: fmt2Call.seat.api_model,
+                    max_tokens: seatMaxTokens(fmt2Call.seat),
+                    messages: fmt2Msgs,
+                  },
+                  model: fmt2Call.seat.api_model,
+                  run_token: cp.run_token,
+                });
+                retryEnvelopes.push({
+                  choices: [{ message: { content: fmt2ReplyText }, finish_reason: fmt2Call.res.finish_reason || 'stop' }],
+                });
+                auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, fmt2ReplyText, transports);
+                const fmt2Audit = runEnforcerAudit(activeSeats, fmt2Items, fmt2ReplyText, cp.run_token, seatRole, roundsText, {
+                  kjvMap: auditKjvMap,
+                  skipDeterministicScans: true,
+                  skipKs3Followup: true,
+                });
+                const recovered2ByItem = new Map<string, EnforcerLogEntry>();
+                for (const fr of fmt2Audit.logs) {
+                  if (!fr.item || fr.item === 'ENFORCER_FOLLOWUP') continue;
+                  if (fr.cure_status !== 'HELD' && fr.cure_status !== 'UNACKNOWLEDGED') {
+                    recovered2ByItem.set(fr.item, fr);
+                  }
+                }
+                if (recovered2ByItem.size > 0) {
+                  jeRows = jeRows.map(r => {
+                    if (
+                      r.item &&
+                      recovered2ByItem.has(r.item) &&
+                      r.cure_status === 'HELD' &&
+                      /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || ''))
+                    ) {
+                      return recovered2ByItem.get(r.item)!;
+                    }
+                    return r;
+                  });
+                  fmt2Recovered = recovered2ByItem.size;
+                }
+                const existingDisagreeKeys2 = new Set(jeDisagreements.map(d => `${d.seat}|${d.id}`));
+                for (const d of fmt2Audit.disagreements) {
+                  const dk = `${d.seat}|${d.id}`;
+                  if (!existingDisagreeKeys2.has(dk)) {
+                    existingDisagreeKeys2.add(dk);
+                    jeDisagreements.push(d);
+                  }
+                }
+              }
+              jeRows.push({
+                run_token: cp.run_token,
+                seat: survivingL4Targets[0].item.seat,
+                seat_role: seatRole,
+                kind: 'enforcer_check',
+                rule: 'E-ENF-FORMAT-RETRY-2',
+                item: survivingL4Targets.map(t => t.item.id).join(',').slice(0, 200),
+                prompt_sent: fmt2User,
+                full_reply: fmt2ReplyText,
+                cure_status: 'RECORD-ONLY',
+                cure_reason: `ENFORCER FORMAT RETRY 2 (${enfStage}): attempted=${survivingL4Targets.length} recovered=${fmt2Recovered}`,
+                at: new Date().toISOString(),
+              });
+            } catch (fmt2Err) {
+              logSlotProgress(enfStage, enf.seat, 'format_retry_2_fail', 0, false, String(fmt2Err).slice(0, 120));
+            }
+          }
         } catch (fmtErr) {
           logSlotProgress(enfStage, enf.seat, 'format_retry_fail', 0, false, String(fmtErr).slice(0, 120));
         }
