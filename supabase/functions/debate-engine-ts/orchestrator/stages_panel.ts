@@ -105,6 +105,7 @@ import type {
   CallCostEntry,
   DebateCheckpoint,
   EnforcerLogEntry,
+  EnforcersPartialState,
   JudgeSeatOutcome,
   LlmCallRequest,
   LlmCallResponse,
@@ -134,6 +135,8 @@ export const PANEL_CURE_TIMEOUT_MS = Math.min(CURE_CALL_TIMEOUT_MS, 540_000);
 export const LAZY_POSTURE_TIMEOUT_MS = 180_000;
 /** Wave J v2 (`WALL-14903 F1`): hard per-step budget (720s) leaving 80s below Vercel's 800s Fluid Compute ceiling. */
 export const PANEL_RESERVE_SUB_STEP_BUDGET_MS = 720_000;
+/** Wave BD (`v0.66.0`): per-step checkpoint yield budget (240s = 4m) inside `ENFORCERS` / `ALT_ENFORCE` so slow multi-batch primary + oversight phases chain cleanly well under Vercel's 800s ceiling. */
+export const ENFORCERS_STEP_BUDGET_MS = 240_000;
 /** Suppress empty-reply second LLM call when Call #1 already consumed >= 5 min (prevents stacking inside 800s). */
 export const EMPTY_RETRY_ELAPSED_CAP_MS = 300_000;
 /** Total additional alternate pass cap matching Main Rev 49 `Second Alternate?` (`__CAP = 3`). */
@@ -4685,198 +4688,237 @@ export function suppressStage1ConflictingEKeyStands(
  * 3. Populates `sb_items` on each seat from enforcer `DISAGREE` rows and tags every
  *    logged row with `seat_role: seatRole` (`panel` or `alternate`).
  */
+const ENF_PHASE_ORDER: Record<EnforcersPartialState['phase'], number> = {
+  ks3_done: 1,
+  primer_done: 2,
+  batches_done: 3,
+  retries_done: 4,
+  format_retry_done: 5,
+  primary_done: 6,
+  oversight_done: 7,
+};
+
 async function runJudgeEnforcerForSeats(
   cp: DebateCheckpoint,
   seatOutcomes: JudgeSeatOutcome[],
   transports: OrchestratorTransports | undefined,
   seatRole: 'panel' | 'alternate',
   stagePrefix: string,
+  partial?: EnforcersPartialState | null,
 ): Promise<{
   outcomes: JudgeSeatOutcome[];
   logs: EnforcerLogEntry[];
   costs: CallCostEntry[];
+  partial: EnforcersPartialState | null;
 }> {
+  const stepT0 = Date.now();
+  const shouldYield = (): boolean => Date.now() - stepT0 >= ENFORCERS_STEP_BUDGET_MS;
+  const resume = partial && partial.stage_prefix === stagePrefix ? partial : null;
+  const resumeRank = resume ? ENF_PHASE_ORDER[resume.phase] : 0;
   const newCosts: CallCostEntry[] = [];
   const newLogs: EnforcerLogEntry[] = [];
   const enfChain = resolveEnforcerFailoverChain(cp);
   const enf = enfChain[0] || cp.seats?.enforcer || null;
   const activeSeats = seatOutcomes.filter(j => !j.removed);
   const roundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const enfStage = stagePrefix === 'PANEL' ? 'JUDGE_ENFORCER' : `${stagePrefix}_ENFORCER`;
+  const yieldPartial = (nextPartial: EnforcersPartialState) => {
+    logSlotProgress(
+      enfStage,
+      enf?.seat || 'enforcer',
+      'enforcer_yield',
+      Date.now() - stepT0,
+      true,
+      `phase=${nextPartial.phase}`,
+    );
+    return {
+      outcomes: seatOutcomes,
+      logs: newLogs,
+      costs: newCosts,
+      partial: nextPartial,
+    };
+  };
 
-  // 1. K-S3 Cure Follow-Up Enforcer (Trim D-d1) with ASK 608 failover
-  // Wave R (`BUG-TS15-10`): drop cure items whose ONLY text is empty cure-status metadata
-  // (`"answered: touches no declared link or listed premise, with reason"`, Run 15 `78763..78770`,
-  // `78849`) and feed real flagged sentence + judge cure reply (`line` / `response_line`) instead.
-  const CURE_META_ONLY_RE =
-    /^(?:answered\s*:\s*)?(?:touches\s+no\s+declared\s+link\s+or\s+listed\s+premise,\s*with\s+reason|the\s+close\s+concession\s+is\s+counted|answered\s+NOT\s+HELD\b[^"]{0,40})$/i;
-  const ks3Entries = activeSeats.flatMap(j =>
-    j.drv_items
-      .filter(it => it.rule === 'K-S3' && it.live !== false)
-      .map(it => {
-        const flagged = String(it.line || '').trim();
-        const resp = String((it as { response_line?: unknown }).response_line || '').trim();
-        const safeFlag = flagged && !CURE_META_ONLY_RE.test(flagged) ? flagged : '';
-        const safeResp = resp && !CURE_META_ONLY_RE.test(resp) ? resp : '';
-        return { seat: j.seat, item: it, safeFlag, safeResp };
-      })
-      .filter(e => Boolean(e.safeFlag || e.safeResp)),
-  );
-  const ks3Expected = ks3Entries.map((e, idx) => ({
-    id: `K${idx + 1}.1`,
-    seat: e.seat,
-    rule: 'K-S3',
-    line: e.safeFlag || e.safeResp,
-  }));
-  let ks3Reply: string | null = null;
-  let ks3PrimarySeatUsed: string | null = enf?.seat || null;
-  const ks3Stage = stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`;
-  let ks3MsgsSent: Array<{ role: string; content: string }> | null = null;
-  if (ks3Entries.length > 0 && transports && enf) {
-    const itemsText = ks3Entries
-      .map((e, idx) => {
-        const parts: string[] = [];
-        if (e.safeFlag) parts.push(`FLAGGED: ${e.safeFlag}`);
-        if (e.safeResp) parts.push(`JUDGE ANSWER: ${e.safeResp}`);
-        return `ITEM K${idx + 1}.1 (K-S3; seat ${e.seat}):\n${parts.join('\n')}`;
-      })
-      .join('\n\n');
-    const msgs = buildEnforcerFollowupMessages(itemsText);
-    ks3MsgsSent = msgs;
-    let called: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
-    try {
-      called = await callEnforcerWithFailover(cp, transports, ks3Stage, 'enforcer', msgs);
-    } catch (err) {
-      collectPartialCosts(err, newCosts);
-      throw attachPartialCosts(err, newCosts);
-    }
-    ks3Reply = called.res.text;
-    ks3PrimarySeatUsed = called.seat.seat;
-    for (const c of called.costs) newCosts.push(c);
-  }
   const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
   let auditKjvMap: Map<string, string> =
     baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>();
-  let ks3KjvMap = ks3Reply
-    ? await populateMissingEnforcerKjvMap(auditKjvMap, ks3Reply, transports)
-    : auditKjvMap;
-  // P1-S3-3: pass skipDeterministicScans:true on ks3Audit so scanPkgUnaLines does NOT run twice!
-  const ks3Audit = runEnforcerAudit(activeSeats, ks3Expected, ks3Reply, cp.run_token, seatRole, roundsText, {
-    skipDeterministicScans: true,
-    kjvMap: ks3KjvMap,
-  });
-  let ks3Logs = [...ks3Audit.logs];
-  let ks3Disagreements = [...ks3Audit.disagreements];
 
-  // Wave AJ (`W-AJ-8`): WALL-15609 F1 single batched warm-cache mechanical format retry for K-S3
-  // rows HELD on `E-4L` / `>130c` / `>6` verses.
-  const ks3ExpectedById = new Map(ks3Expected.map(e => [e.id, e]));
-  const ks3HeldTargets = ks3Logs.filter(
-    r => r.item && ks3ExpectedById.has(r.item) && r.cure_status === 'HELD' && /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || '')),
-  );
-  if (ks3HeldTargets.length > 0 && transports && enf && ks3MsgsSent && ks3Reply) {
-    const retryExpected = ks3HeldTargets.map(r => ks3ExpectedById.get(r.item!)!).filter(Boolean);
-    const retryPrompt =
-      `MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1 / K-S3): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the four-layer/cap error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) while keeping your AGREE/DISAGREE ruling unchanged:\n\n` +
-      ks3HeldTargets.map(r => `- ${r.item} (${r.rule}): ${String(r.cure_reason || '')}`).join('\n');
-    try {
-      const ks3RetryCall = await callEnforcerWithFailover(
-        cp,
-        transports,
-        `${ks3Stage}_FORMAT_RETRY`,
-        'enforcer',
-        [...ks3MsgsSent, { role: 'assistant', content: ks3Reply }, { role: 'user', content: retryPrompt }],
-        { temperature: 0 },
-      );
-      for (const c of ks3RetryCall.costs) newCosts.push(c);
-      const ks3RetryText = String(ks3RetryCall.res.text || '');
-      let ks3Recovered = 0;
-      if (ks3RetryText.trim()) {
-        ks3KjvMap = await populateMissingEnforcerKjvMap(ks3KjvMap, ks3RetryText, transports);
-        const ks3RetryAudit = runEnforcerAudit(activeSeats, retryExpected, ks3RetryText, cp.run_token, seatRole, roundsText, {
-          skipDeterministicScans: true,
-          kjvMap: ks3KjvMap,
-        });
-        const recByItem = new Map<string, EnforcerLogEntry>();
-        for (const lr of ks3RetryAudit.logs) {
-          if (lr.item && lr.cure_status !== 'HELD' && lr.cure_status !== 'UNACKNOWLEDGED') {
-            recByItem.set(lr.item, lr);
-          }
-        }
-        if (recByItem.size > 0) {
-          ks3Logs = ks3Logs.map(r => (r.item && recByItem.has(r.item) && r.cure_status === 'HELD' ? recByItem.get(r.item)! : r));
-          ks3Recovered = recByItem.size;
-        }
-        const seenKs3D = new Set(ks3Disagreements.map(d => `${d.seat}|${d.id}`));
-        for (const d of ks3RetryAudit.disagreements) {
-          const dk = `${d.seat}|${d.id}`;
-          if (!seenKs3D.has(dk)) {
-            seenKs3D.add(dk);
-            ks3Disagreements.push(d);
-          }
-        }
-      }
-      ks3Logs.push({
-        run_token: cp.run_token,
-        seat: retryExpected[0]?.seat || 'enforcer',
-        seat_role: seatRole,
-        kind: 'enforcer_check',
-        rule: 'E-KS3-FORMAT-RETRY',
-        item: retryExpected.map(e => e.id).join(',').slice(0, 200),
-        prompt_sent: retryPrompt,
-        full_reply: ks3RetryText,
-        cure_status: 'RECORD-ONLY',
-        cure_reason: `ENFORCER FORMAT RETRY (${ks3Stage}): attempted=${ks3HeldTargets.length} recovered=${ks3Recovered}`,
-        at: new Date().toISOString(),
-      });
-    } catch (err) {
-      collectPartialCosts(err, newCosts);
-    }
-  }
-
-  // Wave AJ (`W-AJ-6`/`W-AJ-8`, Wave AJ v4 `R1`): ALWAYS route live K-S3 follow-up `DISAGREE`s
-  // through `runErgoOversightGate` (even when `transports` is null/absent so it executes its own
-  // fail-closed `OVERSIGHT_FAIL_CLOSED_SKIPPED` hold) so Ergo oversees 100% of Primary Enforcer overrides.
-  const ks3LiveDisagrees = ks3Disagreements.filter(d => d.four_layer_ok === true);
-  if (ks3LiveDisagrees.length > 0) {
-    const ks3OvRes = await runErgoOversightGate(
-      cp,
-      ks3LiveDisagrees.map(d => ({
-        id: `${d.seat}|${d.id}`,
-        seat: d.seat,
-        rule: d.rule,
-        flagged_line: d.flagged_line,
-        right: d.right || '',
-        why: d.reason,
-      })),
-      transports,
-      seatRole,
-      ks3Stage,
-      { primarySeatUsed: ks3PrimarySeatUsed, kjvMap: ks3KjvMap },
+  // 1. K-S3 Cure Follow-Up Enforcer (Trim D-d1) with ASK 608 failover (skipped on resume >= ks3_done)
+  // Wave R (`BUG-TS15-10`): drop cure items whose ONLY text is empty cure-status metadata
+  // (`"answered: touches no declared link or listed premise, with reason"`, Run 15 `78763..78770`,
+  // `78849`) and feed real flagged sentence + judge cure reply (`line` / `response_line`) instead.
+  if (resumeRank < 1) {
+    const CURE_META_ONLY_RE =
+      /^(?:answered\s*:\s*)?(?:touches\s+no\s+declared\s+link\s+or\s+listed\s+premise,\s*with\s+reason|the\s+close\s+concession\s+is\s+counted|answered\s+NOT\s+HELD\b[^"]{0,40})$/i;
+    const ks3Entries = activeSeats.flatMap(j =>
+      j.drv_items
+        .filter(it => it.rule === 'K-S3' && it.live !== false)
+        .map(it => {
+          const flagged = String(it.line || '').trim();
+          const resp = String((it as { response_line?: unknown }).response_line || '').trim();
+          const safeFlag = flagged && !CURE_META_ONLY_RE.test(flagged) ? flagged : '';
+          const safeResp = resp && !CURE_META_ONLY_RE.test(resp) ? resp : '';
+          return { seat: j.seat, item: it, safeFlag, safeResp };
+        })
+        .filter(e => Boolean(e.safeFlag || e.safeResp)),
     );
-    for (const c of ks3OvRes.costs) newCosts.push(c);
-    if (ks3OvRes.vetoedById.size > 0) {
-      ks3Disagreements = ks3Disagreements.filter(d => !ks3OvRes.vetoedById.has(`${d.seat}|${d.id}`));
-      ks3Logs = ks3Logs.map(r => {
-        const vReason = ks3OvRes.vetoedById.get(`${r.seat}|${r.item}`);
-        if (vReason && r.cure_status === 'DISAGREE') {
-          return {
-            ...r,
-            cure_status: 'HELD',
-            cure_reason: `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vReason}`,
-          };
-        }
-        return r;
-      });
+    const ks3Expected = ks3Entries.map((e, idx) => ({
+      id: `K${idx + 1}.1`,
+      seat: e.seat,
+      rule: 'K-S3',
+      line: e.safeFlag || e.safeResp,
+    }));
+    let ks3Reply: string | null = null;
+    let ks3PrimarySeatUsed: string | null = enf?.seat || null;
+    const ks3Stage = stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`;
+    let ks3MsgsSent: Array<{ role: string; content: string }> | null = null;
+    if (ks3Entries.length > 0 && transports && enf) {
+      const itemsText = ks3Entries
+        .map((e, idx) => {
+          const parts: string[] = [];
+          if (e.safeFlag) parts.push(`FLAGGED: ${e.safeFlag}`);
+          if (e.safeResp) parts.push(`JUDGE ANSWER: ${e.safeResp}`);
+          return `ITEM K${idx + 1}.1 (K-S3; seat ${e.seat}):\n${parts.join('\n')}`;
+        })
+        .join('\n\n');
+      const msgs = buildEnforcerFollowupMessages(itemsText);
+      ks3MsgsSent = msgs;
+      let called: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
+      try {
+        called = await callEnforcerWithFailover(cp, transports, ks3Stage, 'enforcer', msgs);
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        throw attachPartialCosts(err, newCosts);
+      }
+      ks3Reply = called.res.text;
+      ks3PrimarySeatUsed = called.seat.seat;
+      for (const c of called.costs) newCosts.push(c);
     }
-    for (const l of ks3OvRes.logs) ks3Logs.push(l);
+    let ks3KjvMap = ks3Reply
+      ? await populateMissingEnforcerKjvMap(auditKjvMap, ks3Reply, transports)
+      : auditKjvMap;
+    // P1-S3-3: pass skipDeterministicScans:true on ks3Audit so scanPkgUnaLines does NOT run twice!
+    const ks3Audit = runEnforcerAudit(activeSeats, ks3Expected, ks3Reply, cp.run_token, seatRole, roundsText, {
+      skipDeterministicScans: true,
+      kjvMap: ks3KjvMap,
+    });
+    let ks3Logs = [...ks3Audit.logs];
+    let ks3Disagreements = [...ks3Audit.disagreements];
+
+    // Wave AJ (`W-AJ-8`): WALL-15609 F1 single batched warm-cache mechanical format retry for K-S3
+    // rows HELD on `E-4L` / `>130c` / `>6` verses.
+    const ks3ExpectedById = new Map(ks3Expected.map(e => [e.id, e]));
+    const ks3HeldTargets = ks3Logs.filter(
+      r => r.item && ks3ExpectedById.has(r.item) && r.cure_status === 'HELD' && /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || '')),
+    );
+    if (ks3HeldTargets.length > 0 && transports && enf && ks3MsgsSent && ks3Reply) {
+      const retryExpected = ks3HeldTargets.map(r => ks3ExpectedById.get(r.item!)!).filter(Boolean);
+      const retryPrompt =
+        `MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1 / K-S3): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the four-layer/cap error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) while keeping your AGREE/DISAGREE ruling unchanged:\n\n` +
+        ks3HeldTargets.map(r => `- ${r.item} (${r.rule}): ${String(r.cure_reason || '')}`).join('\n');
+      try {
+        const ks3RetryCall = await callEnforcerWithFailover(
+          cp,
+          transports,
+          `${ks3Stage}_FORMAT_RETRY`,
+          'enforcer',
+          [...ks3MsgsSent, { role: 'assistant', content: ks3Reply }, { role: 'user', content: retryPrompt }],
+          { temperature: 0 },
+        );
+        for (const c of ks3RetryCall.costs) newCosts.push(c);
+        const ks3RetryText = String(ks3RetryCall.res.text || '');
+        let ks3Recovered = 0;
+        if (ks3RetryText.trim()) {
+          ks3KjvMap = await populateMissingEnforcerKjvMap(ks3KjvMap, ks3RetryText, transports);
+          const ks3RetryAudit = runEnforcerAudit(activeSeats, retryExpected, ks3RetryText, cp.run_token, seatRole, roundsText, {
+            skipDeterministicScans: true,
+            kjvMap: ks3KjvMap,
+          });
+          const recByItem = new Map<string, EnforcerLogEntry>();
+          for (const lr of ks3RetryAudit.logs) {
+            if (lr.item && lr.cure_status !== 'HELD' && lr.cure_status !== 'UNACKNOWLEDGED') {
+              recByItem.set(lr.item, lr);
+            }
+          }
+          if (recByItem.size > 0) {
+            ks3Logs = ks3Logs.map(r => (r.item && recByItem.has(r.item) && r.cure_status === 'HELD' ? recByItem.get(r.item)! : r));
+            ks3Recovered = recByItem.size;
+          }
+          const seenKs3D = new Set(ks3Disagreements.map(d => `${d.seat}|${d.id}`));
+          for (const d of ks3RetryAudit.disagreements) {
+            const dk = `${d.seat}|${d.id}`;
+            if (!seenKs3D.has(dk)) {
+              seenKs3D.add(dk);
+              ks3Disagreements.push(d);
+            }
+          }
+        }
+        ks3Logs.push({
+          run_token: cp.run_token,
+          seat: retryExpected[0]?.seat || 'enforcer',
+          seat_role: seatRole,
+          kind: 'enforcer_check',
+          rule: 'E-KS3-FORMAT-RETRY',
+          item: retryExpected.map(e => e.id).join(',').slice(0, 200),
+          prompt_sent: retryPrompt,
+          full_reply: ks3RetryText,
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `ENFORCER FORMAT RETRY (${ks3Stage}): attempted=${ks3HeldTargets.length} recovered=${ks3Recovered}`,
+          at: new Date().toISOString(),
+        });
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+      }
+    }
+
+    // Wave AJ (`W-AJ-6`/`W-AJ-8`, Wave AJ v4 `R1`): ALWAYS route live K-S3 follow-up `DISAGREE`s
+    // through `runErgoOversightGate` (even when `transports` is null/absent so it executes its own
+    // fail-closed `OVERSIGHT_FAIL_CLOSED_SKIPPED` hold) so Ergo oversees 100% of Primary Enforcer overrides.
+    const ks3LiveDisagrees = ks3Disagreements.filter(d => d.four_layer_ok === true);
+    if (ks3LiveDisagrees.length > 0) {
+      const ks3OvRes = await runErgoOversightGate(
+        cp,
+        ks3LiveDisagrees.map(d => ({
+          id: `${d.seat}|${d.id}`,
+          seat: d.seat,
+          rule: d.rule,
+          flagged_line: d.flagged_line,
+          right: d.right || '',
+          why: d.reason,
+        })),
+        transports,
+        seatRole,
+        ks3Stage,
+        { primarySeatUsed: ks3PrimarySeatUsed, kjvMap: ks3KjvMap },
+      );
+      for (const c of ks3OvRes.costs) newCosts.push(c);
+      if (ks3OvRes.vetoedById.size > 0) {
+        ks3Disagreements = ks3Disagreements.filter(d => !ks3OvRes.vetoedById.has(`${d.seat}|${d.id}`));
+        ks3Logs = ks3Logs.map(r => {
+          const vReason = ks3OvRes.vetoedById.get(`${r.seat}|${r.item}`);
+          if (vReason && r.cure_status === 'DISAGREE') {
+            return {
+              ...r,
+              cure_status: 'HELD',
+              cure_reason: `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vReason}`,
+            };
+          }
+          return r;
+        });
+      }
+      for (const l of ks3OvRes.logs) ks3Logs.push(l);
+    }
+    for (const l of ks3Logs) newLogs.push(l);
   }
-  for (const l of ks3Logs) newLogs.push(l);
 
   // 2. Core Substantive Judge Enforcer (batch primer #0 + parallel rest + split retry + pkgES2 resend + ASK 608 failover)
   //    + ALWAYS run deterministic Send-Back scans (`E-LAY`/`E-OOR`/`E-CHAIN`/`E-HOLD-UNA`/`E-REVCLOSE`) even when `jeItems.length === 0` (P1-S3-3)!
   const jeItems = extractJudgeEnforcerItems(activeSeats).filter(
     it => !RULING_127_STRIPPED_ENFORCER_RULES.has(it.rule),
   );
+  if (resumeRank < 1 && jeItems.length > 0 && transports && enf && shouldYield()) {
+    return yieldPartial({ stage_prefix: stagePrefix, phase: 'ks3_done' });
+  }
   const closeConfirmedList = [
     ...(Array.isArray(cp.close_enforcer?.confirmed) ? (cp.close_enforcer!.confirmed as Array<{ side?: string; link?: number | string; why?: string }>) : []),
     ...(Array.isArray(cp.judge_contradiction_confirmed) ? (cp.judge_contradiction_confirmed as Array<{ side?: string; link?: number | string; why?: string }>) : []),
@@ -4900,7 +4942,11 @@ async function runJudgeEnforcerForSeats(
     }
   };
 
-  if (jeItems.length > 0 && transports && enf) {
+  if (resumeRank >= 7 && resume?.seat_sb_map) {
+    for (const [seat, list] of Object.entries(resume.seat_sb_map)) {
+      seatSbMap.set(seat, Array.isArray(list) ? list : []);
+    }
+  } else if (jeItems.length > 0 && transports && enf) {
     const CALL_CHARS = 40_000;
     const collectBatchPointsAtIssue = (items: typeof jeItems): string => {
       const seenPai = new Set<string>();
@@ -4930,7 +4976,6 @@ async function runJudgeEnforcerForSeats(
       curChars += sz;
     }
 
-    const enfStage = stagePrefix === 'PANEL' ? 'JUDGE_ENFORCER' : `${stagePrefix}_ENFORCER`;
     const builtBatches: EnforcerBuildBatch[] = itemBatches.map(batch => {
       const itemsText = batch
         .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
@@ -4956,7 +5001,7 @@ async function runJudgeEnforcerForSeats(
       };
     });
 
-    let primaryEnfSeatUsed: string = enf.seat;
+    let primaryEnfSeatUsed: string = resume?.primary_seat_used || enf.seat;
     const callBatch = async (b: EnforcerBuildBatch, batchIdx: number) => {
       const msgs = b.body?.messages || [];
       const bT0 = Date.now();
@@ -4979,299 +5024,392 @@ async function runJudgeEnforcerForSeats(
       return called.res;
     };
 
-    // Primer batch #0 warms shared rounds prefix cache; rest batches run in parallel
-    const batchResponses: LlmCallResponse[] = [];
-    if (builtBatches.length > 0) {
-      batchResponses.push(await callBatch(builtBatches[0], 0));
+    // Primer batch #0 warms shared rounds prefix cache; rest batches run in parallel.
+    // Wave BD (`v0.66.0`): yield between primer, rest batches, retries, format retry, ES2, and oversight
+    // whenever elapsed >= `ENFORCERS_STEP_BUDGET_MS` (240s) so no step approaches Vercel's 800s ceiling.
+    const batchResponses: Array<{ text: string; finish_reason: string | null }> = resume?.batch_responses
+      ? resume.batch_responses.map(r => ({ text: String(r.text || ''), finish_reason: r.finish_reason ?? null }))
+      : [];
+    if (resumeRank < 2 && builtBatches.length > 0) {
+      const r0 = await callBatch(builtBatches[0], 0);
+      batchResponses.push({ text: r0.text, finish_reason: r0.finish_reason ?? null });
+      if (builtBatches.length > 1 && shouldYield()) {
+        return yieldPartial({
+          stage_prefix: stagePrefix,
+          phase: 'primer_done',
+          primary_seat_used: primaryEnfSeatUsed,
+          batch_responses: batchResponses,
+        });
+      }
+    }
+    if (resumeRank < 3) {
       if (builtBatches.length > 1) {
         const rest = await Promise.all(builtBatches.slice(1).map((b, i) => callBatch(b, i + 1)));
-        batchResponses.push(...rest);
+        for (const r of rest) {
+          batchResponses.push({ text: r.text, finish_reason: r.finish_reason ?? null });
+        }
+      }
+      if (shouldYield()) {
+        return yieldPartial({
+          stage_prefix: stagePrefix,
+          phase: 'batches_done',
+          primary_seat_used: primaryEnfSeatUsed,
+          batch_responses: batchResponses,
+        });
       }
     }
 
-    const combinedReply = batchResponses.map(r => r.text).filter(Boolean).join('\n');
-    auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, combinedReply, transports);
-    const jeAudit = runEnforcerAudit(activeSeats, jeItems, combinedReply, cp.run_token, seatRole, roundsText, {
-      rounds: cp.rounds,
-      kjvMap: auditKjvMap,
-      closeConfirmed: closeConfirmedList,
-      skipKs3Followup: true,
-    });
-    let jeRows = jeAudit.logs.filter(l => l.item !== 'ENFORCER_FOLLOWUP');
+    let jeRows: EnforcerLogEntry[] = [];
+    let jeDisagreements: ReturnType<typeof runEnforcerAudit>['disagreements'] = [];
+    let retryBuiltBatches: EnforcerBuildBatch[] = [];
+    let retryEnvelopes: Array<{ choices: Array<{ message: { content: string }; finish_reason: string }> }> = [];
 
-    // P0-14, P1-3 & P1-S3-3: REAL chunk splitting (<= 12 items per chunk) on missing-ID retry;
-    // skip deterministic seat scans on retry chunks (no duplicate E-HOLD-UNA/K-S3!) AND merge
-    // retry batches/responses into pkgES2 `runResendBuild`!
-    const retryBuiltBatches: EnforcerBuildBatch[] = [];
-    const retryEnvelopes: Array<{ choices: Array<{ message: { content: string }; finish_reason: string }> }> = [];
-    if (jeAudit.missing_ids.length > 0) {
-      const missingSet = new Set(jeAudit.missing_ids);
-      const missingItems = [
-        ...jeItems.filter(it => missingSet.has(it.id) && it.rule !== 'E-KEY'),
-        ...jeItems.filter(it => missingSet.has(it.id) && it.rule === 'E-KEY'),
-      ];
-      if (missingItems.length > 0) {
-        const RETRY_CHUNK_MAX = 12;
-        const retryChunks: typeof missingItems[] = [];
-        for (let ci = 0; ci < missingItems.length; ci += RETRY_CHUNK_MAX) {
-          retryChunks.push(missingItems.slice(ci, ci + RETRY_CHUNK_MAX));
-        }
-        await Promise.all(
-          retryChunks.map(async (chunk, chunkIdx) => {
-            const retryText = chunk
-              .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
-              .join('\n\n');
-            const retryPointsAtIssue = collectBatchPointsAtIssue(chunk);
-            const retryMsgs = buildJudgeEnforcerMessages(cp.rounds, retryText, retryPointsAtIssue);
-            const stageTag = retryChunks.length > 1 ? `${enfStage}_RETRY_${chunkIdx + 1}` : `${enfStage}_RETRY`;
-            try {
-              const rCall = await callEnforcerWithFailover(cp, transports, stageTag, 'judge_enforcer', retryMsgs);
-              for (const c of rCall.costs) newCosts.push(c);
-              retryBuiltBatches.push({
-                ids: chunk.map(it => ({
-                  id: it.id,
-                  seat: it.seat,
-                  rule: it.rule,
-                  grade: it.grade,
-                  flagged_line: it.line,
-                  item: it.id,
-                })),
-                body: {
-                  model: rCall.seat.api_model,
-                  max_tokens: seatMaxTokens(rCall.seat),
-                  messages: retryMsgs,
-                },
-                model: rCall.seat.api_model,
-                run_token: cp.run_token,
-              });
-              retryEnvelopes.push({
-                choices: [{ message: { content: rCall.res.text }, finish_reason: rCall.res.finish_reason || 'stop' }],
-              });
-              auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, rCall.res.text, transports);
-              const rAudit = runEnforcerAudit(activeSeats, chunk, rCall.res.text, cp.run_token, seatRole, roundsText, {
-                kjvMap: auditKjvMap,
-                skipDeterministicScans: true,
-                skipKs3Followup: true,
-              });
-              jeRows = [...jeRows, ...rAudit.logs.filter(l => l.item !== 'ENFORCER_FOLLOWUP')];
-              for (const d of rAudit.disagreements) jeAudit.disagreements.push(d);
-              // Wave AA (`OP-ENF-ACK`): log any flag ID STILL omitted, answered NO ANSWER, or given a blank/under-grounded
-              // statement after 1 bounded retry as `cure_status: 'UNACKNOWLEDGED'`.
-              if (rAudit.missing_ids.length > 0) {
-                const stillMiss = new Set(rAudit.missing_ids);
-                const nowIsoAck = new Date().toISOString();
-                for (const it of chunk) {
-                  if (!stillMiss.has(it.id)) continue;
-                  jeRows.push({
-                    run_token: cp.run_token,
+    if (resumeRank < 4) {
+      const combinedReply = batchResponses.map(r => r.text).filter(Boolean).join('\n');
+      auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, combinedReply, transports);
+      const jeAudit = runEnforcerAudit(activeSeats, jeItems, combinedReply, cp.run_token, seatRole, roundsText, {
+        rounds: cp.rounds,
+        kjvMap: auditKjvMap,
+        closeConfirmed: closeConfirmedList,
+        skipKs3Followup: true,
+      });
+      jeRows = jeAudit.logs.filter(l => l.item !== 'ENFORCER_FOLLOWUP');
+      jeDisagreements = [...jeAudit.disagreements];
+
+      // P0-14, P1-3 & P1-S3-3: REAL chunk splitting (<= 12 items per chunk) on missing-ID retry;
+      // skip deterministic seat scans on retry chunks (no duplicate E-HOLD-UNA/K-S3!) AND merge
+      // retry batches/responses into pkgES2 `runResendBuild`!
+      if (jeAudit.missing_ids.length > 0) {
+        const missingSet = new Set(jeAudit.missing_ids);
+        const missingItems = [
+          ...jeItems.filter(it => missingSet.has(it.id) && it.rule !== 'E-KEY'),
+          ...jeItems.filter(it => missingSet.has(it.id) && it.rule === 'E-KEY'),
+        ];
+        if (missingItems.length > 0) {
+          const RETRY_CHUNK_MAX = 12;
+          const retryChunks: typeof missingItems[] = [];
+          for (let ci = 0; ci < missingItems.length; ci += RETRY_CHUNK_MAX) {
+            retryChunks.push(missingItems.slice(ci, ci + RETRY_CHUNK_MAX));
+          }
+          await Promise.all(
+            retryChunks.map(async (chunk, chunkIdx) => {
+              const retryText = chunk
+                .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
+                .join('\n\n');
+              const retryPointsAtIssue = collectBatchPointsAtIssue(chunk);
+              const retryMsgs = buildJudgeEnforcerMessages(cp.rounds, retryText, retryPointsAtIssue);
+              const stageTag = retryChunks.length > 1 ? `${enfStage}_RETRY_${chunkIdx + 1}` : `${enfStage}_RETRY`;
+              try {
+                const rCall = await callEnforcerWithFailover(cp, transports, stageTag, 'judge_enforcer', retryMsgs);
+                for (const c of rCall.costs) newCosts.push(c);
+                retryBuiltBatches.push({
+                  ids: chunk.map(it => ({
+                    id: it.id,
                     seat: it.seat,
-                    seat_role: seatRole,
-                    kind: 'enforcer_check',
                     rule: it.rule,
+                    grade: it.grade,
+                    flagged_line: it.line,
                     item: it.id,
-                    flagged_line: it.line || null,
-                    response_line: null,
-                    cure_status: 'UNACKNOWLEDGED',
-                    cure_reason: `UNACKNOWLEDGED (OP-ENF-ACK): ${it.id} omitted, answered NO ANSWER, or lacked grounded statement after 1 bounded retry`,
-                    at: nowIsoAck,
-                  });
+                  })),
+                  body: {
+                    model: rCall.seat.api_model,
+                    max_tokens: seatMaxTokens(rCall.seat),
+                    messages: retryMsgs,
+                  },
+                  model: rCall.seat.api_model,
+                  run_token: cp.run_token,
+                });
+                retryEnvelopes.push({
+                  choices: [{ message: { content: rCall.res.text }, finish_reason: rCall.res.finish_reason || 'stop' }],
+                });
+                auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, rCall.res.text, transports);
+                const rAudit = runEnforcerAudit(activeSeats, chunk, rCall.res.text, cp.run_token, seatRole, roundsText, {
+                  kjvMap: auditKjvMap,
+                  skipDeterministicScans: true,
+                  skipKs3Followup: true,
+                });
+                jeRows = [...jeRows, ...rAudit.logs.filter(l => l.item !== 'ENFORCER_FOLLOWUP')];
+                for (const d of rAudit.disagreements) jeDisagreements.push(d);
+                // Wave AA (`OP-ENF-ACK`): log any flag ID STILL omitted, answered NO ANSWER, or given a blank/under-grounded
+                // statement after 1 bounded retry as `cure_status: 'UNACKNOWLEDGED'`.
+                if (rAudit.missing_ids.length > 0) {
+                  const stillMiss = new Set(rAudit.missing_ids);
+                  const nowIsoAck = new Date().toISOString();
+                  for (const it of chunk) {
+                    if (!stillMiss.has(it.id)) continue;
+                    jeRows.push({
+                      run_token: cp.run_token,
+                      seat: it.seat,
+                      seat_role: seatRole,
+                      kind: 'enforcer_check',
+                      rule: it.rule,
+                      item: it.id,
+                      flagged_line: it.line || null,
+                      response_line: null,
+                      cure_status: 'UNACKNOWLEDGED',
+                      cure_reason: `UNACKNOWLEDGED (OP-ENF-ACK): ${it.id} omitted, answered NO ANSWER, or lacked grounded statement after 1 bounded retry`,
+                      at: nowIsoAck,
+                    });
+                  }
                 }
+              } catch (retryErr) {
+                logSlotProgress(enfStage, enf.seat, 'retry_fail', 0, false, String(retryErr).slice(0, 120));
               }
-            } catch (retryErr) {
-              logSlotProgress(enfStage, enf.seat, 'retry_fail', 0, false, String(retryErr).slice(0, 120));
-            }
-          }),
-        );
+            }),
+          );
+        }
       }
+      if (shouldYield()) {
+        return yieldPartial({
+          stage_prefix: stagePrefix,
+          phase: 'retries_done',
+          primary_seat_used: primaryEnfSeatUsed,
+          batch_responses: batchResponses,
+          je_rows: jeRows,
+          disagreements: jeDisagreements as unknown as Array<Record<string, unknown>>,
+          retry_built_batches: retryBuiltBatches as unknown as Array<Record<string, unknown>>,
+          retry_envelopes: retryEnvelopes,
+        });
+      }
+    } else if (resumeRank < 6) {
+      jeRows = [...(resume?.je_rows || [])];
+      jeDisagreements = [...((resume?.disagreements || []) as unknown as ReturnType<typeof runEnforcerAudit>['disagreements'])];
+      retryBuiltBatches = [...((resume?.retry_built_batches || []) as unknown as EnforcerBuildBatch[])];
+      retryEnvelopes = [...(resume?.retry_envelopes || [])];
     }
 
     // Wave AJ (`W-AJ-4b`): single batched warm-cache mechanical format retry (`E-ENF-FORMAT-RETRY`)
     // for any Primary Enforcer `E-ANS`/`E-RES`/`E-COL`/`E-PREM`/`E-KEY`/`E-HOLD` row HELD solely on
     // `E-4L` / `>130c` `[L4]` / `>6` `[L3]` validation (fixes Run 31's 8 unretried 131-135c holds).
-    const jeItemById = new Map(jeItems.map(it => [it.id, it]));
-    const latestRowByItem = new Map<string, EnforcerLogEntry>();
-    for (const r of jeRows) {
-      if (r.item && jeItemById.has(r.item)) {
-        latestRowByItem.set(r.item, r);
-      }
-    }
-    const e4lHeldTargets: Array<{ item: (typeof jeItems)[number]; row: EnforcerLogEntry }> = [];
-    for (const [itemId, row] of latestRowByItem.entries()) {
-      if (
-        row.cure_status === 'HELD' &&
-        /^ENFORCER HELD \(E-4L\b/i.test(String(row.cure_reason || ''))
-      ) {
-        const it = jeItemById.get(itemId);
-        if (it) e4lHeldTargets.push({ item: it, row });
-      }
-    }
-    if (e4lHeldTargets.length > 0) {
-      const fmtItems = e4lHeldTargets.map(t => t.item);
-      const fmtErrorList = e4lHeldTargets
-        .map(t => {
-          const prevResp = t.row.response_line ? `\nPREVIOUS REPLY: ${t.row.response_line}` : '';
-          return (
-            `ITEM ${t.item.id.split('.')[0]} (${t.item.rule}; seat ${t.item.seat}):\n` +
-            `REPLY LINE DUE FOR THIS ITEM: ${t.item.id}\n` +
-            `FLAGGED JUDGE LINE: ${t.item.line}${prevResp}\n` +
-            `VALIDATOR ERROR: ${String(t.row.cure_reason || '')}`
-          );
-        })
-        .join('\n\n');
-      const fmtPointsAtIssue = collectBatchPointsAtIssue(fmtItems);
-      const fmtRetryUser =
-        'MECHANICAL ENFORCER FORMAT RETRY (E-ENF-FORMAT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-        `Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE ENFORCER: <id> line per listed ID:\n\n` +
-        (fmtPointsAtIssue ? `POINTS AT ISSUE:\n${fmtPointsAtIssue}\n\n` : '') +
-        fmtErrorList;
-      const fmtRetryMsgs = [
-        { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
-        { role: 'user', content: fmtRetryUser },
-      ];
-      try {
-        const fmtCall = await callEnforcerWithFailover(
-          cp,
-          transports,
-          `${enfStage}_FORMAT_RETRY`,
-          'judge_enforcer',
-          fmtRetryMsgs,
-          { temperature: 0 },
-        );
-        for (const c of fmtCall.costs) newCosts.push(c);
-        const fmtReplyText = String(fmtCall.res.text || '');
-        let fmtRecovered = 0;
-        if (fmtReplyText.trim()) {
-          retryBuiltBatches.push({
-            ids: fmtItems.map(it => ({
-              id: it.id,
-              seat: it.seat,
-              rule: it.rule,
-              grade: it.grade,
-              flagged_line: it.line,
-              item: it.id,
-            })),
-            body: {
-              model: fmtCall.seat.api_model,
-              max_tokens: seatMaxTokens(fmtCall.seat),
-              messages: fmtRetryMsgs,
-            },
-            model: fmtCall.seat.api_model,
-            run_token: cp.run_token,
-          });
-          retryEnvelopes.push({
-            choices: [{ message: { content: fmtReplyText }, finish_reason: fmtCall.res.finish_reason || 'stop' }],
-          });
-          auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, fmtReplyText, transports);
-          const fmtAudit = runEnforcerAudit(activeSeats, fmtItems, fmtReplyText, cp.run_token, seatRole, roundsText, {
-            kjvMap: auditKjvMap,
-            skipDeterministicScans: true,
-            skipKs3Followup: true,
-          });
-          const recoveredRowsByItem = new Map<string, EnforcerLogEntry>();
-          for (const fr of fmtAudit.logs) {
-            if (!fr.item || fr.item === 'ENFORCER_FOLLOWUP') continue;
-            if (fr.cure_status !== 'HELD' && fr.cure_status !== 'UNACKNOWLEDGED') {
-              recoveredRowsByItem.set(fr.item, fr);
-            }
-          }
-          if (recoveredRowsByItem.size > 0) {
-            jeRows = jeRows.map(r => {
-              if (
-                r.item &&
-                recoveredRowsByItem.has(r.item) &&
-                r.cure_status === 'HELD' &&
-                /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || ''))
-              ) {
-                return recoveredRowsByItem.get(r.item)!;
-              }
-              return r;
-            });
-            fmtRecovered = recoveredRowsByItem.size;
-          }
-          const existingDisagreeKeys = new Set(jeAudit.disagreements.map(d => `${d.seat}|${d.id}`));
-          for (const d of fmtAudit.disagreements) {
-            const dk = `${d.seat}|${d.id}`;
-            if (!existingDisagreeKeys.has(dk)) {
-              existingDisagreeKeys.add(dk);
-              jeAudit.disagreements.push(d);
-            }
-          }
+    if (resumeRank < 5) {
+      const jeItemById = new Map(jeItems.map(it => [it.id, it]));
+      const latestRowByItem = new Map<string, EnforcerLogEntry>();
+      for (const r of jeRows) {
+        if (r.item && jeItemById.has(r.item)) {
+          latestRowByItem.set(r.item, r);
         }
-        jeRows.push({
-          run_token: cp.run_token,
-          seat: e4lHeldTargets[0].item.seat,
-          seat_role: seatRole,
-          kind: 'enforcer_check',
-          rule: 'E-ENF-FORMAT-RETRY',
-          item: e4lHeldTargets.map(t => t.item.id).join(',').slice(0, 200),
-          prompt_sent: fmtRetryUser,
-          full_reply: fmtReplyText,
-          cure_status: 'RECORD-ONLY',
-          cure_reason: `ENFORCER FORMAT RETRY (${enfStage}): attempted=${e4lHeldTargets.length} recovered=${fmtRecovered}`,
-          at: new Date().toISOString(),
+      }
+      const e4lHeldTargets: Array<{ item: (typeof jeItems)[number]; row: EnforcerLogEntry }> = [];
+      for (const [itemId, row] of latestRowByItem.entries()) {
+        if (
+          row.cure_status === 'HELD' &&
+          /^ENFORCER HELD \(E-4L\b/i.test(String(row.cure_reason || ''))
+        ) {
+          const it = jeItemById.get(itemId);
+          if (it) e4lHeldTargets.push({ item: it, row });
+        }
+      }
+      if (e4lHeldTargets.length > 0) {
+        const fmtItems = e4lHeldTargets.map(t => t.item);
+        const fmtErrorList = e4lHeldTargets
+          .map(t => {
+            const prevResp = t.row.response_line ? `\nPREVIOUS REPLY: ${t.row.response_line}` : '';
+            return (
+              `ITEM ${t.item.id.split('.')[0]} (${t.item.rule}; seat ${t.item.seat}):\n` +
+              `REPLY LINE DUE FOR THIS ITEM: ${t.item.id}\n` +
+              `FLAGGED JUDGE LINE: ${t.item.line}${prevResp}\n` +
+              `VALIDATOR ERROR: ${String(t.row.cure_reason || '')}`
+            );
+          })
+          .join('\n\n');
+        const fmtPointsAtIssue = collectBatchPointsAtIssue(fmtItems);
+        const fmtRetryUser =
+          'MECHANICAL ENFORCER FORMAT RETRY (E-ENF-FORMAT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+          `Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE ENFORCER: <id> line per listed ID:\n\n` +
+          (fmtPointsAtIssue ? `POINTS AT ISSUE:\n${fmtPointsAtIssue}\n\n` : '') +
+          fmtErrorList;
+        const fmtRetryMsgs = [
+          { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+          { role: 'user', content: fmtRetryUser },
+        ];
+        try {
+          const fmtCall = await callEnforcerWithFailover(
+            cp,
+            transports,
+            `${enfStage}_FORMAT_RETRY`,
+            'judge_enforcer',
+            fmtRetryMsgs,
+            { temperature: 0 },
+          );
+          for (const c of fmtCall.costs) newCosts.push(c);
+          const fmtReplyText = String(fmtCall.res.text || '');
+          let fmtRecovered = 0;
+          if (fmtReplyText.trim()) {
+            retryBuiltBatches.push({
+              ids: fmtItems.map(it => ({
+                id: it.id,
+                seat: it.seat,
+                rule: it.rule,
+                grade: it.grade,
+                flagged_line: it.line,
+                item: it.id,
+              })),
+              body: {
+                model: fmtCall.seat.api_model,
+                max_tokens: seatMaxTokens(fmtCall.seat),
+                messages: fmtRetryMsgs,
+              },
+              model: fmtCall.seat.api_model,
+              run_token: cp.run_token,
+            });
+            retryEnvelopes.push({
+              choices: [{ message: { content: fmtReplyText }, finish_reason: fmtCall.res.finish_reason || 'stop' }],
+            });
+            auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, fmtReplyText, transports);
+            const fmtAudit = runEnforcerAudit(activeSeats, fmtItems, fmtReplyText, cp.run_token, seatRole, roundsText, {
+              kjvMap: auditKjvMap,
+              skipDeterministicScans: true,
+              skipKs3Followup: true,
+            });
+            const recoveredRowsByItem = new Map<string, EnforcerLogEntry>();
+            for (const fr of fmtAudit.logs) {
+              if (!fr.item || fr.item === 'ENFORCER_FOLLOWUP') continue;
+              if (fr.cure_status !== 'HELD' && fr.cure_status !== 'UNACKNOWLEDGED') {
+                recoveredRowsByItem.set(fr.item, fr);
+              }
+            }
+            if (recoveredRowsByItem.size > 0) {
+              jeRows = jeRows.map(r => {
+                if (
+                  r.item &&
+                  recoveredRowsByItem.has(r.item) &&
+                  r.cure_status === 'HELD' &&
+                  /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || ''))
+                ) {
+                  return recoveredRowsByItem.get(r.item)!;
+                }
+                return r;
+              });
+              fmtRecovered = recoveredRowsByItem.size;
+            }
+            const existingDisagreeKeys = new Set(jeDisagreements.map(d => `${d.seat}|${d.id}`));
+            for (const d of fmtAudit.disagreements) {
+              const dk = `${d.seat}|${d.id}`;
+              if (!existingDisagreeKeys.has(dk)) {
+                existingDisagreeKeys.add(dk);
+                jeDisagreements.push(d);
+              }
+            }
+          }
+          jeRows.push({
+            run_token: cp.run_token,
+            seat: e4lHeldTargets[0].item.seat,
+            seat_role: seatRole,
+            kind: 'enforcer_check',
+            rule: 'E-ENF-FORMAT-RETRY',
+            item: e4lHeldTargets.map(t => t.item.id).join(',').slice(0, 200),
+            prompt_sent: fmtRetryUser,
+            full_reply: fmtReplyText,
+            cure_status: 'RECORD-ONLY',
+            cure_reason: `ENFORCER FORMAT RETRY (${enfStage}): attempted=${e4lHeldTargets.length} recovered=${fmtRecovered}`,
+            at: new Date().toISOString(),
+          });
+        } catch (fmtErr) {
+          logSlotProgress(enfStage, enf.seat, 'format_retry_fail', 0, false, String(fmtErr).slice(0, 120));
+        }
+      }
+      if (shouldYield()) {
+        return yieldPartial({
+          stage_prefix: stagePrefix,
+          phase: 'format_retry_done',
+          primary_seat_used: primaryEnfSeatUsed,
+          batch_responses: batchResponses,
+          je_rows: jeRows,
+          disagreements: jeDisagreements as unknown as Array<Record<string, unknown>>,
+          retry_built_batches: retryBuiltBatches as unknown as Array<Record<string, unknown>>,
+          retry_envelopes: retryEnvelopes,
         });
-      } catch (fmtErr) {
-        logSlotProgress(enfStage, enf.seat, 'format_retry_fail', 0, false, String(fmtErr).slice(0, 120));
       }
     }
 
-    // Package B 1C second-sample resend (`pkgES2`: `runResendBuild` + `runEs2Adjudicate`) over initial + retry batches!
-    const enfEnvelopes = batchResponses.map(r => ({
-      choices: [{ message: { content: r.text }, finish_reason: r.finish_reason || 'stop' }],
-    }));
-    const resendPlan = runResendBuild({
-      scope: seatRole === 'panel' ? 'panel' : 'alternate',
-      enforcer_build: [...builtBatches, ...retryBuiltBatches],
-      enforcer_call_executed: true,
-      enforcer_responses: [...enfEnvelopes, ...retryEnvelopes],
-    });
-    const s2Tasks = resendPlan.filter(
-      (x): x is Extract<(typeof resendPlan)[number], { ers_s2: true }> =>
-        x.ers_resend === true && 'ers_s2' in x && x.ers_s2 === true,
-    );
+    let finalDisagreements: ReturnType<typeof runEnforcerAudit>['disagreements'] = [];
     const heldByEs2 = new Set<string>();
-    if (s2Tasks.length > 0) {
-      const s2Envelopes = await Promise.all(
-        s2Tasks.map(async (task, ti) => {
-          try {
-            const s2Call = await callEnforcerWithFailover(
-              cp,
-              transports,
-              `${enfStage}_ES2_${ti + 1}`,
-              'judge_enforcer',
-              task.body.messages,
-              { temperature: 0 },
-            );
-            for (const c of s2Call.costs) newCosts.push(c);
-            return { choices: [{ message: { content: s2Call.res.text }, finish_reason: s2Call.res.finish_reason || 'stop' }] };
-          } catch {
-            return { choices: [{ message: { content: '' }, finish_reason: 'error' }] };
-          }
-        }),
-      );
-      const adj = runEs2Adjudicate({
-        scope: seatRole === 'panel' ? 'panel' : 'alternate',
-        s2_build: s2Tasks,
-        s2_responses: s2Envelopes,
-        rows: jeRows as unknown as Array<Record<string, unknown>>,
-      });
-      jeRows = adj.rows as unknown as EnforcerLogEntry[];
-      const es2Pass = resolveEs2PassThroughHolds(jeRows, jeAudit.disagreements);
-      for (const k of es2Pass.heldKeys) heldByEs2.add(k);
-    }
 
-    // Wave AR (`BUG-R38-1`): suppress Stage-1 `E-KEY RIGHT: STANDS` overrides (logging RECORD-ONLY)
-    // whenever that seat already counts the Defender Keystone's own premise in CONCEDED LINKS,
-    // BEFORE Oversight and Send-Back queueing (covers BOTH primary panel and alternate paths).
-    const eKeyGuard = suppressStage1ConflictingEKeyStands(
-      jeAudit.disagreements,
-      jeRows,
-      seatOutcomes,
-      cp.rounds,
-      { run_token: cp.run_token, seat_role: seatRole },
-    );
-    let finalDisagreements = eKeyGuard.disagreements;
-    jeRows = eKeyGuard.jeRows;
+    if (resumeRank < 6) {
+      // Package B 1C second-sample resend (`pkgES2`: `runResendBuild` + `runEs2Adjudicate`) over initial + retry batches!
+      const enfEnvelopes = batchResponses.map(r => ({
+        choices: [{ message: { content: r.text }, finish_reason: r.finish_reason || 'stop' }],
+      }));
+      const resendPlan = runResendBuild({
+        scope: seatRole === 'panel' ? 'panel' : 'alternate',
+        enforcer_build: [...builtBatches, ...retryBuiltBatches],
+        enforcer_call_executed: true,
+        enforcer_responses: [...enfEnvelopes, ...retryEnvelopes],
+      });
+      const s2Tasks = resendPlan.filter(
+        (x): x is Extract<(typeof resendPlan)[number], { ers_s2: true }> =>
+          x.ers_resend === true && 'ers_s2' in x && x.ers_s2 === true,
+      );
+      if (s2Tasks.length > 0) {
+        const s2Envelopes = await Promise.all(
+          s2Tasks.map(async (task, ti) => {
+            try {
+              const s2Call = await callEnforcerWithFailover(
+                cp,
+                transports,
+                `${enfStage}_ES2_${ti + 1}`,
+                'judge_enforcer',
+                task.body.messages,
+                { temperature: 0 },
+              );
+              for (const c of s2Call.costs) newCosts.push(c);
+              return { choices: [{ message: { content: s2Call.res.text }, finish_reason: s2Call.res.finish_reason || 'stop' }] };
+            } catch {
+              return { choices: [{ message: { content: '' }, finish_reason: 'error' }] };
+            }
+          }),
+        );
+        const adj = runEs2Adjudicate({
+          scope: seatRole === 'panel' ? 'panel' : 'alternate',
+          s2_build: s2Tasks,
+          s2_responses: s2Envelopes,
+          rows: jeRows as unknown as Array<Record<string, unknown>>,
+        });
+        jeRows = adj.rows as unknown as EnforcerLogEntry[];
+        const es2Pass = resolveEs2PassThroughHolds(jeRows, jeDisagreements);
+        for (const k of es2Pass.heldKeys) heldByEs2.add(k);
+      }
+
+      // Wave AR (`BUG-R38-1`): suppress Stage-1 `E-KEY RIGHT: STANDS` overrides (logging RECORD-ONLY)
+      // whenever that seat already counts the Defender Keystone's own premise in CONCEDED LINKS,
+      // BEFORE Oversight and Send-Back queueing (covers BOTH primary panel and alternate paths).
+      const eKeyGuard = suppressStage1ConflictingEKeyStands(
+        jeDisagreements,
+        jeRows,
+        seatOutcomes,
+        cp.rounds,
+        { run_token: cp.run_token, seat_role: seatRole },
+      );
+      finalDisagreements = eKeyGuard.disagreements;
+      jeRows = eKeyGuard.jeRows;
+
+      const pendingLiveDisagrees = finalDisagreements.filter(
+        d =>
+          d.four_layer_ok === true &&
+          !(d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) &&
+          !isDeterministicTallyRule(d.rule),
+      );
+      if (pendingLiveDisagrees.length > 0 && shouldYield()) {
+        return yieldPartial({
+          stage_prefix: stagePrefix,
+          phase: 'primary_done',
+          primary_seat_used: primaryEnfSeatUsed,
+          je_rows: jeRows,
+          disagreements: finalDisagreements as unknown as Array<Record<string, unknown>>,
+          held_by_es2: [...heldByEs2],
+        });
+      }
+    } else {
+      jeRows = [...(resume?.je_rows || [])];
+      finalDisagreements = [...((resume?.disagreements || []) as unknown as ReturnType<typeof runEnforcerAudit>['disagreements'])];
+      for (const k of resume?.held_by_es2 || []) heldByEs2.add(k);
+      const resumeCiteText = finalDisagreements
+        .map(d => `${d.flagged_line || ''} ${d.right || ''} ${d.reason || ''}`)
+        .join('\n');
+      if (resumeCiteText.trim()) {
+        auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, resumeCiteText, transports);
+      }
+    }
 
     // Wave AJ (`W-AJ-6`): Second-Enforcer Oversight Gate (`E-ERGO-OVERSIGHT`) over ALL surviving
     // live Primary Enforcer `DISAGREE`s (`E-HOLD`/`E-RES`/`E-KEY`/`E-PREM`/`E-COL`/`E-ANS`/`E-TALLY`)
@@ -5363,6 +5501,14 @@ async function runJudgeEnforcerForSeats(
     mergedPerSeat.set(j.seat, deduped);
   }
 
+  if (resumeRank < 7 && codeGroundCandidates.length > 0 && shouldYield()) {
+    return yieldPartial({
+      stage_prefix: stagePrefix,
+      phase: 'oversight_done',
+      seat_sb_map: Object.fromEntries(seatSbMap.entries()),
+    });
+  }
+
   let groundedCodeMap = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
   if (codeGroundCandidates.length > 0) {
     const gRes = await groundSendBackCandidatesWithEnforcer(
@@ -5419,7 +5565,7 @@ async function runJudgeEnforcerForSeats(
     };
   });
 
-  return { outcomes: updated, logs: newLogs, costs: newCosts };
+  return { outcomes: updated, logs: newLogs, costs: newCosts, partial: null };
 }
 
 /**
@@ -5429,19 +5575,40 @@ async function runJudgeEnforcerForSeats(
  *    over extracted `E-ANS`/`E-COL`/`E-PREM`/`E-HOLD`/`E-KEY`/`E-RES` items from seated judgments.
  * 3. Populates `outcome.sb_items` on each judge seat from enforcer `DISAGREE` rows so
  *    `stageSendbackRereadGate` executes live Send-Back -> Reread -> Gate!
+ * 4. Wave BD (`v0.66.0`): checkpoints mid-stage via `cp.enforcers_partial` whenever elapsed
+ *    exceeds `ENFORCERS_STEP_BUDGET_MS` (240s), yielding back to `stage_cursor: 'ENFORCERS'`
+ *    for automatic chained continuation under Vercel's 800s ceiling.
  */
 export async function stageEnforcers(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   // Delegates to runJudgeEnforcerForSeats (primary -> enforcer2 failover chain).
-  const enfRes = await runJudgeEnforcerForSeats(cp, cp.panel_judgments, transports, 'panel', 'PANEL');
+  const enfRes = await runJudgeEnforcerForSeats(
+    cp,
+    cp.panel_judgments,
+    transports,
+    'panel',
+    'PANEL',
+    cp.enforcers_partial || null,
+  );
+  if (enfRes.partial) {
+    return {
+      ...cp,
+      enforcer_log: [...cp.enforcer_log, ...enfRes.logs],
+      call_costs: [...cp.call_costs, ...enfRes.costs],
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, enfRes.costs),
+      enforcers_partial: enfRes.partial,
+      stage_cursor: 'ENFORCERS',
+    };
+  }
   return {
     ...cp,
     panel_judgments: enfRes.outcomes,
     enforcer_log: [...cp.enforcer_log, ...enfRes.logs],
     call_costs: [...cp.call_costs, ...enfRes.costs],
     enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, enfRes.costs),
+    enforcers_partial: null,
     stage_cursor: 'SENDBACK_REREAD_GATE',
   };
 }
@@ -7928,9 +8095,29 @@ export async function stageAltEnforce(
 
   const enfT0 = Date.now();
   try {
-    const enfAlt = await runJudgeEnforcerForSeats(cp, active.outcomes, transports, 'alternate', active.stage_name);
+    const enfAlt = await runJudgeEnforcerForSeats(
+      cp,
+      active.outcomes,
+      transports,
+      'alternate',
+      active.stage_name,
+      active.enforcers_partial || null,
+    );
     const newCosts = [...cp.call_costs, ...enfAlt.costs];
     const newLogs = [...cp.enforcer_log, ...enfAlt.logs];
+    if (enfAlt.partial) {
+      return {
+        ...cp,
+        call_costs: newCosts,
+        enforcer_log: newLogs,
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
+        active_alt_pass: {
+          ...active,
+          enforcers_partial: enfAlt.partial,
+        },
+        stage_cursor: 'ALT_ENFORCE',
+      };
+    }
     const anyLive = enfAlt.outcomes.some(o => !o.removed);
 
     return {
@@ -7941,6 +8128,7 @@ export async function stageAltEnforce(
       active_alt_pass: {
         ...active,
         outcomes: enfAlt.outcomes,
+        enforcers_partial: null,
         completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
       },
       stage_cursor: anyLive ? 'ALT_SENDBACK' : 'ALT_FINALIZE',
@@ -7969,6 +8157,7 @@ export async function stageAltEnforce(
       active_alt_pass: {
         ...active,
         outcomes: failedOutcomes,
+        enforcers_partial: null,
         completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
       },
       stage_cursor: 'ALT_FINALIZE',

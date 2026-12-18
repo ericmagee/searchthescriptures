@@ -452,6 +452,26 @@ export interface PanelMetaData {
   } | null;
 }
 
+export interface EnforcersPartialState {
+  stage_prefix: string;
+  phase:
+    | 'ks3_done'
+    | 'primer_done'
+    | 'batches_done'
+    | 'retries_done'
+    | 'format_retry_done'
+    | 'primary_done'
+    | 'oversight_done';
+  primary_seat_used?: string | null;
+  batch_responses?: Array<{ text: string; finish_reason: string | null }>;
+  je_rows?: EnforcerLogEntry[];
+  disagreements?: Array<Record<string, unknown>>;
+  retry_built_batches?: Array<Record<string, unknown>>;
+  retry_envelopes?: Array<{ choices: Array<{ message: { content: string }; finish_reason: string }> }>;
+  held_by_es2?: string[];
+  seat_sb_map?: Record<string, Array<Record<string, unknown>>>;
+}
+
 export interface ActiveAlternatePassState {
   pass_num: 1 | 2 | 3;
   role: 'alternate' | 'r2_alternate';
@@ -460,6 +480,7 @@ export interface ActiveAlternatePassState {
   outcomes: JudgeSeatOutcome[];
   cure_prompts?: Record<string, string>;
   fum_seats?: string[];
+  enforcers_partial?: EnforcersPartialState | null;
   pending_sb: PendingSendbackSeatResult[];
   pending_late: PendingLateGateSeat[];
   completed_sub_stages?: string[];
@@ -560,6 +581,8 @@ export interface DebateCheckpoint {
   active_alt_pass?: ActiveAlternatePassState | null;
   alt_retry_used?: Record<string, boolean>;
   enforcer_seats_used?: string[];
+  /** Wave BD (`v0.66.0`): checkpointed mid-stage state for multi-step `ENFORCERS` resume under Vercel 800s ceiling. */
+  enforcers_partial?: EnforcersPartialState | null;
   enforcer_log: EnforcerLogEntry[];
   sendback_summary: {
     assume_injected: boolean;

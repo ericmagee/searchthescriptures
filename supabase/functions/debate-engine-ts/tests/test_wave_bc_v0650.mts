@@ -66,8 +66,8 @@ async function runTest(name: string, fn: () => void | Promise<void>) {
   console.log(`PASS [${passed}]: ${name}`);
 }
 
-await runTest('BC-1 (SERVICE_VERSION === 0.65.0 + 44/44 byte-identical Vercel mirrors)', () => {
-  assert.equal(SERVICE_VERSION, '0.65.0');
+await runTest('BC-1 (SERVICE_VERSION >= 0.65.0 + 44/44 byte-identical Vercel mirrors)', () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:6[5-9]|[7-9]\d+)\.\d+$/);
   const walkTs = (dir: string, base = dir): string[] => {
     const out: string[] = [];
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

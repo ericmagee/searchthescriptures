@@ -191,6 +191,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     grounding_full: null,
     close_enforcer: null,
     close_enforcer_partial: null,
+    enforcers_partial: null,
     assume_check: null,
     enforcer_state: {
       cec_log: [],
@@ -504,6 +505,19 @@ export async function stepDebate(
     altAcceptTryNum && altAcceptTryNum > 0
       ? { [`ALT_ACCEPT_TRY_${altAcceptTryNum}`]: timingEntry }
       : {};
+  // Wave BD (`v0.66.0`): preserve per-step `ENFORCERS_STEP_<N>` / `ALT_ENFORCE_STEP_<N>` timing keys
+  // whenever `stageEnforcers` or `stageAltEnforce` checkpoints & yields under Vercel's 800s ceiling.
+  const isEnfSplitStep =
+    (current === 'ENFORCERS' && (Boolean(cp.enforcers_partial) || next.stage_cursor === 'ENFORCERS')) ||
+    (current === 'ALT_ENFORCE' && (Boolean(cp.active_alt_pass?.enforcers_partial) || next.stage_cursor === 'ALT_ENFORCE'));
+  const enfStepPrefix = current === 'ALT_ENFORCE' ? 'ALT_ENFORCE_STEP_' : 'ENFORCERS_STEP_';
+  const enfStepNum = isEnfSplitStep
+    ? Object.keys(cp.stage_times || {}).filter(k => k.startsWith(enfStepPrefix)).length + 1
+    : null;
+  const enfStepTiming =
+    enfStepNum && enfStepNum > 0
+      ? { [`${enfStepPrefix}${enfStepNum}`]: timingEntry }
+      : {};
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
@@ -514,6 +528,7 @@ export async function stepDebate(
       ...altPassTiming,
       ...reserveSubTiming,
       ...altAcceptTiming,
+      ...enfStepTiming,
     },
   };
   if (next.cancelled || (await isRunCancelled(cp, transports))) {
