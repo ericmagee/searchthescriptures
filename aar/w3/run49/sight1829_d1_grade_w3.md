@@ -32,3 +32,12 @@ N3. Outside gloss, for awareness only: the lexicon row for G2133 carries "euphem
 - The judge's line it meets (qwen4max, the run stored 12-17): "A verb of reunion inside a rule on marital defrauding carries the conjugal sense the entry gives." The added text meets it in the verse's own Greek: the "entry" sense is an outside gloss, and the verse's own phrase with the verb is the "one place" phrase.
 
 OBJECTIVE MET: in part. The added text answers the judge's ground with true rows; F1 to F3 are small and must be fixed before the operator sees the wording.
+
+# Draft 2 (pairs1829_d2.json md5 ad37b11a; marked whole md5 270e5f93; after md5 c654c7d1 length 8533): NOT YET PASS
+Draft 2 was built before my draft 1 grade reached W1. Checked against lexicon_words rows read by SQL this session.
+- Lexicon quotes TRUE as substrings of the rows: G650 "to despoil:--defraud, destitute, kept back by fraud"; G3784 "to owe (pecuniarily) ... (be) debt(-or), (be) due(-ty)" (with its ellipsis); G2133 "euphemistically, conjugal duty"; G192 "want of self-restraint:--excess, incontinency".
+- F1: MET IN PART. 1 Timothy 6:5 is now named apart. "Five rows are a keeping back of what is owed to another" still says more than Mark 10:19 ("Defraud not", no object) and 1 Corinthians 6:7-8 state, and it counts 7:5, the verse being read, among its own witnesses. "Owed" stands in James 5:4 (hire) and in 7:3. Fix: "a keeping back from another" for the rows, with "owed" left to James 5:4 and 7:3.
+- F2: MET by quoting the lexicon row, but this opens F4.
+- F4 (new). The sight twice names a Strong's gloss as "outside the text" (G4905 "cohabit (conjugally)", G2133 "conjugal duty") and in the same paragraph foots three words on Strong's glosses (G650, G3784, G192). A defender can say the entry is used where it helps and set aside where it does not; the qwen4max judge decided on "the conjugal sense the entry gives". The sight's own test is the KJV row ("No KJV row renders the word that way"). Fix: foot each word on what the KJV prints. kjv_word_map, checked: G3784 is printed owe, owed, owest, oweth, debt, debtor, indebted, due, duty (and "ought" most often); G650 is printed defraud, defrauded, destitute, kept back by fraud; G192 is printed excess, incontinency. Then the lexicon need not be quoted at all, and the two outside glosses stay outside by one rule.
+- F3 (layer marks): NOT YET ADDRESSED.
+- N1, N2: open, not required.
