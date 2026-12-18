@@ -41,3 +41,14 @@ Draft 2 was built before my draft 1 grade reached W1. Checked against lexicon_wo
 - F4 (new). The sight twice names a Strong's gloss as "outside the text" (G4905 "cohabit (conjugally)", G2133 "conjugal duty") and in the same paragraph foots three words on Strong's glosses (G650, G3784, G192). A defender can say the entry is used where it helps and set aside where it does not; the qwen4max judge decided on "the conjugal sense the entry gives". The sight's own test is the KJV row ("No KJV row renders the word that way"). Fix: foot each word on what the KJV prints. kjv_word_map, checked: G3784 is printed owe, owed, owest, oweth, debt, debtor, indebted, due, duty (and "ought" most often); G650 is printed defraud, defrauded, destitute, kept back by fraud; G192 is printed excess, incontinency. Then the lexicon need not be quoted at all, and the two outside glosses stay outside by one rule.
 - F3 (layer marks): NOT YET ADDRESSED.
 - N1, N2: open, not required.
+
+# Draft 3 (pairs1829_d3.json md5 c9fffb4a; marked whole md5 4702fb0b): PASS
+- My own apply of the two pairs to the live base (md5 c9750812, length 6390) gives md5 d78aec306459e10d0084aefbbd5814d4, length 9029. MATCHES W1's figures. Each old string occurs once.
+- F1 MET: four kept-back rows; Mark 10:19 and 1 Timothy 6:5 named apart, each by what its row says.
+- F2 MET: G3784 36 rows (count TRUE); Romans 13:8 "Owe no man any thing, but to love one another" is a true substring of kjv_verses, and the word there is ofeilete (G3784).
+- F3 MET: [L2] holds the words of 7:3-5; [L3] holds the other rows; the closing reading is R0 [L4] with its footing named.
+- F4 WITHDRAWN AS A BLOCKER, kept as a note: the corpus uses lexicon rows at Layer 2 elsewhere (guard rule_num 8 and 57 do), and the sight's test for an outside gloss is stated ("No KJV row renders the word that way"; for G2133 "the KJV renders the word 'benevolence' and 'good will'"). The new [L3] paragraph now gives a KJV row for every word, so no word rests on the lexicon alone.
+- N1 MET ("into one place" at 11:20 and 14:23, "together" at 7:5). N2 MET (R0 reads plainly). N3 MET (the G2133 gloss is named outside the text).
+- Unchanged and still TRUE from draft 1: G2133 two rows, G192 two rows, epi to auto with G4905 in three rows only, all quotes.
+- Not checked by me: the notes field and its LIMITS line (W1 says it changes in the write log); the embedding refresh after the write.
+OBJECTIVE MET: yes, for the wording. The write itself waits on the operator's ruling of the exact words, with its audit row in the same call; my readback follows the write.
