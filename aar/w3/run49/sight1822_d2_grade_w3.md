@@ -41,3 +41,7 @@ Not checked by me: notes column, embedding, the matching Oracle prompt lines for
 - N1 met. N2 left out by W1 to keep the scope; agreed.
 - Every quoted span of the added block is in the live summary.
 Not checked by me: notes column, embedding, the matching Oracle prompt lines for AG.
+
+## d4 (pairs1822_d4.json md5 8df6db20, marked whole 728985ac): PASS
+- My apply to the live base (88c8e82b, 49396): md5 fd71b861101dd8bb3922fb57558a8657, length 51998. MATCH. One pair, nothing deleted.
+- Change from d3 is three inserts only: the section named by its heading, WHAT "OF THE HOLY GHOST" SAYS: THE CHILD IS THE ANOINTED (heading stands once in the live base), and the third sentence of the base [L4], "An untold act is not a withheld one: the only withholding the account states is from the taking to the birth (1:24-25)." (in the live base once, directly after "as these 12 do.").
