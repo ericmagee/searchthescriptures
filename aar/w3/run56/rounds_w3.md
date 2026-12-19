@@ -1,4 +1,5 @@
 # Run 56 (ODV1-mxukd93k-bczdyfcy): the eight rounds, W3
+CORRECTION 12-19 (second): round 4 item 13 (the 'respectfully' last line called not found) and summary D (defends first in rounds 2, 3 as Oracle conduct) are WRONG; both are prompt-ordered. See defender_prompt_padding_w3.md, last section.
 CORRECTED 12-19 AGAINST THE 25 SERVED SIGHTS: see sights_recheck_w3.md. WITHDRAWN: d1 item 1. WRONG AND RESTATED: d3 item 4 and summary A (the Oracle laid Sight 1822's order at Matthew 1:20; what was not laid is the birth-anointing rows, which the prompt omits). SOFTENED: d1 item 6, d2 item 4, d4 item 4, and the "no sin and no sentence of law" items (served Sight wording). RESTATED: d1 item 5. The text below is kept as first written.
 
 Deliverable, in the operator's words (rulings rows 897, 898): "Please review new transcript. There's an issue with the judging." / "and find any other error. Don't focus on one."
