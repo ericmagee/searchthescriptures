@@ -1,4 +1,6 @@
 # Run 56 judging: both sides SELF-SUPPORTED (W3, UNVERIFIED until W1 and W4 check)
+CORRECTED 12-19 AGAINST THE 25 SERVED SIGHTS: see sights_recheck_w3.md. Group B verdict WITHDRAWN (the override is sound in substance, wrong in form); Group C2 changed to DOES NOT CARRY; Groups A and C1 stand. The Group B and C2 text below is kept as first written.
+
 
 DELIVERABLE, in the operator's words (project chat 10:55 CST 12-19, rulings row 897): "Please review new transcript. There's an issue with the judging. We have some judges that have both sides self-supported."
 
