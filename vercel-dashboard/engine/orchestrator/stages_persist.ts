@@ -1,5 +1,6 @@
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
+import { buildRuling176SeatTrail, hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
@@ -606,11 +607,38 @@ export function formatDebateMarkdown(
       ].join('\n\n')
     : '';
 
+  // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute Dual-SELF-SUPPORTED (0 vs 0) alarm
+  const dualAlarmSeats = seated.filter(j =>
+    hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing),
+  );
+  const dualAlarmSeatSet = new Set(dualAlarmSeats.map(j => j.seat));
+  const majForAlarm = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
+  const defSelfAlarmCnt = seated.filter(
+    j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
+  ).length;
+  const chalSelfAlarmCnt = seated.filter(
+    j => String(j.challenge_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
+  ).length;
+  const dualAlarmPanelAgg =
+    seated.length >= 2 && defSelfAlarmCnt >= majForAlarm && chalSelfAlarmCnt >= majForAlarm;
+  const dualAlarmActive = dualAlarmSeats.length > 0 || dualAlarmPanelAgg;
+  const dualAlarmSeatNames = (dualAlarmSeats.length > 0 ? dualAlarmSeats : seated)
+    .map(j => formatTranscriptSeat(j.seat))
+    .join(', ');
+  const dualAlarmTrails = (dualAlarmSeats.length > 0 ? dualAlarmSeats : seated)
+    .map(j => buildRuling176SeatTrail(j, cp.enforcer_log || []))
+    .join(' ; ');
+
   // 1. Header
   const headerLines = [
     '# TRUTH App Debate',
     ...(cp.panel_meta?.panel_failed ? [`> **RUN INCOMPLETE:** ${cp.panel_meta.panel_failed}`] : []),
     `**Outcome:** ${outcome}${panelSplit ? ` (${panelSplit})` : ''}`,
+    ...(dualAlarmActive
+      ? [
+          `> **[ALARM -- RULING 176] BOTH SIDES SELF-SUPPORTED (0 vs 0):** ${dualAlarmSeatNames} (${dualAlarmTrails})`,
+        ]
+      : []),
     `**Topic:** ${cp.request.topic}`,
     `**Defender:** ${D} (${cp.request.defender.profile})`,
     `**Challenger:** ${C} (${cp.request.challenger.profile})`,
@@ -650,9 +678,14 @@ export function formatDebateMarkdown(
     '|---|---|',
     `| Outcome | ${outcome} |`,
     `| Panel Split | ${panelSplit || 'none'} |`,
+    ...(dualAlarmActive
+      ? [
+          `| Standing Alarm | ACTIVE (Ruling 176: BOTH SIDES SELF-SUPPORTED 0 vs 0 -- ${dualAlarmSeatNames}) |`,
+        ]
+      : []),
     ...seated.map(
       (j, idx) =>
-        `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links}) |`,
+        `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links})${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`,
     ),
     `| Reserve | ${cp.seats?.reserve ? `${formatTranscriptSeat(cp.seats.reserve.seat)} (${cp.seats.reserve.api_model})` : 'none'} |`,
     `| Run token | ${cp.run_token} (${date}) |`,
@@ -837,30 +870,80 @@ export function formatDebateMarkdown(
           .join('\n\n')
       : 'The agreement record was not required (lazy_accept or mock run).');
 
-  // 13. What the judges were sent (P0-21 + P1-S5-5: initial + Reserve/Alternates + Cure prompts/replies, dynamic sentFence + dedup)
+  // 13. What the judges were sent (P0-21 + P1-S5-5 + Wave BH `BUG-TS56-1`: per-segment `[SYSTEM]`/`[USER]` dedup
+  //     preserving every judge's unique `[ASSISTANT]` posture reply verbatim while eliminating 3x repeated ~288 KB prompts)
   const sentFence = (content: string): string => {
     const runs = String(content || '').match(/`{3,}/g) || [];
     const maxLen = runs.reduce((mx, r) => Math.max(mx, r.length), 2);
     return '`'.repeat(maxLen + 1);
   };
   const seenPrompts = new Map<string, string>();
+  const seenSharedSegments = new Map<string, string>();
   const promptBlocks: string[] = [];
+  const SEGMENT_DEDUP_MIN_CHARS = 256;
+  const dedupRoleSegments = (
+    label: string,
+    segments: Array<{ role: string; content: string }>,
+  ): string => {
+    const rendered: string[] = [];
+    for (const seg of segments) {
+      const roleUp = String(seg.role || '').trim().toUpperCase();
+      const content = String(seg.content || '');
+      if (roleUp !== 'ASSISTANT' && content.length >= SEGMENT_DEDUP_MIN_CHARS) {
+        const segKey = `${roleUp}|${content}`;
+        const prevOwner = seenSharedSegments.get(segKey);
+        if (prevOwner) {
+          rendered.push(`[${roleUp}]\n(Same ${roleUp} block as ${prevOwner}.)`);
+          continue;
+        }
+        seenSharedSegments.set(segKey, label);
+      }
+      rendered.push(`[${roleUp}]\n${content}`);
+    }
+    return rendered.join('\n\n');
+  };
+  const splitTaggedPromptSegments = (text: string): Array<{ role: string; content: string }> | null => {
+    const raw = String(text || '');
+    const re = /(?:^|\n\n)\[(SYSTEM|USER|ASSISTANT)\]\n/g;
+    const matches: Array<{ role: string; start: number; bodyStart: number }> = [];
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(raw)) !== null) {
+      matches.push({ role: m[1], start: m.index, bodyStart: m.index + m[0].length });
+    }
+    if (matches.length < 2 || matches[0].start !== 0) return null;
+    return matches.map((cur, idx) => ({
+      role: cur.role,
+      content: raw.slice(cur.bodyStart, idx + 1 < matches.length ? matches[idx + 1].start : raw.length),
+    }));
+  };
   const pushPromptBlock = (label: string, joined: string): void => {
     if (!joined.trim()) return;
     const first = seenPrompts.get(joined);
     if (first) {
       promptBlocks.push(`### ${label}\nSame prompt as ${first}.`);
-    } else {
-      seenPrompts.set(joined, label);
-      const fence = sentFence(joined);
-      promptBlocks.push(`### ${label}\n${fence}text\n${joined}\n${fence}`);
+      return;
     }
+    seenPrompts.set(joined, label);
+    const tagged = splitTaggedPromptSegments(joined);
+    const body = tagged ? dedupRoleSegments(label, tagged) : joined;
+    const fence = sentFence(body);
+    promptBlocks.push(`### ${label}\n${fence}text\n${body}\n${fence}`);
   };
   const rawPanelPrompts = cp.panel_prompts || [];
   if (rawPanelPrompts.length > 0) {
     for (const p of rawPanelPrompts) {
-      const joined = p.messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
-      pushPromptBlock(`${formatTranscriptSeat(p.seat)} (${p.api_model})`, joined);
+      const label = `${formatTranscriptSeat(p.seat)} (${p.api_model})`;
+      const fullJoined = p.messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
+      if (!fullJoined.trim()) continue;
+      const exactPrev = seenPrompts.get(fullJoined);
+      if (exactPrev) {
+        promptBlocks.push(`### ${label}\nSame prompt as ${exactPrev}.`);
+        continue;
+      }
+      seenPrompts.set(fullJoined, label);
+      const dedupedBody = dedupRoleSegments(label, p.messages);
+      const fence = sentFence(dedupedBody);
+      promptBlocks.push(`### ${label}\n${fence}text\n${dedupedBody}\n${fence}`);
     }
   }
   if (cp.panel_meta?.prompts_sent && cp.panel_meta.prompts_sent.length > 0) {

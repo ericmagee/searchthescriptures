@@ -1501,8 +1501,20 @@ export function gateEvaluateReply(
     });
   }
 
+  // Wave BH (`WALL-15966 B6`): roll back any Gate-rejected (`cured === false`, excluding
+  // `deferred_to_late_gate === true` which passes forward to Late Gate) `CHANGE TO` mutation
+  // so `T2` never retains a rejected/RECORD-ONLY Gate edit for `pkgRCD` to apply into standing.
+  const rejectedGids = new Set(
+    res.filter(r => !r.cured && r.deferred_to_late_gate !== true).map(r => r.gid),
+  );
+  let finalT2 = T2;
+  if (rejectedGids.size > 0 && gateChanges.some(c => rejectedGids.has(c.sid))) {
+    const acceptedChanges = gateChanges.filter(c => !rejectedGids.has(c.sid));
+    finalT2 = acceptedChanges.length > 0 ? sbApply(baseTextT1, acceptedChanges).T1 : baseTextT1;
+  }
+
   return {
-    T1: T2,
+    T1: finalT2,
     res,
     late: [...lateMap.entries()].map(([g, items]) => ({ g, items })),
   };

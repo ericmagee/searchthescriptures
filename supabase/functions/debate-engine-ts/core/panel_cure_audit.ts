@@ -4167,11 +4167,29 @@ function layLyr4(
 }
 
 /**
+ * Wave BH (`WALL-15966 B4`): deterministic summary/verdict header guard for `E-LAY` target hygiene.
+ * `E-LAY` must NEVER target summary/verdict header lines (`RESULT:`, `CONCEDED LINKS:`,
+ * `DEFENSE STANDING:`, `CHALLENGE STANDING:`, `FINAL:`, `VERDICT SUMMARY:`) -- ONLY actual
+ * layerable grade/claim lines (`D<n> vs C<m>`, `FORCED:`, `ANSWER CHECK:`, `KEYSTONE:`).
+ */
+export function isNonLayerableSummaryHeaderLine(line: string): boolean {
+  const clean = String(line || '')
+    .replace(/[*_`]+/g, '')
+    .replace(/^(?:[-\u2022>]|#+|\d+[.)])\s*/, '')
+    .trim();
+  return /^(?:RESULT|(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|FINAL|VERDICT\s+SUMMARY)\s*:/i.test(
+    clean,
+  );
+}
+
+/**
  * Full verbatim TypeScript port of live Rev 49 `LIB[3497]` `LAY` (`pkgLAY` / Phase 3 `K-LYR` Promotion):
- * enforces all 6 LIVE kinds (`STANDS-L1`, `ADVERSE-COL`, `ADVERSE-AC`, `ADVERSE-PREM`, `KEYSTONE`, `RESULT`)
+ * enforces LIVE layerable grade/claim kinds (`STANDS-L1`, `ADVERSE-COL`, `ADVERSE-AC`, `KEYSTONE`)
  * with real `kjvMap` verification and full `[L1]+[L2]+[L3]+[L4]` checking, plus TRIAL kinds (`STANDS-FIT`, `UND-SIDES`).
  * Wave AC v3 (`WALL-15510`): NARROWING (1)-(3) blanket four-layer exemption removed; `LAY_UNANS_RE` and
  * `LAY_ECBF_RE` first-pass skips remain intact.
+ * Wave BH (`WALL-15966 B4`): skips non-layerable summary/verdict header lines (`RESULT:`, `CONCEDED LINKS:`,
+ * `DEFENSE STANDING:`, `CHALLENGE STANDING:`, `FINAL:`, `VERDICT SUMMARY:`).
  */
 export function scanPkgLayFourLayerProof(
   judgeText: string,
@@ -4202,6 +4220,7 @@ export function scanPkgLayFourLayerProof(
     const l = raw.trim();
     if (!l || /^\s*\[(?:AUDIT|EXTRACTOR)\b/.test(l)) continue;
     const lc = l.replace(/[*_`]+/g, '').replace(/^(?:[-\u2022]|\d+[.)])\s*/, '').trim();
+    if (isNonLayerableSummaryHeaderLine(lc)) continue;
 
     // 1. STANDS / UNDERDETERMINED collision lines (`STANDS-L1` LIVE + `STANDS-FIT` / `UND-SIDES` TRIAL)
     const stM = lc.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(STANDS|UNDERDETERMINED)\b/i);

@@ -59,7 +59,7 @@ async function main() {
   console.log('=== PHASE 65: WAVE BG (v0.70.0, Rulings 174 & 175) FAST VERIFICATION ===');
 
   // 1. Version, Enforcer Roster & SQL Migration
-  assert.equal(SERVICE_VERSION, '0.70.0', 'SERVICE_VERSION must be 0.70.0');
+  assert.match(SERVICE_VERSION, /^0\.(?:7\d|[89]\d)\.\d+$/, `SERVICE_VERSION must be >= 0.70.0 (got ${SERVICE_VERSION})`);
   assert.deepEqual(
     [...PRIMARY_ENFORCER_ROSTER],
     ['sol62', 'deepseek', 'ember11', 'helium', 'ergo', 'spark', 'minimax4', 'neon', 'grok'],

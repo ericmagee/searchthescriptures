@@ -1,4 +1,5 @@
 import { ContractError, evaluateOption1ChainSurvival } from '../core/contracts.ts';
+import { hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
 
 export interface PanelSeatScoreInput {
   seat: string;
@@ -278,6 +279,36 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     if (v === 'BROKEN' && ds === 'SELF-SUPPORTED' && cs === 'COLLAPSED' && dc === 0) {
       flags.push({ seat: j.seat, issue: 'KB-0030: BROKEN verdict while defense SELF-SUPPORTED (0 conceded) and challenge COLLAPSED' });
     }
+    // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute Dual-SELF-SUPPORTED (0 vs 0) alarm.
+    if (hasDualSelfSupportedStanding(j.raw_text || '', ds, cs)) {
+      flags.push({ seat: j.seat, issue: `RULING-176: ${j.seat} BOTH SIDES SELF-SUPPORTED (0 vs 0)` });
+    }
+  }
+
+  // Wave BH (`Ruling 176`): panel-level Dual-SELF-SUPPORTED (0 vs 0) alarm when >= 2 seated judges
+  // end 0 vs 0 OR panel aggregate standing is SELF-SUPPORTED vs SELF-SUPPORTED (0 vs 0).
+  const dualSelfSeats = seated.filter(j =>
+    hasDualSelfSupportedStanding(
+      j.raw_text || '',
+      String(j.defense_standing || '').trim().toUpperCase(),
+      String(j.challenge_standing || '').trim().toUpperCase(),
+    ),
+  );
+  const majForStand = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
+  const defSelfCount = seated.filter(
+    j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
+  ).length;
+  const chalSelfCount = seated.filter(
+    j => String(j.challenge_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
+  ).length;
+  const panelAggDualSelf =
+    seated.length >= 2 && defSelfCount >= majForStand && chalSelfCount >= majForStand;
+  if (dualSelfSeats.length >= 2 || panelAggDualSelf) {
+    const alarmSeats = (dualSelfSeats.length > 0 ? dualSelfSeats : seated).map(j => j.seat).join(', ');
+    flags.push({
+      seat: 'panel',
+      issue: `RULING-176: PANEL BOTH SIDES SELF-SUPPORTED (0 vs 0) -- seats: ${alarmSeats}`,
+    });
   }
 
   let panel_verdict: ScorePanelResult['panel_verdict'] = 'NO VERDICT';

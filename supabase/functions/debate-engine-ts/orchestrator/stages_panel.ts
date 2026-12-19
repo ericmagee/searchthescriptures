@@ -43,6 +43,7 @@ import {
 } from '../core/panel_cure_audit.ts';
 import {
   applyAuxiliaryNarrowingCap,
+  buildRuling176SeatTrail,
   checkEnforcerFourLayerSubstance,
   deriveStandingForErt386,
   e4lCanonDbBook,
@@ -51,6 +52,7 @@ import {
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
   findDefenderKeystoneCountedPremise,
+  hasDualSelfSupportedStanding,
   RULING_127_STRIPPED_ENFORCER_RULES,
   runAlternateMerge,
   runCureEvaluate,
@@ -1060,6 +1062,13 @@ export function parseJudgeSeatResponse(
     parse_failed: failed,
     audit_marks: failed ? [`[AUDIT v61: PANEL CHECK FAIL-CLOSED -- ${parseFailReason || 'unparseable verdict'} ; END]`] : [],
     verdict_raw_before_cure: rawText,
+    first_read_standing: {
+      framework_verdict: finalVerdict,
+      defense_standing: defStanding || 'UNKNOWN',
+      challenge_standing: chalStanding || 'UNKNOWN',
+      conceded_links: defConceded ?? 0,
+      challenger_conceded_links: chalConceded ?? 0,
+    },
     conversation_messages: [...conversationMessages, { role: 'assistant', content: rawText }],
   };
 }
@@ -4858,6 +4867,92 @@ const ENF_PHASE_ORDER: Record<EnforcersPartialState['phase'], number> = {
   oversight_done: 7,
 };
 
+/**
+ * Wave BH (`BUG-TS56-3`): deterministic cross-judge Primary Enforcer `E-ANS` split detector.
+ * Checks whether the Primary Enforcer graded the exact same `(side, round, verse)` `MEETS`
+ * on one seated judge and `MISSES`/`FAILS` on another in the same run, emitting a clear
+ * `[AUDIT: ENFORCER E-ANS SPLIT ...]` review note and `RECORD-ONLY` `enforcer_log` row.
+ */
+export function detectCrossJudgeEAnsSplits(
+  jeItems: Array<{ id: string; seat: string; rule: string; line: string; grade?: string }>,
+  jeRows: EnforcerLogEntry[],
+  runToken: string,
+  seatRole: 'panel' | 'alternate' = 'panel',
+): { logs: EnforcerLogEntry[]; notes: string[] } {
+  const itemByKey = new Map<string, { id: string; seat: string; rule: string; line: string; grade?: string }>();
+  for (const it of jeItems || []) {
+    if (String(it.rule || '').toUpperCase() !== 'E-ANS') continue;
+    itemByKey.set(`${it.seat}|${it.id}`, it);
+  }
+  const byVerse = new Map<
+    string,
+    { side: string; round: string; verse: string; meetsSeats: Set<string>; missesSeats: Set<string> }
+  >();
+  for (const row of jeRows || []) {
+    if (row.kind !== 'enforcer_check' || String(row.rule || '').toUpperCase() !== 'E-ANS') continue;
+    const status = String(row.cure_status || '').trim().toUpperCase();
+    if (status !== 'AGREE' && status !== 'DISAGREE') continue;
+    const item = itemByKey.get(`${row.seat}|${row.item}`);
+    const lineText = String(item?.line || row.flagged_line || '').replace(/[*_`]+/g, '').trim();
+    const m = lineText.match(
+      /^ANSWER\s+CHECK\s*:\s*([^-\u2014\u2013]+?)\s*(?:--|\u2014|\u2013)\s*\[((?:CR|DR)[1-4])\b/i,
+    );
+    if (!m) continue;
+    const verse = m[1].replace(/\s+/g, ' ').trim();
+    const round = m[2].toUpperCase();
+    const side = round.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER';
+    let effectiveGrade: 'MEETS' | 'MISSES' | null = null;
+    if (status === 'AGREE') {
+      const origG = String(
+        item?.grade ||
+          (lineText.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/i)?.[1] || ''),
+      )
+        .trim()
+        .toUpperCase();
+      if (origG === 'MEETS') effectiveGrade = 'MEETS';
+      else if (origG === 'MISSES' || origG === 'FAILS') effectiveGrade = 'MISSES';
+    } else {
+      const rightM = String(row.cure_reason || '').match(/\bRIGHT\s*:\s*(MEETS|MISSES|FAILS)\b/i);
+      const rg = rightM ? rightM[1].toUpperCase() : '';
+      if (rg === 'MEETS') effectiveGrade = 'MEETS';
+      else if (rg === 'MISSES' || rg === 'FAILS') effectiveGrade = 'MISSES';
+    }
+    if (!effectiveGrade) continue;
+    const key = `${side}|${round}|${verse.toLowerCase()}`;
+    let bucket = byVerse.get(key);
+    if (!bucket) {
+      bucket = { side, round, verse, meetsSeats: new Set<string>(), missesSeats: new Set<string>() };
+      byVerse.set(key, bucket);
+    }
+    if (effectiveGrade === 'MEETS') bucket.meetsSeats.add(row.seat);
+    else bucket.missesSeats.add(row.seat);
+  }
+  const logs: EnforcerLogEntry[] = [];
+  const notes: string[] = [];
+  const nowIso = new Date().toISOString();
+  for (const b of byVerse.values()) {
+    if (b.meetsSeats.size === 0 || b.missesSeats.size === 0) continue;
+    const meetsList = [...b.meetsSeats].sort().join(', ');
+    const missesList = [...b.missesSeats].sort().join(', ');
+    const note = `[AUDIT: ENFORCER E-ANS SPLIT -- ${b.side} [${b.round}] ${b.verse}: Primary Enforcer graded MEETS on (${meetsList}) vs MISSES/FAILS on (${missesList})]`;
+    notes.push(note);
+    logs.push({
+      run_token: runToken,
+      seat: 'panel',
+      seat_role: seatRole,
+      judge_model: null,
+      kind: 'enforcer_check',
+      rule: 'E-ANS-SPLIT',
+      item: `${b.side}|${b.round}|${b.verse}`,
+      flagged_line: `${b.side} [${b.round}] ${b.verse}`,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: note,
+      at: nowIso,
+    });
+  }
+  return { logs, notes };
+}
+
 async function runJudgeEnforcerForSeats(
   cp: DebateCheckpoint,
   seatOutcomes: JudgeSeatOutcome[],
@@ -4869,6 +4964,7 @@ async function runJudgeEnforcerForSeats(
   outcomes: JudgeSeatOutcome[];
   logs: EnforcerLogEntry[];
   costs: CallCostEntry[];
+  reviewNotes: string[];
   partial: EnforcersPartialState | null;
 }> {
   const stepT0 = Date.now();
@@ -4877,6 +4973,7 @@ async function runJudgeEnforcerForSeats(
   const resumeRank = resume ? ENF_PHASE_ORDER[resume.phase] : 0;
   const newCosts: CallCostEntry[] = [];
   const newLogs: EnforcerLogEntry[] = [];
+  const newReviewNotes: string[] = [];
   const enfChain = resolveEnforcerFailoverChain(cp);
   const enf = enfChain[0] || cp.seats?.enforcer || null;
   const activeSeats = seatOutcomes.filter(j => !j.removed);
@@ -4895,6 +4992,7 @@ async function runJudgeEnforcerForSeats(
       outcomes: seatOutcomes,
       logs: newLogs,
       costs: newCosts,
+      reviewNotes: newReviewNotes,
       partial: nextPartial,
     };
   };
@@ -5748,6 +5846,11 @@ async function runJudgeEnforcerForSeats(
     }
 
     for (const l of jeRows) newLogs.push(l);
+    // Wave BH (`BUG-TS56-3`): deterministically detect cross-judge Primary Enforcer `E-ANS` splits
+    // (same `(side, round, verse)` graded `MEETS` on one judge and `MISSES`/`FAILS` on another).
+    const splitAudit = detectCrossJudgeEAnsSplits(jeItems, jeRows, cp.run_token, seatRole);
+    for (const sl of splitAudit.logs) newLogs.push(sl);
+    for (const sn of splitAudit.notes) newReviewNotes.push(sn);
     appendDisagreementsToSeatMap(finalDisagreements, heldByEs2);
   } else if (activeSeats.length > 0) {
     // P1-S3-3: even when `jeItems.length === 0` (or offline without LLM transports), ALWAYS run
@@ -5858,7 +5961,7 @@ async function runJudgeEnforcerForSeats(
     };
   });
 
-  return { outcomes: updated, logs: newLogs, costs: newCosts, partial: null };
+  return { outcomes: updated, logs: newLogs, costs: newCosts, reviewNotes: newReviewNotes, partial: null };
 }
 
 /**
@@ -5885,12 +5988,36 @@ export async function stageEnforcers(
     'PANEL',
     cp.enforcers_partial || null,
   );
+  const mergedEnfStateNotes = [
+    ...(cp.enforcer_state?.review_notes || []),
+    ...(enfRes.reviewNotes || []),
+  ];
+  const mergedEnfStatePatch =
+    enfRes.reviewNotes.length > 0
+      ? {
+          enforcer_state: {
+            ...(cp.enforcer_state || {
+              cec_log: [],
+              jcc_log: [],
+              acx_log: [],
+              press_checks: [],
+              m524_vq: [],
+              sb_items: [],
+              alt_tried: [],
+              drv_removed: [],
+              review_notes: [],
+            }),
+            review_notes: mergedEnfStateNotes,
+          },
+        }
+      : {};
   if (enfRes.partial) {
     return {
       ...cp,
       enforcer_log: [...cp.enforcer_log, ...enfRes.logs],
       call_costs: [...cp.call_costs, ...enfRes.costs],
       enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, enfRes.costs),
+      ...mergedEnfStatePatch,
       enforcers_partial: enfRes.partial,
       stage_cursor: 'ENFORCERS',
     };
@@ -5901,6 +6028,7 @@ export async function stageEnforcers(
     enforcer_log: [...cp.enforcer_log, ...enfRes.logs],
     call_costs: [...cp.call_costs, ...enfRes.costs],
     enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, enfRes.costs),
+    ...mergedEnfStatePatch,
     enforcers_partial: null,
     stage_cursor: 'SENDBACK_REREAD_GATE',
   };
@@ -8398,12 +8526,32 @@ export async function stageAltEnforce(
     );
     const newCosts = [...cp.call_costs, ...enfAlt.costs];
     const newLogs = [...cp.enforcer_log, ...enfAlt.logs];
+    const mergedAltEnfStatePatch =
+      enfAlt.reviewNotes.length > 0
+        ? {
+            enforcer_state: {
+              ...(cp.enforcer_state || {
+                cec_log: [],
+                jcc_log: [],
+                acx_log: [],
+                press_checks: [],
+                m524_vq: [],
+                sb_items: [],
+                alt_tried: [],
+                drv_removed: [],
+                review_notes: [],
+              }),
+              review_notes: [...(cp.enforcer_state?.review_notes || []), ...enfAlt.reviewNotes],
+            },
+          }
+        : {};
     if (enfAlt.partial) {
       return {
         ...cp,
         call_costs: newCosts,
         enforcer_log: newLogs,
         enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
+        ...mergedAltEnfStatePatch,
         active_alt_pass: {
           ...active,
           enforcers_partial: enfAlt.partial,
@@ -8418,6 +8566,7 @@ export async function stageAltEnforce(
       call_costs: newCosts,
       enforcer_log: newLogs,
       enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
+      ...mergedAltEnfStatePatch,
       active_alt_pass: {
         ...active,
         outcomes: enfAlt.outcomes,
@@ -9339,6 +9488,63 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     })),
   });
   const standingRuleNote = REV49_ASK517_STANDING_RULE;
+  // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute Dual-SELF-SUPPORTED (0 vs 0)
+  // ringed alarm reusing `hasDualSelfSupportedStanding` AFTER Send-Back/Gate/pkgRCD (store verdict
+  // normally, never discard). Emits deterministic `K-DSS` `RECORD-ONLY` log rows per affected seat
+  // and appends `[AUDIT: RULING 176 ALARM ...]` into `enforcer_state.review_notes`.
+  const postDssLogs: EnforcerLogEntry[] = [];
+  const postDssNotes: string[] = [];
+  const dualSeats = merged.seated.filter(j =>
+    hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing),
+  );
+  const majStand = merged.seated.length >= 2 ? Math.floor(merged.seated.length / 2) + 1 : 2;
+  const defSelfCnt = merged.seated.filter(
+    j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
+  ).length;
+  const chalSelfCnt = merged.seated.filter(
+    j => String(j.challenge_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
+  ).length;
+  const panelAggDual =
+    merged.seated.length >= 2 && defSelfCnt >= majStand && chalSelfCnt >= majStand;
+  const nowIsoDss = new Date().toISOString();
+  const seatTrails: string[] = [];
+  for (const j of dualSeats) {
+    const trail = buildRuling176SeatTrail(j, merged.deduped_enforcer_log);
+    seatTrails.push(trail);
+    const alreadyLogged = merged.deduped_enforcer_log.some(
+      l =>
+        l.seat === j.seat &&
+        String(l.rule || '').toUpperCase() === 'K-DSS' &&
+        String(l.item || '') === 'RULING-176-POST-RECOMPUTE',
+    );
+    if (!alreadyLogged) {
+      postDssLogs.push({
+        run_token: cp.run_token,
+        seat: j.seat,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: j.api_model,
+        kind: 'enforcer_check',
+        rule: 'K-DSS',
+        item: 'RULING-176-POST-RECOMPUTE',
+        flagged_line: `DEFENSE STANDING: ${j.defense_standing} (${j.conceded_links}) | CHALLENGE STANDING: ${j.challenge_standing} (${j.challenger_conceded_links})`,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `RULING 176 ALARM (post-recompute): BOTH SIDES SELF-SUPPORTED (0 vs 0) -- ${trail}`,
+        at: nowIsoDss,
+      });
+    }
+  }
+  if (dualSeats.length > 0 || panelAggDual) {
+    const seatNames = (dualSeats.length > 0 ? dualSeats : merged.seated).map(j => j.seat).join(', ');
+    const trailSummary =
+      seatTrails.length > 0
+        ? seatTrails.join(' ; ')
+        : merged.seated.map(j => buildRuling176SeatTrail(j, merged.deduped_enforcer_log)).join(' ; ');
+    const alarmNote = `[AUDIT: RULING 176 ALARM -- BOTH SIDES SELF-SUPPORTED (0 vs 0) on ${seatNames}; ${trailSummary}]`;
+    const prevNotes = cp.enforcer_state?.review_notes || [];
+    if (!prevNotes.some(n => n.startsWith('[AUDIT: RULING 176 ALARM --'))) {
+      postDssNotes.push(alarmNote);
+    }
+  }
   return {
     ...cp,
     panel_judgments: panelSwept,
@@ -9346,7 +9552,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     alt2_judgments: alt2Swept,
     alt3_judgments: alt3Swept,
     enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, cp.call_costs),
-    enforcer_log: merged.deduped_enforcer_log,
+    enforcer_log: [...merged.deduped_enforcer_log, ...postDssLogs],
     enforcer_state: {
       ...(cp.enforcer_state || {
         cec_log: [],
@@ -9365,6 +9571,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
         ...(merged.seated.some(j => j.conceded_links === 0 && j.defense_standing !== 'SELF-SUPPORTED')
           ? [`ASK 517 standing rule check: ${standingRuleNote}`]
           : []),
+        ...postDssNotes,
       ],
     },
     panel_meta: {

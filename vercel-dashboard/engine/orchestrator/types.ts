@@ -343,6 +343,14 @@ export interface JudgeSeatOutcome {
   removed_reason?: string | null;
   audit_marks?: string[];
   verdict_raw_before_cure?: string | null;
+  /** Wave BH (`Ruling 176` / `Ruling 179`): first-read standing captured before Send-Back/Gate/pkgRCD recompute. */
+  first_read_standing?: {
+    framework_verdict: string;
+    defense_standing: string;
+    challenge_standing: string;
+    conceded_links: number;
+    challenger_conceded_links: number;
+  } | null;
   conversation_messages?: Array<{ role: string; content: string }>;
   sb_items?: Array<Record<string, unknown>>;
   gate_items?: Array<Record<string, unknown>>;
