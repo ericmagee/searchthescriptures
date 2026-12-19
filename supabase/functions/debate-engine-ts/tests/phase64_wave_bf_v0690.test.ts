@@ -119,7 +119,7 @@ function makeBaseCheckpoint(overrides?: Partial<DebateCheckpoint>): DebateCheckp
 }
 
 test('WBF-1: v0.69.0 Rev 3 prompt edits, Ruling 171 countermeasures, and Rulings 382/383 Plain isolation', () => {
-  assert.equal(SERVICE_VERSION, '0.69.0');
+  assert.ok(SERVICE_VERSION >= '0.69.0');
 
   // Spot 1A-1D: L4 130-char cap unified (zero stale 120-char cap anywhere in panel prompts or stages_panel.ts)
   const panelPromptsSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'prompts', 'panel_prompts.ts'), 'utf8');
@@ -159,13 +159,13 @@ test('WBF-1: v0.69.0 Rev 3 prompt edits, Ruling 171 countermeasures, and Rulings
     2,
   );
 
-  // Spot 6A-6D, 7A-7C, 8: intake_prompts.ts
-  assert.equal(ORACLE_DEF_PHASE_TAIL_D4, '', 'Spot 8: ORACLE_DEF_PHASE_TAIL_D4 emptied');
+  // Spot 6A-6D, 7A-7C, 8 (updated in Wave BG v0.70.0 Ruling 175 / Q6 / BUG-TS55-4): intake_prompts.ts
+  assert.ok(ORACLE_DEF_PHASE_TAIL_D4.includes('In round 4, press only faults already laid.'), 'Wave BG Q6/Ruling 175: ORACLE_DEF_PHASE_TAIL_D4');
   const oracleDef = buildInitSystemPrompts({ defenderProfile: 'oracle', challengerProfile: 'plain' });
   const oracleChal = buildInitSystemPrompts({ defenderProfile: 'plain', challengerProfile: 'oracle' });
   assert.ok(oracleDef.dsys.includes('Write complete grammatical sentences throughout (never telegraphic fragments).'));
   assert.ok(oracleChal.csys.includes('never use the stock phrase "It fits the link" or "It fits D<n>".'));
-  assert.ok(oracleDef.dsys.includes('A pressed word with no row on the [L2] SHEET is written [L2] <word>: NO SHEET ROW.'));
+  assert.ok(oracleDef.dsys.includes('A pressed word with no row in the [L2] lexical list is written [L2] <word>: NOT IN THE [L2] LIST.'));
   assert.ok(oracleDef.dsys.includes('Never name the prompt, the sheets or the served rows in a round.'));
   const oracleD3 = buildRoundUserPrompt({
     roundKey: 'D3',

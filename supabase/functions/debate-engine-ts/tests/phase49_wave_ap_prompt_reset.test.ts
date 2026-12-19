@@ -234,7 +234,7 @@ test('WAP-2 (updated Wave BF v0.69.0): Commitment 8 text harmonized with Ruling 
   const waveBfPostureC8 =
     'An answer asserting an unfooted factual claim not given by the quoted rows read together grades MISSES (name the fact). One verse read alone does not give a contested fact. Quoting the rows that together give the fact, each step in a row\'s own words, meets it.';
   const waveBfEnforcerEAns =
-    'By Commitment 8 (Isaiah 28:10), an unfooted factual claim not given by the quoted rows read together grades MISSES (one verse read alone does not give a contested fact). A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact. DISAGREE with RIGHT: MEETS when a judge grades MISSES by rejecting a footed [L4] inference as unstated, or when you quote in your reason the rows in the item that state or give that fact. MISSES when the answer rests on an absence';
+    'By Commitment 8 (Isaiah 28:10), an unfooted factual claim not given by the quoted rows read together grades MISSES (one verse read alone does not give a contested fact). A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact. DISAGREE with RIGHT: MEETS when a judge grades MISSES by rejecting a footed [L4] inference as unstated, only if you quote in your reason the rows in the item that state or give that fact. MISSES when the answer rests on an absence';
 
   assert.ok(PANEL_JUDGE_SYS_BASE.includes(waveBfRulebookC8), 'PANEL_JUDGE_SYS_BASE must carry harmonized Commitment 8');
   assert.ok(POSTURE_PART2.includes(waveBfPostureC8), 'POSTURE_PART2 must carry harmonized Commitment 8');

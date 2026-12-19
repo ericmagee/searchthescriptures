@@ -35,9 +35,9 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-/** v0.68.1 (Operator Order 2026-12-18 20:15 CST): unified 9-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`deepseek` primary, `sol62` backup/oversight untouched, `ember11` slot 3, `helium` slot 4; `qwen4max` excluded; `grok` last). */
-export const PRIMARY_ENFORCER_ROSTER = ['deepseek', 'sol62', 'ember11', 'helium', 'ergo', 'spark', 'minimax4', 'neon', 'grok'] as const;
-/** v0.68.1 (Operator Order 2026-12-18 20:15 CST): Enforcer Copy 2/oversight and failover priority roster (`deepseek` primary, `sol62` backup/oversight; `grok` last). */
+/** Wave BG v0.70.0 (Ruling 174, 2026-12-19 08:41 CST): unified 9-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`sol62` #1 Primary Enforcer, `deepseek` #2 Backup/Oversight Enforcer, `ember11` slot 3, `helium` slot 4; `qwen4max` excluded; `grok` last). */
+export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'deepseek', 'ember11', 'helium', 'ergo', 'spark', 'minimax4', 'neon', 'grok'] as const;
+/** Wave BG v0.70.0 (Ruling 174, 2026-12-19 08:41 CST): Enforcer Copy 2/oversight and failover priority roster (`sol62` primary, `deepseek` backup/oversight; `grok` last). */
 export const BACKUP_ENFORCER_ROSTER = PRIMARY_ENFORCER_ROSTER;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',

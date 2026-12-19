@@ -210,6 +210,36 @@ export function krulText(text: unknown): KrulTextResult {
 }
 
 /**
+ * Wave BE (`BUG-TS52-1`) + Wave BG (`BUG-TS54-2`): unwraps clean zero-cure structured JSON judge
+ * payloads (`{"verdict_tag":...,"reasoning":"..."}` with optional trailing `[AUDIT v...]` footer)
+ * into readable prose before `ert386`, Postgres `verdict_raw` persistence, and Drive transcript
+ * rendering. Leaves plain prose untouched. When `opts?.preserveAuditTail` is true, any trailing
+ * `[AUDIT v...]` tags following the closing JSON brace are preserved on the unwrapped prose.
+ */
+export function unwrapJudgeTextForDisplay(
+  raw: unknown,
+  opts?: { preserveAuditTail?: boolean },
+): string {
+  const src = String(raw ?? '');
+  const trimmed = src.trim();
+  if (!trimmed.startsWith('{') && !/^```(?:json)?\s*\{/i.test(trimmed)) return src;
+  const { T, J } = krulText(src);
+  const unwrapped =
+    (J && T && T !== src) || (!J && T && T !== src && !T.trim().startsWith('{')) ? T : null;
+  if (!unwrapped) return src;
+  if (opts?.preserveAuditTail) {
+    const closeIdx = src.lastIndexOf('}');
+    if (closeIdx >= 0) {
+      const tail = src.slice(closeIdx + 1).trim();
+      if (/^\[AUDIT\s+v/i.test(tail)) {
+        return `${unwrapped.trimEnd()}\n\n${tail}`;
+      }
+    }
+  }
+  return unwrapped;
+}
+
+/**
  * Rev 18 OBJ-18C + Rev 41 LIB[3344]: deterministic Cure cache key builder
  * (<run_token>:<scope>:<pool_seat||seat>, scope = 'single' | 'judge').
  * Falls back to parent_exec only when run_token is absent.
@@ -1577,6 +1607,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
   'K-TALLY': 'LIVE',
+  'K-AC-MISS': 'LIVE',
   'K-L4LEN': 'LIVE',
   'E-ACCON': 'LIVE',
   'K-DSS': 'LIVE',
@@ -1779,9 +1810,51 @@ export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
  * Wave B (`WALL-14653` W1 `(a)`) + Wave M v2 (`WALL-15093 G6`) + Wave AW (`Ruling 73`):
  * non-evicting cure rules sent once to the judge and recorded without FUM re-ask or seat eviction.
  */
+export const ANSWER_CHECK_CATCHALL_RE =
+  /\b(?:all\s+other(?:\s+(?:ledger|pressed))?\s+witness(?:es)?|all\s+remaining(?:\s+(?:ledger|pressed)\s+witness(?:es)?)?|remaining\s+(?:ledger|pressed)\s+witness(?:es)?|other\s+(?:ledger|pressed)\s+witness(?:es)?|all\s+other\s+(?:ledger\s+)?verses?|all\s+remaining\s+(?:ledger\s+)?verses?)\b/i;
+
+const AC_BOOK_ALIAS_CURE: Readonly<Record<string, string>> = {
+  gen: 'genesis', ex: 'exodus', exod: 'exodus', lev: 'leviticus', num: 'numbers',
+  deut: 'deuteronomy', dt: 'deuteronomy', josh: 'joshua', judg: 'judges',
+  '1 sam': '1 samuel', '2 sam': '2 samuel', '1 kgs': '1 kings', '2 kgs': '2 kings',
+  '1 chr': '1 chronicles', '2 chr': '2 chronicles', '1 chron': '1 chronicles', '2 chron': '2 chronicles',
+  neh: 'nehemiah', est: 'esther', ps: 'psalms', psa: 'psalms', psalm: 'psalms',
+  prov: 'proverbs', eccl: 'ecclesiastes', isa: 'isaiah', jer: 'jeremiah',
+  lam: 'lamentations', ezek: 'ezekiel', dan: 'daniel', hos: 'hosea',
+  matt: 'matthew', mt: 'matthew', mk: 'mark', lk: 'luke', jn: 'john',
+  rom: 'romans', '1 cor': '1 corinthians', '2 cor': '2 corinthians',
+  gal: 'galatians', eph: 'ephesians', phil: 'philippians', col: 'colossians',
+  '1 thess': '1 thessalonians', '2 thess': '2 thessalonians',
+  '1 tim': '1 timothy', '2 tim': '2 timothy', phlm: 'philemon',
+  heb: 'hebrews', jas: 'james', '1 pet': '1 peter', '2 pet': '2 peter',
+  '1 jn': '1 john', '2 jn': '2 john', '3 jn': '3 john', rev: 'revelation',
+};
+
+export function canonicalizeAnswerCheckRef(rawRef: string): string[] {
+  const clean = String(rawRef || '')
+    .replace(/[*_`[\]()]+/g, ' ')
+    .replace(/\./g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const m = clean.match(/^((?:[1-3]\s+)?[A-Za-z][A-Za-z\s]+?)\s+(\d{1,3}):(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?/);
+  if (!m) return [];
+  const rawBook = m[1].trim().toLowerCase().replace(/\s+/g, ' ');
+  const book = AC_BOOK_ALIAS_CURE[rawBook] || rawBook;
+  const ch = m[2];
+  const v1 = Number(m[3]);
+  const v2 = m[4] ? Number(m[4]) : v1;
+  const keys: string[] = [`${book} ${ch}:${v1}`];
+  if (Number.isInteger(v2) && v2 > v1 && v2 - v1 <= 20) {
+    keys.push(`${book} ${ch}:${v1}-${v2}`);
+    for (let v = v1 + 1; v <= v2; v++) keys.push(`${book} ${ch}:${v}`);
+  }
+  return keys;
+}
+
 export const SOFT_CURE_QUESTION_RULES: ReadonlySet<string> = new Set([
   'K-G6',
   'K-TALLY',
+  'K-AC-MISS',
   'K-L4LEN',
   'K-FCR3',
   'K-G3',
@@ -4724,6 +4797,68 @@ export function evaluateCureReplySubstance(
     }
     if (rule === 'K-G8') {
       results.push(checkKCount(item, respLine, 'no other cure'));
+      continue;
+    }
+
+    // Wave BG (`BUG-TS55-2`, `DEF-WBG-2`): Explicit `K-AC-MISS` cure check runs BEFORE the
+    // `!respLine && !stmtLine` early exit so judges who reply with bare individual `ANSWER CHECK:`
+    // lines (with or without repeating `K-AC-MISS`) are evaluated deterministically against ALL
+    // missing ledger verses named in `item.why` and rejected on any catch-all line or missing ref.
+    if (rule === 'K-AC-MISS') {
+      const validAcLines: string[] = [];
+      let hasCatchall = false;
+      const coveredKeys = new Set<string>();
+      for (const rawLn of lines) {
+        let cleaned = String(rawLn || '').trim().replace(/^[*_`>\-\u2022]+\s*/, '');
+        cleaned = cleaned
+          .replace(/^(?:(?:ITEM\s+\d+|SENDBACK\s+\d+)\s*(?:--|:|\|)\s*)?(?:K-AC-MISS\s*(?:--|:|\|)\s*)?(?:CHANGE\s+TO|RESTATED)\s*:\s*/i, '')
+          .trim();
+        const acM = cleaned.match(/^ANSWER\s+CHECK\s*:\s*(.+)$/i);
+        if (!acM) continue;
+        const body = acM[1].trim();
+        const subj = body.split(/\s*(?:--|\u2014|\u2013)\s*/)[0].trim();
+        if (ANSWER_CHECK_CATCHALL_RE.test(subj) || ANSWER_CHECK_CATCHALL_RE.test(body)) {
+          hasCatchall = true;
+          continue;
+        }
+        const refKeys = canonicalizeAnswerCheckRef(subj);
+        const hasGrade = /\b(?:MEETS|MISSES|FAILS)\b/i.test(body);
+        if (refKeys.length > 0 && hasGrade) {
+          validAcLines.push(cleaned);
+          for (const k of refKeys) coveredKeys.add(k);
+        }
+      }
+      const requiredRefs: Array<{ key: string; label: string }> = [];
+      const whyStr = String(item.why || '');
+      const missM = whyStr.match(/ledger\s+verse\(s\):\s*([^.\n]+)/i);
+      if (missM && missM[1]) {
+        for (const tok of missM[1].split(',')) {
+          const lbl = tok.trim();
+          const ks = canonicalizeAnswerCheckRef(lbl);
+          if (ks.length > 0 && !requiredRefs.some(r => r.key === ks[0])) {
+            requiredRefs.push({ key: ks[0], label: lbl });
+          }
+        }
+      }
+      const stillMissing = requiredRefs.filter(r => !coveredKeys.has(r.key)).map(r => r.label);
+      const curedOk = validAcLines.length > 0 && !hasCatchall && stillMissing.length === 0;
+      const failWhy = hasCatchall
+        ? 'K-AC-MISS reply still uses a catch-all ANSWER CHECK line instead of individual ledger verses'
+        : validAcLines.length === 0
+          ? 'K-AC-MISS reply provides no valid individual ANSWER CHECK: <Book Ch:V> ... MEETS|MISSES|FAILS lines'
+          : `K-AC-MISS reply still omits ${stillMissing.length} missing ledger verse(s): ${stillMissing.slice(0, 10).join(', ')}${stillMissing.length > 10 ? ` (+${stillMissing.length - 10} more)` : ''}`;
+      results.push({
+        rule,
+        link,
+        status: curedOk ? 'CURED' : 'UNCURED',
+        why: curedOk
+          ? `CURED (K-AC-MISS): wrote ${validAcLines.length} individual ANSWER CHECK line(s) covering all required ledger verses with 0 catch-all lines`
+          : failWhy,
+        silent: validAcLines.length === 0 && !hasCatchall && !respLine && !stmtLine,
+        trial_skipped: false,
+        response_line: validAcLines.length > 0 ? validAcLines.join(' | ').slice(0, 600) : (respLine || stmtLine || null),
+        retracted: false,
+      });
       continue;
     }
 

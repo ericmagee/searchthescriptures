@@ -539,7 +539,7 @@ export function runCureEvaluate(
     // Wave AN v4 (`WALL-15725 T2`): also include reasoned-retract rules `K-G1`, `K-G4`, `K-G7`, `K-C`
     // so bare `RETRACT` without round + quoted words/verse cannot bypass `evaluateCureReplySubstance` (`core/cure.ts:4014`).
     const forbidsBareRetractEarly =
-      ['K-G6', 'K-G8', 'K-S3', 'K-L4LEN', 'K-W', 'K-V', 'K-RUL', 'K-G1', 'K-G4', 'K-G7', 'K-C'].includes(
+      ['K-G6', 'K-G8', 'K-S3', 'K-L4LEN', 'K-AC-MISS', 'K-W', 'K-V', 'K-RUL', 'K-G1', 'K-G4', 'K-G7', 'K-C'].includes(
         ruleUpEarly,
       ) ||
       ((ruleUpEarly === 'K-LYR' || ruleUpEarly === 'E-LAY') &&
@@ -640,8 +640,10 @@ export function runCureEvaluate(
               : strippedPrefix;
         const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
         const isKL4Len = String(it.rule || '').toUpperCase() === 'K-L4LEN';
+        const isKAcMiss = String(it.rule || '').toUpperCase() === 'K-AC-MISS';
         const isSubstantiveCure =
           !isRetraction &&
+          !isKAcMiss &&
           (isKL4Len ||
             isSubstantiveJudgeRewriteLine(candLine) ||
             (String(it.rule || '').toUpperCase() === 'K-S3' && /\bTOUCHES\s+NO\s+LINK\b/i.test(effectiveResp)));

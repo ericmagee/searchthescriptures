@@ -7,6 +7,7 @@ import {
   isSoftCureQuestion,
   L3_MAX_VERSES_RULE,
   L4_MAX_CHARS_RULE,
+  unwrapJudgeTextForDisplay,
   type CureRuleItemLike,
   type KsuSentenceUnit,
 } from '../core/cure.ts';
@@ -516,7 +517,7 @@ export function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatCon
   return out;
 }
 
-async function callEnforcerWithFailover(
+export async function callEnforcerWithFailover(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   stage: string,
@@ -562,6 +563,29 @@ async function callEnforcerWithFailover(
       costs.push(toCallCostEntry(req.stage, enf.seat, enf.api_model, res));
       if (String(res.text || '').trim()) {
         return { res, seat: enf, failoverUsed: i > 0, costs };
+      }
+      // Wave BG (`BUG-TS55-5`): when Primary Enforcer returns stop/end_turn with 0 visible chars
+      // after spending reasoning tokens, retry once on Primary before failing over to Backup.
+      const fin = String(res.normalized_finish_reason || res.finish_reason || '').toLowerCase();
+      const reasoningToks = Number(res.thoughts_tokens ?? res.call_cost?.reasoning_tokens ?? 0);
+      if (i === 0 && (fin === 'stop' || fin === 'end_turn') && reasoningToks > 0) {
+        logSlotProgress(
+          stage,
+          enf.seat,
+          'enforcer_empty_retry',
+          0,
+          true,
+          `reasoning_tokens=${reasoningToks} empty_visible=true`,
+        );
+        const retryReq: LlmCallRequest = {
+          ...req,
+          stage: `${stage}_EMPTY_RETRY`,
+        };
+        const retryRes = await transports.llm.call(retryReq);
+        costs.push(toCallCostEntry(retryReq.stage, enf.seat, enf.api_model, retryRes));
+        if (String(retryRes.text || '').trim()) {
+          return { res: retryRes, seat: enf, failoverUsed: false, costs };
+        }
       }
       lastErr = new Error(`empty reply from enforcer ${enf.seat}`);
     } catch (err) {
@@ -1063,9 +1087,13 @@ export function applyErt386AndCpdSync(
   const marks = [...(outcome.audit_marks || [])].filter(
     m => !m.includes('AUDIT v61: ENGINE RESULT') && !m.includes('AUDIT v63: AUXILIARY NARROWING CAP'),
   );
+  // Wave BG (`BUG-TS54-2`): unwrap structured-JSON judge payloads into readable prose BEFORE
+  // sweeping duplicate `GROUND:` markers and BEFORE `ert386` appends `[AUDIT v61: ...; END]` so
+  // Postgres `debate_judgments.verdict_raw` and `debate_results.independent_verdict_raw` store clean prose.
+  const unwrappedRaw = unwrapJudgeTextForDisplay(String(outcome.raw_text || ''));
   // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / K-SU collision lines so 0 duplicate `GROUND:`
   // markers ever survive into `debate_judgments`.
-  const rawSwept = sweepDuplicateGroundMarkersInText(String(outcome.raw_text || ''));
+  const rawSwept = sweepDuplicateGroundMarkersInText(unwrappedRaw);
   // Strip any prior `[AUDIT v63: AUXILIARY NARROWING CAP ...]` lines before recomputing for idempotency.
   const rawBase = rawSwept
     .split('\n')
@@ -1797,7 +1825,8 @@ function buildCureLogRows(
  * line via `checkEnforcerFourLayerSubstance` under `F3`).
  */
 export function isDeterministicLengthCureRule(rule: unknown): boolean {
-  return String(rule || '').trim().toUpperCase() === 'K-L4LEN';
+  const r = String(rule || '').trim().toUpperCase();
+  return r === 'K-L4LEN' || r === 'K-AC-MISS';
 }
 
 /**
@@ -1816,7 +1845,7 @@ export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown):
   // checks on `E-OOR` (wrong round tag `[CR3]`/`[DR3]` or non-verbatim quote) bypass doctrinal Oversight.
   // Never exempt substantive `E-APPLY` or concession-eligibility overrides that merely mention
   // "Link Examination" in prose.
-  if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'K-TALLY' || r === 'E-TALLY') return true;
+  if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'K-TALLY' || r === 'K-AC-MISS' || r === 'E-TALLY') return true;
   if (r === 'E-OOR') {
     const note = String(detectorNote || '');
     if (
@@ -3256,8 +3285,57 @@ export async function stagePanelReserveSub(
   outcomes.splice(pending.failed_slot_idx, 0, audited.outcome);
   logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'done', Date.now() - stageT0, true, `seated=${outcomes.length}`);
 
+  // Wave BG (`BUG-TS55-3`): keep `cp.seats.reserve`, `cp.panel_prompts`, and `cp.panel_meta.prompts_sent`
+  // synchronized with the actual seated substitute (e.g. `glm54` replacing timed-out `grok` / `minimax4`)
+  // so Drive transcript metadata and `What the judges were sent` show the seated judge, never the timed-out seat.
+  const syncedSeats = cp.seats
+    ? {
+        ...cp.seats,
+        reserve: targetCand,
+        alternates: (cp.seats.alternates || []).filter(a => a.seat !== targetCand.seat),
+      }
+    : cp.seats;
+  const subPromptEntry = {
+    seat: targetCand.seat,
+    fam: targetCand.fam,
+    api_model: targetCand.api_model,
+    messages: reserveMsgs,
+  };
+  const existingPanelPrompts = Array.isArray(cp.panel_prompts) ? [...cp.panel_prompts] : [];
+  const failedPromptIdx = existingPanelPrompts.findIndex(p => p.seat === pending.failed_seat);
+  if (failedPromptIdx >= 0) {
+    existingPanelPrompts[failedPromptIdx] = subPromptEntry;
+  } else {
+    existingPanelPrompts.push(subPromptEntry);
+  }
+  const subPromptSentText = reserveMsgs.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
+  const prevPromptsSent = Array.isArray(cp.panel_meta?.prompts_sent) ? cp.panel_meta!.prompts_sent : [];
+  const syncedPromptsSent = [
+    ...prevPromptsSent.filter(p => p.seat !== pending.failed_seat && p.seat !== targetCand.seat),
+    {
+      seat: targetCand.seat,
+      stage: 'RESERVE_JUDGING',
+      text: subPromptSentText,
+    },
+  ];
+  const syncedPanelMeta = {
+    ...(cp.panel_meta || {
+      prompts_sent: [],
+      panel_effective: [],
+      panel_expected: [],
+      pass_count: 0,
+      alt_needed: false,
+      panel_failed: null,
+      derived_outcome: null,
+    }),
+    prompts_sent: syncedPromptsSent,
+  };
+
   return {
     ...cp,
+    seats: syncedSeats,
+    panel_prompts: existingPanelPrompts,
+    panel_meta: syncedPanelMeta,
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
     enforcer_state: appendSkipNotes(targetCand.seat),
@@ -3565,11 +3643,16 @@ export async function runErgoOversightGate(
   }));
   const expectedIds = promptRows.map(r => r.promptId);
 
+  const isElayItem = (item: ErgoOversightItem): boolean =>
+    String(item.rule || '').trim().toUpperCase() === 'E-LAY' ||
+    String(item.right || '').trim().toUpperCase() === 'RE-EVALUATE';
+
   const itemsText = promptRows
     .map(({ promptId, item }) => {
       const rightClause = item.right ? ` -- RIGHT: ${item.right}` : '';
+      const ruleTag = isElayItem(item) ? `${item.rule} RE-EVALUATE` : item.rule;
       return (
-        `ITEM ${promptId.split('.')[0]} (${item.rule}; seat ${item.seat}):\n` +
+        `ITEM ${promptId.split('.')[0]} (${ruleTag}; seat ${item.seat}):\n` +
         `REPLY LINE DUE FOR THIS ITEM: ${promptId}\n` +
         `FLAGGED JUDGE LINE: ${item.flagged_line}\n` +
         `PRIMARY ENFORCER OVERRIDE: DISAGREE${rightClause} -- ${item.why}`
@@ -3577,23 +3660,25 @@ export async function runErgoOversightGate(
     })
     .join('\n\n');
 
-  // Wave AJ v4 (`R2`, `WALL-15645`): combines the exact verbatim `Follow the Precepts` Vol 1 Ch. 2
-  // sentences (`kb_book_chapters id=3`: "Layers 1 to 3...", "A Layer 4 step exists only...",
-  // "A tension between two texts is not harmonized; it is held.") with the team's `WALL-15642 item 1`
-  // scope sentence ("A scope or a reading that the rounds do not state is not an inference.").
+  // Wave AJ v4 (`R2`, `WALL-15645`) + Wave BG (`Q1` / `BUG-TS55-1`, Ruling 174):
+  // Combines exact verbatim `Follow the Precepts` Vol 1 Ch. 2 sentences (`kb_book_chapters id=3`)
+  // and `WALL-15642 item 1` scope sentence with the explicit `E-LAY RE-EVALUATE` branch so
+  // Oversight checks ONLY whether the flagged line lacks/carries the named layer on `E-LAY` items
+  // instead of applying substantive scriptural-override Checks 1-3 (fixing TS55 `38/38` `E-LAY` vetoes).
   const userPrompt =
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
     'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
     'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ' +
     'A scope or a reading that the record does not state is not an inference. ' +
-    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike.\n` +
-    'For EACH item, verify ALL THREE checks:\n' +
+    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every non-E-LAY override, send-back, APPROVAL, and VETO alike.\n` +
+    'An E-LAY RE-EVALUATE item claims only that the flagged judge line lacks a layer. APPROVE it when the flagged line, as quoted, lacks the layer it names; VETO it only when the flagged line does carry that layer. Do not judge the merits of the judge\'s grade on an E-LAY item.\n' +
+    'For EACH non-E-LAY item, verify ALL THREE checks:\n' +
     '1. Does the Primary Enforcer [L4] step stand on at least two lower layers and the chain from them, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
     '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
     '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never boilerplate like "limits hold" and never a rule-only/count-only/commitment-only [L4]; state what [L1]-[L3] establish from the record.>\n' +
-    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never a rule-only/count-only/commitment-only [L4]; state from [L1]-[L3] why the primary override fails.>\n\n' +
+    '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
+    '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>\n\n' +
     itemsText;
 
   const baseMessages = [

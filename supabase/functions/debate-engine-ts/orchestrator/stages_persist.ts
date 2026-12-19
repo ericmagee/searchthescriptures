@@ -1,4 +1,5 @@
-import { krulText } from '../core/cure.ts';
+import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
+export { unwrapJudgeTextForDisplay };
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
@@ -133,21 +134,6 @@ const CLAUSE_WHY: Record<string, string> = {
   'PARTIAL-3': "the defender's keystone link had an unmet exclusivity charge",
   'HELD-1': 'none of the conditions for BROKEN or chain collapse was met',
 };
-
-/**
- * Wave BE (`BUG-TS52-1`): unwraps clean zero-cure structured JSON judge payloads
- * (`{"verdict_tag":...,"reasoning":"..."}` with optional trailing `[AUDIT v...]` footer)
- * into readable prose before Drive transcript rendering. Leaves plain prose untouched.
- */
-export function unwrapJudgeTextForDisplay(raw: unknown): string {
-  const src = String(raw ?? '');
-  const trimmed = src.trim();
-  if (!trimmed.startsWith('{') && !/^```(?:json)?\s*\{/i.test(trimmed)) return src;
-  const { T, J } = krulText(src);
-  if (J && T && T !== src) return T;
-  if (!J && T && T !== src && !T.trim().startsWith('{')) return T;
-  return src;
-}
 
 /**
  * Wave AV (`v0.58.0`, Ruling 131): resolves the authoritative per-seat transcript outcome
@@ -1270,7 +1256,9 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     challenger_chain_mark: challengerChainMark,
     out_of_round_concessions: oorMatches.length,
     out_of_round_detail: oorMatches.length ? oorMatches.join('; ') : null,
-    independent_verdict_raw: leadJudge?.raw_text || null,
+    independent_verdict_raw: leadJudge?.raw_text
+      ? unwrapJudgeTextForDisplay(leadJudge.raw_text, { preserveAuditTail: true })
+      : null,
     judge_model: leadJudge?.api_model || null,
     conceded_split: concededSplit,
     framework_verdict: null,
@@ -1570,7 +1558,7 @@ export async function stagePersistAndDrive(
         conceded_links: j.conceded_links,
         challenger_conceded_links: j.challenger_conceded_links,
         finish_reason: j.finish_reason ?? null,
-        verdict_raw: j.raw_text,
+        verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
         run_token: cp.run_token,
         rulebook: cp.request.rulebook || null,
         exec_id: cp.run_token,
@@ -1725,7 +1713,7 @@ export async function stagePersistAndDrive(
         debate_id: debateId,
         judge_seat: j.seat,
         judge_api_model: j.api_model,
-        verdict_raw: j.raw_text,
+        verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
         verdict_tag: j.framework_verdict,
         defense_standing: j.defense_standing,
         challenge_standing: j.challenge_standing,
@@ -2001,7 +1989,7 @@ export async function runFailureSalvage(
             debate_id: debateId,
             judge_seat: j.seat,
             judge_api_model: j.api_model,
-            verdict_raw: j.raw_text,
+            verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
             verdict_tag: j.framework_verdict,
             defense_standing: j.defense_standing,
             challenge_standing: j.challenge_standing,

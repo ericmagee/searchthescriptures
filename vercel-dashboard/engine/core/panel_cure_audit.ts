@@ -12,7 +12,9 @@
  */
 
 import {
+  ANSWER_CHECK_CATCHALL_RE,
   b7Scan,
+  canonicalizeAnswerCheckRef,
   checkKTally,
   classifyKsuRule,
   computeEffectivePremiseDenominator,
@@ -40,6 +42,8 @@ import {
   type KsuSentenceUnit,
 } from './cure.ts';
 export {
+  ANSWER_CHECK_CATCHALL_RE,
+  canonicalizeAnswerCheckRef,
   computeEffectivePremiseDenominator,
   countVoidPremisesForSide,
   extractLineL4Spans,
@@ -154,6 +158,72 @@ const REVERSE_QUOTED_VERSE_RE = new RegExp(
   `(?:["\\u201c]([^"\\u201d\\n]{8,320})["\\u201d]|(?<![A-Za-z])['\\u2018](?!s\\b|S\\b|\\s)(?:[^'\\u2018\\u2019\\n]|['\\u2019](?=[A-Za-z])){8,320}?['\\u2019](?![A-Za-z]))\\s*(?:\\(\\s*|[-\\u2013\\u2014]+\\s*)(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})`,
   'g',
 );
+
+export interface AnswerCheckLedgerCompletenessResult {
+  ok: boolean;
+  ledger_entries: number;
+  ledger_unique_refs: number;
+  written_ac_lines: number;
+  catchall_lines: string[];
+  missing_refs: string[];
+}
+
+/**
+ * Wave BG (`BUG-TS55-2`): Deterministic `ANSWER CHECK:` completeness audit against
+ * `PRESSED-WITNESS LEDGER`. Catches both catch-all placeholder lines (e.g.
+ * `"ANSWER CHECK: All other ledger witnesses -- ... -- MEETS"`) and missing individual
+ * ledger verses with zero false positives when every ledger verse has its own line.
+ */
+export function checkAnswerCheckLedgerCompleteness(
+  lines: string[],
+  pressedWitnesses: PressedWitnessMeta[],
+): AnswerCheckLedgerCompletenessResult {
+  const ledgerUniqueMap = new Map<string, string>();
+  for (const pw of pressedWitnesses || []) {
+    const keys = canonicalizeAnswerCheckRef(pw.ref);
+    if (keys.length > 0 && !ledgerUniqueMap.has(keys[0])) {
+      ledgerUniqueMap.set(keys[0], pw.ref.trim());
+    }
+  }
+  const acLines: string[] = [];
+  const catchallLines: string[] = [];
+  const coveredKeys = new Set<string>();
+  for (const rawLine of lines || []) {
+    const clean = String(rawLine || '').replace(/[*_`]+/g, '').trim();
+    const acM = clean.match(/^ANSWER\s+CHECK\s*:\s*(.+)$/i);
+    if (!acM) continue;
+    acLines.push(clean);
+    const body = acM[1].trim();
+    const subj = body.split(/\s*(?:--|\u2014|\u2013)\s*/)[0].trim();
+    if (ANSWER_CHECK_CATCHALL_RE.test(subj) || ANSWER_CHECK_CATCHALL_RE.test(body)) {
+      catchallLines.push(clean);
+      continue;
+    }
+    for (const k of canonicalizeAnswerCheckRef(subj)) {
+      coveredKeys.add(k);
+    }
+  }
+  const missingRefs: string[] = [];
+  for (const [k, label] of ledgerUniqueMap.entries()) {
+    if (!coveredKeys.has(k)) {
+      missingRefs.push(label);
+    }
+  }
+  const hasFullJudgmentStructure = (lines || []).some(l =>
+    /^\s*[*_`#]*(?:ROUND\s+TALLY|LINK\s+TALLY|CONCEDED\s+LINKS|RESULT\s*:)/i.test(String(l || '')),
+  );
+  const missingCountsAsDefect =
+    missingRefs.length > 0 && (acLines.length > 0 || catchallLines.length > 0 || hasFullJudgmentStructure);
+  const ok = catchallLines.length === 0 && !missingCountsAsDefect;
+  return {
+    ok,
+    ledger_entries: (pressedWitnesses || []).length,
+    ledger_unique_refs: ledgerUniqueMap.size,
+    written_ac_lines: acLines.length,
+    catchall_lines: catchallLines,
+    missing_refs: missingRefs,
+  };
+}
 
 const L2_WORD_RE =
   /\[L2\]\s*[^\n|;]{2,}|\b[GH]0*\d{2,5}\b|\b(?:Hebrew|Greek)\s+[a-z\u00e0-\u024f'-]{3,}\s*\([^)\n]{2,60}\)/i;
@@ -2022,8 +2092,31 @@ export function runDeterministicCureAudit(
     }
   }
 
-  // K-P (TRIAL) & K-R (TRIAL): Pressed-witness proven/reference checks when ledger metadata is provided
+  // K-P (TRIAL), K-R (TRIAL), & K-AC-MISS (LIVE, Wave BG BUG-TS55-2):
+  // Pressed-witness checks and ANSWER CHECK ledger completeness when ledger metadata is provided
   if (Array.isArray(opts.pressedWitnesses) && opts.pressedWitnesses.length > 0) {
+    const acComp = checkAnswerCheckLedgerCompleteness(lines, opts.pressedWitnesses);
+    if (!acComp.ok) {
+      const allMissing = acComp.missing_refs.join(', ');
+      const flaggedLine =
+        acComp.catchall_lines[0] ||
+        `ANSWER CHECK coverage: ${acComp.written_ac_lines} line(s) for ${acComp.ledger_entries} PRESSED-WITNESS LEDGER entries (${acComp.missing_refs.length}/${acComp.ledger_unique_refs} unique ledger verses missing)`;
+      const reasonParts: string[] = [];
+      if (acComp.catchall_lines.length > 0) {
+        reasonParts.push('collapsed multiple PRESSED-WITNESS LEDGER verses into a catch-all ANSWER CHECK line');
+      }
+      if (acComp.missing_refs.length > 0) {
+        reasonParts.push(
+          `missing individual ANSWER CHECK lines for ${acComp.missing_refs.length}/${acComp.ledger_unique_refs} ledger verse(s): ${allMissing}`,
+        );
+      }
+      pushItem('K-AC-MISS', {
+        side: 'JUDGE',
+        link: 'ANSWER CHECK LEDGER',
+        line: flaggedLine,
+        why: `K-AC-MISS: ${reasonParts.join('; ')}. Write one individual ANSWER CHECK: <Book Ch:V> -- [<round>] -- MEANS: ... -- ANSWER: ... -- MEETS|MISSES|FAILS line for EVERY verse in the PRESSED-WITNESS LEDGER (never group witnesses under a catch-all line).`,
+      });
+    }
     const refLines = lines
       .filter(l => /^REFERENCE\s*:/i.test(l.replace(/[*_`]+/g, '')))
       .map(l => l.replace(/[*_`]+/g, ''));
@@ -2494,6 +2587,52 @@ export function applyCureReplyEdits(
       text = mergedT;
       appliedCount++;
       notes.push('Cure applied verified ROUND TALLY update');
+    }
+  }
+
+  // 6. Wave BG (`BUG-TS55-2`): Apply K-AC-MISS cure updates (strip catch-all ANSWER CHECK lines and
+  // splice individual ANSWER CHECK: lines from the judge's cure reply into the ANSWER CHECK block).
+  const hasKAcMiss = itemList.some(it => String(it?.rule || '').toUpperCase() === 'K-AC-MISS');
+  if (hasKAcMiss) {
+    const replyAcLines: string[] = [];
+    for (const rawLn of reply.split('\n')) {
+      let cleaned = rawLn.trim().replace(/^[*_`>\-\u2022]+\s*/, '');
+      cleaned = cleaned.replace(/^(?:(?:ITEM\s+\d+|SENDBACK\s+\d+)\s*(?:--|:|\|)\s*)?(?:CHANGE\s+TO|RESTATED)\s*:\s*/i, '').trim();
+      if (!/^ANSWER\s+CHECK\s*:/i.test(cleaned)) continue;
+      if (ANSWER_CHECK_CATCHALL_RE.test(cleaned)) continue;
+      replyAcLines.push(cleaned);
+    }
+    if (replyAcLines.length > 0) {
+      const existingLines = text.split('\n');
+      const filteredLines = existingLines.filter(ln => {
+        const c = ln.replace(/[*_`]+/g, '').trim();
+        return !(/^ANSWER\s+CHECK\s*:/i.test(c) && ANSWER_CHECK_CATCHALL_RE.test(c));
+      });
+      const existingSet = new Set(filteredLines.map(ln => ln.replace(/[*_`]+/g, '').trim().toLowerCase()));
+      const toInsert = replyAcLines.filter(ln => !existingSet.has(ln.toLowerCase()));
+      const strippedCatchall = filteredLines.length < existingLines.length;
+      if (toInsert.length > 0 || strippedCatchall) {
+        let insertIdx = -1;
+        for (let idx = filteredLines.length - 1; idx >= 0; idx--) {
+          if (/^[*_`]*ANSWER\s+CHECK\s*:/i.test(filteredLines[idx].trim())) {
+            insertIdx = idx + 1;
+            break;
+          }
+        }
+        if (insertIdx >= 0) {
+          filteredLines.splice(insertIdx, 0, ...toInsert);
+        } else {
+          const impIdx = filteredLines.findIndex(ln => /^\s*[*_`#]*(?:IMPOSED\s*:|ROUND\s+TALLY|LINK\s+TALLY)/i.test(ln));
+          if (impIdx >= 0) {
+            filteredLines.splice(impIdx, 0, ...toInsert);
+          } else {
+            filteredLines.push(...toInsert);
+          }
+        }
+        text = filteredLines.join('\n');
+        appliedCount++;
+        notes.push(`Cure applied K-AC-MISS (${toInsert.length} individual ANSWER CHECK line(s) added${strippedCatchall ? ', catch-all removed' : ''})`);
+      }
     }
   }
 

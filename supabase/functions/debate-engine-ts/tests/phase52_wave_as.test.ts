@@ -550,7 +550,7 @@ test('WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail
   });
   assert.match(syncedUnd.text, /^RESULT: UNDERDETERMINED \[superseded/m);
   assert.match(syncedUnd.text, /^WHICH HOLDS: DEFENDER -- kept untouched on UNDERDETERMINED\.$/m);
-  assert.match(syncedUnd.text, /^FINAL: DEFENDER$/m);
+  assert.match(syncedUnd.text, /^FINAL: UNDERDETERMINED -- \[superseded original DEFENDER/m);
 
   // 1d. syncKeystoneRulingCard APPLIED: prose sync
   const cardRaw = [
@@ -822,8 +822,9 @@ test('WAS-4: Full phase restatement in Oracle C1..C4 & D1..D4 (0 bleed to Plain,
     assert.equal(p.includes(ORACLE_CHAL_PHASE_OBJECTIVE_CORE.trim()), false, `Plain ${ck} must NOT receive Oracle phase core`);
     assert.equal(p.includes(chalTails[ck].trim()), false, `Plain ${ck} must NOT receive Oracle phase tail`);
   }
-  // Wave BF Spot 8: ORACLE_DEF_PHASE_TAIL_D4 emptied to avoid duplicating ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE
-  assert.equal(ORACLE_DEF_PHASE_TAIL_D4, '');
+  // Wave BG Q6 / Ruling 175: ORACLE_DEF_PHASE_TAIL_D4 carries defensive-first + round-4 already-laid fault rule
+  assert.ok(ORACLE_DEF_PHASE_TAIL_D4.includes('DEFENSIVE FIRST:'));
+  assert.ok(ORACLE_DEF_PHASE_TAIL_D4.includes('In round 4, press only faults already laid.'));
   for (const dk of ['D1', 'D2', 'D3', 'D4'] as const) {
     const o = buildRoundUserPrompt({ roundKey: dk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds });
     const p = buildRoundUserPrompt({ roundKey: dk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: false, rounds });
