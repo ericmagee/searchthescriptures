@@ -1761,7 +1761,7 @@ export function isSameGradeEnforcerDisagree(
       return null;
     };
     const fromLineM = cleanLine.match(
-      /^D\d+\s+vs\.?\s+C\d+\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i,
+      /^D\d+\s+vs\.?\s+C\d+\b(?:\s*\([^)]*\))?(?:[^:\n]*:\s*|\s+(?:remains|is|stays|stands\s+as)\s+|\s*(?:--|\u2014|\u2013)\s*)(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i,
     );
     const nj = normCol(explicitGrade) || (fromLineM ? normCol(fromLineM[1].toUpperCase()) : null);
     const nr = normCol(rawRight);
@@ -1783,7 +1783,7 @@ export function isSameGradeEnforcerDisagree(
       if (/\bWITHDRAWN\b/.test(v)) return 'WITHDRAWN';
       return null;
     };
-    const fromLineM = cleanLine.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:)\s*)?(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const fromLineM = cleanLine.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:|\s+(?:remains|is|stays))\s*)?(STANDS|BROKEN|WITHDRAWN)\b/i);
     const nj = normKey(explicitGrade) || (fromLineM ? normKey(fromLineM[1].toUpperCase()) : null);
     const nr = normKey(rawRight);
     if (nj && nr && nj === nr) {

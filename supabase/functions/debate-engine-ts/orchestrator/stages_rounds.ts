@@ -2641,6 +2641,17 @@ export async function stageSingleRound(
         roundKey === 'C4') &&
       r4AllowsMatt12425Retry &&
       oraclePly.matt12425JoinedFindings.length > 0;
+    // Wave BI (`v0.72.0`, `BUG-TS57-6`): bounded 1-retry on Oracle `D3` (mirroring `D2B`'s
+    // 1-retry guard; never Plain, never Round 4 close) when `sight1826_missing > 0`,
+    // `sight32_span_missing > 0`, or `req_missing > 0`, naming the exact missing witnesses.
+    const d3Sight32SpanMissing = oraclePly.sight32SpanFindings.filter(f => f.missing_refs.length > 0);
+    const d3ReqMissing = oraclePly.oracleReqTelemetry?.findings || [];
+    const d3OracleWitnessResend =
+      isOracle &&
+      roundKey === 'D3' &&
+      (oraclePly.sight1826Findings.length > 0 ||
+        d3Sight32SpanMissing.length > 0 ||
+        d3ReqMissing.length > 0);
     const gate = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
       lay_flagged: layCheck.flagged,
@@ -2658,6 +2669,7 @@ export async function stageSingleRound(
       ply_flagged: Boolean(oracleReqTelemetry?.resend),
       ply_resend: cp.flags.ply_resend,
       matt12425_joined_missing: matt12425Resend,
+      d3_oracle_witness_missing: d3OracleWitnessResend,
     });
     resendReasons = [
       ...gate.reasons,
@@ -2683,6 +2695,36 @@ export async function stageSingleRound(
           `MATTHEW 1:24-25 JOINED-SENTENCE CHECK -- computed by the system from your draft (${blockList || 'Matthew 1:18/1:25'}). ` +
             'Your answer to Matthew 1:18 or Matthew 1:25 omits the continuous colon-joined KJV sentence across Matthew 1:24-25. ' +
             'Include the exact joined string verbatim inside your Matthew 1:18/1:25 answer: "took unto him his wife: And knew her not till" (Matthew 1:24-25).',
+        );
+      }
+      if (gate.reasons.includes('D3_ORACLE_WITNESS')) {
+        const missingDetails: string[] = [];
+        if (oraclePly.sight1826Findings.length > 0) {
+          const s1826Refs = [
+            ...new Set(oraclePly.sight1826Findings.flatMap(f => f.missing_refs || [])),
+          ];
+          if (s1826Refs.length > 0) {
+            missingDetails.push(`promised-son / Luke 1:34-37 witnesses: ${s1826Refs.join(', ')}`);
+          }
+          if (oraclePly.sight1826Findings.some(f => !f.paired_luke134_135)) {
+            missingDetails.push('keep Luke 1:34 and Luke 1:35 paired in one ANSWER block');
+          }
+        }
+        if (d3Sight32SpanMissing.length > 0) {
+          const s32Refs = [...new Set(d3Sight32SpanMissing.flatMap(f => f.missing_refs || []))];
+          if (s32Refs.length > 0) {
+            missingDetails.push(`narrative span / sequence witnesses: ${s32Refs.join(', ')}`);
+          }
+        }
+        if (d3ReqMissing.length > 0) {
+          const reqParts = d3ReqMissing.map(f => `${f.ref} missing ${f.missing.join(', ')}`);
+          missingDetails.push(`pressed-verse required witnesses: ${reqParts.join('; ')}`);
+        }
+        retryNoteParts.push(
+          'ORACLE LINK-ROUND WITNESS CHECK -- computed by the system from your draft. ' +
+            'Your Round 3 Link Examination omits required witnesses that must be laid in Round 3 so Round 4 needs zero new verses: ' +
+            (missingDetails.join(' | ') || 'missing required witnesses') +
+            '. Quote each missing KJV witness verbatim inside its answering block across [L1]-[L4] (cite verses only by book, chapter, and verse; never mention prompts, sights, guards, or served rows).',
         );
       }
       if (gate.reasons.includes('LAYB')) {
@@ -3493,8 +3535,15 @@ export function computeOraclePlyTelemetry(
         extraParts.push(`g4905_conjugal_l4_missing=${g4905ConjugalL4Findings.length} (list-only) [${det}]`);
       }
       const plyLabel = labelOverride || roundKey;
-      const modeTag = matt12425RetryEligible
-        ? '1-retry on matt12425_joined_missing; other checks list-only'
+      const d3WitnessRetryEligible =
+        !isPostRetry &&
+        roundKey === 'D3' &&
+        (sight1826Findings.length > 0 || s32SpanMissing.length > 0 || directReq.length > 0);
+      const retryTriggers: string[] = [];
+      if (matt12425RetryEligible) retryTriggers.push('matt12425_joined_missing');
+      if (d3WitnessRetryEligible) retryTriggers.push('d3_oracle_witness_missing');
+      const modeTag = retryTriggers.length > 0
+        ? `1-retry on ${retryTriggers.join('+')}; other checks list-only`
         : 'list-only';
       telemetryNote = `[AUDIT: ORACLE PLY TELEMETRY (${plyLabel}, ${modeTag}) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`;
     }
@@ -6005,6 +6054,66 @@ export function scanAndVerifyCitations(
  * `not_checked`, and `citation_block`), `P6b` defender new-verse audit, `L2C` CR4/DR4
  * verse-binding audit, and live L2 `original_words`/`lexicon_words`/`L2 Counts` verification.
  */
+/**
+ * Wave BI (`v0.72.0`, `BUG-TS57-2`): resolves an anaphoric `[L2]` occurrence-count claim
+ * (e.g. `"Across the 32 rows of this word"` / `"30 of the 32 rows of this word"`) against ALL
+ * preceding `[L2]` Strong's tags in the same section block (`blockL2Strongs`) so an unrelated
+ * intervening `[L2]` tag (such as `heurisko G2147` = 167 verses after `synerchomai G4905` = 32
+ * verses in TS57 `CR3`/`CR4`) NEVER hijacks `"this word"` and emits a false `DIFFERS`.
+ */
+export function resolveAnaphoricL2StrongForCountClaim(
+  line: string,
+  claimed: number,
+  unitWord: string,
+  blockL2Strongs: readonly string[],
+  lastL2Strong: string | null,
+  blockL2LineByStrong: ReadonlyMap<string, string>,
+  countByStrong: ReadonlyMap<string, { verses: number | null; tokens: number | null }>,
+): string | null {
+  if (!blockL2Strongs.length) return lastL2Strong;
+  const unit = /token|time|occurrence/i.test(unitWord) ? 'tokens' : 'verses';
+  // 1. If any preceding `[L2]` Strong's tag in this block matches the claimed count for this unit,
+  //    prefer the most recent matching Strong's tag (eliminates TS57 `G4905` -> `G2147` misbinding).
+  for (let i = blockL2Strongs.length - 1; i >= 0; i--) {
+    const sn = blockL2Strongs[i];
+    const rec = countByStrong.get(sn);
+    const actual = rec ? (unit === 'tokens' ? rec.tokens : rec.verses) : null;
+    if (actual !== null && actual === claimed) {
+      return sn;
+    }
+  }
+  // 2. Single unique `[L2]` tag in the block: bind directly so real count errors still get flagged.
+  if (blockL2Strongs.length === 1) {
+    return blockL2Strongs[0];
+  }
+  // 3. Multiple distinct `[L2]` tags in the block and none matches `claimed`: check if the line's
+  //    words uniquely match one `[L2]` tag's lemma/gloss keywords (excluding common stop words).
+  const lineLow = String(line || '').toLowerCase();
+  const STOP = new Set([
+    'from', 'with', 'into', 'unto', 'that', 'this', 'they', 'them', 'their', 'have', 'been',
+    'were', 'will', 'shall', 'word', 'rows', 'verses', 'kjv', 'greek', 'hebrew', 'form',
+    'entry', 'served', 'full', 'also', 'only', 'none', 'more', 'other', 'same', 'used',
+    'literally', 'figuratively', 'specially', 'properly', 'extension', 'rendered',
+  ]);
+  const scores = blockL2Strongs.map(sn => {
+    const src = String(blockL2LineByStrong.get(sn) || '').toLowerCase();
+    const toks = new Set(
+      (src.match(/[a-z]{4,}/g) || []).filter(w => !STOP.has(w)),
+    );
+    let score = 0;
+    for (const w of toks) {
+      if (lineLow.includes(w)) score++;
+    }
+    return { sn, score };
+  });
+  scores.sort((a, b) => b.score - a.score);
+  if (scores.length >= 2 && scores[0].score > 0 && scores[0].score > scores[1].score) {
+    return scores[0].sn;
+  }
+  // Ambiguous multi-tag block with no clear lemma/gloss match: avoid false-positive misbinding.
+  return null;
+}
+
 export async function stageGrounding(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
@@ -6562,27 +6671,36 @@ export async function stageGrounding(
           }
         }
       }
-      // Pass 3 (Wave E `BUG-TS6-6` / `DEF-WE-1`): block-level anaphoric count claim (e.g. CR1:35
-      // `"Thirty of the 32 KJV verses using this word"`) resolved to the nearest preceding unique
-      // `[L2]` Strong's tag in the same section block. Requires explicit anaphoric word cue.
+      // Pass 3 (Wave E `BUG-TS6-6` / `DEF-WE-1` + Wave BI `BUG-TS57-2`): block-level anaphoric
+      // count claim (e.g. CR1:35 `"Thirty of the 32 KJV verses using this word"`, TS57 CR3/CR4
+      // `"Across the 32 rows of this word"` / `"30 of the 32 rows of this word"`) resolved against
+      // ALL preceding `[L2]` Strong's tags in the same section block (`blockL2Strongs`) so an
+      // unrelated intervening `[L2]` tag (like `heurisko G2147` = 167 after `synerchomai G4905` = 32)
+      // NEVER hijacks `"this word"` and emits a false `DIFFERS`.
       const sectionBlocks = txt.split(/\n(?=\s*(?:#{1,4}\s+|LINK\s+\d+\b|ANSWER\s*:))/i);
       const p3Re = new RegExp(countTailPat, 'gi');
       for (const block of sectionBlocks) {
         const blockLines = block.split(/\r?\n/);
         let lastL2Strong: string | null = null;
+        const blockL2Strongs: string[] = [];
+        const blockL2LineByStrong = new Map<string, string>();
         for (const bln of blockLines) {
           if (/\[L2\]/i.test(bln)) {
             const tags = [...bln.matchAll(/\b([GH]\d{2,5})\b/gi)].map(m =>
               m[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2'),
             );
             const countedTags = tags.filter(t => countByStrong.has(t));
+            for (const ct of countedTags) {
+              if (!blockL2Strongs.includes(ct)) blockL2Strongs.push(ct);
+              blockL2LineByStrong.set(ct, bln);
+            }
             if (countedTags.length === 1) {
               lastL2Strong = countedTags[0];
             } else if (countedTags.length > 1) {
               lastL2Strong = null;
             }
           }
-          if (lastL2Strong) {
+          if (blockL2Strongs.length > 0) {
             const isAnaphoric =
               /\b(?:using|of|for)\s+this\s+word\b|\bof\s+the\s+word\b|\bthis\s+(?:Greek|Hebrew)\s+word\b/i.test(
                 bln,
@@ -6593,7 +6711,20 @@ export async function stageGrounding(
                 const numRaw = pm[1] || pm[3];
                 const unitRaw = pm[2] || pm[4];
                 if (isNonCanonCountMatch(bln, pm, numRaw, unitRaw)) continue;
-                recordCountClaim(lastL2Strong, parseNumOrWord(numRaw), unitRaw);
+                const claimedNum = parseNumOrWord(numRaw);
+                if (claimedNum == null || !Number.isFinite(claimedNum) || claimedNum <= 0) continue;
+                const resolvedSn = resolveAnaphoricL2StrongForCountClaim(
+                  bln,
+                  claimedNum,
+                  unitRaw,
+                  blockL2Strongs,
+                  lastL2Strong,
+                  blockL2LineByStrong,
+                  countByStrong,
+                );
+                if (resolvedSn) {
+                  recordCountClaim(resolvedSn, claimedNum, unitRaw);
+                }
               }
             }
           }

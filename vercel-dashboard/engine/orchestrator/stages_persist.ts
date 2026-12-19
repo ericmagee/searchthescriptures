@@ -881,6 +881,7 @@ export function formatDebateMarkdown(
   const seenSharedSegments = new Map<string, string>();
   const promptBlocks: string[] = [];
   const SEGMENT_DEDUP_MIN_CHARS = 256;
+  const AGREEMENT_SPLIT_MARKER = '\n\nTHE AGREEMENT YOU ACCEPTED,';
   const dedupRoleSegments = (
     label: string,
     segments: Array<{ role: string; content: string }>,
@@ -894,6 +895,27 @@ export function formatDebateMarkdown(
         const prevOwner = seenSharedSegments.get(segKey);
         if (prevOwner) {
           rendered.push(`[${roleUp}]\n(Same ${roleUp} block as ${prevOwner}.)`);
+          continue;
+        }
+        // Wave BI (`BUG-TS57-1`): judge `USER[1]` embeds each judge's unique posture agreement
+        // tail (`\n\nTHE AGREEMENT YOU ACCEPTED,...`) after the shared ~242 KB debate transcript
+        // + checks prefix. Split on that marker so judges 2+ deduplicate the shared prefix while
+        // preserving every judge's unique agreement echo verbatim.
+        const agrIdx = content.indexOf(AGREEMENT_SPLIT_MARKER);
+        if (agrIdx >= SEGMENT_DEDUP_MIN_CHARS) {
+          const sharedPrefix = content.slice(0, agrIdx);
+          const agreementTail = content.slice(agrIdx);
+          const prefixKey = `${roleUp}|PREFIX|${sharedPrefix}`;
+          const prevPrefixOwner = seenSharedSegments.get(prefixKey);
+          seenSharedSegments.set(segKey, label);
+          if (prevPrefixOwner) {
+            rendered.push(
+              `[${roleUp}]\n(Same ${roleUp} transcript & checks prefix as ${prevPrefixOwner}.)${agreementTail}`,
+            );
+            continue;
+          }
+          seenSharedSegments.set(prefixKey, label);
+          rendered.push(`[${roleUp}]\n${content}`);
           continue;
         }
         seenSharedSegments.set(segKey, label);

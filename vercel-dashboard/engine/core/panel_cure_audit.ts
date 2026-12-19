@@ -2494,6 +2494,41 @@ export function applyCureReplyEdits(
         }
       }
     }
+
+    // 3b. Wave BI (`BUG-TS57-3`): when a `K-V` item is cured by withdrawing/regrading a `VOID`
+    //     ruling (`NOT VOID` / `SPARED` / `SUPPORTED` / `NARROWED` without `VOID stands`), update
+    //     any rendered `Premise <N>: VOID` marker in the saved judgment idempotently so published
+    //     judgments (e.g. TS57 `Sol 1536` Premise 4) never retain stale `Premise <N>: VOID`.
+    const kvCuredItems = nonTallyItems.filter(
+      it =>
+        String(it?.rule || '').toUpperCase() === 'K-V' &&
+        (!it.status || String(it.status).toUpperCase() === 'CURED'),
+    );
+    if (kvCuredItems.length > 0) {
+      const voidStandsRe = /\b(?:VOID(?:\s+ruling)?|voiding(?:\s+ruling)?|ruling)\s+stands\b/i;
+      const kvWithdrawnRe = /\b(?:NOT\s+VOID|SPARED|SUPPORTED|NARROWED)\b/i;
+      for (const kv of kvCuredItems) {
+        const resp = String((kv as { response_line?: string }).response_line || reply);
+        const unquotedResp = resp.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
+        if (!kvWithdrawnRe.test(unquotedResp) || voidStandsRe.test(unquotedResp)) continue;
+        const premM =
+          String(kv.link || '').match(/\b(?:Premise\s*|P)(\d+)\b/i) ||
+          String(kv.why || '').match(/\bPremise\s+(\d+)\b/i) ||
+          String(kv.line || '').match(/\bPremise\s+(\d+)\b/i);
+        if (!premM) continue;
+        const pNum = premM[1];
+        const premVoidRe = new RegExp(
+          `(\\bPremise\\s+${pNum}\\b(?:\\s*\\([^)\\n]{0,40}\\))?\\s*(?::|--|\\u2014|\\u2013)\\s*)(VOID\\b)(?!\\s*\\(cured\\s+K-V)`,
+          'gi',
+        );
+        const nextText = text.replace(premVoidRe, '$1NOT VOID (cured K-V; superseded original VOID)');
+        if (nextText !== text) {
+          text = nextText;
+          appliedCount++;
+          notes.push(`Cure updated K-V Premise ${pNum}: VOID -> NOT VOID`);
+        }
+      }
+    }
   }
 
   // 4. Apply verified K-CON confirmed closing-contradiction updates (`BUG-TS23-8c` + Wave AA v2 `WALL-15483 F1/F2`):

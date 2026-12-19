@@ -1400,6 +1400,8 @@ export interface DebaterResendGateInput {
   ply_resend?: boolean;
   /** Wave K (`v0.20.0`, Claude `WALL-14925 P1`): bounded 1-retry resend trigger on Oracle D2/D3/D4 when Matthew 1:24-25 joined sentence is omitted. */
   matt12425_joined_missing?: boolean;
+  /** Wave BI (`v0.72.0`, `BUG-TS57-6`): bounded 1-retry resend trigger on Oracle D3 when `sight1826_missing > 0`, `sight32_span_missing > 0`, or `req_missing > 0`. */
+  d3_oracle_witness_missing?: boolean;
 }
 
 export interface DebaterResendGateResult {
@@ -1426,6 +1428,7 @@ export function evaluateDebaterResendGate(input: DebaterResendGateInput): Debate
   if (Number(input.unaddressed_count || 0) > 0) reasons.push('PRESS_LIST');
   if (input.ply_flagged === true && plyResend) reasons.push('PLY');
   if (input.matt12425_joined_missing === true) reasons.push('MATT12425_JOINED');
+  if (input.d3_oracle_witness_missing === true) reasons.push('D3_ORACLE_WITNESS');
   if (input.lay_flagged === true && layResend) reasons.push('LAYB');
 
   const resend = reasons.length > 0;

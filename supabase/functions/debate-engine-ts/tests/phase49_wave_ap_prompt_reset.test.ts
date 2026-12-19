@@ -233,14 +233,20 @@ test('WAP-2 (updated Wave BF v0.69.0): Commitment 8 text harmonized with Ruling 
     'An answer asserting an unfooted factual claim not given by the quoted 1611 rows read together (Isaiah 28:10) grades MISSES (name the fact). One verse read alone does not give a contested fact. Quoting the rows that together give the fact, each step in a row\'s own words, meets it.';
   const waveBfPostureC8 =
     'An answer asserting an unfooted factual claim not given by the quoted rows read together grades MISSES (name the fact). One verse read alone does not give a contested fact. Quoting the rows that together give the fact, each step in a row\'s own words, meets it.';
-  const waveBfEnforcerEAns =
-    'By Commitment 8 (Isaiah 28:10), an unfooted factual claim not given by the quoted rows read together grades MISSES (one verse read alone does not give a contested fact). A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact. DISAGREE with RIGHT: MEETS when a judge grades MISSES by rejecting a footed [L4] inference as unstated, only if you quote in your reason the rows in the item that state or give that fact. MISSES when the answer rests on an absence';
+  const waveBfEnforcerEAnsPart1 =
+    'By Commitment 8 (Isaiah 28:10), an unfooted factual claim not given by the quoted rows read together grades MISSES (one verse read alone does not give a contested fact).';
+  const waveBiEnforcerEAnsMisses =
+    'DISAGREE with RIGHT: MISSES when an answer relies on an assumption flagged NOT STATED by the Assumption Check or completely omits a numbered premise block (ANSWER: NONE with no explicit engagement of the pressed meaning in that premise\'s block).';
+  const waveBfEnforcerEAnsPart2 =
+    'A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact. DISAGREE with RIGHT: MEETS when a judge grades MISSES by rejecting a footed [L4] inference as unstated, only if you quote in your reason the rows in the item that state or give that fact. MISSES when the answer rests on an absence';
 
   assert.ok(PANEL_JUDGE_SYS_BASE.includes(waveBfRulebookC8), 'PANEL_JUDGE_SYS_BASE must carry harmonized Commitment 8');
   assert.ok(POSTURE_PART2.includes(waveBfPostureC8), 'POSTURE_PART2 must carry harmonized Commitment 8');
   assert.ok(JUDGE_ENFORCER_JAGR.includes(waveBfPostureC8), 'JUDGE_ENFORCER_JAGR must carry harmonized Commitment 8');
   assert.ok(JUDGE_ENFORCER_JAGR.endsWith(POSTURE_PART2), 'JUDGE_ENFORCER_JAGR must stay 100% synced with POSTURE_PART2');
-  assert.ok(JUDGE_ENFORCER_RULES.includes(waveBfEnforcerEAns), 'JUDGE_ENFORCER_RULES E-ANS must carry harmonized Commitment 8 + Ruling 107');
+  assert.ok(JUDGE_ENFORCER_RULES.includes(waveBfEnforcerEAnsPart1), 'JUDGE_ENFORCER_RULES E-ANS must carry harmonized Commitment 8');
+  assert.ok(JUDGE_ENFORCER_RULES.includes(waveBiEnforcerEAnsMisses), 'JUDGE_ENFORCER_RULES E-ANS must carry Wave BI symmetric MISSES rule');
+  assert.ok(JUDGE_ENFORCER_RULES.includes(waveBfEnforcerEAnsPart2), 'JUDGE_ENFORCER_RULES E-ANS must carry Ruling 107 + absence MISSES clause');
 
   // Verify Run 31 L3/L4 wording (+ Wave AQ approved concise L4 rule) on PANEL_METHOD_TOP & POSTURE_PART2
   const run31Bullets =

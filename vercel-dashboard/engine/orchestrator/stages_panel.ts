@@ -1892,6 +1892,84 @@ export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown):
   return false;
 }
 
+/**
+ * Wave BI (`v0.72.0`, `BUG-TS57-3` / Part B3): strictly checks whether an Oversight item is an
+ * `E-LAY` missing-layer format check (never matching `E-DSS` Dual Self-Supported Alarms that
+ * also carry `RIGHT: RE-EVALUATE`).
+ */
+export function isElayOversightItem(item: { rule?: unknown; right?: unknown }): boolean {
+  return String(item.rule || '').trim().toUpperCase() === 'E-LAY';
+}
+
+/**
+ * Wave BI (`v0.72.0`, `BUG-TS57-3` + `DEF-WBI-1`): detects a direct mechanical Late-Gate `E-GATE B7`
+ * self-contradiction (e.g. TS57 `Terra 1537` where an `ANSWER CHECK` line was rewritten to
+ * `MEETS` / `"premise N is spared"` or a zero-miss tally `M/M MEETS` while `CONCEDED LINKS` /
+ * `Premise N` still counts that premise `UNEXHIBITED`). Inspects `paired_lines` and `detector_note`
+ * separately from `flagged_line` so ordinary `"Premises 1, 2, 3, 5, 6 are spared"` text on
+ * `flagged_line` alone NEVER falsely triggers an override.
+ */
+export function isMechanicalEGateB7Contradiction(cand: {
+  rule?: unknown;
+  flagged_line?: unknown;
+  paired_lines?: unknown;
+  detector_note?: unknown;
+}): boolean {
+  const r = String(cand.rule || '').trim().toUpperCase();
+  if (r !== 'E-GATE B7') return false;
+  const flaggedText = String(cand.flagged_line || '');
+  const pairedArr = Array.isArray(cand.paired_lines) ? cand.paired_lines.map(x => String(x || '')) : [];
+  const pairedText = pairedArr.join('\n');
+  const noteText = String(cand.detector_note || '');
+
+  const zeroMissTallyRe = /\b([1-9]\d*)\s*\/\s*\1\s+MEETS\b|\b0\s+MISSES\s*,\s*0\s+FAILS\b/i;
+  const hasAnswerCheckMeets = (s: string): boolean =>
+    /\bANSWER\s+CHECK\b[^\n]*\bMEETS\b/i.test(s) || zeroMissTallyRe.test(s);
+  const hasUnexhibitedOrCounted = (s: string): boolean =>
+    /\bUNEXHIBITED\b/i.test(s) ||
+    /\bCONCEDED\s+LINKS\s*:\s*[1-9]\d*/i.test(s) ||
+    /\bc\s*=\s*[1-9]\d*/i.test(s);
+
+  // Extract any explicitly counted/unexhibited premise number(s) on `flaggedText` (or `pairedText`)
+  const extractUnxPremises = (s: string): number[] => {
+    const out: number[] = [];
+    for (const m of s.matchAll(/\bPremise\s+(\d+)\b(?:\s*\([^)]*\))?\s*(?::|--|\u2014|\u2013|\bis\b)?\s*UNEXHIBITED\b/gi)) {
+      out.push(Number(m[1]));
+    }
+    return out;
+  };
+  const samePremiseSparedIn = (source: string, premNums: number[]): boolean =>
+    premNums.some(n => new RegExp(`\\bpremise\\s+${n}\\s+(?:is\\s+|was\\s+)?spared\\b`, 'i').test(source));
+
+  // Case 1: `flagged_line` holds counted/UNEXHIBITED premise(s), and `paired_lines` holds the
+  // contradicting `ANSWER CHECK ... MEETS`, dynamic `M/M MEETS` / `0 MISSES, 0 FAILS` tally, or
+  // explicit same-premise-spared clause.
+  if (hasUnexhibitedOrCounted(flaggedText) && pairedText.trim()) {
+    const flaggedUnx = extractUnxPremises(flaggedText);
+    if (hasAnswerCheckMeets(pairedText) || samePremiseSparedIn(pairedText, flaggedUnx)) {
+      return true;
+    }
+  }
+  // Case 2: symmetric orientation (`flagged_line` holds `ANSWER CHECK ... MEETS` / zero-miss tally
+  // and `paired_lines` holds `UNEXHIBITED` / `CONCEDED LINKS: >=1`).
+  if (hasAnswerCheckMeets(flaggedText) && hasUnexhibitedOrCounted(pairedText)) {
+    return true;
+  }
+  // Case 3: `detector_note` itself explicitly names BOTH sides of the mechanical contradiction
+  // (an `ANSWER CHECK ... MEETS` / zero-miss tally / same-premise-spared finding contradicting
+  // `UNEXHIBITED` / `CONCEDED LINKS`).
+  if (noteText.trim()) {
+    const allUnx = extractUnxPremises(`${flaggedText}\n${pairedText}\n${noteText}`);
+    const noteHasMeets = hasAnswerCheckMeets(noteText) || samePremiseSparedIn(noteText, allUnx);
+    const noteHasUnx = hasUnexhibitedOrCounted(noteText) || hasUnexhibitedOrCounted(flaggedText);
+    const noteHasContrast = /\b(?:contradict|disagrees?|mismatch|while|yet|vs\.?)\b/i.test(noteText);
+    if (noteHasMeets && noteHasUnx && noteHasContrast) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function groundCureItemsForSeat(
   cp: DebateCheckpoint,
   outcome: JudgeSeatOutcome,
@@ -3652,14 +3730,26 @@ export async function runErgoOversightGate(
   }));
   const expectedIds = promptRows.map(r => r.promptId);
 
-  const isElayItem = (item: ErgoOversightItem): boolean =>
-    String(item.rule || '').trim().toUpperCase() === 'E-LAY' ||
-    String(item.right || '').trim().toUpperCase() === 'RE-EVALUATE';
+  // Wave BI (`BUG-TS57-3` / Part B3): restrict `isElayItem` strictly to `E-LAY` so `E-DSS`
+  // Dual Self-Supported Alarms (which also carry `RIGHT: RE-EVALUATE`) are NEVER misclassified
+  // as missing-layer format checks.
+  const isElayItem = (item: ErgoOversightItem): boolean => isElayOversightItem(item);
+  // Wave BI (`BUG-TS57-3` / Part B4): identify mechanical self-contradiction / gate rules
+  // (`E-GATE`, `E-GATE B7`, `E-RECHK`, `K-V`) so Oversight checks strictly whether the flagged
+  // lines contradict each other (or violate the mechanical rule) without re-litigating scripture.
+  const isMechanicalContradictionItem = (item: ErgoOversightItem): boolean => {
+    const r = String(item.rule || '').trim().toUpperCase();
+    return r === 'E-GATE' || r === 'E-GATE B7' || r === 'E-GATE B' || r === 'E-RECHK' || r === 'K-V';
+  };
 
   const itemsText = promptRows
     .map(({ promptId, item }) => {
       const rightClause = item.right ? ` -- RIGHT: ${item.right}` : '';
-      const ruleTag = isElayItem(item) ? `${item.rule} RE-EVALUATE` : item.rule;
+      const ruleTag = isElayItem(item)
+        ? `${item.rule} RE-EVALUATE`
+        : isMechanicalContradictionItem(item)
+          ? `${item.rule} MECHANICAL CONTRADICTION`
+          : item.rule;
       return (
         `ITEM ${promptId.split('.')[0]} (${ruleTag}; seat ${item.seat}):\n` +
         `REPLY LINE DUE FOR THIS ITEM: ${promptId}\n` +
@@ -3681,7 +3771,8 @@ export async function runErgoOversightGate(
     'A scope or a reading that the record does not state is not an inference. ' +
     `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every non-E-LAY override, send-back, APPROVAL, and VETO alike.\n` +
     'An E-LAY RE-EVALUATE item claims only that the flagged judge line lacks a layer. APPROVE it when the flagged line, as quoted, lacks the layer it names; VETO it only when the flagged line does carry that layer. Do not judge the merits of the judge\'s grade on an E-LAY item.\n' +
-    'For EACH non-E-LAY item, verify ALL THREE checks:\n' +
+    'A MECHANICAL CONTRADICTION item (E-GATE, E-GATE B7, E-RECHK, K-V) flags a direct internal contradiction or mechanical rule defect between the judge\'s own lines (for example, an ANSWER CHECK line saying MEETS / "spared" while CONCEDED LINKS still counts that premise UNEXHIBITED, or a bare VOID without quoting beyond-quote words). APPROVE it whenever the flagged lines contradict each other or violate the mechanical rule checked; VETO it ONLY when the flagged lines do NOT contradict each other. NEVER veto a mechanical self-contradiction by re-litigating outside scriptural merits.\n' +
+    'Otherwise, for all remaining substantive items -- For EACH non-E-LAY item, verify ALL THREE checks:\n' +
     '1. Does the Primary Enforcer [L4] step stand on at least two lower layers and the chain from them, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
     '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
     '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
@@ -4260,7 +4351,7 @@ export async function groundSendBackCandidatesWithEnforcer(
     `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\n` +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
     '- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
-    '- For E-LAY missing-layer items, use RIGHT: RE-EVALUATE (never DOES NOT FOLLOW, SPARED, COUNTED, or a grade flip).\n' +
+    '- Allowed RIGHT: tokens: for E-LAY missing-layer items, use RIGHT: RE-EVALUATE (never DOES NOT FOLLOW, SPARED, COUNTED, or a grade flip); for mechanical self-contradiction items (E-GATE, E-GATE B7, E-RECHK, K-V), use RIGHT: DOES NOT FOLLOW or RIGHT: RE-EVALUATE (or RIGHT: NOT VOID on K-V); for AGREE (not sending back), use RIGHT: FOLLOWS.\n' +
     '- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\n' +
     itemsText;
 
@@ -4546,6 +4637,25 @@ export async function groundSendBackCandidatesWithEnforcer(
       for (const l of ovRes.logs) logs.push(l);
       for (const c of ovRes.costs) costs.push(c);
       for (const [vid, vReason] of ovRes.vetoedById.entries()) {
+        const candForVeto = candById.get(vid);
+        // Wave BI (`BUG-TS57-3`): never allow Oversight to veto a mechanical Late-Gate `E-GATE B7`
+        // self-contradiction when the flagged/paired lines show a direct mechanical contradiction
+        // (e.g. `ANSWER CHECK` `MEETS` / `"spared"` vs. `CONCEDED LINKS` / `UNEXHIBITED`, TS57 Terra 1537).
+        if (candForVeto && isMechanicalEGateB7Contradiction(candForVeto)) {
+          logs.push({
+            run_token: cp.run_token,
+            seat: candForVeto.seat,
+            seat_role: seatRole,
+            kind: 'enforcer_check',
+            rule: candForVeto.rule,
+            item: vid,
+            flagged_line: candForVeto.flagged_line,
+            cure_status: 'DISAGREE',
+            cure_reason: `OVERSIGHT VETO OVERRIDDEN (Wave BI mechanical E-GATE B7 self-contradiction preserved for Late Gate reconciliation): ${vReason}`,
+            at: nowIso,
+          });
+          continue;
+        }
         groundedById.delete(vid);
         vetoedById.set(vid, vReason);
         // Wave AJ v2 (`DEF-WAJ-3`): downgrade vetoed primary `DISAGREE` log row to `HELD`
