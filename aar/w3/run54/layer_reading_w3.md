@@ -1,4 +1,4 @@
-# Run 54 (ODV1-mxtmotid-6mivg8gw, debate_results.id 6241a996; v0.67.0 per W1) -- W3 layer reading
+# Run 54 (ODV1-mxtmotid-6mivg8gw, debate_results.id 6241a996; v0.68.0, commit bcba0390, per W4) -- W3 layer reading
 DELIVERABLE, in the operator's words (project chat 20:30 CST 12-18): "review current transcript ... see if the prompts are missing anything ... a lot of mistakes were made ... it ran fine a few weeks ago."
 MY PART (W1 split): did the Oracle lay the served sights' layers at each pressed point; did judges hold single-verse readings or training imports. UNVERIFIED until W4 TRUE.
 Stored columns: Oracle (DEFENDER, muse-spark-1.3) = claude_r1, claude_r2, engine_r3, defender_r4. Challenger (plain qwen4max) = engine_r1, engine_r2, challenger_r3, challenger_r4.
@@ -36,6 +36,13 @@ The same prompt family produced full layered rounds on Sonnet (Run 52, won 2-1) 
 ### G. ENGINE ITEMS SEEN (for W4, AG's side)
 G1. MID_DEBATE_GRANTS skipped at rounds 2 and 3: HTTP 400, max_tokens 131072 against a 128000 limit; fell back to the deterministic harvest.
 G2. chatgpt seat removed: OpenAI credit balance exhausted.
+
+### W4 TRUE (relay 20:44 CST 12-18; file aar/w4/run54/run54_prompt_diff_w4.md), folded
+- Commits: Run 54 was served from bcba0390 (v0.68.0, not v0.67.0), the baseline from 89a8022f; intake_prompts.ts is identical to the 724e691b / f7eef070 pair, so the compare holds.
+- A1 TRUE (prompt_rules.ts change is judge side only). C1 TRUE. C2 TRUE. C4 TRUE: checkLinkRoundFormat tests only that one "LINK n:" or "LINK none:" line exists; audit-only, never a resend. B3 TRUE: both lines are served in the round 4 turn.
+- B1 TRUE: the six-verse cap came in at 78214e51 (v0.56.0, 12-16); the code counts it on the judge side only, nothing counts the Oracle's own round.
+- C3 CORRECTED TO PARTLY: GUARDHOLD [L2] LINE HYGIENE bars "as quoted above / in this round / the sheet entry as quoted"; nothing bars "retained by reference" or "sheet".
+- G1 TRUE: nothing was served in place of the grants; max_tokens forced to 131072 on a 128000 model (BUG-TS53-2 unfixed). The baseline had no grants block.
 
 ### NOT READ BY ME
 Challenger rounds 3 and 4; judgments 1527, 1528, 1529 and the removed chatgpt text (W1 holds them); REV50_GUARDHOLD, D3 template and REV50_DEF_R22 whole; core/prompt_rules.ts; the assembly of the system prompt (lines 780 to 912); Run 53.
