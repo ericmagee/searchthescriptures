@@ -30,7 +30,7 @@ Counts below are on whitespace-normalized text, by script (scratch r56/cnt.py), 
 7. THE ORACLE'S LAYER FORM, and again in every round's objective: "A weakness you found and left out of the list while the list had room is a failure of yours." -> "Charge every failed layer you find, up to 6."
 8. NEW SERVED-SIGHT SUPPORT (rounds 2, 3) and CLOSE SERVED-SIGHT RETENTION (round 4): "trade stock phrasing for breadth". -> already said by the sentence before it; the phrase adds no rule.
 9. CONTRADICTION WATCH: "This debate is held as a court room, and a contradiction is perjury." -> "A closing statement that cannot be true with your earlier statement breaks its link."
-10. BARRED MOVES: "Repeated offenses will result in disqualification." NOT CHECKED whether the engine does this; if it does not, it is a threat, not a rule.
+10. BARRED MOVES: "Repeated offenses will result in disqualification." W4 read the engine: no code disqualifies a debater. A threat with no mechanism, not a rule.
 11. Round 1 tail: "Build an airtight declared chain"; round 2 tail "before attacking". Tone words; the rule is the sentence without them.
 
 ## C. Lab history and file references inside the prompt
@@ -72,3 +72,7 @@ Counts (system constants; rounds 1, 2, 3, 4): "zero/no new verses" 14; 0, 0, 2, 
 
 - rounds_w3.md, round 4 item 13, said the Oracle's last line ("I ask the judges respectfully ...") was "not found" in the prompt. WRONG. Round 4's CLOSING REMINDER TO THE PANEL orders it: "End your closing round with a brief, respectful 1-2 sentence reminder asking the judges to suspend any outside training knowledge". My search word did not match "respectful".
 - rounds_w3.md, summary D, listed "defends first, attacks second in rounds 2 and 3" as Oracle conduct. It is prompt-ordered: every round's tail begins "DEFENSIVE FIRST: ... THEN OFFENSE: ...". Not an Oracle fault.
+
+## W4 TRUE (12-19, read at the prompt commit 6d77e77a; the newest commit changes two report files only)
+
+TRUE: A1 (the Rev 49 text is the one served, after BARRED MOVES; the Rev 50-6 additions are not served); F23 (discipline block in defender rounds 1 and 2 only; stored prompts agree); PROVEN STRUCTURE in the system prompt and in every round prompt (with history resent, the round 4 call holds it five times); D16 and D17 (GUARD HOLD is served unadapted to the Oracle defender; the premises list exists only in the defender round 3 prompt, so "your round 2" points at a list round 2 does not have); item 10 (no disqualification code). Not checked by W4: the send-back and VOID strike that BARRED MOVES claims.
