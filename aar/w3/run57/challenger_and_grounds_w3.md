@@ -186,3 +186,11 @@ U8. T1 UPDATED ON W4'S WORD (W1 relay, not read by me): W4 checked the enforcer 
 7. ORACLE SIDE (W1): all nineteen [L2] tags NOT COUNTED are the Oracle's, several set on a verse that does not hold the word; the D2 chain stamp gives Genesis 1:11 the words of 1:12 in [CR1] and [CR4] (S7, U5 a, b).
 
 NOT CHECKED BY ME: enforcer rows of any seat; the judge prompt and the Oracle prompt for this run (W1's and W4's readings are carried as theirs); the Oracle rounds whole (W1's lane; read by me at the cited points and by script counts).
+
+## W4 TRUE (W4's word, its file aar/w4/run57/team_report_d1_true_w4.md; enforcer rows and prompt lines not read by me)
+
+- U3a TRUE. T2 TRUE. U5c and T3 TRUE, cause traced by W4: the count check binds "this word" to the last single-tag [L2] line, heurisko G2147, which sits after G4905 in [CR3] and [CR4].
+- U3b, c: W4 finds the helium D6 vs C3 send-back right on the layers (the challenger laid the Isaiah-to-Matthew step and the break answered only almah against bethulah; oversight approved; second sample NOT CHECKED by W4). That premise 3 stays UNEXHIBITED on the same ground is TRUE. So U3c is no finding against the send-back; the contradiction in the stored text stands.
+- U2d: the judge prompt serves both rules (an opening grant followed by a layer that shows how the verse fits MEETS; Commitment 8, an unfooted factual claim grades MISSES); sol and chatgpt applied the first, helium the second.
+- U4a: the Oracle prompt line REV50_GUARDHOLD makes the full G4905 entry mandatory when the opponent presses it and "preferred from CR1 through CR4"; the challenger never pressed it.
+- CORRECTION TO U6 AND S6 (W4): sol's IMPOSED lines follow the judge prompt's IMPOSED clause, not the ASSUMES "never voided" rule. The sentence in U6 that sol "goes against its own served rule" is withdrawn; what stands is that sol and helium treat the same kind of sentence in opposite ways.
