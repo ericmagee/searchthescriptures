@@ -1476,10 +1476,18 @@ function pinRoundHasVerse(text: string, book: string, ch: string, v: string): bo
   return new RegExp(`(?:^|[^A-Za-z])${esc}\\s+${ch}:${v}(?![0-9])`).test(String(text || ''));
 }
 
-function runPinCheck(roundKey: RoundKey, raw: string, priorRounds: Record<string, string | undefined>): string[] {
+export function runPinCheck(roundKey: RoundKey, raw: string, priorRounds: Record<string, string | undefined>): string[] {
   if (!['C2', 'D3', 'C3'].includes(roundKey)) return [];
   const currentMapKey = ROUND_SPECS.find(s => s.key === roundKey)?.mapKey || 'DR2';
   const curIdx = PIN_ROUND_ORDER.indexOf(currentMapKey as (typeof PIN_ROUND_ORDER)[number]);
+  // Wave BF (`K4`): `D3`/`C2`/`C3` permit `PROVEN IN [<currentRound>]` ("not later than this one");
+  // fall back to `raw` when `priorRounds[rk]` is not yet populated for `currentMapKey`.
+  const roundTextFor = (k: string): string | undefined =>
+    typeof priorRounds[k] === 'string' && String(priorRounds[k]).trim()
+      ? priorRounds[k]
+      : k === currentMapKey
+        ? raw
+        : priorRounds[k];
   const misses: string[] = [];
   const seen = new Set<string>();
   for (const l0 of String(raw || '').split(/\r?\n/)) {
@@ -1490,7 +1498,7 @@ function runPinCheck(roundKey: RoundKey, raw: string, priorRounds: Record<string
     const rkIdx = PIN_ROUND_ORDER.indexOf(rk as (typeof PIN_ROUND_ORDER)[number]);
     const rm = [...l.matchAll(PIN_REF_RE)][0];
     if (!rm) {
-      if (!String(priorRounds[rk] || '').trim()) {
+      if (!String(roundTextFor(rk) || '').trim()) {
         misses.push(`PROVEN IN [${rk}] points to empty/unwritten round`);
       }
       continue;
@@ -1500,7 +1508,7 @@ function runPinCheck(roundKey: RoundKey, raw: string, priorRounds: Record<string
     if (seen.has(dedup)) continue;
     seen.add(dedup);
     const later = curIdx >= 0 && rkIdx > curIdx;
-    const t = priorRounds[rk];
+    const t = roundTextFor(rk);
     if (!later && typeof t === 'string' && pinRoundHasVerse(t, rm[1], rm[2], rm[3])) {
       continue;
     }
@@ -4185,6 +4193,16 @@ export async function stageMidDebateGrants(
     cp.enforcer_posture_exchanges?.[ergoSeat.seat],
   );
 
+  const configuredMdgMaxTok = Number(ergoSeat.max_tokens || 0);
+  const isOpenAiMdg =
+    ergoSeat.fam === 'openai' ||
+    /^gpt-/i.test(String(ergoSeat.api_model || '').replace(/^openai\//i, ''));
+  // Wave BF (`BUG-TS53-2`): OpenAI direct rejects max_completion_tokens > 128000 with HTTP 400
+  // (seen on `sol62` in TS53 & TS54 when forced to Ergo's 131072 floor). Respect seat ceiling for
+  // OpenAI (capped at 128000; default 16384 when unset) while preserving Ergo's >= 131072 floor.
+  const mdgMaxTokens = isOpenAiMdg
+    ? Math.min(configuredMdgMaxTok > 0 ? configuredMdgMaxTok : 16384, 128000)
+    : Math.max(configuredMdgMaxTok, 131072);
   const timeoutMs = Math.max(50, opts?.timeoutMs ?? MID_DEBATE_GRANTS_TIMEOUT_MS);
   const newCosts = [...cp.call_costs];
   const t0 = Date.now();
@@ -4195,9 +4213,7 @@ export async function stageMidDebateGrants(
       seat: ergoSeat.seat,
       fam: ergoSeat.fam,
       model: ergoSeat.api_model,
-      // Wave AH (`v0.44.0`, `#3270` operator directive "increase Ergo to max tokens"):
-      // use full Amazon Ergo 1.0 max_tokens (>= 131072; `04.0` provider-default reasoning untouched).
-      max_tokens: Math.max(Number(ergoSeat.max_tokens || 0), 131072),
+      max_tokens: mdgMaxTokens,
       temperature: 0,
       timeout_ms: timeoutMs,
       stepDeadlineMs: Date.now() + timeoutMs,

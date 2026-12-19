@@ -517,13 +517,9 @@ test('WV-6: {{OGRB_D}} harvests Challenger R1-R3 withdrawals/grants into D4 only
 // WV-7: Claude `BUG F1` (Symmetric Narrowing-Rule Exception in RULE E-PREM & Send-Back Header)
 // ============================================================================
 
-test('WV-7 (updated Wave AC v3): NARROWING (1)-(3) blanket exemption removed in RULE COMMITMENT ENFORCEMENT (2), RULE E-PREM, and buildSendBackUserPrompt header', () => {
-  assert.ok(
-    JUDGE_ENFORCER_RULES.includes('UNEXHIBITED including NARROWING counts'),
-    'Wave AC v3: RULE COMMITMENT ENFORCEMENT point (2) includes NARROWING counts under four-layer proof',
-  );
-  assert.ok(JUDGE_ENFORCER_RULES.includes('(including NARROWING (1) LOAD-BEARING DROP'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('there is no narrowing exemption from four-layer proof'));
+test('WV-7 (updated Wave BF v0.69.0): retired RULE E-PREM removed from JUDGE_ENFORCER_RULES while buildSendBackUserPrompt keeps four-layer header', () => {
+  assert.equal(JUDGE_ENFORCER_RULES.includes('RULE E-PREM ('), false, 'Wave BF v0.69.0: retired RULE E-PREM removed');
+  assert.ok(JUDGE_ENFORCER_RULES.includes('or an adverse KEYSTONE'), 'Wave BF v0.69.0: RULE COMMITMENT ENFORCEMENT (2) keeps adverse KEYSTONE');
 
   const sbPrompt = buildSendBackUserPrompt([
     { sid: 'S1', rule: 'E-PREM', flagged_line: 'CHALLENGER CONCEDED LINKS: 2', reason: 'Test reason', four_layer_ok: true },

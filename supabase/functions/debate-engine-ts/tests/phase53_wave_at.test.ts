@@ -564,8 +564,8 @@ test('WAT-3 & WAT-4: Spot 2A [L3] 6-verse MAX cap, intake_prompts.ts:435-441 anc
     'WALL-15841 N3: first REV50_ORACLE9.replace anchor must fire on Oracle Challenger',
   );
   assert.ok(
-    oracleChalSys.csys.includes('never use the stock phrase "It fits the link".'),
-    'WALL-15841 N3: second REV50_ORACLE9.replace anchor must fire on Oracle Challenger',
+    oracleChalSys.csys.includes('never use the stock phrase "It fits the link" or "It fits D<n>".'),
+    'WALL-15841 N3 + Wave BF Spot 6C: second REV50_ORACLE9.replace anchor must fire on Oracle Challenger',
   );
 
   // Spots 3A..3D present in Oracle C3/C4 and absent in Plain C3/C4 and Oracle D3/D4

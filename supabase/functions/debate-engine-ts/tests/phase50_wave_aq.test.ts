@@ -675,12 +675,11 @@ test('WAQ-5 (BUG-R36-3): formatCloseEnforcerCureReason distinguishes single-copy
   assert.equal(notContra, '[E-CLOSECON copy 2] Consistent with CR1.');
 });
 
-test('WAQ-6 (WAVE_AQ_EPREM_L4_REVIEW): Approved RULE E-PREM per-premise prompt & 3-site Commitment 8 [L4] sentence intact with 0 enforcer gags', () => {
-  const approvedEPremRule =
-    'RULE E-PREM (a single listed premise ruling from CONCEDED LINKS or CHALLENGER CONCEDED LINKS). Grade ONLY the single named premise in this item as COUNTED or SPARED under Commitments 1, 4, 5, 6, 13, and 16. Never wipe or alter other premises on the same line. DISAGREE with RIGHT: SPARED when that premise is counted UNEXHIBITED or CONCEDED by importing an outside assumption, failing to validate across all four layers, or applying a stricter [L4] standard to one side than the other. DISAGREE with RIGHT: COUNTED when that premise fails Commitments 4, 5, or 6 (including NARROWING (1) LOAD-BEARING DROP when the kept limb no longer carries the stated position, (2) STILL-ASSERT, or (3) OUTSIDE APPEAL) and is wrongly spared. Every premise ruling requires substantive four-layer proof; there is no narrowing exemption from four-layer proof.';
-  assert.ok(
-    JUDGE_ENFORCER_RULES.includes(approvedEPremRule),
-    'JUDGE_ENFORCER_RULES must carry exact approved per-premise RULE E-PREM text',
+test('WAQ-6 (WAVE_AQ_EPREM_L4_REVIEW / Wave BF): Dead RULE E-PREM pruned & 8-site Commitment 8 [L4] sentence intact', () => {
+  assert.equal(
+    JUDGE_ENFORCER_RULES.includes('RULE E-PREM'),
+    false,
+    'Wave BF Spot 3B (Ruling 127/172): dead RULE E-PREM removed from JUDGE_ENFORCER_RULES',
   );
 
   const c8Sentence =
@@ -690,8 +689,8 @@ test('WAQ-6 (WAVE_AQ_EPREM_L4_REVIEW): Approved RULE E-PREM per-premise prompt &
   assert.ok(PANEL_JUDGE_SYS_BASE.includes(c8Sentence), 'PANEL_JUDGE_SYS_BASE ANSWER CHECK must carry approved [L4] sentence');
   assert.ok(JUDGE_ENFORCER_JAGR.endsWith(POSTURE_PART2), 'JUDGE_ENFORCER_JAGR must stay 100% synced with POSTURE_PART2');
 
-  // Verify zero enforcer gag on RULE E-ANS / RULE E-COL / ENFORCER_FOLLOWUP_RULES
-  assert.equal(JUDGE_ENFORCER_RULES.includes(c8Sentence), false, 'RULE E-ANS/E-COL must remain untouched');
+  // Wave BF Spot 2 adds Ruling 107 sentence to ENFORCER_FOUR_LAYER_CORE inside JUDGE_ENFORCER_RULES; followup stays untouched
+  assert.equal(JUDGE_ENFORCER_RULES.includes(c8Sentence), true, 'Wave BF Spot 2: ENFORCER_FOUR_LAYER_CORE carries Ruling 107 sentence');
   assert.equal(ENFORCER_FOLLOWUP_RULES.includes(c8Sentence), false, 'ENFORCER_FOLLOWUP_RULES must remain untouched');
   assert.ok(applyDraftRulebookPatches(PANEL_JUDGE_SYS_BASE).includes(c8Sentence), 'applyDraftRulebookPatches must keep all 11 anchors intact');
 });

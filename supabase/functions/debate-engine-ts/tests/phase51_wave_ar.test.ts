@@ -203,11 +203,11 @@ test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exa
     false,
   );
 
-  // Part 3 GAP-R38-2: exact Ruling 107 sentence at all 7 sites (3 prior + 4 new)
+  // Part 3 GAP-R38-2 + Wave BF Spot 2: exact Ruling 107 sentence at all 8 sites (7 prior + 1 ENFORCER_FOUR_LAYER_CORE)
   const r107Sentence =
     'A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact.';
   const panelPromptsSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'prompts', 'panel_prompts.ts'), 'utf8');
-  assert.equal(countOccurrences(panelPromptsSrc, r107Sentence), 7);
+  assert.equal(countOccurrences(panelPromptsSrc, r107Sentence), 8);
   // 3 inside PANEL_JUDGE_SYS_BASE (ANSWER CHECK + CONCEDED LINKS + CHALLENGER CONCEDED LINKS)
   assert.equal(countOccurrences(PANEL_JUDGE_SYS_BASE, r107Sentence), 3);
   // 2 inside POSTURE_PART2 (Commitment 2 + Commitment 8)

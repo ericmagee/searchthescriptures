@@ -89,7 +89,7 @@ test('WL-B1a: JUDGE_ENFORCER_RULES + REREAD_HEAD carry a symmetric RULE FOUR-LAY
   assert.ok(
     JUDGE_ENFORCER_RULES.includes('[L1], [L3] (a distinct second verse with quoted KJV words), and a substantive [L4] are ALL required on EVERY AGREE and EVERY DISAGREE'),
   );
-  for (const rule of ['E-ANS', 'E-COL', 'E-PREM', 'E-HOLD', 'E-RES', 'E-KEY', 'E-TALLY']) {
+  for (const rule of ['E-ANS', 'E-COL', 'E-KEY', 'E-DSS', 'E-TALLY']) {
     assert.ok(JUDGE_ENFORCER_RULES.slice(JUDGE_ENFORCER_RULES.indexOf('RULE FOUR-LAYER PROOF')).includes(rule), `four-layer rule names ${rule}`);
   }
   assert.ok(REREAD_HEAD.includes('Write each ENFORCER: line whole on one line; separate the layers with |.'));

@@ -136,7 +136,7 @@ check(
   'Triple-Copy Mirror Lock (PANEL_METHOD_TOP/POSTURE_PART2/JUDGE_ENFORCER_JAGR), Draft Anchor, E-TALLY rules, & Rulings 382/383 neutrality',
   () => {
     const c7Phrase =
-      "In my LINK TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions; Commitment 8's standard of a fact that the quoted rows, read together, do not give stays on the collision and answer grades themselves). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.";
+      'In my LINK TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.';
     const c8Phrase =
       "When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING not COLLAPSED [0 or 1 conceded/unexhibited premises], 0 DEFENDER LINK BROKEN collisions, and no EXCLUSIVITY UNMET), the defender's unbroken chain stands under this chain-breaking burden, and LINK TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
     const c17Phrase =
@@ -269,8 +269,8 @@ check(
       'G3: RULE E-TALLY must NOT contain SPLIT-basis clause',
     );
     assert.ok(
-      JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF (it binds EVERY AGREE and EVERY DISAGREE you write on E-ANS, E-COL, E-PREM, E-HOLD, E-RES, E-KEY, E-TALLY, and on the second reading, for either side alike).'),
-      'Wave AC v3: RULE FOUR-LAYER PROOF binds BOTH AGREE and DISAGREE including E-TALLY',
+      JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF (it binds EVERY AGREE and EVERY DISAGREE you write on E-ANS, E-COL, E-KEY, E-DSS, E-TALLY, and on the second reading, for either side alike).'),
+      'Wave BF v0.69.0: RULE FOUR-LAYER PROOF binds BOTH AGREE and DISAGREE including E-TALLY',
     );
     assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), true, 'Wave AC v3: ENFORCER_FOUR_LAYER_RULES includes E-TALLY');
     const rceStart = JUDGE_ENFORCER_RULES.indexOf('RULE COMMITMENT ENFORCEMENT');

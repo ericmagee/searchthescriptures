@@ -144,22 +144,22 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   // Base constants untouched (`0`-byte diff for Oracle Defender & Plain profiles)
   check(
     'AO-P1c',
-    'REV50_ORACLE9, REV50_GUARDHOLD, REV50_CHAL_DD_DISCIPLINE untouched',
-    REV50_ORACLE9.includes('Write "It fits the link" only inside the [L4], after the layers.') &&
+    'REV50_ORACLE9, REV50_GUARDHOLD (Wave BF v0.69.0 Ruling 172), REV50_CHAL_DD_DISCIPLINE intact',
+    REV50_ORACLE9.includes('State how the pressed verse agrees with your link inside [L4] after the layers; never use the stock phrase "It fits the link" or "It fits D<n>".') &&
       REV50_GUARDHOLD.includes('Where you agree with a sense the opponent states, the same answer says what that sense leaves standing in your link, with its row.') &&
-      REV50_GUARDHOLD.includes('Write "It fits the link" only after the words that show the fit.') &&
+      REV50_GUARDHOLD.includes('State how the pressed verse agrees with your link inside [L4] after the layers; never use the stock phrase "It fits the link" or "It fits D<n>".') &&
       !REV50_CHAL_DD_DISCIPLINE.includes('PROSE GRANT vs FORMAL CONCESSION') &&
       !REV50_CHAL_DD_DISCIPLINE.includes('never write "I grant"'),
-    'base constants 100% intact',
+    'base constants updated per Wave BF v0.69.0',
   );
 
-  // Oracle Defender dsys receives untouched REV50_ORACLE9 & REV50_GUARDHOLD
+  // Oracle Defender dsys receives Wave BF v0.69.0 stock-phrase ban & complete-sentences rule (no Challenger-Oracle A1-opt text)
   check(
     'AO-P1d',
-    'Oracle Defender dsys has 0-byte diff (no Challenger-Oracle 2a/2b/2c or A1-opt text)',
+    'Oracle Defender dsys carries Wave BF v0.69.0 REV50_ORACLE9 & REV50_GUARDHOLD (no Challenger-Oracle A1-opt text)',
     plainVsOracle.dsys.includes('Where you agree with a sense the opponent states, the same answer says what that sense leaves standing in your link, with its row.') &&
-      plainVsOracle.dsys.includes('Write "It fits the link" only inside the [L4], after the layers.') &&
-      plainVsOracle.dsys.includes('Write "It fits the link" only after the words that show the fit.') &&
+      plainVsOracle.dsys.includes('State how the pressed verse agrees with your link inside [L4] after the layers; never use the stock phrase "It fits the link" or "It fits D<n>".') &&
+      !plainVsOracle.dsys.includes('Write "It fits the link"') &&
       !plainVsOracle.dsys.includes('PROSE GRANT vs FORMAL CONCESSION'),
     `oracle_dsys_bytes=${Buffer.byteLength(plainVsOracle.dsys, 'utf8')}`,
   );
@@ -174,12 +174,11 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   );
   check(
     'AO-P2b',
-    'Challenger Oracle csys applies 2b and 2c (replaces both "It fits the link" stock lines)',
-    oracleVsPlain.csys.includes('State how the pressed verse agrees with your link inside [L4] after the layers; never use the stock phrase "It fits the link".') &&
-      oracleVsPlain.csys.includes('State the fit in your own words from the layers; never use the stock phrase "It fits the link".') &&
+    'Challenger Oracle csys inherits Wave BF v0.69.0 stock-phrase ban (both "It fits the link" lines replaced)',
+    oracleVsPlain.csys.includes('State how the pressed verse agrees with your link inside [L4] after the layers; never use the stock phrase "It fits the link" or "It fits D<n>".') &&
       !oracleVsPlain.csys.includes('Write "It fits the link" only inside the [L4]') &&
       !oracleVsPlain.csys.includes('Write "It fits the link" only after the words that show the fit.'),
-    '2b + 2c active on isChalOracle only',
+    '2b + 2c inherited cleanly on both Oracle sides',
   );
 
   // Round prompts: C2 (2d dropped), C3 (A1, A1-opt, 3a, 3b), C4 (A1, A1-opt, A4), and Plain isolation

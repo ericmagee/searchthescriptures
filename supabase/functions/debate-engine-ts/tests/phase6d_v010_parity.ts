@@ -775,8 +775,8 @@ async function runTests(): Promise<void> {
       },
     });
     check(
-      'P6d-5b (NEW-TS1-8 / Wave I Catch 2): stageEnforcers carries canonical E-KEY guidance in cached system prefix alongside E-KEY items',
-      (jeSysSent.includes('RULE E-HOLD, E-RES & E-KEY') || jePromptSent.includes('RULE E-KEY')) &&
+      'P6d-5b (NEW-TS1-8 / Wave I Catch 2 / Wave BF Spot 3B): stageEnforcers carries canonical E-KEY guidance in cached system prefix alongside E-KEY items',
+      (jeSysSent.includes('RULE E-KEY (KEYSTONE).') || jePromptSent.includes('RULE E-KEY')) &&
         jePromptSent.includes('(E-KEY; seat chatgpt)'),
       'RULE E-KEY present',
     );

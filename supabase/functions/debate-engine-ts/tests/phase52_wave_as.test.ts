@@ -822,13 +822,17 @@ test('WAS-4: Full phase restatement in Oracle C1..C4 & D1..D4 (0 bleed to Plain,
     assert.equal(p.includes(ORACLE_CHAL_PHASE_OBJECTIVE_CORE.trim()), false, `Plain ${ck} must NOT receive Oracle phase core`);
     assert.equal(p.includes(chalTails[ck].trim()), false, `Plain ${ck} must NOT receive Oracle phase tail`);
   }
+  // Wave BF Spot 8: ORACLE_DEF_PHASE_TAIL_D4 emptied to avoid duplicating ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE
+  assert.equal(ORACLE_DEF_PHASE_TAIL_D4, '');
   for (const dk of ['D1', 'D2', 'D3', 'D4'] as const) {
     const o = buildRoundUserPrompt({ roundKey: dk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds });
     const p = buildRoundUserPrompt({ roundKey: dk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: false, rounds });
     assert.ok(o.includes(ORACLE_DEF_PHASE_WEAKNESS_CORE.trim()), `Oracle ${dk} missing phase weakness core`);
-    assert.ok(o.includes(defTails[dk].trim()), `Oracle ${dk} missing phase tail`);
+    if (defTails[dk].trim()) {
+      assert.ok(o.includes(defTails[dk].trim()), `Oracle ${dk} missing phase tail`);
+      assert.equal(p.includes(defTails[dk].trim()), false, `Plain ${dk} must NOT receive Oracle phase tail`);
+    }
     assert.equal(p.includes(ORACLE_DEF_PHASE_WEAKNESS_CORE.trim()), false, `Plain ${dk} must NOT receive Oracle phase core`);
-    assert.equal(p.includes(defTails[dk].trim()), false, `Plain ${dk} must NOT receive Oracle phase tail`);
   }
 
   // Locked C4_USER_TEMPLATE untouched (Plain C4 keeps NO NEW PRESS rule, zero Oracle strings)

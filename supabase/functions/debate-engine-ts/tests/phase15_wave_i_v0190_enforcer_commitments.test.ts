@@ -305,13 +305,13 @@ test('WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry
   );
   assert.ok(!/textually\s+open/i.test(JUDGE_ENFORCER_RULES), 'WALL-14890 F1: zero "textually open" wording in JUDGE_ENFORCER_RULES');
 
-  // Section 1A.3: Upgraded RULE E-COL, RULE E-PREM, RULE E-HOLD, E-RES & E-KEY (Catch 5: RIGHT: DOES NOT FOLLOW on E-HOLD!)
+  // Section 1A.3: Upgraded RULE E-COL and RULE E-KEY (Wave BF v0.69.0 Ruling 127/172 retired RULE E-PREM & E-HOLD/E-RES)
   assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-COL (a collision line D<n> vs C<m>). Check whether the quoted verses and all four layers'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-PREM (a single listed premise ruling from CONCEDED LINKS or CHALLENGER CONCEDED LINKS).'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-HOLD, E-RES & E-KEY (WHICH HOLDS, RESULT, and KEYSTONE).'));
-  const eHoldRule = JUDGE_ENFORCER_RULES.slice(JUDGE_ENFORCER_RULES.indexOf('RULE E-HOLD, E-RES & E-KEY'));
-  assert.ok(eHoldRule.includes('RIGHT: DOES NOT FOLLOW'), 'E-HOLD/E-RES must keep RIGHT: DOES NOT FOLLOW');
-  assert.ok(!eHoldRule.includes('RIGHT: UNDERDETERMINED'), 'Catch 5: NEVER instruct RIGHT: UNDERDETERMINED on E-HOLD');
+  assert.equal(JUDGE_ENFORCER_RULES.includes('RULE E-PREM ('), false, 'Wave BF v0.69.0: retired RULE E-PREM removed');
+  assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-KEY (KEYSTONE).'));
+  const eKeyRule = JUDGE_ENFORCER_RULES.slice(JUDGE_ENFORCER_RULES.indexOf('RULE E-KEY (KEYSTONE).'));
+  assert.ok(eKeyRule.includes('RIGHT: STANDS or RIGHT: BROKEN'), 'RULE E-KEY keeps RIGHT: STANDS or RIGHT: BROKEN');
+  assert.ok(!eKeyRule.includes('RIGHT: UNDERDETERMINED'), 'Catch 5: NEVER instruct RIGHT: UNDERDETERMINED on E-KEY');
 
   // Section 1B & 1C: REREAD_HEAD and buildSendBackUserPrompt
   assert.ok(REREAD_HEAD.includes('merely relabels an imported outside assumption, unquoted time boundary, or narrow-passage dismissal as [L4]'));
@@ -552,9 +552,9 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
   const afterEnf = await stageEnforcers(cp, mockTransports);
   assert.ok(jeCalls.length >= 1, 'Judge Enforcer call must execute');
   const firstCall = jeCalls[0];
-  // System message starts with verbatim operator mantra and contains canonical RULE E-HOLD, E-RES & E-KEY
+  // System message starts with verbatim operator mantra and contains canonical RULE E-KEY
   assert.equal(firstCall.messages[0].content.startsWith(EXACT_ENFORCER_MANTRA_BLOCK + '\n\n'), true);
-  assert.ok(firstCall.messages[0].content.includes('RULE E-HOLD, E-RES & E-KEY'));
+  assert.ok(firstCall.messages[0].content.includes('RULE E-KEY (KEYSTONE).'));
   // Catch 2: user message carries forwarded POINTS AT ISSUE and NO stale inline eKeyNote
   assert.ok(
     firstCall.messages[1].content.includes('POINTS AT ISSUE:\nAT ISSUE: "whether Genesis 1:2 excludes chain A"'),

@@ -3401,23 +3401,44 @@ export interface ErgoOversightResult {
  * distinct seat in `resolveEnforcerFailoverChain`). Returns `null` when `enforcer2` is not
  * configured (clean legacy fallback).
  */
-export function resolveOversightEnforcerSeat(
+/**
+ * Wave BF (`BUG-TS54-1`): returns the ordered list of distinct Oversight Enforcer candidates,
+ * starting with `cp.seats.enforcer2` (if distinct from active judges and `primarySeatUsed`)
+ * followed by all remaining distinct seats in `resolveEnforcerFailoverChain(cp)` so Oversight
+ * fails over cleanly on HTTP 429/5xx instead of immediately failing closed on a single seat.
+ * Returns `[]` when `enforcer2` is not configured (preserving legacy skipped behavior).
+ */
+export function resolveOversightEnforcerChain(
   cp: DebateCheckpoint,
   primarySeatUsed?: string | null,
-): ModelSeatConfig | null {
+): ModelSeatConfig[] {
   const enf2 = cp.seats?.enforcer2 || null;
-  if (!enf2 || !enf2.api_model) return null;
+  if (!enf2 || !enf2.api_model) return [];
   const seatedJudgeSeats = new Set<string>([
     ...((cp.seats?.judges || []).map(j => j.seat)),
     ...((cp.panel_judgments || []).filter(j => !j.removed).map(j => j.seat)),
   ]);
   const primaryNorm = String(primarySeatUsed || cp.seats?.enforcer?.seat || '').trim();
-  if (!seatedJudgeSeats.has(enf2.seat) && enf2.seat !== primaryNorm) {
-    return enf2;
+  const out: ModelSeatConfig[] = [];
+  const seen = new Set<string>();
+  const add = (s: ModelSeatConfig | null | undefined): void => {
+    if (!s || !s.api_model || seen.has(s.seat)) return;
+    if (s.seat === primaryNorm || seatedJudgeSeats.has(s.seat)) return;
+    seen.add(s.seat);
+    out.push(s);
+  };
+  add(enf2);
+  for (const s of resolveEnforcerFailoverChain(cp)) {
+    add(s);
   }
-  const chain = resolveEnforcerFailoverChain(cp);
-  const alt = chain.find(s => s.seat !== primaryNorm && !seatedJudgeSeats.has(s.seat) && Boolean(s.api_model));
-  return alt || null;
+  return out;
+}
+
+export function resolveOversightEnforcerSeat(
+  cp: DebateCheckpoint,
+  primarySeatUsed?: string | null,
+): ModelSeatConfig | null {
+  return resolveOversightEnforcerChain(cp, primarySeatUsed)[0] || null;
 }
 
 /**
@@ -3516,9 +3537,9 @@ export async function runErgoOversightGate(
   }
 
   const nowIso = new Date().toISOString();
-  const oversightSeat = resolveOversightEnforcerSeat(cp, opts?.primarySeatUsed);
-  if (!transports || !oversightSeat) {
-    const skipWhy = `OVERSIGHT_FAIL_CLOSED_SKIPPED (${stageLabel}): ${!oversightSeat ? 'enforcer2 not configured' : 'no transport'} (held=${items.length}/${items.length}; judge original line stands)`;
+  const oversightChain = resolveOversightEnforcerChain(cp, opts?.primarySeatUsed);
+  if (!transports || oversightChain.length === 0) {
+    const skipWhy = `OVERSIGHT_FAIL_CLOSED_SKIPPED (${stageLabel}): ${oversightChain.length === 0 ? 'enforcer2 not configured' : 'no transport'} (held=${items.length}/${items.length}; judge original line stands)`;
     for (const it of items) {
       vetoedById.set(it.id, skipWhy);
       logs.push({
@@ -3575,46 +3596,91 @@ export async function runErgoOversightGate(
     '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never a rule-only/count-only/commitment-only [L4]; state from [L1]-[L3] why the primary override fails.>\n\n' +
     itemsText;
 
-  const messages = injectEnforcerPostureTurns(
-    [
-      { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
-      { role: 'user', content: userPrompt },
-    ],
-    cp.enforcer_posture_exchanges?.[oversightSeat.seat],
-  );
-
-  const routed = routeBatchRestItem({
-    fam: oversightSeat.fam,
-    model: oversightSeat.api_model,
-    run_token: cp.run_token,
-    cache_suffix: `ergo_oversight:${oversightSeat.seat}`,
-    body: { model: oversightSeat.api_model, messages },
-  });
+  const baseMessages = [
+    { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+    { role: 'user', content: userPrompt },
+  ];
 
   const ovStage = `${stageLabel}_OVERSIGHT`;
+  let oversightSeat: ModelSeatConfig | null = null;
+  let messages = baseMessages;
+  let routed = routeBatchRestItem({
+    fam: oversightChain[0].fam,
+    model: oversightChain[0].api_model,
+    run_token: cp.run_token,
+    cache_suffix: `ergo_oversight:${oversightChain[0].seat}`,
+    body: { model: oversightChain[0].api_model, messages: baseMessages },
+  });
   let replyText = '';
-  try {
-    const ovT0 = Date.now();
-    const res = await transports.llm.call({
-      stage: ovStage,
-      seat: oversightSeat.seat,
-      fam: oversightSeat.fam,
-      model: oversightSeat.api_model,
-      max_tokens: seatMaxTokens(oversightSeat),
-      temperature: 0,
-      timeout_ms: PANEL_CALL_TIMEOUT_MS,
-      cache_key: routed.cache_key,
-      conv_id: routed.cache_key,
-      messages,
+  let lastErrMsg = '';
+  let lastTriedSeat: ModelSeatConfig = oversightChain[0];
+  const failedSeats: string[] = [];
+
+  for (let ovIdx = 0; ovIdx < oversightChain.length; ovIdx++) {
+    const candSeat = oversightChain[ovIdx];
+    lastTriedSeat = candSeat;
+    const candMessages = injectEnforcerPostureTurns(
+      baseMessages,
+      cp.enforcer_posture_exchanges?.[candSeat.seat],
+    );
+    const candRouted = routeBatchRestItem({
+      fam: candSeat.fam,
+      model: candSeat.api_model,
+      run_token: cp.run_token,
+      cache_suffix: `ergo_oversight:${candSeat.seat}`,
+      body: { model: candSeat.api_model, messages: candMessages },
     });
-    costs.push(toCallCostEntry(ovStage, oversightSeat.seat, oversightSeat.api_model, res));
-    replyText = String(res.text || '');
-    logSlotProgress(ovStage, oversightSeat.seat, 'ergo_oversight', Date.now() - ovT0, true, `items=${items.length}`);
-  } catch (err) {
-    collectPartialCosts(err, costs);
-    const errMsg = err instanceof Error ? err.message : String(err);
-    logSlotProgress(ovStage, oversightSeat.seat, 'ergo_oversight_err', 0, false, errMsg.slice(0, 120));
-    const fbWhy = `OVERSIGHT_FAIL_CLOSED_FALLBACK (${stageLabel}, seat=${oversightSeat.seat}): transport error (${errMsg.slice(0, 160)}); override held (judge original line stands)`;
+    const ovT0 = Date.now();
+    try {
+      const res = await transports.llm.call({
+        stage: ovStage,
+        seat: candSeat.seat,
+        fam: candSeat.fam,
+        model: candSeat.api_model,
+        max_tokens: seatMaxTokens(candSeat),
+        temperature: 0,
+        timeout_ms: PANEL_CALL_TIMEOUT_MS,
+        cache_key: candRouted.cache_key,
+        conv_id: candRouted.cache_key,
+        messages: candMessages,
+      });
+      costs.push(toCallCostEntry(ovStage, candSeat.seat, candSeat.api_model, res));
+      oversightSeat = candSeat;
+      messages = candMessages;
+      routed = candRouted;
+      replyText = String(res.text || '');
+      logSlotProgress(ovStage, candSeat.seat, 'ergo_oversight', Date.now() - ovT0, true, `items=${items.length}`);
+      break;
+    } catch (err) {
+      const beforeCostsLen = costs.length;
+      collectPartialCosts(err, costs);
+      const errMsg = err instanceof Error ? err.message : String(err);
+      lastErrMsg = errMsg;
+      if (costs.length === beforeCostsLen) {
+        costs.push(toFailedCallCostEntry(ovStage, candSeat.seat, candSeat.api_model, Date.now() - ovT0, errMsg));
+      }
+      failedSeats.push(candSeat.seat);
+      logSlotProgress(ovStage, candSeat.seat, 'ergo_oversight_err', Date.now() - ovT0, false, errMsg.slice(0, 120));
+      if (ovIdx + 1 < oversightChain.length) {
+        const nextSeat = oversightChain[ovIdx + 1];
+        logs.push({
+          run_token: cp.run_token,
+          seat: items[0].seat,
+          seat_role: seatRole,
+          kind: 'enforcer_check',
+          rule: 'E-ERGO-OVERSIGHT-FAILOVER',
+          item: `${candSeat.seat}->${nextSeat.seat}`,
+          reply_error: errMsg.slice(0, 500),
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `OVERSIGHT FAILOVER (${stageLabel}): ${candSeat.seat} failed (${errMsg.slice(0, 140)}); failing over to ${nextSeat.seat}`,
+          at: nowIso,
+        });
+      }
+    }
+  }
+
+  if (!oversightSeat) {
+    const fbWhy = `OVERSIGHT_FAIL_CLOSED_FALLBACK (${stageLabel}, seat=${lastTriedSeat.seat}${failedSeats.length > 1 ? `, tried=${failedSeats.join('->')}` : ''}): transport error (${lastErrMsg.slice(0, 160)}); override held (judge original line stands)`;
     for (const it of items) {
       vetoedById.set(it.id, fbWhy);
       logs.push({
@@ -3625,13 +3691,13 @@ export async function runErgoOversightGate(
         rule: 'E-ERGO-OVERSIGHT',
         item: it.id,
         flagged_line: it.flagged_line,
-        reply_error: errMsg.slice(0, 500),
+        reply_error: lastErrMsg.slice(0, 500),
         cure_status: 'HELD',
         cure_reason: fbWhy,
         at: nowIso,
       });
     }
-    return { approvedIds, vetoedById, logs, costs, oversightSeat: oversightSeat.seat };
+    return { approvedIds, vetoedById, logs, costs, oversightSeat: lastTriedSeat.seat };
   }
 
   const baseKjv =
@@ -3690,8 +3756,9 @@ export async function runErgoOversightGate(
       { role: 'assistant', content: replyText },
       { role: 'user', content: retryUserPrompt },
     ];
+    const retryStage = `${ovStage}_RETRY`;
+    const retryT0 = Date.now();
     try {
-      const retryStage = `${ovStage}_RETRY`;
       const retryRes = await transports.llm.call({
         stage: retryStage,
         seat: oversightSeat.seat,
@@ -3751,7 +3818,14 @@ export async function runErgoOversightGate(
         at: nowIso,
       });
     } catch (err) {
+      const retryBeforeCosts = costs.length;
       collectPartialCosts(err, costs);
+      if (costs.length === retryBeforeCosts) {
+        const retryErrMsg = err instanceof Error ? err.message : String(err);
+        costs.push(
+          toFailedCallCostEntry(retryStage, oversightSeat.seat, oversightSeat.api_model, Date.now() - retryT0, retryErrMsg),
+        );
+      }
     }
   }
 
@@ -4092,6 +4166,7 @@ export async function groundSendBackCandidatesWithEnforcer(
     `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\n` +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
     '- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
+    '- For E-LAY missing-layer items, use RIGHT: RE-EVALUATE (never DOES NOT FOLLOW, SPARED, COUNTED, or a grade flip).\n' +
     '- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\n' +
     itemsText;
 
@@ -5345,8 +5420,7 @@ async function runJudgeEnforcerForSeats(
               .join('\n\n');
             const fmt2User =
               'TARGETED [L4] TIGHTEN RETRY (E-ENF-FORMAT-RETRY-2): Your previous retry still failed deterministic validation below. ' +
-              'Keep your substantive ruling, [L1], [L2], and [L3] unchanged; tighten ONLY [L4] strictly to 120 characters or fewer ' +
-              `(strictly <= 130 chars; ${L4_MAX_CHARS_RULE}) and fix any listed OPEN/quote violation (use single quotes inside double quotes), replying with ONE ENFORCER: <id> line per listed ID:\n\n` +
+              `Keep your substantive ruling, [L1], [L2], and [L3] unchanged; ${L4_MAX_CHARS_RULE} Fix any listed OPEN/quote violation (use single quotes inside double quotes), replying with ONE ENFORCER: <id> line per listed ID:\n\n` +
               fmt2ErrorList;
             const fmt2Msgs = [
               { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
