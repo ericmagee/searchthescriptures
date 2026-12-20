@@ -101,3 +101,12 @@ B6. No send-back or enforcer mark stands in any of the three judgments. NOT CHEC
 
 ### C. What I did not read or check
 Enforcer rows; the Oracle system and round prompts at the live commit (so no ABSENT line on a prompt is written here; A1 to A4 name what the served sights order and what the rounds hold, not what the prompt lacks); the intermediate run ODV1-mxvg5ckd-1ng9gxmg; line numbers of judgment 1545.
+
+### D. W4 TRUE reply (W4's words, from its file aar/w4/run60/run61_w3items_true_w4.md, commit cb7db160; that file NOT READ by me)
+- A3: KEYSTONE STANDS means no collision broke D5 and D5 was not conceded; an unfooted grade never breaks the keystone (verdict_ledger.ts 1033-1052). Every unfooted link counts toward COLLAPSED, pressed or not. Whether that is right: NO RULE COVERS IT.
+- B3: the AUDIT v61 BROKEN LINES words print whenever a side is COLLAPSED, not when breaks > 0. Fixed text, not a wrong line. B3 is withdrawn as a bug.
+- A4, B2: the [L2] list is a round-robin by word position across the cited verses; each Strong's number appears once, under the first verse that reaches it, up to a 40,000-character cap. So Matthew 1:23 shows "behold", parthenos sits under Luke 1:27, nomizo has no row. The prompt rule ties [L2] to the list only, though the served sights hold both words. Cause of V4: engine and prompt.
+- B1: minimax4 timed out at 660 s with no content and no retry; ergo seated as reserve; the roster in the record was not refreshed.
+- B6: the enforcer log has no send-back rows.
+- My CLOSING counts were not recounted by W4.
+- W1: team report on this run is WALL-16054; my items 1 to 4 go as an addendum after W4's TRUE.
