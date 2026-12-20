@@ -8,7 +8,10 @@ judgment 1541 lines 1, 7 to 10, 13, 15, 19, 31 to 41, 116 to 123, 142 (line numb
 [CR3] LINK 4, LINK 5, LINK 6 and the unsupported-premise list; [CR4] whole.
 NOT READ: [CR1], [CR2], [CR3] LINK 1 to LINK 3, the challenger's four rounds (its sentences below are as quoted in the
 judgment and in [CR3], [CR4]), the enforcer rows, the Oracle prompt. So no cause is put on the prompt here.
-Verses below were pulled from kjv_verses in this turn. Counts are by SQL on the stored rounds.
+Verses quoted in the layer readings were pulled from kjv_verses in this turn (Matthew 1:18, 1:20, 1:22 to 1:25, 17:5;
+Luke 1:27, 1:31, 1:32, 1:34 to 1:37; Isaiah 7:14, 7:16, 8:3; Romans 1:3, 1:4; John 3:6; Acts 1:8; Genesis 18:14). Every
+other reference is named only as what the Oracle or the judge laid, as stored in the round or the judgment, not pulled.
+Counts are by SQL on the stored rounds.
 Judge lines set against a guard are PANEL MEASURE (outside ruling 383), not a judge fault.
 
 ## Summary
