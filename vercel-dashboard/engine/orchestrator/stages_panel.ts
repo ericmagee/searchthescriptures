@@ -1035,7 +1035,7 @@ async function evaluateWaveBjSeatReply(
   }
 
   let defects = ledger
-    ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn).defects
+    ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist).defects
     : [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON' }];
 
   // Step 2: 1 bounded format/citation retry on mechanical or JSON defect before separate Reserve disqualification
@@ -1059,7 +1059,7 @@ async function evaluateWaveBjSeatReply(
       thread = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
       ledger = parseJudgeLedgerJson(retryRes.text, checklist);
       defects = ledger
-        ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn).defects
+        ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist).defects
         : [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON on Step 2 retry' }];
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

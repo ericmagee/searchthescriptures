@@ -128,8 +128,8 @@ export interface PanelSeatSummary {
 }
 
 export interface PanelVerdictResult {
-  outcome: 'DEFENDER PREVAILS' | 'CHALLENGER PREVAILS' | 'UNDERDETERMINED' | 'NO VERDICT';
-  panel_verdict: 'HELD' | 'BROKEN' | 'SPLIT' | 'NO VERDICT';
+  outcome: 'DEFENDER PREVAILS' | 'CHALLENGER PREVAILS' | 'UNDERDETERMINED' | 'UNGRADED \u2014 REVIEW' | 'NO VERDICT';
+  panel_verdict: 'HELD' | 'BROKEN' | 'CONTESTED' | 'SPLIT' | 'NO VERDICT';
   panel_split: string | null;
   seated_count: number;
   defender_wins: number;
@@ -146,7 +146,9 @@ export interface LedgerDefect {
     | 'ANSWER_QUOTE_NOT_IN_BLOCK'
     | 'FALSE_UNANSWERED'
     | 'MISSING_FOUR_PARTS'
-    | 'INTERNAL_CONTRADICTION';
+    | 'INTERNAL_CONTRADICTION'
+    | 'NARROWED_BROKEN_CONTRADICTION'
+    | 'UNDECLARED_LINK_ID';
   reason: string;
 }
 
@@ -566,8 +568,42 @@ export function validateJudgeLedger(
   ledger: VerdictLedger,
   rounds: Record<string, string | null | undefined>,
   kjvCheckFn?: (verse: string, l1Text: string) => boolean,
+  checklist?: CanonicalChecklist | null,
 ): LedgerValidationResult {
   const defects: LedgerDefect[] = [];
+
+  const declaredDefIds = new Set<string>(
+    (checklist?.defender_links?.length
+      ? checklist.defender_links.map(l => l.id)
+      : (ledger.links || []).filter(l => l.side === 'DEFENDER').map(l => l.id)
+    ).map(id => String(id || '').trim().toUpperCase()).filter(Boolean),
+  );
+  const declaredChalIds = new Set<string>(
+    (checklist?.challenger_links?.length
+      ? checklist.challenger_links.map(l => l.id)
+      : (ledger.links || []).filter(l => l.side === 'CHALLENGER').map(l => l.id)
+    ).map(id => String(id || '').trim().toUpperCase()).filter(Boolean),
+  );
+
+  const brokenDefIds = new Set<string>();
+  const brokenChalIds = new Set<string>();
+  for (const c of ledger.collisions || []) {
+    if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) brokenDefIds.add(c.def_link.trim().toUpperCase());
+    if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) brokenChalIds.add(c.chal_link.trim().toUpperCase());
+  }
+
+  for (const l of ledger.links || []) {
+    if (l.status !== 'NARROWED_SPARED') continue;
+    const id = l.id.trim().toUpperCase();
+    const brokenSet = l.side === 'DEFENDER' ? brokenDefIds : brokenChalIds;
+    if (brokenSet.has(id)) {
+      defects.push({
+        item_id: l.id,
+        code: 'NARROWED_BROKEN_CONTRADICTION',
+        reason: `${l.side} ${l.id} cannot be both NARROWED_SPARED and broken in a collision`,
+      });
+    }
+  }
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
   for (const ac of ledger.answer_checks) {
@@ -603,7 +639,15 @@ export function validateJudgeLedger(
   for (const c of ledger.collisions) {
     if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
     const brokenSide: LedgerSide = c.grade === 'DEFENDER_LINK_BROKEN' ? 'DEFENDER' : 'CHALLENGER';
-    const brokenLinkId = brokenSide === 'DEFENDER' ? c.def_link.toUpperCase() : c.chal_link.toUpperCase();
+    const brokenLinkId = brokenSide === 'DEFENDER' ? c.def_link.trim().toUpperCase() : c.chal_link.trim().toUpperCase();
+    const declaredIds = brokenSide === 'DEFENDER' ? declaredDefIds : declaredChalIds;
+    if (!brokenLinkId || (declaredIds.size > 0 && !declaredIds.has(brokenLinkId))) {
+      defects.push({
+        item_id: c.id,
+        code: 'UNDECLARED_LINK_ID',
+        reason: `${c.id} breaks undeclared ${brokenSide} link ID "${brokenLinkId || '(empty)'}"`,
+      });
+    }
     const pressedVerse = String(c.pressed_verse || c.verse || '').trim();
     const quotedAnswer = String(c.quoted_answer || '').trim();
     const whyNotFit = String(c.why_not_fit || '').trim();
@@ -728,8 +772,11 @@ export function deriveSeatOutcome(
   const emptyZero: SideBreakdown = { breaks: 0, unfooted: 0, conceded: 0, narrow_cap: 0, total: 0 };
   if (
     !ledger ||
-    (!Array.isArray(ledger.links) && !Array.isArray(ledger.collisions)) ||
-    (ledger.links.length === 0 && ledger.collisions.length === 0 && ledger.answer_checks.length === 0)
+    !Array.isArray(ledger.links) ||
+    !Array.isArray(ledger.collisions) ||
+    (ledger.links.length === 0 &&
+      ledger.collisions.length === 0 &&
+      (!Array.isArray(ledger.answer_checks) || ledger.answer_checks.length === 0))
   ) {
     return {
       verdict_tag: 'BROKEN',
@@ -763,7 +810,10 @@ export function deriveSeatOutcome(
     }
   }
 
-  const computeSide = (side: LedgerSide, brokenSet: Set<string>): { bd: SideBreakdown; failedIds: Set<string> } => {
+  const computeSide = (
+    side: LedgerSide,
+    brokenSet: Set<string>,
+  ): { bd: SideBreakdown; concededSet: Set<string> } => {
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
     const unfootedSet = new Set<string>();
     const concededSet = new Set<string>();
@@ -776,7 +826,8 @@ export function deriveSeatOutcome(
       } else if (l.status === 'CONCEDED') {
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
       } else if (l.status === 'NARROWED_SPARED') {
-        narrowedSpared++;
+        // F2: exclude links already broken in a collision so a link is never double-counted
+        if (!brokenSet.has(id)) narrowedSpared++;
       }
     }
 
@@ -785,14 +836,14 @@ export function deriveSeatOutcome(
     const unfooted = unfootedSet.size;
     const conceded = concededSet.size;
     const total = breaks + unfooted + conceded + narrowCap;
-    const failedIds = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet]);
-    return { bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total }, failedIds };
+    return { bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total }, concededSet };
   };
 
   const defCalc = computeSide('DEFENDER', brokenDef);
   const chalCalc = computeSide('CHALLENGER', brokenChal);
 
-  // Derive keystone strictly from Defender's keystone link (explicit `is_keystone` or highest D<n>)
+  // F1 (`WALL-15804` / `Q2`): keystone breaks ONLY on explicit collision break (`DEFENDER_LINK_BROKEN`),
+  // explicit `CONCEDED` (Commitment 15), or `cfoDef` -- NEVER for `UNFOOTED_L4` or `NARROWED_SPARED`.
   const defLinks = (ledger.links || []).filter(l => l.side === 'DEFENDER');
   let keystoneId = defLinks.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() || '';
   if (!keystoneId && defLinks.length > 0) {
@@ -807,7 +858,9 @@ export function deriveSeatOutcome(
     }
   }
   const keystone: 'STANDS' | 'BROKEN' =
-    cfoDef || (keystoneId !== '' && defCalc.failedIds.has(keystoneId)) ? 'BROKEN' : 'STANDS';
+    cfoDef || (keystoneId !== '' && (brokenDef.has(keystoneId) || defCalc.concededSet.has(keystoneId)))
+      ? 'BROKEN'
+      : 'STANDS';
 
   const defense_standing: StandingLabel =
     cfoDef || keystone === 'BROKEN' || defCalc.bd.total >= 2
@@ -899,6 +952,21 @@ export function aggregatePanelOutcomes(seats: PanelSeatSummary[]): PanelVerdictR
     if (s.derived.verdict_tag === 'HELD') heldCount++;
     else brokenCount++;
     if (s.derived.dual_self_supported_alarm) dualAlarmSeats.push(s.seat);
+  }
+
+  // N3: align 2-seat HELD+BROKEN split with live governing SQL `public.derive_debate_outcome` (stages_persist.ts:1903-1959).
+  if (n === 2 && heldCount === 1 && brokenCount === 1) {
+    return {
+      outcome: 'UNGRADED \u2014 REVIEW',
+      panel_verdict: 'CONTESTED',
+      panel_split: '1-1',
+      seated_count: n,
+      defender_wins: dw,
+      challenger_wins: cw,
+      undetermined: uw,
+      dual_alarm_seats: dualAlarmSeats,
+      dual_self_supported_alarm: dualAlarmSeats.length > 0,
+    };
   }
 
   const maj = Math.floor(n / 2) + 1;
