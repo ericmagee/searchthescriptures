@@ -770,7 +770,7 @@ export function formatDebateMarkdown(
     '## How to read this debate',
     'Isaiah 28:10 KJV: "For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little."',
     'Layers: [L1] KJV text, [L2] Hebrew/Greek original word and lexicon gloss, [L3] cross-reference scripture, [L4] inference resting on at least two lower layers.',
-    'Standings follow conceded link count c (two-strike collapse): c=0 SELF-SUPPORTED, c=1 (with L>=2) PROP-DEPENDENT, c>=2 (or c>=L) COLLAPSED. When the Defender wins with 0 broken links on both sides (0 vs 0), the Challenger standing is labeled UNPROVEN (0 broken links, failed to break an unbroken Defense).',
+    'Standings follow conceded link count c (two-strike collapse): c=0 SELF-SUPPORTED, c=1 (with L>=2) PROP-DEPENDENT, c>=2 (or c>=L) COLLAPSED. When the Defender wins with c=0 on both sides (0 vs 0: zero failed links across breaks, unfooted, conceded, and narrow_cap), the Challenger standing is labeled UNPROVEN (c=0, failed to break an unbroken Defense).',
   ].join('\n\n');
 
   // 8. Debate Speeches (Constructive, Rebuttal, Link Examination, Closing Statement)

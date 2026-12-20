@@ -393,7 +393,12 @@ async function main(): Promise<void> {
     const transcript = formatDebateMarkdown(cpMock);
     assert.ok(transcript.includes('CHAL UNPROVEN (0: b=0, u=0, c=0, nc=0)'), 'Transcript renders CHAL UNPROVEN');
     assert.ok(transcript.includes('[ALARM -- RULING 176] BOTH SIDES SELF-SUPPORTED (0 vs 0)'), 'Transcript keeps Ruling 176 alarm banner');
-    assert.ok(transcript.includes('Challenger standing is labeled UNPROVEN'), 'Transcript legend explains UNPROVEN');
+    assert.ok(
+      transcript.includes(
+        'When the Defender wins with c=0 on both sides (0 vs 0: zero failed links across breaks, unfooted, conceded, and narrow_cap), the Challenger standing is labeled UNPROVEN (c=0, failed to break an unbroken Defense).',
+      ),
+      'Transcript legend accurately defines UNPROVEN by c=0 failure total (breaks, unfooted, conceded, narrow_cap)',
+    );
   });
 
   await test('T4: Dashboard odv1.js parses CHAL UNPROVEN and preserves Ruling 176 alarm without bleed', () => {
