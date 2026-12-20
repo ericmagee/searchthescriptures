@@ -842,8 +842,8 @@ export function buildWaveBjAgreementEcho(
  */
 export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE =
   'UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY (symmetric both sides): ' +
-  'An [L4] inference is "UNFOOTED_L4" ONLY when the block stating it exhibits fewer than two prior layers ([L1]-[L3]) or fails to show how those rows connect to the inference. ' +
-  'That no single quoted verse states an [L4] conclusion in its own words is NEVER a reason to grade it "UNFOOTED_L4": an [L4] is an inference by definition, and demanding a single stating verse is the retired stating-verse test. ' +
+  'An [L4] inference is "UNFOOTED_L4" ONLY when the block stating it exhibits fewer than two prior layers ([L1]-[L3]) for it; that one test applies to the defender and the challenger alike. ' +
+  'That no quoted row states an [L4] is never a reason to grade it "UNFOOTED_L4": an [L4] is an inference by definition, and demanding a verse that states it is the retired stating-verse test. ' +
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 
 /**
@@ -1056,7 +1056,7 @@ export function buildFinalOversightMessages(
     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
     '- For each `(seat, item_id)`, emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`).',
     '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY: Inspect `pressed_verse`, `quoted_answer`, and `why_not_fit` directly. VETO any break that answers only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses standing in that block or round -- including any `why_not_fit` that lists `MEETS:` steps without refuting each named step; a misreading is NEVER a failed link) and VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break).',
-    '- ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE + ' VETO any "UNFOOTED_L4" that applies the retired single-verse stating test when the block exhibits >=2 prior layers ([L1]-[L3]) and shows the link, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.',
+    '- ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE + ' VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]), and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.',
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`): When a judge silently omitted a Central Enforcer disagreement in Reconsideration without a four-layer `HOLD` refutation, verify its adverse grade strictly against the transcript and VETO if ungrounded.',
     '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with the Central Enforcer reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding.',
     '',

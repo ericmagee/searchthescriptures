@@ -238,12 +238,18 @@ async function main(): Promise<void> {
         `${label} includes shared symmetric boundary header`,
       );
       assert.ok(
-        txt.includes('exhibits fewer than two prior layers ([L1]-[L3])'),
-        `${label} restores L180 <2 prior layers UNFOOTED_L4 test`,
+        txt.includes('exhibits fewer than two prior layers ([L1]-[L3]) for it; that one test applies to the defender and the challenger alike.'),
+        `${label} restores exact L180 single objective <2 prior layers UNFOOTED_L4 test (A1)`,
       );
       assert.ok(
-        txt.includes('demanding a single stating verse is the retired stating-verse test'),
-        `${label} bans retired single-verse stating test`,
+        txt.includes('That no quoted row states an [L4] is never a reason to grade it "UNFOOTED_L4": an [L4] is an inference by definition, and demanding a verse that states it is the retired stating-verse test.'),
+        `${label} restores exact L180 retired stating-verse ban (F1)`,
+      );
+      assert.ok(
+        !txt.includes('no single quoted verse') &&
+          !txt.includes('single-verse') &&
+          !txt.includes('fails to show how'),
+        `${label} excludes narrowed F1 ("single") and widened A1 ("fails to show how") wording`,
       );
       assert.ok(
         txt.includes('actually contradict or exclude the link') &&
@@ -258,9 +264,10 @@ async function main(): Promise<void> {
     }
 
     assert.ok(
-      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired single-verse stating test') &&
-        ovSys.includes('VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion'),
-      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 and non-statement breaks',
+      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]),') &&
+        ovSys.includes('VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion') &&
+        !ovSys.includes('and shows the link'),
+      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 (>=2 prior layers) and non-statement breaks (F1+A1)',
     );
   });
 
