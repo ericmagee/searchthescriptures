@@ -1,4 +1,10 @@
 import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
+import type {
+  CanonicalChecklist,
+  DerivedSeatOutcome,
+  EnforcerReferenceTable,
+  VerdictLedger,
+} from '../core/verdict_ledger.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
 import type { GuardRowLike } from '../core/round_audit.ts';
 import type { SendBackItemSpec } from '../core/sendback.ts';
@@ -354,6 +360,9 @@ export interface JudgeSeatOutcome {
   conversation_messages?: Array<{ role: string; content: string }>;
   sb_items?: Array<Record<string, unknown>>;
   gate_items?: Array<Record<string, unknown>>;
+  /** Wave BJ (`v0.73.0`): atomic structured Verdict Ledger and pure derived outcome. */
+  verdict_ledger?: VerdictLedger | null;
+  derived_outcome?: DerivedSeatOutcome | null;
 }
 
 export interface CallCostEntry {
@@ -556,6 +565,9 @@ export interface DebateCheckpoint {
   } | null;
   enforcer_state?: EnforcerStateData | null;
   panel_prompts: Array<{ seat: string; fam: ProviderFamily; api_model: string; messages: Array<{ role: string; content: string }> }>;
+  /** Wave BJ (`v0.73.0`): shared canonical checklist and 1x blind Central Enforcer reference table. */
+  canonical_checklist?: CanonicalChecklist | null;
+  central_enforcer_ref?: EnforcerReferenceTable | null;
   panel_meta?: PanelMetaData | null;
   l2chk_block?: string | null;
   qr_result: {

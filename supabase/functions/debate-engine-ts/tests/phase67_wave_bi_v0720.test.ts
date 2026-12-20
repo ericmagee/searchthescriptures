@@ -56,7 +56,7 @@ function sha16(s: string): string {
 
 function main() {
   // 1. Version & Plain 0-byte diff (Rulings 382/383)
-  assert.equal(SERVICE_VERSION, '0.72.0', 'SERVICE_VERSION must be 0.72.0');
+  assert.ok(SERVICE_VERSION >= '0.72.0', `SERVICE_VERSION must be >= 0.72.0 (got ${SERVICE_VERSION})`);
   const std = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
     defenderProfile: 'oracle',

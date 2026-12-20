@@ -2,6 +2,7 @@ import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { buildRuling176SeatTrail, hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
+import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
 
@@ -644,10 +645,13 @@ export function formatDebateMarkdown(
     `**Challenger:** ${C} (${cp.request.challenger.profile})`,
     '**Judges:**\n' +
       seated
-        .map(
-          (j, idx) =>
-            `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links})`,
-        )
+        .map((j, idx) => {
+          const ld = parseLedgerDetailLine(j.raw_text);
+          const standingDetail = ld
+            ? `DEF ${ld.def_standing} (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${ld.keystone}) vs CHAL ${ld.chal_standing} (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap})`
+            : `DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links}`;
+          return `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (${standingDetail})`;
+        })
         .join('\n'),
     (() => {
       // Exact live Format Markdown L284-288: send_back + UNCURED + E-PREM/E-ANS listed per seat
@@ -683,10 +687,21 @@ export function formatDebateMarkdown(
           `| Standing Alarm | ACTIVE (Ruling 176: BOTH SIDES SELF-SUPPORTED 0 vs 0 -- ${dualAlarmSeatNames}) |`,
         ]
       : []),
-    ...seated.map(
-      (j, idx) =>
-        `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links})${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`,
-    ),
+    ...seated.map((j, idx) => {
+      const ld = parseLedgerDetailLine(j.raw_text);
+      const standingCell = ld
+        ? `DEF ${ld.def_standing} (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${ld.keystone}) / CHAL ${ld.chal_standing} (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap})`
+        : `DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links})`;
+      return `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- ${standingCell}${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`;
+    }),
+    ...(allJudgments.some(j => j.removed)
+      ? [
+          `| Disqualified | ${allJudgments
+            .filter(j => j.removed)
+            .map(j => `${formatTranscriptSeat(j.seat)} (${j.removed_reason || 'removed'})`)
+            .join('; ')} |`,
+        ]
+      : []),
     `| Reserve | ${cp.seats?.reserve ? `${formatTranscriptSeat(cp.seats.reserve.seat)} (${cp.seats.reserve.api_model})` : 'none'} |`,
     `| Run token | ${cp.run_token} (${date}) |`,
   ].join('\n');
@@ -1297,16 +1312,35 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
       oorMatches.push(`${rd} ${m[0]}`);
     }
   }
+  const verdictLedgers: Record<string, unknown> = {};
+  for (const j of seated) {
+    if (j.verdict_ledger) verdictLedgers[j.seat] = j.verdict_ledger;
+  }
+  const disqualifiedSeats = allJudgments
+    .filter(j => j.removed)
+    .map(j => ({ seat: j.seat, reason: j.removed_reason || 'removed' }));
+
   const concededSplit = seated.length
     ? {
         defender_total: seated.reduce((a, j) => a + Number(j.conceded_links || 0), 0),
         challenger_total: seated.reduce((a, j) => a + Number(j.challenger_conceded_links || 0), 0),
-        by_seat: seated.map(j => ({
-          seat: j.seat,
-          def: j.conceded_links,
-          chal: j.challenger_conceded_links,
-          split: j.conceded_split ?? null,
-        })),
+        by_seat: seated.map(j => {
+          const ld = parseLedgerDetailLine(j.raw_text);
+          const derived = j.derived_outcome || null;
+          return {
+            seat: j.seat,
+            def: j.conceded_links,
+            chal: j.challenger_conceded_links,
+            split: derived ? derived.conceded_split : (j.conceded_split ?? null),
+            standing_def: derived?.defense_standing ?? ld?.def_standing ?? j.defense_standing,
+            standing_chal: derived?.challenge_standing ?? ld?.chal_standing ?? j.challenge_standing,
+            keystone: derived?.keystone ?? ld?.keystone ?? null,
+            breakdown_def: derived?.def_breakdown ?? (ld ? { breaks: ld.def_breaks, unfooted: ld.def_unfooted, conceded: ld.def_conceded, narrow_cap: ld.def_narrow_cap, total: ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap } : null),
+            breakdown_chal: derived?.chal_breakdown ?? (ld ? { breaks: ld.chal_breaks, unfooted: ld.chal_unfooted, conceded: ld.chal_conceded, narrow_cap: ld.chal_narrow_cap, total: ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap } : null),
+          };
+        }),
+        ...(Object.keys(verdictLedgers).length > 0 ? { verdict_ledgers: verdictLedgers } : {}),
+        disqualified_seats: disqualifiedSeats,
       }
     : null;
 
@@ -1819,14 +1853,14 @@ export async function stagePersistAndDrive(
         judge_seat: j.seat,
         judge_api_model: j.api_model,
         verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
-        verdict_tag: j.framework_verdict,
+        verdict_tag: j.derived_outcome ? j.derived_outcome.verdict_tag : j.framework_verdict,
         defense_standing: j.defense_standing,
         challenge_standing: j.challenge_standing,
         conceded_links: j.conceded_links,
         challenger_conceded_links: j.challenger_conceded_links,
         finish_reason: j.finish_reason ?? null,
-        drv_uncured: j.drv_uncured,
-        conceded_split: j.conceded_split ?? null,
+        drv_uncured: j.removed ? Math.max(1, Number(j.drv_uncured || 0)) : Number(j.drv_uncured || 0),
+        conceded_split: j.derived_outcome ? j.derived_outcome.conceded_split : (j.conceded_split ?? null),
       },
     });
     const rec = jRes && typeof jRes === 'object' ? (jRes as { recorded?: unknown; truncated?: unknown; operation?: unknown }) : null;

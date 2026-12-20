@@ -30,7 +30,14 @@ function odSide(e,p,m){return odRName(e,m)+(String(p||'')==='oracle'?' as The Or
 function odOpts(pre,sel){return ODV1_PICK.map(function(x){var off=!!ODV1_NOKEY[x[0]];var ver=ODV1_VER[x[0]];return '<option value="'+x[0]+'"'+(off?' disabled':'')+(x[0]===sel&&!off?' selected':'')+'>'+pre+esc(x[1])+(ver?' ('+esc(ver)+')':'')+(off?' (key needed)':'')+'</option>';}).join('');}
 function odOracle(me,other){if(odVal(me)==='oracle'){var o=document.getElementById(other);if(o)o.value='plain';}}
 function odJName(e,m){return odMName(m)||(e==='deepseek'?'DeepSeek':odEng(e));}
+function odLedgerDetail(raw){
+ var txt=String(raw||'');if(!txt)return null;
+ var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/);
+ if(!m)return null;
+ return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),keystone:m[7],chal_standing:m[8],chal_breaks:Number(m[9]),chal_unfooted:Number(m[10]),chal_conceded:Number(m[11]),chal_narrow_cap:Number(m[12])};
+}
 function odJudgeWord(j,row){
+ if(!j)return 'UNDERDETERMINED';
  var rw=String(j&&j.result_word||'').trim().toUpperCase();
  if(rw==='DEFENDER WINS'||rw==='CHALLENGER WINS'||rw==='UNDERDETERMINED')return rw;
  var raw=String(j&&j.verdict_raw||'');
@@ -38,6 +45,12 @@ function odJudgeWord(j,row){
   var m,last=null,re=/\[AUDIT\s+v61:\s*ENGINE\s+RESULT[^\]]*\bWORD:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/gi;
   while((m=re.exec(raw))!==null)last=m[1].replace(/\s+/g,' ').toUpperCase();
   if(last)return last;
+  var ld=odLedgerDetail(raw);
+  if(ld){
+   var defStands=(ld.def_standing!=='COLLAPSED'&&ld.keystone!=='BROKEN');
+   var chalStands=(ld.chal_standing!=='COLLAPSED');
+   return defStands?'DEFENDER WINS':(chalStands?'CHALLENGER WINS':'UNDERDETERMINED');
+  }
   var rm,rLast=null,rRe=/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RESULT[*_`]*\s*:\s*[*_`]*\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/gim;
   while((rm=rRe.exec(raw))!==null)rLast=rm[1].replace(/\s+/g,' ').toUpperCase();
   if(rLast)return rLast;
@@ -183,7 +196,7 @@ function odOpen(id){
    +row('Panel',esc(panelDisp||'not finished')+(step2Split?' ('+esc(step2Split)+')':'')+(J.length?' &middot; '+odJLine(J,d):''))
    +row('Date',esc(ctm(d.created_at))+(d.run_token?' &middot; run '+esc(d.run_token):''))
    +'</div>';
-  h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){var jw=odJudgeWord(j,d),jdss=isSeatDualSelfSupported(j);return '<div class="item od-item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub">'+esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):'')+'</span><div class="od-tags"><span class="tag '+odTagCls(jw)+'">'+esc(jw)+'</span>'+(jdss?'<span class="tag t-red">ALARM: 0 vs 0 BOTH SELF-SUPPORTED</span>':'')+'</div></div></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item od-item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(step2Split)+'</span><div class="od-tags"><span class="tag '+odTagCls(panelDisp)+'">'+esc(panelDisp||'?')+'</span>'+(dssPanel?'<span class="tag t-red">ALARM: 0 vs 0 BOTH SELF-SUPPORTED</span>':'')+'</div></div></div></div>';
+  h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){var jw=odJudgeWord(j,d),jdss=isSeatDualSelfSupported(j),ld=odLedgerDetail(j&&j.verdict_raw);var subTxt=ld?(esc(j.model||'')+' &middot; DEF '+esc(ld.def_standing)+' (b='+ld.def_breaks+', u='+ld.def_unfooted+', c='+ld.def_conceded+', nc='+ld.def_narrow_cap+', KS='+esc(ld.keystone)+') &middot; CHAL '+esc(ld.chal_standing)+' (b='+ld.chal_breaks+', u='+ld.chal_unfooted+', c='+ld.chal_conceded+', nc='+ld.chal_narrow_cap+')'):(esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):''));return '<div class="item od-item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub" style="white-space:normal">'+subTxt+'</span><div class="od-tags"><span class="tag '+odTagCls(jw)+'">'+esc(jw)+'</span>'+(jdss?'<span class="tag t-red">ALARM: 0 vs 0 BOTH SELF-SUPPORTED</span>':'')+'</div></div></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item od-item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(step2Split)+'</span><div class="od-tags"><span class="tag '+odTagCls(panelDisp)+'">'+esc(panelDisp||'?')+'</span>'+(dssPanel?'<span class="tag t-red">ALARM: 0 vs 0 BOTH SELF-SUPPORTED</span>':'')+'</div></div></div></div>';
   h+=turn('Defender &mdash; '+esc(D)+' &middot; Constructive [CR1]','who-def',odSAN(d.def_r1));
   h+=turn('Challenger &mdash; '+esc(C)+' &middot; Constructive [DR1]','who-cha',odSAN(d.cha_r1));
   h+=turn('Defender &mdash; '+esc(D)+' &middot; Rebuttal [CR2]','who-def',odSAN(d.def_r2));

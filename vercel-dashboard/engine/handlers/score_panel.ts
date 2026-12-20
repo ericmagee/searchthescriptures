@@ -1,5 +1,6 @@
 import { ContractError, evaluateOption1ChainSurvival } from '../core/contracts.ts';
 import { hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
+import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 
 export interface PanelSeatScoreInput {
   seat: string;
@@ -173,6 +174,22 @@ function extractRawCollisionBrokenCounts(
 function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' {
   const v = normVerdict(j.framework_verdict);
   if (v === 'OTHER') return 'UNDERDETERMINED';
+
+  // Wave BJ (`v0.73.0`, `Rulings 184 & 185`, `L1`): authoritative [LEDGER DETAIL] 3-line matrix.
+  const ledgerDetail = parseLedgerDetailLine(j.raw_text);
+  if (ledgerDetail) {
+    const defStands = ledgerDetail.def_standing !== 'COLLAPSED' && ledgerDetail.keystone !== 'BROKEN';
+    const chalStands = ledgerDetail.chal_standing !== 'COLLAPSED';
+    const bjWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' = defStands
+      ? 'DEFENDER WINS'
+      : chalStands
+        ? 'CHALLENGER WINS'
+        : 'UNDERDETERMINED';
+    const ewBj = normEngineWord(j.engine_result_word);
+    if (ewBj === null) return bjWord;
+    if (ewBj === 'UNDERDETERMINED') return 'UNDERDETERMINED';
+    return bjWord === ewBj ? ewBj : 'UNDERDETERMINED';
+  }
 
   // WALL-15857 F1: treat missing (`undefined`), `null`, and empty/whitespace `raw_text` identically
   // as emptyRawText=true (never coerce keyState from verdict_tag).

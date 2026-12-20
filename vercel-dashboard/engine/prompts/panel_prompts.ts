@@ -19,6 +19,11 @@ import {
   buildLinkRoundFormNote,
   type PanelPreCheckInput,
 } from '../core/panel_artifacts.ts';
+import type {
+  CanonicalChecklist,
+  EnforcerReferenceItem,
+  LedgerDefect,
+} from '../core/verdict_ledger.ts';
 import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
   POSTURE_FORM,
@@ -797,4 +802,230 @@ export function buildGateUserPrompt(
     })
     .join('\n\n');
   return `${intro}\n\n${body}\n\n${form}${agreementTail}`;
+}
+
+// ============================================================================
+// WAVE BJ (`v0.73.0`) ATOMIC VERDICT LEDGER, CENTRAL ENFORCER, RECONCILIATION
+// & FINAL-ITEM OVERSIGHT PROMPT BUILDERS (Rulings 171, 183-185, 382/383)
+// ============================================================================
+
+const WAVE_BJ_TRANSCRIPT_ORDER = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const;
+
+function formatRoundsForWaveBj(rounds: Record<string, string | null | undefined>): string {
+  return WAVE_BJ_TRANSCRIPT_ORDER.filter(k => String(rounds[k] || '').trim())
+    .map(k => `[${k}]\n${String(rounds[k] || '').trim()}`)
+    .join('\n\n');
+}
+
+/**
+ * Wave BJ (`v0.73.0`) Phase 1 Judge Prompt: atomic structured Verdict Ledger JSON.
+ * Carries verbatim `JUDGE_ENFORCER_OPERATOR_MANTRA` + `ENFORCER_FOUR_LAYER_CORE` (`Ruling 171`),
+ * preserves neutral pre-check / citation / L2 / PWL / Grants blocks, and contains ZERO
+ * corpus sights, conclusions, tensions, or drift guards (`Rulings 382/383`).
+ */
+export function buildVerdictLedgerJudgeMessages(
+  input: PanelPromptBuildInput,
+  checklist: CanonicalChecklist,
+): Array<{ role: string; content: string }> {
+  const neutralReports: string[] = [];
+  if (input.servedLabelsHeader && input.servedLabelsHeader.trim()) neutralReports.push(input.servedLabelsHeader.trim());
+  if (input.preCheckBlock && input.preCheckBlock.trim()) neutralReports.push(input.preCheckBlock.trim());
+  if (input.citationCheckBlock && input.citationCheckBlock.trim()) neutralReports.push(input.citationCheckBlock.trim());
+  if (input.l2WordCheckBlock && input.l2WordCheckBlock.trim()) neutralReports.push(input.l2WordCheckBlock.trim());
+  if (input.pressedWitnessLedger && input.pressedWitnessLedger.trim()) neutralReports.push(input.pressedWitnessLedger.trim());
+  if (input.grantsListsBlock && input.grantsListsBlock.trim()) neutralReports.push(input.grantsListsBlock.trim());
+
+  const sysText = [
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    ENFORCER_FOUR_LAYER_CORE,
+    '',
+    'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
+    '',
+    'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.0):',
+    '1. Emit ONLY atomic grades in strict JSON -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger).',
+    '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).',
+    '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
+    '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer`.',
+    '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link.',
+    '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
+    '   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks (grounded across [L1]-[L4] from the 1611 KJV and quoted debate record) count; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break.',
+    '   - 4-PART BROKEN BAR: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`).',
+    '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose footing rests on a verse you graded "MEETS" or "UNDERDETERMINED" unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.',
+    '',
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
+    '{"links":[{"id":"D1","side":"DEFENDER","status":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","reason":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS|MISSES|UNANSWERED","quoted_answer":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":"C1","verse":"Book Ch:V","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}',
+    ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
+  ].join('\n');
+
+  const msgs: Array<{ role: string; content: string }> = [{ role: 'system', content: sysText }];
+  if (Array.isArray(input.postureExchange) && input.postureExchange.length > 0) {
+    for (const m of input.postureExchange) {
+      if (m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim()) {
+        msgs.push({ role: m.role, content: String(m.content) });
+      }
+    }
+  }
+  const agrTail = buildAgreementReminderTail(msgs);
+  const jfl = input.jflBlock && input.jflBlock.trim() ? `${input.jflBlock.trim()}\n\n` : '';
+  const transcriptText = buildDebateTranscriptText(input.rounds, input.qrQaText, {
+    closeEnforcer: input.closeEnforcer,
+  });
+  const userText =
+    `${jfl}DEBATE TOPIC: ${input.topic}\n\n` +
+    `SHARED CANONICAL CHECKLIST (grade EVERY item ID):\n${JSON.stringify(checklist, null, 2)}\n\n` +
+    `DEBATE TRANSCRIPT:\n${transcriptText}${agrTail}`;
+  msgs.push({ role: 'user', content: userText });
+  return msgs;
+}
+
+/**
+ * Wave BJ (`v0.73.0`) Phase 1 Step-2 Retry prompt (1 bounded format/citation retry on the
+ * judge's own conversation thread before separate Reserve disqualification).
+ */
+export function buildVerdictLedgerRetryUserPrompt(defects: LedgerDefect[]): string {
+  const list = defects
+    .map((d, i) => `${i + 1}. ITEM ${d.item_id} [${d.code}]: ${d.reason}`)
+    .join('\n');
+  return [
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    ENFORCER_FOUR_LAYER_CORE,
+    '',
+    'STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:',
+    list,
+    '',
+    'Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (`{"links":[...],"answer_checks":[...],"collisions":[...]}`) and nothing else. Every `*_LINK_BROKEN` MUST carry exact KJV `pressed_verse`, verbatim `quoted_answer` inside that side\'s laid answer block at that verse, `why_not_fit`, and `layers` (`l1`..`l4` with >=2 lower layers). Never grade `UNANSWERED` when an answer block exists at that verse.',
+  ].join('\n');
+}
+
+/**
+ * Wave BJ (`v0.73.0`) Phase 2 Central Enforcer (`E-CENTRAL-REF`): runs ONCE per debate
+ * (blind to all judge seats) over the shared canonical checklist.
+ */
+export function buildCentralEnforcerMessages(
+  rounds: Record<string, string | null | undefined>,
+  checklist: CanonicalChecklist,
+): Array<{ role: string; content: string }> {
+  const sysText = [
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    ENFORCER_FOUR_LAYER_CORE,
+    '',
+    'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
+    '1. Test 4-layer soundness (`[L1]` one primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses up to 6 MAX, `[L4]` inference <= 130 chars from >=2 lower layers).',
+    '2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link.',
+    '3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count; a bare Commitment 15 flip or count-only label without a textual break is NOT a break.',
+    '4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.',
+    '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, nor break a link whose footing rests on a verse graded `MEETS` or `UNDERDETERMINED` without a distinct `MISSES` verse, `UNFOOTED_L4`, or closing contradiction.',
+    '',
+    'RETURN STRICT JSON AND NOTHING ELSE:',
+    '{"items":[{"id":"D1|V1|P1","kind":"link|answer_check|collision","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4|MEETS|MISSES|UNANSWERED|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
+  ].join('\n');
+
+  const userText = [
+    'SHARED CANONICAL CHECKLIST:',
+    JSON.stringify(checklist, null, 2),
+    '',
+    'DEBATE TRANSCRIPT:',
+    formatRoundsForWaveBj(rounds),
+  ].join('\n');
+
+  return [
+    { role: 'system', content: sysText },
+    { role: 'user', content: userText },
+  ];
+}
+
+/**
+ * Wave BJ (`v0.73.0`) Phase 3 Bounded Structured Reconsideration (`E-RECON`):
+ * sent ONCE per judge ONLY on items disagreeing with `EnforcerReferenceTable` (or `0 vs 0` alarm).
+ */
+export function buildReconsiderationUserPrompt(
+  diffs: Array<{
+    item_id: string;
+    kind: EnforcerReferenceItem['kind'];
+    judge_grade: string;
+    enforcer_grade: string;
+    ref: EnforcerReferenceItem;
+  }>,
+  dualAlarm: boolean,
+): string {
+  const diffLines = diffs
+    .map(
+      (d, i) =>
+        `${i + 1}. ITEM ${d.item_id} (${d.kind}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
+        `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
+        `   ENFORCER REASON: ${d.ref.reason}`,
+    )
+    .join('\n\n');
+
+  const alarmNote = dualAlarm
+    ? '\n\nDUAL SELF-SUPPORTED ALARM (Ruling 176 -- 0 vs 0): Your ledger currently yields BOTH sides SELF-SUPPORTED. Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.\n'
+    : '';
+
+  return [
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    ENFORCER_FOUR_LAYER_CORE,
+    '',
+    'BOUNDED RECONSIDERATION (`E-RECON`): The blind Central Enforcer reached a different grade on the item(s) below. You keep the decision. Emit AT MOST ONE reply per item ID:',
+    '- `ACCEPT`: change your grade to a genuinely different grade (`new_grade`) with full 4-layer grounding (`layers.l1`..`layers.l4`).',
+    '- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).',
+    '- Any layerless or malformed reply is automatically refused and your prior grade stands unchanged.',
+    alarmNote,
+    'DISAGREEING ITEMS:',
+    diffLines || '(none -- Dual Self-Supported Alarm review only)',
+    '',
+    'RETURN STRICT JSON AND NOTHING ELSE:',
+    '{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
+  ].join('\n');
+}
+
+/**
+ * Wave BJ (`v0.73.0`) Phase 4 Final-Item Oversight (`E-OVERSIGHT-FINAL`):
+ * runs AFTER Reconsideration on final stored adverse items + `0 vs 0` alarm,
+ * enforcing the `B2.5` safeguard when `>=2` blind judges disagreed with an Enforcer reversal.
+ */
+export function buildFinalOversightMessages(
+  rounds: Record<string, string | null | undefined>,
+  itemsToReview: Array<{
+    seat: string;
+    item_id: string;
+    kind: string;
+    final_grade: string;
+    blind_majority_disagreed: boolean;
+    reason?: string;
+    layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
+  }>,
+  dualAlarmSeats: string[],
+): Array<{ role: string; content: string }> {
+  const sysText = [
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    ENFORCER_FOUR_LAYER_CORE,
+    '',
+    'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
+    '- For each `(seat, item_id)`, emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`).',
+    '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY: VETO any break that answers only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses standing in that block or round -- a misreading is NEVER a failed link) and VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break).',
+    '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with the Central Enforcer reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding.',
+    '',
+    'RETURN STRICT JSON AND NOTHING ELSE:',
+    '{"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
+  ].join('\n');
+
+  const userText = [
+    `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,
+    '',
+    'FINAL ITEMS FOR OVERSIGHT REVIEW:',
+    JSON.stringify(itemsToReview, null, 2),
+    '',
+    'DEBATE TRANSCRIPT:',
+    formatRoundsForWaveBj(rounds),
+  ].join('\n');
+
+  return [
+    { role: 'system', content: sysText },
+    { role: 'user', content: userText },
+  ];
 }
