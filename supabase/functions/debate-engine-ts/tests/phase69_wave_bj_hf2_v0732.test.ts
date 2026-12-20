@@ -158,8 +158,8 @@ async function main(): Promise<void> {
   // -------------------------------------------------------------------------
   // T0: Version, Plain 0-byte parity, N1 alignment & prompt checks
   // -------------------------------------------------------------------------
-  await test('T0: SERVICE_VERSION=0.73.2, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2 prompts', () => {
-    assert.equal(SERVICE_VERSION, '0.73.2');
+  await test('T0: SERVICE_VERSION=0.73.3, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2/3 prompts', () => {
+    assert.equal(SERVICE_VERSION, '0.73.3');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',
@@ -211,6 +211,57 @@ async function main(): Promise<void> {
 
     const ovSys = buildFinalOversightMessages(SAMPLE_ROUNDS, [], [])[0].content;
     assert.ok(ovSys.includes('MEETS:') && ovSys.includes('recon_status === "OMITTED"'));
+  });
+
+  // -------------------------------------------------------------------------
+  // T0b: Wave BJ Hotfix 3 (`v0.73.3`, `PROMPT-TS63-1`) -- UNFOOTED_L4 anti-stating-verse
+  //      boundary + textual-exclusion bar across all 3 active Wave BJ prompt builders
+  // -------------------------------------------------------------------------
+  await test('T0b (Hotfix 3 v0.73.3 PROMPT-TS63-1): All 3 active Wave BJ builders carry UNFOOTED_L4 & textual-exclusion boundary with zero DG/Sight leakage', () => {
+    const judgeSys = buildVerdictLedgerJudgeMessages({
+      topic: 'Did Christ have a biological father?',
+      rounds: SAMPLE_ROUNDS,
+      checklist: SAMPLE_CHECKLIST,
+    })[0].content;
+    const enfSys = buildCentralEnforcerMessages(SAMPLE_ROUNDS, SAMPLE_CHECKLIST)[0].content;
+    const ovSys = buildFinalOversightMessages(SAMPLE_ROUNDS, [], [])[0].content;
+
+    assert.ok(judgeSys.includes('ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):'), 'Judge prompt header bumped to v0.73.3');
+
+    for (const [label, txt] of [
+      ['buildVerdictLedgerJudgeMessages', judgeSys],
+      ['buildCentralEnforcerMessages', enfSys],
+      ['buildFinalOversightMessages', ovSys],
+    ] as const) {
+      assert.ok(
+        txt.includes('UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY (symmetric both sides):'),
+        `${label} includes shared symmetric boundary header`,
+      );
+      assert.ok(
+        txt.includes('exhibits fewer than two prior layers ([L1]-[L3])'),
+        `${label} restores L180 <2 prior layers UNFOOTED_L4 test`,
+      );
+      assert.ok(
+        txt.includes('demanding a single stating verse is the retired stating-verse test'),
+        `${label} bans retired single-verse stating test`,
+      );
+      assert.ok(
+        txt.includes('actually contradict or exclude the link') &&
+          txt.includes('grade "UNDERDETERMINED"'),
+        `${label} enforces textual-exclusion bar vs UNDERDETERMINED`,
+      );
+      assert.ok(
+        !/\bDG-\d+\b|\bSight\s*#?\d+\b|\bConclusion\s*#\d+\b|\bdrift\s+guard/i.test(txt),
+        `${label} obeys Rulings 382/383 (ZERO DG/Sight/Conclusion leakage)`,
+      );
+      assert.ok(!/[\u2013\u2014]/.test(txt), `${label} contains zero em/en dashes`);
+    }
+
+    assert.ok(
+      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired single-verse stating test') &&
+        ovSys.includes('VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion'),
+      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 and non-statement breaks',
+    );
   });
 
   // -------------------------------------------------------------------------

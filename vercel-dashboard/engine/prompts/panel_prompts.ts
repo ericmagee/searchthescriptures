@@ -835,7 +835,19 @@ export function buildWaveBjAgreementEcho(
 }
 
 /**
- * Wave BJ (`v0.73.1`) Phase 1 Judge Prompt: atomic structured Verdict Ledger JSON.
+ * Wave BJ Hotfix 3 (`v0.73.3`, `PROMPT-TS63-1`): restores the legacy `PANEL_JUDGE_SYS_BASE` (`L180`)
+ * Commitment 2/3/13 `UNFOOTED_L4` anti-stating-verse boundary and textual-exclusion bar symmetrically
+ * across all three active Wave BJ builders (blind judge, Central Enforcer, Final Oversight).
+ * Rulings 382/383 clean -- ZERO corpus sights, conclusions, tensions, or drift guards.
+ */
+export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE =
+  'UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY (symmetric both sides): ' +
+  'An [L4] inference is "UNFOOTED_L4" ONLY when the block stating it exhibits fewer than two prior layers ([L1]-[L3]) or fails to show how those rows connect to the inference. ' +
+  'That no single quoted verse states an [L4] conclusion in its own words is NEVER a reason to grade it "UNFOOTED_L4": an [L4] is an inference by definition, and demanding a single stating verse is the retired stating-verse test. ' +
+  'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
+
+/**
+ * Wave BJ (`v0.73.3`) Phase 1 Judge Prompt: atomic structured Verdict Ledger JSON.
  * Carries verbatim `JUDGE_ENFORCER_OPERATOR_MANTRA` + `ENFORCER_FOUR_LAYER_CORE` (`Ruling 171`),
  * preserves neutral pre-check / citation / L2 / PWL / Grants blocks and the quoted agreement echo,
  * removes legacy `"(Commitment N)"` JSON-sabotaging closing lines (Operator Ruling #1 `audit 48597`),
@@ -862,15 +874,16 @@ export function buildVerdictLedgerJudgeMessages(
     '',
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     '',
-    'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.2):',
+    'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):',
     '1. Emit ONLY atomic grades in strict JSON -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).',
     '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).',
     '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).',
+    '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
     '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
     '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
     '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link.',
     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
-    '   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks (grounded across [L1]-[L4] from the 1611 KJV and quoted debate record) count; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break.',
+    '   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).',
     '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).',
     '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" or "UNDERDETERMINED" for that side unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.',
     '',
@@ -935,8 +948,9 @@ export function buildCentralEnforcerMessages(
     '',
     'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
     '1. Test substantive 4-layer soundness (`[L1]` primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses, `[L4]` inference from >=2 lower layers). The `[L4] <= 130` char cap and `[L3] <= 6 MAX` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check `UNFOOTED_L4` or `MISSES` for combatant `[L4]` character length or `[L3]` count. Never mark a link `NARROWED_SPARED` while breaking that same link in a collision.',
+    '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
     '2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link.',
-    '3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count; a bare Commitment 15 flip or count-only label without a textual break is NOT a break.',
+    '3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare Commitment 15 flip or count-only label without a textual break is NOT a break).',
     '4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.',
     '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.',
     '6. STRICT ALLOWED GRADES BY `kind` (never mix enums across kinds):',
@@ -1042,6 +1056,7 @@ export function buildFinalOversightMessages(
     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
     '- For each `(seat, item_id)`, emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`).',
     '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY: Inspect `pressed_verse`, `quoted_answer`, and `why_not_fit` directly. VETO any break that answers only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses standing in that block or round -- including any `why_not_fit` that lists `MEETS:` steps without refuting each named step; a misreading is NEVER a failed link) and VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break).',
+    '- ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE + ' VETO any "UNFOOTED_L4" that applies the retired single-verse stating test when the block exhibits >=2 prior layers ([L1]-[L3]) and shows the link, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.',
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`): When a judge silently omitted a Central Enforcer disagreement in Reconsideration without a four-layer `HOLD` refutation, verify its adverse grade strictly against the transcript and VETO if ungrounded.',
     '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with the Central Enforcer reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding.',
     '',
