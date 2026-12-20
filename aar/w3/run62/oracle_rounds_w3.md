@@ -155,3 +155,12 @@ B-3. Many Oracle [L2] lines are prose with no lexicon text (listed under [CR2], 
 B-4. sol V10 [L2] reads "The Enforcer assigns G1080": enforcer text inside a judge's layer line.
 B-5. [CR1] did not carry the span the prompt orders in CR1 (prompt order ignored, no check caught it).
 B-6. sol's P4: a break recorded at a verse whose answer the same judgment grades MEETS.
+
+## W4 TRUE REPLY (11:10 CST 12-20), folded; W4's words govern where they differ from the lines above
+1. Live commit: TRUE, fb775157 was live before the run started; REV50_GUARDHOLD is byte-equal from 8ded0e72 to fb775157.
+2. sol P2: textual in form. sol's [L2] says heos "establishes the birthward limit, not the earlier intercourse" (a word fact about Matthew 1:25); its deciding step is [L4] from Matthew 1:18, Luke 1:34 and Luke 1:35, against guard rule_num 8 THE ORDER: PANEL MEASURE. So my "against its own heos gloss" line is narrowed: sol's [L2] and its conclusion do not contradict; the break is decided at [L4].
+3. sol P4: the prompt's "Never break a link on a verse you graded MEETS" has no exception in its wording; the engine (verdict_ledger) exempts such a break when a distinct MISSES or an UNFOOTED link backs it. P4 passes as a break in the engine. Prompt and engine read the rule differently: for the team. sol counts D5 and D4 broken, D3 unfooted.
+4. B-1 TRUE: the [L2] sheet served for CR3 had Isaiah 7:14 rows but no H5959; the CR4 sheet has it. B-2 CORRECTED: the list did carry Luke 2:5 as a cross-reference line ("ALSO IN THIS VERSE (see gloss above): G3423") with the gloss under Luke 1:27; the Oracle's "NOT IN THE [L2] LIST" at Luke 2:5 is an Oracle misread of that line, not a list fault.
+5. B-3: the L2 CHECK lists only tags with a Strong's number, so prose-only [L2] lines are not listed as NOT COUNTED. Bracket segments with no number (upper bound): CR1 13, CR2 14, CR3 33, CR4 15. Whether judges counted them: NOT CHECKED.
+6. B-4: the text came from the E-RECON prompt ("ENFORCER LAYERS: [L2] gennao G1080" shown to sol for V10); G1080 stands at Luke 1:13 in original_words, so sol's doubt there is a judge misread.
+7, 8. Prompt greps and round counts TRUE.
