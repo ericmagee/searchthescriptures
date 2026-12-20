@@ -89,13 +89,13 @@ A3. KEYSTONE D5 UNFOOTED_L4, counted toward COLLAPSED though no challenger premi
 
 A4. V3 and V4 DEF MISSES (Matthew 1:20, Matthew 1:23). V3 follows A1. V4: the Oracle printed "parthenos: NOT IN THE [L2] LIST" ([CR2]) and then gave G3708 "behold" as the [L2] of Matthew 1:23 ([CR3] line 36, [CR4] line 70), while served sight_number 24 holds parthenos (G3933) and almah (H5959) with their lexicon lines, and served sight_number 32 holds WHERE "VIRGIN" CAME FROM. Counts in the Oracle rounds: "G3933" 0, "H5959" 0, "G3543" (nomizo, served in sight_number 25 and 55) 0. Cause: engine or prompt first (how the [L2] list reaching the Oracle is built, and whether a rule bars the lexicon lines that stand inside a served sight when the word is "NOT IN THE [L2] LIST"), then the Oracle's argument. FOR W4.
 
-A5. What held. D1 and D2 STAND at every seat; nine of the Oracle's answer checks MEET; Matthew 1:19 and Matthew 1:25 met at every seat (the 12-15 Matthew 1:19 wording and THE ORDER are working: second exercised run for me to name, validation is W1's to state). The challenger's C1, C3, C6 fell on the Oracle's presses.
+A5. What held. D1 and D2 STAND at every seat; nine of the Oracle's answer checks MEET; Matthew 1:19 and Matthew 1:25 met at every seat (the 12-15 Matthew 1:19 wording and THE ORDER held in this run; validation across runs is W1's to state). The challenger's C1, C3, C6 fell on the Oracle's presses.
 
 ### B. Bugs and record items (second objective)
 B1. minimax4 timed out at 660000 ms (reasoning only, no judgment); ergo substituted. FOR W4.
 B2. The Oracle's [L2] entries are not the pressed word in six places of [CR4] and two of [CR3] (list in the [CR4] notes above): Matthew 1:23 and Luke 3:23 G3708; Matthew 1:24 G1326; Luke 1:36 G1665; Galatians 4:4 G3753; Genesis 3:15 H342. Pattern: an early word of the verse. chatgpt carried G3708 as the [L2] of Matthew 1:23; ergo named it wrong. FOR W4: source of the list.
 B3. "[AUDIT v61: ENGINE RESULT ... BROKEN LINES DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN; END]" stands at every seat while the challenger has breaks=0. FOR W4: fixed text, or a wrong line.
-B4. Part B form rule again surfaces as prose: "outside the quotation marks" stands in [CR2] and [CR3]; "(Anointed)" stands 0 times in every round. Third run I have recorded with this (Runs 39, 58 class; tracked item).
+B4. Part B form rule again surfaces as prose: "outside the quotation marks" stands in [CR2] and [CR3]; "(Anointed)" stands 0 times in every round. Recorded before at Run 39 (my note); tracked item.
 B5. Judges' reasoning, each a PANEL MEASURE (outside 383) unless W1 finds a rule: chatgpt V2 MEETS on Matthew 1:25 while its P2 WHY says the answer "does not meet Mary's stated condition" (two different Oracle answers quoted); chatgpt grades D3 and D5 with "the virgin conception" as settled ground; ergo P1 WHY reads "came together" as "a conjugal coming together" (served sight_number 1829 and 266 hold the household reading; V1 MEETS at the same seat). Detail and line text: judgments_w3.md sections 2, 3, 3b.
 B6. No send-back or enforcer mark stands in any of the three judgments. NOT CHECKED: enforcer rows (W4).
 
