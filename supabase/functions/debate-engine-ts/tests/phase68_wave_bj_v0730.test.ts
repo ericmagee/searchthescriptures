@@ -52,6 +52,7 @@ import {
   hydrateWaveBjKjvMap,
   stageAltCure,
   stageEnforcers,
+  stageJudgeContradiction,
   stagePanelBuild,
   stagePanelCuring,
   stagePanelJudging,
@@ -1042,14 +1043,20 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
   assert.equal(cp.panel_judgments.length, 2, '2 clean panel seats saved before Reserve sub');
   assert.ok(cp.enforcer_log.some(l => l.rule === 'STEP2-VALIDATE' && l.seat === 'spark' && l.cure_status === 'DISQUALIFIED'));
 
-  // Phase 1d: PANEL_RESERVE_SUB seats Reserve helium cleanly -> routes to PANEL_CURING -> 0 pending defects -> ENFORCERS
+  // Phase 1d: PANEL_RESERVE_SUB seats Reserve helium cleanly -> PANEL_CURING (0 pending) -> JUDGE_CONTRADICTION -> ENFORCERS (WALL-16036 F4!)
   cp = await stagePanelReserveSub(cp, transports);
   assert.equal(cp.stage_cursor, 'PANEL_CURING');
   assert.equal(cp.panel_judgments.length, 3);
   assert.deepEqual(cp.panel_judgments.map(j => j.seat), ['sol', 'chatgpt', 'helium']);
   cp = await stagePanelCuring(cp, transports);
-  assert.equal(cp.stage_cursor, 'ENFORCERS');
+  assert.equal(cp.stage_cursor, 'JUDGE_CONTRADICTION', 'WALL-16036 F4: PANEL_CURING advances to JUDGE_CONTRADICTION before ENFORCERS');
+  assert.equal(cp.contradiction_checked, false, 'WALL-16036 F4: PANEL_CURING must not spoof contradiction_checked');
   assert.equal(llmCalls.filter(c => c.stage === 'PANEL_CURING_STEP2_RETRY').length, 1, '0 extra Step-2 retries when Reserve helium is clean');
+
+  // Phase 1e: JUDGE_CONTRADICTION runs AFTER Step-2 retry and advances directly to ENFORCERS (never loops back into PANEL_CURING!)
+  cp = await stageJudgeContradiction(cp, transports);
+  assert.equal(cp.contradiction_checked, true, 'WALL-16036 F4: JUDGE_CONTRADICTION marks contradiction_checked=true');
+  assert.equal(cp.stage_cursor, 'ENFORCERS', 'WALL-16036 F4: Wave BJ JUDGE_CONTRADICTION advances straight to ENFORCERS');
 
   // Phase 2: 1x blind Central Enforcer (E-CENTRAL-REF)
   cp = await stageEnforcers(cp, transports);
@@ -1498,8 +1505,13 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
   assert.equal(r59Checklist.defender_links.length, 5, 'Run 59 declares 5 Defender links D1..D5');
   assert.equal(r59Checklist.challenger_links.length, 6, 'Run 59 DR3 declares 6 Challenger links C1..C6');
   assert.ok(
-    r59Checklist.challenger_links.every(l => l.claim.length > 20 && !/^SUPPORTED\b/i.test(l.claim)),
-    'Run 59 C1..C6 carry real DR3 block-body claims (never bare SUPPORTED)',
+    r59Checklist.challenger_links.every(
+      l =>
+        l.claim.length > 30 &&
+        !/^SUPPORTED\b/i.test(l.claim) &&
+        !/on\s+the\s+following\s+footing/i.test(l.claim),
+    ),
+    'WALL-16036 P2: Run 59 C1..C6 carry substantive DR3 block-body claims (zero boilerplate "stands on the following footing" tails)',
   );
   assert.ok(
     r59Checklist.collisions.length > 0 && r59Checklist.collisions.length <= 12,
@@ -1512,7 +1524,7 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
   assert.ok(defCols.every(c => c.chal_link === null), 'Defender collisions never fabricate C1 opponent');
   assert.ok(chalCols.every(c => c.def_link === null), 'Challenger collisions never fabricate D1 opponent');
   const r59JsonBytes = Buffer.byteLength(JSON.stringify(r59Checklist), 'utf8');
-  assert.ok(r59JsonBytes < 22000, `Run 59 checklist JSON shrunken vs old 26179 B (actual=${r59JsonBytes} B)`);
+  assert.ok(r59JsonBytes < 25000, `Run 59 checklist JSON shrunken vs old 26179 B (actual=${r59JsonBytes} B)`);
   console.log(
     `    [Run 59 live fixture] def_links=${r59Checklist.defender_links.length} chal_links=${r59Checklist.challenger_links.length} ` +
       `pressed=${r59Checklist.pressed_verses.length} collisions=${r59Checklist.collisions.length} (old=86) bytes=${r59JsonBytes} (old=26179)`,
@@ -1621,6 +1633,11 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
   );
   assert.ok(judgeSys.includes('COMPACTNESS RULE'), 'Compactness rule present in Wave BJ prompt');
   assert.ok(judgeSys.includes('STRICT LAYER 1 RULE'), 'Operator Ruling #2 rule present in Wave BJ prompt');
+  assert.ok(!judgeSys.includes('WAVE BJ JSON PRECEDENCE'), 'WALL-16036 F3: unapproved WAVE BJ JSON PRECEDENCE paragraph removed');
+  assert.ok(
+    judgeSys.includes('or confirmed closing contradiction'),
+    'WALL-16036 N1: Judge prompt FOOTING NON-CONTRADICTION aligned with Central Enforcer prompt',
+  );
 
   const parsedStripAndEnum = parseJudgeLedgerJson(
     JSON.stringify({
@@ -1685,6 +1702,62 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
   const r2Fail = validateJudgeLedger(wrongL1Ledger, SAMPLE_ROUNDS);
   assert.equal(r2Fail.valid, false);
   assert.ok(r2Fail.defects.some(d => d.code === 'L1_NOT_PRESSED_VERSE'), 'Operator Ruling #2 catches [L1] != pressed_verse');
+
+  // WALL-16036 F1: All 4 strict [L1] === pressed_verse cases on Run 59 collision P4 (Matthew 1:18)
+  const makeRun59P4Ledger = (l1: string): VerdictLedger => ({
+    links: r59Checklist.defender_links.map(l => ({ id: l.id, side: 'DEFENDER', status: 'STANDS', is_keystone: l.is_keystone })),
+    answer_checks: [
+      {
+        id: 'V1',
+        side: 'DEFENDER',
+        verse: 'Matthew 1:18',
+        grade: 'MISSES',
+        quoted_answer: 'the finding with child is told before the taking',
+        layers: {
+          l1: 'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"',
+          l2: 'G4905 synerchomai',
+          l3: 'Matthew 1:24',
+          l4: 'Finding with child stands before coming together.',
+        },
+      },
+    ],
+    collisions: [
+      {
+        id: 'P4',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Matthew 1:18',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"',
+        quoted_answer: 'the finding with child is told before the taking',
+        why_not_fit: 'Does not fit before they came together.',
+        layers: {
+          l1,
+          l2: 'G4905 synerchomai',
+          l3: 'Matthew 1:24 "took unto him his wife"',
+          l4: 'Finding with child stands before coming together.',
+        },
+      },
+    ],
+  });
+  const f1Empty = validateJudgeLedger(makeRun59P4Ledger(''), run59.rounds, undefined, r59Checklist);
+  assert.ok(f1Empty.defects.some(d => d.item_id === 'P4' && d.code === 'L1_NOT_PRESSED_VERSE'), 'WALL-16036 F1(a): empty l1 -> L1_NOT_PRESSED_VERSE');
+  const f1Prose = validateJudgeLedger(makeRun59P4Ledger('prose with no verse reference at all'), run59.rounds, undefined, r59Checklist);
+  assert.ok(f1Prose.defects.some(d => d.item_id === 'P4' && d.code === 'L1_NOT_PRESSED_VERSE'), 'WALL-16036 F1(b): verse-less prose l1 -> L1_NOT_PRESSED_VERSE');
+  const f1Extra = validateJudgeLedger(
+    makeRun59P4Ledger('Matthew 1:18 "before they came together" and Luke 1:35 "The Holy Ghost shall come upon thee"'),
+    run59.rounds,
+    undefined,
+    r59Checklist,
+  );
+  assert.ok(f1Extra.defects.some(d => d.item_id === 'P4' && d.code === 'L1_NOT_PRESSED_VERSE'), 'WALL-16036 F1(c): stacked extra verse in l1 -> L1_NOT_PRESSED_VERSE');
+  const f1Exact = validateJudgeLedger(
+    makeRun59P4Ledger('Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"'),
+    run59.rounds,
+    undefined,
+    r59Checklist,
+  );
+  assert.equal(f1Exact.valid, true, `WALL-16036 F1(d): exact single pressed verse in l1 passes (defects=${JSON.stringify(f1Exact.defects)})`);
 
   // 11e. 3c 80-Book 1611 Apocrypha + Multi-Verse Range + Direct Hydrate + Engine-Fault Separation
   assert.equal(normalizeCanonicalKjvRef('Song of the Three Children 1:1'), 'prayer of azariah and the song of the three jews 1:1');
@@ -2041,7 +2114,7 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
     'DEF-HF1-4: formatDebateMarkdown falls back to seated reserve judgment when cp.seats.reserve is null',
   );
 
-  // Bench-exhausted probes: (i) 2 clean seats -> proceeds with 2 seats; (ii) 1 clean seat via stepDebate -> FAILED + error + recordDebateError + runFailureSalvage preserving telemetry!
+  // WALL-16036 F2: Bench exhausted with <3 clean seats (even 2 clean seats!) MUST ALWAYS terminate cleanly as FAILED preserving ALL telemetry (NEVER proceed with <3 judges!)
   const twoSeatExhaust = await stagePanelReserveSub(
     {
       ...mcp,
@@ -2058,9 +2131,34 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
     },
     multiTransports,
   );
-  assert.equal(twoSeatExhaust.stage_cursor, 'PANEL_CURING', 'Bench exhausted with 2 clean seats proceeds cleanly');
-  assert.equal(twoSeatExhaust.panel_judgments.length, 2);
+  assert.equal(twoSeatExhaust.stage_cursor, 'FAILED', 'WALL-16036 F2: Bench exhausted with 2 clean seats terminates cleanly as FAILED (never proceeds with <3 judges)');
+  assert.equal(twoSeatExhaust.done, true);
+  assert.ok(typeof twoSeatExhaust.error === 'string' && twoSeatExhaust.error.length > 0);
+  assert.equal(twoSeatExhaust.panel_judgments.length, 2, '2 clean panel seats preserved in telemetry');
   assert.ok(twoSeatExhaust.panel_meta?.panel_failed);
+
+  // WALL-16036 F2 (stagePanelCuring): 1 seat disqualified in Step-2 retry with empty bench (2 clean seats remain) -> FAILED + done=true preserving telemetry!
+  const curingTwoSeatFail = await stagePanelCuring(
+    {
+      ...mcp,
+      seats: { ...mcp.seats!, reserve: null, alternates: [] },
+      panel_judgments: [
+        mcp.panel_judgments[0],
+        mcp.panel_judgments[1],
+        {
+          ...mcp.panel_judgments[2],
+          seat: 'spark',
+          step2_pending_defects: [{ item_id: 'V1', code: 'FALSE_UNANSWERED', reason: 'bad' }],
+        },
+      ],
+      stage_cursor: 'PANEL_CURING',
+    },
+    multiTransports,
+  );
+  assert.equal(curingTwoSeatFail.stage_cursor, 'FAILED', 'WALL-16036 F2: stagePanelCuring bench-exhausted with 2 clean seats fails cleanly');
+  assert.equal(curingTwoSeatFail.done, true);
+  assert.ok(typeof curingTwoSeatFail.error === 'string' && curingTwoSeatFail.error.length > 0);
+  assert.ok(curingTwoSeatFail.call_costs.length >= 6, 'Step-2 retry call_costs preserved on FAILED checkpoint');
 
   // DEF-HF1-3: stepDebate on bench-exhausted <2 clean seats sets non-null error, calls recordDebateError + runFailureSalvage (Drive + DB) preserving all telemetry!
   let errRowsRecorded = 0;

@@ -4261,7 +4261,7 @@ export async function stagePanelJudging(
       };
     }
 
-    // Bench already empty: proceed with >=2 clean seats OR fail cleanly preserving ALL telemetry (never throw away costs/logs)
+    // Bench already empty with <3 clean seats: fail cleanly preserving ALL telemetry (WALL-16036 F2: never proceed with <3 judges)
     const failSummary = `PANEL_JUDGING: ${failedSlots.length} panel slot(s) failed (${failedSlots.map(f => f.seat).join(',')}) and no bench candidate is available`;
     const baseMeta = {
       ...(cp.panel_meta || {
@@ -4275,20 +4275,6 @@ export async function stagePanelJudging(
       }),
       panel_failed: failSummary,
     };
-    if (succeededOutcomes.length >= 2) {
-      logSlotProgress('PANEL_JUDGING', 'all', 'done_two_seat', Date.now() - stageT0, true, `seated=${succeededOutcomes.length}`);
-      return {
-        ...cp,
-        posture_exchanges: updatedPostureExchanges,
-        posture_accepted: updatedPostureAccepted,
-        panel_judgments: succeededOutcomes,
-        pending_panel_sub: null,
-        call_costs: newCosts,
-        enforcer_log: newLogs,
-        panel_meta: baseMeta,
-        stage_cursor: isWaveBjLedgerPanel(succeededOutcomes, cp) ? 'PANEL_CURING' : 'JUDGE_CONTRADICTION',
-      };
-    }
     const preservedOutcomes = slotResults
       .map(r => (r.ok ? r.outcome : 'outcome' in r && r.outcome ? r.outcome : null))
       .filter((x): x is JudgeSeatOutcome => x !== null);
@@ -4466,30 +4452,16 @@ export async function stagePanelReserveSub(
       }),
       panel_failed: detailReason,
     };
-    if (cleanSeats.length >= 2) {
-      logSlotProgress(
-        'PANEL_RESERVE_SUB',
-        pending.failed_seat,
-        'done_two_seat',
-        Date.now() - stageT0,
-        true,
-        `seated=${cleanSeats.length} bench_exhausted`,
-      );
-      return {
-        ...cp,
-        ...overrides,
-        posture_exchanges: updatedPostureExchanges,
-        posture_accepted: updatedPostureAccepted,
-        enforcer_state: appendSkipNotes(excludeSeated),
-        panel_judgments: cleanSeats,
-        pending_panel_sub: null,
-        call_costs: newCosts,
-        enforcer_log: newLogs,
-        panel_meta: baseMeta,
-        stage_cursor: isWaveBjLedgerPanel(cleanSeats, cp) ? 'PANEL_CURING' : 'JUDGE_CONTRADICTION',
-      };
-    }
-    logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'bench_exhausted');
+    // WALL-16036 F2: never proceed to a verdict with <3 panel seats when bench is exhausted;
+    // fail cleanly preserving ALL panel_judgments, call_costs, enforcer_log, and salvage telemetry.
+    logSlotProgress(
+      'PANEL_RESERVE_SUB',
+      pending.failed_seat,
+      'fail',
+      Date.now() - stageT0,
+      false,
+      `bench_exhausted seated=${cleanSeats.length}`,
+    );
     return {
       ...cp,
       ...overrides,
@@ -4889,6 +4861,7 @@ export async function stagePanelCuring(
           stage_cursor: 'PANEL_RESERVE_SUB',
         };
       }
+      // WALL-16036 F2: bench exhausted with <3 clean seats -> always terminate cleanly as FAILED preserving ALL telemetry
       const failMsg = `PANEL_CURING: Step-2 retry disqualified ${step2.disqualifiedSlots.map(d => d.seat).join(',')} and bench exhausted (${cleanSeats.length} clean seats)`;
       const baseMeta = {
         ...(cp.panel_meta || {
@@ -4902,37 +4875,25 @@ export async function stagePanelCuring(
         }),
         panel_failed: failMsg,
       };
-      if (cleanSeats.length < 2) {
-        return {
-          ...cp,
-          panel_judgments: step2.updatedOutcomes,
-          call_costs: mergedCosts,
-          enforcer_log: mergedLogs,
-          pending_panel_sub: null,
-          panel_meta: { ...baseMeta, alt_needed: true },
-          error: failMsg,
-          done: true,
-          stage_cursor: 'FAILED',
-        };
-      }
       return {
         ...cp,
-        panel_judgments: cleanSeats,
+        panel_judgments: step2.updatedOutcomes,
         call_costs: mergedCosts,
         enforcer_log: mergedLogs,
         pending_panel_sub: null,
-        panel_meta: baseMeta,
-        contradiction_checked: true,
-        stage_cursor: 'ENFORCERS',
+        panel_meta: { ...baseMeta, alt_needed: true },
+        error: failMsg,
+        done: true,
+        stage_cursor: 'FAILED',
       };
     }
+    // WALL-16036 F4: Step-2 retry runs BEFORE JUDGE_CONTRADICTION, never in place of it!
     return {
       ...cp,
       panel_judgments: step2.updatedOutcomes,
       call_costs: mergedCosts,
       enforcer_log: mergedLogs,
-      contradiction_checked: true,
-      stage_cursor: 'ENFORCERS',
+      stage_cursor: cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION',
     };
   }
   const stageT0 = Date.now();
@@ -10726,11 +10687,16 @@ export async function stageJudgeContradiction(
     preCloseEnforcerRows: (cp.close_enforcer?.rows as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['preCloseEnforcerRows']) || undefined,
   });
 
+  const waveBjStep2Done =
+    isWaveBjLedgerPanel(cp.panel_judgments, cp) &&
+    !cp.panel_judgments.some(j => !j.removed && Boolean(j.step2_pending_defects?.length));
+  const nextAfterJcc = waveBjStep2Done ? ('ENFORCERS' as const) : ('PANEL_CURING' as const);
+
   if (build.cec_skip || !transports || build.copies.length === 0) {
     return {
       ...cp,
       contradiction_checked: true,
-      stage_cursor: 'PANEL_CURING',
+      stage_cursor: nextAfterJcc,
     };
   }
 
@@ -11003,7 +10969,7 @@ export async function stageJudgeContradiction(
     ...verifiedJccConfirmed,
   ];
 
-  // If new closing contradictions were confirmed, re-run panel payload audit so K-CON & pkgKG7 pick them up before PANEL_CURING
+  // If new closing contradictions were confirmed, re-run legacy panel payload audit (Wave BJ ledgers advance straight to ENFORCERS)
   const nextCpBase: DebateCheckpoint = {
     ...cp,
     judge_contradiction_confirmed: confirmedList,
@@ -11011,9 +10977,9 @@ export async function stageJudgeContradiction(
     enforcer_log: newLogs,
     call_costs: newCosts,
     enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
-    stage_cursor: 'PANEL_CURING',
+    stage_cursor: nextAfterJcc,
   };
-  if (verifiedJccConfirmed.length > 0) {
+  if (verifiedJccConfirmed.length > 0 && !waveBjStep2Done) {
     const auditOpts = buildAuditOptsForCheckpoint(nextCpBase);
     nextCpBase.panel_judgments = nextCpBase.panel_judgments.map(j =>
       runPanelPayloadsForSeat(j, nextCpBase.rounds, auditOpts).outcome,

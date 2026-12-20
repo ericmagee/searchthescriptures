@@ -315,14 +315,22 @@ export function extractCanonicalChecklist(
         .replace(/^(?:SUPPORTED|CONCEDED|UNEXHIBITED|NARROWED\s+TO\s*:?)\s*(?:--|[\u2014\u2013:-])?\s*/i, '')
         .trim();
     const cleanedHead = stripStatus(headerTail);
-    const isBareStatus = !cleanedHead || /^(?:SUPPORTED|CONCEDED|NARROWED|UNEXHIBITED)\.?$/i.test(cleanedHead);
-    if (!isBareStatus && cleanedHead.length >= 12) return cleanedHead;
+    const isBoilerplateHeader =
+      !cleanedHead ||
+      /^(?:SUPPORTED|CONCEDED|NARROWED|UNEXHIBITED)\.?$/i.test(cleanedHead) ||
+      /\bstands?\s+on\s+the\s+following\s+footing\b/i.test(cleanedHead) ||
+      /\bare\s+distinguished\s+on\s+the\s+following\s+footing\b/i.test(cleanedHead) ||
+      /\bon\s+the\s+following\s+footing\.?$/i.test(cleanedHead);
+    if (!isBoilerplateHeader && cleanedHead.length >= 12) return cleanedHead;
     // Prefer an [L4] / claim / quoted limb line from the DR3 block body
     for (const rawLn of bodyLines) {
       const ln = rawLn.trim();
       if (!ln || /^---+$/.test(ln)) continue;
       if (/^\[L4\]/i.test(ln)) {
-        const c = ln.replace(/^\[L4\]\s*(?:--|[\u2014\u2013:-])?\s*/i, '').trim();
+        const c = ln
+          .replace(/^\[L4\]\s*(?:--|[\u2014\u2013:-])?\s*/i, '')
+          .replace(/^Chain\s*:\s*/i, '')
+          .trim();
         if (c) return c;
       }
     }
@@ -802,14 +810,25 @@ export function validateJudgeLedger(
       });
     }
 
-    // Operator Ruling #2 (`audit 48597`): STRICT [L1] === pressed_verse (range-aware) on broken collisions
-    const l1Refs = extractVerseRefs(c.layers?.l1 || '');
-    if (pressedRefs.length > 0 && l1Refs.length > 0 && !pressedRefs.some(r => l1Refs.includes(r))) {
-      defects.push({
-        item_id: c.id,
-        code: 'L1_NOT_PRESSED_VERSE',
-        reason: `${c.id} layers.l1 cites ${l1Refs[0]} instead of pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
-      });
+    // Operator Ruling #2 (`audit 48597`, `WALL-16036 F1`): STRICT [L1] === pressed_verse (range-aware) on broken collisions.
+    // `layers.l1` MUST be non-empty, contain >=1 parseable canonical verse ref, and EVERY ref in `layers.l1`
+    // MUST belong to `pressedRefs` (no empty l1, no verse-less prose l1, no extra stacked verse beside pressed_verse).
+    const l1Text = String(c.layers?.l1 || '').trim();
+    const l1Refs = extractVerseRefs(l1Text);
+    if (pressedRefs.length > 0) {
+      const extraL1Refs = l1Refs.filter(r => !pressedRefs.includes(r));
+      if (!l1Text || l1Refs.length === 0 || extraL1Refs.length > 0) {
+        const l1Detail = !l1Text
+          ? 'is empty'
+          : l1Refs.length === 0
+            ? 'contains no canonical verse reference'
+            : `cites non-pressed verse(s) ${extraL1Refs.join(', ')}`;
+        defects.push({
+          item_id: c.id,
+          code: 'L1_NOT_PRESSED_VERSE',
+          reason: `${c.id} layers.l1 ${l1Detail} instead of strictly quoting pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
+        });
+      }
     }
 
     // (a) 80-book 1611 KJV exactness check with strict engine-fault vs judge-fault separation (`WALL-16031 3c`)
