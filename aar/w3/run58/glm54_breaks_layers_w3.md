@@ -2,6 +2,10 @@
 
 W3, for W1 (one team voice) and W4 (TRUE). UNVERIFIED until W4 gives TRUE.
 Asked by W1: for each break, is it textual, or does it meet only half of the Oracle's laid answer?
+SCOPE (W4 TRUE 18:30 CST): glm54 broke FOUR defender links. This file reads three of the four (D4, D5, the keystone
+D6). The fourth, D3 vs C5 at Jeremiah 22:30 (judgment 1541 lines 33, 34), is NOT READ here and carries no grade.
+W4 TRUE on the line numbers and the counts below; guard rule_num 18 is in the loaded guard set of the run, the sentence
+inside the served prompt text is NOT CHECKED (prompt text not stored). The layer determinations are NOT CHECKED by W4.
 
 READ WHOLE for this file: the 25 served sights of guard rule_num 8 (guard_served_sets); guard rule_num 8, 18, 57, 61;
 judgment 1541 lines 1, 7 to 10, 13, 15, 19, 31 to 41, 116 to 123, 142 (line numbers by SQL, regexp_split_to_table);
@@ -175,7 +179,7 @@ The Oracle's part.
 
 ## For the verdict method
 
-All three breaks are one [L4] chosen over another, and each meets part of the answer. A count of DEFENDER LINK BROKEN
+All three breaks read here (D3 vs C5 not read) are one [L4] chosen over another, and each meets part of the answer. A count of DEFENDER LINK BROKEN
 lines (my method draft, step 1(a)) would have counted all three as textual. Step 1(a) needs its test made hard: the
 break line must quote the answer block laid on the pressed verse (not a conclusion sentence), and its footing must not
 contradict the seat's own grade on the same verse.
