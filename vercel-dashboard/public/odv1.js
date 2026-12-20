@@ -32,7 +32,7 @@ function odOracle(me,other){if(odVal(me)==='oracle'){var o=document.getElementBy
 function odJName(e,m){return odMName(m)||(e==='deepseek'?'DeepSeek':odEng(e));}
 function odLedgerDetail(raw){
  var txt=String(raw||'');if(!txt)return null;
- var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/);
+ var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/);
  if(!m)return null;
  return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),keystone:m[7],chal_standing:m[8],chal_breaks:Number(m[9]),chal_unfooted:Number(m[10]),chal_conceded:Number(m[11]),chal_narrow_cap:Number(m[12])};
 }
@@ -122,8 +122,8 @@ function odCT(x){try{var t=new Date(x);if(isNaN(t.getTime()))return String(x||''
 /* audience-facing text: record labels are back-office; the saved rows and the synthesis are untouched (operator 2026-10-17) */
 var odSAN=x=>String(x==null?'':x).replace(/\s*\([^()\n]{0,160}?(?:DG-\d+|\bS-\d+|#\d+|\bSights?\s+#?\d+|\bConclusions?\s*#?\d+)[^()\n]{0,160}?\)/gi,'').replace(/\b(?:per|see|cf\.?)\s+(?:(?:DG-\d+|S-\d+|#\d+|Sights?\s+#?\d+|Conclusions?\s*#?\d+)\s*(?:,|and|&)?\s*)+[:,.;]?\s*/gi,'').replace(/(?:DG-\d+|\bS-\d+|\bSights?\s+#?\d+|\bConclusions?\s*#?\d+)(?:\s*\([a-z]\))?/gi,'').replace(/(^|[\s(])#\d+\b/g,'$1').replace(/^[ \t]*[,.;:]+[ \t]*$/gm,'').replace(/[ \t]{2,}/g,' ').replace(/ ([,.;:)])/g,'$1').replace(/\(\s*[,;]?\s*\)/g,'').replace(/\n{3,}/g,'\n\n');
 function odTagCls(v){v=String(v||'').toUpperCase();if(/DEFENDER|HELD/.test(v))return 't-green';if(/CHALLENGER|BROKEN/.test(v))return 't-red';return 't-gold';}
-function isSeatDualSelfSupported(j){if(!j)return false;return String(j.defense_standing||'').trim().toUpperCase()==='SELF-SUPPORTED'&&String(j.challenge_standing||'').trim().toUpperCase()==='SELF-SUPPORTED';}
-function isDualSelfSupported(r){if(!r)return false;var ds=String(r.defense_standing||'').trim().toUpperCase(),cs=String(r.challenge_standing||'').trim().toUpperCase();if(ds==='SELF-SUPPORTED'&&cs==='SELF-SUPPORTED')return true;var js=Array.isArray(r.judges)?r.judges:[];return js.filter(isSeatDualSelfSupported).length>=2;}
+function isSeatDualSelfSupported(j){if(!j)return false;var ds=String(j.defense_standing||'').trim().toUpperCase(),cs=String(j.challenge_standing||'').trim().toUpperCase();return ds==='SELF-SUPPORTED'&&(cs==='SELF-SUPPORTED'||cs==='UNPROVEN');}
+function isDualSelfSupported(r){if(!r)return false;var ds=String(r.defense_standing||'').trim().toUpperCase(),cs=String(r.challenge_standing||'').trim().toUpperCase();if(ds==='SELF-SUPPORTED'&&(cs==='SELF-SUPPORTED'||cs==='UNPROVEN'))return true;var js=Array.isArray(r.judges)?r.judges:[];return js.filter(isSeatDualSelfSupported).length>=2;}
 function odVal(id){var e=document.getElementById(id);return e?e.value:'';}
 function odBtn(){var b=document.getElementById('odbtn');if(b){b.disabled=false;b.textContent='Launch debate';}}
 function odStop(){if(window.__odpoll){clearInterval(window.__odpoll);window.__odpoll=null;}}

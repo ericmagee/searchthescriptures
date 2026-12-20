@@ -1248,7 +1248,7 @@ export function hasDualSelfSupportedStanding(
   }
   const defStand = (lineDef || String(fallbackDef || '')).trim().toUpperCase();
   const chalStand = (lineChal || String(fallbackChal || '')).trim().toUpperCase();
-  return defStand === 'SELF-SUPPORTED' && chalStand === 'SELF-SUPPORTED';
+  return defStand === 'SELF-SUPPORTED' && (chalStand === 'SELF-SUPPORTED' || chalStand === 'UNPROVEN');
 }
 
 /**

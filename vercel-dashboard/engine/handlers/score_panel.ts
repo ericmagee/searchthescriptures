@@ -315,9 +315,10 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
   const defSelfCount = seated.filter(
     j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
   ).length;
-  const chalSelfCount = seated.filter(
-    j => String(j.challenge_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
-  ).length;
+  const chalSelfCount = seated.filter(j => {
+    const cs = String(j.challenge_standing || '').trim().toUpperCase();
+    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+  }).length;
   const panelAggDualSelf =
     seated.length >= 2 && defSelfCount >= majForStand && chalSelfCount >= majForStand;
   if (dualSelfSeats.length >= 2 || panelAggDualSelf) {

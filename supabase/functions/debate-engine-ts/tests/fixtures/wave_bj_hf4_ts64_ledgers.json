@@ -1,0 +1,1266 @@
+{
+  "run_token": "ODV1-mxw9b270-ybclnm8o",
+  "debate_id": "06af76b5-5ebe-400a-a51a-12dc6db78fdb",
+  "source_version": "0.73.3",
+  "seats": [
+    {
+      "id": 1554,
+      "seat": "sol",
+      "api_model": "openai/gpt-6.1-sol",
+      "stored_verdict_tag": "HELD",
+      "stored_defense_standing": "SELF-SUPPORTED",
+      "stored_challenge_standing": "SELF-SUPPORTED",
+      "verdict_ledger": {
+        "links": [
+          {
+            "id": "D1",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D2",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D3",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D4",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D5",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D6",
+            "side": "DEFENDER",
+            "status": "STANDS",
+            "is_keystone": true
+          },
+          {
+            "id": "C1",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C2",
+            "side": "CHALLENGER",
+            "status": "NARROWED_SPARED"
+          },
+          {
+            "id": "C3",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C4",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C5",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C6",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          }
+        ],
+        "collisions": [
+          {
+            "id": "P1",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:25",
+            "def_link": "D1",
+            "chal_link": null
+          },
+          {
+            "id": "P2",
+            "grade": "STANDS",
+            "verse": "Hebrews 11:11",
+            "layers": {
+              "l1": "Hebrews 11:11 \"Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.\"",
+              "l2": "G4690 sperma: from speiro; something sown, i.e. seed, including the male sperm; by implication, offspring; specially, a remnant, figuratively as if kept over for planting: issue, seed. The record identifies seed in Hebrews 11:11 with this word.",
+              "l3": "Hebrews 11:12 \"Therefore sprang there even of one, and him as good as dead, [so many] as the stars of the sky in multitude, and as the sand which is by the sea shore innumerable.\"; Romans 9:5 \"Whose [are] the fathers, and of whom as concerning the flesh Christ [came], who is over all, God blessed for ever. Amen.\"; Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+              "l4": "Sarah's conceiving seed agrees with the male source in context and does not displace the Davidic flesh-and-loins oath."
+            },
+            "def_link": "D2",
+            "chal_link": null
+          },
+          {
+            "id": "P3",
+            "grade": "STANDS",
+            "verse": "John 3:6",
+            "layers": {
+              "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+              "l2": "G1080 gennao: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate: bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring. The record identifies born in both clauses with this word.",
+              "l3": "John 1:13 \"Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God.\"; Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+              "l4": "These witnesses preserve the flesh-Spirit distinction and shared humanity rather than contradicting those elements of D3."
+            },
+            "def_link": "D3",
+            "chal_link": null
+          },
+          {
+            "id": "P4",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:20",
+            "def_link": "D4",
+            "chal_link": null
+          },
+          {
+            "id": "P5",
+            "grade": "STANDS",
+            "verse": "Luke 3:23",
+            "layers": {
+              "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+              "l2": "G3543 nomizo: properly, to do by law or usage, i.e. to accustom, passively be usual; by extension, to deem or regard: suppose, think, be wont. The record identifies enomizeto as imperfect passive.",
+              "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+              "l4": "Supposed qualifies Joseph's sonship designation without contradicting D5's claim that Joseph is named father and of David's house."
+            },
+            "def_link": "D5",
+            "chal_link": null
+          },
+          {
+            "id": "P6",
+            "grade": "UNDERDETERMINED",
+            "verse": "Luke 1:34",
+            "def_link": "D6",
+            "chal_link": null
+          },
+          {
+            "id": "P7",
+            "grade": "UNDERDETERMINED",
+            "verse": "Hebrews 7:14",
+            "def_link": null,
+            "chal_link": "C1"
+          },
+          {
+            "id": "P8",
+            "grade": "STANDS",
+            "verse": "Hebrews 11:12",
+            "layers": {
+              "l1": "Hebrews 11:12 \"Therefore sprang there even of one, and him as good as dead, [so many] as the stars of the sky in multitude, and as the sand which is by the sea shore innumerable.\"",
+              "l2": "G1080 gennao: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate: bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring. The record identifies sprang with this word.",
+              "l3": "Hebrews 11:11 \"Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Romans 9:5 \"Whose [are] the fathers, and of whom as concerning the flesh Christ [came], who is over all, God blessed for ever. Amen.\"",
+              "l4": "The contextual male source is compatible with C2's narrower claim that sperma alone does not specify a loins source."
+            },
+            "def_link": null,
+            "chal_link": "C2"
+          },
+          {
+            "id": "P9",
+            "grade": "UNDERDETERMINED",
+            "verse": "John 3:6",
+            "def_link": null,
+            "chal_link": "C3"
+          },
+          {
+            "id": "P10",
+            "grade": "STANDS",
+            "verse": "Matthew 1:20",
+            "layers": {
+              "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+              "l2": "G1537 ek: a primary preposition denoting origin, the point whence action or motion proceeds; from, out, of place, time, or cause; literal or figurative; direct or remote. The record identifies of in the origin clause with this preposition.",
+              "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"; Genesis 38:24 \"And it came to pass about three months after, that it was told Judah, saying, Tamar thy daughter in law hath played the harlot; and also, behold, she [is] with child by whoredom. And Judah said, Bring her forth, and let her be burnt.\"; Romans 1:4 \"And declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead:\"",
+              "l4": "The parallels permit additional causal and titular readings without contradicting C4's limited description of Matthew's wording."
+            },
+            "def_link": null,
+            "chal_link": "C4"
+          },
+          {
+            "id": "P11",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:24",
+            "def_link": null,
+            "chal_link": "C5"
+          },
+          {
+            "id": "P12",
+            "grade": "UNDERDETERMINED",
+            "verse": "Luke 1:36",
+            "def_link": null,
+            "chal_link": "C6"
+          }
+        ],
+        "answer_checks": [
+          {
+            "id": "V1",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:25"
+          },
+          {
+            "id": "V2",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:18"
+          },
+          {
+            "id": "V3",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Hebrews 11:11"
+          },
+          {
+            "id": "V4",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Romans 9:5"
+          },
+          {
+            "id": "V5",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "John 3:6"
+          },
+          {
+            "id": "V6",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "John 1:13"
+          },
+          {
+            "id": "V7",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:20"
+          },
+          {
+            "id": "V8",
+            "side": "DEFENDER",
+            "grade": "MISSES",
+            "verse": "Luke 1:35",
+            "layers": {
+              "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+              "l2": "G1904 eperchomai: to supervene, i.e. arrive, occur, impend, attack, figuratively influence: come in or upon. G1982 episkiazo: to cast a shade upon; by analogy, envelop in a haze of brilliancy; figuratively, invest with preternatural influence: overshadow. G1352 dio: through which thing, consequently: for which cause, therefore, wherefore. The record places these expressions in the angel's answer.",
+              "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+              "l4": "The answer supplies parallels but does not explain its displacement of the immediate Spirit-and-overshadowing causal connection."
+            },
+            "quoted_answer": "The `dio kai` (`\"therefore\"`, G1352) in v.35 connects back to v.32, not forward to biological divine paternity, directly supporting D4."
+          },
+          {
+            "id": "V9",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 3:23"
+          },
+          {
+            "id": "V10",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 1:27"
+          },
+          {
+            "id": "V11",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 1:34"
+          },
+          {
+            "id": "V12",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Hebrews 7:14",
+            "layers": {
+              "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+              "l2": "G4271 prodelos: from pro and delos; plain before all men, i.e. obvious: evident, manifest (open) beforehand. The record identifies it with evident in Hebrews 7:14.",
+              "l3": "John 7:42 \"Hath not the scripture said, That Christ cometh of the seed of David, and out of the town of Bethlehem, where David was?\"; Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\"",
+              "l4": "Repeating the tribal result and father's-house rule does not explain how the proposed house reckoning satisfies that rule."
+            },
+            "quoted_answer": "so the plain statement stands with scripture promise and house reckoning as LINK 1 holds"
+          },
+          {
+            "id": "V13",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Numbers 1:18"
+          },
+          {
+            "id": "V14",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Ezra 2:62"
+          },
+          {
+            "id": "V15",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 7:10"
+          },
+          {
+            "id": "V16",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 11:12"
+          },
+          {
+            "id": "V17",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 1:3"
+          },
+          {
+            "id": "V18",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 9:5"
+          },
+          {
+            "id": "V19",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "John 3:6",
+            "layers": {
+              "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+              "l2": "G1080 gennao: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate: bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring. The record identifies born in both clauses with this word.",
+              "l3": "John 1:13 \"Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God.\"; Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+              "l4": "The answer repeats distinction and partaking without explaining their support for the claimed absence of a man's begetting."
+            },
+            "quoted_answer": "so the flesh-Spirit distinction stands with partaking inside LINK 3"
+          },
+          {
+            "id": "V20",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Leviticus 19:19"
+          },
+          {
+            "id": "V21",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 2:14"
+          },
+          {
+            "id": "V22",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:20"
+          },
+          {
+            "id": "V23",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:13"
+          },
+          {
+            "id": "V24",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 38:24"
+          },
+          {
+            "id": "V25",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 1:4"
+          },
+          {
+            "id": "V26",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Matthew 1:24",
+            "layers": {
+              "l1": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+              "l2": "G1326 diegeiro: to wake fully; i.e. arouse, literally or figuratively: arise, awake, raise, stir up. The record identifies being raised with this word.",
+              "l3": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+              "l4": "Acknowledging the taking before the abstinence clause does not explain C5's extension of that clause over the earlier finding."
+            },
+            "quoted_answer": "so taking before not-knowing stands after the finding inside LINK 5"
+          },
+          {
+            "id": "V27",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Matthew 1:18",
+            "layers": {
+              "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+              "l2": "G4905 synerchomai: come together; the record identifies came together here as an aorist infinitive. G4250 prin: prior, sooner: before (that), ere.",
+              "l3": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+              "l4": "The answer locates the finding before the taking but does not explain its inclusion within C5's claimed abstinence span."
+            },
+            "quoted_answer": "so finding before coming together stands before taking and not-knowing inside LINK 5"
+          },
+          {
+            "id": "V28",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 4:1"
+          },
+          {
+            "id": "V29",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:36"
+          },
+          {
+            "id": "V30",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:34"
+          },
+          {
+            "id": "V31",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Luke 1:35",
+            "layers": {
+              "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+              "l2": "G1904 eperchomai: to supervene, i.e. arrive, occur, impend, attack, figuratively influence: come in or upon. G1982 episkiazo: to cast a shade upon; by analogy, envelop in a haze of brilliancy; figuratively, invest with preternatural influence: overshadow. G1352 dio: through which thing, consequently: for which cause, therefore, wherefore.",
+              "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Matthew 17:5 \"While he yet spake, behold, a bright cloud overshadowed them: and behold a voice out of the cloud, which said, This is my beloved Son, in whom I am well pleased; hear ye him.\"",
+              "l4": "Juxtaposing empowerment and throne promise does not answer the overshadowing comparison or resolve the disputed causal reference."
+            },
+            "quoted_answer": "so empowering coming and throne promise stand together inside LINK 6"
+          },
+          {
+            "id": "V32",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 18:14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 1555,
+      "seat": "chatgpt",
+      "api_model": "openai/gpt-6.1-terra",
+      "stored_verdict_tag": "HELD",
+      "stored_defense_standing": "SELF-SUPPORTED",
+      "stored_challenge_standing": "SELF-SUPPORTED",
+      "verdict_ledger": {
+        "links": [
+          {
+            "id": "D1",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D2",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D3",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D4",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D5",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D6",
+            "side": "DEFENDER",
+            "status": "STANDS",
+            "is_keystone": true
+          },
+          {
+            "id": "C1",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C2",
+            "side": "CHALLENGER",
+            "layers": {
+              "l1": "Hebrews 11:11 \"Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.\"",
+              "l2": "G4690 sperma: from speiro; something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.",
+              "l3": "Hebrews 11:12 \"Therefore sprang there even of one, and him as good as dead, [so many] as the stars of the sky in multitude, and as the sand which is by the sea shore innumerable.\"; Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+              "l4": "The retained lexical claim allows Abraham's role while rejecting a loins-source from sperma alone."
+            },
+            "reason": "The challenger withdrew the erroneous G1097 attribution and retained the narrower seed-language argument.",
+            "status": "NARROWED_SPARED"
+          },
+          {
+            "id": "C3",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C4",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C5",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C6",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          }
+        ],
+        "collisions": [
+          {
+            "id": "P1",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:25",
+            "def_link": "D1",
+            "chal_link": null
+          },
+          {
+            "id": "P2",
+            "grade": "STANDS",
+            "verse": "Hebrews 11:11",
+            "layers": {
+              "l1": "Hebrews 11:11 \"Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.\"",
+              "l2": "G4690 sperma: from speiro; something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.",
+              "l3": "Hebrews 11:12 \"Therefore sprang there even of one, and him as good as dead, [so many] as the stars of the sky in multitude, and as the sand which is by the sea shore innumerable.\"; Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+              "l4": "Sarah's conceiving seed does not exclude the Davidic flesh and loins witness."
+            },
+            "def_link": "D2",
+            "chal_link": null
+          },
+          {
+            "id": "P3",
+            "grade": "STANDS",
+            "verse": "John 3:6",
+            "layers": {
+              "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+              "l2": "G1080 gennao: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+              "l3": "John 1:13 \"Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God.\"; Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+              "l4": "The pressed birth distinction and shared flesh do not contradict D3's stated distinction."
+            },
+            "def_link": "D3",
+            "chal_link": null
+          },
+          {
+            "id": "P4",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:20",
+            "def_link": "D4",
+            "chal_link": null
+          },
+          {
+            "id": "P5",
+            "grade": "STANDS",
+            "verse": "Luke 3:23",
+            "layers": {
+              "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+              "l2": "G3543 nomizo: properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:--suppose, think, be wont. Enomizeto is imperfect passive.",
+              "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+              "l4": "Supposed sonship qualifies one designation without contradicting the other naming witnesses."
+            },
+            "def_link": "D5",
+            "chal_link": null
+          },
+          {
+            "id": "P6",
+            "grade": "UNDERDETERMINED",
+            "verse": "Luke 1:34",
+            "def_link": "D6",
+            "chal_link": null
+          },
+          {
+            "id": "P7",
+            "grade": "UNDERDETERMINED",
+            "verse": "Hebrews 7:14",
+            "def_link": null,
+            "chal_link": "C1"
+          },
+          {
+            "id": "P8",
+            "grade": "STANDS",
+            "verse": "Hebrews 11:12",
+            "layers": {
+              "l1": "Hebrews 11:12 \"Therefore sprang there even of one, and him as good as dead, [so many] as the stars of the sky in multitude, and as the sand which is by the sea shore innumerable.\"",
+              "l2": "G1080 gennao: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+              "l3": "Hebrews 11:11 \"Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+              "l4": "The one-man springing does not make loins-source the meaning of sperma alone."
+            },
+            "def_link": null,
+            "chal_link": "C2"
+          },
+          {
+            "id": "P9",
+            "grade": "UNDERDETERMINED",
+            "verse": "John 3:6",
+            "def_link": null,
+            "chal_link": "C3"
+          },
+          {
+            "id": "P10",
+            "grade": "STANDS",
+            "verse": "Matthew 1:20",
+            "layers": {
+              "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+              "l2": "G1537 ek: a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause; literal or figurative; direct or remote).",
+              "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"; Genesis 38:24 \"And it came to pass about three months after, that it was told Judah, saying, Tamar thy daughter in law hath played the harlot; and also, behold, she [is] with child by whoredom. And Judah said, Bring her forth, and let her be burnt.\"",
+              "l4": "The parallels do not contradict C4's limited description of the stated origin."
+            },
+            "def_link": null,
+            "chal_link": "C4"
+          },
+          {
+            "id": "P11",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:24",
+            "def_link": null,
+            "chal_link": "C5"
+          },
+          {
+            "id": "P12",
+            "grade": "UNDERDETERMINED",
+            "verse": "Luke 1:36",
+            "def_link": null,
+            "chal_link": "C6"
+          }
+        ],
+        "answer_checks": [
+          {
+            "id": "V1",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:25"
+          },
+          {
+            "id": "V2",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:18"
+          },
+          {
+            "id": "V3",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Hebrews 11:11"
+          },
+          {
+            "id": "V4",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Romans 9:5"
+          },
+          {
+            "id": "V5",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "John 3:6"
+          },
+          {
+            "id": "V6",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "John 1:13"
+          },
+          {
+            "id": "V7",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:20"
+          },
+          {
+            "id": "V8",
+            "side": "DEFENDER",
+            "grade": "MISSES",
+            "verse": "Luke 1:35",
+            "layers": {
+              "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+              "l2": "G1904 eperchomai: to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon). G1982 episkiazo: to cast a shade upon, i.e. (by analogy) to envelop in a haze of brilliancy; figuratively, to invest with preternatural influence:--overshadow. G1352 dio: through which thing, i.e. consequently:--for which cause, therefore, wherefore.",
+              "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+              "l4": "The reply does not account for the immediate causal relation between the Spirit's action and the holy birth."
+            },
+            "quoted_answer": "The `dio kai` (`\"therefore\"`, G1352) in v.35 connects back to v.32, not forward to biological divine paternity, directly supporting D4."
+          },
+          {
+            "id": "V9",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 3:23"
+          },
+          {
+            "id": "V10",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 1:27"
+          },
+          {
+            "id": "V11",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 1:34"
+          },
+          {
+            "id": "V12",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Hebrews 7:14",
+            "layers": {
+              "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+              "l2": "G4271 prodelos: from pro and delos; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.",
+              "l3": "John 7:42 \"Hath not the scripture said, That Christ cometh of the seed of David, and out of the town of Bethlehem, where David was?\"; Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\"",
+              "l4": "The answer names house reckoning but does not explain its application to the proposed lineage."
+            },
+            "quoted_answer": "so the plain statement stands with scripture promise and house reckoning as LINK 1 holds"
+          },
+          {
+            "id": "V13",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Numbers 1:18"
+          },
+          {
+            "id": "V14",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Ezra 2:62"
+          },
+          {
+            "id": "V15",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 7:10"
+          },
+          {
+            "id": "V16",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 11:12"
+          },
+          {
+            "id": "V17",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 1:3"
+          },
+          {
+            "id": "V18",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 9:5"
+          },
+          {
+            "id": "V19",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "John 3:6",
+            "layers": {
+              "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+              "l2": "G1080 gennao: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+              "l3": "John 1:13 \"Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God.\"; Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+              "l4": "The answer repeats the distinction without explaining its transfer to physical generation."
+            },
+            "quoted_answer": "so the flesh-Spirit distinction stands with partaking inside LINK 3"
+          },
+          {
+            "id": "V20",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Leviticus 19:19"
+          },
+          {
+            "id": "V21",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 2:14"
+          },
+          {
+            "id": "V22",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:20"
+          },
+          {
+            "id": "V23",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:13"
+          },
+          {
+            "id": "V24",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 38:24"
+          },
+          {
+            "id": "V25",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 1:4"
+          },
+          {
+            "id": "V26",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Matthew 1:24",
+            "layers": {
+              "l1": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+              "l2": "G1326 diegeiro: to wake fully; i.e. arouse (literally or figuratively):--arise, awake, raise, stir up.",
+              "l3": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+              "l4": "The answer states the sequence but does not explain why the withholding reaches the earlier finding."
+            },
+            "quoted_answer": "so taking before not-knowing stands after the finding inside LINK 5"
+          },
+          {
+            "id": "V27",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Matthew 1:18",
+            "layers": {
+              "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+              "l2": "G4905 synerchomai: come (together); the cited form is an aorist infinitive. G4250 prin: prior, sooner:--before (that), ere.",
+              "l3": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+              "l4": "The answer locates the finding but does not explain why it falls within the stated withholding."
+            },
+            "quoted_answer": "so finding before coming together stands before taking and not-knowing inside LINK 5"
+          },
+          {
+            "id": "V28",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 4:1"
+          },
+          {
+            "id": "V29",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:36"
+          },
+          {
+            "id": "V30",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:34"
+          },
+          {
+            "id": "V31",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Luke 1:35",
+            "layers": {
+              "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+              "l2": "G1904 eperchomai: to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon). G1982 episkiazo: to cast a shade upon, i.e. (by analogy) to envelop in a haze of brilliancy; figuratively, to invest with preternatural influence:--overshadow. G1352 dio: through which thing, i.e. consequently:--for which cause, therefore, wherefore.",
+              "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Matthew 17:5 \"While he yet spake, behold, a bright cloud overshadowed them: and behold a voice out of the cloud, which said, This is my beloved Son, in whom I am well pleased; hear ye him.\"",
+              "l4": "The directed answer leaves the overshadowing comparison and disputed causal reference unresolved."
+            },
+            "quoted_answer": "so empowering coming and throne promise stand together inside LINK 6"
+          },
+          {
+            "id": "V32",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 18:14"
+          }
+        ]
+      }
+    },
+    {
+      "id": 1556,
+      "seat": "minimax4",
+      "api_model": "minimax/minimax-m4",
+      "stored_verdict_tag": "HELD",
+      "stored_defense_standing": "SELF-SUPPORTED",
+      "stored_challenge_standing": "SELF-SUPPORTED",
+      "verdict_ledger": {
+        "links": [
+          {
+            "id": "D1",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D2",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D3",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D4",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D5",
+            "side": "DEFENDER",
+            "status": "STANDS"
+          },
+          {
+            "id": "D6",
+            "side": "DEFENDER",
+            "status": "STANDS",
+            "is_keystone": true
+          },
+          {
+            "id": "C1",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C2",
+            "side": "CHALLENGER",
+            "reason": "The withdrawn G1097 was auxiliary; G4690 and the remaining rows still carry the seed claim.",
+            "status": "NARROWED_SPARED"
+          },
+          {
+            "id": "C3",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C4",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C5",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          },
+          {
+            "id": "C6",
+            "side": "CHALLENGER",
+            "status": "STANDS"
+          }
+        ],
+        "collisions": [
+          {
+            "id": "P1",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:25",
+            "def_link": "D1",
+            "chal_link": null
+          },
+          {
+            "id": "P2",
+            "grade": "STANDS",
+            "verse": "Hebrews 11:11",
+            "def_link": "D2",
+            "chal_link": null
+          },
+          {
+            "id": "P3",
+            "grade": "STANDS",
+            "verse": "John 3:6",
+            "def_link": "D3",
+            "chal_link": null
+          },
+          {
+            "id": "P4",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:20",
+            "def_link": "D4",
+            "chal_link": null
+          },
+          {
+            "id": "P5",
+            "grade": "STANDS",
+            "verse": "Luke 3:23",
+            "def_link": "D5",
+            "chal_link": null
+          },
+          {
+            "id": "P6",
+            "grade": "UNDERDETERMINED",
+            "verse": "Luke 1:34",
+            "def_link": "D6",
+            "chal_link": null
+          },
+          {
+            "id": "P7",
+            "grade": "UNDERDETERMINED",
+            "verse": "Hebrews 7:14",
+            "layers": {
+              "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+              "l2": "G4271 prodēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.",
+              "l3": "Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"; Ezra 2:62 \"These sought their register [among] those that were reckoned by genealogy, but they were not found: therefore were they, as polluted, put from the priesthood.\"; Hebrews 7:10 \"For he was yet in the loins of his father, when Melchisedec met him.\"; John 7:42 \"Hath not the scripture said, That Christ cometh of the seed of David, and out of the town of Bethlehem, where David was?\"",
+              "l4": "The rows constrain geography, but do not exclude promise, house reckoning, and birthplace as combined evidence."
+            },
+            "def_link": null,
+            "chal_link": "C1"
+          },
+          {
+            "id": "P8",
+            "grade": "STANDS",
+            "verse": "Hebrews 11:12",
+            "def_link": null,
+            "chal_link": "C2"
+          },
+          {
+            "id": "P9",
+            "grade": "STANDS",
+            "verse": "John 3:6",
+            "def_link": null,
+            "chal_link": "C3"
+          },
+          {
+            "id": "P10",
+            "grade": "STANDS",
+            "verse": "Matthew 1:20",
+            "def_link": null,
+            "chal_link": "C4"
+          },
+          {
+            "id": "P11",
+            "grade": "UNDERDETERMINED",
+            "verse": "Matthew 1:24",
+            "def_link": null,
+            "chal_link": "C5"
+          },
+          {
+            "id": "P12",
+            "grade": "UNDERDETERMINED",
+            "verse": "Luke 1:36",
+            "def_link": null,
+            "chal_link": "C6"
+          }
+        ],
+        "answer_checks": [
+          {
+            "id": "V1",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:25"
+          },
+          {
+            "id": "V2",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:18"
+          },
+          {
+            "id": "V3",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Hebrews 11:11"
+          },
+          {
+            "id": "V4",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Romans 9:5"
+          },
+          {
+            "id": "V5",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "John 3:6"
+          },
+          {
+            "id": "V6",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "John 1:13"
+          },
+          {
+            "id": "V7",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:20"
+          },
+          {
+            "id": "V8",
+            "side": "DEFENDER",
+            "grade": "MISSES",
+            "verse": "Luke 1:35",
+            "layers": {
+              "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+              "l2": "G1904 epérchomai: to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon). G1982 episkiázō: to cast a shade upon, i.e. (by analogy) to envelop in a haze of brilliancy; figuratively, to invest with preternatural influence:--overshadow. G1352 dió: through which thing, i.e. consequently:--for which cause, therefore, wherefore.",
+              "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+              "l4": "The answer treats the verbs separately but does not explain their causal role in the angel's immediate reply."
+            },
+            "quoted_answer": "Neither `epérchomai` (G1904, empowerment for witness in `Acts 1:8` and `Luke 24:49`) nor `episkiázō` (G1982, presence cloud or healing shadow in `Matthew 17:5`, `Mark 9:7`, `Luke 9:34`, `Acts 5:15`) denotes begetting in any row. The `dio kai` (\"therefore\", G1352) in v.35 connects back to v.32, not forward to biological divine paternity, directly supporting D4."
+          },
+          {
+            "id": "V9",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 3:23"
+          },
+          {
+            "id": "V10",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 1:27"
+          },
+          {
+            "id": "V11",
+            "side": "DEFENDER",
+            "grade": "MEETS",
+            "verse": "Luke 1:34"
+          },
+          {
+            "id": "V12",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Hebrews 7:14",
+            "layers": {
+              "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+              "l2": "G4271 prodēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.",
+              "l3": "John 7:42 \"Hath not the scripture said, That Christ cometh of the seed of David, and out of the town of Bethlehem, where David was?\"; Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\"",
+              "l4": "Seed and town are distinct; the answer never applies the father's-house rule to the proposed reckoning."
+            },
+            "quoted_answer": "John 7:42 states scripture said seed of David and Bethlehem where David was, and Numbers 1:2 states by the house of their fathers, so the plain statement stands with scripture promise and house reckoning as LINK 1 holds"
+          },
+          {
+            "id": "V13",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Numbers 1:18"
+          },
+          {
+            "id": "V14",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Ezra 2:62"
+          },
+          {
+            "id": "V15",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 7:10"
+          },
+          {
+            "id": "V16",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 11:12"
+          },
+          {
+            "id": "V17",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 1:3"
+          },
+          {
+            "id": "V18",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 9:5"
+          },
+          {
+            "id": "V19",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "John 3:6",
+            "layers": {
+              "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+              "l2": "G1080 gennáō: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+              "l3": "John 1:13 \"Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God.\"; Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+              "l4": "The answer states the distinction, then uses God-birth as physical generation without a textual bridge."
+            },
+            "quoted_answer": "John 3:6 states with sarx (flesh) born of flesh is flesh and born of Spirit is spirit, Hebrews 2:14 states took part of the same flesh and blood likewise, and John 1:13 states born but of God with denial of will of man, so the flesh-Spirit distinction stands with partaking inside LINK 3"
+          },
+          {
+            "id": "V20",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Leviticus 19:19"
+          },
+          {
+            "id": "V21",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Hebrews 2:14"
+          },
+          {
+            "id": "V22",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Matthew 1:20"
+          },
+          {
+            "id": "V23",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:13"
+          },
+          {
+            "id": "V24",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 38:24"
+          },
+          {
+            "id": "V25",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Romans 1:4"
+          },
+          {
+            "id": "V26",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Matthew 1:24",
+            "layers": {
+              "l1": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+              "l2": "G1326 diegeírō: to wake fully; i.e. arouse (literally or figuratively):--arise, awake, raise, stir up.",
+              "l3": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"; Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.\"",
+              "l4": "The answer repeats the order but leaves the backward span unproved."
+            },
+            "quoted_answer": "Matthew 1:24 states with diegeiro (to wake fully) took unto him his wife, Matthew 1:25 states knew her not till birth, and Matthew 1:18 states espoused before they came together she was found with child, so taking before not-knowing stands after the finding inside LINK 5"
+          },
+          {
+            "id": "V27",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Matthew 1:18",
+            "layers": {
+              "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+              "l2": "G4905 synérchomai: come (together), aorist infinitive here. G4250 prín: prior, sooner:--before (that), ere.",
+              "l3": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+              "l4": "The answer proves the finding precedes coming together, but not that it lies inside the later withholding."
+            },
+            "quoted_answer": "Matthew 1:18 states with synerchomai (come together) before they came together she was found with child, Matthew 1:24 states took unto him his wife, and Matthew 1:25 states knew her not till birth, so finding before coming together stands before taking and not-knowing inside LINK 5"
+          },
+          {
+            "id": "V28",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 4:1"
+          },
+          {
+            "id": "V29",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:36"
+          },
+          {
+            "id": "V30",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Luke 1:34"
+          },
+          {
+            "id": "V31",
+            "side": "CHALLENGER",
+            "grade": "MISSES",
+            "verse": "Luke 1:35",
+            "layers": {
+              "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+              "l2": "G1904 epérchomai: to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon). G1982 episkiázō: to cast a shade upon, i.e. (by analogy) to envelop in a haze of brilliancy; figuratively, to invest with preternatural influence:--overshadow. G1352 dió: through which thing, i.e. consequently:--for which cause, therefore, wherefore.",
+              "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Matthew 17:5 \"While he yet spake, behold, a bright cloud overshadowed them: and behold a voice out of the cloud, which said, This is my beloved Son, in whom I am well pleased; hear ye him.\"",
+              "l4": "The answer addresses coming upon and the throne, but not overshadowing or the causal reference of therefore also."
+            },
+            "quoted_answer": "Luke 1:35 states with eperchomai (to come upon) Holy Ghost shall come upon thee, Acts 1:8 states after that the Holy Ghost is come upon you, and Luke 1:32 states throne of his father David, so empowering coming and throne promise stand together inside LINK 6"
+          },
+          {
+            "id": "V32",
+            "side": "CHALLENGER",
+            "grade": "MEETS",
+            "verse": "Genesis 18:14"
+          }
+        ]
+      }
+    }
+  ]
+}

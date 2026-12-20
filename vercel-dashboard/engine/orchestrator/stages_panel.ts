@@ -2135,6 +2135,7 @@ async function ensureLazyPostureAccepted(
 
 const VALID_VERDICT_TAGS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
 const VALID_STANDINGS = new Set(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED']);
+const VALID_CHALLENGE_STANDINGS = new Set(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN']);
 
 function repairJudgeJsonReasoning(raw: string): string {
   const s = String(raw || '')
@@ -2260,7 +2261,7 @@ export function parseJudgeSeatResponse(
       else parseFailReason = `invalid JSON verdict_tag "${vt || '(missing)'}"`;
       if (VALID_STANDINGS.has(ds)) defStanding = ds;
       else missingJsonFields.push(`defense_standing="${ds || '(missing)'}"`);
-      if (VALID_STANDINGS.has(cs)) chalStanding = cs;
+      if (VALID_CHALLENGE_STANDINGS.has(cs)) chalStanding = cs;
       else missingJsonFields.push(`challenge_standing="${cs || '(missing)'}"`);
       if (Number.isInteger(parsedJson.conceded_links) && Number(parsedJson.conceded_links) >= 0) {
         defConceded = Number(parsedJson.conceded_links);
@@ -2295,7 +2296,7 @@ export function parseJudgeSeatResponse(
     if (VALID_VERDICT_TAGS.has(vt)) {
       verdictTag = vt;
       defStanding = VALID_STANDINGS.has(ds) ? ds : 'UNKNOWN';
-      chalStanding = VALID_STANDINGS.has(cs) ? cs : 'UNKNOWN';
+      chalStanding = VALID_CHALLENGE_STANDINGS.has(cs) ? cs : 'UNKNOWN';
       defConceded = Number.isInteger(s.conceded_links) ? Number(s.conceded_links) : 0;
       chalConceded = Number.isInteger(s.challenger_conceded_links) ? Number(s.challenger_conceded_links) : 0;
       engineWord = s.engine_result_word || null;
@@ -11344,9 +11345,10 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   const defSelfCnt = merged.seated.filter(
     j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
   ).length;
-  const chalSelfCnt = merged.seated.filter(
-    j => String(j.challenge_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
-  ).length;
+  const chalSelfCnt = merged.seated.filter(j => {
+    const cs = String(j.challenge_standing || '').trim().toUpperCase();
+    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+  }).length;
   const panelAggDual =
     merged.seated.length >= 2 && defSelfCnt >= majStand && chalSelfCnt >= majStand;
   const nowIsoDss = new Date().toISOString();

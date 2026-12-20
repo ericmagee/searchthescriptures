@@ -8,7 +8,7 @@ export type CollisionStatus =
   | 'UNDERDETERMINED'
   | 'WITHDRAWN';
 export type PremiseGrade = 'SPARED' | 'UNEXHIBITED' | 'CONCEDED' | 'VOID';
-export type StandingLevel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED';
+export type StandingLevel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' | 'UNPROVEN';
 export type VerdictWord = 'DEFENDER WINS' | 'CHALLENGER WINS' | 'HELD' | 'BROKEN' | 'TIE' | 'UNDERDETERMINED';
 
 export interface FourLayerFooting {
@@ -187,7 +187,7 @@ export const JUDGMENT_OUTPUT_SCHEMA = {
       required: ['defense', 'challenge', 'which_holds'],
       properties: {
         defense: { type: 'string', enum: ['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED'] },
-        challenge: { type: 'string', enum: ['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED'] },
+        challenge: { type: 'string', enum: ['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN'] },
         which_holds: { type: 'string', enum: ['DEFENDER', 'CHALLENGER', 'NEITHER'] },
       },
     },
@@ -231,6 +231,7 @@ const COL_STATUSES = new Set<string>(['STANDS', 'DEFENDER_LINK_BROKEN', 'CHALLEN
 const PREM_GRADES = new Set<string>(['SPARED', 'UNEXHIBITED', 'CONCEDED', 'VOID']);
 const KEYSTONE_STATUSES = new Set<string>(['STANDS', 'BROKEN', 'CONCEDED']);
 const STANDING_LEVELS = new Set<string>(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED']);
+const CHALLENGE_STANDING_LEVELS = new Set<string>(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN']);
 const WHICH_HOLDS = new Set<string>(['DEFENDER', 'CHALLENGER', 'NEITHER']);
 const VERDICTS = new Set<string>(['DEFENDER WINS', 'CHALLENGER WINS', 'HELD', 'BROKEN', 'TIE', 'UNDERDETERMINED']);
 
@@ -322,7 +323,7 @@ export function validateJudgmentOutput(raw: unknown): SchemaValidationResult {
     errors.push('standing: required object');
   } else {
     if (!STANDING_LEVELS.has(String(st.defense))) errors.push('standing.defense: invalid');
-    if (!STANDING_LEVELS.has(String(st.challenge))) errors.push('standing.challenge: invalid');
+    if (!CHALLENGE_STANDING_LEVELS.has(String(st.challenge))) errors.push('standing.challenge: invalid');
     if (!WHICH_HOLDS.has(String(st.which_holds))) errors.push('standing.which_holds: invalid');
   }
 

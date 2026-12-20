@@ -617,9 +617,10 @@ export function formatDebateMarkdown(
   const defSelfAlarmCnt = seated.filter(
     j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
   ).length;
-  const chalSelfAlarmCnt = seated.filter(
-    j => String(j.challenge_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
-  ).length;
+  const chalSelfAlarmCnt = seated.filter(j => {
+    const cs = String(j.challenge_standing || '').trim().toUpperCase();
+    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+  }).length;
   const dualAlarmPanelAgg =
     seated.length >= 2 && defSelfAlarmCnt >= majForAlarm && chalSelfAlarmCnt >= majForAlarm;
   const dualAlarmActive = dualAlarmSeats.length > 0 || dualAlarmPanelAgg;
@@ -769,7 +770,7 @@ export function formatDebateMarkdown(
     '## How to read this debate',
     'Isaiah 28:10 KJV: "For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little."',
     'Layers: [L1] KJV text, [L2] Hebrew/Greek original word and lexicon gloss, [L3] cross-reference scripture, [L4] inference resting on at least two lower layers.',
-    'Standings follow conceded link count c (two-strike collapse): c=0 SELF-SUPPORTED, c=1 (with L>=2) PROP-DEPENDENT, c>=2 (or c>=L) COLLAPSED.',
+    'Standings follow conceded link count c (two-strike collapse): c=0 SELF-SUPPORTED, c=1 (with L>=2) PROP-DEPENDENT, c>=2 (or c>=L) COLLAPSED. When the Defender wins with 0 broken links on both sides (0 vs 0), the Challenger standing is labeled UNPROVEN (0 broken links, failed to break an unbroken Defense).',
   ].join('\n\n');
 
   // 8. Debate Speeches (Constructive, Rebuttal, Link Examination, Closing Statement)

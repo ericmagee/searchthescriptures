@@ -18,7 +18,7 @@ export type CollisionGrade =
   | 'DEFENDER_LINK_BROKEN'
   | 'CHALLENGER_LINK_BROKEN'
   | 'UNDERDETERMINED';
-export type StandingLabel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED';
+export type StandingLabel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' | 'UNPROVEN';
 export type SeatResultWord = 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
 export type VerdictTag = 'HELD' | 'BROKEN';
 
@@ -1066,7 +1066,7 @@ export function deriveSeatOutcome(
         ? 'PROP-DEPENDENT'
         : 'SELF-SUPPORTED';
 
-  const challenge_standing: StandingLabel =
+  const rawChallengeStanding: StandingLabel =
     cfoChal || chalCalc.bd.total >= 2
       ? 'COLLAPSED'
       : chalCalc.bd.total === 1
@@ -1074,7 +1074,7 @@ export function deriveSeatOutcome(
         : 'SELF-SUPPORTED';
 
   const def_chain_failed = defense_standing === 'COLLAPSED';
-  const chal_chain_failed = challenge_standing === 'COLLAPSED';
+  const chal_chain_failed = rawChallengeStanding === 'COLLAPSED';
 
   // L1 (`WALL-15993`): verdict_tag strictly HELD (Def stands) or BROKEN (Def breaks), zero PARTIAL.
   const verdict_tag: VerdictTag = def_chain_failed ? 'BROKEN' : 'HELD';
@@ -1088,7 +1088,17 @@ export function deriveSeatOutcome(
 
   // Ruling 176: 0 vs 0 ringed alarm fires ONLY when both chains are SELF-SUPPORTED (never flips DEFENDER WINS)
   const dual_self_supported_alarm =
-    defense_standing === 'SELF-SUPPORTED' && challenge_standing === 'SELF-SUPPORTED';
+    defense_standing === 'SELF-SUPPORTED' && rawChallengeStanding === 'SELF-SUPPORTED';
+
+  // Wave BJ Hotfix 4 (v0.73.4): singular relabel ONLY when Defender wins AND both sides would otherwise
+  // be SELF-SUPPORTED (0 vs 0). Zero bleed into Ruling 185 matrix, 1 vs 0, 0 vs 1, BROKEN, UNDERDETERMINED,
+  // or Ruling 176 dual_self_supported_alarm.
+  const challenge_standing: StandingLabel =
+    result_word === 'DEFENDER WINS' &&
+    defense_standing === 'SELF-SUPPORTED' &&
+    rawChallengeStanding === 'SELF-SUPPORTED'
+      ? 'UNPROVEN'
+      : rawChallengeStanding;
 
   // ASK 517 SQL parity: emit `<SIDE> LINK BROKEN` ONLY when that side's chain actually FAILED (`COLLAPSED`).
   const brokenParts: string[] = [];
@@ -1283,7 +1293,7 @@ export function renderLedgerMarkdown(
 export function parseLedgerDetailLine(rawText: string | null | undefined): ParsedLedgerDetail | null {
   const txt = String(rawText || '');
   const m = txt.match(
-    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/,
+    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/,
   );
   if (!m) return null;
   return {
