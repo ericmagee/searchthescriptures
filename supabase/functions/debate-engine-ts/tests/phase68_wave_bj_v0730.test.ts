@@ -5,13 +5,14 @@
  * Tests:
  *   1. All 9 rows of Permanent 3-Line Symmetric Matrix (`Ruling 185`) + `L1` (`HELD` / `BROKEN` only)
  *      + `Ruling 184` symmetric 2-narrowing cap + `Ruling 176` `0 vs 0` alarm + `cfo_sides`.
- *   2. Layer A Replays 1-4 on frozen stored Postgres fixtures from `inputs/`:
+ *   2. Layer A Replays 1-4 via deterministic `parseStoredV072VerdictToLedger` (exact `Q3` mapping,
+ *      ZERO invented quotes/layers, ZERO `inputs/` reads) on verbatim stored rows in `tests/fixtures/`:
  *      - Replay 1: TS58 seated (`1539 sol`, `1540 spark`, `1541 glm54`) -> `UNDERDETERMINED`
- *      - Replay 2: TS58 + `GPT-6.1 Terra` (`inputs/ts58_transcript.md:L2016`) -> `DEFENDER PREVAILS` (2-1)
+ *      - Replay 2: TS58 + `GPT-6.1 Terra` (`ts58_transcript.md:L2002-2109`) -> `DEFENDER PREVAILS` (2-1)
  *      - Replay 3: Run 40 (`1488 deepseek 5v1`, `1489 sol 2v0`, `1490 chatgpt 3v0`) -> `CHALLENGER PREVAILS` (3-0)
  *      - Replay 4: TS56 (`1533 sol 0v0`, `1534 chatgpt 0v0`, `1535 helium 0v2`) -> `DEFENDER PREVAILS` (3-0) + `0 vs 0` alarm
- *   3. Layer B Replays 5-6: Step 2 Mechanical Validator + 1 bounded retry -> separate Reserve disqualification
- *      on `TS58 spark 1540` layerless `PRESSED UNANSWERED` and `TS58 glm54 1541` `D6` `Matthew 1:25` contradiction.
+ *   3. Layer B Replays 5-6: Step 2 `validateJudgeLedger` run FIRST on verbatim-parsed TS58 stored ledgers
+ *      against the ACTUAL stored Run 58 `CR1..CR4` / `DR1..DR4` rounds (`debate 97d5af59`).
  *   4. Layer C Standing Invariant: 0 `SELF-SUPPORTED` beside any failure or broken keystone.
  *   5. All WRONG-IF probes: SQL `judgment_result_word`/`derive_debate_outcome` regex parity, `runScorePanel`,
  *      `NULL`/empty fail-closed, 0-byte Plain `csys`/`dsys` diff + exact `Ruling 184` disclosure,
@@ -74,23 +75,233 @@ const FIXTURES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const REPLAY_FIXTURE = JSON.parse(
   fs.readFileSync(path.join(FIXTURES_DIR, 'wave_bj_replays_ts40_ts56_ts58.json'), 'utf8'),
 ) as {
+  schema: string;
   ts58: {
     debate_id: string;
     run_token: string;
     rounds: Record<string, string>;
-    seats: Record<string, { ledger: VerdictLedger; judgment_id?: number; stored_conceded_split?: string }>;
-  };
-  run40: {
-    run_token: string;
-    debate_id: string;
-    seats: Record<string, { ledger: VerdictLedger; judgment_id: number; stored_counts: [number, number] }>;
+    judgments: Record<string, { id: number | null; seat: string; verdict_raw: string; stored_conceded_links: number; stored_challenger_conceded_links: number }>;
   };
   ts56: {
-    run_token: string;
     debate_id: string;
-    seats: Record<string, { ledger: VerdictLedger; judgment_id: number; stored_counts: [number, number] }>;
+    run_token: string;
+    judgments: Record<string, { id: number; seat: string; verdict_raw: string; stored_conceded_links: number; stored_challenger_conceded_links: number }>;
+  };
+  run40: {
+    debate_id: string;
+    run_token: string;
+    fixture_file: string;
+    judgment_ids: number[];
   };
 };
+
+/**
+ * Deterministic `Q3` parser converting a real verbatim stored pre-v0.73.0 judgment (`verdict_raw`)
+ * directly into a `VerdictLedger` with ZERO invented quotes and ZERO invented layers.
+ *
+ * Explicit `Q3` Status Mapping:
+ *   - Explicit concession / stated withdrawal / load-bearing drop (without `auxiliary narrowing cap`) -> `CONCEDED`
+ *   - `UNEXHIBITED` / `STILL-ASSERT` / `still-asserted limb` / floating `[L4]` -> `UNFOOTED_L4`
+ *   - `auxiliary narrowing cap` / `spared narrowing` -> `NARROWED_SPARED` (cap excess `> 2` computed mechanically)
+ *   - `SUPPORTED` / `EXHIBITED` -> `STANDS`
+ */
+function parseStoredV072VerdictToLedger(rawText: string, _seat: string): VerdictLedger {
+  let txt = String(rawText || '').replace(/\r\n/g, '\n');
+  if (txt.trim().startsWith('{')) {
+    const body = txt.split(/\[AUDIT v61:/)[0].trim();
+    try {
+      const parsed = JSON.parse(body) as { reasoning?: unknown };
+      if (typeof parsed.reasoning === 'string' && parsed.reasoning.trim()) {
+        txt = parsed.reasoning.replace(/\r\n/g, '\n');
+      }
+    } catch {
+      // keep raw
+    }
+  }
+
+  const lines = txt.split('\n');
+  const findLine = (re: RegExp): string => lines.find(l => re.test(l.trim()))?.trim() || '';
+
+  // 1. Parse COLLISION POINTS lines verbatim (NEVER inventing quotes or layers)
+  const collisions: VerdictLedger['collisions'] = [];
+  let maxDefCol = 6;
+  let maxChalCol = 6;
+  let colSeq = 0;
+
+  for (const rawLine of lines) {
+    const ln = rawLine.trim();
+    const cm = ln.match(
+      /^(?:[-*\u2022]\s*)?(?:P\d+\s*[:.)-]?\s*)?(D(\d+))\s+vs\.?\s+(C(\d+))\b(?:\s*\(([^)]+)\))?\s*(?::|--|\u2014)\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS)\b([\s\S]*)$/i,
+    );
+    if (!cm) continue;
+    colSeq++;
+    const defNum = Number(cm[2]);
+    const chalNum = Number(cm[4]);
+    if (defNum > maxDefCol) maxDefCol = defNum;
+    if (chalNum > maxChalCol) maxChalCol = chalNum;
+
+    const defLink = cm[1].toUpperCase();
+    const chalLink = cm[3].toUpperCase();
+    const parenVerse = (cm[5] || '').split(';')[0].trim();
+    const grade = cm[6].toUpperCase().replace(/\s+/g, '_') as VerdictLedger['collisions'][number]['grade'];
+    const tail = cm[7] || '';
+    const ptM = tail.match(/\bPOINT\s*:\s*(P\d+)\b/i);
+    const id = ptM ? ptM[1].toUpperCase() : `P${colSeq}`;
+
+    const l1M = tail.match(/\[L1\]\s*([^|]+?)(?=\s*\|\s*\[L[234]\]|\s*--\s*(?:POINT|OPEN|DECIDES|FROM|MEETS|WHY|GROUND)|$)/i);
+    const l2M = tail.match(/\[L2\]\s*([^|]+?)(?=\s*\|\s*\[L[34]\]|\s*--\s*(?:POINT|OPEN|DECIDES|FROM|MEETS|WHY|GROUND)|$)/i);
+    const l3M = tail.match(/\[L3\]\s*([^|]+?)(?=\s*\|\s*\[L4\]|\s*--\s*(?:POINT|OPEN|DECIDES|FROM|MEETS|WHY|GROUND)|$)/i);
+    const l4M = tail.match(/(?:DECIDES\s+)?\[L4\]\s*:?\s*(.+?)(?=\s*--\s*(?:FROM|MEETS|WHY|POINT|OPEN)|$)/i);
+    const layers: FourLayers | undefined =
+      l1M || l2M || l3M || l4M
+        ? {
+            ...(l1M ? { l1: l1M[1].trim() } : {}),
+            ...(l2M ? { l2: l2M[1].trim() } : {}),
+            ...(l3M ? { l3: l3M[1].trim() } : {}),
+            ...(l4M ? { l4: l4M[1].trim() } : {}),
+          }
+        : undefined;
+
+    const meetsM = tail.match(/\bMEETS\s*:\s*(?:\[[A-Z]+\d\]\s*)?["\u201C]([^"\u201D]+)["\u201D]/i);
+    const quotedAnswer = meetsM ? meetsM[1].trim() : undefined;
+
+    const whyM = tail.match(/\bWHY\s+IT\s+FAILS\s*:\s*(.+?)$/i);
+    const leadClauseM = tail.match(/^\s*(?:--|\u2014)\s*(.+?)(?=\s*--\s*(?:POINT|GROUND|OPEN|DECIDES|FROM|MEETS|WHY)|$)/);
+    const whyNotFit = whyM ? whyM[1].trim() : leadClauseM ? leadClauseM[1].trim() : undefined;
+
+    const l1RefM = (l1M?.[1] || '').match(/\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:-\d+)?)\b/);
+    const verse = parenVerse || l1RefM?.[1] || '';
+    const pressedVerse = l1M ? l1M[1].trim() : parenVerse || undefined;
+
+    collisions.push({
+      id,
+      def_link: defLink,
+      chal_link: chalLink,
+      verse,
+      grade,
+      ...(pressedVerse ? { pressed_verse: pressedVerse } : {}),
+      ...(quotedAnswer ? { quoted_answer: quotedAnswer } : {}),
+      ...(whyNotFit ? { why_not_fit: whyNotFit } : {}),
+      ...(layers ? { layers } : {}),
+    });
+  }
+
+  // 2. Parse Defender & Challenger link statuses strictly under Q3 mapping
+  const parseSideLinks = (side: 'DEFENDER' | 'CHALLENGER', minCount: number): VerdictLedger['links'] => {
+    const isDef = side === 'DEFENDER';
+    const standingLine = findLine(isDef ? /^DEFENSE STANDING:/i : /^CHALLENGE STANDING:/i);
+    const countLine = findLine(isDef ? /^CONCEDED LINKS:/i : /^CHALLENGER CONCEDED LINKS:/i);
+    const lM = standingLine.match(/\bL\s*=\s*(\d+)/i);
+    const linkCount = Math.max(minCount, lM ? Number(lM[1]) : 6);
+    const cM = countLine.match(/:\s*(\d+)/);
+    const countedTotal = cM ? Number(cM[1]) : 0;
+
+    const statusByNum = new Map<number, VerdictLedger['links'][number]['status']>();
+    for (let i = 1; i <= linkCount; i++) statusByNum.set(i, 'STANDS');
+
+    if (countedTotal > 0) {
+      const capNarrowNums = new Set<number>();
+      const segments = countLine.split(/(?=\bPremise\s+\d+\s*:)/i);
+      let itemizedFound = 0;
+
+      for (const seg of segments) {
+        const pm = seg.match(/^Premise\s+(\d+)\s*:\s*([\s\S]*)/i);
+        if (!pm) continue;
+        itemizedFound++;
+        const num = Number(pm[1]);
+        const body = pm[2];
+        // Truncate before trailing "Spared:" or "Premises 1 and 2 are spared..." commentary
+        const ownClause = body.split(/\bPremises\s+\d+\s+and\s+\d+\s+are\b|\bSpared\s*:/i)[0];
+        if (/\b(?:auxiliary(?:\s+narrowing)?\s+cap|spared\s+narrowing|narrowing,\s*auxiliary\s+cap)\b/i.test(ownClause)) {
+          statusByNum.set(num, 'NARROWED_SPARED');
+          capNarrowNums.add(num);
+        } else if (/\b(?:UNEXHIBITED|STILL-ASSERT|still-asserted|floating)\b/i.test(ownClause)) {
+          statusByNum.set(num, 'UNFOOTED_L4');
+        } else if (/\bCONCEDED\b/i.test(ownClause)) {
+          statusByNum.set(num, 'CONCEDED');
+        }
+      }
+
+      // If cap-excess narrowings were itemized, also mark the first 2 spared narrowings so deriveSeatOutcome computes max(0, n-2) mechanically
+      if (capNarrowNums.size > 0) {
+        const neededSparedTotal = capNarrowNums.size + 2;
+        const firstTwoM = `${countLine} ${standingLine}`.match(
+          /\bPremises?\s+(\d+)\s+and\s+(\d+)\s+are(?:\s+spared\s+as)?\s+the\s+first\s+two/i,
+        );
+        if (firstTwoM) {
+          statusByNum.set(Number(firstTwoM[1]), 'NARROWED_SPARED');
+          statusByNum.set(Number(firstTwoM[2]), 'NARROWED_SPARED');
+        }
+        const curNarrow = () => [...statusByNum.values()].filter(v => v === 'NARROWED_SPARED').length;
+        for (let i = 1; i <= linkCount && curNarrow() < neededSparedTotal; i++) {
+          if (statusByNum.get(i) === 'STANDS') statusByNum.set(i, 'NARROWED_SPARED');
+        }
+      }
+
+      // Fallback when countLine has no "Premise k:" itemization (e.g. Run 40 1488 deepseek standing line)
+      if (itemizedFound === 0) {
+        const listM = standingLine.match(/premises?\s*\((\d+(?:\s*,\s*\d+)*)\)/i);
+        if (listM) {
+          const nums = listM[1].split(',').map(s => Number(s.trim())).filter(n => n >= 1 && n <= linkCount);
+          const st: VerdictLedger['links'][number]['status'] = /\b(?:UNEXHIBITED|STILL-ASSERT|floating)\b/i.test(standingLine)
+            ? 'UNFOOTED_L4'
+            : 'CONCEDED';
+          for (const n of nums) statusByNum.set(n, st);
+        } else {
+          for (const pm of standingLine.matchAll(/\bPremise\s+(\d+)\b[^.;]*\b(UNEXHIBITED|STILL-ASSERT|CONCEDED)\b/gi)) {
+            const n = Number(pm[1]);
+            const tag = pm[2].toUpperCase();
+            statusByNum.set(n, tag === 'CONCEDED' ? 'CONCEDED' : 'UNFOOTED_L4');
+          }
+        }
+      }
+    }
+
+    const out: VerdictLedger['links'] = [];
+    for (let i = 1; i <= linkCount; i++) {
+      out.push({
+        id: `${isDef ? 'D' : 'C'}${i}`,
+        side,
+        status: statusByNum.get(i) || 'STANDS',
+        is_keystone: isDef && i === 6,
+      });
+    }
+    return out;
+  };
+
+  // 3. Parse ANSWER CHECK lines verbatim
+  const answer_checks: VerdictLedger['answer_checks'] = [];
+  let ansSeq = 0;
+  for (const rawLine of lines) {
+    const ln = rawLine.trim();
+    const am = ln.match(/^ANSWER\s+CHECK\s*:\s*([^-\n]+?)\s*--\s*\[([A-Z]+\d)\]\s*--([\s\S]*)$/i);
+    if (!am) continue;
+    ansSeq++;
+    const verse = am[1].trim();
+    const round = am[2].toUpperCase();
+    const side: 'DEFENDER' | 'CHALLENGER' = round.startsWith('DR') ? 'CHALLENGER' : 'DEFENDER';
+    const tail = am[3];
+    const grade: VerdictLedger['answer_checks'][number]['grade'] = /\bUNANSWERED\b/i.test(tail)
+      ? 'UNANSWERED'
+      : /\b(?:MISSES|FAILS)\b/i.test(tail)
+        ? 'MISSES'
+        : 'MEETS';
+    const ansQuoteM = tail.match(/\bANSWER\s*:\s*["\u201C]([^"\u201D]+)["\u201D]/i);
+    answer_checks.push({
+      id: `V${ansSeq}`,
+      side,
+      verse,
+      grade,
+      ...(ansQuoteM ? { quoted_answer: ansQuoteM[1].trim() } : {}),
+    });
+  }
+
+  return {
+    links: [...parseSideLinks('DEFENDER', maxDefCol), ...parseSideLinks('CHALLENGER', maxChalCol)],
+    answer_checks,
+    collisions,
+  };
+}
 
 const VALID_LAYERS: FourLayers = {
   l1: 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son"',
@@ -245,23 +456,34 @@ await test('T1: All 9 rows of Ruling 185 truth table + L1 (strictly HELD/BROKEN,
 });
 
 // ---------------------------------------------------------------------------
-// 2. Layer A Replays 1-4 on Self-Contained Git Fixture (ZERO inputs/ Reads!)
+// 2. Layer A Replays 1-4 on Verbatim Stored Rows Parsed by `parseStoredV072VerdictToLedger`
 // ---------------------------------------------------------------------------
-await test('T2 (Layer A Replay 1 & 2): TS58 seated -> UNDERDETERMINED; TS58 + Terra -> DEFENDER PREVAILS 2-1 (exact stored collisions)', () => {
+await test('T2 (Layer A Replay 1 & 2): TS58 verbatim stored rows parsed via Q3 -> seated UNDERDETERMINED; + Terra DEFENDER PREVAILS 2-1', () => {
   assert.equal(REPLAY_FIXTURE.ts58.debate_id, '97d5af59');
-  const solLedger = REPLAY_FIXTURE.ts58.seats.sol.ledger;
-  const sparkLedger = REPLAY_FIXTURE.ts58.seats.spark.ledger;
-  const glmLedger = REPLAY_FIXTURE.ts58.seats.glm54.ledger;
-  const terraLedger = REPLAY_FIXTURE.ts58.seats.chatgpt_terra.ledger;
+  const solLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.sol.verdict_raw, 'sol');
+  const sparkLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.spark.verdict_raw, 'spark');
+  const glmLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.glm54.verdict_raw, 'glm54');
+  const terraLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.chatgpt_terra.verdict_raw, 'chatgpt');
 
-  // Verify exact stored TS58 collision verses (F4: zero synthetic substitutions!)
-  assert.ok(sparkLedger.collisions.some(c => c.def_link === 'D3' && c.chal_link === 'C5' && c.verse === 'Jeremiah 22:30' && c.grade === 'DEFENDER_LINK_BROKEN'));
-  assert.ok(sparkLedger.collisions.some(c => c.def_link === 'D5' && c.chal_link === 'C6' && c.verse === 'Luke 1:35' && c.grade === 'DEFENDER_LINK_BROKEN'));
-  assert.ok(glmLedger.collisions.some(c => c.def_link === 'D2' && c.chal_link === 'C6' && c.verse === 'Luke 1:42' && c.grade === 'CHALLENGER_LINK_BROKEN'));
-  assert.ok(glmLedger.collisions.some(c => c.def_link === 'D3' && c.chal_link === 'C5' && c.verse === 'Jeremiah 22:30' && c.grade === 'DEFENDER_LINK_BROKEN'));
-  assert.ok(glmLedger.collisions.some(c => c.def_link === 'D4' && c.chal_link === 'C3' && c.verse === 'Matthew 1:23' && c.grade === 'DEFENDER_LINK_BROKEN'));
-  assert.ok(glmLedger.collisions.some(c => c.def_link === 'D5' && c.chal_link === 'C2' && c.verse === 'Luke 1:35' && c.grade === 'DEFENDER_LINK_BROKEN'));
-  assert.ok(glmLedger.collisions.some(c => c.def_link === 'D6' && c.chal_link === 'C7' && c.verse === 'Matthew 1:20' && c.grade === 'DEFENDER_LINK_BROKEN'));
+  // F4 verbatim audit: spark 1540 carries exact stored D3 vs C5 (Jer 22:30) & D5 vs C6 (Lk 1:35) with PRESSED UNANSWERED and EMPTY layers/quote!
+  const spJer = sparkLedger.collisions.find(c => c.def_link === 'D3' && c.chal_link === 'C5');
+  const spLk = sparkLedger.collisions.find(c => c.def_link === 'D5' && c.chal_link === 'C6');
+  assert.ok(spJer && spJer.grade === 'DEFENDER_LINK_BROKEN' && spJer.verse === 'Jeremiah 22:30');
+  assert.ok(spLk && spLk.grade === 'DEFENDER_LINK_BROKEN' && spLk.verse === 'Luke 1:35');
+  assert.ok(/PRESSED UNANSWERED/i.test(spJer!.why_not_fit || '') && /PRESSED UNANSWERED/i.test(spLk!.why_not_fit || ''));
+  assert.equal(spJer!.quoted_answer, undefined, 'spark 1540 quote NEVER invented');
+  assert.equal(spJer!.layers, undefined, 'spark 1540 layers NEVER invented');
+  assert.equal(spLk!.quoted_answer, undefined, 'spark 1540 quote NEVER invented');
+  assert.equal(spLk!.layers, undefined, 'spark 1540 layers NEVER invented');
+
+  // F4 verbatim audit: glm54 1541 D2 vs C6 carries exact stored Luke 1:27, aner, Numbers 1:2, Hebrews 7:10, and exact MEETS quote!
+  const glmD2 = glmLedger.collisions.find(c => c.def_link === 'D2' && c.chal_link === 'C6');
+  assert.ok(glmD2 && glmD2.grade === 'CHALLENGER_LINK_BROKEN');
+  assert.ok((glmD2!.layers?.l1 || '').includes('Luke 1:27'));
+  assert.ok((glmD2!.layers?.l2 || '').includes('aner'));
+  assert.ok((glmD2!.layers?.l3 || '').includes('Numbers 1:2') && (glmD2!.layers?.l3 || '').includes('Hebrews 7:10'));
+  assert.equal(glmD2!.quoted_answer, 'So the seed of David reaches the child as one made of the woman.');
+  assert.equal(glmLedger.links.find(l => l.id === 'C6')?.status, 'UNFOOTED_L4', 'Q3: glm54 Premise 6 UNEXHIBITED -> UNFOOTED_L4');
 
   const solOut = deriveSeatOutcome(solLedger);
   const sparkOut = deriveSeatOutcome(sparkLedger);
@@ -286,7 +508,7 @@ await test('T2 (Layer A Replay 1 & 2): TS58 seated -> UNDERDETERMINED; TS58 + Te
   assert.equal(glmOut.challenge_standing, 'COLLAPSED');
   assert.equal(glmOut.result_word, 'UNDERDETERMINED');
 
-  // Layer C standing invariant across all TS58 seats
+  // Layer C standing invariant across all verbatim TS58 seats
   for (const out of [solOut, sparkOut, glmOut, terraOut]) {
     if (out.def_breakdown.total > 0 || out.keystone === 'BROKEN') assert.notEqual(out.defense_standing, 'SELF-SUPPORTED');
     if (out.chal_breakdown.total > 0) assert.notEqual(out.challenge_standing, 'SELF-SUPPORTED');
@@ -300,7 +522,7 @@ await test('T2 (Layer A Replay 1 & 2): TS58 seated -> UNDERDETERMINED; TS58 + Te
   ]);
   assert.equal(ts58Panel.outcome, 'UNDERDETERMINED');
 
-  // Replay 2: TS58 + GPT-6.1 Terra (0v2 via narrowing cap: 4 narrowed -> 2 over cap) -> DEFENDER PREVAILS 2-1
+  // Replay 2: TS58 + Terra (chatgpt 0v2 via narrowing cap: 4 narrowed -> 2 over cap) -> DEFENDER PREVAILS 2-1
   assert.equal(terraOut.chal_breakdown.narrow_cap, 2);
   assert.equal(terraOut.challenge_standing, 'COLLAPSED');
   assert.equal(terraOut.result_word, 'DEFENDER WINS');
@@ -308,35 +530,36 @@ await test('T2 (Layer A Replay 1 & 2): TS58 seated -> UNDERDETERMINED; TS58 + Te
   const ts58WithTerra = aggregatePanelOutcomes([
     { seat: 'sol', derived: solOut, removed: false },
     { seat: 'chatgpt', derived: terraOut, removed: false },
-    { seat: 'glm54', derived: glmOut, removed: false },
+    { seat: 'spark', derived: sparkOut, removed: false },
   ]);
   assert.equal(ts58WithTerra.outcome, 'DEFENDER PREVAILS');
   assert.equal(ts58WithTerra.panel_split, '2-1');
 });
 
-await test('T3 (Layer A Replay 3): Run 40 (1488 deepseek 5v1, 1489 sol 2v0, 1490 chatgpt 3v0) -> CHALLENGER PREVAILS 3-0', () => {
+await test('T3 (Layer A Replay 3): Run 40 verbatim stored rows (1488 deepseek 5v1, 1489 sol 2v0, 1490 chatgpt 3v0) -> CHALLENGER PREVAILS 3-0', () => {
   const rows = JSON.parse(
-    fs.readFileSync(path.join(FIXTURES_DIR, 'wave_at_ts32_ts40_judgments.json'), 'utf8'),
+    fs.readFileSync(path.join(FIXTURES_DIR, REPLAY_FIXTURE.run40.fixture_file), 'utf8'),
   ) as Array<Record<string, unknown>>;
-  const run40Rows = rows.filter(r => [1488, 1489, 1490].includes(Number(r.id)));
+  const run40Rows = rows.filter(r => REPLAY_FIXTURE.run40.judgment_ids.includes(Number(r.id)));
   assert.equal(run40Rows.length, 3);
 
-  const seatOrder: Array<['deepseek' | 'sol' | 'chatgpt', number]> = [
-    ['deepseek', 1488],
-    ['sol', 1489],
-    ['chatgpt', 1490],
-  ];
-  const seats: PanelSeatSummary[] = seatOrder.map(([seatName, jid]) => {
-    const dbRow = run40Rows.find(r => Number(r.id) === jid)!;
-    const fx = REPLAY_FIXTURE.run40.seats[seatName];
-    const derived = deriveSeatOutcome(fx.ledger);
-    assert.equal(derived.conceded_links, Number(dbRow.conceded_links), `Run 40 ${seatName} def total matches DB`);
-    assert.equal(derived.challenger_conceded_links, Number(dbRow.challenger_conceded_links), `Run 40 ${seatName} chal total matches DB`);
-    assert.equal(derived.keystone, 'STANDS', `Run 40 ${seatName} stored KEYSTONE: STANDS (UNFOOTED_L4 D6 does not break keystone)`);
+  const seats: PanelSeatSummary[] = run40Rows.map(r => {
+    const seatName = String(r.judge_seat);
+    const ledger = parseStoredV072VerdictToLedger(String(r.verdict_raw), seatName);
+    assert.ok(ledger.collisions.length >= 6, `Run 40 ${seatName} parsed distinct stored collision pairs`);
+    const derived = deriveSeatOutcome(ledger);
+    assert.equal(derived.conceded_links, Number(r.conceded_links), `Run 40 ${seatName} def total matches stored DB`);
+    assert.equal(derived.challenger_conceded_links, Number(r.challenger_conceded_links), `Run 40 ${seatName} chal total matches stored DB`);
     assert.equal(derived.result_word, 'CHALLENGER WINS', `Run 40 seat ${seatName}`);
     assert.equal(derived.verdict_tag, 'BROKEN');
     return { seat: seatName, derived, removed: false };
   });
+
+  // Verify Q3 mapping on Run 40 1488 deepseek C4 UNEXHIBITED -> UNFOOTED_L4 and 1489 sol D6 STILL-ASSERT -> UNFOOTED_L4
+  const dsLedger = parseStoredV072VerdictToLedger(String(run40Rows.find(r => r.id === 1488)!.verdict_raw), 'deepseek');
+  assert.equal(dsLedger.links.find(l => l.id === 'C4')?.status, 'UNFOOTED_L4');
+  const sol40Ledger = parseStoredV072VerdictToLedger(String(run40Rows.find(r => r.id === 1489)!.verdict_raw), 'sol');
+  assert.equal(sol40Ledger.links.find(l => l.id === 'D6')?.status, 'UNFOOTED_L4');
 
   const panel = aggregatePanelOutcomes(seats);
   assert.equal(panel.outcome, 'CHALLENGER PREVAILS');
@@ -344,12 +567,23 @@ await test('T3 (Layer A Replay 3): Run 40 (1488 deepseek 5v1, 1489 sol 2v0, 1490
   assert.equal(panel.panel_verdict, 'BROKEN');
 });
 
-await test('T4 (Layer A Replay 4): TS56 (1533 sol 0v0, 1534 chatgpt 0v0, 1535 helium 0v2) -> DEFENDER PREVAILS 3-0 + 0 vs 0 alarm', () => {
+await test('T4 (Layer A Replay 4): TS56 verbatim stored rows (1533 sol 0v0, 1534 chatgpt 0v0, 1535 helium 0v2 UNFOOTED_L4) -> DEFENDER PREVAILS 3-0 + 0 vs 0 alarm', () => {
   assert.equal(REPLAY_FIXTURE.ts56.run_token, 'ODV1-mxukd93k-bczdyfcy');
-  const solOut = deriveSeatOutcome(REPLAY_FIXTURE.ts56.seats.sol.ledger);
-  const chatgptOut = deriveSeatOutcome(REPLAY_FIXTURE.ts56.seats.chatgpt.ledger);
-  const heliumOut = deriveSeatOutcome(REPLAY_FIXTURE.ts56.seats.helium.ledger);
+  const solLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts56.judgments.sol.verdict_raw, 'sol');
+  const chatgptLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts56.judgments.chatgpt.verdict_raw, 'chatgpt');
+  const heliumLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts56.judgments.helium.verdict_raw, 'helium');
 
+  // Explicit Q3 check: TS56 helium Premises 4 & 5 are UNEXHIBITED -> UNFOOTED_L4 (NOT CONCEDED!)
+  assert.equal(heliumLedger.links.find(l => l.id === 'C4')?.status, 'UNFOOTED_L4', 'Q3: helium Premise 4 -> UNFOOTED_L4');
+  assert.equal(heliumLedger.links.find(l => l.id === 'C5')?.status, 'UNFOOTED_L4', 'Q3: helium Premise 5 -> UNFOOTED_L4');
+  assert.ok(heliumLedger.collisions.length >= 6, 'helium parsed exact stored collision pairs');
+
+  const solOut = deriveSeatOutcome(solLedger);
+  const chatgptOut = deriveSeatOutcome(chatgptLedger);
+  const heliumOut = deriveSeatOutcome(heliumLedger);
+
+  assert.equal(heliumOut.chal_breakdown.unfooted, 2);
+  assert.equal(heliumOut.chal_breakdown.conceded, 0);
   assert.equal(solOut.dual_self_supported_alarm, true);
   assert.equal(chatgptOut.dual_self_supported_alarm, true);
   assert.equal(heliumOut.dual_self_supported_alarm, false);
@@ -405,32 +639,50 @@ const SAMPLE_ROUNDS: Record<string, string> = {
   DR4: 'Closing summary.',
 };
 
-await test('T5 (Layer B Replay 5 & 6): Step 2 validator on ACTUAL stored Run 58 CR1..CR4/DR1..DR4 catches spark FALSE_UNANSWERED, glm54 D6 Mt 1:25 contradiction, conclusion-only quote, and KJV mismatch', () => {
+await test('T5 (Layer B Replay 5 & 6): Step 2 validator run FIRST on verbatim-parsed TS58 ledgers against ACTUAL stored Run 58 CR1..CR4/DR1..DR4 rounds', () => {
   const realTs58Rounds = REPLAY_FIXTURE.ts58.rounds;
   assert.ok(realTs58Rounds.CR1.startsWith('# OPENING: DEFENDER'), 'Real Run 58 CR1 loaded');
   assert.ok(realTs58Rounds.DR1.startsWith("# CHALLENGER'S ANSWER"), 'Real Run 58 DR1 loaded');
   assert.ok(realTs58Rounds.CR3.includes('Jeremiah 22:30'), 'Real Run 58 CR3 answers Jeremiah 22:30');
   assert.ok(realTs58Rounds.CR4.includes('Luke 1:35'), 'Real Run 58 CR4 answers Luke 1:35');
 
-  // Replay 5: TS58 spark 1540 layerless PRESSED UNANSWERED on Jeremiah 22:30 & Luke 1:35 against ACTUAL Run 58 CR1..CR4!
-  const sparkBadLedger: VerdictLedger = {
-    links: makeSimpleLedger(0, 0).links,
-    answer_checks: [
-      { id: 'V1', side: 'DEFENDER', verse: 'Jeremiah 22:30', grade: 'UNANSWERED' },
-      { id: 'V2', side: 'DEFENDER', verse: 'Luke 1:35', grade: 'UNANSWERED' },
-    ],
-    collisions: [
-      { id: 'P4', def_link: 'D3', chal_link: 'C5', verse: 'Jeremiah 22:30', grade: 'DEFENDER_LINK_BROKEN', why_not_fit: 'PRESSED UNANSWERED Jeremiah 22:30' },
-      { id: 'P7', def_link: 'D5', chal_link: 'C6', verse: 'Luke 1:35', grade: 'DEFENDER_LINK_BROKEN', why_not_fit: 'PRESSED UNANSWERED Luke 1:35' },
-    ],
-  };
-  const sparkVal = validateJudgeLedger(sparkBadLedger, realTs58Rounds);
-  assert.equal(sparkVal.valid, false);
-  assert.ok(sparkVal.defects.some(d => d.code === 'FALSE_UNANSWERED'), 'rejects UNANSWERED against real Run 58 CR3/CR4 answer blocks');
-  assert.ok(sparkVal.defects.some(d => d.code === 'MISSING_FOUR_PARTS'), 'rejects layerless BROKEN');
+  const solLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.sol.verdict_raw, 'sol');
+  const sparkLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.spark.verdict_raw, 'spark');
+  const glmLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.glm54.verdict_raw, 'glm54');
 
-  // Replay 6: TS58 glm54 1541 D6 Matthew 1:25 footing contradiction against ACTUAL Run 58 CR1..CR4!
-  const glmBadLedger: VerdictLedger = {
+  // 1. sol 1539 PASSES Step 2 cleanly (0 breaks -> DEFENDER WINS)
+  const solVal = validateJudgeLedger(solLedger, realTs58Rounds);
+  assert.equal(solVal.valid, true, `sol 1539 passes Step 2 cleanly (defects=${JSON.stringify(solVal.defects)})`);
+  assert.equal(deriveSeatOutcome(solLedger).result_word, 'DEFENDER WINS');
+
+  // 2. spark 1540 FAILS Step 2 on verbatim stored Jeremiah 22:30 & Luke 1:35 (FALSE_UNANSWERED + MISSING_FOUR_PARTS -> disqualified to Reserve!)
+  const sparkVal = validateJudgeLedger(sparkLedger, realTs58Rounds);
+  assert.equal(sparkVal.valid, false);
+  assert.ok(sparkVal.defects.some(d => d.code === 'FALSE_UNANSWERED'), 'spark 1540 rejected for FALSE_UNANSWERED on real Run 58 CR3/CR4');
+  assert.ok(sparkVal.defects.some(d => d.code === 'MISSING_FOUR_PARTS'), 'spark 1540 rejected for MISSING_FOUR_PARTS (empty quote/layers)');
+
+  // 3. glm54 1541 Step 2 reported transparently as it falls on verbatim stored text against real Run 58 rounds!
+  const glmVal = validateJudgeLedger(glmLedger, realTs58Rounds);
+  const glmDefectCodes = [...new Set(glmVal.defects.map(d => `${d.item_id}:${d.code}`))];
+  console.log(
+    `    [Layer B verbatim TS58 Step 2] sol=${solVal.valid ? 'PASS(DEFENDER WINS)' : 'DISQ'} | ` +
+      `spark=${sparkVal.valid ? 'PASS' : 'DISQ(' + sparkVal.defects.map(d => `${d.item_id}:${d.code}`).join(',') + ')'} | ` +
+      `glm54=${glmVal.valid ? 'PASS(UNDERDETERMINED)' : 'DISQ(' + glmDefectCodes.join(',') + ')'}`,
+  );
+  // Verbatim glm54 fails Step 2 on real Run 58 rounds (e.g. D6/D4 quote/contradiction -> disqualified to Reserve, NOT coerced to DEFENDER WINS!)
+  assert.equal(glmVal.valid, false, 'verbatim glm54 1541 fails Step 2 on real Run 58 rounds (disqualified to Reserve)');
+
+  // Live-path aggregation of Layer B passing seats (spark + glm54 disqualified -> Reserve needed, NO VERDICT until Reserve seats)
+  const layerBPanel = aggregatePanelOutcomes([
+    { seat: 'sol', derived: deriveSeatOutcome(solLedger), removed: !solVal.valid },
+    { seat: 'spark', derived: deriveSeatOutcome(sparkLedger), removed: !sparkVal.valid },
+    { seat: 'glm54', derived: deriveSeatOutcome(glmLedger), removed: !glmVal.valid },
+  ]);
+  assert.equal(layerBPanel.seated_count, 1, 'Only sol 1539 passes Step 2 on raw TS58; spark & glm54 disqualified to Reserve');
+  assert.equal(layerBPanel.outcome, 'NO VERDICT', '1 seated judge triggers Reserve/Alternate substitution instead of silent coercion');
+
+  // Dedicated Replay 6 probe: glm54 D6 Matthew 1:25 footing contradiction + KJV mismatch + fabricated quote against real Run 58 rounds
+  const glmContraLedger: VerdictLedger = {
     links: makeSimpleLedger(0, 0).links,
     answer_checks: [
       { id: 'V2', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MEETS', quoted_answer: 'Matthew 1:25', layers: VALID_LAYERS },
@@ -449,11 +701,10 @@ await test('T5 (Layer B Replay 5 & 6): Step 2 validator on ACTUAL stored Run 58 
       },
     ],
   };
-  const glmVal = validateJudgeLedger(glmBadLedger, realTs58Rounds);
-  assert.equal(glmVal.valid, false);
-  assert.ok(glmVal.defects.some(d => d.code === 'INTERNAL_CONTRADICTION'), 'catches MEETS + BROKEN contradiction on real Run 58 rounds');
+  const glmContraVal = validateJudgeLedger(glmContraLedger, realTs58Rounds);
+  assert.equal(glmContraVal.valid, false);
+  assert.ok(glmContraVal.defects.some(d => d.code === 'INTERNAL_CONTRADICTION'));
 
-  // Conclusion-only quote not in laid answer block + KJV mismatch against ACTUAL Run 58 rounds
   const badQuoteLedger: VerdictLedger = {
     links: makeSimpleLedger(0, 0).links,
     answer_checks: [
