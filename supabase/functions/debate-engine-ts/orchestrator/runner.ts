@@ -518,6 +518,18 @@ export async function stepDebate(
     enfStepNum && enfStepNum > 0
       ? { [`${enfStepPrefix}${enfStepNum}`]: timingEntry }
       : {};
+  // Wave BJ Hotfix 2 (`v0.73.2`): preserve `SENDBACK_REREAD_GATE_STEP_1` (E-RECON) and
+  // `SENDBACK_REREAD_GATE_STEP_2` (E-OVERSIGHT-FINAL) so Step 2 never overwrites Step 1 timing.
+  const isSrgSplitStep =
+    current === 'SENDBACK_REREAD_GATE' &&
+    (cp.wave_bj_phase === 'RECON_DONE' || next.stage_cursor === 'SENDBACK_REREAD_GATE');
+  const srgStepNum = isSrgSplitStep
+    ? Object.keys(cp.stage_times || {}).filter(k => k.startsWith('SENDBACK_REREAD_GATE_STEP_')).length + 1
+    : null;
+  const srgStepTiming =
+    srgStepNum && srgStepNum > 0
+      ? { [`SENDBACK_REREAD_GATE_STEP_${srgStepNum}`]: timingEntry }
+      : {};
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
@@ -529,6 +541,7 @@ export async function stepDebate(
       ...reserveSubTiming,
       ...altAcceptTiming,
       ...enfStepTiming,
+      ...srgStepTiming,
     },
   };
   if (next.cancelled || (await isRunCancelled(cp, transports))) {

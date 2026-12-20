@@ -1109,8 +1109,9 @@ export function formatL2Sheet(
 
   // Group owRows by Strong's number (to detect all-function-word lemmas matching live n8n `byN[n].every(isFunc)`)
   // and by verse key (for round-robin fairness so alphabetical book order never starves later books like Matthew..Revelation).
+  const keepSet = new Set<string>(keepStrongs.map(normL2SheetStrong).filter(Boolean));
   const bySn = new Map<string, Array<Record<string, unknown>>>();
-  const verseOrder: string[] = [];
+  const rawVerseOrder: string[] = [];
   const byVerse = new Map<string, Array<Record<string, unknown>>>();
   for (const w of owRows) {
     const sn = normL2SheetStrong(w?.strongs_number);
@@ -1127,10 +1128,22 @@ export function formatL2Sheet(
     if (!vArr) {
       vArr = [];
       byVerse.set(vKey, vArr);
-      verseOrder.push(vKey);
+      rawVerseOrder.push(vKey);
     }
     vArr.push(w);
   }
+
+  // Hotfix 2 (`v0.73.2`, `WALL-16057` #4): prioritize verses carrying prose-cited `keepStrongs` words
+  // first in round-robin order so pressed/cited verses never starve under `L2_SHEET_CAP_C`.
+  const priorityVerses: string[] = [];
+  const otherVerses: string[] = [];
+  for (const vk of rawVerseOrder) {
+    const vArr = byVerse.get(vk) || [];
+    const hasKeep = keepSet.size > 0 && vArr.some(w => keepSet.has(normL2SheetStrong(w?.strongs_number)));
+    if (hasKeep) priorityVerses.push(vk);
+    else otherVerses.push(vk);
+  }
+  const verseOrder = [...priorityVerses, ...otherVerses];
 
   // Interleave rows round-robin across distinct cited verses so every verse gets substantive entries fairly.
   const interleavedOw: Array<Record<string, unknown>> = [];
@@ -1148,12 +1161,74 @@ export function formatL2Sheet(
     depth++;
   }
 
+  // Reserve a compact cross-reference budget slice so verses sharing an already-defined Strong's word
+  // (e.g. `G3933 parthenos` defined under `Luke 1:27` and also present in `Matthew 1:23`) ALWAYS retain
+  // a compact cross-reference entry on their own verse row without repeating long glosses (`WALL-16057` #4).
+  const snVerseSets = new Map<string, Set<string>>();
+  for (const w of owRows) {
+    const sn = normL2SheetStrong(w?.strongs_number);
+    if (!sn) continue;
+    const vKey =
+      w.book && w.chapter != null && w.verse != null
+        ? `${String(w.book)} ${String(w.chapter)}:${String(w.verse)}`
+        : '__noref__';
+    let vs = snVerseSets.get(sn);
+    if (!vs) {
+      vs = new Set<string>();
+      snVerseSets.set(sn, vs);
+    }
+    vs.add(vKey);
+  }
+  const emittedOnVerse = new Map<string, Set<string>>();
+  const xrefByVerse = new Map<string, Array<{ sn: string; label: string; verseFreq: number }>>();
+  const xrefSeenByVerse = new Map<string, Set<string>>();
+  const recordVerseXref = (vk: string, sn: string, tr: string): void => {
+    if (!vk || vk === '__noref__') return;
+    let seen = xrefSeenByVerse.get(vk);
+    if (!seen) {
+      seen = new Set<string>();
+      xrefSeenByVerse.set(vk, seen);
+    }
+    if (seen.has(sn)) return;
+    seen.add(sn);
+    let arr = xrefByVerse.get(vk);
+    if (!arr) {
+      arr = [];
+      xrefByVerse.set(vk, arr);
+    }
+    arr.push({
+      sn,
+      label: tr ? `${sn} ${tr}` : sn,
+      verseFreq: snVerseSets.get(sn)?.size ?? 999,
+    });
+  };
+
+  // Estimate whether any cross-refs will exist before spending the last slice of `capChars`.
+  const preSeen = new Set<string>(seenLex);
+  let hasAnyXref = false;
+  for (const w of interleavedOw) {
+    const sn = normL2SheetStrong(w?.strongs_number);
+    if (!sn) continue;
+    const occ = bySn.get(sn) || [w];
+    if (occ.every(isL2SheetFunctionWord)) continue;
+    if (preSeen.has(sn)) {
+      hasAnyXref = true;
+      break;
+    }
+    preSeen.add(sn);
+  }
+  const xrefReserve = hasAnyXref && capChars >= 4000 ? Math.min(8000, Math.floor(capChars * 0.20)) : 0;
+  const tier2Cap = Math.max(0, capChars - xrefReserve);
+
   // Tier 2: substantive (non-function-word) original_words entries, round-robin across cited verses.
   let skippedFuncCount = 0;
   const skippedFuncSeen = new Set<string>();
+  const emittedGlossSet = new Set<string>(
+    lines.map(l => normL2SheetStrong(l.match(/\b([GH]\d+)\b/i)?.[1])).filter(Boolean),
+  );
   for (const w of interleavedOw) {
     const sn = normL2SheetStrong(w?.strongs_number);
-    if (!sn || seenLex.has(sn)) continue;
+    if (!sn) continue;
     const occ = bySn.get(sn) || [w];
     if (occ.every(isL2SheetFunctionWord)) {
       if (!skippedFuncSeen.has(sn)) {
@@ -1162,8 +1237,19 @@ export function formatL2Sheet(
       }
       continue;
     }
-    seenLex.add(sn);
+    const vKey =
+      w.book && w.chapter != null && w.verse != null
+        ? `${String(w.book)} ${String(w.chapter)}:${String(w.verse)}`
+        : '__noref__';
     const lx = lexMap.get(sn);
+    const tr = String(w.transliteration || lx?.transliteration || '').replace(/\s+/g, ' ').trim();
+    if (seenLex.has(sn)) {
+      if (emittedGlossSet.has(sn) && !emittedOnVerse.get(vKey)?.has(sn)) {
+        recordVerseXref(vKey, sn, tr);
+      }
+      continue;
+    }
+    seenLex.add(sn);
     if (!lx) {
       if (!/^H9\d{3}$/.test(sn) && sn !== 'G0' && !noLexSet.has(sn)) {
         noLexSet.add(sn);
@@ -1171,10 +1257,70 @@ export function formatL2Sheet(
       }
       continue;
     }
-    const ref = w.book && w.chapter != null && w.verse != null ? w.book + ' ' + w.chapter + ':' + w.verse + ' -- ' : '';
-    const tr = String(w.transliteration || lx.transliteration || '').replace(/\s+/g, ' ').trim();
+    const ref = vKey !== '__noref__' ? `${vKey} -- ` : '';
     const gloss = cleanL2SheetGloss(lx.anchor_gloss || lx.gloss || lx.definition || lx.kjv_def || '');
-    pushLine(sn, ref + sn + (tr ? ' ' + tr : '') + ': ' + gloss);
+    const ln = ref + sn + (tr ? ' ' + tr : '') + ': ' + gloss;
+    if (chars + ln.length + 1 <= tier2Cap) {
+      lines.push(ln);
+      chars += ln.length + 1;
+      emittedGlossSet.add(sn);
+      if (vKey !== '__noref__') {
+        let ev = emittedOnVerse.get(vKey);
+        if (!ev) {
+          ev = new Set<string>();
+          emittedOnVerse.set(vKey, ev);
+        }
+        ev.add(sn);
+      }
+    } else if (!leftOffSet.has(sn)) {
+      leftOffSet.add(sn);
+      leftOff.push(sn);
+    }
+  }
+
+  // Tier 2b (`WALL-16057` #4): sort each verse's cross-refs by prose-cited priority then ascending
+  // verse frequency (rare distinctive words like `G3933 parthenos` in 2 verses ahead of ultra-common
+  // words in 50 verses) and allocate round-robin across `verseOrder` so early-alphabet verses never
+  // starve later books like `Matthew 1:23` on large 80-100+ verse debates.
+  for (const arr of xrefByVerse.values()) {
+    arr.sort((a, b) => {
+      const ka = keepSet.has(a.sn) ? 0 : 1;
+      const kb = keepSet.has(b.sn) ? 0 : 1;
+      if (ka !== kb) return ka - kb;
+      return a.verseFreq - b.verseFreq;
+    });
+  }
+  const selectedXrefs = new Map<string, string[]>();
+  let remainingXrefBudget = Math.max(0, capChars - chars);
+  let xDepth = 0;
+  let addedAnyXref = true;
+  while (addedAnyXref && remainingXrefBudget > 0) {
+    addedAnyXref = false;
+    for (const vk of verseOrder) {
+      const xrefs = xrefByVerse.get(vk);
+      if (!xrefs || xDepth >= xrefs.length) continue;
+      const cand = xrefs[xDepth];
+      const existing = selectedXrefs.get(vk);
+      const marginalCost = existing
+        ? 2 + cand.label.length
+        : `${vk} -- ALSO IN THIS VERSE (see gloss above): ${cand.label}`.length + 1;
+      if (marginalCost <= remainingXrefBudget) {
+        if (existing) existing.push(cand.label);
+        else selectedXrefs.set(vk, [cand.label]);
+        remainingXrefBudget -= marginalCost;
+        addedAnyXref = true;
+      }
+    }
+    xDepth++;
+  }
+  for (const vk of verseOrder) {
+    const sel = selectedXrefs.get(vk);
+    if (!sel || sel.length === 0) continue;
+    const xrefLine = `${vk} -- ALSO IN THIS VERSE (see gloss above): ${sel.join(', ')}`;
+    if (chars + xrefLine.length + 1 <= capChars) {
+      lines.push(xrefLine);
+      chars += xrefLine.length + 1;
+    }
   }
 
   // Fallback when called with lxRows directly and no owRows/keepStrongs.

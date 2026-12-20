@@ -378,7 +378,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
       } else {
         outcome = 'UNDERDETERMINED';
         if (uw === nc) {
-          panel_split = `${uw}-0${removedSuffix}`;
+          panel_split = `${dw}-${cw}-${uw}${removedSuffix}`;
         } else if (uw === 0) {
           panel_split = `${Math.max(dw, cw)}-${Math.min(dw, cw)}${removedSuffix}`;
         } else {

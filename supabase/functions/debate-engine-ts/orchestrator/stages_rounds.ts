@@ -9410,6 +9410,8 @@ export async function stagePrePanelCloseChal(
     [2, copy2All, matchedCopy2Rows],
   ] as const) {
     for (const row of copyRows) {
+      const stUpper = String(row.status || '').trim().toUpperCase();
+      const isUnconfirmedCandidate = !matchedSet.has(row) && (stUpper === 'CONFIRMED' || stUpper === 'REVERSED');
       const entry: EnforcerLogEntry = {
         run_token: cp.run_token,
         seat: 'close enforcer',
@@ -9417,7 +9419,7 @@ export async function stagePrePanelCloseChal(
         rule: 'E-CLOSECON',
         item: `${row.side} ${row.id} LINK ${row.link}`,
         response_line: row.raw_line,
-        cure_status: row.four_layer_held ? 'HELD' : String(row.status),
+        cure_status: row.four_layer_held ? 'HELD' : isUnconfirmedCandidate ? 'SINGLE-COPY' : String(row.status),
         cure_reason: formatCloseEnforcerCureReason(row, {
           copyIndex,
           reachedConsensus: matchedSet.has(row),

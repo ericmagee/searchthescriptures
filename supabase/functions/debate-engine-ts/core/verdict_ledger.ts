@@ -187,6 +187,9 @@ export interface ReconsiderationReply {
   item_id: string;
   action: 'ACCEPT' | 'HOLD';
   new_grade?: string;
+  pressed_verse?: string;
+  quoted_answer?: string;
+  why_not_fit?: string;
   layers?: FourLayers;
   reason?: string;
 }
@@ -808,6 +811,12 @@ export function validateJudgeLedger(
         code: 'MISSING_FOUR_PARTS',
         reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
       });
+    } else if (hasBareMeetsWithoutRefutation(whyNotFit)) {
+      defects.push({
+        item_id: c.id,
+        code: 'MISSING_FOUR_PARTS',
+        reason: `${c.id} (${c.grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
+      });
     }
 
     // Operator Ruling #2 (`audit 48597`, `WALL-16036 F1`): STRICT [L1] === pressed_verse (range-aware) on broken collisions.
@@ -1171,7 +1180,7 @@ export function aggregatePanelOutcomes(seats: PanelSeatSummary[]): PanelVerdictR
     panel_split = `${cw}-${n - cw}`;
   } else {
     outcome = 'UNDERDETERMINED';
-    if (uw === n) panel_split = `${uw}-0`;
+    if (uw === n) panel_split = `${dw}-${cw}-${uw}`;
     else if (uw === 0) panel_split = `${Math.max(dw, cw)}-${Math.min(dw, cw)}`;
     else panel_split = `${dw}-${cw}-${uw}`;
   }
@@ -1330,9 +1339,239 @@ export function diffLedgerAgainstReference(
 }
 
 /**
- * Applies Phase 3 Reconsideration (`1` reply per item ID; `ACCEPT` must actually change grade;
- * `HOLD` requires valid 4-layer refutation; layerless reply refused and prior grade stands) and
- * Phase 4 Final-Item Oversight (`B2.5` safeguard: Enforcer reversal disagreed with by >=2 blind judges
+ * Wave BJ Hotfix 2 (`v0.73.2`): strict closed-enum validator by `kind`, stripping any trailing
+ * parenthetical gloss (e.g. `"MISSES (half-answer)"` -> `"MISSES"`). Returns `null` on illegal
+ * cross-kind enums (e.g. `answer_check: "UNDERDETERMINED"` in Run 61).
+ */
+export function normalizeWaveBjGradeByKind(
+  kind: EnforcerReferenceItem['kind'],
+  rawGrade: unknown,
+): string | null {
+  const u = String(rawGrade ?? '')
+    .trim()
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '_');
+  if (!u) return null;
+  if (kind === 'link') {
+    if (u === 'STANDS') return 'STANDS';
+    if (u === 'NARROWED_SPARED' || u === 'NARROWED') return 'NARROWED_SPARED';
+    if (u === 'CONCEDED' || u === 'WITHDRAWN') return 'CONCEDED';
+    if (u === 'UNFOOTED_L4' || u === 'UNEXHIBITED') return 'UNFOOTED_L4';
+    return null;
+  }
+  if (kind === 'answer_check') {
+    if (u === 'MEETS') return 'MEETS';
+    if (u === 'MISSES' || u === 'FAILS') return 'MISSES';
+    if (u === 'UNANSWERED') return 'UNANSWERED';
+    return null;
+  }
+  if (kind === 'collision') {
+    if (u === 'STANDS') return 'STANDS';
+    if (u === 'DEFENDER_LINK_BROKEN') return 'DEFENDER_LINK_BROKEN';
+    if (u === 'CHALLENGER_LINK_BROKEN') return 'CHALLENGER_LINK_BROKEN';
+    if (u === 'UNDERDETERMINED') return 'UNDERDETERMINED';
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Wave BJ Hotfix 2 (`v0.73.2`): validates `E-CENTRAL-REF` items by `kind` and quarantines
+ * self-contradictory pairs (`link = NARROWED_SPARED` + collision breaking that same link)
+ * BEFORE `diffLedgerAgainstReference` sends diffs to judges.
+ */
+export function filterCentralEnforcerReference(
+  rawItems: EnforcerReferenceItem[],
+  checklist?: CanonicalChecklist,
+): {
+  items: EnforcerReferenceItem[];
+  droppedInvalidEnums: string[];
+  droppedContradictions: string[];
+} {
+  const droppedInvalidEnums: string[] = [];
+  const validItems: EnforcerReferenceItem[] = [];
+  for (const it of rawItems || []) {
+    const id = String(it?.id || '').trim();
+    if (!id) continue;
+    const kindRaw = String(it?.kind || '').trim().toLowerCase();
+    const kind: EnforcerReferenceItem['kind'] =
+      kindRaw === 'link' || kindRaw === 'answer_check' || kindRaw === 'collision'
+        ? kindRaw
+        : /^[DC]\d+$/i.test(id)
+          ? 'link'
+          : /^V\d+$/i.test(id)
+            ? 'answer_check'
+            : 'collision';
+    const normGrade = normalizeWaveBjGradeByKind(kind, it.grade);
+    if (!normGrade) {
+      droppedInvalidEnums.push(`${id}:${kind}:${String(it.grade || '')}`);
+      continue;
+    }
+    validItems.push({ ...it, id, kind, grade: normGrade });
+  }
+
+  const colTargetLinkById = new Map<string, { def_link: string | null; chal_link: string | null }>();
+  for (const c of checklist?.collisions || []) {
+    colTargetLinkById.set(String(c.id || '').trim().toUpperCase(), {
+      def_link: c.def_link ? String(c.def_link).trim().toUpperCase() : null,
+      chal_link: c.chal_link ? String(c.chal_link).trim().toUpperCase() : null,
+    });
+  }
+
+  const narrowedLinkIds = new Set<string>();
+  for (const it of validItems) {
+    if (it.kind === 'link' && it.grade === 'NARROWED_SPARED') {
+      narrowedLinkIds.add(it.id.toUpperCase());
+    }
+  }
+
+  const dropIds = new Set<string>();
+  const droppedContradictions: string[] = [];
+  for (const it of validItems) {
+    if (it.kind !== 'collision') continue;
+    if (it.grade !== 'DEFENDER_LINK_BROKEN' && it.grade !== 'CHALLENGER_LINK_BROKEN') continue;
+    const meta = colTargetLinkById.get(it.id.toUpperCase());
+    const targetLink =
+      it.grade === 'DEFENDER_LINK_BROKEN' ? meta?.def_link : meta?.chal_link;
+    if (targetLink && narrowedLinkIds.has(targetLink)) {
+      dropIds.add(targetLink);
+      dropIds.add(it.id.toUpperCase());
+      droppedContradictions.push(`${targetLink}=NARROWED_SPARED+${it.id}=${it.grade}`);
+    }
+  }
+
+  const items = dropIds.size
+    ? validItems.filter(it => !dropIds.has(it.id.toUpperCase()))
+    : validItems;
+  return { items, droppedInvalidEnums, droppedContradictions };
+}
+
+/**
+ * Wave BJ Hotfix 2 (`v0.73.2`, `B3`): when a judge ignores `{"replies":[...]}` in `E-RECON`
+ * and re-emits a full `{"links":...,"answer_checks":...,"collisions":...}` ledger (Run 60 `chatgpt`),
+ * extract synthetic `ACCEPT` replies STRICTLY restricted to IDs in the sent `diffs` list that
+ * actually changed grade and carry valid 4-layer objects (`hasFourValidLayers`).
+ */
+export function extractWholeLedgerReconFallback(
+  rawObj: Record<string, unknown>,
+  diffs: Array<{
+    item_id: string;
+    kind: EnforcerReferenceItem['kind'];
+    judge_grade: string;
+    enforcer_grade: string;
+    ref: EnforcerReferenceItem;
+  }>,
+  checklist?: CanonicalChecklist,
+): ReconsiderationReply[] {
+  if (
+    !rawObj ||
+    !Array.isArray(rawObj.links) ||
+    !Array.isArray(rawObj.answer_checks) ||
+    !Array.isArray(rawObj.collisions)
+  ) {
+    return [];
+  }
+  const parsed = parseJudgeLedgerJson(JSON.stringify(rawObj), checklist);
+  if (!parsed) return [];
+  const invalidIds = new Set<string>(
+    (parsed.parse_defects || []).map(d => String(d.item_id || '').trim().toUpperCase()),
+  );
+  const out: ReconsiderationReply[] = [];
+  for (const d of diffs || []) {
+    const idUpper = d.item_id.trim().toUpperCase();
+    if (invalidIds.has(idUpper)) continue;
+    if (d.kind === 'link') {
+      const l = parsed.links.find(x => x.id.toUpperCase() === idUpper);
+      if (l && l.status !== d.judge_grade && hasFourValidLayers(l.layers)) {
+        out.push({
+          item_id: d.item_id,
+          action: 'ACCEPT',
+          new_grade: l.status,
+          layers: l.layers,
+          reason: l.reason,
+        });
+      }
+    } else if (d.kind === 'answer_check') {
+      const a = parsed.answer_checks.find(x => x.id.toUpperCase() === idUpper);
+      if (a && a.grade !== d.judge_grade && hasFourValidLayers(a.layers)) {
+        out.push({
+          item_id: d.item_id,
+          action: 'ACCEPT',
+          new_grade: a.grade,
+          quoted_answer: a.quoted_answer,
+          layers: a.layers,
+        });
+      }
+    } else if (d.kind === 'collision') {
+      const c = parsed.collisions.find(x => x.id.toUpperCase() === idUpper);
+      if (c && c.grade !== d.judge_grade && hasFourValidLayers(c.layers)) {
+        out.push({
+          item_id: d.item_id,
+          action: 'ACCEPT',
+          new_grade: c.grade,
+          pressed_verse: c.pressed_verse,
+          quoted_answer: c.quoted_answer,
+          why_not_fit: c.why_not_fit,
+          layers: c.layers,
+          reason: c.why_not_fit,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Narrow mechanical half-answer guard (`#4365`/`#4366` + `WALL-16058`): flags ONLY a `why_not_fit`
+ * that explicitly concedes `MEETS: ...` with NO subsequent refutation clause (does NOT broad-ban
+ * `MEETS:` when followed by a substantive `WHY IT FAILS:` / contrast clause, avoiding false positives
+ * on valid breaks like Run 61 `ergo P3`; substantive refutation adequacy is audited by Final Oversight).
+ */
+export function hasBareMeetsWithoutRefutation(whyNotFit?: string): boolean {
+  const s = String(whyNotFit || '').trim();
+  const m = s.match(/\bMEETS\s*:/i);
+  if (!m || m.index === undefined) return false;
+  const tail = s.slice(m.index + m[0].length);
+  const refutationM = tail.match(/\b(?:WHY\s+IT\s+FAILS|FAILS\s+BECAUSE|HOWEVER|YET|BUT|DOES\s+NOT|DO\s+NOT|CANNOT|OMITS|MISSES|IGNORES)\b([\s\S]*)/i);
+  if (!refutationM) return true;
+  return String(refutationM[1] || '').replace(/[^a-z0-9]+/gi, ' ').trim().length < 12;
+}
+
+export interface ReconValidationContext {
+  rounds: Record<string, string | null | undefined>;
+  checklist?: CanonicalChecklist;
+  kjvCheckFn?: (verseRef: string, quotedText: string) => KjvCheckOutcome;
+}
+
+/**
+ * Shared single-source-of-truth helper (`v0.73.2`, `DEF-HF2-3`) resolving a judge's
+ * `E-RECON` `ACCEPT` target grade ONLY when the reply is a valid 4-layer `ACCEPT`
+ * matching `refItem`'s closed-enum grade for `refItem.kind` (including when `reply.new_grade`
+ * is omitted and inherits `refItem.grade`). Returns `null` for `HOLD`, layerless replies,
+ * missing `refItem`, illegal enums, or `new_grade !== ref_grade` mismatches so Oversight
+ * filtering, KJV hydration, and `applyReconsiderationAndOversight` stay 100% in lockstep.
+ */
+export function resolveValidatedReconAcceptGrade(
+  reply: ReconsiderationReply | undefined,
+  refItem: EnforcerReferenceItem | undefined,
+): string | null {
+  if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
+  if (!hasFourValidLayers(reply.layers)) return null;
+  const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
+  const targetGrade = normalizeWaveBjGradeByKind(refItem.kind, reply.new_grade || refItem.grade);
+  if (!refGrade || !targetGrade || targetGrade !== refGrade) return null;
+  return refGrade;
+}
+
+/**
+ * Applies Phase 3 Reconsideration (`1` reply per item ID; `ACCEPT` must match `refItem.grade`
+ * with valid closed enum and pass per-item `validateJudgeLedger` when `validationCtx` is supplied,
+ * with a bounded retry pass (`DEF-HF2-2`) so valid paired updates such as `D4 -> NARROWED_SPARED`
+ * + `P4 -> UNDERDETERMINED` succeed regardless of checklist order; `HOLD` requires valid 4-layer
+ * refutation; layerless or defect-introducing reply is refused and prior grade stands) and Phase 4
+ * Final-Item Oversight (`B2.5` safeguard: Enforcer reversal disagreed with by >=2 blind judges
  * does NOT apply unless Oversight APPROVEs with 4-layer grounding).
  */
 export function applyReconsiderationAndOversight(
@@ -1342,21 +1581,132 @@ export function applyReconsiderationAndOversight(
   replies: ReconsiderationReply[],
   oversight: OversightFinalDecision[],
   blindMajorityDisagreedIds?: Set<string>,
-): { ledger: VerdictLedger; applied: number; refused: number } {
-  const next: VerdictLedger = {
-    links: ledger.links.map(x => ({ ...x })),
-    answer_checks: ledger.answer_checks.map(x => ({ ...x })),
-    collisions: ledger.collisions.map(x => ({ ...x })),
-  };
+  validationCtx?: ReconValidationContext,
+): { ledger: VerdictLedger; applied: number; refused: number; refused_reasons?: string[] } {
+  const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
+    links: src.links.map(x => ({ ...x })),
+    answer_checks: src.answer_checks.map(x => ({ ...x })),
+    collisions: src.collisions.map(x => ({ ...x })),
+  });
+  const next: VerdictLedger = cloneLedger(ledger);
   const seenIds = new Set<string>();
   const refById = new Map((ref.items || []).map(i => [i.id.toUpperCase(), i]));
   const oversightByKey = new Map(
     (oversight || []).map(o => [`${o.seat}|${o.item_id.toUpperCase()}`, o]),
   );
 
+  const baselineDefectKeys = new Set<string>();
+  if (validationCtx) {
+    const baseVal = validateJudgeLedger(
+      next,
+      validationCtx.rounds,
+      validationCtx.kjvCheckFn,
+      validationCtx.checklist,
+    );
+    for (const d of baseVal.defects) {
+      baselineDefectKeys.add(`${d.item_id.toUpperCase()}|${d.code}`);
+    }
+  }
+
   const acceptedVetoHandled = new Set<string>();
+  const refusedReasons: string[] = [];
   let applied = 0;
   let refused = 0;
+
+  const tryCommitCandidate = (
+    candidate: VerdictLedger,
+    idKey: string,
+  ): { ok: boolean; reason?: string } => {
+    if (!validationCtx) {
+      next.links = candidate.links;
+      next.answer_checks = candidate.answer_checks;
+      next.collisions = candidate.collisions;
+      return { ok: true };
+    }
+    const val = validateJudgeLedger(
+      candidate,
+      validationCtx.rounds,
+      validationCtx.kjvCheckFn,
+      validationCtx.checklist,
+    );
+    const introduced = val.defects.filter(
+      d =>
+        d.item_id.toUpperCase() === idKey ||
+        !baselineDefectKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    );
+    if (introduced.length > 0) {
+      return {
+        ok: false,
+        reason: `${idKey}:VALIDATE_FAIL(${introduced.map(d => `${d.item_id}:${d.code}`).join(',')})`,
+      };
+    }
+    next.links = candidate.links;
+    next.answer_checks = candidate.answer_checks;
+    next.collisions = candidate.collisions;
+    return { ok: true };
+  };
+
+  interface DeferredValidateAccept {
+    r: ReconsiderationReply;
+    idKey: string;
+    refItem: EnforcerReferenceItem;
+    targetGrade: string;
+    lastReason: string;
+  }
+
+  const attemptApplyAccept = (
+    r: ReconsiderationReply,
+    idKey: string,
+    refItem: EnforcerReferenceItem,
+    targetGrade: string,
+  ): 'APPLIED' | 'NOOP_REFUSED' | 'BARE_MEETS_REFUSED' | { deferredReason: string } => {
+    const candidate = cloneLedger(next);
+    if (refItem.kind === 'link') {
+      const l = candidate.links.find(x => x.id.toUpperCase() === idKey);
+      if (l && targetGrade !== l.status) {
+        l.status = targetGrade as LinkStatus;
+        l.layers = r.layers;
+        if (r.reason) l.reason = r.reason;
+        const res = tryCommitCandidate(candidate, idKey);
+        return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
+      }
+      return 'NOOP_REFUSED';
+    }
+    if (refItem.kind === 'answer_check') {
+      const a = candidate.answer_checks.find(x => x.id.toUpperCase() === idKey);
+      if (a && targetGrade !== a.grade) {
+        a.grade = targetGrade as AnswerGrade;
+        a.layers = r.layers;
+        if (r.quoted_answer && r.quoted_answer.trim()) {
+          a.quoted_answer = r.quoted_answer.trim();
+        }
+        const res = tryCommitCandidate(candidate, idKey);
+        return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
+      }
+      return 'NOOP_REFUSED';
+    }
+    const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
+    if (c && targetGrade !== c.grade) {
+      c.grade = targetGrade as CollisionGrade;
+      c.layers = r.layers;
+      if (targetGrade === 'DEFENDER_LINK_BROKEN' || targetGrade === 'CHALLENGER_LINK_BROKEN') {
+        // Hotfix 2 (`v0.73.2`): NEVER fabricate `quoted_answer = r.layers.l4` or bare `pressed_verse = c.verse`!
+        if (r.pressed_verse && r.pressed_verse.trim()) c.pressed_verse = r.pressed_verse.trim();
+        if (r.quoted_answer && r.quoted_answer.trim()) c.quoted_answer = r.quoted_answer.trim();
+        const wnf = (r.why_not_fit || r.reason || '').trim();
+        if (wnf) c.why_not_fit = wnf;
+        if (hasBareMeetsWithoutRefutation(c.why_not_fit)) {
+          return 'BARE_MEETS_REFUSED';
+        }
+      }
+      const res = tryCommitCandidate(candidate, idKey);
+      return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
+    }
+    return 'NOOP_REFUSED';
+  };
+
+  let deferredValidate: DeferredValidateAccept[] = [];
+  let pass1AcceptApplied = 0;
 
   for (const r of replies || []) {
     const idKey = String(r.item_id || '').trim().toUpperCase();
@@ -1368,6 +1718,7 @@ export function applyReconsiderationAndOversight(
     // Layerless / malformed reply is refused and prior grade stands
     if (!hasFourValidLayers(r.layers)) {
       refused++;
+      refusedReasons.push(`${idKey}:MISSING_4L`);
       continue;
     }
 
@@ -1378,56 +1729,77 @@ export function applyReconsiderationAndOversight(
       continue;
     }
 
-    // ACCEPT path: must change to a genuinely different grade AND respect B2.5 safeguard
-    const targetGrade = String(r.new_grade || refItem.grade).trim().toUpperCase();
+    // ACCEPT path (`WALL-16058` ADD): validate closed enum by `kind` AND enforce `targetGrade === refGrade`
+    const targetGrade = resolveValidatedReconAcceptGrade(r, refItem);
+    if (!targetGrade) {
+      refused++;
+      refusedReasons.push(
+        `${idKey}:GRADE_MISMATCH(got=${String(r.new_grade || '')},ref=${String(refItem.grade || '')})`,
+      );
+      continue;
+    }
     if (blindMajorityDisagreedIds?.has(idKey)) {
       const ovApproved = ov && ov.verdict === 'APPROVE' && hasFourValidLayers(ov.layers);
       if (!ovApproved) {
         acceptedVetoHandled.add(idKey);
         refused++;
+        refusedReasons.push(`${idKey}:B25_UNAPPROVED`);
         continue;
       }
     }
     if (ov && ov.verdict === 'VETO' && hasFourValidLayers(ov.layers)) {
       acceptedVetoHandled.add(idKey);
       refused++;
+      refusedReasons.push(`${idKey}:OVERSIGHT_VETO`);
       continue;
     }
 
-    if (refItem.kind === 'link') {
-      const l = next.links.find(x => x.id.toUpperCase() === idKey);
-      if (l && targetGrade !== l.status) {
-        l.status = targetGrade as LinkStatus;
-        l.layers = r.layers;
-        if (r.reason) l.reason = r.reason;
+    const outcome = attemptApplyAccept(r, idKey, refItem, targetGrade);
+    if (outcome === 'APPLIED') {
+      applied++;
+      pass1AcceptApplied++;
+    } else if (outcome === 'BARE_MEETS_REFUSED') {
+      refused++;
+      refusedReasons.push(`${idKey}:BARE_MEETS_NO_REFUTATION`);
+    } else if (outcome === 'NOOP_REFUSED') {
+      refused++;
+    } else {
+      deferredValidate.push({
+        r,
+        idKey,
+        refItem,
+        targetGrade,
+        lastReason: outcome.deferredReason,
+      });
+    }
+  }
+
+  // Bounded retry pass (`DEF-HF2-2`): if earlier ACCEPTs (e.g. `D4 -> NARROWED_SPARED`) failed
+  // `validateJudgeLedger` only because a paired de-escalating ACCEPT (e.g. `P4 -> UNDERDETERMINED`)
+  // appeared later in checklist order, retry them once other ACCEPTs have committed.
+  let lastPassApplied = pass1AcceptApplied;
+  for (let retryPass = 0; retryPass < 2 && deferredValidate.length > 0 && lastPassApplied > 0; retryPass++) {
+    lastPassApplied = 0;
+    const stillDeferred: DeferredValidateAccept[] = [];
+    for (const item of deferredValidate) {
+      const outcome = attemptApplyAccept(item.r, item.idKey, item.refItem, item.targetGrade);
+      if (outcome === 'APPLIED') {
         applied++;
-      } else {
+        lastPassApplied++;
+      } else if (outcome === 'BARE_MEETS_REFUSED') {
         refused++;
-      }
-    } else if (refItem.kind === 'answer_check') {
-      const a = next.answer_checks.find(x => x.id.toUpperCase() === idKey);
-      if (a && targetGrade !== a.grade) {
-        a.grade = targetGrade as AnswerGrade;
-        a.layers = r.layers;
-        applied++;
-      } else {
+        refusedReasons.push(`${item.idKey}:BARE_MEETS_NO_REFUTATION`);
+      } else if (outcome === 'NOOP_REFUSED') {
         refused++;
-      }
-    } else if (refItem.kind === 'collision') {
-      const c = next.collisions.find(x => x.id.toUpperCase() === idKey);
-      if (c && targetGrade !== c.grade) {
-        c.grade = targetGrade as CollisionGrade;
-        c.layers = r.layers;
-        if (targetGrade === 'DEFENDER_LINK_BROKEN' || targetGrade === 'CHALLENGER_LINK_BROKEN') {
-          if (!c.pressed_verse) c.pressed_verse = c.verse;
-          if (!c.why_not_fit) c.why_not_fit = r.reason || refItem.reason || 'Accepted central enforcer four-layer break';
-          if (!c.quoted_answer) c.quoted_answer = r.layers?.l4 || refItem.reason || c.verse;
-        }
-        applied++;
       } else {
-        refused++;
+        stillDeferred.push({ ...item, lastReason: outcome.deferredReason });
       }
     }
+    deferredValidate = stillDeferred;
+  }
+  for (const item of deferredValidate) {
+    refused++;
+    refusedReasons.push(item.lastReason);
   }
 
   // Phase 4 Final-Item Oversight VETO sweep: honors valid 4-layer Oversight VETOs on ALL final
@@ -1462,5 +1834,10 @@ export function applyReconsiderationAndOversight(
     }
   }
 
-  return { ledger: next, applied, refused };
+  return {
+    ledger: next,
+    applied,
+    refused,
+    ...(refusedReasons.length > 0 ? { refused_reasons: refusedReasons } : {}),
+  };
 }

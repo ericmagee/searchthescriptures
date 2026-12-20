@@ -87,9 +87,13 @@ import {
   deriveSeatOutcome,
   diffLedgerAgainstReference,
   extractCanonicalChecklist,
+  extractWholeLedgerReconFallback,
+  filterCentralEnforcerReference,
+  normalizeWaveBjGradeByKind,
   parseJudgeLedgerJson,
   parseLedgerDetailLine,
   renderLedgerMarkdown,
+  resolveValidatedReconAcceptGrade,
   validateJudgeLedger,
   type CanonicalChecklist,
   type EnforcerReferenceItem,
@@ -1441,27 +1445,34 @@ async function runWaveBjCentralEnforcer(
       newCosts.push(toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER', enfSeat.seat, enfSeat.api_model, res));
       const obj = parseWaveBjJsonObject(res.text);
       const rawItems = Array.isArray(obj?.items) ? obj.items : [];
-      refTable = {
-        items: rawItems
-          .filter(x => x && typeof x === 'object')
-          .map(x => {
-            const o = x as Record<string, unknown>;
-            const lay = (o.layers && typeof o.layers === 'object' ? o.layers : {}) as Record<string, unknown>;
-            return {
-              id: String(o.id || '').trim(),
-              kind: (String(o.kind || 'collision').trim().toLowerCase() as EnforcerReferenceItem['kind']),
-              grade: String(o.grade || '').trim().toUpperCase(),
-              layers: {
-                l1: String(lay.l1 || '').trim(),
-                l2: String(lay.l2 || '').trim(),
-                l3: String(lay.l3 || '').trim(),
-                l4: String(lay.l4 || '').trim(),
-              },
-              reason: String(o.reason || '').trim(),
-            };
-          })
-          .filter(x => Boolean(x.id) && Boolean(x.grade)),
-      };
+      const mappedRaw: EnforcerReferenceItem[] = rawItems
+        .filter(x => x && typeof x === 'object')
+        .map(x => {
+          const o = x as Record<string, unknown>;
+          const lay = (o.layers && typeof o.layers === 'object' ? o.layers : {}) as Record<string, unknown>;
+          return {
+            id: String(o.id || '').trim(),
+            kind: (String(o.kind || 'collision').trim().toLowerCase() as EnforcerReferenceItem['kind']),
+            grade: String(o.grade || '').trim().toUpperCase(),
+            layers: {
+              l1: String(lay.l1 || '').trim(),
+              l2: String(lay.l2 || '').trim(),
+              l3: String(lay.l3 || '').trim(),
+              l4: String(lay.l4 || '').trim(),
+            },
+            reason: String(o.reason || '').trim(),
+          };
+        })
+        .filter(x => Boolean(x.id) && Boolean(x.grade));
+      const filteredRef = filterCentralEnforcerReference(mappedRaw, checklist);
+      refTable = { items: filteredRef.items };
+      const filterNotes: string[] = [];
+      if (filteredRef.droppedInvalidEnums.length > 0) {
+        filterNotes.push(`dropped_invalid_enums=[${filteredRef.droppedInvalidEnums.join(',')}]`);
+      }
+      if (filteredRef.droppedContradictions.length > 0) {
+        filterNotes.push(`dropped_contradictions=[${filteredRef.droppedContradictions.join(',')}]`);
+      }
       newLogs.push({
         run_token: cp.run_token,
         seat: enfSeat.seat,
@@ -1471,8 +1482,10 @@ async function runWaveBjCentralEnforcer(
         rule: 'E-CENTRAL-REF',
         item: 'CENTRAL-CHECKLIST',
         cure_status: 'RECORDED',
-        cure_reason: `1x blind Central Enforcer graded ${refTable.items.length} canonical items in ${Date.now() - t0}ms`,
-        full_reply: res.text.slice(0, 4000),
+        cure_reason:
+          `1x blind Central Enforcer graded ${refTable.items.length} canonical items in ${Date.now() - t0}ms` +
+          (filterNotes.length ? `; ${filterNotes.join('; ')}` : ''),
+        full_reply: res.text,
         at: new Date().toISOString(),
       });
     } catch (err) {
@@ -1586,29 +1599,59 @@ async function runWaveBjReconPhaseForOutcomes(
         addedCosts.push(toCallCostEntry('WAVE_BJ_RECONSIDERATION', j.seat, j.api_model, res));
         threadsBySeat.set(j.seat, [...msgs, { role: 'assistant', content: res.text }]);
         const obj = parseWaveBjJsonObject(res.text);
-        const rawReplies = Array.isArray(obj?.replies) ? obj.replies : [];
-        const parsedReplies: ReconsiderationReply[] = rawReplies
-          .filter(x => x && typeof x === 'object')
-          .map(x => {
-            const o = x as Record<string, unknown>;
-            const lay = (o.layers && typeof o.layers === 'object' ? o.layers : undefined) as Record<string, unknown> | undefined;
-            return {
-              item_id: String(o.item_id || '').trim(),
-              action: String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
-              new_grade: o.new_grade ? String(o.new_grade).trim().toUpperCase() : undefined,
-              layers: lay
-                ? {
-                    l1: String(lay.l1 || '').trim(),
-                    l2: String(lay.l2 || '').trim(),
-                    l3: String(lay.l3 || '').trim(),
-                    l4: String(lay.l4 || '').trim(),
-                  }
-                : undefined,
-              reason: o.reason ? String(o.reason).trim() : undefined,
-            };
-          })
-          .filter(x => Boolean(x.item_id));
+        const diffById = new Map(diffs.map(d => [d.item_id.trim().toUpperCase(), d]));
+        let usedWholeLedgerFallback = false;
+        let parsedReplies: ReconsiderationReply[] = [];
+        if (Array.isArray(obj?.replies)) {
+          parsedReplies = obj.replies
+            .filter(x => x && typeof x === 'object')
+            .map(x => {
+              const o = x as Record<string, unknown>;
+              const itemId = String(o.item_id || '').trim();
+              const diffMatch = diffById.get(itemId.toUpperCase());
+              const rawNg = o.new_grade ? String(o.new_grade).trim() : '';
+              const normNg = rawNg
+                ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
+                  rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
+                : undefined;
+              const lay = (o.layers && typeof o.layers === 'object' ? o.layers : undefined) as Record<string, unknown> | undefined;
+              return {
+                item_id: itemId,
+                action: String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
+                ...(normNg ? { new_grade: normNg } : {}),
+                ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
+                ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
+                ...(typeof o.why_not_fit === 'string' && o.why_not_fit.trim() ? { why_not_fit: o.why_not_fit.trim() } : {}),
+                layers: lay
+                  ? {
+                      l1: String(lay.l1 || '').trim(),
+                      l2: String(lay.l2 || '').trim(),
+                      l3: String(lay.l3 || '').trim(),
+                      l4: String(lay.l4 || '').trim(),
+                    }
+                  : undefined,
+                reason: o.reason ? String(o.reason).trim() : undefined,
+              };
+            })
+            .filter(x => Boolean(x.item_id));
+        } else if (obj && Array.isArray(obj.links) && Array.isArray(obj.answer_checks) && Array.isArray(obj.collisions)) {
+          // Hotfix 2 (`v0.73.2`, `B3`): diff-restricted whole-ledger fallback (only sent diffs that changed with valid 4L)
+          usedWholeLedgerFallback = true;
+          parsedReplies = extractWholeLedgerReconFallback(obj, diffs, cp.canonical_checklist);
+        }
         repliesBySeat[j.seat] = parsedReplies;
+        const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
+        const missingIds = diffs.map(d => d.item_id).filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
+        const reconStatus =
+          parsedReplies.length === 0 && (diffs.length > 0 || dualAlarm)
+            ? 'UNPARSEABLE'
+            : missingIds.length > 0
+              ? 'PARTIAL_REPLY'
+              : 'REPLIED';
+        const reconNote =
+          `Parsed ${parsedReplies.length}/${diffs.length} structured reconsideration replies` +
+          (usedWholeLedgerFallback ? ' (B3 whole-ledger diff-restricted fallback)' : '') +
+          (missingIds.length > 0 ? `; missing=[${missingIds.join(',')}]` : '');
         addedLogs.push({
           run_token: cp.run_token,
           seat: j.seat,
@@ -1617,10 +1660,10 @@ async function runWaveBjReconPhaseForOutcomes(
           kind: 'sendback',
           rule: 'E-RECON',
           item: diffs.map(d => d.item_id).join(',') || 'RULING-176-ALARM',
-          cure_status: 'REPLIED',
-          cure_reason: `Parsed ${parsedReplies.length} structured reconsideration replies`,
+          cure_status: reconStatus,
+          cure_reason: reconNote,
           prompt_sent: userPrompt.slice(0, 4000),
-          full_reply: res.text.slice(0, 4000),
+          full_reply: res.text,
           at: new Date().toISOString(),
         });
       } catch (err) {
@@ -1689,61 +1732,104 @@ async function runWaveBjOversightPhaseForOutcomes(
     kind: string;
     final_grade: string;
     blind_majority_disagreed: boolean;
+    def_link?: string | null;
+    chal_link?: string | null;
+    verse?: string;
+    pressed_verse?: string;
+    quoted_answer?: string;
+    why_not_fit?: string;
+    recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
     reason?: string;
     layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
   }> = [];
   const dualAlarmSeats: string[] = [];
+  const refById = new Map((ref.items || []).map(i => [i.id.toUpperCase(), i]));
 
   for (const j of seated) {
     const replies = repliesBySeat[j.seat] || [];
     const replyById = new Map(replies.map(r => [r.item_id.toUpperCase(), r]));
+    const sentDiffIds = new Set(
+      diffLedgerAgainstReference(j.verdict_ledger!, ref).map(d => d.item_id.trim().toUpperCase()),
+    );
+    const reconStatusOf = (idUpper: string): 'OMITTED' | 'REPLIED' | 'BLIND' =>
+      replyById.has(idUpper) ? 'REPLIED' : sentDiffIds.has(idUpper) ? 'OMITTED' : 'BLIND';
     if (j.derived_outcome?.dual_self_supported_alarm) dualAlarmSeats.push(j.seat);
     for (const l of j.verdict_ledger!.links) {
-      const r = replyById.get(l.id.toUpperCase());
-      const effectiveGrade = r?.action === 'ACCEPT' && r.new_grade ? r.new_grade : l.status;
-      if (effectiveGrade === 'CONCEDED' || effectiveGrade === 'UNFOOTED_L4' || (r?.action === 'ACCEPT' && blindMajorityDisagreedIds.has(l.id.toUpperCase()))) {
+      const idUpper = l.id.toUpperCase();
+      const r = replyById.get(idUpper);
+      const acceptedGrade = resolveValidatedReconAcceptGrade(r, refById.get(idUpper));
+      const effectiveGrade = acceptedGrade ?? l.status;
+      const useReplyMeta = Boolean(acceptedGrade) || r?.action === 'HOLD';
+      if (
+        effectiveGrade === 'CONCEDED' ||
+        effectiveGrade === 'UNFOOTED_L4' ||
+        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
+      ) {
         itemsToReview.push({
           seat: j.seat,
           item_id: l.id,
           kind: 'link',
           final_grade: effectiveGrade,
-          blind_majority_disagreed: blindMajorityDisagreedIds.has(l.id.toUpperCase()),
-          reason: r?.reason || l.reason,
-          layers: r?.layers || l.layers,
+          blind_majority_disagreed: blindMajorityDisagreedIds.has(idUpper),
+          recon_status: reconStatusOf(idUpper),
+          reason: (useReplyMeta ? r?.reason : undefined) || l.reason,
+          layers: (useReplyMeta ? r?.layers : undefined) || l.layers,
         });
       }
     }
     for (const a of j.verdict_ledger!.answer_checks) {
-      const r = replyById.get(a.id.toUpperCase());
-      const effectiveGrade = r?.action === 'ACCEPT' && r.new_grade ? r.new_grade : a.grade;
-      if (effectiveGrade === 'MISSES' || effectiveGrade === 'UNANSWERED' || (r?.action === 'ACCEPT' && blindMajorityDisagreedIds.has(a.id.toUpperCase()))) {
+      const idUpper = a.id.toUpperCase();
+      const r = replyById.get(idUpper);
+      const acceptedGrade = resolveValidatedReconAcceptGrade(r, refById.get(idUpper));
+      const effectiveGrade = acceptedGrade ?? a.grade;
+      const useReplyMeta = Boolean(acceptedGrade) || r?.action === 'HOLD';
+      if (
+        effectiveGrade === 'MISSES' ||
+        effectiveGrade === 'UNANSWERED' ||
+        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
+      ) {
         itemsToReview.push({
           seat: j.seat,
           item_id: a.id,
           kind: 'answer_check',
           final_grade: effectiveGrade,
-          blind_majority_disagreed: blindMajorityDisagreedIds.has(a.id.toUpperCase()),
-          reason: r?.reason || a.quoted_answer,
-          layers: r?.layers || a.layers,
+          blind_majority_disagreed: blindMajorityDisagreedIds.has(idUpper),
+          verse: a.verse,
+          quoted_answer: (acceptedGrade ? r?.quoted_answer : undefined) || a.quoted_answer,
+          recon_status: reconStatusOf(idUpper),
+          reason: (useReplyMeta ? r?.reason : undefined) || a.quoted_answer,
+          layers: (useReplyMeta ? r?.layers : undefined) || a.layers,
         });
       }
     }
     for (const c of j.verdict_ledger!.collisions) {
-      const r = replyById.get(c.id.toUpperCase());
-      const effectiveGrade = r?.action === 'ACCEPT' && r.new_grade ? r.new_grade : c.grade;
+      const idUpper = c.id.toUpperCase();
+      const r = replyById.get(idUpper);
+      const acceptedGrade = resolveValidatedReconAcceptGrade(r, refById.get(idUpper));
+      const effectiveGrade = acceptedGrade ?? c.grade;
+      const useReplyMeta = Boolean(acceptedGrade) || r?.action === 'HOLD';
       if (
         effectiveGrade === 'DEFENDER_LINK_BROKEN' ||
         effectiveGrade === 'CHALLENGER_LINK_BROKEN' ||
-        (r?.action === 'ACCEPT' && blindMajorityDisagreedIds.has(c.id.toUpperCase()))
+        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
       ) {
         itemsToReview.push({
           seat: j.seat,
           item_id: c.id,
           kind: 'collision',
           final_grade: effectiveGrade,
-          blind_majority_disagreed: blindMajorityDisagreedIds.has(c.id.toUpperCase()),
-          reason: r?.reason || c.why_not_fit,
-          layers: r?.layers || c.layers,
+          blind_majority_disagreed: blindMajorityDisagreedIds.has(idUpper),
+          def_link: c.def_link,
+          chal_link: c.chal_link,
+          verse: c.verse,
+          pressed_verse: (acceptedGrade ? r?.pressed_verse : undefined) || c.pressed_verse,
+          quoted_answer: (acceptedGrade ? r?.quoted_answer : undefined) || c.quoted_answer,
+          why_not_fit:
+            (acceptedGrade ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit,
+          recon_status: reconStatusOf(idUpper),
+          reason:
+            (useReplyMeta ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit,
+          layers: (useReplyMeta ? r?.layers : undefined) || c.layers,
         });
       }
     }
@@ -1792,6 +1878,9 @@ async function runWaveBjOversightPhaseForOutcomes(
           };
         })
         .filter(x => Boolean(x.seat) && Boolean(x.item_id));
+      const vetoList = oversightDecisions
+        .filter(d => d.verdict === 'VETO')
+        .map(d => `${d.seat}:${d.item_id}`);
       addedLogs.push({
         run_token: cp.run_token,
         seat: oversightSeat.seat,
@@ -1801,8 +1890,10 @@ async function runWaveBjOversightPhaseForOutcomes(
         rule: 'E-OVERSIGHT-FINAL',
         item: `${itemsToReview.length}_ITEMS`,
         cure_status: 'RECORDED',
-        cure_reason: `Final-Item Oversight emitted ${oversightDecisions.length} decisions across ${itemsToReview.length} adverse items`,
-        full_reply: res.text.slice(0, 4000),
+        cure_reason:
+          `Final-Item Oversight emitted ${oversightDecisions.length} decisions across ${itemsToReview.length} adverse items` +
+          (vetoList.length > 0 ? `; VETOS=[${vetoList.join(',')}]` : '; VETOS=[]'),
+        full_reply: res.text,
         at: new Date().toISOString(),
       });
     } catch (err) {
@@ -1824,6 +1915,42 @@ async function runWaveBjOversightPhaseForOutcomes(
     }
   }
 
+  // Hotfix 2 (`v0.73.2`): hydrate 80-book KJV across seated ledgers + tentative E-RECON collision breaks
+  // so per-item post-E-RECON `validateJudgeLedger` enforces exact KJV, `[L1] == pressed_verse`,
+  // verbatim `quoted_answer`, and zero `NARROWED_BROKEN_CONTRADICTION` before committing any ACCEPT.
+  const hydrateLedgers: VerdictLedger[] = [];
+  for (const j of seated) {
+    if (j.verdict_ledger) hydrateLedgers.push(j.verdict_ledger);
+    const reconBreakCols = (repliesBySeat[j.seat] || [])
+      .map(r => ({
+        r,
+        acceptedGrade: resolveValidatedReconAcceptGrade(r, refById.get(r.item_id.toUpperCase())),
+      }))
+      .filter(
+        ({ acceptedGrade }) =>
+          acceptedGrade === 'DEFENDER_LINK_BROKEN' || acceptedGrade === 'CHALLENGER_LINK_BROKEN',
+      )
+      .map(({ r, acceptedGrade }) => {
+        const baseCol = j.verdict_ledger?.collisions.find(
+          c => c.id.toUpperCase() === r.item_id.toUpperCase(),
+        );
+        return {
+          id: r.item_id,
+          def_link: baseCol?.def_link ?? null,
+          chal_link: baseCol?.chal_link ?? null,
+          verse: baseCol?.verse || '',
+          grade: acceptedGrade as 'DEFENDER_LINK_BROKEN' | 'CHALLENGER_LINK_BROKEN',
+          pressed_verse: r.pressed_verse || baseCol?.pressed_verse,
+          layers: r.layers,
+        };
+      });
+    if (reconBreakCols.length > 0) {
+      hydrateLedgers.push({ links: [], answer_checks: [], collisions: reconBreakCols });
+    }
+  }
+  const hydratedKjv = await hydrateWaveBjKjvMap(cp, hydrateLedgers, transports);
+  const kjvCheckFn = buildWaveBjKjvCheckFn(cp, hydratedKjv);
+
   const updatedOutcomes = outcomes.map(j => {
     if (j.removed || !j.verdict_ledger) return j;
     const applied = applyReconsiderationAndOversight(
@@ -1833,7 +1960,26 @@ async function runWaveBjOversightPhaseForOutcomes(
       repliesBySeat[j.seat] || [],
       oversightDecisions,
       blindMajorityDisagreedIds,
+      {
+        rounds: cp.rounds,
+        checklist: cp.canonical_checklist,
+        kjvCheckFn,
+      },
     );
+    if (applied.refused_reasons && applied.refused_reasons.length > 0) {
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: j.seat,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: j.api_model,
+        kind: 'enforcer_check',
+        rule: 'E-RECON-VALIDATE',
+        item: `${applied.refused_reasons.length}_REFUSED`,
+        cure_status: 'REFUSED',
+        cure_reason: `Refused ${applied.refused_reasons.length} E-RECON ACCEPT item(s) (prior valid grade stands): ${applied.refused_reasons.join('; ').slice(0, 600)}`,
+        at: new Date().toISOString(),
+      });
+    }
     const derived = deriveSeatOutcome(applied.ledger, { cfo_sides: collectWaveBjCfoSides(cp) });
     const rendered = renderLedgerMarkdown(j.seat, applied.ledger, derived);
     return {
@@ -4686,16 +4832,27 @@ export async function stagePanelReserveSub(
     retried,
   };
 
-  // Monotonically record seated substitute in triedSeats & place in fixed slot_outcomes index (never splice!)
+  // Monotonically record failed seat + seated substitute in triedSeats & place in fixed slot_outcomes index (never splice!)
+  triedSeats.add(pending.failed_seat);
   triedSeats.add(targetCand.seat);
   slotOutcomes[pending.failed_slot_idx] = finalSubOutcome;
   const cleanNow = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null);
   logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'done', Date.now() - stageT0, true, `seated=${cleanNow.length}`);
 
-  // Remove targetCand from remaining bench without overwriting `reserve` (prevents duplicate-seat loops!)
+  // Hotfix 2 (`v0.73.2`): replace failed_seat in `syncedSeats.judges` and `panel_expected` so checkpoint
+  // roster never retains stale timed-out seats and seated Reserve is never re-picked as an Enforcer!
+  const syncedJudges = Array.isArray(cp.seats?.judges) ? [...cp.seats!.judges] : [];
+  if (pending.failed_slot_idx >= 0 && pending.failed_slot_idx < syncedJudges.length) {
+    syncedJudges[pending.failed_slot_idx] = targetCand;
+  } else {
+    const fIdx = syncedJudges.findIndex(j => j.seat === pending.failed_seat);
+    if (fIdx >= 0) syncedJudges[fIdx] = targetCand;
+    else syncedJudges.push(targetCand);
+  }
   const syncedSeats = cp.seats
     ? {
         ...cp.seats,
+        judges: syncedJudges,
         reserve: cp.seats.reserve?.seat === targetCand.seat ? null : cp.seats.reserve,
         alternates: (cp.seats.alternates || []).filter(a => a.seat !== targetCand.seat),
       }
@@ -4723,6 +4880,10 @@ export async function stagePanelReserveSub(
       text: subPromptSentText,
     },
   ];
+  const prevExpected = Array.isArray(cp.panel_meta?.panel_expected) ? [...cp.panel_meta!.panel_expected] : [];
+  const syncedPanelExpected = prevExpected.length
+    ? Array.from(new Set(prevExpected.map(s => (s === pending.failed_seat ? targetCand.seat : s))))
+    : syncedJudges.map(j => j.seat);
   const syncedPanelMeta = {
     ...(cp.panel_meta || {
       prompts_sent: [],
@@ -4733,6 +4894,7 @@ export async function stagePanelReserveSub(
       panel_failed: null,
       derived_outcome: null,
     }),
+    panel_expected: syncedPanelExpected,
     prompts_sent: syncedPromptsSent,
   };
 

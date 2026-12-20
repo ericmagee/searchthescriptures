@@ -103,7 +103,7 @@ function odOutcomeSplit(js,fallbackSplit,row){
  }
  if(dw*2>nc)return dw+'-'+(nc-dw);
  if(cw*2>nc)return cw+'-'+(nc-cw);
- if(uw===nc)return uw+'-0';
+ if(uw===nc)return dw+'-'+cw+'-'+uw;
  if(uw===0)return Math.max(dw,cw)+'-'+Math.min(dw,cw);
  return dw+'-'+cw+'-'+uw;
 }
