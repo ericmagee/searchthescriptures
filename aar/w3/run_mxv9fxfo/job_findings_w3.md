@@ -69,5 +69,11 @@ carry max_tokens 64,000. Whether the replies were cut, timed out or failed to pa
 1. No verdict: panel failed, two slots, no judge reply stored, cost understated. Cause: W4 from the logs.
 2. The checklist builder pairs by position, not by the press: fix b, c, d, e, f, g before any judge grades it.
 3. Cut the item count: one item per pressed verse per link (not three), so a judgment fits the output limit.
-4. One reply form: remove LINK TALLY, WHICH HOLDS, the five-line card, keystone and "name the position" from the
-   posture and the closing lines, or the judge is bound to two forms.
+4. WITHDRAWN (W3 error, found by W4 22:08 CST): this item proposed removing posture lines. The operator ruled
+   21:12 CST 12-18 that his per-phase anti-drift measures are never removed or reduced. Corrected item: the prompt
+   holds two reply forms (section 4); which form governs is the operator's call. No removal is proposed.
+
+W4 TRUE 22:08 CST (aar/w4/run59/wall16017_true_w4.md): checklist counts and prompt counts TRUE. Cause of the failure,
+from the runtime logs (W4's read): grok timed out at 660 s; sol answered at 640.8 s and its retry was cut by the 720 s
+stage deadline; chatgpt passed; the stage threw instead of calling the alternates. Builder: core/verdict_ledger.ts
+lines 388-389 pair a press with a fallback link (C1 or D1); claims cut at 220; keystone = last defender link by position.
