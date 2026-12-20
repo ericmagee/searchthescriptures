@@ -3,6 +3,8 @@ import type {
   CanonicalChecklist,
   DerivedSeatOutcome,
   EnforcerReferenceTable,
+  LedgerDefect,
+  ReconsiderationReply,
   VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
@@ -261,6 +263,10 @@ export interface PendingPanelSub {
   failed_seat: string;
   failed_reason: string;
   succeeded_outcomes: JudgeSeatOutcome[];
+  /** Wave BJ Hotfix 1 (`v0.73.1`): fixed slot-indexed outcomes (eliminates out-of-order `splice` corruption on multi-slot fills). */
+  slot_outcomes?: Array<JudgeSeatOutcome | null>;
+  /** Wave BJ Hotfix 1 (`v0.73.1`): remaining failed panel slots queued for one-by-one bench substitution (lifts obsolete max-1 cap). */
+  remaining_failed_slots?: Array<{ slot_idx: number; seat: string; reason: string }>;
   /** Wave J (`v0.19.1`): seats already attempted or pre-skipped across checkpointed `PANEL_RESERVE_SUB` steps. */
   tried_seats?: string[];
   /** Wave J (`v0.19.1`): diagnostic skip reasons accumulated across checkpointed `PANEL_RESERVE_SUB` steps. */
@@ -363,6 +369,9 @@ export interface JudgeSeatOutcome {
   /** Wave BJ (`v0.73.0`): atomic structured Verdict Ledger and pure derived outcome. */
   verdict_ledger?: VerdictLedger | null;
   derived_outcome?: DerivedSeatOutcome | null;
+  /** Wave BJ Hotfix 1 (`v0.73.1`): decoupled Step-2 defects pending retry in a fresh `720s` step + preserved retry raw text. */
+  step2_pending_defects?: LedgerDefect[] | null;
+  step2_retry_raw_text?: string | null;
 }
 
 export interface CallCostEntry {
@@ -501,6 +510,10 @@ export interface ActiveAlternatePassState {
   pending_sb: PendingSendbackSeatResult[];
   pending_late: PendingLateGateSeat[];
   completed_sub_stages?: string[];
+  /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageAltCure` (`STEP2_DONE` -> `RECON_DONE`). */
+  wave_bj_phase?: 'STEP2_DONE' | 'RECON_DONE' | null;
+  wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;
+  wave_bj_blind_majority_disagreed?: string[];
 }
 
 export interface DebateCheckpoint {
@@ -568,6 +581,10 @@ export interface DebateCheckpoint {
   /** Wave BJ (`v0.73.0`): shared canonical checklist and 1x blind Central Enforcer reference table. */
   canonical_checklist?: CanonicalChecklist | null;
   central_enforcer_ref?: EnforcerReferenceTable | null;
+  /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageSendbackRereadGate` (`RECON_DONE`). */
+  wave_bj_phase?: 'RECON_DONE' | null;
+  wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;
+  wave_bj_blind_majority_disagreed?: string[];
   panel_meta?: PanelMetaData | null;
   l2chk_block?: string | null;
   qr_result: {

@@ -1541,13 +1541,17 @@ export interface EnforcerFourLayerCheck {
 }
 
 const E4L_CANONICAL_BOOK_PAT = [
-  '[12]\\s+(?:Chronicles|Corinthians|Esdras|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)',
-  '[1-3]\\s+John',
+  '[12]\\s+(?:Chronicles|Chr|Corinthians|Cor|Esdras|Esd|Kings|Kgs|Maccabees|Macc|Peter|Pet|Samuel|Sam|Thessalonians|Thess|Timothy|Tim)',
+  '[1-3]\\s+(?:John|Jn)',
   'Prayer of Azariah and the Song of the Three Jews',
+  'Song of the Three (?:Holy )?Children',
+  'Prayer of Azariah',
   'Sirach \\(Ecclesiasticus\\)',
   'Bel and the Dragon',
   'Letter of Jeremiah',
-  'Prayer of Manass[ae]h',
+  'Epistle of Jeremy',
+  'Prayer of Manass(?:eh|ah|es)',
+  'Additions to Esther',
   'Wisdom of Solomon',
   'Song of Solomon',
   'Song of Songs',
@@ -1562,17 +1566,96 @@ const E4L_CANONICAL_BOOK_PAT = [
   'Hosea', 'James', 'Jonah', 'Micah', 'Nahum', 'Titus', 'Tobit',
   'Acts', 'Amos', 'Ezra', 'Joel', 'John', 'Jude', 'Luke', 'Mark', 'Ruth',
   'Job',
+  'Ecclus', 'Deut', 'Exod', 'Ezek', 'Josh', 'Judg', 'Matt', 'Obad', 'Phil', 'Prov', 'Zech', 'Zeph',
+  'Eccl', 'Esth', 'Bar', 'Bel', 'Col', 'Dan', 'Eph', 'Gal', 'Gen', 'Hab', 'Hag', 'Heb', 'Hos', 'Isa',
+  'Jas', 'Jdt', 'Jer', 'Lam', 'Lev', 'Mal', 'Mic', 'Nah', 'Neh', 'Num', 'Rev', 'Rom', 'Sir', 'Sus', 'Tob', 'Wis',
+  'Ex', 'Jn', 'Lk', 'Mk', 'Mt', 'Ps',
 ].join('|');
 
 const E4L_BOOK_ALIASES: Readonly<Record<string, string>> = {
   psalm: 'psalms',
+  ps: 'psalms',
   'song of songs': 'song of solomon',
   canticles: 'song of solomon',
   sirach: 'sirach (ecclesiasticus)',
+  sir: 'sirach (ecclesiasticus)',
   ecclesiasticus: 'sirach (ecclesiasticus)',
+  ecclus: 'sirach (ecclesiasticus)',
   'wisdom of solomon': 'wisdom',
+  wis: 'wisdom',
   revelations: 'revelation',
+  rev: 'revelation',
   'prayer of manasseh': 'prayer of manassah',
+  'prayer of manasses': 'prayer of manassah',
+  'song of the three children': 'prayer of azariah and the song of the three jews',
+  'song of the three holy children': 'prayer of azariah and the song of the three jews',
+  'prayer of azariah': 'prayer of azariah and the song of the three jews',
+  'additions to esther': 'rest of esther',
+  'epistle of jeremy': 'letter of jeremiah',
+  bel: 'bel and the dragon',
+  sus: 'susanna',
+  tob: 'tobit',
+  jdt: 'judith',
+  bar: 'baruch',
+  mt: 'matthew',
+  matt: 'matthew',
+  mk: 'mark',
+  lk: 'luke',
+  jn: 'john',
+  rom: 'romans',
+  '1 cor': '1 corinthians',
+  '2 cor': '2 corinthians',
+  gal: 'galatians',
+  eph: 'ephesians',
+  phil: 'philippians',
+  col: 'colossians',
+  '1 thess': '1 thessalonians',
+  '2 thess': '2 thessalonians',
+  '1 tim': '1 timothy',
+  '2 tim': '2 timothy',
+  heb: 'hebrews',
+  jas: 'james',
+  '1 pet': '1 peter',
+  '2 pet': '2 peter',
+  '1 jn': '1 john',
+  '2 jn': '2 john',
+  '3 jn': '3 john',
+  gen: 'genesis',
+  ex: 'exodus',
+  exod: 'exodus',
+  lev: 'leviticus',
+  num: 'numbers',
+  deut: 'deuteronomy',
+  josh: 'joshua',
+  judg: 'judges',
+  '1 sam': '1 samuel',
+  '2 sam': '2 samuel',
+  '1 kgs': '1 kings',
+  '2 kgs': '2 kings',
+  '1 chr': '1 chronicles',
+  '2 chr': '2 chronicles',
+  neh: 'nehemiah',
+  esth: 'esther',
+  prov: 'proverbs',
+  eccl: 'ecclesiastes',
+  isa: 'isaiah',
+  jer: 'jeremiah',
+  lam: 'lamentations',
+  ezek: 'ezekiel',
+  dan: 'daniel',
+  hos: 'hosea',
+  obad: 'obadiah',
+  mic: 'micah',
+  nah: 'nahum',
+  hab: 'habakkuk',
+  zeph: 'zephaniah',
+  hag: 'haggai',
+  zech: 'zechariah',
+  mal: 'malachi',
+  '1 esd': '1 esdras',
+  '2 esd': '2 esdras',
+  '1 macc': '1 maccabees',
+  '2 macc': '2 maccabees',
 };
 
 const E4L_NUM_BOOK_NEXT_PAT =
@@ -1647,6 +1730,57 @@ function e4lNormBook(raw: string): string {
 export function e4lCanonDbBook(raw: string): string | null {
   const canon = e4lNormBook(raw);
   return E4L_CANON_DB_BOOKS[canon] || null;
+}
+
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`, `WALL-16031 3c`): extracts ALL canonical 80-book 1611 KJV +
+ * Apocrypha `Book Ch:V` refs directly from arbitrary text (including untagged JSON strings,
+ * expanding verse ranges `v1-v2` and comma lists `v1, v2`).
+ */
+export function extractAllCanonicalKjvRefs(
+  text: string,
+): Array<{ book: string; chapter: number; verse: number; key: string }> {
+  const out: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+  const seen = new Set<string>();
+  const src = String(text || '');
+  if (!src) return out;
+  E4L_VERSE_REF_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = E4L_VERSE_REF_RE.exec(src)) !== null) {
+    const dbBook = e4lCanonDbBook(m[1]);
+    if (!dbBook) continue;
+    const ch = Number(m[2]);
+    const vStart = Number(m[3]);
+    const vEnd = m[4] ? Number(m[4]) : vStart;
+    const addVerse = (v: number): void => {
+      if (!Number.isInteger(ch) || ch < 1 || !Number.isInteger(v) || v < 1) return;
+      const key = `${dbBook.toLowerCase()} ${ch}:${v}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ book: dbBook, chapter: ch, verse: v, key });
+    };
+    const hi = Math.min(vEnd, vStart + 30);
+    for (let v = vStart; v <= hi; v++) addVerse(v);
+    if (m[5]) {
+      for (const tok of m[5].split(',')) {
+        const rm = tok.trim().match(/^(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?$/);
+        if (!rm) continue;
+        const a = Number(rm[1]);
+        const b = rm[2] ? Math.min(Number(rm[2]), a + 30) : a;
+        for (let v = a; v <= b; v++) addVerse(v);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Normalizes a single 80-book 1611 KJV + Apocrypha reference to canonical lowercase `"<book> <ch>:<v>"`
+ * (or `"<book> <ch>:<v1>-<v2>"` when a range is explicitly requested), returning `""` if unparseable.
+ */
+export function normalizeCanonicalKjvRef(raw: unknown): string {
+  const refs = extractAllCanonicalKjvRefs(String(raw ?? ''));
+  return refs.length > 0 ? refs[0].key : '';
 }
 
 /**

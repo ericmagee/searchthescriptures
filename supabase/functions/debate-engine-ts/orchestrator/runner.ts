@@ -539,6 +539,35 @@ export async function stepDebate(
       error: next.error || cp.error || 'cancelled by operator',
     };
   }
+  if (
+    stamped.stage_cursor === 'FAILED' &&
+    !stamped.salvage_written &&
+    POST_ROUND_STAGES.has(current)
+  ) {
+    const failMsg =
+      stamped.error ||
+      stamped.panel_meta?.panel_failed ||
+      `${String(current)}: stage returned FAILED`;
+    if (transports.db.recordDebateError && !stamped.flags.regrade_dry) {
+      try {
+        await transports.db.recordDebateError({
+          workflow_id: 'debate-engine-ts',
+          execution_id: stamped.run_token,
+          engine: resolveStageErrorEngine(stamped, String(current)),
+          node_name: String(current),
+          error_message: failMsg,
+          error_detail: null,
+        });
+      } catch (logErr) {
+        console.error('[debate-engine-ts] recordDebateError failed:', logErr);
+      }
+    }
+    const salvaged = await runFailureSalvage(stamped, failMsg, transports);
+    if (transports.checkpoints) {
+      await transports.checkpoints.save(salvaged.run_token, salvaged);
+    }
+    return salvaged;
+  }
   if (transports.checkpoints) {
     await transports.checkpoints.save(stamped.run_token, stamped);
   }

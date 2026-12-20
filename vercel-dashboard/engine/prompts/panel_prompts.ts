@@ -818,9 +818,29 @@ function formatRoundsForWaveBj(rounds: Record<string, string | null | undefined>
 }
 
 /**
- * Wave BJ (`v0.73.0`) Phase 1 Judge Prompt: atomic structured Verdict Ledger JSON.
+ * Wave BJ Hotfix 1 (`v0.73.1`, Operator Ruling #1 `audit 48597`): echoes the judge's own
+ * accepted posture words cleanly WITHOUT the retired legacy closing sentence commanding
+ * `"(Commitment N)"` / retired prose labels inside JSON enums.
+ */
+export function buildWaveBjAgreementEcho(
+  msgs: Array<{ role: string; content: string }>,
+): string {
+  const full = buildAgreementReminderTail(msgs);
+  if (!full) return '';
+  return full
+    .replace(
+      /\nEach contested grade you write \(BROKEN, FORCED, MISSES, VOID, UNPROVEN\) names the commitment it applies, as "\(Commitment N\)"\.\nThe reply form given above is unchanged; answer in that form\./,
+      '',
+    );
+}
+
+/**
+ * Wave BJ (`v0.73.1`) Phase 1 Judge Prompt: atomic structured Verdict Ledger JSON.
  * Carries verbatim `JUDGE_ENFORCER_OPERATOR_MANTRA` + `ENFORCER_FOUR_LAYER_CORE` (`Ruling 171`),
- * preserves neutral pre-check / citation / L2 / PWL / Grants blocks, and contains ZERO
+ * preserves neutral pre-check / citation / L2 / PWL / Grants blocks and the quoted agreement echo,
+ * removes legacy `"(Commitment N)"` JSON-sabotaging closing lines (Operator Ruling #1 `audit 48597`),
+ * enforces strict `[L1] === pressed_verse` on broken collisions (Operator Ruling #2),
+ * omits heavy `layers` on non-adverse items to keep latency low, and contains ZERO
  * corpus sights, conclusions, tensions, or drift guards (`Rulings 382/383`).
  */
 export function buildVerdictLedgerJudgeMessages(
@@ -842,19 +862,22 @@ export function buildVerdictLedgerJudgeMessages(
     '',
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     '',
-    'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.0):',
-    '1. Emit ONLY atomic grades in strict JSON -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger).',
+    'WAVE BJ JSON PRECEDENCE: Your substantive commitments to the 1611 KJV text, the four-layer method, and equal scrutiny govern in full; where any legacy posture wording names prose sections (RESULT, KEYSTONE, LINK TALLY, WHICH HOLDS, RULING cards, or parenthetical "(Commitment N)" suffixes), emit ONLY the strict JSON schema below using exact closed enum tokens (never append parentheticals to status or grade values).',
+    '',
+    'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.1):',
+    '1. Emit ONLY atomic grades in strict JSON -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).',
+    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).',
     '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).',
     '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
-    '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer`.',
+    '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
     '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link.',
     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
     '   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks (grounded across [L1]-[L4] from the 1611 KJV and quoted debate record) count; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break.',
-    '   - 4-PART BROKEN BAR: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`).',
-    '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose footing rests on a verse you graded "MEETS" or "UNDERDETERMINED" unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.',
+    '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).',
+    '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" or "UNDERDETERMINED" for that side unless backed by a distinct "MISSES" verse or "UNFOOTED_L4".',
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
-    '{"links":[{"id":"D1","side":"DEFENDER","status":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","reason":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS|MISSES|UNANSWERED","quoted_answer":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":"C1","verse":"Book Ch:V","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}',
+    '{"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]}',
     ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
   ].join('\n');
 
@@ -866,7 +889,7 @@ export function buildVerdictLedgerJudgeMessages(
       }
     }
   }
-  const agrTail = buildAgreementReminderTail(msgs);
+  const agrEcho = buildWaveBjAgreementEcho(msgs);
   const jfl = input.jflBlock && input.jflBlock.trim() ? `${input.jflBlock.trim()}\n\n` : '';
   const transcriptText = buildDebateTranscriptText(input.rounds, input.qrQaText, {
     closeEnforcer: input.closeEnforcer,
@@ -874,7 +897,7 @@ export function buildVerdictLedgerJudgeMessages(
   const userText =
     `${jfl}DEBATE TOPIC: ${input.topic}\n\n` +
     `SHARED CANONICAL CHECKLIST (grade EVERY item ID):\n${JSON.stringify(checklist, null, 2)}\n\n` +
-    `DEBATE TRANSCRIPT:\n${transcriptText}${agrTail}`;
+    `DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}`;
   msgs.push({ role: 'user', content: userText });
   return msgs;
 }

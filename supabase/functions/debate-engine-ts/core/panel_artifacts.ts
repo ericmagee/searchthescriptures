@@ -287,13 +287,13 @@ function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'
   if (stop >= 0) tail = tail.slice(0, stop);
 
   return tail
-    .split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i)
+    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i)
     .reduce<{ p: string[]; f: boolean | null }>(
       (a, x, idx, A) => {
         const H = (y: string): boolean =>
-          /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y) &&
-          (a.f === null || a.f === /^\s*#/.test(y));
-        if (a.f === null && H(x)) a.f = /^\s*#/.test(x);
+          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y) &&
+          (a.f === null || a.f === /^[ \t]{0,1}#/.test(y));
+        if (a.f === null && H(x)) a.f = /^[ \t]{0,1}#/.test(x);
         if (H(x)) a.p.push(x);
         else if (a.p.length && !(/^\s*$/.test(x) && idx + 1 < A.length && H(A[idx + 1]))) {
           a.p[a.p.length - 1] += '\n' + x;
@@ -336,8 +336,10 @@ export function buildPressedWitnessLedger(
       if (/^[\s*_]*none\b/i.test(body)) return;
 
       const h = chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)\s*:/i);
-      const link = h ? +h[1] : side === 'CHALLENGER' ? k + 1 : null;
-      const premiseNum = k + 1;
+      const topNumM = chunk.match(/^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(\d+)[.)]/);
+      const explicitNum = topNumM ? +topNumM[1] : null;
+      const link = h ? +h[1] : side === 'CHALLENGER' ? (explicitNum ?? k + 1) : null;
+      const premiseNum = explicitNum ?? k + 1;
 
       const items = splitPressedWithBody(body);
       let witnessIdx = 0;

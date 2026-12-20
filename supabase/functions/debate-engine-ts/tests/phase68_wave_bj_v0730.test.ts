@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 import { SERVICE_VERSION } from '../core/contracts.ts';
+import { extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from '../core/panel_pipeline.ts';
 import {
   aggregatePanelOutcomes,
   applyReconsiderationAndOversight,
@@ -45,13 +46,16 @@ import {
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
+import { stepDebate } from '../orchestrator/runner.ts';
 import {
   buildWaveBjKjvCheckFn,
+  hydrateWaveBjKjvMap,
   stageAltCure,
   stageEnforcers,
   stagePanelBuild,
   stagePanelCuring,
   stagePanelJudging,
+  stagePanelReserveSub,
   stageScorePanel,
   stageSendbackRereadGate,
 } from '../orchestrator/stages_panel.ts';
@@ -379,13 +383,13 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main(): Promise<void> {
-console.log('=== Phase 68: Wave BJ (v0.73.0) Verification Suite ===');
+console.log('=== Phase 68: Wave BJ (v0.73.1) Verification Suite ===');
 
 // ---------------------------------------------------------------------------
 // 0. Version check
 // ---------------------------------------------------------------------------
-await test('T0: SERVICE_VERSION is bumped to 0.73.0', () => {
-  assert.equal(SERVICE_VERSION, '0.73.0');
+await test('T0: SERVICE_VERSION is bumped to 0.73.1', () => {
+  assert.equal(SERVICE_VERSION, '0.73.1');
 });
 
 // ---------------------------------------------------------------------------
@@ -662,10 +666,11 @@ await test('T5 (Layer B Replay 5 & 6): Step 2 validator run FIRST on verbatim-pa
   assert.ok(sparkVal.defects.some(d => d.code === 'MISSING_FOUR_PARTS'), 'spark 1540 rejected for MISSING_FOUR_PARTS (empty quote/layers)');
 
   // 3. glm54 1541 Step 2 reported transparently as it falls on verbatim stored text against real Run 58 rounds!
+  //    (WALL-16027 3b: explicitly marked TYPED v0.72->v0.73.1 because stored v0.72 prose lacks native JSON schema fields.)
   const glmVal = validateJudgeLedger(glmLedger, realTs58Rounds);
   const glmDefectCodes = [...new Set(glmVal.defects.map(d => `${d.item_id}:${d.code}`))];
   console.log(
-    `    [Layer B verbatim TS58 Step 2] sol=${solVal.valid ? 'PASS(DEFENDER WINS)' : 'DISQ'} | ` +
+    `    [Layer B TYPED v0.72->v0.73.1 verbatim TS58 Step 2] sol=${solVal.valid ? 'PASS(DEFENDER WINS)' : 'DISQ'} | ` +
       `spark=${sparkVal.valid ? 'PASS' : 'DISQ(' + sparkVal.defects.map(d => `${d.item_id}:${d.code}`).join(',') + ')'} | ` +
       `glm54=${glmVal.valid ? 'PASS(UNDERDETERMINED)' : 'DISQ(' + glmDefectCodes.join(',') + ')'}`,
   );
@@ -897,7 +902,11 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
     llm: {
       async call(req: LlmCallRequest) {
         llmCalls.push({ stage: req.stage, seat: req.seat });
-        if (req.stage === 'PANEL_JUDGING' || req.stage === 'PANEL_JUDGING_STEP2_RETRY') {
+        if (
+          req.stage === 'PANEL_JUDGING' ||
+          req.stage === 'PANEL_CURING_STEP2_RETRY' ||
+          req.stage === 'RESERVE_JUDGING'
+        ) {
           if (req.seat === 'spark') {
             return { text: JSON.stringify(badLedgerSpark), prompt_tokens: 100, completion_tokens: 50, cost_usd: 0.001 };
           }
@@ -1019,43 +1028,28 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
   assert.ok(cp.canonical_checklist);
   assert.equal(cp.stage_cursor, 'PANEL_JUDGING');
 
-  // Phase 1b: PANEL_JUDGING -> spark fails Step 2, gets 1 bounded retry, fails again -> yields to PANEL_RESERVE_SUB!
+  // Phase 1b: PANEL_JUDGING runs Pass-1 ONLY (0 stacked Step-2 retries!) -> saves spark's pending defects -> PANEL_CURING
   cp = await stagePanelJudging(cp, transports);
+  assert.equal(cp.stage_cursor, 'PANEL_CURING');
+  assert.equal(llmCalls.filter(c => c.stage.includes('STEP2_RETRY')).length, 0, '0 stacked Step-2 retries inside PANEL_JUDGING');
+  assert.equal(cp.panel_judgments.length, 3);
+  assert.ok(cp.panel_judgments.find(j => j.seat === 'spark')?.step2_pending_defects?.length, 'spark queued for fresh-step Step-2 retry');
+
+  // Phase 1c: PANEL_CURING runs 1 bounded Step-2 retry for spark in its OWN fresh 720s step -> fails -> yields PANEL_RESERVE_SUB
+  cp = await stagePanelCuring(cp, transports);
   assert.equal(cp.stage_cursor, 'PANEL_RESERVE_SUB');
-  assert.equal(llmCalls.filter(c => c.stage === 'PANEL_JUDGING_STEP2_RETRY' && c.seat === 'spark').length, 1, 'exactly 1 Step-2 retry for spark');
+  assert.equal(llmCalls.filter(c => c.stage === 'PANEL_CURING_STEP2_RETRY' && c.seat === 'spark').length, 1, 'exactly 1 fresh-step Step-2 retry for spark');
   assert.equal(cp.panel_judgments.length, 2, '2 clean panel seats saved before Reserve sub');
+  assert.ok(cp.enforcer_log.some(l => l.rule === 'STEP2-VALIDATE' && l.seat === 'spark' && l.cure_status === 'DISQUALIFIED'));
 
-  // Seat 3rd clean Wave BJ judge (simulating Reserve helium completing cleanly)
-  const heliumDerived = deriveSeatOutcome(goodLedgerDefWins);
-  cp.panel_judgments = [
-    ...cp.panel_judgments,
-    {
-      seat: 'helium',
-      fam: 'google',
-      api_model: 'gemini-helium',
-      role: 'reserve',
-      raw_text: renderLedgerMarkdown('helium', goodLedgerDefWins, heliumDerived),
-      verdict_tag: heliumDerived.verdict_tag,
-      framework_verdict: heliumDerived.verdict_tag,
-      defense_standing: heliumDerived.defense_standing,
-      challenge_standing: heliumDerived.challenge_standing,
-      conceded_links: heliumDerived.conceded_links,
-      challenger_conceded_links: heliumDerived.challenger_conceded_links,
-      engine_result_word: heliumDerived.result_word,
-      drv_items: [],
-      drv_uncured: 0,
-      cure_skipped_trial_only: true,
-      cure_llm_called: false,
-      fum_called: false,
-      removed: false,
-      verdict_ledger: goodLedgerDefWins,
-      derived_outcome: heliumDerived,
-    },
-  ];
-
-  // Legacy curing skipped cleanly for Wave BJ panel
+  // Phase 1d: PANEL_RESERVE_SUB seats Reserve helium cleanly -> routes to PANEL_CURING -> 0 pending defects -> ENFORCERS
+  cp = await stagePanelReserveSub(cp, transports);
+  assert.equal(cp.stage_cursor, 'PANEL_CURING');
+  assert.equal(cp.panel_judgments.length, 3);
+  assert.deepEqual(cp.panel_judgments.map(j => j.seat), ['sol', 'chatgpt', 'helium']);
   cp = await stagePanelCuring(cp, transports);
   assert.equal(cp.stage_cursor, 'ENFORCERS');
+  assert.equal(llmCalls.filter(c => c.stage === 'PANEL_CURING_STEP2_RETRY').length, 1, '0 extra Step-2 retries when Reserve helium is clean');
 
   // Phase 2: 1x blind Central Enforcer (E-CENTRAL-REF)
   cp = await stageEnforcers(cp, transports);
@@ -1063,10 +1057,17 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
   assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_CENTRAL_ENFORCER').length, 1, 'Central Enforcer runs ONCE per debate');
   assert.equal(cp.central_enforcer_ref?.items.length, 1);
 
-  // Phase 3 (E-RECON) + Phase 4 (E-OVERSIGHT-FINAL w/ B2.5) -> skips legacy REREAD_AND_GATE directly to SCORE_PANEL!
+  // Phase 3 (E-RECON) runs in its OWN fresh 720s step -> checkpoints wave_bj_phase='RECON_DONE' & yields SENDBACK_REREAD_GATE
+  cp = await stageSendbackRereadGate(cp, transports);
+  assert.equal(cp.stage_cursor, 'SENDBACK_REREAD_GATE');
+  assert.equal(cp.wave_bj_phase, 'RECON_DONE');
+  assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_RECONSIDERATION').length, 3, 'All 3 judges reconsidered in Phase 3');
+  assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_OVERSIGHT_FINAL').length, 0, '0 stacked Oversight calls in Phase 3 step');
+
+  // Phase 4 (E-OVERSIGHT-FINAL w/ B2.5) runs in its OWN fresh 720s step -> advances directly to SCORE_PANEL!
   cp = await stageSendbackRereadGate(cp, transports);
   assert.equal(cp.stage_cursor, 'SCORE_PANEL');
-  assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_OVERSIGHT_FINAL').length, 1, 'Final Oversight runs ONCE after Reconsideration');
+  assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_OVERSIGHT_FINAL').length, 1, 'Final Oversight runs ONCE in its own step after Reconsideration');
   // B2.5 verified: sol's P1 reversal was VETOed by Oversight so P1 remains STANDS!
   const solAfter = cp.panel_judgments.find(j => j.seat === 'sol')!;
   assert.equal(solAfter.verdict_ledger!.collisions[0].grade, 'STANDS');
@@ -1152,10 +1153,10 @@ await test('T9 (DEF-WBJ-1..4): real kjvMap matching, checklist is_keystone stamp
   } as unknown as DebateCheckpoint;
   const kjvFn = buildWaveBjKjvCheckFn(kjvCp);
   assert.ok(kjvFn, 'kjvFn constructed from real verse_sheets');
-  assert.equal(kjvFn!('matthew 1:25', 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son"'), true);
-  assert.equal(kjvFn!('matthew 1:25', 'Matthew 1:25 "And knew her not ... firstborn son"'), true);
-  assert.equal(kjvFn!('matthew 1:20', '[L1] Matthew 1:20 "that which [is] conceived in her is of the Holy Ghost"'), true);
-  assert.equal(kjvFn!('matthew 1:25', 'Matthew 1:25 "fabricated non-KJV phrase"'), false);
+  assert.equal(kjvFn!('matthew 1:25', 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son"'), 'OK');
+  assert.equal(kjvFn!('matthew 1:25', 'Matthew 1:25 "And knew her not ... firstborn son"'), 'OK');
+  assert.equal(kjvFn!('matthew 1:20', '[L1] Matthew 1:20 "that which [is] conceived in her is of the Holy Ghost"'), 'OK');
+  assert.equal(kjvFn!('matthew 1:25', 'Matthew 1:25 "fabricated non-KJV phrase"'), 'MISMATCH');
 
   // DEF-WBJ-2: parseJudgeLedgerJson(raw, checklist) stamps is_keystone from checklist even when omitted in LLM JSON
   const checklist = extractCanonicalChecklist(SAMPLE_ROUNDS);
@@ -1335,7 +1336,11 @@ await test('T9 (DEF-WBJ-1..4): real kjvMap matching, checklist is_keystone stamp
     db: {} as OrchestratorTransports['db'],
     drive: {} as OrchestratorTransports['drive'],
   };
-  const afterAltCure = await stageAltCure(altCp, altTransports);
+  const afterAltRecon = await stageAltCure(altCp, altTransports);
+  assert.equal(afterAltRecon.stage_cursor, 'ALT_CURE', 'Phase 3 E-RECON yields ALT_CURE before Phase 4 Oversight (1 LLM phase per step)');
+  assert.equal(afterAltRecon.active_alt_pass?.wave_bj_phase, 'RECON_DONE');
+  assert.deepEqual(altStagesSeen, ['WAVE_BJ_RECONSIDERATION']);
+  const afterAltCure = await stageAltCure(afterAltRecon, altTransports);
   assert.equal(afterAltCure.stage_cursor, 'ALT_FINALIZE');
   assert.ok(altStagesSeen.includes('WAVE_BJ_RECONSIDERATION'), 'Alternate runs Phase 3 E-RECON against central_enforcer_ref');
   assert.ok(altStagesSeen.includes('WAVE_BJ_OVERSIGHT_FINAL'), 'Alternate runs Phase 4 E-OVERSIGHT-FINAL');
@@ -1481,7 +1486,637 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   assert.ok(n4Val.defects.some(d => d.code === 'UNDECLARED_LINK_ID' && d.item_id === 'P9'));
 });
 
-console.log(`\nALL ${passed} WAVE BJ (v0.73.0) TESTS PASSED!`);
+// ---------------------------------------------------------------------------
+// 8. Wave BJ Hotfix 1 (v0.73.1): Run 59 Live Fixture + All Operator Rulings & WALL-16021..16031 Probes
+// ---------------------------------------------------------------------------
+await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed, Operator Rulings #1/#2, 80-book Apocrypha + hydrate fault separation, empty-block UNANSWERED + Bug 3, and multi-slot bench fill', async () => {
+  // 11a. Real Run 59 (ODV1-mxv9fxfo-1fwjmb2u) checklist collapse & DR3 link claims
+  const run59 = JSON.parse(
+    fs.readFileSync(path.join(FIXTURES_DIR, 'run59_rounds_mxv9fxfo.json'), 'utf8'),
+  ) as { run_token: string; rounds: Record<string, string> };
+  const r59Checklist = extractCanonicalChecklist(run59.rounds);
+  assert.equal(r59Checklist.defender_links.length, 5, 'Run 59 declares 5 Defender links D1..D5');
+  assert.equal(r59Checklist.challenger_links.length, 6, 'Run 59 DR3 declares 6 Challenger links C1..C6');
+  assert.ok(
+    r59Checklist.challenger_links.every(l => l.claim.length > 20 && !/^SUPPORTED\b/i.test(l.claim)),
+    'Run 59 C1..C6 carry real DR3 block-body claims (never bare SUPPORTED)',
+  );
+  assert.ok(
+    r59Checklist.collisions.length > 0 && r59Checklist.collisions.length <= 12,
+    `Run 59 collisions collapsed from 86 to <=12 (actual=${r59Checklist.collisions.length})`,
+  );
+  const defCols = r59Checklist.collisions.filter(c => c.def_link !== null);
+  const chalCols = r59Checklist.collisions.filter(c => c.chal_link !== null);
+  assert.equal(defCols.length, 6, 'Run 59 has 6 target-side Defender collisions');
+  assert.equal(chalCols.length, 6, 'Run 59 has 6 target-side Challenger collisions');
+  assert.ok(defCols.every(c => c.chal_link === null), 'Defender collisions never fabricate C1 opponent');
+  assert.ok(chalCols.every(c => c.def_link === null), 'Challenger collisions never fabricate D1 opponent');
+  const r59JsonBytes = Buffer.byteLength(JSON.stringify(r59Checklist), 'utf8');
+  assert.ok(r59JsonBytes < 22000, `Run 59 checklist JSON shrunken vs old 26179 B (actual=${r59JsonBytes} B)`);
+  console.log(
+    `    [Run 59 live fixture] def_links=${r59Checklist.defender_links.length} chal_links=${r59Checklist.challenger_links.length} ` +
+      `pressed=${r59Checklist.pressed_verses.length} collisions=${r59Checklist.collisions.length} (old=86) bytes=${r59JsonBytes} (old=26179)`,
+  );
+
+  // Single-sided collision markdown rendering (nullable def_link / chal_link)
+  const singleSidedLedger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D3', chal_link: null, verse: 'Hebrews 7:14', grade: 'STANDS' },
+      { id: 'P7', def_link: null, chal_link: 'C5', verse: 'Hebrews 7:14', grade: 'STANDS' },
+    ],
+  };
+  const singleSidedMd = renderLedgerMarkdown('sol', singleSidedLedger, deriveSeatOutcome(singleSidedLedger));
+  assert.ok(singleSidedMd.includes('D3 (DEFENDER)'), 'Nullable chal_link renders cleanly as D3 (DEFENDER)');
+  assert.ok(singleSidedMd.includes('C5 (CHALLENGER)'), 'Nullable def_link renders cleanly as C5 (CHALLENGER)');
+  assert.ok(!singleSidedMd.includes('null'), 'Markdown never leaks literal null link id');
+
+  // 11b. 1b/1c: numbered line inside premise body does NOT shift chunks + undeclared C9 fails closed into skipped_unlinked
+  const trickyRounds: Record<string, string> = {
+    CR1: 'DECLARED CHAIN\n1. D1: First claim.\n2. D2: Second claim.\n',
+    DR2: 'UNSUPPORTED-L4 PREMISES\n1. LINK 1: "D1" PRESSED WITH:\nMatthew 1:23 "Behold, a virgin" -- MEANS: test -- [L2] parthenos\n',
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES",
+      '1. Challenge premise one:',
+      '   Note on structure:',
+      '   1. Sub-bullet inside premise one body (must NOT split premise 1!)',
+      '   PRESSED WITH:',
+      '   Luke 2:5 "To be taxed with Mary his espoused wife" -- MEANS: espoused wife -- [L2] mnesteuo',
+      '9. Challenge premise nine targeting undeclared C9:',
+      '   PRESSED WITH:',
+      '   John 1:1 "In the beginning was the Word" -- MEANS: undeclared target -- [L2] logos',
+    ].join('\n'),
+    DR3: 'LINK 1: SUPPORTED -- Real substantive challenger claim one.\nLINK 2: SUPPORTED -- Real substantive challenger claim two.\n',
+  };
+  const trickyCl = extractCanonicalChecklist(trickyRounds);
+  assert.ok(trickyCl.collisions.some(c => c.chal_link === 'C1' && c.verse === 'Luke 2:5'), 'Sub-bullet inside premise 1 did not shift C1');
+  assert.ok(!trickyCl.collisions.some(c => c.chal_link === 'C9'), 'Undeclared C9 emitted ZERO collision');
+  assert.ok(
+    trickyCl.skipped_unlinked?.some(s => s.includes('CHECKLIST_UNNAMED_TARGET') && s.includes('C9')),
+    'Undeclared C9 recorded in skipped_unlinked',
+  );
+  const pbCp = stagePanelBuild({
+    schema_version: '2026-12-06.phase6.v1',
+    run_token: 'ODV1-unlinked-probe',
+    created_at: new Date().toISOString(),
+    stage_cursor: 'PANEL_BUILD',
+    request: { topic: 'Test', defender: { engine: 'claude', profile: 'oracle' }, challenger: { engine: 'spark', profile: 'plain' } },
+    flags: { regrade: false, regrade_dry: false, enable_qr: false, lazy_accept: false, cure_trial_resend: false },
+    seats: {
+      defender: makeSeatCfg('claude', 'anthropic', 'claude-sonnet-5.5'),
+      challenger: makeSeatCfg('spark', 'openrouter', 'meta/muse-spark-1.3'),
+      judges: [makeSeatCfg('sol', 'openai', 'gpt-6.1-sol')],
+      reserve: null,
+      alternates: [],
+      enforcer: makeSeatCfg('sol62', 'openai', 'gpt-6.2-sol'),
+      enforcer2: null,
+      single_judge: null,
+    },
+    rounds: trickyRounds,
+    round_records: [],
+    verse_sheets: {},
+    l2_sheets: {},
+    posture_accepted: {},
+    posture_exchanges: {},
+    panel_prompts: [],
+    panel_judgments: [],
+    alt1_judgments: [],
+    alt2_judgments: [],
+    enforcer_log: [],
+    call_costs: [],
+  } as unknown as DebateCheckpoint);
+  assert.ok(
+    pbCp.enforcer_log.some(l => l.rule === 'CHECKLIST_UNNAMED_TARGET'),
+    'stagePanelBuild logs CHECKLIST_UNNAMED_TARGET into enforcer_log',
+  );
+  assert.ok(
+    pbCp.enforcer_state?.review_notes?.some(n => n.includes('CHECKLIST_UNNAMED_TARGET')),
+    'stagePanelBuild logs CHECKLIST_UNNAMED_TARGET into enforcer_state.review_notes',
+  );
+
+  // 11c. Operator Ruling #1 (audit 48597): quoted agreement echo kept verbatim, legacy "(Commitment N)" closing lines removed + fail-closed enum parsing
+  const judgeMsgsWithPosture = buildVerdictLedgerJudgeMessages(
+    {
+      topic: 'Did Christ have a biological father?',
+      rounds: SAMPLE_ROUNDS,
+      postureExchange: [
+        { role: 'user', content: 'POSTURE FOR ACCEPTANCE\nPlease accept standing posture commitments 1-15.' },
+        { role: 'assistant', content: 'I accept all 15 commitments and will apply them faithfully.' },
+      ],
+    },
+    extractCanonicalChecklist(SAMPLE_ROUNDS),
+  );
+  const judgeSys = judgeMsgsWithPosture[0].content;
+  const judgeUsr = judgeMsgsWithPosture[judgeMsgsWithPosture.length - 1].content;
+  assert.ok(judgeUsr.includes('THE AGREEMENT YOU ACCEPTED'), 'Operator Ruling #1: quoted agreement echo preserved');
+  assert.ok(judgeUsr.includes('I accept all 15 commitments'), 'Operator Ruling #1: judge reply quoted verbatim');
+  assert.ok(
+    !judgeUsr.includes('Each contested grade you write (BROKEN, FORCED, MISSES, VOID, UNPROVEN)'),
+    'Operator Ruling #1: legacy "(Commitment N)" instruction removed from Wave BJ JSON prompt',
+  );
+  assert.ok(
+    !judgeUsr.includes('The reply form given above is unchanged'),
+    'Operator Ruling #1: legacy reply-form line removed from Wave BJ JSON prompt',
+  );
+  assert.ok(judgeSys.includes('COMPACTNESS RULE'), 'Compactness rule present in Wave BJ prompt');
+  assert.ok(judgeSys.includes('STRICT LAYER 1 RULE'), 'Operator Ruling #2 rule present in Wave BJ prompt');
+
+  const parsedStripAndEnum = parseJudgeLedgerJson(
+    JSON.stringify({
+      links: [
+        { id: 'D1', side: 'DEFENDER', status: 'STANDS (Commitment 1)' },
+        { id: 'D2', side: 'DEFENDER', status: 'BOGUS_STATUS' },
+      ],
+      answer_checks: [
+        { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:23', grade: 'MEETS (Commitment 2)' },
+        { id: 'V2', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'FAKE_GRADE' },
+      ],
+      collisions: [
+        {
+          id: 'P1',
+          def_link: 'D4',
+          chal_link: null,
+          verse: 'Matthew 1:23',
+          grade: 'DEFENDER_LINK_BROKEN (Commitment 4)',
+          pressed_verse: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+          quoted_answer: 'the sign is laid on the account as a whole',
+          why_not_fit: 'does not fit',
+          layers: { '[L1]': 'Matthew 1:23 "Behold, a virgin shall be with child"', '[L2]': 'G3933 parthenos', '[L3]': 'Isaiah 7:14', '[L4]': 'Virgin with child.' },
+        },
+        { id: 'P2', def_link: 'D1', chal_link: null, verse: 'Romans 1:3', grade: 'INVENTED_COLLISION_GRADE' },
+      ],
+    }),
+  );
+  assert.ok(parsedStripAndEnum);
+  assert.equal(parsedStripAndEnum!.links[0].status, 'STANDS', 'Stripped trailing (Commitment 1)');
+  assert.equal(parsedStripAndEnum!.collisions[0].grade, 'DEFENDER_LINK_BROKEN', 'Stripped trailing (Commitment 4)');
+  assert.ok(parsedStripAndEnum!.collisions[0].layers?.l1?.includes('Matthew 1:23'), 'Accepted [L1]-bracketed layer keys');
+  assert.equal(parsedStripAndEnum!.parse_defects?.length, 3, 'All 3 invalid enums recorded as fail-closed INVALID_ENUM defects');
+  const enumVal = validateJudgeLedger(parsedStripAndEnum!, SAMPLE_ROUNDS);
+  assert.equal(enumVal.valid, false);
+  assert.equal(enumVal.defects.filter(d => d.code === 'INVALID_ENUM').length, 3);
+
+  // 11d. Operator Ruling #2 (audit 48597): strict [L1] === pressed_verse on broken collisions
+  const wrongL1Ledger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [
+      { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:23', grade: 'MISSES', quoted_answer: 'the sign is laid on the account as a whole', layers: VALID_LAYERS },
+    ],
+    collisions: [
+      {
+        id: 'P1',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Matthew 1:23',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+        quoted_answer: 'the sign is laid on the account as a whole',
+        why_not_fit: 'does not fit',
+        layers: {
+          l1: 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son"',
+          l2: 'G1097 ginosko',
+          l3: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+          l4: 'Wrong verse in [L1].',
+        },
+      },
+    ],
+  };
+  const r2Fail = validateJudgeLedger(wrongL1Ledger, SAMPLE_ROUNDS);
+  assert.equal(r2Fail.valid, false);
+  assert.ok(r2Fail.defects.some(d => d.code === 'L1_NOT_PRESSED_VERSE'), 'Operator Ruling #2 catches [L1] != pressed_verse');
+
+  // 11e. 3c 80-Book 1611 Apocrypha + Multi-Verse Range + Direct Hydrate + Engine-Fault Separation
+  assert.equal(normalizeCanonicalKjvRef('Song of the Three Children 1:1'), 'prayer of azariah and the song of the three jews 1:1');
+  assert.equal(normalizeCanonicalKjvRef('Prayer of Manasses 1:1'), 'prayer of manassah 1:1');
+  assert.equal(normalizeCanonicalKjvRef('Sirach 1:1'), 'sirach (ecclesiasticus) 1:1');
+  assert.equal(normalizeCanonicalKjvRef('Ecclesiasticus 1:1'), 'sirach (ecclesiasticus) 1:1');
+  assert.equal(normalizeCanonicalKjvRef('Bel and the Dragon 1:1'), 'bel and the dragon 1:1');
+  assert.deepEqual(
+    extractAllCanonicalKjvRefs('See Matthew 1:24-25 and Bel and the Dragon 1:1').map(r => r.key),
+    ['matthew 1:24', 'matthew 1:25', 'bel and the dragon 1:1'],
+  );
+
+  const apocMap = new Map<string, string>([
+    ['bel and the dragon 1:1', 'And king Astyages was gathered to his fathers, and Cyrus of Persia received his kingdom.'],
+    ['prayer of azariah and the song of the three jews 1:1', 'And they walked in the midst of the fire, praising God, and blessing the Lord.'],
+    ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
+    ['matthew 1:25', 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.'],
+  ]);
+  const apocCp = { rounds: SAMPLE_ROUNDS, verse_sheets: {} } as unknown as DebateCheckpoint;
+  const apocCheckClean = buildWaveBjKjvCheckFn(apocCp, {
+    kjvMap: apocMap,
+    hydrateFailed: false,
+    hydrateAttempted: true,
+    engineFaults: [],
+  });
+  assert.equal(apocCheckClean!('Bel and the Dragon 1:1', 'Bel and the Dragon 1:1 "king Astyages was gathered to his fathers"'), 'OK');
+  assert.equal(apocCheckClean!('Song of the Three Children 1:1', 'Song of the Three Children 1:1 "walked in the midst of the fire"'), 'OK');
+  assert.equal(apocCheckClean!('Matthew 1:24-25', 'Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth"'), 'OK');
+  assert.equal(apocCheckClean!('Bel and the Dragon 1:1', 'Bel and the Dragon 1:1 "fabricated non-existent apocrypha line"'), 'MISMATCH');
+  assert.equal(apocCheckClean!('2 Esdras 99:99', '2 Esdras 99:99 "nonexistent verse"'), 'MISMATCH', 'Clean hydrate + nonexistent verse fails CLOSED');
+
+  // Hydrate engine fault -> ENGINE_FAULT (recorded in validation.engine_faults, NOT charged to judge as KJV_MISMATCH!)
+  const apocCheckFault = buildWaveBjKjvCheckFn(apocCp, {
+    kjvMap: new Map(),
+    hydrateFailed: true,
+    hydrateAttempted: true,
+    engineFaults: ['KJV_HYDRATE_ENGINE_FAULT: timeout after 20s'],
+  });
+  assert.equal(apocCheckFault!('Bel and the Dragon 1:1', 'Bel and the Dragon 1:1 "king Astyages"'), 'ENGINE_FAULT');
+  const faultLedger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [
+      {
+        id: 'V1',
+        side: 'DEFENDER',
+        verse: 'Matthew 1:23',
+        grade: 'MISSES',
+        quoted_answer: 'the sign is laid on the account as a whole',
+        layers: {
+          l1: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+          l2: 'G3933 parthenos',
+          l3: 'Isaiah 7:14',
+          l4: 'Sign does not collapse timing.',
+        },
+      },
+    ],
+    collisions: [
+      {
+        id: 'P1',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Matthew 1:23',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+        quoted_answer: 'the sign is laid on the account as a whole',
+        why_not_fit: 'does not fit',
+        layers: {
+          l1: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+          l2: 'G3933 parthenos',
+          l3: 'Isaiah 7:14',
+          l4: 'Sign does not collapse timing.',
+        },
+      },
+    ],
+  };
+  const faultVal = validateJudgeLedger(faultLedger, SAMPLE_ROUNDS, apocCheckFault);
+  assert.equal(faultVal.valid, true, 'Hydrate engine fault does NOT charge judge KJV_MISMATCH');
+  assert.ok((faultVal.engine_faults || []).length > 0, 'Hydrate engine fault recorded in validation.engine_faults');
+
+  // 11f. 3a Empty-Block UNANSWERED + Bug 3 Side-Scoped & [L3] Non-Contradiction + Markdown Quote Normalization
+  const emptyBlockUnansweredLedger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [
+      { id: 'V9', side: 'DEFENDER', verse: 'Isaiah 7:14', grade: 'UNANSWERED', quoted_answer: '', layers: VALID_LAYERS },
+    ],
+    collisions: [
+      {
+        id: 'P9',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Isaiah 7:14',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Isaiah 7:14 "Behold, a virgin shall conceive"',
+        quoted_answer: '',
+        why_not_fit: 'Defender left Isaiah 7:14 unanswered across CR2/CR3/CR4.',
+        layers: {
+          l1: 'Isaiah 7:14 "Behold, a virgin shall conceive"',
+          l2: 'H5959 almah',
+          l3: 'Matthew 1:23',
+          l4: 'Unanswered pressed verse breaks D4.',
+        },
+      },
+      {
+        // Bug 3: UNDERDETERMINED collision mentioning Matthew 1:23 in [L3] while V1 is UNANSWERED/MEETS must NOT trip INTERNAL_CONTRADICTION
+        id: 'P10',
+        def_link: 'D1',
+        chal_link: null,
+        verse: 'Matthew 1:25',
+        grade: 'UNDERDETERMINED',
+        layers: {
+          l1: 'Matthew 1:25 "And knew her not"',
+          l2: 'G1097 ginosko',
+          l3: 'Isaiah 7:14',
+          l4: 'Both readings remain textually open.',
+        },
+      },
+    ],
+  };
+  const roundsWithoutIsa = { ...SAMPLE_ROUNDS, CR4: 'Defender close without the sign verse.' };
+  const v3aEmpty = validateJudgeLedger(emptyBlockUnansweredLedger, roundsWithoutIsa);
+  assert.equal(v3aEmpty.valid, true, `Empty-block UNANSWERED & Bug 3 pass cleanly (defects=${JSON.stringify(v3aEmpty.defects)})`);
+
+  // DEF-HF1-1: End-to-end validateJudgeLedger on multi-verse range Matthew 1:24-25 (both full-range and sub-verse [L1] pass L1_NOT_PRESSED_VERSE & KJV_MISMATCH!)
+  const rangeLedger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [
+      { id: 'V2', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MISSES', quoted_answer: 'begins the withholding at the taking', layers: VALID_LAYERS },
+    ],
+    collisions: [
+      {
+        id: 'P1',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Matthew 1:24-25',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth"',
+        quoted_answer: 'begins the withholding at the taking',
+        why_not_fit: 'Does not fit joined Matthew 1:24-25 span.',
+        layers: {
+          l1: 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son"',
+          l2: 'G1097 ginosko',
+          l3: 'Matthew 1:24 "took unto him his wife"',
+          l4: 'Joined Matthew 1:24-25 span breaks D4.',
+        },
+      },
+      {
+        id: 'P2',
+        def_link: 'D3',
+        chal_link: null,
+        verse: 'Matthew 1:24-25',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth"',
+        quoted_answer: 'begins the withholding at the taking',
+        why_not_fit: 'Does not fit joined Matthew 1:24-25 span.',
+        layers: {
+          l1: 'Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth"',
+          l2: 'G1097 ginosko',
+          l3: 'Matthew 1:23',
+          l4: 'Joined Matthew 1:24-25 span breaks D3.',
+        },
+      },
+    ],
+  };
+  const rangeVal = validateJudgeLedger(rangeLedger, SAMPLE_ROUNDS, apocCheckClean);
+  assert.equal(rangeVal.valid, true, `DEF-HF1-1 multi-verse range passes validateJudgeLedger (defects=${JSON.stringify(rangeVal.defects)})`);
+
+  // DEF-HF1-2: hydrateWaveBjKjvMap with non-empty cp.verse_sheets + unavailable readVersesByRefs -> ENGINE_FAULT (NOT KJV_MISMATCH!)
+  const partialSheetCp = {
+    rounds: SAMPLE_ROUNDS,
+    verse_sheets: {
+      D1: [{ book: 'Matthew', chapter: 1, verse: 23, text: 'Behold, a virgin shall be with child, and shall bring forth a son' }],
+    },
+  } as unknown as DebateCheckpoint;
+  const apocMissingLedger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [
+      { id: 'V9', side: 'DEFENDER', verse: 'Bel and the Dragon 1:1', grade: 'UNANSWERED', quoted_answer: '', layers: VALID_LAYERS },
+    ],
+    collisions: [
+      {
+        id: 'P9',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Bel and the Dragon 1:1',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Bel and the Dragon 1:1 "And king Astyages was gathered to his fathers"',
+        quoted_answer: '',
+        why_not_fit: 'Unanswered Bel and the Dragon 1:1.',
+        layers: {
+          l1: 'Bel and the Dragon 1:1 "And king Astyages was gathered to his fathers"',
+          l2: 'apocrypha ref',
+          l3: 'Matthew 1:23',
+          l4: 'Unanswered verse breaks D4.',
+        },
+      },
+    ],
+  };
+  const unavailHydrated = await hydrateWaveBjKjvMap(partialSheetCp, [apocMissingLedger], {
+    llm: {} as OrchestratorTransports['llm'],
+    db: {} as OrchestratorTransports['db'],
+    drive: {} as OrchestratorTransports['drive'],
+  });
+  assert.equal(unavailHydrated.hydrateFailed, true, 'DEF-HF1-2: missing readVersesByRefs sets hydrateFailed=true');
+  assert.ok(
+    unavailHydrated.engineFaults.some(f => f.includes('readVersesByRefs unavailable')),
+    'DEF-HF1-2: logs KJV_HYDRATE_ENGINE_FAULT when readVersesByRefs unavailable',
+  );
+  const unavailCheckFn = buildWaveBjKjvCheckFn(partialSheetCp, unavailHydrated);
+  const unavailVal = validateJudgeLedger(apocMissingLedger, SAMPLE_ROUNDS, unavailCheckFn);
+  assert.equal(unavailVal.valid, true, `DEF-HF1-2: unavailable hydrate never charges judge KJV_MISMATCH (defects=${JSON.stringify(unavailVal.defects)})`);
+  assert.ok((unavailVal.engine_faults || []).length > 0, 'DEF-HF1-2: records engine_faults on validation result');
+
+  // DEF-HF1-4: Markdown/bold/smart-quote normalization exercised on REAL broken collision (passes valid, rejects fabricated!)
+  const mdQuoteLedger: VerdictLedger = {
+    links: makeSimpleLedger(0, 0).links,
+    answer_checks: [
+      {
+        id: 'V1',
+        side: 'DEFENDER',
+        verse: 'Matthew 1:23',
+        grade: 'MISSES',
+        quoted_answer: '**“the sign is laid on the account as a whole”**',
+        layers: VALID_LAYERS,
+      },
+    ],
+    collisions: [
+      {
+        id: 'P1',
+        def_link: 'D4',
+        chal_link: null,
+        verse: 'Matthew 1:23',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+        quoted_answer: '**“the sign is laid on the account as a whole”**',
+        why_not_fit: 'Does not fit virgin with child.',
+        layers: {
+          l1: 'Matthew 1:23 "Behold, a virgin shall be with child"',
+          l2: 'G3933 parthenos',
+          l3: 'Isaiah 7:14',
+          l4: 'Sign does not collapse timing.',
+        },
+      },
+    ],
+  };
+  const mdQuoteVal = validateJudgeLedger(mdQuoteLedger, SAMPLE_ROUNDS);
+  assert.equal(mdQuoteVal.valid, true, `DEF-HF1-4: Bold/smart-quote wrapped real answer passes collision quote check (defects=${JSON.stringify(mdQuoteVal.defects)})`);
+  const mdQuoteFabLedger: VerdictLedger = {
+    ...mdQuoteLedger,
+    collisions: [
+      { ...mdQuoteLedger.collisions[0], quoted_answer: '**“completely fabricated non-existent sentence”**' },
+    ],
+  };
+  const mdQuoteFabVal = validateJudgeLedger(mdQuoteFabLedger, SAMPLE_ROUNDS);
+  assert.equal(mdQuoteFabVal.valid, false);
+  assert.ok(mdQuoteFabVal.defects.some(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK'), 'DEF-HF1-4: fabricated bold quote still fails ANSWER_QUOTE_NOT_IN_BLOCK');
+
+  // 11g. Item 4 Multi-Slot Bench Fill (2 failed primary slots -> 0 throws, fixed slot order, 0 duplicate seats, full telemetry!)
+  const cleanLedger: VerdictLedger = {
+    links: [
+      ...makeSimpleLedger(0, 2).links,
+      { id: 'C2', side: 'CHALLENGER', status: 'CONCEDED', is_keystone: false, layers: VALID_LAYERS },
+    ],
+    answer_checks: [{ id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:23', grade: 'MEETS' }],
+    collisions: [{ id: 'P1', def_link: 'D4', chal_link: null, verse: 'Matthew 1:23', grade: 'STANDS' }],
+  };
+  const multiSubCalls: string[] = [];
+  const multiTransports: OrchestratorTransports = {
+    llm: {
+      async call(req: LlmCallRequest) {
+        multiSubCalls.push(`${req.stage}:${req.seat}`);
+        if (req.stage === 'PANEL_JUDGING') {
+          if (req.seat === 'sol') throw new Error('Provider timeout after 540s');
+          if (req.seat === 'spark') return { text: 'I refuse to output JSON.', prompt_tokens: 50, completion_tokens: 10, cost_usd: 0.001 };
+          return { text: JSON.stringify(cleanLedger), prompt_tokens: 100, completion_tokens: 40, cost_usd: 0.002 };
+        }
+        if (req.stage === 'RESERVE_JUDGING') {
+          if (req.seat === 'ergo') throw new Error('Provider HTTP 503 overloaded');
+          return { text: JSON.stringify(cleanLedger), prompt_tokens: 100, completion_tokens: 40, cost_usd: 0.002 };
+        }
+        return { text: '{}', prompt_tokens: 10, completion_tokens: 10, cost_usd: 0 };
+      },
+    },
+    db: {} as OrchestratorTransports['db'],
+    drive: {} as OrchestratorTransports['drive'],
+  };
+  let mcp: DebateCheckpoint = stagePanelBuild({
+    schema_version: '2026-12-06.phase6.v1',
+    run_token: 'ODV1-multislot-probe',
+    created_at: new Date().toISOString(),
+    stage_cursor: 'PANEL_BUILD',
+    request: { topic: 'Test', defender: { engine: 'claude', profile: 'oracle' }, challenger: { engine: 'spark', profile: 'plain' } },
+    flags: { regrade: false, regrade_dry: false, enable_qr: false, lazy_accept: false, cure_trial_resend: false },
+    seats: {
+      defender: makeSeatCfg('claude', 'anthropic', 'claude-sonnet-5.5'),
+      challenger: makeSeatCfg('spark', 'openrouter', 'meta/muse-spark-1.3'),
+      judges: [
+        makeSeatCfg('sol', 'openai', 'gpt-6.1-sol'),
+        makeSeatCfg('chatgpt', 'openai', 'gpt-6.1-terra'),
+        makeSeatCfg('spark', 'openrouter', 'meta/muse-spark-1.3'),
+      ],
+      reserve: makeSeatCfg('helium', 'google', 'gemini-helium'),
+      alternates: [
+        makeSeatCfg('ergo', 'openrouter', 'amazon/ergo-1.0'),
+        makeSeatCfg('glm54', 'zai', 'z-ai/glm-5.4'),
+      ],
+      enforcer: makeSeatCfg('sol62', 'openai', 'gpt-6.2-sol'),
+      enforcer2: makeSeatCfg('neon', 'google', 'gemini-neon'),
+      single_judge: null,
+    },
+    rounds: SAMPLE_ROUNDS,
+    round_records: [],
+    verse_sheets: {},
+    l2_sheets: {},
+    posture_accepted: { sol: true, chatgpt: true, spark: true, helium: true, ergo: true, glm54: true },
+    posture_exchanges: {},
+    panel_prompts: [],
+    panel_judgments: [],
+    alt1_judgments: [],
+    alt2_judgments: [],
+    enforcer_log: [],
+    call_costs: [],
+  } as unknown as DebateCheckpoint);
+
+  // Pass 1: slot 0 (sol) timeout + slot 2 (spark) refusal -> queues BOTH slots, 0 throws, keeps chatgpt at slot 1!
+  mcp = await stagePanelJudging(mcp, multiTransports);
+  assert.equal(mcp.stage_cursor, 'PANEL_RESERVE_SUB');
+  assert.equal(mcp.pending_panel_sub?.failed_slot_idx, 0);
+  assert.equal(mcp.pending_panel_sub?.remaining_failed_slots?.length, 1);
+  assert.equal(mcp.pending_panel_sub?.remaining_failed_slots?.[0].slot_idx, 2);
+
+  // Reserve Sub Step 1: fills slot 0 with helium (Reserve!), removes helium from bench, pops slot 2
+  mcp = await stagePanelReserveSub(mcp, multiTransports);
+  assert.equal(mcp.stage_cursor, 'PANEL_RESERVE_SUB');
+  assert.equal(mcp.seats?.reserve, null, 'Seated reserve removed from bench (not overwritten)');
+  assert.equal(mcp.pending_panel_sub?.failed_slot_idx, 2);
+  assert.ok(mcp.pending_panel_sub?.tried_seats?.includes('helium'), 'Seated helium monotonically recorded in tried_seats');
+
+  // Reserve Sub Step 2: ergo fails 503 -> yields PANEL_RESERVE_SUB for glm54 (never re-tries helium!)
+  mcp = await stagePanelReserveSub(mcp, multiTransports);
+  assert.equal(mcp.stage_cursor, 'PANEL_RESERVE_SUB');
+  assert.ok(mcp.pending_panel_sub?.tried_seats?.includes('ergo'));
+
+  // Reserve Sub Step 3: glm54 fills slot 2 -> exact slot order [helium, chatgpt, glm54], 0 duplicates, routes to PANEL_CURING!
+  mcp = await stagePanelReserveSub(mcp, multiTransports);
+  assert.equal(mcp.stage_cursor, 'PANEL_CURING');
+  assert.deepEqual(mcp.panel_judgments.map(j => j.seat), ['helium', 'chatgpt', 'glm54'], 'Exact fixed slot order preserved');
+  assert.equal(new Set(mcp.panel_judgments.map(j => j.seat)).size, 3, 'Zero duplicate seats');
+  assert.ok(mcp.call_costs.length >= 5, 'All Pass-1 + Reserve + failed-sub call_costs preserved');
+
+  // DEF-HF1-4: Transcript still displays seated Reserve when cp.seats.reserve was cleared to null
+  const subMd = formatDebateMarkdown(mcp);
+  assert.ok(
+    subMd.includes('| Reserve | helium (gemini-helium) |'),
+    'DEF-HF1-4: formatDebateMarkdown falls back to seated reserve judgment when cp.seats.reserve is null',
+  );
+
+  // Bench-exhausted probes: (i) 2 clean seats -> proceeds with 2 seats; (ii) 1 clean seat via stepDebate -> FAILED + error + recordDebateError + runFailureSalvage preserving telemetry!
+  const twoSeatExhaust = await stagePanelReserveSub(
+    {
+      ...mcp,
+      seats: { ...mcp.seats!, reserve: null, alternates: [] },
+      pending_panel_sub: {
+        failed_slot_idx: 2,
+        failed_seat: 'spark',
+        failed_reason: 'timeout',
+        succeeded_outcomes: mcp.panel_judgments.slice(0, 2),
+        slot_outcomes: [mcp.panel_judgments[0], mcp.panel_judgments[1], null],
+        remaining_failed_slots: [],
+      },
+      stage_cursor: 'PANEL_RESERVE_SUB',
+    },
+    multiTransports,
+  );
+  assert.equal(twoSeatExhaust.stage_cursor, 'PANEL_CURING', 'Bench exhausted with 2 clean seats proceeds cleanly');
+  assert.equal(twoSeatExhaust.panel_judgments.length, 2);
+  assert.ok(twoSeatExhaust.panel_meta?.panel_failed);
+
+  // DEF-HF1-3: stepDebate on bench-exhausted <2 clean seats sets non-null error, calls recordDebateError + runFailureSalvage (Drive + DB) preserving all telemetry!
+  let errRowsRecorded = 0;
+  let salvageDriveUploads = 0;
+  let salvageDbRows = 0;
+  const salvageTransports: OrchestratorTransports = {
+    ...multiTransports,
+    db: {
+      recordDebateError: async () => {
+        errRowsRecorded++;
+      },
+      recordDebateRow: async () => {
+        salvageDbRows++;
+        return { recorded: true, id: 'salvage-debate-id-1' };
+      },
+      recordDebateRowTokens: async () => ({ run_cost_usd: 0.01 }),
+    } as unknown as OrchestratorTransports['db'],
+    drive: {
+      createTextFile: async () => {
+        salvageDriveUploads++;
+        return { fileId: 'drive-salvage-1', fileName: 'salvage.md' };
+      },
+    } as unknown as OrchestratorTransports['drive'],
+  };
+  const oneSeatExhaust = await stepDebate(
+    {
+      ...mcp,
+      completed_stages: ['PANEL_JUDGING'],
+      stage_times: {},
+      salvage_written: false,
+      done: false,
+      error: null,
+      seats: { ...mcp.seats!, reserve: null, alternates: [] },
+      pending_panel_sub: {
+        failed_slot_idx: 1,
+        failed_seat: 'chatgpt',
+        failed_reason: 'timeout',
+        succeeded_outcomes: [mcp.panel_judgments[0]],
+        slot_outcomes: [mcp.panel_judgments[0], null, null],
+        remaining_failed_slots: [{ slot_idx: 2, seat: 'spark', reason: 'timeout' }],
+      },
+      stage_cursor: 'PANEL_RESERVE_SUB',
+    },
+    salvageTransports,
+  );
+  assert.equal(oneSeatExhaust.stage_cursor, 'FAILED', 'DEF-HF1-3: Bench exhausted with <2 clean seats fails cleanly without throwing');
+  assert.equal(oneSeatExhaust.done, true);
+  assert.ok(typeof oneSeatExhaust.error === 'string' && oneSeatExhaust.error.length > 0, 'DEF-HF1-3: non-null error stamped on FAILED checkpoint');
+  assert.equal(errRowsRecorded, 1, 'DEF-HF1-3: recordDebateError invoked on terminal FAILED return');
+  assert.equal(oneSeatExhaust.salvage_written, true, 'DEF-HF1-3: runFailureSalvage executed on terminal FAILED return');
+  assert.equal(salvageDriveUploads, 1, 'DEF-HF1-3: Drive salvage transcript uploaded');
+  assert.equal(salvageDbRows, 1, 'DEF-HF1-3: debate_results salvage row persisted');
+  assert.ok(oneSeatExhaust.call_costs.length >= 5, 'DEF-HF1-3: All call_costs preserved on salvaged FAILED checkpoint');
+});
+
+console.log(`\nALL ${passed} WAVE BJ (v0.73.1) TESTS PASSED!`);
 }
 
 main().catch(err => {

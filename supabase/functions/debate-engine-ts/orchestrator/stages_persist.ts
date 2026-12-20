@@ -702,7 +702,20 @@ export function formatDebateMarkdown(
             .join('; ')} |`,
         ]
       : []),
-    `| Reserve | ${cp.seats?.reserve ? `${formatTranscriptSeat(cp.seats.reserve.seat)} (${cp.seats.reserve.api_model})` : 'none'} |`,
+    (() => {
+      const seatedReserve =
+        cp.seats?.reserve ||
+        (() => {
+          const sub = allJudgments.find(j => j.role === 'reserve');
+          if (sub) return { seat: sub.seat, api_model: sub.api_model };
+          if (cp.panel_substitution?.substitute) {
+            const hit = allJudgments.find(j => j.seat === cp.panel_substitution!.substitute);
+            return { seat: cp.panel_substitution.substitute, api_model: hit?.api_model || 'substitute' };
+          }
+          return null;
+        })();
+      return `| Reserve | ${seatedReserve ? `${formatTranscriptSeat(seatedReserve.seat)} (${seatedReserve.api_model})` : 'none'} |`;
+    })(),
     `| Run token | ${cp.run_token} (${date}) |`,
   ].join('\n');
 

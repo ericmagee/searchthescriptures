@@ -1,11 +1,14 @@
 /**
- * Wave BJ (`debate-engine-ts v0.73.0`, `WALL-15987 / 15991 / 15993 / 15994`, `Rulings 183, 184, 185`, `L1`):
+ * Wave BJ (`debate-engine-ts v0.73.1`, `WALL-15987..16031`, `Rulings 183, 184, 185`, `L1`, `audit 48597`):
  * Centralized, pure, deterministic Verdict Ledger, Step 2 Mechanical Validator,
  * Permanent 3-Line Symmetric Reducer, Panel Aggregator, and One-Shot Markdown Renderer.
  *
  * Pure Web Standard TypeScript (zero node:* imports, zero raw em/en dashes, zero CRLF).
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
+
+import { buildPressedWitnessLedger } from './panel_artifacts.ts';
+import { extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
 
 export type LedgerSide = 'DEFENDER' | 'CHALLENGER';
 export type LinkStatus = 'STANDS' | 'NARROWED_SPARED' | 'CONCEDED' | 'UNFOOTED_L4';
@@ -44,9 +47,12 @@ export interface CanonicalPressedVerse {
 
 export interface CanonicalCollision {
   id: string;
-  def_link: string;
-  chal_link: string;
+  target_side: LedgerSide;
+  def_link: string | null;
+  chal_link: string | null;
+  premise: number;
   verse: string;
+  verses: string[];
 }
 
 export interface CanonicalChecklist {
@@ -54,6 +60,7 @@ export interface CanonicalChecklist {
   challenger_links: CanonicalLink[];
   pressed_verses: CanonicalPressedVerse[];
   collisions: CanonicalCollision[];
+  skipped_unlinked?: string[];
 }
 
 export interface LedgerLinkEntry {
@@ -76,8 +83,9 @@ export interface LedgerAnswerCheck {
 
 export interface LedgerCollisionEntry {
   id: string;
-  def_link: string;
-  chal_link: string;
+  target_side?: LedgerSide;
+  def_link: string | null;
+  chal_link: string | null;
   verse: string;
   grade: CollisionGrade;
   pressed_verse?: string;
@@ -90,6 +98,7 @@ export interface VerdictLedger {
   links: LedgerLinkEntry[];
   answer_checks: LedgerAnswerCheck[];
   collisions: LedgerCollisionEntry[];
+  parse_defects?: LedgerDefect[];
 }
 
 export interface SideBreakdown {
@@ -143,18 +152,23 @@ export interface LedgerDefect {
   item_id: string;
   code:
     | 'KJV_MISMATCH'
+    | 'L1_NOT_PRESSED_VERSE'
     | 'ANSWER_QUOTE_NOT_IN_BLOCK'
     | 'FALSE_UNANSWERED'
     | 'MISSING_FOUR_PARTS'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
-    | 'UNDECLARED_LINK_ID';
+    | 'UNDECLARED_LINK_ID'
+    | 'INVALID_ENUM';
   reason: string;
 }
+
+export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
 
 export interface LedgerValidationResult {
   valid: boolean;
   defects: LedgerDefect[];
+  engine_faults?: string[];
 }
 
 export interface EnforcerReferenceItem {
@@ -200,8 +214,6 @@ export interface ParsedLedgerDetail {
   chal_narrow_cap: number;
 }
 
-const VERSE_REF_RE = /\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:-\d+)?)\b/g;
-
 function normText(s: unknown): string {
   return String(s ?? '')
     .replace(/[\u2018\u2019]/g, "'")
@@ -211,37 +223,33 @@ function normText(s: unknown): string {
     .toLowerCase();
 }
 
+/**
+ * Normalizes markdown formatting (`**`, `*`, `_`, `` ` ``), `[L1]`..`[L4]` layer tags,
+ * KJV italic brackets (`[...]`), smart quotes, and whitespace/punctuation for `ANSWER_QUOTE_NOT_IN_BLOCK`
+ * comparison while keeping fabricated quotes strictly rejected.
+ */
+function normQuoteCompare(s: unknown): string {
+  return String(s ?? '')
+    .replace(/\[L[1-4]\]/gi, ' ')
+    .replace(/[\[\]]/g, '')
+    .replace(/[*_`]+/g, '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function normVerseRef(s: unknown): string {
-  const raw = String(s ?? '').trim();
-  if (!raw) return '';
-  const refMatch = raw.match(
-    /\b((?:[1-3]\s+)?(?:[A-Za-z]+\.?(?:\s+of\s+[A-Za-z]+)?)\s+\d+:\d+(?:-\d+)?)\b/,
-  );
-  const head = (refMatch ? refMatch[1] : raw).replace(/\s+/g, ' ').trim();
-  return head
-    .replace(/^Mt\.?\s+/i, 'Matthew ')
-    .replace(/^Matt\.?\s+/i, 'Matthew ')
-    .replace(/^Lk\.?\s+/i, 'Luke ')
-    .replace(/^Jn\.?\s+/i, 'John ')
-    .replace(/^Rom\.?\s+/i, 'Romans ')
-    .replace(/^Heb\.?\s+/i, 'Hebrews ')
-    .replace(/^Jer\.?\s+/i, 'Jeremiah ')
-    .replace(/^Isa\.?\s+/i, 'Isaiah ')
-    .replace(/^Gen\.?\s+/i, 'Genesis ')
-    .replace(/^Gal\.?\s+/i, 'Galatians ')
-    .replace(/^Hag\.?\s+/i, 'Haggai ')
-    .replace(/^Zech\.?\s+/i, 'Zechariah ')
-    .replace(/^2\s+Sam\.?\s+/i, '2 Samuel ')
-    .replace(/^1\s+Chr\.?\s+/i, '1 Chronicles ')
-    .toLowerCase();
+  return normalizeCanonicalKjvRef(s);
 }
 
 function extractVerseRefs(s: unknown): string[] {
-  const txt = String(s ?? '');
+  const refs = extractAllCanonicalKjvRefs(String(s ?? ''));
   const out: string[] = [];
-  for (const m of txt.matchAll(VERSE_REF_RE)) {
-    const v = normVerseRef(m[1]);
-    if (v && !out.includes(v)) out.push(v);
+  for (const r of refs) {
+    if (r.key && !out.includes(r.key)) out.push(r.key);
   }
   return out;
 }
@@ -261,23 +269,29 @@ function hasFourValidLayers(layers?: FourLayers | null): boolean {
 }
 
 /**
- * Deterministically extracts Defender links (`D1..Dn`), Challenger links (`C1..Cm`),
- * pressed verses (`V1..Vp`), and canonical collisions (`P1..Pq`) from R1-R3.
+ * Wave BJ Hotfix 1 (`v0.73.1`, `WALL-16021..16031` Item 1):
+ * Deterministically extracts Defender links (`D1..Dn` from `CR1` `DECLARED CHAIN`, stopping at next heading),
+ * Challenger links (`C1..Cm` exclusively from `DR3` `LINK n:` blocks + substantive body claim, NEVER `DR1`),
+ * deduplicated proven non-over-cap pressed verses (`buildPressedWitnessLedger`, `Rulings 392/393`),
+ * and target-side per-premise canonical collisions (`<= 12` max, zero cross-side `C1`/`D1` fallbacks,
+ * fail-closed with `skipped_unlinked` audit notes when target link is missing/undeclared).
  */
 export function extractCanonicalChecklist(
   rounds: Record<string, string | null | undefined>,
 ): CanonicalChecklist {
   const cr1 = String(rounds.CR1 || '');
-  const dr1 = String(rounds.DR1 || '');
-  const dr2 = String(rounds.DR2 || '');
   const cr3 = String(rounds.CR3 || '');
   const dr3 = String(rounds.DR3 || '');
 
   const parseDeclaredChain = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] => {
     const idx = text.search(/DECLARED\s+CHAIN/i);
-    const slice = idx >= 0 ? text.slice(idx) : '';
+    if (idx < 0) return [];
+    const lines = text.slice(idx).split(/\r?\n/);
     const found: CanonicalLink[] = [];
-    for (const line of slice.split(/\r?\n/)) {
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i];
+      // Stop cleanly at the next markdown section heading so later numbered lists never hijack is_keystone
+      if (/^\s*#{1,4}\s+/.test(line)) break;
       const m = line.match(/^\s*(?:[*_`>\-\u2022]*\s*)?(?:LINK\s+|D|C)?(\d+)\s*[.):\-]\s*(.+)$/i);
       if (!m) continue;
       const num = Number(m[1]);
@@ -287,114 +301,169 @@ export function extractCanonicalChecklist(
         id: `${prefix}${num}`,
         side,
         num,
-        claim: m[2].trim().slice(0, 220),
+        claim: m[2].trim(),
         is_keystone: false,
       });
     }
     return found.sort((a, b) => a.num - b.num);
   };
 
-  const parseLinkRoundHeadings = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] => {
-    const found: CanonicalLink[] = [];
-    for (const line of text.split(/\r?\n/)) {
-      const m = line.match(/^\s*(?:#{1,4}\s*)?[*_`]*LINK\s+(\d+)(?:\s*\[[^\]]*\])?\s*:\s*(.+)$/i);
-      if (!m) continue;
-      const num = Number(m[1]);
-      if (!Number.isInteger(num) || num < 1 || num > 12) continue;
-      if (found.some(x => x.num === num)) continue;
-      found.push({
-        id: `${prefix}${num}`,
-        side,
-        num,
-        claim: m[2].trim().slice(0, 220),
-        is_keystone: false,
-      });
+  const extractSubstantiveClaim = (headerTail: string, bodyLines: string[]): string => {
+    const stripStatus = (s: string): string =>
+      s
+        .replace(/^[*_`#\s]+/, '')
+        .replace(/^(?:SUPPORTED|CONCEDED|UNEXHIBITED|NARROWED\s+TO\s*:?)\s*(?:--|[\u2014\u2013:-])?\s*/i, '')
+        .trim();
+    const cleanedHead = stripStatus(headerTail);
+    const isBareStatus = !cleanedHead || /^(?:SUPPORTED|CONCEDED|NARROWED|UNEXHIBITED)\.?$/i.test(cleanedHead);
+    if (!isBareStatus && cleanedHead.length >= 12) return cleanedHead;
+    // Prefer an [L4] / claim / quoted limb line from the DR3 block body
+    for (const rawLn of bodyLines) {
+      const ln = rawLn.trim();
+      if (!ln || /^---+$/.test(ln)) continue;
+      if (/^\[L4\]/i.test(ln)) {
+        const c = ln.replace(/^\[L4\]\s*(?:--|[\u2014\u2013:-])?\s*/i, '').trim();
+        if (c) return c;
+      }
     }
-    return found.sort((a, b) => a.num - b.num);
+    for (const rawLn of bodyLines) {
+      const ln = rawLn.trim();
+      if (!ln || /^---+$/.test(ln) || /^#{1,6}\s+/.test(ln)) continue;
+      const c = stripStatus(ln);
+      if (c && !/^(?:SUPPORTED|CONCEDED|NARROWED|UNEXHIBITED)\.?$/i.test(c)) return c;
+    }
+    return cleanedHead || '(claim stated in DR3 block)';
+  };
+
+  const parseLinkRoundBlocks = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] => {
+    const lines = text.split(/\r?\n/);
+    const blocks: Array<{ num: number; headerTail: string; body: string[] }> = [];
+    let current: { num: number; headerTail: string; body: string[] } | null = null;
+    for (const line of lines) {
+      // Stop before trailing CHALLENGER'S UNSUPPORTED-L4 PREMISES if scanning CR3
+      if (prefix === 'D' && /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i.test(line)) {
+        break;
+      }
+      const m = line.match(/^\s*(?:#{1,6}\s*)?[*_`]*LINK\s+(\d+)(?:\s*\[[^\]]*\])?\s*(?::|--|\u2014|\u2013)\s*(.*)$/i);
+      if (m) {
+        const num = Number(m[1]);
+        if (Number.isInteger(num) && num >= 1 && num <= 12) {
+          current = { num, headerTail: m[2].trim(), body: [] };
+          if (!blocks.some(b => b.num === num)) blocks.push(current);
+          continue;
+        }
+      }
+      if (current) current.body.push(line);
+    }
+    return blocks
+      .map(b => ({
+        id: `${prefix}${b.num}`,
+        side,
+        num: b.num,
+        claim: extractSubstantiveClaim(b.headerTail, b.body),
+        is_keystone: false,
+      }))
+      .sort((a, b) => a.num - b.num);
   };
 
   let defLinks = parseDeclaredChain(cr1, 'D', 'DEFENDER');
-  if (defLinks.length === 0) defLinks = parseLinkRoundHeadings(cr3, 'D', 'DEFENDER');
+  if (defLinks.length === 0) defLinks = parseLinkRoundBlocks(cr3, 'D', 'DEFENDER');
   if (defLinks.length > 0) {
     defLinks[defLinks.length - 1].is_keystone = true;
   }
 
-  let chalLinks = parseLinkRoundHeadings(dr3, 'C', 'CHALLENGER');
-  if (chalLinks.length === 0) chalLinks = parseDeclaredChain(dr1, 'C', 'CHALLENGER');
+  // WALL-16027 1b/1c: DR3 is the SINGLE source for Challenger IDs (C1..Cm) AND claims (NEVER DR1).
+  const chalLinks = parseLinkRoundBlocks(dr3, 'C', 'CHALLENGER');
+
+  const defIdSet = new Set(defLinks.map(l => l.id.toUpperCase()));
+  const chalIdSet = new Set(chalLinks.map(l => l.id.toUpperCase()));
+
+  // Reuse battle-tested buildPressedWitnessLedger (Rulings 392/393: proven, <=8/premise, slices strictly inside UNSUPPORTED-L4 PREMISES)
+  const pwl = buildPressedWitnessLedger(rounds);
+  const provenEntries = pwl.entries.filter(
+    e => (e.status === 'PROVEN' || e.status === 'PROVEN BY REFERENCE') && !e.over_cap,
+  );
 
   const pressed: CanonicalPressedVerse[] = [];
-  const parsePressedBlock = (sourceText: string, targetSide: LedgerSide, targetPrefix: 'D' | 'C') => {
-    let curLink = `${targetPrefix}1`;
-    let inPressed = false;
-    for (const rawLine of sourceText.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      const lm = line.match(/(?:^|\b)LINK\s+(\d+)\s*:/i);
-      if (lm) {
-        curLink = `${targetPrefix}${lm[1]}`;
-        inPressed = false;
+  const seenPressed = new Set<string>();
+  const skippedUnlinked: string[] = [];
+  const skippedSeen = new Set<string>();
+
+  type GroupKey = string;
+  const premGroups = new Map<
+    GroupKey,
+    { side: LedgerSide; premise: number; targetLink: string; verses: string[] }
+  >();
+
+  for (const e of provenEntries) {
+    const isDef = e.side === 'DEFENDER';
+    const refCanon = normVerseRef(e.ref) || e.ref.trim().toLowerCase();
+    let targetId: string | null = null;
+
+    if (isDef) {
+      // 1a: DR2 explicit LINK n: (never item index), must exist in defender_links
+      if (e.link !== null && Number.isInteger(e.link)) {
+        const cand = `D${e.link}`;
+        if (defIdSet.has(cand)) targetId = cand;
       }
-      if (/^PRESSED\s+WITH\s*:/i.test(line)) {
-        inPressed = true;
-        const tail = line.replace(/^PRESSED\s+WITH\s*:/i, '').trim();
-        if (tail && !/^none\b/i.test(tail)) {
-          const refs = extractVerseRefs(tail);
-          const meansM = tail.match(/MEANS\s*:\s*([^|]+?)(?:\s*--|\s*\[L|\s*$)/i);
-          if (refs[0]) {
-            pressed.push({
-              id: `V${pressed.length + 1}`,
-              side: targetSide,
-              verse: refs[0],
-              means: meansM ? meansM[1].trim() : tail.slice(0, 160),
-              target_link: curLink,
-            });
-          }
+      if (!targetId) {
+        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- DR2 premise ${e.premise} has no declared Defender link (link=${e.link ?? 'none'})]`;
+        if (!skippedSeen.has(note)) {
+          skippedSeen.add(note);
+          skippedUnlinked.push(note);
         }
-        continue;
       }
-      if (inPressed) {
-        if (!line || /^(?:#{1,4}\s+|PREMISE\s+COUNT|\d+\.\s+LINK\s+)/i.test(line)) {
-          inPressed = false;
-          continue;
-        }
-        const refs = extractVerseRefs(line);
-        const meansM = line.match(/MEANS\s*:\s*([^|]+?)(?:\s*--|\s*\[L|\s*$)/i);
-        if (refs[0]) {
-          const already = pressed.some(
-            p => p.side === targetSide && p.verse === refs[0] && p.target_link === curLink,
-          );
-          if (!already) {
-            pressed.push({
-              id: `V${pressed.length + 1}`,
-              side: targetSide,
-              verse: refs[0],
-              means: meansM ? meansM[1].trim() : line.slice(0, 160),
-              target_link: curLink,
-            });
-          }
+    } else {
+      // 1b/1c: CR3 premise k -> C<k> ONLY iff C<k> exists in DR3-parsed challenger_links
+      const k = e.link ?? e.premise;
+      const cand = `C${k}`;
+      if (chalIdSet.has(cand)) {
+        targetId = cand;
+      } else {
+        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link ${cand}]`;
+        if (!skippedSeen.has(note)) {
+          skippedSeen.add(note);
+          skippedUnlinked.push(note);
         }
       }
     }
-  };
 
-  parsePressedBlock(dr2, 'DEFENDER', 'D');
-  parsePressedBlock(cr3, 'CHALLENGER', 'C');
+    const pKey = `${e.side}|${refCanon}`;
+    if (!seenPressed.has(pKey)) {
+      seenPressed.add(pKey);
+      pressed.push({
+        id: `V${pressed.length + 1}`,
+        side: e.side,
+        verse: e.ref.trim(),
+        means: (e.means || e.words || e.ref).trim(),
+        target_link: targetId || (isDef ? 'UNLINKED_D' : 'UNLINKED_C'),
+      });
+    }
+
+    if (!targetId) continue;
+
+    // 1 collision per targeted premise (1a: preserves distinct DR2 premises, <= 12 collisions max, ZERO cross-side C1/D1 fallbacks!)
+    const gKey = `${e.side}|${e.premise}|${targetId}`;
+    let grp = premGroups.get(gKey);
+    if (!grp) {
+      grp = { side: e.side, premise: e.premise, targetLink: targetId, verses: [] };
+      premGroups.set(gKey, grp);
+    }
+    if (!grp.verses.some(v => (normVerseRef(v) || v.toLowerCase()) === refCanon)) {
+      grp.verses.push(e.ref.trim());
+    }
+  }
 
   const collisions: CanonicalCollision[] = [];
-  const seenKey = new Set<string>();
-  const chalFallback = chalLinks[0]?.id || 'C1';
-  const defFallback = defLinks[0]?.id || 'D1';
-
-  for (const pv of pressed) {
-    const defLink = pv.side === 'DEFENDER' ? pv.target_link : defFallback;
-    const chalLink = pv.side === 'CHALLENGER' ? pv.target_link : chalFallback;
-    const key = `${defLink}|${chalLink}|${pv.verse}`;
-    if (seenKey.has(key)) continue;
-    seenKey.add(key);
+  for (const grp of premGroups.values()) {
     collisions.push({
       id: `P${collisions.length + 1}`,
-      def_link: defLink,
-      chal_link: chalLink,
-      verse: pv.verse,
+      target_side: grp.side,
+      def_link: grp.side === 'DEFENDER' ? grp.targetLink : null,
+      chal_link: grp.side === 'CHALLENGER' ? grp.targetLink : null,
+      premise: grp.premise,
+      verse: grp.verses[0] || '',
+      verses: grp.verses,
     });
   }
 
@@ -403,6 +472,7 @@ export function extractCanonicalChecklist(
     challenger_links: chalLinks,
     pressed_verses: pressed,
     collisions,
+    ...(skippedUnlinked.length > 0 ? { skipped_unlinked: skippedUnlinked } : {}),
   };
 }
 
@@ -435,37 +505,68 @@ export function parseJudgeLedgerJson(
     return null;
   }
 
+  const parseDefects: LedgerDefect[] = [];
+  const stripTrailingParen = (v: unknown): string =>
+    String(v ?? '')
+      .trim()
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .trim()
+      .toUpperCase();
+
   const normSide = (v: unknown): LedgerSide =>
     String(v || '').trim().toUpperCase().startsWith('CHAL') ? 'CHALLENGER' : 'DEFENDER';
-  const normStatus = (v: unknown): LinkStatus => {
-    const u = String(v || '').trim().toUpperCase();
+  const normStatus = (v: unknown, itemId: string): LinkStatus => {
+    const u = stripTrailingParen(v);
+    if (u === 'STANDS') return 'STANDS';
     if (u === 'NARROWED_SPARED' || u === 'NARROWED') return 'NARROWED_SPARED';
     if (u === 'CONCEDED' || u === 'WITHDRAWN') return 'CONCEDED';
     if (u === 'UNFOOTED_L4' || u === 'UNEXHIBITED') return 'UNFOOTED_L4';
+    parseDefects.push({
+      item_id: itemId,
+      code: 'INVALID_ENUM',
+      reason: `Unrecognized link status "${String(v ?? '')}" on ${itemId} (allowed: STANDS, NARROWED_SPARED, CONCEDED, UNFOOTED_L4)`,
+    });
     return 'STANDS';
   };
-  const normAnsGrade = (v: unknown): AnswerGrade => {
-    const u = String(v || '').trim().toUpperCase();
+  const normAnsGrade = (v: unknown, itemId: string): AnswerGrade => {
+    const u = stripTrailingParen(v);
+    if (u === 'MEETS') return 'MEETS';
     if (u === 'MISSES' || u === 'FAILS') return 'MISSES';
     if (u === 'UNANSWERED') return 'UNANSWERED';
+    parseDefects.push({
+      item_id: itemId,
+      code: 'INVALID_ENUM',
+      reason: `Unrecognized answer grade "${String(v ?? '')}" on ${itemId} (allowed: MEETS, MISSES, UNANSWERED)`,
+    });
     return 'MEETS';
   };
-  const normColGrade = (v: unknown): CollisionGrade => {
-    const u = String(v || '').trim().toUpperCase().replace(/\s+/g, '_');
+  const normColGrade = (v: unknown, itemId: string): CollisionGrade => {
+    const u = stripTrailingParen(v).replace(/\s+/g, '_');
+    if (u === 'STANDS') return 'STANDS';
     if (u === 'DEFENDER_LINK_BROKEN') return 'DEFENDER_LINK_BROKEN';
     if (u === 'CHALLENGER_LINK_BROKEN') return 'CHALLENGER_LINK_BROKEN';
     if (u === 'UNDERDETERMINED') return 'UNDERDETERMINED';
-    return 'STANDS';
+    parseDefects.push({
+      item_id: itemId,
+      code: 'INVALID_ENUM',
+      reason: `Unrecognized collision grade "${String(v ?? '')}" on ${itemId} (allowed: STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED)`,
+    });
+    return 'UNDERDETERMINED';
+  };
+  const readLayerVal = (r: Record<string, unknown>, num: '1' | '2' | '3' | '4'): string | undefined => {
+    for (const k of [`l${num}`, `L${num}`, `[L${num}]`, `[l${num}]`]) {
+      if (typeof r[k] === 'string' && String(r[k]).trim()) return String(r[k]).trim();
+    }
+    return undefined;
   };
   const normLayers = (v: unknown): FourLayers | undefined => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
     const r = v as Record<string, unknown>;
-    return {
-      l1: typeof r.l1 === 'string' ? r.l1.trim() : typeof r.L1 === 'string' ? r.L1.trim() : undefined,
-      l2: typeof r.l2 === 'string' ? r.l2.trim() : typeof r.L2 === 'string' ? r.L2.trim() : undefined,
-      l3: typeof r.l3 === 'string' ? r.l3.trim() : typeof r.L3 === 'string' ? r.L3.trim() : undefined,
-      l4: typeof r.l4 === 'string' ? r.l4.trim() : typeof r.L4 === 'string' ? r.L4.trim() : undefined,
-    };
+    const l1 = readLayerVal(r, '1');
+    const l2 = readLayerVal(r, '2');
+    const l3 = readLayerVal(r, '3');
+    const l4 = readLayerVal(r, '4');
+    return l1 || l2 || l3 || l4 ? { l1, l2, l3, l4 } : undefined;
   };
 
   const keystoneIds = new Set<string>(
@@ -489,7 +590,7 @@ export function parseJudgeLedgerJson(
       return {
         id,
         side,
-        status: normStatus(it.status),
+        status: normStatus(it.status, id),
         ...(isKs ? { is_keystone: true } : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
         ...(it.layers ? { layers: normLayers(it.layers) } : {}),
@@ -500,11 +601,12 @@ export function parseJudgeLedgerJson(
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
+      const id = String(it.id || `V${idx + 1}`).trim();
       return {
-        id: String(it.id || `V${idx + 1}`).trim(),
+        id,
         side: normSide(it.side),
         verse: String(it.verse || '').trim(),
-        grade: normAnsGrade(it.grade),
+        grade: normAnsGrade(it.grade, id),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(it.layers ? { layers: normLayers(it.layers) } : {}),
       };
@@ -514,12 +616,17 @@ export function parseJudgeLedgerJson(
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
+      const id = String(it.id || `P${idx + 1}`).trim();
+      const defLinkRaw = it.def_link === null || it.def_link === undefined ? '' : String(it.def_link).trim().toUpperCase();
+      const chalLinkRaw = it.chal_link === null || it.chal_link === undefined ? '' : String(it.chal_link).trim().toUpperCase();
+      const targetSideRaw = typeof it.target_side === 'string' ? normSide(it.target_side) : undefined;
       return {
-        id: String(it.id || `P${idx + 1}`).trim(),
-        def_link: String(it.def_link || '').trim().toUpperCase(),
-        chal_link: String(it.chal_link || '').trim().toUpperCase(),
+        id,
+        ...(targetSideRaw ? { target_side: targetSideRaw } : {}),
+        def_link: defLinkRaw || null,
+        chal_link: chalLinkRaw || null,
         verse: String(it.verse || it.pressed_verse || '').trim(),
-        grade: normColGrade(it.grade),
+        grade: normColGrade(it.grade, id),
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(typeof it.why_not_fit === 'string' ? { why_not_fit: it.why_not_fit.trim() } : {}),
@@ -527,12 +634,17 @@ export function parseJudgeLedgerJson(
       };
     });
 
-  return { links, answer_checks, collisions };
+  return {
+    links,
+    answer_checks,
+    collisions,
+    ...(parseDefects.length > 0 ? { parse_defects: parseDefects } : {}),
+  };
 }
 
 /**
  * Extracts a side's laid answer block(s) for a pressed verse across eligible answer rounds,
- * excluding standalone conclusion-only sections (`DECLARED CHAIN`, `MY POSITION`).
+ * excluding standalone conclusion-only sections (`DECLARED CHAIN`, `MY POSITION`, `FOUNDATIONAL STAMP`).
  */
 export function extractAnswerBlocksForVerse(
   rounds: Record<string, string | null | undefined>,
@@ -543,15 +655,16 @@ export function extractAnswerBlocksForVerse(
   if (!targetRef) return [];
   const roundKeys = side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
   const blocks: string[] = [];
+  const splitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
   for (const rk of roundKeys) {
     const raw = String(rounds[rk] || '');
     if (!raw) continue;
-    const sections = raw.split(/\n(?=#{1,4}\s+|ANSWER\s*:|LINK\s+\d+\s*:)/i);
+    const sections = raw.split(splitRe);
     for (const sec of sections) {
       const head = sec.split(/\r?\n/, 1)[0] || '';
       if (/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(head)) continue;
-      if (normText(sec).includes(targetRef)) {
+      if (normText(sec).includes(targetRef) || extractVerseRefs(sec).includes(targetRef)) {
         blocks.push(sec);
       }
     }
@@ -560,17 +673,20 @@ export function extractAnswerBlocksForVerse(
 }
 
 /**
- * Step 2 Mechanical Validator BEFORE any `BROKEN` counts:
- * verifies KJV exactness, answer-block quote presence (rejecting conclusion-only quotes),
- * single definition of `UNANSWERED`, all 4 structured parts, and zero internal contradiction.
+ * Step 2 Mechanical Validator BEFORE any `BROKEN` counts (`v0.73.1`, `WALL-16021..16031`, `audit 48597`):
+ * verifies fail-closed enums, 80-book 1611 KJV exactness (with engine-fault separation),
+ * Operator Ruling #2 strict `[L1] === pressed_verse`, answer-block quote presence (markdown-normalized,
+ * rejecting fabricated/conclusion-only quotes), single definition of `UNANSWERED` (with empty-block backing),
+ * all 4 structured parts, declared link IDs, and side-scoped `decidingRefs` non-contradiction.
  */
 export function validateJudgeLedger(
   ledger: VerdictLedger,
   rounds: Record<string, string | null | undefined>,
-  kjvCheckFn?: (verse: string, l1Text: string) => boolean,
+  kjvCheckFn?: (verse: string, l1Text: string) => KjvCheckOutcome,
   checklist?: CanonicalChecklist | null,
 ): LedgerValidationResult {
-  const defects: LedgerDefect[] = [];
+  const defects: LedgerDefect[] = [...(ledger.parse_defects || [])];
+  const engineFaults: string[] = [];
 
   const declaredDefIds = new Set<string>(
     (checklist?.defender_links?.length
@@ -588,8 +704,8 @@ export function validateJudgeLedger(
   const brokenDefIds = new Set<string>();
   const brokenChalIds = new Set<string>();
   for (const c of ledger.collisions || []) {
-    if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) brokenDefIds.add(c.def_link.trim().toUpperCase());
-    if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) brokenChalIds.add(c.chal_link.trim().toUpperCase());
+    if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) brokenDefIds.add(String(c.def_link).trim().toUpperCase());
+    if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) brokenChalIds.add(String(c.chal_link).trim().toUpperCase());
   }
 
   for (const l of ledger.links || []) {
@@ -606,9 +722,9 @@ export function validateJudgeLedger(
   }
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
-  for (const ac of ledger.answer_checks) {
-    const k = `${ac.side}|${normVerseRef(ac.verse)}`;
-    ansBySideVerse.set(k, ac.grade);
+  for (const ac of ledger.answer_checks || []) {
+    const acRef = normVerseRef(ac.verse);
+    if (acRef) ansBySideVerse.set(`${ac.side}|${acRef}`, ac.grade);
     if (ac.grade === 'UNANSWERED') {
       const blocks = extractAnswerBlocksForVerse(rounds, ac.side, ac.verse);
       if (blocks.length > 0) {
@@ -621,25 +737,40 @@ export function validateJudgeLedger(
     }
   }
 
-  const undVerses = new Set<string>();
-  for (const c of ledger.collisions) {
-    if (c.grade === 'UNDERDETERMINED') {
-      const v = normVerseRef(c.pressed_verse || c.verse);
-      if (v) undVerses.add(v);
+  // Side-scoped UNDERDETERMINED collisions (`WALL-16021` Bug 3)
+  const undBySideVerse = new Set<string>();
+  for (const c of ledger.collisions || []) {
+    if (c.grade !== 'UNDERDETERMINED') continue;
+    const v = normVerseRef(c.pressed_verse || c.verse);
+    if (!v) continue;
+    if (c.target_side) {
+      undBySideVerse.add(`${c.target_side}|${v}`);
+    } else if (c.def_link && !c.chal_link) {
+      undBySideVerse.add(`DEFENDER|${v}`);
+    } else if (c.chal_link && !c.def_link) {
+      undBySideVerse.add(`CHALLENGER|${v}`);
+    } else {
+      undBySideVerse.add(`DEFENDER|${v}`);
+      undBySideVerse.add(`CHALLENGER|${v}`);
     }
   }
 
   const unfootedLinks = new Set<string>();
-  for (const l of ledger.links) {
+  for (const l of ledger.links || []) {
     if (l.status === 'UNFOOTED_L4' || l.status === 'CONCEDED') {
       unfootedLinks.add(`${l.side}|${l.id.toUpperCase()}`);
     }
   }
 
-  for (const c of ledger.collisions) {
+  const nonConclSplitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
+
+  for (const c of ledger.collisions || []) {
     if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
     const brokenSide: LedgerSide = c.grade === 'DEFENDER_LINK_BROKEN' ? 'DEFENDER' : 'CHALLENGER';
-    const brokenLinkId = brokenSide === 'DEFENDER' ? c.def_link.trim().toUpperCase() : c.chal_link.trim().toUpperCase();
+    const brokenLinkId =
+      brokenSide === 'DEFENDER'
+        ? String(c.def_link || '').trim().toUpperCase()
+        : String(c.chal_link || '').trim().toUpperCase();
     const declaredIds = brokenSide === 'DEFENDER' ? declaredDefIds : declaredChalIds;
     if (!brokenLinkId || (declaredIds.size > 0 && !declaredIds.has(brokenLinkId))) {
       defects.push({
@@ -648,38 +779,68 @@ export function validateJudgeLedger(
         reason: `${c.id} breaks undeclared ${brokenSide} link ID "${brokenLinkId || '(empty)'}"`,
       });
     }
+
     const pressedVerse = String(c.pressed_verse || c.verse || '').trim();
     const quotedAnswer = String(c.quoted_answer || '').trim();
-    const whyNotFit = String(c.why_not_fit || '').trim();
+    const whyNotFit = String(c.why_not_fit || c.layers?.l4 || '').trim();
+    const pressedRefs = extractVerseRefs(pressedVerse);
+    const pressedRef = pressedRefs[0] || normVerseRef(pressedVerse);
+    const pressedRefSpan = pressedVerse.replace(/["\u201C][^"\u201D]*["\u201D]/g, '').trim() || pressedVerse;
+    const answerBlocks = extractAnswerBlocksForVerse(rounds, brokenSide, pressedVerse);
+    const pressedGrade = pressedRef ? ansBySideVerse.get(`${brokenSide}|${pressedRef}`) : undefined;
+    const claimsUnanswered =
+      /\b(?:PRESSED\s+UNANSWERED|UNANSWERED)\b/i.test(`${whyNotFit} ${quotedAnswer}`) ||
+      pressedGrade === 'UNANSWERED';
+    const isTrueUnanswered = claimsUnanswered && answerBlocks.length === 0;
 
-    // (d) All 4 parts present: pressed_verse, quoted_answer, why_not_fit, and [L4] on >= 2 lower layers.
-    if (!pressedVerse || !quotedAnswer || !whyNotFit || !hasFourValidLayers(c.layers)) {
+    // (d) All 4 parts present (allowing empty quoted_answer ONLY on true empty-block UNANSWERED, and why_not_fit fallback to layers.l4)
+    if (!pressedVerse || (!quotedAnswer && !isTrueUnanswered) || !whyNotFit || !hasFourValidLayers(c.layers)) {
       defects.push({
         item_id: c.id,
         code: 'MISSING_FOUR_PARTS',
-        reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer, why_not_fit, and [L4] backed by >=2 lower layers`,
+        reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
       });
     }
 
-    // (a) KJV exactness check on pressed_verse quote and [L1] when callback supplied
-    const pressedRef = normVerseRef(pressedVerse);
+    // Operator Ruling #2 (`audit 48597`): STRICT [L1] === pressed_verse (range-aware) on broken collisions
+    const l1Refs = extractVerseRefs(c.layers?.l1 || '');
+    if (pressedRefs.length > 0 && l1Refs.length > 0 && !pressedRefs.some(r => l1Refs.includes(r))) {
+      defects.push({
+        item_id: c.id,
+        code: 'L1_NOT_PRESSED_VERSE',
+        reason: `${c.id} layers.l1 cites ${l1Refs[0]} instead of pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
+      });
+    }
+
+    // (a) 80-book 1611 KJV exactness check with strict engine-fault vs judge-fault separation (`WALL-16031 3c`)
     const pressedQuoteM = pressedVerse.match(/["\u201C]([^"\u201D]+)["\u201D]/);
-    if (kjvCheckFn && pressedRef) {
-      const l1Bad = Boolean(c.layers?.l1) && !kjvCheckFn(pressedRef, c.layers!.l1!);
-      const pvBad = Boolean(pressedQuoteM?.[1]) && !kjvCheckFn(pressedRef, pressedQuoteM![1]);
-      if (l1Bad || pvBad) {
-        defects.push({
-          item_id: c.id,
-          code: 'KJV_MISMATCH',
-          reason: `${c.id} quote does not match exact 1611 KJV for ${pressedRef}`,
-        });
+    if (kjvCheckFn) {
+      if (!pressedRef && pressedVerse) {
+        engineFaults.push(`[AUDIT: KJV_REF_PARSE_ENGINE_FAULT -- ${c.id} could not parse ref from "${pressedVerse.slice(0, 80)}"]`);
+      } else if (pressedRef) {
+        const evalCheck = (refExpr: string, textToVerify: string): 'OK' | 'MISMATCH' | 'ENGINE_FAULT' => {
+          const res = kjvCheckFn(refExpr, textToVerify);
+          if (res === true || res === 'OK') return 'OK';
+          if (res === 'ENGINE_FAULT') return 'ENGINE_FAULT';
+          return 'MISMATCH';
+        };
+        const l1RefSpan = (c.layers?.l1 || '').replace(/["\u201C][^"\u201D]*["\u201D]/g, '').trim();
+        const l1CheckRef = l1Refs.length > 0 && l1RefSpan ? l1RefSpan : pressedRefSpan;
+        const l1Res = c.layers?.l1 ? evalCheck(l1CheckRef, c.layers.l1) : 'OK';
+        const pvRes = pressedQuoteM?.[1] ? evalCheck(pressedRefSpan, pressedQuoteM[1]) : 'OK';
+        if (l1Res === 'ENGINE_FAULT' || pvRes === 'ENGINE_FAULT') {
+          engineFaults.push(`[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- ${c.id} (${pressedRefSpan}) skipped KJV penalty due to engine/DB fault]`);
+        } else if (l1Res === 'MISMATCH' || pvRes === 'MISMATCH') {
+          defects.push({
+            item_id: c.id,
+            code: 'KJV_MISMATCH',
+            reason: `${c.id} quote does not match exact 1611 KJV for ${pressedRefSpan}`,
+          });
+        }
       }
     }
 
-    const answerBlocks = extractAnswerBlocksForVerse(rounds, brokenSide, pressedVerse);
-
     // (c) Single definition of UNANSWERED: strictly no answer block exists at pressed verse
-    const claimsUnanswered = /\b(?:PRESSED\s+UNANSWERED|UNANSWERED)\b/i.test(`${whyNotFit} ${quotedAnswer}`);
     if (claimsUnanswered && answerBlocks.length > 0) {
       defects.push({
         item_id: c.id,
@@ -688,48 +849,52 @@ export function validateJudgeLedger(
       });
     }
 
-    // (b) Quoted answer must appear verbatim inside the side's laid answer block at pressedVerse
-    // (or, when no verse-specific block exists, inside that side's non-conclusion round text so fabricated quotes fail).
-    if (quotedAnswer && !claimsUnanswered) {
-      const qNorm = normText(quotedAnswer);
-      if (answerBlocks.length > 0) {
-        const inBlock = answerBlocks.some(b => normText(b).includes(qNorm));
-        if (!inBlock) {
-          defects.push({
-            item_id: c.id,
-            code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
-            reason: `${c.id} quoted_answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
-          });
-        }
-      } else {
-        const sideRoundKeys = brokenSide === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
-        const nonConclusionText = sideRoundKeys
-          .map(rk => String(rounds[rk] || ''))
-          .filter(Boolean)
-          .flatMap(raw => raw.split(/\n(?=#{1,4}\s+|ANSWER\s*:|LINK\s+\d+\s*:)/i))
-          .filter(sec => !/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(sec.split(/\r?\n/, 1)[0] || ''))
-          .join('\n');
-        if (nonConclusionText.trim() && !normText(nonConclusionText).includes(qNorm)) {
-          defects.push({
-            item_id: c.id,
-            code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
-            reason: `${c.id} quoted_answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
-          });
+    // (b) Quoted answer must appear inside the side's laid answer block (markdown/quote normalized, rejecting fabricated/conclusion quotes)
+    if (quotedAnswer && !isTrueUnanswered && !claimsUnanswered) {
+      const qNorm = normQuoteCompare(quotedAnswer);
+      if (qNorm) {
+        if (answerBlocks.length > 0) {
+          const inBlock = answerBlocks.some(b => normQuoteCompare(b).includes(qNorm));
+          if (!inBlock) {
+            defects.push({
+              item_id: c.id,
+              code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+              reason: `${c.id} quoted_answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
+            });
+          }
+        } else {
+          const sideRoundKeys = brokenSide === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
+          const nonConclusionText = sideRoundKeys
+            .map(rk => String(rounds[rk] || ''))
+            .filter(Boolean)
+            .flatMap(raw => raw.split(nonConclSplitRe))
+            .filter(sec => !/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(sec.split(/\r?\n/, 1)[0] || ''))
+            .join('\n');
+          if (nonConclusionText.trim() && !normQuoteCompare(nonConclusionText).includes(qNorm)) {
+            defects.push({
+              item_id: c.id,
+              code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+              reason: `${c.id} quoted_answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
+            });
+          }
         }
       }
     }
 
-    // (e) Zero internal contradiction: cannot break on a verse graded MEETS or foot on a verse
-    // graded MEETS/UNDERDETERMINED by the same judge unless backed by pressedRef===MISSES, a distinct MISSES verse, or UNFOOTED_L4.
+    // (e) Exact INTERNAL_CONTRADICTION rule (`WALL-16021..16023`):
+    // decidingRefs = [pressedRef, ...l1Refs] ONLY; incidental [L3] cross-refs NEVER trigger contradiction
+    // (they only rescue via hasDistinctMissesBacking).
     const hasLinkFailureBacking = unfootedLinks.has(`${brokenSide}|${brokenLinkId}`);
-    const footingRefs = [
-      ...extractVerseRefs(c.layers?.l1 || ''),
-      ...extractVerseRefs(c.layers?.l3 || ''),
-    ];
-    const hasDistinctMissesBacking = footingRefs.some(
+    const l3Refs = extractVerseRefs(c.layers?.l3 || '');
+    const decidingRefs: string[] = [];
+    for (const r of [pressedRef, ...l1Refs]) {
+      if (r && !decidingRefs.includes(r)) decidingRefs.push(r);
+    }
+    const hasDistinctMissesBacking = [...l1Refs, ...l3Refs].some(
       r => r !== pressedRef && ansBySideVerse.get(`${brokenSide}|${r}`) === 'MISSES',
     );
-    const pressedGrade = ansBySideVerse.get(`${brokenSide}|${pressedRef}`);
+    const hasValidBacking =
+      pressedGrade === 'MISSES' || isTrueUnanswered || hasLinkFailureBacking || hasDistinctMissesBacking;
 
     if (pressedGrade === 'MEETS' && !hasDistinctMissesBacking && !hasLinkFailureBacking) {
       defects.push({
@@ -737,23 +902,27 @@ export function validateJudgeLedger(
         code: 'INTERNAL_CONTRADICTION',
         reason: `${c.id} breaks ${brokenSide} on ${pressedVerse} while the same judge graded ${pressedVerse} MEETS`,
       });
-    } else if (pressedGrade !== 'MISSES' && !hasDistinctMissesBacking && !hasLinkFailureBacking) {
-      const contradictedFoot = footingRefs.find(
+    } else if (!hasValidBacking) {
+      const contradicted = decidingRefs.find(
         r =>
-          r !== pressedRef &&
-          (undVerses.has(r) || ansBySideVerse.get(`${brokenSide}|${r}`) === 'MEETS'),
+          ansBySideVerse.get(`${brokenSide}|${r}`) === 'MEETS' ||
+          undBySideVerse.has(`${brokenSide}|${r}`),
       );
-      if (contradictedFoot) {
+      if (contradicted) {
         defects.push({
           item_id: c.id,
           code: 'INTERNAL_CONTRADICTION',
-          reason: `${c.id} foots ${c.grade} on ${contradictedFoot}, which the same judge graded MEETS or UNDERDETERMINED`,
+          reason: `${c.id} breaks ${brokenSide} on deciding verse ${contradicted}, which the same judge graded MEETS or UNDERDETERMINED for ${brokenSide}`,
         });
       }
     }
   }
 
-  return { valid: defects.length === 0, defects };
+  return {
+    valid: defects.length === 0,
+    defects,
+    ...(engineFaults.length > 0 ? { engine_faults: engineFaults } : {}),
+  };
 }
 
 /**
@@ -1033,10 +1202,16 @@ export function renderLedgerMarkdown(
   });
 
   const colLines = (ledger.collisions || []).map(c => {
+    const pairLabel =
+      c.def_link && c.chal_link
+        ? `${c.def_link} vs ${c.chal_link}`
+        : c.def_link
+          ? `${c.def_link} (DEFENDER)`
+          : `${c.chal_link || '?'} (CHALLENGER)`;
     const q = c.quoted_answer ? ` -- ANSWER: "${c.quoted_answer}"` : '';
     const why = c.why_not_fit ? ` -- WHY: ${c.why_not_fit}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${c.def_link} vs ${c.chal_link} (${c.pressed_verse || c.verse}): ${c.grade}${q}${why}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${q}${why}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const d = derived.def_breakdown;

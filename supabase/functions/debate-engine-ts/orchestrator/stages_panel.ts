@@ -48,6 +48,7 @@ import {
   deriveStandingForErt386,
   e4lCanonDbBook,
   ert386,
+  extractAllCanonicalKjvRefs,
   extractAuxiliaryNarrowingCapForSeat,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
@@ -93,6 +94,8 @@ import {
   type CanonicalChecklist,
   type EnforcerReferenceItem,
   type EnforcerReferenceTable,
+  type KjvCheckOutcome,
+  type LedgerDefect,
   type OversightFinalDecision,
   type ReconsiderationReply,
   type VerdictLedger,
@@ -295,7 +298,7 @@ function findSeatConfig(cp: DebateCheckpoint, seat: string): ModelSeatConfig | n
     const hit = pool.find(m => m.seat === seat);
     if (hit) return hit;
   }
-  return cp.model_catalog.find(m => m.seat === seat) || null;
+  return Array.isArray(cp.model_catalog) ? cp.model_catalog.find(m => m.seat === seat) || null : null;
 }
 
 function unwrapPostureExchange(
@@ -887,13 +890,107 @@ function collectWaveBjCfoSides(cp: DebateCheckpoint): string[] {
   ];
 }
 
-export function buildWaveBjKjvCheckFn(cp: DebateCheckpoint): ((verseRef: string, quotedText: string) => boolean) | undefined {
-  const kjvMap = buildAuditOptsForCheckpoint(cp).kjvMap;
-  if (!(kjvMap instanceof Map) || kjvMap.size === 0) return undefined;
-  const kjvMapLower = new Map<string, string>();
-  for (const [k, v] of kjvMap.entries()) {
-    kjvMapLower.set(String(k).trim().toLowerCase(), String(v || ''));
+export interface HydratedWaveBjKjv {
+  kjvMap: Map<string, string>;
+  hydrateFailed: boolean;
+  hydrateAttempted: boolean;
+  engineFaults: string[];
+}
+
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`, `WALL-16031 3c`): extracts all 80-book 1611 KJV + Apocrypha
+ * `{ book, chapter, verse }` refs directly from broken collisions' `pressed_verse` and `layers.l1`
+ * (expanding ranges `v1-v2`, zero `[L1]` tag dependency) and hydrates any missing rows from
+ * `transports.db.readVersesByRefs` (bounded `20s`), keeping DB/network faults strictly separate
+ * from judge `KJV_MISMATCH` faults.
+ */
+export async function hydrateWaveBjKjvMap(
+  cp: DebateCheckpoint,
+  ledgers: Array<VerdictLedger | null | undefined>,
+  transports?: OrchestratorTransports,
+): Promise<HydratedWaveBjKjv> {
+  const baseMap = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const kjvMap = new Map<string, string>();
+  if (baseMap instanceof Map) {
+    for (const [k, v] of baseMap.entries()) {
+      kjvMap.set(String(k).trim().toLowerCase(), String(v || ''));
+    }
   }
+  const missingRefs: VerseRef[] = [];
+  const seenMissing = new Set<string>();
+  for (const ldg of ledgers) {
+    if (!ldg || !Array.isArray(ldg.collisions)) continue;
+    for (const c of ldg.collisions) {
+      if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
+      const texts = [c.pressed_verse || c.verse || '', c.layers?.l1 || ''];
+      for (const txt of texts) {
+        for (const r of extractAllCanonicalKjvRefs(txt)) {
+          if (kjvMap.has(r.key) || seenMissing.has(r.key)) continue;
+          seenMissing.add(r.key);
+          missingRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
+        }
+      }
+    }
+  }
+
+  let hydrateFailed = false;
+  let hydrateAttempted = false;
+  const engineFaults: string[] = [];
+
+  if (missingRefs.length > 0 && transports?.db && typeof transports.db.readVersesByRefs === 'function') {
+    hydrateAttempted = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const rows = await Promise.race([
+        transports.db.readVersesByRefs(missingRefs),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('KJV hydrate timeout (20s)')), 20_000);
+        }),
+      ]);
+      for (const row of rows || []) {
+        if (!row || !row.book) continue;
+        const dbBook = e4lCanonDbBook(row.book) || String(row.book).trim();
+        const key = `${dbBook.toLowerCase()} ${row.chapter}:${row.verse}`;
+        if (row.text) kjvMap.set(key, String(row.text));
+      }
+    } catch (err) {
+      hydrateFailed = true;
+      const msg = err instanceof Error ? err.message : String(err);
+      engineFaults.push(`[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- ${msg.slice(0, 200)}]`);
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+  } else if (missingRefs.length > 0) {
+    hydrateFailed = true;
+    engineFaults.push(
+      `[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- readVersesByRefs unavailable for ${missingRefs.length} ref(s)]`,
+    );
+  }
+
+  return { kjvMap, hydrateFailed, hydrateAttempted, engineFaults };
+}
+
+export function buildWaveBjKjvCheckFn(
+  cp: DebateCheckpoint,
+  hydrated?: HydratedWaveBjKjv,
+): ((verseRef: string, quotedText: string) => KjvCheckOutcome) | undefined {
+  const kjvMapLower = new Map<string, string>();
+  if (hydrated?.kjvMap) {
+    for (const [k, v] of hydrated.kjvMap.entries()) {
+      kjvMapLower.set(String(k).trim().toLowerCase(), String(v || ''));
+    }
+  } else {
+    const base = buildAuditOptsForCheckpoint(cp).kjvMap;
+    if (base instanceof Map) {
+      for (const [k, v] of base.entries()) {
+        kjvMapLower.set(String(k).trim().toLowerCase(), String(v || ''));
+      }
+    }
+  }
+  if (kjvMapLower.size === 0 && !hydrated?.hydrateAttempted && !hydrated?.hydrateFailed) {
+    return undefined;
+  }
+
   const normKjv = (s: string) =>
     String(s || '')
       .replace(/[\[\]]/g, '')
@@ -903,38 +1000,37 @@ export function buildWaveBjKjvCheckFn(cp: DebateCheckpoint): ((verseRef: string,
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
 
-  return (verseRef: string, quotedText: string): boolean => {
-    const m = String(verseRef || '').trim().match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+:\d+)/i);
-    if (!m) return true;
-    const canonKey = `${e4lCanonDbBook(m[1])} ${m[2]}`;
-    const kjv =
-      kjvMap.get(canonKey) ||
-      kjvMap.get(canonKey.toLowerCase()) ||
-      kjvMapLower.get(canonKey.toLowerCase()) ||
-      kjvMapLower.get(`${m[1].toLowerCase()} ${m[2]}`);
-    if (!kjv) return true;
-    const kjvNorm = normKjv(kjv);
-
-    // Extract quoted substring(s) inside "..." / “...” first; if no quotes, strip leading Book Ch:V prefix.
-    const raw = String(quotedText || '').trim();
-    const quoteMatches = [...raw.matchAll(/["\u201C]([^"\u201D]+)["\u201D]/g)].map(x => x[1].trim()).filter(Boolean);
-    const segments =
-      quoteMatches.length > 0
-        ? quoteMatches
-        : [
-            raw.replace(
-              /^(?:\[L\d\]\s*)?(?:[1-3]\s+)?[A-Za-z]+\.?(?:\s+of\s+[A-Za-z]+)?\s+\d+:\d+(?:-\d+)?\s*(?:--|[\u2014\u2013:-])?\s*/i,
-              '',
-            ),
-          ];
-
-    for (const seg of segments) {
-      const chunks = seg.split(/\.{2,}|\u2026/).map(normKjv).filter(Boolean);
-      for (const ch of chunks) {
-        if (!kjvNorm.includes(ch)) return false;
-      }
+  return (verseRef: string, quotedText: string): KjvCheckOutcome => {
+    // Expand 80-book canonical refs (including multi-verse ranges like Matthew 1:24-25)
+    const refs = extractAllCanonicalKjvRefs(verseRef);
+    if (refs.length === 0) {
+      return 'ENGINE_FAULT';
     }
-    return true;
+    const verseTexts: string[] = [];
+    for (const r of refs) {
+      const kjv = kjvMapLower.get(r.key);
+      if (!kjv) {
+        return hydrated?.hydrateFailed ? 'ENGINE_FAULT' : 'MISMATCH';
+      }
+      verseTexts.push(kjv);
+    }
+    const kjvNorm = normKjv(verseTexts.join(' '));
+
+    // Check ONLY the first primary quote (avoiding false fails if a gloss quote follows in [L1])
+    const raw = String(quotedText || '').trim();
+    const firstQuoteM = raw.match(/["\u201C]([^"\u201D]+)["\u201D]/);
+    const primarySeg = firstQuoteM
+      ? firstQuoteM[1].trim()
+      : raw.replace(
+          /^(?:\[L\d\]\s*)?(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]*\.?\s+\d+:\d+(?:-\d+)?\s*(?:--|[\u2014\u2013:-])?\s*/i,
+          '',
+        );
+
+    const chunks = primarySeg.split(/\.{2,}|\u2026/).map(normKjv).filter(Boolean);
+    for (const ch of chunks) {
+      if (!kjvNorm.includes(ch)) return 'MISMATCH';
+    }
+    return 'OK';
   };
 }
 
@@ -970,11 +1066,17 @@ function buildWaveBjSeatOutcome(
     removed: false,
     verdict_ledger: ledger,
     derived_outcome: derived,
+    step2_pending_defects: null,
     conversation_messages: thread,
   };
 }
 
-async function evaluateWaveBjSeatReply(
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`): Pass-1 parse & mechanical Step-2 validation ONLY (`0` retry LLM calls!).
+ * Clean pass -> derives & renders; recoverable Step-2/JSON defect -> checkpoints `step2_pending_defects`
+ * for a fresh `720s` retry step (`PANEL_CURING` / `ALT_CURE`); pure non-JSON refusal fails closed immediately.
+ */
+async function parseAndValidateWaveBjPass1(
   cp: DebateCheckpoint,
   seatCfg: ModelSeatConfig,
   role: JudgeSeatOutcome['role'],
@@ -983,32 +1085,46 @@ async function evaluateWaveBjSeatReply(
   transports: OrchestratorTransports,
   stageLabel: string,
   finishReason?: string | null,
-  stepDeadlineMs?: number,
 ): Promise<
   | { mode: 'legacy' }
-  | { mode: 'wave_bj'; ok: true; outcome: JudgeSeatOutcome; costs: CallCostEntry[] }
-  | { mode: 'wave_bj'; ok: false; outcome: JudgeSeatOutcome; reason: string; costs: CallCostEntry[] }
+  | { mode: 'wave_bj'; ok: true; outcome: JudgeSeatOutcome; logs: EnforcerLogEntry[] }
+  | { mode: 'wave_bj'; ok: false; outcome: JudgeSeatOutcome; reason: string; logs: EnforcerLogEntry[] }
 > {
   if (isLegacyMockJudgeReply(rawText)) {
     return { mode: 'legacy' };
   }
+  const t0 = Date.now();
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
-  const kjvCheckFn = buildWaveBjKjvCheckFn(cp);
-  const costs: CallCostEntry[] = [];
-  let ledger = parseJudgeLedgerJson(rawText, checklist);
-  let thread: Array<{ role: string; content: string }> = [
+  const ledger = parseJudgeLedgerJson(rawText, checklist);
+  const thread: Array<{ role: string; content: string }> = [
     ...baseMsgs,
     { role: 'assistant', content: rawText },
   ];
+  const logs: EnforcerLogEntry[] = [];
+  const nowIso = new Date().toISOString();
 
   // Pure non-JSON refusal/garbage fails closed immediately (no bogus retry on plain refusal)
   if (!ledger && !rawText.includes('{')) {
     const reason = 'Wave BJ fail-closed: judge reply was not VerdictLedger JSON';
+    logSlotProgress(stageLabel, seatCfg.seat, 'step2', Date.now() - t0, false, 'non_json_refusal');
+    logs.push({
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: role === 'panel' || role === 'reserve' ? 'panel' : 'alternate',
+      judge_model: seatCfg.api_model,
+      kind: 'enforcer_check',
+      rule: 'STEP2-VALIDATE',
+      item: 'NON_JSON',
+      cure_status: 'DISQUALIFIED',
+      cure_reason: reason,
+      full_reply: rawText.slice(0, 4000),
+      at: nowIso,
+    });
     return {
       mode: 'wave_bj',
       ok: false,
       reason,
-      costs,
+      logs,
       outcome: {
         seat: seatCfg.seat,
         fam: seatCfg.fam,
@@ -1029,87 +1145,268 @@ async function evaluateWaveBjSeatReply(
         removed: true,
         parse_failed: true,
         removed_reason: reason,
+        step2_pending_defects: null,
         conversation_messages: thread,
       },
     };
   }
 
-  let defects = ledger
-    ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist).defects
-    : [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON' }];
+  const hydrated = await hydrateWaveBjKjvMap(cp, [ledger], transports);
+  const kjvCheckFn = buildWaveBjKjvCheckFn(cp, hydrated);
+  const validation = ledger
+    ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist)
+    : {
+        valid: false,
+        defects: [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON' }],
+        engine_faults: [] as string[],
+      };
 
-  // Step 2: 1 bounded format/citation retry on mechanical or JSON defect before separate Reserve disqualification
-  if (defects.length > 0) {
-    const retryPrompt = buildVerdictLedgerRetryUserPrompt(defects);
-    const retryMsgs = [...thread, { role: 'user', content: retryPrompt }];
-    try {
-      const retryRes = await transports.llm.call({
-        stage: `${stageLabel}_STEP2_RETRY`,
-        seat: seatCfg.seat,
-        fam: seatCfg.fam,
-        model: seatCfg.api_model,
-        max_tokens: seatMaxTokens(seatCfg),
-        timeout_ms: PANEL_CALL_TIMEOUT_MS,
-        ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
-        cache_key: `${cp.run_token}:judge:${seatCfg.seat}`,
-        conv_id: `${cp.run_token}:judge:${seatCfg.seat}`,
-        messages: retryMsgs,
-      });
-      costs.push(toCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
-      thread = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
-      ledger = parseJudgeLedgerJson(retryRes.text, checklist);
-      defects = ledger
-        ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist).defects
-        : [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON on Step 2 retry' }];
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      costs.push(toFailedCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, 0, msg));
-      defects = [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: `Step 2 retry transport error: ${msg}` }];
-    }
+  const allFaults = [...hydrated.engineFaults, ...(validation.engine_faults || [])];
+  for (const ef of allFaults) {
+    logs.push({
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: role === 'panel' || role === 'reserve' ? 'panel' : 'alternate',
+      judge_model: seatCfg.api_model,
+      kind: 'enforcer_check',
+      rule: 'KJV-ENGINE-FAULT',
+      item: 'ENGINE_FAULT',
+      cure_status: 'RECORD-ONLY',
+      cure_reason: ef,
+      at: nowIso,
+    });
   }
 
-  if (!ledger || defects.length > 0) {
-    const reason = `STEP2_VALIDATION_FAILED: ${defects.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
+  if (validation.valid && ledger) {
+    logSlotProgress(stageLabel, seatCfg.seat, 'step2', Date.now() - t0, true, 'pass');
+    logs.push({
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: role === 'panel' || role === 'reserve' ? 'panel' : 'alternate',
+      judge_model: seatCfg.api_model,
+      kind: 'enforcer_check',
+      rule: 'STEP2-VALIDATE',
+      item: 'PASS1',
+      cure_status: 'PASS',
+      cure_reason: `Pass 1 VerdictLedger validated cleanly (${ledger.links.length} links, ${ledger.answer_checks.length} checks, ${ledger.collisions.length} collisions)`,
+      at: nowIso,
+    });
     return {
       mode: 'wave_bj',
-      ok: false,
-      reason,
-      costs,
-      outcome: {
+      ok: true,
+      logs,
+      outcome: buildWaveBjSeatOutcome(cp, seatCfg, role, ledger, thread, finishReason),
+    };
+  }
+
+  const defectSummary = validation.defects.map(d => `${d.item_id}[${d.code}]`).join(', ');
+  logSlotProgress(stageLabel, seatCfg.seat, 'step2', Date.now() - t0, false, `retry_pending=${defectSummary.slice(0, 120)}`);
+  logs.push({
+    run_token: cp.run_token,
+    seat: seatCfg.seat,
+    seat_role: role === 'panel' || role === 'reserve' ? 'panel' : 'alternate',
+    judge_model: seatCfg.api_model,
+    kind: 'enforcer_check',
+    rule: 'STEP2-VALIDATE',
+    item: defectSummary.slice(0, 200),
+    cure_status: 'RETRY_PENDING',
+    cure_reason: `Pass 1 failed Step 2; queued for dedicated fresh-step retry: ${validation.defects.map(d => `${d.item_id}:${d.reason}`).join(' ; ').slice(0, 500)}`,
+    full_reply: rawText.slice(0, 4000),
+    at: nowIso,
+  });
+
+  // Checkpoint Pass-1 outcome cleanly for dedicated fresh-step Step-2 retry (ZERO stacked LLM calls!)
+  return {
+    mode: 'wave_bj',
+    ok: true,
+    logs,
+    outcome: {
+      seat: seatCfg.seat,
+      fam: seatCfg.fam,
+      api_model: seatCfg.api_model,
+      role,
+      raw_text: rawText,
+      verdict_tag: 'PENDING_STEP2',
+      framework_verdict: 'PENDING_STEP2',
+      defense_standing: 'PENDING_STEP2',
+      challenge_standing: 'PENDING_STEP2',
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+      finish_reason: finishReason || null,
+      drv_items: [],
+      drv_uncured: validation.defects.length,
+      cure_skipped_trial_only: false,
+      cure_llm_called: false,
+      fum_called: false,
+      removed: false,
+      verdict_ledger: ledger,
+      derived_outcome: null,
+      step2_pending_defects: validation.defects,
+      conversation_messages: thread,
+    },
+  };
+}
+
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`): executes 1 bounded Step-2 retry in its OWN fresh `720s` step
+ * for any seat with `step2_pending_defects`, preserving `step2_retry_raw_text`, `call_costs`, and `enforcer_log`.
+ */
+async function runWaveBjStep2RetryInFreshStep(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+  transports: OrchestratorTransports,
+  stageLabel: string,
+): Promise<{
+  updatedOutcomes: JudgeSeatOutcome[];
+  costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
+  ranRetryCount: number;
+  disqualifiedSlots: Array<{ slot_idx: number; seat: string; reason: string }>;
+}> {
+  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const costs: CallCostEntry[] = [];
+  const logs: EnforcerLogEntry[] = [];
+  const disqualifiedSlots: Array<{ slot_idx: number; seat: string; reason: string }> = [];
+  let ranRetryCount = 0;
+
+  const updatedOutcomes = await Promise.all(
+    outcomes.map(async (j, idx) => {
+      if (j.removed || !Array.isArray(j.step2_pending_defects) || j.step2_pending_defects.length === 0) {
+        return j;
+      }
+      ranRetryCount++;
+      const seatCfg = findSeatConfig(cp, j.seat) || {
+        seat: j.seat,
+        fam: j.fam,
+        api_model: j.api_model,
+      };
+      const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+      const retryPrompt = buildVerdictLedgerRetryUserPrompt(j.step2_pending_defects);
+      const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
+      const rT0 = Date.now();
+      let retryRaw = '';
+      let ledger: VerdictLedger | null = null;
+      let defects: LedgerDefect[] = [];
+      let engineFaults: string[] = [];
+
+      try {
+        const retryRes = await transports.llm.call({
+          stage: `${stageLabel}_STEP2_RETRY`,
+          seat: seatCfg.seat,
+          fam: seatCfg.fam,
+          model: seatCfg.api_model,
+          max_tokens: seatMaxTokens(seatCfg),
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          stepDeadlineMs,
+          cache_key: `${cp.run_token}:judge:${seatCfg.seat}`,
+          conv_id: `${cp.run_token}:judge:${seatCfg.seat}`,
+          messages: retryMsgs,
+        });
+        costs.push(toCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
+        retryRaw = retryRes.text;
+        ledger = parseJudgeLedgerJson(retryRaw, checklist);
+        const hydrated = await hydrateWaveBjKjvMap(cp, [ledger], transports);
+        const kjvCheckFn = buildWaveBjKjvCheckFn(cp, hydrated);
+        const val = ledger
+          ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist)
+          : {
+              valid: false,
+              defects: [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON on Step 2 retry' }],
+              engine_faults: [] as string[],
+            };
+        defects = val.defects;
+        engineFaults = [...hydrated.engineFaults, ...(val.engine_faults || [])];
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        costs.push(toFailedCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, Date.now() - rT0, msg));
+        defects = [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS', reason: `Step 2 retry transport error: ${msg}` }];
+      }
+
+      const nowIso = new Date().toISOString();
+      for (const ef of engineFaults) {
+        logs.push({
+          run_token: cp.run_token,
+          seat: seatCfg.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: seatCfg.api_model,
+          kind: 'enforcer_check',
+          rule: 'KJV-ENGINE-FAULT',
+          item: 'ENGINE_FAULT',
+          cure_status: 'RECORD-ONLY',
+          cure_reason: ef,
+          at: nowIso,
+        });
+      }
+
+      const finalThread = retryRaw ? [...retryMsgs, { role: 'assistant', content: retryRaw }] : retryMsgs;
+      if (ledger && defects.length === 0) {
+        logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, true, 'pass');
+        logs.push({
+          run_token: cp.run_token,
+          seat: seatCfg.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: seatCfg.api_model,
+          kind: 'enforcer_check',
+          rule: 'STEP2-VALIDATE',
+          item: 'RETRY',
+          cure_status: 'PASS',
+          cure_reason: `Step 2 retry passed cleanly in ${Date.now() - rT0}ms`,
+          prompt_sent: retryPrompt.slice(0, 4000),
+          full_reply: retryRaw.slice(0, 4000),
+          at: nowIso,
+        });
+        const built = buildWaveBjSeatOutcome(cp, seatCfg, j.role, ledger, finalThread, j.finish_reason);
+        return { ...built, step2_retry_raw_text: retryRaw };
+      }
+
+      const reason = `STEP2_VALIDATION_FAILED: ${defects.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
+      logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, reason.slice(0, 120));
+      logs.push({
+        run_token: cp.run_token,
         seat: seatCfg.seat,
-        fam: seatCfg.fam,
-        api_model: seatCfg.api_model,
-        role,
-        raw_text: rawText,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: seatCfg.api_model,
+        kind: 'enforcer_check',
+        rule: 'STEP2-VALIDATE',
+        item: defects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
+        cure_status: 'DISQUALIFIED',
+        cure_reason: reason,
+        prompt_sent: retryPrompt.slice(0, 4000),
+        full_reply: (retryRaw || j.raw_text).slice(0, 4000),
+        at: nowIso,
+      });
+      disqualifiedSlots.push({ slot_idx: idx, seat: j.seat, reason });
+      return {
+        ...j,
+        raw_text: j.raw_text,
+        step2_retry_raw_text: retryRaw || null,
         verdict_tag: 'UNPARSED',
         framework_verdict: 'UNPARSED',
         defense_standing: 'UNPARSED',
         challenge_standing: 'UNPARSED',
-        conceded_links: 0,
-        challenger_conceded_links: 0,
-        drv_items: [],
         drv_uncured: defects.length || 1,
-        cure_skipped_trial_only: false,
-        cure_llm_called: false,
-        fum_called: false,
         removed: true,
         parse_failed: true,
         removed_reason: reason,
-        conversation_messages: thread,
-      },
-    };
-  }
+        step2_pending_defects: null,
+        conversation_messages: finalThread,
+      };
+    }),
+  );
 
-  return {
-    mode: 'wave_bj',
-    ok: true,
-    costs,
-    outcome: buildWaveBjSeatOutcome(cp, seatCfg, role, ledger, thread, finishReason),
-  };
+  return { updatedOutcomes, costs, logs, ranRetryCount, disqualifiedSlots };
 }
 
-function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[]): boolean {
-  return outcomes.some(j => !j.removed && Boolean(j.verdict_ledger));
+function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint): boolean {
+  if (outcomes.some(j => !j.removed && (Boolean(j.verdict_ledger) || Boolean(j.step2_pending_defects?.length)))) {
+    return true;
+  }
+  return Boolean(
+    cp?.canonical_checklist &&
+      outcomes.length > 0 &&
+      !outcomes.some(j => !j.removed && !j.verdict_ledger && !j.step2_pending_defects?.length && j.framework_verdict && j.framework_verdict !== 'PENDING_STEP2' && j.framework_verdict !== 'UNPARSED'),
+  );
 }
 
 async function runWaveBjCentralEnforcer(
@@ -1121,6 +1418,7 @@ async function runWaveBjCentralEnforcer(
   const enfSeat = enfChain[0] || cp.seats?.enforcer || cp.seats?.enforcer2 || null;
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   let refTable: EnforcerReferenceTable = { items: [] };
 
   if (transports && enfSeat) {
@@ -1135,6 +1433,7 @@ async function runWaveBjCentralEnforcer(
         model: enfSeat.api_model,
         max_tokens: seatMaxTokens(enfSeat),
         timeout_ms: PANEL_CALL_TIMEOUT_MS,
+        stepDeadlineMs,
         cache_key: `${cp.run_token}:central_enforcer:${enfSeat.seat}`,
         conv_id: `${cp.run_token}:central_enforcer:${enfSeat.seat}`,
         messages: msgs,
@@ -1199,6 +1498,9 @@ async function runWaveBjCentralEnforcer(
     ...cp,
     canonical_checklist: checklist,
     central_enforcer_ref: refTable,
+    wave_bj_phase: null,
+    wave_bj_recon_replies: undefined,
+    wave_bj_blind_majority_disagreed: undefined,
     call_costs: newCosts,
     enforcer_log: newLogs,
     enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
@@ -1207,22 +1509,28 @@ async function runWaveBjCentralEnforcer(
   };
 }
 
-async function runWaveBjReconsiderationAndOversightForOutcomes(
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`): Phase 3 ONLY (`E-RECON`, 1 bounded LLM phase per step with `stepDeadlineMs`).
+ */
+async function runWaveBjReconPhaseForOutcomes(
   cp: DebateCheckpoint,
   outcomes: JudgeSeatOutcome[],
   transports?: OrchestratorTransports,
 ): Promise<{
-  updatedOutcomes: JudgeSeatOutcome[];
+  outcomesWithThreads: JudgeSeatOutcome[];
+  repliesBySeat: Record<string, ReconsiderationReply[]>;
+  blindMajorityDisagreed: string[];
   costs: CallCostEntry[];
   logs: EnforcerLogEntry[];
   itemsSent: number;
+  madeLlmCalls: boolean;
 }> {
   const ref: EnforcerReferenceTable = cp.central_enforcer_ref || { items: [] };
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const addedCosts: CallCostEntry[] = [];
   const addedLogs: EnforcerLogEntry[] = [];
   const seated = outcomes.filter(j => !j.removed && j.verdict_ledger);
 
-  // Track items where >=2 blind judges disagreed with the Central Enforcer (B2.5 safeguard)
   const disagreeCountById = new Map<string, number>();
   const diffsBySeat = new Map<string, ReturnType<typeof diffLedgerAgainstReference>>();
   for (const j of seated) {
@@ -1233,14 +1541,14 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
       disagreeCountById.set(key, (disagreeCountById.get(key) || 0) + 1);
     }
   }
-  const blindMajorityDisagreedIds = new Set<string>(
-    [...disagreeCountById.entries()].filter(([, cnt]) => cnt >= 2).map(([id]) => id),
-  );
+  const blindMajorityDisagreed = [...disagreeCountById.entries()]
+    .filter(([, cnt]) => cnt >= 2)
+    .map(([id]) => id);
 
-  // Phase 3: 1 Bounded Structured Reconsideration (`E-RECON`) per seat on disagreeing items / 0 vs 0 alarm
-  const repliesBySeat = new Map<string, ReconsiderationReply[]>();
+  const repliesBySeat: Record<string, ReconsiderationReply[]> = {};
   const threadsBySeat = new Map<string, Array<{ role: string; content: string }>>();
   let totalItemsSent = 0;
+  let madeLlmCalls = false;
 
   await Promise.all(
     seated.map(async j => {
@@ -1249,9 +1557,10 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       threadsBySeat.set(j.seat, baseThread);
       if (!transports || (diffs.length === 0 && !dualAlarm)) {
-        repliesBySeat.set(j.seat, []);
+        repliesBySeat[j.seat] = [];
         return;
       }
+      madeLlmCalls = true;
       totalItemsSent += diffs.length + (dualAlarm ? 1 : 0);
       const seatCfg = findSeatConfig(cp, j.seat) || {
         seat: j.seat,
@@ -1269,6 +1578,7 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
           model: j.api_model,
           max_tokens: seatMaxTokens(seatCfg),
           timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          stepDeadlineMs,
           cache_key: `${cp.run_token}:judge:${j.seat}`,
           conv_id: `${cp.run_token}:judge:${j.seat}`,
           messages: msgs,
@@ -1298,7 +1608,7 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
             };
           })
           .filter(x => Boolean(x.item_id));
-        repliesBySeat.set(j.seat, parsedReplies);
+        repliesBySeat[j.seat] = parsedReplies;
         addedLogs.push({
           run_token: cp.run_token,
           seat: j.seat,
@@ -1316,7 +1626,7 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         addedCosts.push(toFailedCallCostEntry('WAVE_BJ_RECONSIDERATION', j.seat, j.api_model, Date.now() - t0, msg));
-        repliesBySeat.set(j.seat, []);
+        repliesBySeat[j.seat] = [];
         addedLogs.push({
           run_token: cp.run_token,
           seat: j.seat,
@@ -1334,7 +1644,45 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
     }),
   );
 
-  // Phase 4: Final-Item Oversight (`E-OVERSIGHT-FINAL`) AFTER Reconsideration on final adverse items + 0 vs 0 alarm
+  const outcomesWithThreads = outcomes.map(j =>
+    threadsBySeat.has(j.seat)
+      ? { ...j, conversation_messages: threadsBySeat.get(j.seat) }
+      : j,
+  );
+
+  return {
+    outcomesWithThreads,
+    repliesBySeat,
+    blindMajorityDisagreed,
+    costs: addedCosts,
+    logs: addedLogs,
+    itemsSent: totalItemsSent,
+    madeLlmCalls,
+  };
+}
+
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`): Phase 4 ONLY (`E-OVERSIGHT-FINAL`, 1 bounded LLM phase per step with `stepDeadlineMs`)
+ * + deterministic `applyReconsiderationAndOversight` -> `deriveSeatOutcome` -> `renderLedgerMarkdown`.
+ */
+async function runWaveBjOversightPhaseForOutcomes(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+  repliesBySeat: Record<string, ReconsiderationReply[]>,
+  blindMajorityDisagreed: string[],
+  transports?: OrchestratorTransports,
+): Promise<{
+  updatedOutcomes: JudgeSeatOutcome[];
+  costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
+}> {
+  const ref: EnforcerReferenceTable = cp.central_enforcer_ref || { items: [] };
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const blindMajorityDisagreedIds = new Set<string>(blindMajorityDisagreed.map(x => x.toUpperCase()));
+  const addedCosts: CallCostEntry[] = [];
+  const addedLogs: EnforcerLogEntry[] = [];
+  const seated = outcomes.filter(j => !j.removed && j.verdict_ledger);
+
   const itemsToReview: Array<{
     seat: string;
     item_id: string;
@@ -1347,7 +1695,7 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
   const dualAlarmSeats: string[] = [];
 
   for (const j of seated) {
-    const replies = repliesBySeat.get(j.seat) || [];
+    const replies = repliesBySeat[j.seat] || [];
     const replyById = new Map(replies.map(r => [r.item_id.toUpperCase(), r]));
     if (j.derived_outcome?.dual_self_supported_alarm) dualAlarmSeats.push(j.seat);
     for (const l of j.verdict_ledger!.links) {
@@ -1415,6 +1763,7 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
         model: oversightSeat.api_model,
         max_tokens: seatMaxTokens(oversightSeat),
         timeout_ms: PANEL_CALL_TIMEOUT_MS,
+        stepDeadlineMs,
         cache_key: `${cp.run_token}:oversight_final:${oversightSeat.seat}`,
         conv_id: `${cp.run_token}:oversight_final:${oversightSeat.seat}`,
         messages: ovMsgs,
@@ -1475,14 +1824,13 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
     }
   }
 
-  // Apply Reconsideration + Oversight purely & deterministically, then derive + render each seat once
   const updatedOutcomes = outcomes.map(j => {
     if (j.removed || !j.verdict_ledger) return j;
     const applied = applyReconsiderationAndOversight(
       j.verdict_ledger,
       j.seat,
       ref,
-      repliesBySeat.get(j.seat) || [],
+      repliesBySeat[j.seat] || [],
       oversightDecisions,
       blindMajorityDisagreedIds,
     );
@@ -1501,35 +1849,92 @@ async function runWaveBjReconsiderationAndOversightForOutcomes(
       verdict_ledger: applied.ledger,
       derived_outcome: derived,
       drv_uncured: 0,
-      conversation_messages: threadsBySeat.get(j.seat) || j.conversation_messages,
     };
   });
 
-  return { updatedOutcomes, costs: addedCosts, logs: addedLogs, itemsSent: totalItemsSent };
+  return { updatedOutcomes, costs: addedCosts, logs: addedLogs };
 }
 
+/**
+ * Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointed runner for `SENDBACK_REREAD_GATE`:
+ * - Step 1 (`wave_bj_phase !== 'RECON_DONE'`): runs Phase 3 `E-RECON` -> if LLM calls ran, checkpoints & yields `SENDBACK_REREAD_GATE` (`wave_bj_phase: 'RECON_DONE'`).
+ * - Step 2 (`wave_bj_phase === 'RECON_DONE'` or 0 recon calls): runs Phase 4 `E-OVERSIGHT-FINAL` -> applies & advances to `SCORE_PANEL` (or `ALTERNATE_PASS_1`).
+ */
 async function runWaveBjReconsiderationAndOversight(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const res = await runWaveBjReconsiderationAndOversightForOutcomes(cp, cp.panel_judgments, transports);
-  const newCosts = [...cp.call_costs, ...res.costs];
-  const newLogs = [...cp.enforcer_log, ...res.logs];
-  const removedCount = res.updatedOutcomes.filter(j => j.removed).length;
-  const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
+  if (cp.wave_bj_phase !== 'RECON_DONE') {
+    const recon = await runWaveBjReconPhaseForOutcomes(cp, cp.panel_judgments, transports);
+    const mergedCosts = [...cp.call_costs, ...recon.costs];
+    const mergedLogs = [...cp.enforcer_log, ...recon.logs];
+    if (recon.madeLlmCalls) {
+      return {
+        ...cp,
+        panel_judgments: recon.outcomesWithThreads,
+        call_costs: mergedCosts,
+        enforcer_log: mergedLogs,
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        sendback_summary: {
+          assume_injected: false,
+          assume_silence_exempt: true,
+          items_sent: recon.itemsSent,
+        },
+        wave_bj_phase: 'RECON_DONE',
+        wave_bj_recon_replies: recon.repliesBySeat,
+        wave_bj_blind_majority_disagreed: recon.blindMajorityDisagreed,
+        stage_cursor: 'SENDBACK_REREAD_GATE',
+      };
+    }
+    // Zero E-RECON LLM calls needed -> proceed straight into Phase 4 Oversight in this step!
+    const ov = await runWaveBjOversightPhaseForOutcomes(
+      cp,
+      recon.outcomesWithThreads,
+      recon.repliesBySeat,
+      recon.blindMajorityDisagreed,
+      transports,
+    );
+    const allCosts = [...mergedCosts, ...ov.costs];
+    const removedCount = ov.updatedOutcomes.filter(j => j.removed).length;
+    return {
+      ...cp,
+      panel_judgments: ov.updatedOutcomes,
+      call_costs: allCosts,
+      enforcer_log: [...mergedLogs, ...ov.logs],
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
+      sendback_summary: {
+        assume_injected: false,
+        assume_silence_exempt: true,
+        items_sent: recon.itemsSent,
+      },
+      wave_bj_phase: null,
+      wave_bj_recon_replies: undefined,
+      wave_bj_blind_majority_disagreed: undefined,
+      pending_sendback_results: null,
+      stage_cursor: removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp),
+    };
+  }
+
+  const ov = await runWaveBjOversightPhaseForOutcomes(
+    cp,
+    cp.panel_judgments,
+    cp.wave_bj_recon_replies || {},
+    cp.wave_bj_blind_majority_disagreed || [],
+    transports,
+  );
+  const allCosts = [...cp.call_costs, ...ov.costs];
+  const removedCount = ov.updatedOutcomes.filter(j => j.removed).length;
   return {
     ...cp,
-    panel_judgments: res.updatedOutcomes,
-    call_costs: newCosts,
-    enforcer_log: newLogs,
-    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
-    sendback_summary: {
-      assume_injected: false,
-      assume_silence_exempt: true,
-      items_sent: res.itemsSent,
-    },
+    panel_judgments: ov.updatedOutcomes,
+    call_costs: allCosts,
+    enforcer_log: [...cp.enforcer_log, ...ov.logs],
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
+    wave_bj_phase: null,
+    wave_bj_recon_replies: undefined,
+    wave_bj_blind_majority_disagreed: undefined,
     pending_sendback_results: null,
-    stage_cursor: nextStage,
+    stage_cursor: removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp),
   };
 }
 
@@ -3069,7 +3474,49 @@ async function cureSingleSeat(
 export function stagePanelBuild(cp: DebateCheckpoint): DebateCheckpoint {
   if (!cp.seats) throw new Error('PANEL_BUILD: seats not resolved');
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
-  const cpWithChecklist: DebateCheckpoint = { ...cp, canonical_checklist: checklist };
+  const unlinkedLogs: EnforcerLogEntry[] = [];
+  const unlinkedNotes: string[] = [];
+  if (Array.isArray(checklist.skipped_unlinked) && checklist.skipped_unlinked.length > 0) {
+    const nowIso = new Date().toISOString();
+    for (const note of checklist.skipped_unlinked) {
+      unlinkedLogs.push({
+        run_token: cp.run_token,
+        seat: 'engine',
+        seat_role: 'panel',
+        judge_model: 'deterministic',
+        kind: 'enforcer_check',
+        rule: 'CHECKLIST_UNNAMED_TARGET',
+        item: note.slice(0, 120),
+        cure_status: 'RECORD-ONLY',
+        cure_reason: note,
+        at: nowIso,
+      });
+      unlinkedNotes.push(note);
+    }
+  }
+  const updatedEnfState =
+    unlinkedNotes.length > 0
+      ? {
+          ...(cp.enforcer_state || {
+            cec_log: [],
+            jcc_log: [],
+            acx_log: [],
+            press_checks: [],
+            m524_vq: [],
+            sb_items: [],
+            alt_tried: [],
+            drv_removed: [],
+            review_notes: [],
+          }),
+          review_notes: [...(cp.enforcer_state?.review_notes || []), ...unlinkedNotes],
+        }
+      : cp.enforcer_state;
+  const cpWithChecklist: DebateCheckpoint = {
+    ...cp,
+    canonical_checklist: checklist,
+    ...(unlinkedLogs.length > 0 ? { enforcer_log: [...cp.enforcer_log, ...unlinkedLogs] } : {}),
+    ...(updatedEnfState !== cp.enforcer_state ? { enforcer_state: updatedEnfState } : {}),
+  };
   const panelPrompts = cp.seats.judges.map(j => ({
     seat: j.seat,
     fam: j.fam,
@@ -3640,6 +4087,7 @@ export async function stagePanelJudging(
   const stageDeadlineMs = stageT0 + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   logSlotProgress('PANEL_JUDGING', 'all', 'start', 0, true, `slots=${effectivePrompts.length}`);
   const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
 
@@ -3701,7 +4149,7 @@ export async function stagePanelJudging(
         );
         logSlotProgress('PANEL_JUDGING', p.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
         for (const c of callCosts) newCosts.push(c);
-        const bjEval = await evaluateWaveBjSeatReply(
+        const bjEval = await parseAndValidateWaveBjPass1(
           cp,
           seatCfg,
           'panel',
@@ -3710,10 +4158,9 @@ export async function stagePanelJudging(
           transports,
           'PANEL_JUDGING',
           res.finish_reason,
-          stageDeadlineMs,
         );
         if (bjEval.mode === 'wave_bj') {
-          for (const c of bjEval.costs) newCosts.push(c);
+          for (const l of bjEval.logs) newLogs.push(l);
           if (!bjEval.ok) {
             return {
               ok: false as const,
@@ -3760,66 +4207,104 @@ export async function stagePanelJudging(
     }),
   );
 
+  const slotOutcomes: Array<JudgeSeatOutcome | null> = slotResults.map(r => (r.ok ? r.outcome : null));
+  const succeededOutcomes = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null);
   const failedSlots = slotResults.filter(r => !r.ok);
-  if (failedSlots.length > 1) {
-    const allParseFailOutcomes = failedSlots
+
+  if (failedSlots.length > 0) {
+    const enforcerSeatsUsed = collectEnforcerSeatsUsed(cp);
+    const alreadyInPanel = new Set<string>(cp.seats.judges.map(j => j.seat));
+    const rawBench: ModelSeatConfig[] = [
+      ...(cp.seats.reserve ? [cp.seats.reserve] : []),
+      ...(cp.seats.alternates || []),
+    ];
+    const hasBenchCandidate = rawBench.some(
+      c => c && c.seat && !alreadyInPanel.has(c.seat) && !enforcerSeatsUsed.has(c.seat) && updatedPostureAccepted[c.seat] !== false,
+    );
+    const failedParseOutcomes = failedSlots
       .map(r => ('outcome' in r && r.outcome ? r.outcome : null))
       .filter((x): x is JudgeSeatOutcome => x !== null);
-    if (allParseFailOutcomes.length === failedSlots.length) {
-      const combinedOutcomes = slotResults.map(r => (r.ok ? r.outcome : r.outcome!));
-      logSlotProgress('PANEL_JUDGING', 'all', 'fail_closed_parse', Date.now() - stageT0, false, `unparseable=${failedSlots.length}`);
+
+    if (hasBenchCandidate) {
+      const [firstFailed, ...restFailed] = failedSlots;
+      const pendingSub: PendingPanelSub = {
+        failed_slot_idx: firstFailed.idx,
+        failed_seat: firstFailed.seat,
+        failed_reason: firstFailed.reason,
+        succeeded_outcomes: succeededOutcomes,
+        slot_outcomes: slotOutcomes,
+        remaining_failed_slots: restFailed.map(f => ({
+          slot_idx: f.idx,
+          seat: f.seat,
+          reason: f.reason,
+        })),
+        tried_seats: [],
+        rejected_subs: [],
+      };
+      logSlotProgress(
+        'PANEL_JUDGING',
+        firstFailed.seat,
+        'yield_reserve',
+        Date.now() - stageT0,
+        true,
+        `slot=${firstFailed.idx} saved=${succeededOutcomes.length} queued=${failedSlots.length}`,
+      );
       return {
         ...cp,
         posture_exchanges: updatedPostureExchanges,
         posture_accepted: updatedPostureAccepted,
-        panel_judgments: combinedOutcomes,
-        pending_panel_sub: null,
+        panel_judgments: succeededOutcomes.length > 0 ? succeededOutcomes : failedParseOutcomes,
+        pending_panel_sub: pendingSub,
         call_costs: newCosts,
-        panel_meta: {
-          ...(cp.panel_meta || {
-            prompts_sent: [],
-            panel_effective: [],
-            panel_expected: [],
-            pass_count: 0,
-            alt_needed: true,
-            panel_failed: null,
-            derived_outcome: null,
-          }),
-          alt_needed: true,
-          panel_failed: `PANEL_JUDGING: ${failedSlots.length} panel seats failed fail-closed Panel Check parsing`,
-        },
-        stage_cursor: 'ALTERNATE_PASS_1',
+        enforcer_log: newLogs,
+        stage_cursor: 'PANEL_RESERVE_SUB',
       };
     }
-    logSlotProgress('PANEL_JUDGING', 'all', 'fail', Date.now() - stageT0, false, `failed=${failedSlots.length}`);
-    throw new Error(`PANEL_JUDGING: ${failedSlots.length} panel slots failed (max 1 reserve substitution)`);
-  }
 
-  const succeededOutcomes = slotResults.filter(r => r.ok).map(r => r.outcome);
-  if (failedSlots.length === 1) {
-    const failed = failedSlots[0];
-    const pendingSub: PendingPanelSub = {
-      failed_slot_idx: failed.idx,
-      failed_seat: failed.seat,
-      failed_reason: failed.reason,
-      succeeded_outcomes: succeededOutcomes,
+    // Bench already empty: proceed with >=2 clean seats OR fail cleanly preserving ALL telemetry (never throw away costs/logs)
+    const failSummary = `PANEL_JUDGING: ${failedSlots.length} panel slot(s) failed (${failedSlots.map(f => f.seat).join(',')}) and no bench candidate is available`;
+    const baseMeta = {
+      ...(cp.panel_meta || {
+        prompts_sent: [],
+        panel_effective: [],
+        panel_expected: [],
+        pass_count: 0,
+        alt_needed: false,
+        panel_failed: null,
+        derived_outcome: null,
+      }),
+      panel_failed: failSummary,
     };
-    logSlotProgress(
-      'PANEL_JUDGING',
-      failed.seat,
-      'yield_reserve',
-      Date.now() - stageT0,
-      true,
-      `slot=${failed.idx} saved=${succeededOutcomes.length}`,
-    );
+    if (succeededOutcomes.length >= 2) {
+      logSlotProgress('PANEL_JUDGING', 'all', 'done_two_seat', Date.now() - stageT0, true, `seated=${succeededOutcomes.length}`);
+      return {
+        ...cp,
+        posture_exchanges: updatedPostureExchanges,
+        posture_accepted: updatedPostureAccepted,
+        panel_judgments: succeededOutcomes,
+        pending_panel_sub: null,
+        call_costs: newCosts,
+        enforcer_log: newLogs,
+        panel_meta: baseMeta,
+        stage_cursor: isWaveBjLedgerPanel(succeededOutcomes, cp) ? 'PANEL_CURING' : 'JUDGE_CONTRADICTION',
+      };
+    }
+    const preservedOutcomes = slotResults
+      .map(r => (r.ok ? r.outcome : 'outcome' in r && r.outcome ? r.outcome : null))
+      .filter((x): x is JudgeSeatOutcome => x !== null);
+    logSlotProgress('PANEL_JUDGING', 'all', 'fail', Date.now() - stageT0, false, `failed=${failedSlots.length} no_bench`);
     return {
       ...cp,
       posture_exchanges: updatedPostureExchanges,
       posture_accepted: updatedPostureAccepted,
-      panel_judgments: succeededOutcomes,
-      pending_panel_sub: pendingSub,
+      panel_judgments: preservedOutcomes,
+      pending_panel_sub: null,
       call_costs: newCosts,
-      stage_cursor: 'PANEL_RESERVE_SUB',
+      enforcer_log: newLogs,
+      panel_meta: { ...baseMeta, alt_needed: true },
+      error: failSummary,
+      done: true,
+      stage_cursor: 'FAILED',
     };
   }
 
@@ -3831,16 +4316,17 @@ export async function stagePanelJudging(
     panel_judgments: succeededOutcomes,
     pending_panel_sub: null,
     call_costs: newCosts,
-    stage_cursor: 'JUDGE_CONTRADICTION',
+    enforcer_log: newLogs,
+    stage_cursor: isWaveBjLedgerPanel(succeededOutcomes, cp) ? 'PANEL_CURING' : 'JUDGE_CONTRADICTION',
   };
 }
 
 /**
  * Stage 13b (`PANEL_RESERVE_SUB`): dedicated checkpointed Reserve/Alternate substitution stage.
- * Runs ONLY when exactly 1 panel slot failed in `PANEL_JUDGING`, executing AT MOST ONE untried
- * substitute candidate per `/api/debate/step` invocation (Wave J `v0.19.1`) so consecutive slow
- * timeouts never stack past the 800s serverless ceiling, merging the winning substitute in exact
- * slot order with the 2 saved panel outcomes before advancing to `JUDGE_CONTRADICTION`.
+ * Handles 1, 2, OR 3 failed panel slots one substitute candidate per `/api/debate/step` invocation
+ * (Wave BJ Hotfix 1 `v0.73.1`), using fixed slot-indexed `slot_outcomes` (zero `splice` corruption),
+ * monotonic `tried_seats` exclusion (both failed AND seated substitutes), and full telemetry preservation
+ * when the bench exhausts.
  */
 export async function stagePanelReserveSub(
   cp: DebateCheckpoint,
@@ -3863,14 +4349,49 @@ export async function stagePanelReserveSub(
     `slot=${pending.failed_slot_idx}`,
   );
   const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
 
-  const alreadyInPanel = new Set(cp.seats.judges.map(j => j.seat));
+  const panelSize = Math.max(cp.seats.judges.length, pending.failed_slot_idx + 1);
+  const slotOutcomes: Array<JudgeSeatOutcome | null> =
+    Array.isArray(pending.slot_outcomes) && pending.slot_outcomes.length >= panelSize
+      ? [...pending.slot_outcomes]
+      : (() => {
+          const arr: Array<JudgeSeatOutcome | null> = Array.from({ length: panelSize }, () => null);
+          const remainingIdxs = new Set<number>([
+            pending.failed_slot_idx,
+            ...(pending.remaining_failed_slots || []).map(r => r.slot_idx),
+          ]);
+          let srcIdx = 0;
+          for (let i = 0; i < panelSize; i++) {
+            if (remainingIdxs.has(i)) continue;
+            if (srcIdx < pending.succeeded_outcomes.length) {
+              arr[i] = pending.succeeded_outcomes[srcIdx++];
+            }
+          }
+          return arr;
+        })();
+
+  const alreadyInPanel = new Set<string>(cp.seats.judges.map(j => j.seat));
+  for (const o of slotOutcomes) {
+    if (o?.seat) alreadyInPanel.add(o.seat);
+  }
+  for (const o of pending.succeeded_outcomes || []) {
+    if (o?.seat) alreadyInPanel.add(o.seat);
+  }
+  for (const o of cp.panel_judgments || []) {
+    if (o?.seat) alreadyInPanel.add(o.seat);
+  }
+  if (pending.failed_seat) alreadyInPanel.add(pending.failed_seat);
+  for (const rf of pending.remaining_failed_slots || []) {
+    if (rf.seat) alreadyInPanel.add(rf.seat);
+  }
+
   const enforcerSeatsUsed = collectEnforcerSeatsUsed(cp);
   const rawCandidates: ModelSeatConfig[] = [
     ...(cp.seats.reserve ? [cp.seats.reserve] : []),
-    ...cp.seats.alternates,
+    ...(cp.seats.alternates || []),
   ];
   const seenCandSeats = new Set<string>();
   const subCandidates: ModelSeatConfig[] = [];
@@ -3880,12 +4401,6 @@ export async function stagePanelReserveSub(
     if (alreadyInPanel.has(c.seat)) continue;
     if (enforcerSeatsUsed.has(c.seat)) continue;
     subCandidates.push(c);
-  }
-  if (subCandidates.length === 0) {
-    logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_reserve');
-    throw new Error(
-      `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no reserve seat is available`,
-    );
   }
 
   const triedSeats = new Set<string>(pending.tried_seats || []);
@@ -3933,6 +4448,71 @@ export async function stagePanelReserveSub(
     };
   };
 
+  const finishWhenBenchExhausted = (
+    detailReason: string,
+    overrides?: Partial<DebateCheckpoint>,
+    excludeSeated?: string,
+  ): DebateCheckpoint => {
+    const cleanSeats = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null && !x.removed);
+    const baseMeta = {
+      ...((overrides?.panel_meta || cp.panel_meta) || {
+        prompts_sent: [],
+        panel_effective: [],
+        panel_expected: [],
+        pass_count: 0,
+        alt_needed: false,
+        panel_failed: null,
+        derived_outcome: null,
+      }),
+      panel_failed: detailReason,
+    };
+    if (cleanSeats.length >= 2) {
+      logSlotProgress(
+        'PANEL_RESERVE_SUB',
+        pending.failed_seat,
+        'done_two_seat',
+        Date.now() - stageT0,
+        true,
+        `seated=${cleanSeats.length} bench_exhausted`,
+      );
+      return {
+        ...cp,
+        ...overrides,
+        posture_exchanges: updatedPostureExchanges,
+        posture_accepted: updatedPostureAccepted,
+        enforcer_state: appendSkipNotes(excludeSeated),
+        panel_judgments: cleanSeats,
+        pending_panel_sub: null,
+        call_costs: newCosts,
+        enforcer_log: newLogs,
+        panel_meta: baseMeta,
+        stage_cursor: isWaveBjLedgerPanel(cleanSeats, cp) ? 'PANEL_CURING' : 'JUDGE_CONTRADICTION',
+      };
+    }
+    logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'bench_exhausted');
+    return {
+      ...cp,
+      ...overrides,
+      posture_exchanges: updatedPostureExchanges,
+      posture_accepted: updatedPostureAccepted,
+      enforcer_state: appendSkipNotes(excludeSeated),
+      panel_judgments: cleanSeats,
+      pending_panel_sub: null,
+      call_costs: newCosts,
+      enforcer_log: newLogs,
+      panel_meta: { ...baseMeta, alt_needed: true },
+      error: detailReason,
+      done: true,
+      stage_cursor: 'FAILED',
+    };
+  };
+
+  if (subCandidates.length === 0) {
+    return finishWhenBenchExhausted(
+      `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no reserve seat is available`,
+    );
+  }
+
   // Skip previously tried seats and zero-cost prior posture refusals to select AT MOST ONE
   // untried substitute candidate for this `/api/debate/step` invocation.
   let targetCand: ModelSeatConfig | null = null;
@@ -3949,13 +4529,12 @@ export async function stagePanelReserveSub(
   }
 
   if (!targetCand) {
-    logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_valid_sub');
-    throw new Error(
+    return finishWhenBenchExhausted(
       `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no substitute produced a valid judgment (${rejectedSubs.join(', ')})`,
     );
   }
 
-  const yieldOrThrow = (rejectedReason: string, auditReason: string): DebateCheckpoint => {
+  const yieldOrExhaust = (rejectedReason: string, auditReason: string): DebateCheckpoint => {
     // CRITICAL infinite-loop guard: ALWAYS record the failed candidate in `triedSeats` even when
     // posture succeeded (`updatedPostureAccepted[seat] === true`) before judge timeout or parse fail.
     triedSeats.add(targetCand!.seat);
@@ -3978,8 +4557,7 @@ export async function stagePanelReserveSub(
       c => !triedSeats.has(c.seat) && updatedPostureAccepted[c.seat] !== false,
     );
     if (!hasUntriedRemaining) {
-      logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_valid_sub');
-      throw new Error(
+      return finishWhenBenchExhausted(
         `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no substitute produced a valid judgment (${rejectedSubs.join(', ')})`,
       );
     }
@@ -3999,10 +4577,12 @@ export async function stagePanelReserveSub(
       enforcer_state: appendSkipNotes(),
       pending_panel_sub: {
         ...pending,
+        slot_outcomes: slotOutcomes,
         tried_seats: Array.from(triedSeats),
         rejected_subs: rejectedSubs,
       },
       call_costs: newCosts,
+      enforcer_log: newLogs,
       stage_cursor: 'PANEL_RESERVE_SUB',
     };
   };
@@ -4044,7 +4624,7 @@ export async function stagePanelReserveSub(
       const auditReason = faultDetail
         ? `${candPe?.status || 'POSTURE_ERROR'}: ${faultDetail}`
         : `POSTURE_REJECTED: ${candPe?.status || 'NOT_PLACED'}`;
-      return yieldOrThrow(rejectedLabel, auditReason);
+      return yieldOrExhaust(rejectedLabel, auditReason);
     }
   }
 
@@ -4081,11 +4661,11 @@ export async function stagePanelReserveSub(
     collectPartialCosts(callErr, newCosts);
     const errMsg = callErr instanceof Error ? callErr.message : String(callErr);
     logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'judge_fail', Date.now() - jT0, false, errMsg.slice(0, 120));
-    return yieldOrThrow(`CALL_ERR(${errMsg.slice(0, 60)})`, `CALL_ERR: ${errMsg.slice(0, 240)}`);
+    return yieldOrExhaust(`CALL_ERR(${errMsg.slice(0, 60)})`, `CALL_ERR: ${errMsg.slice(0, 240)}`);
   }
 
   let finalSubOutcome: JudgeSeatOutcome;
-  const bjSubEval = await evaluateWaveBjSeatReply(
+  const bjSubEval = await parseAndValidateWaveBjPass1(
     cp,
     targetCand,
     'reserve',
@@ -4094,13 +4674,12 @@ export async function stagePanelReserveSub(
     transports,
     'PANEL_RESERVE_SUB',
     res.finish_reason,
-    stepDeadlineMs,
   );
   if (bjSubEval.mode === 'wave_bj') {
-    for (const c of bjSubEval.costs) newCosts.push(c);
+    for (const l of bjSubEval.logs) newLogs.push(l);
     if (!bjSubEval.ok) {
       logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'parse_failed', 0, false, bjSubEval.reason);
-      return yieldOrThrow('PARSE_FAILED', `PARSE_FAILED: ${bjSubEval.reason.slice(0, 240)}`);
+      return yieldOrExhaust('PARSE_FAILED', `PARSE_FAILED: ${bjSubEval.reason.slice(0, 240)}`);
     }
     finalSubOutcome = bjSubEval.outcome;
   } else {
@@ -4121,7 +4700,7 @@ export async function stagePanelReserveSub(
         false,
         pfReason,
       );
-      return yieldOrThrow('PARSE_FAILED', `PARSE_FAILED: ${pfReason.slice(0, 240)}`);
+      return yieldOrExhaust('PARSE_FAILED', `PARSE_FAILED: ${pfReason.slice(0, 240)}`);
     }
     finalSubOutcome = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp)).outcome;
   }
@@ -4135,17 +4714,17 @@ export async function stagePanelReserveSub(
     retried,
   };
 
-  const outcomes = [...pending.succeeded_outcomes];
-  outcomes.splice(pending.failed_slot_idx, 0, finalSubOutcome);
-  logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'done', Date.now() - stageT0, true, `seated=${outcomes.length}`);
+  // Monotonically record seated substitute in triedSeats & place in fixed slot_outcomes index (never splice!)
+  triedSeats.add(targetCand.seat);
+  slotOutcomes[pending.failed_slot_idx] = finalSubOutcome;
+  const cleanNow = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null);
+  logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'done', Date.now() - stageT0, true, `seated=${cleanNow.length}`);
 
-  // Wave BG (`BUG-TS55-3`): keep `cp.seats.reserve`, `cp.panel_prompts`, and `cp.panel_meta.prompts_sent`
-  // synchronized with the actual seated substitute (e.g. `glm54` replacing timed-out `grok` / `minimax4`)
-  // so Drive transcript metadata and `What the judges were sent` show the seated judge, never the timed-out seat.
+  // Remove targetCand from remaining bench without overwriting `reserve` (prevents duplicate-seat loops!)
   const syncedSeats = cp.seats
     ? {
         ...cp.seats,
-        reserve: targetCand,
+        reserve: cp.seats.reserve?.seat === targetCand.seat ? null : cp.seats.reserve,
         alternates: (cp.seats.alternates || []).filter(a => a.seat !== targetCand.seat),
       }
     : cp.seats;
@@ -4185,6 +4764,50 @@ export async function stagePanelReserveSub(
     prompts_sent: syncedPromptsSent,
   };
 
+  const remainingQueue = [...(pending.remaining_failed_slots || [])];
+  if (remainingQueue.length > 0) {
+    const nextFailed = remainingQueue.shift()!;
+    const hasMoreBench = subCandidates.some(
+      c => c.seat !== targetCand!.seat && !triedSeats.has(c.seat) && updatedPostureAccepted[c.seat] !== false,
+    );
+    if (hasMoreBench) {
+      return {
+        ...cp,
+        seats: syncedSeats,
+        panel_prompts: existingPanelPrompts,
+        panel_meta: syncedPanelMeta,
+        posture_exchanges: updatedPostureExchanges,
+        posture_accepted: updatedPostureAccepted,
+        enforcer_state: appendSkipNotes(targetCand.seat),
+        panel_judgments: cleanNow,
+        panel_substitution: subRecord,
+        pending_panel_sub: {
+          failed_slot_idx: nextFailed.slot_idx,
+          failed_seat: nextFailed.seat,
+          failed_reason: nextFailed.reason,
+          succeeded_outcomes: cleanNow,
+          slot_outcomes: slotOutcomes,
+          remaining_failed_slots: remainingQueue,
+          tried_seats: Array.from(triedSeats),
+          rejected_subs: rejectedSubs,
+        },
+        call_costs: newCosts,
+        enforcer_log: newLogs,
+        stage_cursor: 'PANEL_RESERVE_SUB',
+      };
+    }
+    return finishWhenBenchExhausted(
+      `PANEL_RESERVE_SUB: bench exhausted with remaining failed slot ${nextFailed.slot_idx} (${nextFailed.seat})`,
+      {
+        seats: syncedSeats,
+        panel_prompts: existingPanelPrompts,
+        panel_meta: syncedPanelMeta,
+        panel_substitution: subRecord,
+      },
+      targetCand.seat,
+    );
+  }
+
   return {
     ...cp,
     seats: syncedSeats,
@@ -4193,11 +4816,12 @@ export async function stagePanelReserveSub(
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
     enforcer_state: appendSkipNotes(targetCand.seat),
-    panel_judgments: outcomes,
+    panel_judgments: cleanNow,
     panel_substitution: subRecord,
     pending_panel_sub: null,
     call_costs: newCosts,
-    stage_cursor: 'JUDGE_CONTRADICTION',
+    enforcer_log: newLogs,
+    stage_cursor: isWaveBjLedgerPanel(cleanNow, cp) ? 'PANEL_CURING' : 'JUDGE_CONTRADICTION',
   };
 }
 
@@ -4205,13 +4829,111 @@ export async function stagePanelReserveSub(
  * Stage 14 (`PANEL_CURING`): dispatches all 3 panel cure checks CONCURRENTLY via `Promise.all`,
  * honoring Rev 45 v2 Trim A, BB-7417 exact rule set, per-item cure parsing, FUM follow-up,
  * and REV50-5a/5b/5c sync.
+ * Under Wave BJ Hotfix 1 (`v0.73.1`), runs the decoupled fresh-step Step-2 retry (`720s`)
+ * for any seat with `step2_pending_defects`, routing any disqualified seat back to `PANEL_RESERVE_SUB`
+ * when bench candidates remain.
  */
 export async function stagePanelCuring(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  if (isWaveBjLedgerPanel(cp.panel_judgments)) {
-    return { ...cp, stage_cursor: 'ENFORCERS' };
+  if (isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
+    const step2 = await runWaveBjStep2RetryInFreshStep(cp, cp.panel_judgments, transports, 'PANEL_CURING');
+    const mergedCosts = [...cp.call_costs, ...step2.costs];
+    const mergedLogs = [...cp.enforcer_log, ...step2.logs];
+    if (step2.disqualifiedSlots.length > 0 && cp.seats) {
+      const slotOutcomes: Array<JudgeSeatOutcome | null> = step2.updatedOutcomes.map(j =>
+        j.removed ? null : j,
+      );
+      const cleanSeats = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null);
+      const excluded = new Set<string>([
+        ...cp.seats.judges.map(j => j.seat),
+        ...step2.updatedOutcomes.map(j => j.seat),
+        ...collectEnforcerSeatsUsed(cp),
+      ]);
+      const priorTried = new Set<string>(
+        (cp.enforcer_state?.alt_tried || [])
+          .map(x => String((x as { seat?: string })?.seat || '').trim())
+          .filter(Boolean),
+      );
+      for (const d of step2.disqualifiedSlots) priorTried.add(d.seat);
+      const rawBench: ModelSeatConfig[] = [
+        ...(cp.seats.reserve ? [cp.seats.reserve] : []),
+        ...(cp.seats.alternates || []),
+      ];
+      const hasBench = rawBench.some(
+        c =>
+          c &&
+          c.seat &&
+          !excluded.has(c.seat) &&
+          !priorTried.has(c.seat) &&
+          cp.posture_accepted?.[c.seat] !== false,
+      );
+      if (hasBench) {
+        const [firstDisq, ...restDisq] = step2.disqualifiedSlots;
+        return {
+          ...cp,
+          panel_judgments: cleanSeats,
+          call_costs: mergedCosts,
+          enforcer_log: mergedLogs,
+          pending_panel_sub: {
+            failed_slot_idx: firstDisq.slot_idx,
+            failed_seat: firstDisq.seat,
+            failed_reason: firstDisq.reason,
+            succeeded_outcomes: cleanSeats,
+            slot_outcomes: slotOutcomes,
+            remaining_failed_slots: restDisq,
+            tried_seats: Array.from(priorTried),
+            rejected_subs: step2.disqualifiedSlots.map(d => `${d.seat}:STEP2_FAILED`),
+          },
+          stage_cursor: 'PANEL_RESERVE_SUB',
+        };
+      }
+      const failMsg = `PANEL_CURING: Step-2 retry disqualified ${step2.disqualifiedSlots.map(d => d.seat).join(',')} and bench exhausted (${cleanSeats.length} clean seats)`;
+      const baseMeta = {
+        ...(cp.panel_meta || {
+          prompts_sent: [],
+          panel_effective: [],
+          panel_expected: [],
+          pass_count: 0,
+          alt_needed: false,
+          panel_failed: null,
+          derived_outcome: null,
+        }),
+        panel_failed: failMsg,
+      };
+      if (cleanSeats.length < 2) {
+        return {
+          ...cp,
+          panel_judgments: step2.updatedOutcomes,
+          call_costs: mergedCosts,
+          enforcer_log: mergedLogs,
+          pending_panel_sub: null,
+          panel_meta: { ...baseMeta, alt_needed: true },
+          error: failMsg,
+          done: true,
+          stage_cursor: 'FAILED',
+        };
+      }
+      return {
+        ...cp,
+        panel_judgments: cleanSeats,
+        call_costs: mergedCosts,
+        enforcer_log: mergedLogs,
+        pending_panel_sub: null,
+        panel_meta: baseMeta,
+        contradiction_checked: true,
+        stage_cursor: 'ENFORCERS',
+      };
+    }
+    return {
+      ...cp,
+      panel_judgments: step2.updatedOutcomes,
+      call_costs: mergedCosts,
+      enforcer_log: mergedLogs,
+      contradiction_checked: true,
+      stage_cursor: 'ENFORCERS',
+    };
   }
   const stageT0 = Date.now();
   logSlotProgress('PANEL_CURING', 'all', 'start', 0, true, `judges=${cp.panel_judgments.length}`);
@@ -6859,7 +7581,7 @@ export async function stageEnforcers(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  if (isWaveBjLedgerPanel(cp.panel_judgments)) {
+  if (isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
     return await runWaveBjCentralEnforcer(cp, transports);
   }
   // Delegates to runJudgeEnforcerForSeats (primary -> enforcer2 failover chain).
@@ -8372,7 +9094,7 @@ export async function stageSendbackRereadGate(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  if (isWaveBjLedgerPanel(cp.panel_judgments)) {
+  if (isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
     return await runWaveBjReconsiderationAndOversight(cp, transports);
   }
   const stageT0 = Date.now();
@@ -8895,6 +9617,7 @@ export async function stageAltJudge(
   const stepStartMs = Date.now();
   const stepDeadlineMs = stepStartMs + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
   const updatedAltRetryUsed = { ...(cp.alt_retry_used || {}) };
   let updatedEarlyAlt = cp.early_alternate || null;
   const existingBySeat = new Map(active.outcomes.map(o => [o.seat, o]));
@@ -9026,7 +9749,7 @@ export async function stageAltJudge(
         }
       }
 
-      const bjAltEval = await evaluateWaveBjSeatReply(
+      const bjAltEval = await parseAndValidateWaveBjPass1(
         cp,
         seatCfg,
         active.role,
@@ -9037,7 +9760,7 @@ export async function stageAltJudge(
         finishReason,
       );
       if (bjAltEval.mode === 'wave_bj') {
-        for (const c of bjAltEval.costs) newCosts.push(c);
+        for (const l of bjAltEval.logs) newLogs.push(l);
         return bjAltEval.outcome;
       }
       const parsed = parseJudgeSeatResponse(seatCfg, active.role, rawText, usedMsgs, finishReason);
@@ -9062,9 +9785,11 @@ export async function stageAltJudge(
     early_alternate: updatedEarlyAlt,
     alt_retry_used: updatedAltRetryUsed,
     call_costs: newCosts,
+    enforcer_log: newLogs,
     active_alt_pass: {
       ...active,
       outcomes: judgedOutcomes,
+      wave_bj_phase: null,
       completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE'),
     },
     stage_cursor: anyRunnable ? 'ALT_CURE' : 'ALT_FINALIZE',
@@ -9075,6 +9800,8 @@ export async function stageAltJudge(
  * Wave A (`v0.13.0`) Granular Stage 17d (`ALT_CURE`):
  * Runs Cure 1 ONLY (<= 1 judge LLM call per 800s HTTP step). If `fum_needed`, checkpoints
  * and transitions to `ALT_FUM` so FUM runs in its own fresh 800s window instead of stacking!
+ * Under Wave BJ Hotfix 1 (`v0.73.1`), runs strictly 1 LLM phase per step
+ * (`STEP2_RETRY` -> `STEP2_DONE` -> `E-RECON` -> `RECON_DONE` -> `E-OVERSIGHT-FINAL` -> `ALT_FINALIZE`).
  */
 export async function stageAltCure(
   cp: DebateCheckpoint,
@@ -9084,17 +9811,86 @@ export async function stageAltCure(
   if (!active) {
     return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
   }
-  if (isWaveBjLedgerPanel(active.outcomes)) {
-    const altRes = await runWaveBjReconsiderationAndOversightForOutcomes(cp, active.outcomes, transports);
-    const mergedCosts = [...cp.call_costs, ...altRes.costs];
+  if (isWaveBjLedgerPanel(active.outcomes, cp)) {
+    if (!active.wave_bj_phase && active.outcomes.some(o => !o.removed && Boolean(o.step2_pending_defects?.length))) {
+      const step2 = await runWaveBjStep2RetryInFreshStep(cp, active.outcomes, transports, `${active.stage_name}_CURE`);
+      const mergedCosts = [...cp.call_costs, ...step2.costs];
+      return {
+        ...cp,
+        call_costs: mergedCosts,
+        enforcer_log: [...cp.enforcer_log, ...step2.logs],
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        active_alt_pass: {
+          ...active,
+          outcomes: step2.updatedOutcomes,
+          wave_bj_phase: 'STEP2_DONE',
+        },
+        stage_cursor: step2.updatedOutcomes.some(o => !o.removed) ? 'ALT_CURE' : 'ALT_FINALIZE',
+      };
+    }
+    if (active.wave_bj_phase !== 'RECON_DONE') {
+      const recon = await runWaveBjReconPhaseForOutcomes(cp, active.outcomes, transports);
+      const mergedCosts = [...cp.call_costs, ...recon.costs];
+      const mergedLogs = [...cp.enforcer_log, ...recon.logs];
+      if (recon.madeLlmCalls) {
+        return {
+          ...cp,
+          call_costs: mergedCosts,
+          enforcer_log: mergedLogs,
+          enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+          active_alt_pass: {
+            ...active,
+            outcomes: recon.outcomesWithThreads,
+            wave_bj_phase: 'RECON_DONE',
+            wave_bj_recon_replies: recon.repliesBySeat,
+            wave_bj_blind_majority_disagreed: recon.blindMajorityDisagreed,
+          },
+          stage_cursor: 'ALT_CURE',
+        };
+      }
+      const ov = await runWaveBjOversightPhaseForOutcomes(
+        cp,
+        recon.outcomesWithThreads,
+        recon.repliesBySeat,
+        recon.blindMajorityDisagreed,
+        transports,
+      );
+      const allCosts = [...mergedCosts, ...ov.costs];
+      return {
+        ...cp,
+        call_costs: allCosts,
+        enforcer_log: [...mergedLogs, ...ov.logs],
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
+        active_alt_pass: {
+          ...active,
+          outcomes: ov.updatedOutcomes,
+          wave_bj_phase: null,
+          wave_bj_recon_replies: undefined,
+          wave_bj_blind_majority_disagreed: undefined,
+          completed_sub_stages: markAltSubStage(active, 'ALT_CURE'),
+        },
+        stage_cursor: 'ALT_FINALIZE',
+      };
+    }
+    const ov = await runWaveBjOversightPhaseForOutcomes(
+      cp,
+      active.outcomes,
+      active.wave_bj_recon_replies || {},
+      active.wave_bj_blind_majority_disagreed || [],
+      transports,
+    );
+    const allCosts = [...cp.call_costs, ...ov.costs];
     return {
       ...cp,
-      call_costs: mergedCosts,
-      enforcer_log: [...cp.enforcer_log, ...altRes.logs],
-      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+      call_costs: allCosts,
+      enforcer_log: [...cp.enforcer_log, ...ov.logs],
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
       active_alt_pass: {
         ...active,
-        outcomes: altRes.updatedOutcomes,
+        outcomes: ov.updatedOutcomes,
+        wave_bj_phase: null,
+        wave_bj_recon_replies: undefined,
+        wave_bj_blind_majority_disagreed: undefined,
         completed_sub_stages: markAltSubStage(active, 'ALT_CURE'),
       },
       stage_cursor: 'ALT_FINALIZE',
