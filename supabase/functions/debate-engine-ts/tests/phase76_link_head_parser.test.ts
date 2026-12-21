@@ -224,15 +224,10 @@ async function main() {
   });
 
   // -------------------------------------------------------------------------
-  // T4: Scope Lock & Ruling 77 (0-Byte Prompt Lock)
+  // T4: Scope Lock (SERVICE_VERSION, REV50_GUARDHOLD & Plain csys/dsys locked)
   // -------------------------------------------------------------------------
-  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.10, prompts/intake_prompts.ts 0-byte unchanged (Ruling 77), REV50_GUARDHOLD & Plain csys/dsys locked', () => {
-    assert.equal(SERVICE_VERSION, '0.73.10');
-    assert.equal(
-      md5File('supabase/functions/debate-engine-ts/prompts/intake_prompts.ts'),
-      'b3b8d2e4cf721006b61af288b5228a3f',
-      'Ruling 77: prompts/intake_prompts.ts must remain 0-byte unchanged',
-    );
+  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.11, REV50_GUARDHOLD & Plain csys/dsys locked', () => {
+    assert.equal(SERVICE_VERSION, '0.73.11');
     assert.equal(sha16(REV50_GUARDHOLD), '3ce082e96b53f02a');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',

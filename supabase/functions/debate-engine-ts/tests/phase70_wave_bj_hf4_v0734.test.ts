@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   console.log('=== Phase 70: Wave BJ Hotfix 4 (v0.73.4) UNPROVEN Singular Rule Suite ===\n');
 
   await test('T1: 0 vs 0 Defender wins -> DEF SELF-SUPPORTED, CHAL UNPROVEN, alarm=true, round-trips cleanly', () => {
-    assert.equal(SERVICE_VERSION, '0.73.10');
+    assert.equal(SERVICE_VERSION, '0.73.11');
     const ledger = makeSimpleLedger(0, 0);
     const derived = deriveSeatOutcome(ledger);
 
