@@ -1,5 +1,5 @@
 /**
- * Phase 75: Transcript Page-1 Runtime (`debate-engine-ts v0.73.9`, Hotfix 9 Rev 3) Verification Suite.
+ * Phase 75: Transcript Page-1 Runtime (`debate-engine-ts v0.73.10`, Hotfix 9 Rev 3) Verification Suite.
  *
  * Verifies unified debate runtime on page 1 across all 3 surfaces (operator order `2026-12-21 08:59 CST`
  * + `WALL-16187` F1-9 & N2-9 + `WALL-16203` F1-9r2, N3-9 & N5-9 fixes):
@@ -17,7 +17,7 @@
  *   and `dash_odv1_debates()` (`7df580f0153747710adcdffed758915f` -> `5a69ca7727b5201d123ea5431c27c788`)
  *   with ZERO `dc.checkpoint` TOAST reads, safe `EXCEPTION WHEN others` timestamp parsing (`N5-9`),
  *   prior-state guards on BOTH apply and revert (`N2-9`), exact `ASK 494 A2` grants, and balanced parens.
- * - T4 (Scope Lock): `SERVICE_VERSION === '0.73.9'`, `REV50_GUARDHOLD` & Plain `csys`/`dsys` locked.
+ * - T4 (Scope Lock): `SERVICE_VERSION === '0.73.10'`, `REV50_GUARDHOLD` & Plain `csys`/`dsys` locked.
  */
 
 import assert from 'node:assert/strict';
@@ -120,7 +120,7 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main() {
-  console.log('=== Phase 75: Transcript Page-1 Runtime (v0.73.9 Hotfix 9 Rev 3) Verification Suite ===\n');
+  console.log('=== Phase 75: Transcript Page-1 Runtime (v0.73.10 Hotfix 9 Rev 3) Verification Suite ===\n');
 
   // -------------------------------------------------------------------------
   // T1: Drive Transcript + Render-Time Parity Across Runs 64, 66, 67, 69, 70 + N3-9/N5-9
@@ -404,8 +404,8 @@ async function main() {
   // -------------------------------------------------------------------------
   // T4: Scope Lock & Non-Regression
   // -------------------------------------------------------------------------
-  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.9, REV50_GUARDHOLD & Plain csys/dsys 0-byte locked', () => {
-    assert.equal(SERVICE_VERSION, '0.73.9');
+  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.10, REV50_GUARDHOLD & Plain csys/dsys 0-byte locked', () => {
+    assert.equal(SERVICE_VERSION, '0.73.10');
     assert.equal(sha16(REV50_GUARDHOLD), '3ce082e96b53f02a');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',

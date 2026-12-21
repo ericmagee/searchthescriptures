@@ -158,8 +158,8 @@ async function main(): Promise<void> {
   // -------------------------------------------------------------------------
   // T0: Version, Plain 0-byte parity, N1 alignment & prompt checks
   // -------------------------------------------------------------------------
-  await test('T0: SERVICE_VERSION=0.73.9, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2/3 prompts', () => {
-    assert.equal(SERVICE_VERSION, '0.73.9');
+  await test('T0: SERVICE_VERSION=0.73.10, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2/3 prompts', () => {
+    assert.equal(SERVICE_VERSION, '0.73.10');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',

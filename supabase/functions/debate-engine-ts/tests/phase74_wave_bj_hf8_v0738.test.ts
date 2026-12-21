@@ -116,8 +116,8 @@ test('T3 (Leak Audit): auditMemberSynthesisLeaks passes clean summary and catche
 // ---------------------------------------------------------------------------
 // T4: Hard Locks -- SERVICE_VERSION 0.73.8, REV50_GUARDHOLD & Plain csys/dsys
 // ---------------------------------------------------------------------------
-test('T4 (Hard Locks): SERVICE_VERSION is 0.73.9, REV50_GUARDHOLD L100 & REV49 & Ruling 171 & Plain csys/dsys 0-byte locked', () => {
-  assert.equal(SERVICE_VERSION, '0.73.9');
+test('T4 (Hard Locks): SERVICE_VERSION is 0.73.10, REV50_GUARDHOLD L100 & REV49 & Ruling 171 & Plain csys/dsys 0-byte locked', () => {
+  assert.equal(SERVICE_VERSION, '0.73.10');
   assert.equal(Buffer.byteLength(REV50_GUARDHOLD, 'utf8'), 27236, 'REV50_GUARDHOLD byte length must stay unchanged vs v0.73.7');
   assert.equal(sha16(REV50_GUARDHOLD), '3ce082e96b53f02a', 'REV50_GUARDHOLD sha256_16 must stay 0-byte locked vs v0.73.7');
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes('preferred from CR1 through CR4'));

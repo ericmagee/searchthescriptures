@@ -329,9 +329,9 @@ export function extractCanonicalChecklist(
     for (const rawLn of bodyLines) {
       const ln = rawLn.trim();
       if (!ln || /^---+$/.test(ln)) continue;
-      if (/^\[L4\]/i.test(ln)) {
+      if (/^[*_`]*\[L4\][*_`]*/i.test(ln)) {
         const c = ln
-          .replace(/^\[L4\]\s*(?:--|[\u2014\u2013:-])?\s*/i, '')
+          .replace(/^[*_`]*\[L4\][*_`]*\s*(?:--|[\u2014\u2013:-])?\s*/i, '')
           .replace(/^Chain\s*:\s*/i, '')
           .trim();
         if (c) return c;
@@ -348,32 +348,72 @@ export function extractCanonicalChecklist(
 
   const parseLinkRoundBlocks = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] => {
     const lines = text.split(/\r?\n/);
-    const blocks: Array<{ num: number; headerTail: string; body: string[] }> = [];
-    let current: { num: number; headerTail: string; body: string[] } | null = null;
+    // Wave BJ Hotfix 10 (`BUG-TS70-1` / `WALL-16210(a)`):
+    // - On Challenger DR3 (`prefix === 'C'`), key on explicit `[premise m]` / `(premise m)` when
+    //   present (matching CR3 premise k -> C<k> below) so mixed or duplicate LINK labels (e.g.
+    //   Run 70 `LINK 3 [premise 2]`, `LINK 3 [premise 3]`, `LINK 6 [premise 4]`) map cleanly to
+    //   C2, C3, C4 without dropping C2 or mispairing collisions.
+    // - Never drop duplicate blocks sharing the same key (e.g. Run 49 `LINK 2 (block a, ...)` and
+    //   `LINK 2 (block b, ...)`): keep every block and join distinct substantive claims in order.
+    const byNum = new Map<
+      number,
+      { num: number; parts: Array<{ headerTail: string; body: string[] }> }
+    >();
+    let currentPart: { headerTail: string; body: string[] } | null = null;
     for (const line of lines) {
       // Stop before trailing CHALLENGER'S UNSUPPORTED-L4 PREMISES if scanning CR3
       if (prefix === 'D' && /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i.test(line)) {
         break;
       }
-      const m = line.match(/^\s*(?:#{1,6}\s*)?[*_`]*LINK\s+(\d+)(?:\s*(?:\[[^\]]*\]|\([^)]*\)))?[*_`]*\s*(?::|--|\u2014|\u2013)\s*(.*)$/i);
+      if (/^\s*#{1,6}\s+ANSWERS\s+TO\s+THE\s+PRESSES\b/i.test(line)) {
+        currentPart = null;
+        continue;
+      }
+      const m = line.match(
+        /^\s*(?:#{1,6}\s*)?[*_`]*LINK\s+(\d+)((?:\s*(?:\[[^\]]*\]|\([^)]*\)))*)[*_`]*\s*(?::|--|\u2014|\u2013)\s*(.*)$/i,
+      );
       if (m) {
-        const num = Number(m[1]);
-        if (Number.isInteger(num) && num >= 1 && num <= 12) {
-          current = { num, headerTail: m[2].trim(), body: [] };
-          if (!blocks.some(b => b.num === num)) blocks.push(current);
+        const linkNum = Number(m[1]);
+        const annot = (m[2] ?? '').trim();
+        const pm = prefix === 'C' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
+        const premiseNum = pm ? Number(pm[1]) : NaN;
+        const keyNum =
+          Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
+            ? premiseNum
+            : linkNum;
+        if (Number.isInteger(keyNum) && keyNum >= 1 && keyNum <= 12) {
+          currentPart = { headerTail: m[3].trim(), body: [] };
+          let entry = byNum.get(keyNum);
+          if (!entry) {
+            entry = { num: keyNum, parts: [] };
+            byNum.set(keyNum, entry);
+          }
+          entry.parts.push(currentPart);
           continue;
         }
       }
-      if (current) current.body.push(line);
+      if (currentPart) currentPart.body.push(line);
     }
-    return blocks
-      .map(b => ({
-        id: `${prefix}${b.num}`,
-        side,
-        num: b.num,
-        claim: extractSubstantiveClaim(b.headerTail, b.body),
-        is_keystone: false,
-      }))
+    return [...byNum.values()]
+      .map(entry => {
+        const claims: string[] = [];
+        const seenClaims = new Set<string>();
+        for (const p of entry.parts) {
+          const c = extractSubstantiveClaim(p.headerTail, p.body);
+          const norm = c.toLowerCase().trim();
+          if (norm && !seenClaims.has(norm)) {
+            seenClaims.add(norm);
+            claims.push(c);
+          }
+        }
+        return {
+          id: `${prefix}${entry.num}`,
+          side,
+          num: entry.num,
+          claim: claims.join('; ') || '(claim stated in DR3 block)',
+          is_keystone: false,
+        };
+      })
       .sort((a, b) => a.num - b.num);
   };
 

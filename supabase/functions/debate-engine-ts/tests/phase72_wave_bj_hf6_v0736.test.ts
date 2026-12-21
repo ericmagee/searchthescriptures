@@ -448,8 +448,8 @@ async function main() {
   // -------------------------------------------------------------------------
   // T4: Version & Locked Plain Prompt Non-Regression
   // -------------------------------------------------------------------------
-  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.9 and locked Plain csys/dsys hashes remain 100% byte-identical', () => {
-    assert.equal(SERVICE_VERSION, '0.73.9');
+  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.10 and locked Plain csys/dsys hashes remain 100% byte-identical', () => {
+    assert.equal(SERVICE_VERSION, '0.73.10');
     const stdPlainChal = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',
