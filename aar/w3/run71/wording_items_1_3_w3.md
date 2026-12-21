@@ -8,7 +8,7 @@ BEFORE:
 2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).
 
 AFTER (the BEFORE text whole, then these sentences added at its end):
-KEPT-LIMB RULE (both sides): a narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries every touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in a later round replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
+KEPT-LIMB RULE (both sides): a narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries every touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
 
 Source of the added words: PANEL_JUDGE_SYS_BASE, line 180: "A narrowing is spared ONLY when the kept limb by itself still carries every touched R1 Position sentence. On each narrowed link, quote every touched R1 Position sentence and name the kept words that carry it, or count the link CONCEDED".
 
@@ -31,7 +31,7 @@ REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on 
 
 ## Draft 2: W4's S1 corrections applied (aar/w4/run71/wording_1_3_s1_w4.md)
 
-- C1 applied: "a later round" in place of "Round 3 or Round 4" (W4: the Run 71 D5 re-seat is in [CR2]).
+- C1 applied: "Round 2, Round 3 or Round 4" in place of "Round 3 or Round 4" (W4: the Run 71 D5 re-seat is in [CR2]; the three rounds are named as W1's grade, WALL-16259, words it).
 - C2 applied: `reason` named as the field for the quote and the kept words.
 - C3: item 1b depends on item 2. The Central Enforcer is not served THE GRANTS LISTS today, so 1b and item 2 go in one release or 1b's grants sentence has nothing to read.
 - C4: the keystone part of the REASON RULE is defender-only in effect today, because the checklist marks a keystone on defender links only. The UNDERDETERMINED part binds both sides. Stated here so the package does not call it symmetric.
