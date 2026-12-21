@@ -1,0 +1,37 @@
+# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 1, for W1 grade and W4 S1 check)
+
+Engine 95fbeb02, prompts/panel_prompts.ts. BEFORE lines are pasted from the printed file. AFTER keeps every BEFORE word and adds sentences only (operator 09:14 CST 12-15: "Each stage needs to keep the same contents"; row 893). Rule lines only, no coaching (operator 14:48 CST 12-14).
+
+## Item 1a. Judge ledger, LINKS rule (line 880)
+
+BEFORE:
+2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).
+
+AFTER (the BEFORE text whole, then these sentences added at its end):
+KEPT-LIMB RULE (both sides): a narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries every touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose Round 3 or Round 4 text replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
+
+Source of the added words: PANEL_JUDGE_SYS_BASE, line 180: "A narrowing is spared ONLY when the kept limb by itself still carries every touched R1 Position sentence. On each narrowed link, quote every touched R1 Position sentence and name the kept words that carry it, or count the link CONCEDED".
+
+## Item 1b. Central Enforcer (buildCentralEnforcerMessages, after rule 5, before rule 6)
+
+BEFORE: no rule on CONCEDED or NARROWED_SPARED stands in this prompt (rules 1 to 6 printed; W4 to confirm).
+
+AFTER (one rule added; the numbers after it shift, or it is lettered 5b):
+5b. Enforce the KEPT-LIMB RULE (both sides): [the same four sentences as item 1a, word for word].
+
+One voice: the judge and the Central Enforcer read the same sentences (operator 21:34 CST 12-15: "all areas must sync (speak with one voice)").
+
+## Item 3. Judge ledger, COMPACTNESS RULE (line 879)
+
+BEFORE:
+   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).
+
+AFTER (the BEFORE text whole, then):
+REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. `reason` field length MAX is 160 char. `reason` names the pressed verse and the answering verse by book, chapter and verse.
+
+## Points for the grade
+
+1. "every touched sentence" follows line 180; AG's WALL-16248 wording said "that side's stated opening position". The line 180 form is the stricter and is already the engine's own text.
+2. The grants sentence of item 1a turns on "needs" and "no kept words ... carry"; both are taken from RULE K-W (line 249): "When the withdrawn or granted fact is one the side's stated R1 Position needs ..., CONCEDED is right" and "Only when no words of the side outside the flagged sentence carry the fact is CONCEDED right".
+3. Not drafted here: item 2 (code only), A-prime and item 5 (both wait on the operator).
+4. Tested on stored data: none. AG's replay of items 1 to 3 on Runs 69, 70, 71 is AG's; this exact wording has not been replayed.
