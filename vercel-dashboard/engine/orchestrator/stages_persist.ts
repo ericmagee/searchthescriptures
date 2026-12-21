@@ -1322,7 +1322,7 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     ['CR4', cp.rounds.CR4 || ''],
     ['DR4', cp.rounds.DR4 || ''],
   ] as const) {
-    for (const m of txt.matchAll(/\bLINK\s+(\d+|none)\s*:\s*CONCEDED\b/gi)) {
+    for (const m of txt.matchAll(/\bLINK\s+(\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED\b/gi)) {
       oorMatches.push(`${rd} ${m[0]}`);
     }
   }

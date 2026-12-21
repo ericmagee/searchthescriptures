@@ -287,11 +287,11 @@ function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'
   if (stop >= 0) tail = tail.slice(0, stop);
 
   return tail
-    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i)
+    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
     .reduce<{ p: string[]; f: boolean | null }>(
       (a, x, idx, A) => {
         const H = (y: string): boolean =>
-          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y) &&
+          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
           (a.f === null || a.f === /^[ \t]{0,1}#/.test(y));
         if (a.f === null && H(x)) a.f = /^[ \t]{0,1}#/.test(x);
         if (H(x)) a.p.push(x);
@@ -335,7 +335,7 @@ export function buildPressedWitnessLedger(
       const body = seg.replace(/^PRESSED WITH\s*:\s*/i, '');
       if (/^[\s*_]*none\b/i.test(body)) return;
 
-      const h = chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)\s*:/i);
+      const h = chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i);
       const topNumM = chunk.match(/^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(\d+)[.)]/);
       const explicitNum = topNumM ? +topNumM[1] : null;
       const link = h ? +h[1] : side === 'CHALLENGER' ? (explicitNum ?? k + 1) : null;
@@ -449,7 +449,7 @@ export function buildGrantsLists(
   rounds: Record<string, string | null | undefined>,
 ): GrantsListsResult {
   const grantRe =
-    /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
+    /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
 
   const scanSide = (
     side: 'DEFENDER' | 'CHALLENGER',

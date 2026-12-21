@@ -666,7 +666,7 @@ export function extractAnswerBlocksForVerse(
   if (!targetRef) return [];
   const roundKeys = side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
   const blocks: string[] = [];
-  const splitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
+  const splitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
   for (const rk of roundKeys) {
     const raw = String(rounds[rk] || '');
@@ -773,7 +773,7 @@ export function validateJudgeLedger(
     }
   }
 
-  const nonConclSplitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
+  const nonConclSplitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
   for (const c of ledger.collisions || []) {
     if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;

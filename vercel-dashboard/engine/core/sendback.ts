@@ -2657,7 +2657,7 @@ export function scanPkgOorCloseConcessions(
   const jt = String(judgeText || '').toLowerCase();
   const hasOor = /out-of-round\s+concessions/i.test(jt);
   const concRe =
-    /\b(?:LINK\s+\d+\s*:\s*CONCEDED|(?:I|we)\s+(?:hereby\s+|explicitly\s+)?(?:concede|withdraw)\s+(?:link|d\d+|c\d+|this\s+link))\b/i;
+    /\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|(?:I|we)\s+(?:hereby\s+|explicitly\s+)?(?:concede|withdraw)\s+(?:link|d\d+|c\d+|this\s+link))\b/i;
 
   for (const [side, rd, txt] of [
     ['DEFENDER', 'CR4', rounds.CR4 || ''],

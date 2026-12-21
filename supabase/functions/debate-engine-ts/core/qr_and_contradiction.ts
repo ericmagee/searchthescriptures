@@ -539,7 +539,7 @@ function cecConcl(q: unknown): string {
   const s = String(q || '')
     .trim()
     .replace(
-      /^.*?LINK\s+\d+\s*(?:\[[^\]]+\]\s*)?:\s*(?:SUPPORTED|CONCEDED|NOT\s+SUPPORTED|NARROWED(?:\s+TO)?)\s*(?:--|[\u2013\u2014])?\s*/i,
+      /^.*?LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*(?:SUPPORTED|CONCEDED|NOT\s+SUPPORTED|NARROWED(?:\s+TO)?)\s*(?:--|[\u2013\u2014])?\s*/i,
       '',
     )
     .replace(/\bTheir\s+step\b.*$/i, '')
@@ -1491,7 +1491,7 @@ export function recordJudgeContradictionResults(
     const chM = cqWork.match(/\bthe\s+chain\s+is\s+that\s+([\s\S]+)$/i);
     if (chM) cqWork = chM[1];
     cqWork = cqWork.replace(
-      /^\s*(?:\[L[1-4]\]\s*)*(?:(?:[CD]\d+|LINK\s+\d+)\s*(?:\([^)]*\)\s*)?(?:NARROWED\s+TO\s*)?:\s*)?/i,
+      /^\s*(?:\[L[1-4]\]\s*)*(?:(?:[CD]\d+|LINK\s+\d+)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*(?:NARROWED\s+TO\s*)?:\s*)?/i,
       '',
     );
     const cqPol = hasNeg(cqWork);

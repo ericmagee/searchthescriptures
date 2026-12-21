@@ -18,6 +18,9 @@
  *   from `V24` (`CHALLENGER Matthew 1:25`).
  * - T4 (Scope Lock): `SERVICE_VERSION === '0.73.6'`, Plain `csys`/`dsys` hashes byte-identical,
  *   and zero `prompts/intake_prompts.ts` edits.
+ * - T5 (`WALL-16167 F1`): All 14 remaining runtime `LINK N` parser sites across 7 files +
+ *   `verdict_ledger.ts` bold split accept `[premise N]`, `(premise N)`, bold-wrapped
+ *   `**LINK N (premise N):**`, and Run 38 `LINK 5 [premise 5]: CONCEDED`.
  */
 
 import assert from 'node:assert/strict';
@@ -27,6 +30,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SERVICE_VERSION } from '../core/contracts.ts';
+import { buildGrantsLists, buildPressedWitnessLedger } from '../core/panel_artifacts.ts';
+import { recordJudgeContradictionResults } from '../core/qr_and_contradiction.ts';
+import { auditL2VerseBinding } from '../core/round_audit.ts';
+import { scanPkgOorCloseConcessions } from '../core/sendback.ts';
 import {
   applyReconsiderationAndOversight,
   extractCanonicalChecklist,
@@ -38,13 +45,19 @@ import {
   type ReconsiderationReply,
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
+import { runAssumeCheckBuild, vp4Block } from '../handlers/assume_check_build.ts';
 import { stageSendbackRereadGate } from '../orchestrator/stages_panel.ts';
+import { buildRecordDebateRowBody } from '../orchestrator/stages_persist.ts';
 import {
   checkC3Presses,
+  computeRoundPromptExtras,
   extractCr3DefenderAuditBlock,
+  extractSynthesisGiveGroundClaims,
+  harvestPressesWithMeans,
   harvestSideGrants,
   parseChallengerLinkBlocks,
   runLayCheck,
+  runMidDebateConcededGroundForfeitCheck,
 } from '../orchestrator/stages_rounds.ts';
 import type {
   DebateCheckpoint,
@@ -453,6 +466,246 @@ async function main() {
     assert.equal(sha16(stdPlainChal.csys), 'dccd71ee307d4073', 'Plain csys hash must remain locked');
     assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
     assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f', 'Plain dsys hash must remain locked');
+  });
+
+  // -------------------------------------------------------------------------
+  // T5: WALL-16167 F1 -- All 14 Remaining Runtime LINK N Parsers + Bold Split
+  // -------------------------------------------------------------------------
+  await test('T5 (WALL-16167 F1): All 14 remaining runtime LINK N parsers + verdict_ledger bold split accept [premise N], (premise N), bold markdown, and Run 38 CONCEDED shape', async () => {
+    const ts67 = loadTs67Checkpoint();
+
+    // 1. stages_persist.ts:1325 (buildRecordDebateRowBody oorMatches)
+    const oorCp: DebateCheckpoint = {
+      ...ts67,
+      rounds: {
+        ...ts67.rounds,
+        CR4: 'LINK 5 [premise 5]: CONCEDED -- defender drops link 5.',
+        DR4: '**LINK 2 (premise 2):** CONCEDED -- challenger drops link 2.',
+      },
+    };
+    const saveBody = buildRecordDebateRowBody(oorCp, false);
+    assert.equal(saveBody.out_of_round_concessions, 2, 'stages_persist.ts:1325 must detect both tagged CR4/DR4 concessions');
+    assert.match(String(saveBody.out_of_round_detail), /CR4 LINK 5 \[premise 5\]: CONCEDED/i);
+    assert.match(String(saveBody.out_of_round_detail), /DR4 LINK 2 \(premise 2\):\*\* CONCEDED/i);
+
+    // 2. core/sendback.ts:2660 (scanPkgOorCloseConcessions Part 2)
+    const oorFlags = scanPkgOorCloseConcessions('RESULT: STANDS', {
+      CR4: 'LINK 5 [premise 5]: CONCEDED -- omitted from judge OOR',
+      DR4: '**LINK 2 (premise 2):** CONCEDED -- omitted from judge OOR',
+    });
+    assert.equal(oorFlags.length, 2, 'sendback.ts:2660 must flag both tagged CR4/DR4 close concessions');
+    assert.ok(oorFlags.some(f => f.side === 'DEFENDER' && f.round === 'CR4'));
+    assert.ok(oorFlags.some(f => f.side === 'CHALLENGER' && f.round === 'DR4'));
+
+    // 3. core/panel_artifacts.ts:290/294/338 (buildPressedWitnessLedger) & :452 (buildGrantsLists)
+    const dr2Tagged = [
+      'UNSUPPORTED-L4 PREMISES:',
+      'LINK 4 (premise 1): Challenger presses link 4.',
+      'PRESSED WITH: Matthew 1:25 "And knew her not till she had brought forth her firstborn son" -- MEANS: abstinence after taking',
+      '**LINK 3 [premise 2]:** Challenger presses link 3.',
+      'PRESSED WITH: Luke 1:34 "How shall this be, seeing I know not a man?" -- MEANS: present state',
+    ].join('\n');
+    const cr3Tagged = [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '## LINK 6 (premise 1): Defender presses link 6.',
+      'PRESSED WITH: Romans 1:3 "made of the seed of David according to the flesh" -- MEANS: flesh descent',
+    ].join('\n');
+    const pwl = buildPressedWitnessLedger({ DR2: dr2Tagged, CR3: cr3Tagged });
+    assert.equal(pwl.defenderCount, 2, 'panel_artifacts.ts:290/294/338 must capture both tagged Defender presses');
+    assert.deepEqual(
+      pwl.entries.filter(e => e.side === 'DEFENDER').map(e => e.link),
+      [4, 3],
+      'panel_artifacts.ts:338 must extract exact link numbers 4 and 3 from tagged heads',
+    );
+    assert.equal(pwl.challengerCount, 1, 'panel_artifacts.ts:290/294/338 must capture tagged Challenger press');
+    assert.equal(pwl.entries.find(e => e.side === 'CHALLENGER')?.link, 6);
+
+    const grants = buildGrantsLists({
+      CR3: 'LINK 5 [premise 5]: CONCEDED -- Run 38 tagged concession shape.',
+      DR3: '**LINK 2 (premise 2):** CONCEDED -- bold parenthesized concession shape.',
+    });
+    assert.equal(grants.defenderGrants.length, 1, 'panel_artifacts.ts:452 must capture Run 38 LINK 5 [premise 5]: CONCEDED');
+    assert.equal(grants.challengerGrants.length, 1, 'panel_artifacts.ts:452 must capture bold LINK 2 (premise 2): CONCEDED');
+
+    // 4. handlers/assume_check_build.ts:100 (vp4Block) & :427/431/451 (runAssumeCheckBuild)
+    const multiPremiseDr3 = [
+      '## LINK 2 (premise 1): SUPPORTED',
+      'First premise block text for Luke 1:34.',
+      '## LINK 2 (premise 2): SUPPORTED',
+      'Second premise block text for Matthew 1:25.',
+    ].join('\n');
+    const p2Blk = vp4Block(multiPremiseDr3, 2, 2);
+    assert.ok(p2Blk.includes('Second premise block text'), `assume_check_build.ts:100 vp4Block must resolve (premise 2); got: ${p2Blk}`);
+    assert.ok(!p2Blk.includes('First premise block text'), 'vp4Block must not fall back to premise 1');
+
+    const acOutputs = runAssumeCheckBuild({
+      init_seats: { run_token: 'TEST-F1' } as any,
+      resolve_seats: { enforcer: { seat: 'helium', api_model: 'google/gemini-4-helium', provider: 'google' } } as any,
+      rounds: {
+        gr1: '',
+        gr2: dr2Tagged,
+        cr1: '',
+        cr2: '',
+        cr3: cr3Tagged,
+        dr3: multiPremiseDr3,
+      } as any,
+    });
+    assert.ok(acOutputs.length >= 1, 'runAssumeCheckBuild must emit output');
+    const acUserPrompt = String(acOutputs[0]?.user_prompt || acOutputs[0]?.press_user_prompt || JSON.stringify(acOutputs[0]));
+    assert.ok(acUserPrompt.includes('Matthew 1:25') && acUserPrompt.includes('Luke 1:34'), 'assume_check_build.ts:427/431/451 must extract tagged LINK presses');
+    assert.ok(acUserPrompt.includes('Romans 1:3'), 'assume_check_build.ts:427/431/451 must extract ## LINK 6 (premise 1): press');
+
+    // 5. core/round_audit.ts:1955 (L2C_HEAD_RE in auditL2VerseBinding)
+    const l2Round = [
+      'LINK 1 (premise 1): SUPPORTED',
+      '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son."',
+      'LINK 2 (premise 2): SUPPORTED',
+      '[L2] synerchomai (G4905) means to come together in assembly.',
+      'LINK 3 [premise 3]: SUPPORTED',
+      '[L2] ginosko (G1097) means to know.',
+    ].join('\n\n');
+    const l2Audit = auditL2VerseBinding(l2Round);
+    assert.equal(l2Audit.total_l2_tags, 2);
+    assert.equal(
+      l2Audit.unbound_count,
+      2,
+      `round_audit.ts:1955 L2C_HEAD_RE must reset binding scope at bare tagged LINK heads; got ${JSON.stringify(l2Audit)}`,
+    );
+
+    // 6. core/qr_and_contradiction.ts:542 (cecConcl) & :1494 (recordJudgeContradictionResults)
+    const cecRounds = {
+      CR1: '',
+      CR2: '',
+      CR3: '',
+      CR4: '',
+      DR1: '',
+      DR2: '',
+      DR3: 'LINK 2 (premise 2): NARROWED TO: Joseph is named father in Luke 2:48 only for legal household reckoning.',
+      DR4: 'LINK 2 [premise 2]: Joseph is never named father in Luke 2:48 for household reckoning.',
+    };
+    const cecRes = recordJudgeContradictionResults(
+      {
+        run_token: 'TEST-F1',
+        cec_skip: false,
+        copies: [{ copy: 1, model: 'test-enforcer' }],
+        cands: [],
+        links: { DEFENDER: [1, 2], CHALLENGER: [1, 2] },
+        user_prompt: '',
+      } as any,
+      cecRounds as any,
+      [
+        {
+          copy: 1,
+          model: 'test-enforcer',
+          text:
+            'CLOSE-CONTRADICTION: X1 -- CHALLENGER -- LINK 2 -- CONFIRMED -- ' +
+            'EARLIER [DR3] "LINK 2 (premise 2): NARROWED TO: Joseph is named father in Luke 2:48 only for legal household reckoning." -- ' +
+            'CLOSING [DR4] "LINK 2 [premise 2]: Joseph is never named father in Luke 2:48 for household reckoning." -- ' +
+            'Closing reverses the earlier narrowing.',
+        },
+      ],
+    );
+    assert.equal(
+      cecRes.cec.confirmed.length,
+      1,
+      `qr_and_contradiction.ts:542/1494 must parse tagged EARLIER (premise 2) & CLOSING [premise 2] quotes cleanly; got ${JSON.stringify(cecRes.cec)}`,
+    );
+
+    // 7. orchestrator/stages_rounds.ts:1569 (parsePremiseVerseListBlock via computeRoundPromptExtras),
+    //    :1620 (harvestPressesWithMeans), :3679 (FORFEIT_PRIOR_WITHDRAWAL_RE), :7491 (OWN_GIVE_GROUND_RE)
+    const numberedTaggedCr3 = [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK 4 (premise 1): Romans 1:3 "made of the seed of David according to the flesh" -- MEANS: flesh seed requires a father.',
+      '2. **LINK 5 [premise 2]:** Acts 2:30 "of the fruit of his loins, according to the flesh" -- MEANS: Davidic loins require a human father.',
+    ].join('\n');
+    const extrasOut = computeRoundPromptExtras('C3', { CR3: numberedTaggedCr3 } as any, '', false);
+    assert.ok(
+      String(extrasOut.extras.pv).includes('premise 1 (LINK 4):') &&
+        String(extrasOut.extras.pv).includes('premise 2 (LINK 5):'),
+      `stages_rounds.ts:1569 must extract LINK 4 and LINK 5 from numbered tagged heads; got:\n${extrasOut.extras.pv}`,
+    );
+    const harvestedPresses = harvestPressesWithMeans(numberedTaggedCr3);
+    assert.deepEqual(
+      harvestedPresses.map(p => p.n),
+      ['4', '5'],
+      `stages_rounds.ts:1620 must extract link numbers 4 and 5 (not fallback 1/2); got ${JSON.stringify(harvestedPresses)}`,
+    );
+
+    // :3679 FORFEIT_PRIOR_WITHDRAWAL_RE via runMidDebateConcededGroundForfeitCheck
+    let forfeitLlmCalled = false;
+    const forfeitCp: DebateCheckpoint = {
+      ...ts67,
+      seats: {
+        ...ts67.seats!,
+        enforcer: { seat: 'helium', api_model: 'google/gemini-4-helium', provider: 'google' } as any,
+        enforcer2: { seat: 'ergo', api_model: 'amazon/ergo-1.0', provider: 'openrouter' } as any,
+      },
+      mid_debate_grants: undefined,
+      close_enforcer: {
+        skipped: false,
+        confirmed: [
+          {
+            side: 'DEFENDER',
+            earlier_round: 'CR3',
+            earlier_q: 'LINK 5 [premise 5]: CONCEDED -- Matthew 1:25 cannot establish abstinence before taking.',
+          },
+        ],
+      } as any,
+      rounds: {
+        ...ts67.rounds,
+        CR3: 'LINK 5 [premise 5]: CONCEDED -- Matthew 1:25 cannot establish abstinence before taking.',
+        CR4: 'Matthew 1:25 establishes abstinence before taking as a settled premise of the chain.',
+      },
+    };
+    const forfeitTransports: OrchestratorTransports = {
+      llm: {
+        async call() {
+          forfeitLlmCalled = true;
+          return {
+            text: 'NOT A FORFEIT -- test stub',
+            provider: 'google',
+            model: 'google/gemini-4-helium',
+            input_tokens: 10,
+            output_tokens: 10,
+            cost_usd: 0,
+            latency_ms: 1,
+          };
+        },
+      },
+      db: {} as any,
+      drive: {} as any,
+    };
+    await runMidDebateConcededGroundForfeitCheck(forfeitCp, 'R4', forfeitTransports);
+    assert.equal(forfeitLlmCalled, true, 'stages_rounds.ts:3679 FORFEIT_PRIOR_WITHDRAWAL_RE must admit tagged LINK 5 [premise 5]: CONCEDED');
+
+    // :7491 OWN_GIVE_GROUND_RE via extractSynthesisGiveGroundClaims
+    const synClaims = extractSynthesisGiveGroundClaims(
+      'The Defender conceded link 5 in the link round. The Challenger conceded link 2 in closing.',
+      {
+        CR3: 'LINK 5 [premise 5]: CONCEDED -- Defender drops link 5.',
+        DR4: '**LINK 2 (premise 2):** CONCEDED -- Challenger drops link 2.',
+      } as any,
+    );
+    const defSyn = synClaims.find(c => c.side === 'DEFENDER');
+    const chalSyn = synClaims.find(c => c.side === 'CHALLENGER');
+    assert.ok(defSyn && /LINK 5 \[premise 5\]: CONCEDED/i.test(defSyn.own_give_ground), `stages_rounds.ts:7491 must include tagged Defender concession; got ${JSON.stringify(synClaims)}`);
+    assert.ok(chalSyn && /LINK 2 \(premise 2\): CONCEDED/i.test(chalSyn.own_give_ground), `stages_rounds.ts:7491 must include bold tagged Challenger concession; got ${JSON.stringify(synClaims)}`);
+
+    // 8. core/verdict_ledger.ts:669 bold-wrapped **LINK 1 (premise 1):** split
+    const boldBlocks = extractAnswerBlocksForVerse(
+      {
+        DR3: [
+          '**LINK 1 (premise 1):** SUPPORTED',
+          'Matthew 1:25 appears here.',
+          '**LINK 2 (premise 2):** SUPPORTED',
+          'Luke 1:34 appears here.',
+        ].join('\n'),
+      },
+      'CHALLENGER',
+      'Matthew 1:25',
+    );
+    assert.equal(boldBlocks.length, 1, 'verdict_ledger.ts:669 must split bold-wrapped **LINK N (premise N):** into separate blocks');
+    assert.ok(!boldBlocks[0].includes('Luke 1:34'), 'verdict_ledger.ts:669 must not merge LINK 2 into LINK 1');
   });
 
   console.log(`\nPhase 72 complete: ${passed} passed, ${failed} failed.`);

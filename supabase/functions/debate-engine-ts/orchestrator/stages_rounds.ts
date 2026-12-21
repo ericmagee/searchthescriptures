@@ -1566,7 +1566,7 @@ function parsePremiseVerseListBlock(pressingText: string, headingRe: RegExp): st
   let cur: { n: number; link: string; verses: string[] } | null = null;
   for (const ln of lines) {
     if (/^\s*PREMISE\s+COUNT\s*:/i.test(ln)) break;
-    const pm = ln.match(/^\s*(?:\*\*)?(\d+)[.)]\s*(?:\*\*)?(?:LINK\s+(\d+|none)\s*:)?(.*)$/i);
+    const pm = ln.match(/^\s*(?:\*\*)?(\d+)[.)]\s*(?:\*\*)?(?:LINK\s+(\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)?(.*)$/i);
     if (pm) {
       cur = { n: Number(pm[1]), link: pm[2] ? pm[2].toLowerCase() : '', verses: [] };
       const refs = extractScopedVerseKeys(pm[3] || '', 12);
@@ -1617,7 +1617,7 @@ export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
   let curLink = '1';
   let seq = 0;
   for (const ln of tail.split(/\r?\n/)) {
-    const lm = ln.match(/^\s*(?:\*\*)?(\d+)[.)]\s*(?:\*\*)?(?:LINK\s+(\d+|none)\s*:)?/i);
+    const lm = ln.match(/^\s*(?:\*\*)?(\d+)[.)]\s*(?:\*\*)?(?:LINK\s+(\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)?/i);
     if (lm) curLink = lm[2] || lm[1];
     const mm = ln.match(/((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\s+\d+:\d+(?:-\d+)?)\s*["\u201c][^"\u201d]*["\u201d]\s*--\s*MEANS\s*:\s*([^|\n]{8,260})/i);
     if (mm) {
@@ -3676,7 +3676,7 @@ export function mergeErgoNarrowingsIntoText(
 }
 
 const FORFEIT_PRIOR_WITHDRAWAL_RE =
-  /\b(?:i\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|drop|concede|surrender|abandon|retract|no\s+longer\s+(?:rest|rely|claim|press)|rest\s+nothing\s+on)|we\s+(?:withdraw|drop|concede|surrender|abandon|retract)|(?:limb\s+)?dropped\s*:|LINK\s+\d+\s*:\s*CONCEDED|withdrawn\s+as\s+a\s+witness|dropped\s+the\s+(?:claim|limb|bridge|witness|argument|line))\b/i;
+  /\b(?:i\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|drop|concede|surrender|abandon|retract|no\s+longer\s+(?:rest|rely|claim|press)|rest\s+nothing\s+on)|we\s+(?:withdraw|drop|concede|surrender|abandon|retract)|(?:limb\s+)?dropped\s*:|LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED|withdrawn\s+as\s+a\s+witness|dropped\s+the\s+(?:claim|limb|bridge|witness|argument|line))\b/i;
 
 const FORFEIT_RECAP_OR_DISAVOW_RE =
   /\b(?:i\s+(?:withdrew|dropped|conceded|abandoned|retracted|granted|rest\s+nothing\s+on|no\s+longer\s+(?:rest|rely|claim|press))|as\s+i\s+(?:withdrew|dropped|conceded)|having\s+(?:withdrawn|dropped|conceded)|keep(?:s|ing)?\s+the\s+withdrawal|was\s+withdrawn|is\s+withdrawn|remains?\s+withdrawn|not\s+rested\s+on|dropped\s+earlier|without\s+(?:resting\s+on|relying\s+on|the\s+dropped|the\s+withdrawn)|apart\s+from\s+(?:the\s+)?(?:dropped|withdrawn)|(?:my|the)\s+kept\s+limb|kept\s+words\s+alone|stands\s+without\s+it|narrowed\s+limb\s+alone)\b/i;
@@ -7488,7 +7488,7 @@ const SYN_GIVE_GROUND_RE =
   /\b(defender|challenger)\b[^.;:]{0,60}?\b(withdr(?:ew|awn|aws)|conced(?:ed|es)|grant(?:ed|s)|dropp?(?:ed|s)|narrow(?:ed|s))\b/i;
 
 const OWN_GIVE_GROUND_RE =
-  /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|concede|grant|drop|narrow)\b|\b(?:LINK\s+\d+\s*:\s*CONCEDED|NARROWED\s+TO)\b/i;
+  /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|concede|grant|drop|narrow)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED|NARROWED\s+TO)\b/i;
 
 /**
  * Pure deterministic `E-SYN` synthesis give-ground claim extractor (matches live Rev 49 `LIB[3156]`,

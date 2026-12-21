@@ -1952,7 +1952,7 @@ export interface L2VerseBindingAuditResult {
 }
 
 const L2C_HEAD_RE =
-  /^[ \t>*#_-]*(?:(?:\*\*\s*|#{1,4}\s*)?(?:MEANS|ANSWER)\s*(?::|--)|#{1,4}\s+\S|\*\*\s*(?:LINK|PREMISE|ANSWER|MEANS)\b|LINK\s+\d+\s*:)/i;
+  /^[ \t>*#_-]*(?:(?:\*\*\s*|#{1,4}\s*)?(?:MEANS|ANSWER)\s*(?::|--)|#{1,4}\s+\S|\*\*\s*(?:LINK|PREMISE|ANSWER|MEANS)\b|LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i;
 const L2C_VERSE_REF_RE = new RegExp(
   `\\b(?:${[...REFP_BOOKS, 'Psalm'].join('|')})\\s+\\d+:\\d+(?:\\s*[-\\u2013]\\s*\\d+)?`,
   'gi',

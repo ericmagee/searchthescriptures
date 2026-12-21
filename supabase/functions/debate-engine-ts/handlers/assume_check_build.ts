@@ -97,8 +97,8 @@ export function vp4Block(t: unknown, k: number, n?: number | null): string {
     n == null
       ? null
       : H.find(x => {
-          const m = x[0].match(/\[premise\s+(\d+)\]/i);
-          return Boolean(m && +m[1] === n);
+          const m = x[0].match(/(?:\[\s*premise\s+(\d+)\s*\]|\(\s*premise\s+(\d+)\s*\))/i);
+          return Boolean(m && +(m[1] || m[2]) === n);
         });
   const h = tg || H.find(x => +x[1] === k);
   if (!h || h.index == null) return '';
@@ -424,11 +424,11 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
           if (i < 0) continue;
           const its = t
             .slice(i)
-            .split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i)
+            .split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
             .reduce<{ p: string[]; f: boolean | null }>(
               (a, x, idx, A) => {
                 const H = (y: string): boolean =>
-                  /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y) &&
+                  /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
                   (a.f === null || a.f === /^\s*#/.test(y));
                 if (a.f === null && H(x)) a.f = /^\s*#/.test(x);
                 if (H(x)) a.p.push(x);
@@ -448,7 +448,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
             if (b >= 0) seg = seg.slice(0, b);
             const body = seg.replace(/^PRESSED WITH\s*:\s*/i, '');
             if (/^[\s*_]*none\b/i.test(body)) return;
-            const h = String(x).match(/^\s*\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)\s*:/i);
+            const h = String(x).match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i);
             const link = h ? +h[1] : side === 'CHALLENGER' ? k + 1 : null;
             for (const l of splitPressedWithBody(body)) {
               if (!l) continue;
