@@ -1554,7 +1554,9 @@ export interface HarvestedGrantItem {
 }
 
 const GRANT_SENTENCE_RE =
-  /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+const BARE_CONCEDE_HEADING_RE =
+  /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
 
 function parsePremiseVerseListBlock(pressingText: string, headingRe: RegExp): string {
   const txt = String(pressingText || '');
@@ -1801,6 +1803,8 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
   const seen = new Set<string>();
   const SKIP_SECTION_RE =
     /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|GAPS\s+LEFT\s+OPEN)\b/i;
+  const OWN_STRUCTURAL_HEADING_RE =
+    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
   const ANSWERS_SECTION_RE = /^(?:#{1,6}\s+)?Answers?\s+to\s+(?:the\s+)?presses\b/i;
   const PRIORITY_GRANT_RE =
     /^(?:#{1,6}\s+)?(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b|Limb\s+dropped\s*:)/i;
@@ -1817,6 +1821,10 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         inAnswersSection = false;
         continue;
       }
+      const isQuotedOrOpponentRef =
+        /^[-*\u2022>"'\u201c]/.test(trimmed) ||
+        /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
+        /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
       if (/^#{1,6}\s+/.test(trimmed)) {
         inSkipSection = SKIP_SECTION_RE.test(clean);
         inAnswersSection = !inSkipSection && ANSWERS_SECTION_RE.test(clean);
@@ -1825,6 +1833,8 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         inSkipSection = true;
         inAnswersSection = false;
         continue;
+      } else if (inSkipSection && !isQuotedOrOpponentRef && OWN_STRUCTURAL_HEADING_RE.test(clean)) {
+        inSkipSection = false;
       } else if (ANSWERS_SECTION_RE.test(clean)) {
         inAnswersSection = true;
       }
@@ -1833,6 +1843,7 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       // and `SUPPORTS:` lines even outside a markdown heading (eliminating DR4 G1..G7 false K-S3).
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
       if (/^SUPPORTS\s*:/i.test(clean)) continue;
+      if (BARE_CONCEDE_HEADING_RE.test(clean)) continue;
       if (clean.length < 16 || !GRANT_SENTENCE_RE.test(clean)) continue;
       // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`) + Wave Y v2 (`DEF-WY1-1`):
       // never harvest quoted opponent grants, while using quote-bounded spans (never greedy `[^\n]*`)
@@ -3651,6 +3662,7 @@ export function mergeErgoNarrowingsIntoText(
   const normQuotes = new Set<string>(
     baseLines.map(l => l.toLowerCase().replace(/\s+/g, ' ')),
   );
+  const reassertionLines: string[] = [];
   const allEntries = mergeMidDebateGrantEntries(
     midDebateGrants?.after_r2?.entries || [],
     midDebateGrants?.after_r3?.entries || [],
@@ -3661,7 +3673,8 @@ export function mergeErgoNarrowingsIntoText(
       e.kind !== 'NARROWING' &&
       e.kind !== 'WITHDRAWAL' &&
       e.kind !== 'CONCESSION' &&
-      e.kind !== 'GRANT'
+      e.kind !== 'GRANT' &&
+      e.kind !== 'REASSERTION'
     ) {
       continue;
     }
@@ -3669,8 +3682,20 @@ export function mergeErgoNarrowingsIntoText(
     const alreadyPresent = [...normQuotes].some(existing => existing.includes(qNorm));
     if (alreadyPresent) continue;
     const line = `[${e.round}] "${e.quote}" (${e.kind} -- mid-debate audit)`;
-    baseLines.push(line);
+    if (e.kind === 'REASSERTION') {
+      reassertionLines.push(line);
+    } else {
+      baseLines.push(line);
+    }
     normQuotes.add(line.toLowerCase().replace(/\s+/g, ' '));
+  }
+  if (reassertionLines.length > 0) {
+    if (baseLines.length === 0) baseLines.push('(none)');
+    baseLines.push('');
+    baseLines.push(
+      'EARLIER REASSERTIONS OF WITHDRAWN/NARROWED CLAIMS (mid-debate audit, NOT prior narrowings; do not treat these lines as prior narrowings):',
+    );
+    baseLines.push(...reassertionLines);
   }
   return baseLines.join('\n');
 }
@@ -3704,13 +3729,39 @@ interface ForfeitCandidate {
   later_quote: string;
 }
 
-function splitForfeitSentences(text: string): string[] {
+export function splitForfeitSentences(text: string): string[] {
   const out: string[] = [];
+  const skipHeadingRe =
+    /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS|GAPS\s+LEFT\s+OPEN)\b/i;
+  const ownHeadingRe =
+    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
+  let inExcludedSection = false;
   for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
     const clean = rawLine.replace(/[*_`]+/g, '').trim();
-    if (!clean || /^#{1,6}\s+/.test(clean)) continue;
-    if (/^(?:OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS|GAPS\s+LEFT\s+OPEN)\b/i.test(clean)) {
+    if (!clean) continue;
+    if (/^[-*_]{3,}$/.test(clean)) {
+      inExcludedSection = false;
       continue;
+    }
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      inExcludedSection = skipHeadingRe.test(clean);
+      continue;
+    }
+    if (skipHeadingRe.test(clean)) {
+      inExcludedSection = true;
+      continue;
+    }
+    if (inExcludedSection) {
+      const isQuotedOrOpponentRef =
+        /^[-*\u2022>"'\u201c]/.test(trimmed) ||
+        /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
+        /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
+      if (!isQuotedOrOpponentRef && ownHeadingRe.test(clean)) {
+        inExcludedSection = false;
+      } else {
+        continue;
+      }
     }
     for (const seg of clean.split(/(?<=[.!?])\s+(?=[A-Z"\u201c\[])/)) {
       const s = seg.trim();

@@ -1426,7 +1426,9 @@ async function runWaveBjCentralEnforcer(
   let refTable: EnforcerReferenceTable = { items: [] };
 
   if (transports && enfSeat) {
-    const baseMsgs = buildCentralEnforcerMessages(cp.rounds, checklist);
+    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
+    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
+    const baseMsgs = buildCentralEnforcerMessages(cp.rounds, checklist, grantsListsBlock);
     const msgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
     const t0 = Date.now();
     try {

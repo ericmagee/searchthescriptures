@@ -102,8 +102,8 @@ async function main() {
     }
   });
 
-  await test('T3 (Hard Locks): D3 line 738 untouched, REV50_GUARDHOLD untouched, Plain csys/dsys locked, SERVICE_VERSION=0.73.11', () => {
-    assert.equal(SERVICE_VERSION, '0.73.11');
+  await test('T3 (Hard Locks): D3 line 738 untouched, REV50_GUARDHOLD untouched, Plain csys/dsys locked, SERVICE_VERSION=0.73.12', () => {
+    assert.equal(SERVICE_VERSION, '0.73.12');
     assert.ok(
       srcLines[737].includes(
         'where n is the chain-link number written on that premise\'s line, not its position in the list; LINK none: for a premise labelled LINK none; and where two premises carry the same label, add the premise\'s list number in brackets, e.g. LINK 3 [premise 4]:',

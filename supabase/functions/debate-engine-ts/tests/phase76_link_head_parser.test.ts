@@ -226,8 +226,8 @@ async function main() {
   // -------------------------------------------------------------------------
   // T4: Scope Lock (SERVICE_VERSION, REV50_GUARDHOLD & Plain csys/dsys locked)
   // -------------------------------------------------------------------------
-  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.11, REV50_GUARDHOLD & Plain csys/dsys locked', () => {
-    assert.equal(SERVICE_VERSION, '0.73.11');
+  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.12, REV50_GUARDHOLD & Plain csys/dsys locked', () => {
+    assert.equal(SERVICE_VERSION, '0.73.12');
     assert.equal(sha16(REV50_GUARDHOLD), '3ce082e96b53f02a');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',

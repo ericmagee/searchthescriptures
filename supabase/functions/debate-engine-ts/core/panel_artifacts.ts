@@ -449,7 +449,9 @@ export function buildGrantsLists(
   rounds: Record<string, string | null | undefined>,
 ): GrantsListsResult {
   const grantRe =
-    /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
+    /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
+  const bareConcedeHeadingRe =
+    /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
 
   const scanSide = (
     side: 'DEFENDER' | 'CHALLENGER',
@@ -464,6 +466,7 @@ export function buildGrantsLists(
       const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
       let inExcludedSection = false;
       for (const rawLine of txt.split(/\r?\n/)) {
+        const trimmed = rawLine.trim();
         const clean = rawLine.replace(/[*_`]+/g, '').trim();
         if (!clean) continue;
         const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
@@ -474,15 +477,27 @@ export function buildGrantsLists(
           /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i.test(
             headingStripped,
           );
-        if (/^#{1,6}\s+/.test(clean) || /^-{3,}$/.test(clean)) {
+        const isQuotedOrOpponentRef =
+          /^[-*\u2022>"'\u201c]/.test(trimmed) ||
+          /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
+          /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
+        const isOwnStructuralHeading =
+          !isQuotedOrOpponentRef &&
+          /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(
+            clean,
+          );
+        if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
           inExcludedSection = isExcludedHeading;
           if (inExcludedSection) continue;
         } else if (isExcludedHeading) {
           inExcludedSection = true;
           continue;
+        } else if (inExcludedSection && isOwnStructuralHeading) {
+          inExcludedSection = false;
         }
         if (inExcludedSection) continue;
         if (clean.length < 12) continue;
+        if (bareConcedeHeadingRe.test(clean) || bareConcedeHeadingRe.test(headingStripped)) continue;
         // Skip prompt headings / boilerplate / structured opponent-gap tracking lines (`WALL-14998` SI #1)
         // and standalone `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quotation rows (`BUG-TS16-4`).
         if (

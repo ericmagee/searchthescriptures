@@ -91,6 +91,7 @@ export interface LedgerCollisionEntry {
   pressed_verse?: string;
   quoted_answer?: string;
   why_not_fit?: string;
+  reason?: string;
   layers?: FourLayers;
 }
 
@@ -681,6 +682,7 @@ export function parseJudgeLedgerJson(
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(typeof it.why_not_fit === 'string' ? { why_not_fit: it.why_not_fit.trim() } : {}),
+        ...(typeof it.reason === 'string' && it.reason.trim() ? { reason: it.reason.trim() } : {}),
         ...(it.layers ? { layers: normLayers(it.layers) } : {}),
       };
     });
@@ -1288,8 +1290,9 @@ export function renderLedgerMarkdown(
           : `${c.chal_link || '?'} (CHALLENGER)`;
     const q = c.quoted_answer ? ` -- ANSWER: "${c.quoted_answer}"` : '';
     const why = c.why_not_fit ? ` -- WHY: ${c.why_not_fit}` : '';
+    const rsn = c.reason ? ` -- REASON: ${c.reason}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${q}${why}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${q}${why}${rsn}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const d = derived.def_breakdown;
@@ -1771,6 +1774,7 @@ export function applyReconsiderationAndOversight(
         delete c.pressed_verse;
         delete c.quoted_answer;
         delete c.why_not_fit;
+        if (r.reason && r.reason.trim()) c.reason = r.reason.trim();
       }
       const res = tryCommitCandidate(candidate, idKey);
       return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };

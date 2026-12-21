@@ -389,8 +389,8 @@ console.log('=== Phase 68: Wave BJ (v0.73.1) Verification Suite ===');
 // ---------------------------------------------------------------------------
 // 0. Version check
 // ---------------------------------------------------------------------------
-await test('T0: SERVICE_VERSION is bumped to 0.73.11', () => {
-  assert.equal(SERVICE_VERSION, '0.73.11');
+await test('T0: SERVICE_VERSION is bumped to 0.73.12', () => {
+  assert.equal(SERVICE_VERSION, '0.73.12');
 });
 
 // ---------------------------------------------------------------------------
@@ -822,9 +822,9 @@ await test('T7 (WRONG-IF): 0-byte Plain csys/dsys diff + exact Ruling 184 disclo
   assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9388);
   assert.equal(dHash, '7f5ad0ecb993c91f');
 
-  // Exact symmetric 1-sentence Ruling 184 disclosure on D3, C3, D4, C4
+  // Exact symmetric Ruling 184 + Hotfix 12 P5 disclosure on D3, C3, D4, C4
   const expectedSentence =
-    'You may narrow at most two of your links and have them counted as spared; each narrowing after the second counts as a conceded link.';
+    'You may narrow at most two of your links (one Round 1 sentence each) across the debate and have them counted as spared; each narrowing after the second counts as a conceded link.';
   for (const rk of ['D3', 'C3', 'D4', 'C4'] as const) {
     const prompt = buildRoundUserPrompt({
       roundKey: rk,
