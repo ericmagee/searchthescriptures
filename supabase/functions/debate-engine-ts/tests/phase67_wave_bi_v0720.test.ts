@@ -353,7 +353,7 @@ function main() {
   for (const tag of ['protocol_debate_engine', 'judge_fix8', 'DG-29', 'md_notes_rulings 397 to 400', '(ruling 400)', '(operator ruling 392)', '(operator ruling 393)', '(COMMITMENT 6)']) {
     assert.ok(!oracleBundle.includes(tag), `Oracle prompt bundle must not contain internal lab tag ${tag}`);
   }
-  assert.ok(!REV50_GUARDHOLD.includes('preferred from CR1 through CR4'));
+  assert.ok(REV50_GUARDHOLD.includes('preferred from CR1 through CR4'));
   assert.ok(REV50_GUARDHOLD.includes('SIGHT-RESTRICTED GLOSS OVERRIDE'));
   assert.ok(REV50_GUARDHOLD.includes('eperchomai G1904 and episkiazo G1982 strictly under [L1] Luke 1:35'));
   assert.ok(REV50_GUARDHOLD.includes('NO INTERNAL SERVING PHRASES'));

@@ -125,7 +125,7 @@ async function main() {
   // T1: Item 1 -- 0/3-Blind Break Guard (Real TS66 Replay + Symmetric Unit Tests)
   // -------------------------------------------------------------------------
   await test('T1 (Item 1): 0/3-blind break guard blocks TS66 P5 while preserving >=1-blind P2, non-break P3/P7, MISSES, NARROWED_SPARED & symmetric Challenger guard', () => {
-    assert.equal(SERVICE_VERSION, '0.73.6');
+    assert.equal(SERVICE_VERSION, '0.73.7');
 
     const ts66 = loadTs66Checkpoint();
     const ref = ts66.central_enforcer_ref!;
@@ -473,9 +473,10 @@ async function main() {
     assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
     assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f', 'Plain dsys sha256_16 must remain 7f5ad0ecb993c91f');
 
-    // Item 4 held for operator ruling: REV50_GUARDHOLD & SERVED PRESS ORDER untouched vs 5da3c3413
-    assert.ok(REV50_GUARDHOLD.includes('womb/conception witnesses first'), 'REV50_GUARDHOLD restored intact (Item 4 held for operator)');
-    assert.ok(REV50_GUARDHOLD.includes('answer "for" directly before any parallel'), 'REV50_GUARDHOLD restored intact (Item 4 held for operator)');
+    // Hotfix 7 (v0.73.7 / WALL-16169 operator rulings): REV50_GUARDHOLD aligned to Sight 1822 press order & REV49 item (8)
+    assert.ok(REV50_GUARDHOLD.includes('follow the answering order given in your served sight for the press'), 'REV50_GUARDHOLD aligned to Sight 1822 press order (WALL-16169 Ruling 1)');
+    assert.ok(!REV50_GUARDHOLD.includes('womb/conception witnesses first'), 'Old prompt-forced womb/conception first order removed');
+    assert.ok(!REV50_GUARDHOLD.includes('answer "for" directly before any parallel'), 'Old "before any parallel" order conflict removed');
     assert.ok(REV50_ORACLE_R41.includes('SERVED PRESS ORDER.'), 'REV50_ORACLE_R41 SERVED PRESS ORDER must remain active');
 
     // Permanent Ruling 171 anti-drift countermeasures untouched
