@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { stageResolveSeats } from '../orchestrator/stages_intake.ts';
+import { applyProviderWireRules } from '../orchestrator/transports.ts';
 import type { ModelSeatConfig } from '../orchestrator/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -106,6 +107,8 @@ async function main(): Promise<void> {
     ['grok-4.7', 'Grok 4.7'],
     ['anthropic/claude-opus-5.5', 'Opus 5.5'],
     ['claude-sonnet-5-5', 'Sonnet 5.5'],
+    ['anthropic/claude-opus-5.6', 'Opus 5.6'],
+    ['claude-sonnet-5-6', 'Sonnet 5.6'],
   ];
   const mismatches = expectedModels
     .map(([inp, exp]) => ({ inp, exp, got: odMName(inp) }))
@@ -118,17 +121,40 @@ async function main(): Promise<void> {
     odEng('sol') === 'GPT-6.1 Sol',
     odEng('sol62') === 'GPT-6.2 Sol',
     odEng('neon') === 'Google 4 Neon',
+    odEng('opus') === 'Opus 5.6',
+    odEng('sonnet') === 'Sonnet 5.6',
+    odEng('claude') === 'Sonnet 5.6',
   ].every(Boolean);
 
+  const opusWire = applyProviderWireRules('anthropic', 'claude-opus-5-6', {
+    model: 'claude-opus-5-6',
+    max_tokens: 32000,
+    temperature: 0,
+  });
+  const sonnetWire = applyProviderWireRules('anthropic', 'anthropic/claude-sonnet-5.6', {
+    model: 'claude-sonnet-5-6',
+    max_tokens: 32000,
+    temperature: 0.6,
+  });
+  const wireOk =
+    !('temperature' in opusWire) &&
+    opusWire.max_tokens === 32000 &&
+    !('temperature' in sonnetWire) &&
+    sonnetWire.max_tokens === 32000;
+
   check(
-    'D-2 odv1.js odMName formats all 12 active models cleanly, ODV1_ENG has all new seats, and Any vs Any defaults to minimax4 (Oracle) vs spark (Plain)',
+    'D-2 odv1.js odMName formats all 14 active models cleanly (incl. Opus 5.6 / Sonnet 5.6), ODV1_ENG/ODV1_PICK updated to 5.6, and applyProviderWireRules strips temperature for Anthropic 5.x',
     mismatches.length === 0 &&
       engChecks &&
+      wireOk &&
+      odv1Src.includes("['opus','Opus 5.6']") &&
+      odv1Src.includes("['claude','Sonnet 5.6']") &&
+      odv1Src.includes("['sonnet','Sonnet 5.6']") &&
       odv1Src.includes("odPickDef('minimax4',0)") &&
       odv1Src.includes("odPickDef('spark',1)") &&
       odv1Src.includes('<option value="oracle" selected>Defender as The Oracle</option>') &&
       odv1Src.includes('<option value="plain" selected>Challenger plain</option>'),
-    mismatches.length ? JSON.stringify(mismatches) : '12/12 models exact',
+    mismatches.length ? JSON.stringify(mismatches) : '14/14 models + 5.6 labels + wire strip exact',
   );
 
   // D-3: queue.js live stage/calls_done/error rendering & judge591.js Primary/Backup Enforcer + minimax4/spark defaults
@@ -264,8 +290,8 @@ async function main(): Promise<void> {
     { seat: 'spark', fam: 'meta', family: 'meta', api_model: 'meta-muse-spark', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
     { seat: 'neon', fam: 'openrouter', family: 'gemini', api_model: 'google/gemini-4-neon', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 131072 },
     { seat: 'minimax4', fam: 'openrouter', family: 'minimax', api_model: 'minimax/minimax-m4', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 131072 },
-    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
-    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-sonnet-5.5', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.6', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-sonnet-5.6', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
     { seat: 'argon', fam: 'gemini', family: 'gemini', api_model: 'gemini-4-argon', active: true, can_judge: true, jfl_move: false, max_tokens: 32000 },
     { seat: 'grok', fam: 'grok', family: 'grok', api_model: 'grok-4.7', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 32000 },
   ];
