@@ -34,7 +34,7 @@ The Oracle laid this: [DR3] D5 with Hebrews 7:10, 7:5, 1 Kings 8:19, Matthew 1:2
 
 F1. The judge ledger has three item kinds only: links, answer checks, collisions (panel_prompts.ts, buildVerdictLedgerJudgeMessages). No item asks a judge whether a grant leaves a kept link standing. The grants list reaches the judges only as a neutral record report (line 868; built at stages_panel.ts line 771).
 
-F2. The closing-contradiction check is told to pass a grant: "It is NOT a contradiction when the closing sentence: grants, concedes, narrows or withdraws something" (qr_and_contradiction.ts line 84; same text at intake_prompts.ts line 1576). X2's closing sentence is a grant, so it was ruled NOT A CONTRADICTION (W4: rows 100815, 100834). The rule is right for its own purpose; the gap is that the grant then goes nowhere.
+F2. The closing-contradiction check is told to pass a grant: "It is NOT a contradiction when the closing sentence: grants, concedes, narrows or withdraws something" (qr_and_contradiction.ts line 84; same text at intake_prompts.ts line 1576). CORRECTED after W4's TRUE check (aar/w4/run71/w3_solution_true_w4.md): my first text said X2 was ruled NOT A CONTRADICTION because its closing sentence is a grant. The record does not show that cause. The two enforcer rows rule on the text and adopt the defender's remote-loins answer: row 100815 [L4] "The loins can name a remote ancestor; granting descent from David does not name a man who begot Christ."; row 100834 [L4] "Body's seed in David line is granted real descent; earlier remote-father reckoning leaves no-man conclusion intact." The quoted prompt sentence is in the code; whether it was served is code-true only (no prompt stored). So F2 stands as: X2 was ruled NOT A CONTRADICTION on the remote-loins reading, and that reading is the unfooted step of section 3 (each row it cites, Hebrews 7:10, 7:5, Genesis 35:11, reaches the remote father through begetting fathers). The grant then goes nowhere.
 
 F3. The rule that does test a grant against a kept link exists and is record-only: "RULE K-W (a side withdrew or granted, in its own round, footing of a link it keeps) ... STANDS WITHOUT IT because <a layer>; CONCEDED; ..." with "When the withdrawn or granted fact is one the side's stated R1 Position needs ..., CONCEDED is right" (panel_prompts.ts line 249). cure.ts line 1591 marks K-W TRIAL. Whether it fired at all in Run 71 is NOT CHECKED.
 
@@ -45,13 +45,15 @@ F4. The ledger prompt orders silence on non-adverse grades: "COMPACTNESS RULE: F
 Nothing below removes or shortens any per-phase measure the operator has mandated. Where a line touches an existing rule it is marked as his call.
 
 A. Add a fourth ledger item kind: GRANT CHECK. One item for each grant or withdrawal a side wrote on a link it keeps (the engine already builds the list). The judge answers in the K-W forms: STANDS WITHOUT IT because <the side's own kept words, quoted, and the layer they stand on>, or CONCEDED. Layers required either way. A CONCEDED grant check counts the link conceded, with the existing consequences (operator 12-14: "building on conceded ground is suppose to be an automatic round lost").
-   Test on stored data: Run 71 [CR4] alone would have produced up to 27 grant items; the three judgments ruled on 0.
+   Test on stored data (corrected by W4): the engine's grants list for Run 71 holds 23 defender grants (15 from [CR4]); the three judgments ruled on 0. The list misses the three "Granted ..." sentences of [CR4], "Granted: the loins are a father's." among them, and carries no link field, so A also needs the "Granted" form caught and each grant mapped to its link. K-W, which holds the answer forms, fired 0 times and is not reachable on the Wave BJ path (W4).
 
 B. Add to the ledger prompt the spared test in the older words: a narrowing is spared only when the kept limb by itself still carries every touched R1 Position sentence; the judge quotes the sentence and names the kept words, or the link is CONCEDED. (The words already exist at line 180; this carries them to the ledger.)
 
 C. Add a required reason on two kinds of non-adverse item: every UNDERDETERMINED collision, and every item on the keystone link, carries one line naming the pressed row and why it neither breaks nor is answered. HIS CALL: the COMPACTNESS RULE is AG's latency measure; C adds to it for these two kinds and leaves it standing for the rest.
 
-D. Add a route, not a change, at the closing-contradiction check: when the answer is NOT A CONTRADICTION because the sentence is a grant, the grant is entered as a GRANT CHECK item (A). The check's own rule stays as written.
+D. Add a route, not a change, at the closing-contradiction check: when the closing sentence under test is itself an entry of the grants list (X2's is G22) and the answer is NOT A CONTRADICTION, the grant is entered as a GRANT CHECK item (A). The check's own rule stays as written. (Trigger corrected by W4: the first form could not be read from the output.)
+
+W4's TRUE check also shows: the older spared test (line 180) was not served to the Run 71 judges, and neither the Central Enforcer row 100865 nor the oversight row 100869 tested the kept limb of D5 against the R1 position sentence. That supports B.
 
 ## 6. For W4 (TRUE or correction)
 
