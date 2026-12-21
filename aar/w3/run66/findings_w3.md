@@ -38,3 +38,9 @@ Read whole: the 25 served sights of guard 8 (kb_sights.summary), judgments 1560 
 - No defender-side rule on prose "I grant" found by grep (the "Never write \"I grant\"" constant is challenger-only): confirm.
 
 Verses pulled from kjv_verses this turn: Matthew 1:20; Genesis 38:24, 38:25; Genesis 24:67 (the Oracle's quote matches); Leviticus 19:19; Jeremiah 22:30; Jeremiah 33:17; Galatians 4:29; 1 Corinthians 11:12.
+
+## W1 CHECK (relay received after the 18:39 CST 12-20 result reply; W1's words, W4 TRUE still owed)
+- Item 2: MATCH (Sight 1822 ordered answer not laid; "proper subject" and Genesis 38:24 in no round).
+- Item 3: CONFIRMED (intake_prompts.ts line 100, REV50_GUARDHOLD "THE ANGEL'S FOR ON MATTHEW 1:20", orders gar, 2 Samuel 7:14 and Luke 1:32 first and forbids "the begetter of his flesh is named in the same row"; Sight 1822 orders MET IN PLACE first). Put as the operator's ruling, no removal.
+- Item 4: CONFIRMED IN PART. DR1 P2 pressed G4905 as "the marital word", and the prompt's [L2] FIDELITY clause orders the full entry and an answer on "cohabit (conjugally)" when pressed, so CR2's printing followed the prompt. NARROWED: the miss is Sight 1829's "that gloss is outside the text" line and its 30-of-32 census, not laid.
+- W1 carries these as items D and E of aar/w1/run66/followup_16132_d1.md, to W4 for TRUE, then the Wall (W1's one voice).
