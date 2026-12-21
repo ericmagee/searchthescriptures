@@ -2404,6 +2404,8 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
     guardsText: formatted.guardsText,
     conclusionsText: formatted.conclusionsText,
     tensionsText: formatted.tensionsText,
+    // Keep concise Rev 49 summary tag on Oracle side ONLY (Rulings 382/383; Challenger csys untouched!)
+    includeRev49SummaryTag: true,
   });
 }
 

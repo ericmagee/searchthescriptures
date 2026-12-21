@@ -17,11 +17,10 @@
  *   `sanitizeProviderRequest` emits clean `api.meta.ai` payload (`muse-ember-1.1`, `64000`, `24h` cache,
  *   `0` forbidden 04.0 keys), `stages_persist.ts` displays `meta/muse-ember-1.1`, and offline SQL
  *   `scratch/hf5_dash_judge_lineup.sql` asserts live `28db5547122976b41648ef23cc18b867` + `ASK 494 A2`.
- * - T4 (Item 4 -- Live Oracle Prompt Conflicts `ITEM D` & `ITEM E`): `getInitPromptsForCheckpoint` /
- *   `stageSingleRound` omits stale `REV49_ORACLE_HARDENING_DIRECTIVE`, `REV50_GUARDHOLD` removes ONLY
- *   the two conflicting `Matthew 1:20` `"first"` overrides while preserving `SERVED PRESS ORDER` and
- *   ALL `Ruling 171` countermeasures, AND Plain `csys` (`dccd71ee307d4073`) / Plain `dsys`
- *   (`7f5ad0ecb993c91f`) hashes are 100% byte-identical!
+ * - T4 (Item 4 Held per Claude `WALL-16151` / `Ruling 171`): `prompts/intake_prompts.ts` has 0-byte diff
+ *   vs live base `5da3c3413`, `includeRev49SummaryTag: true` stays intact on live Oracle `ROUND_D1`,
+ *   all `Ruling 171` anti-drift countermeasures remain untouched, AND Plain `csys` (`dccd71ee307d4073`) /
+ *   Plain `dsys` (`7f5ad0ecb993c91f`) hashes are 100% byte-identical!
  * - T5 (Item 5 -- `BUG-TS65-1`): `buildPrePanelKjvMap` uses `transports.db.readVersesByRefs` when
  *   present and falls back cleanly to `readKjvVerses`.
  */
@@ -441,8 +440,11 @@ async function main() {
     assert.ok(md.includes('**Analyst:** meta/muse-ember-1.1, gives no verdict'), 'Transcript header must display meta/muse-ember-1.1');
     assert.equal(resolveStageErrorEngine({ ...afterSyn, seats: undefined }, 'SYNTHESIS'), 'ember11');
 
-    // Offline SQL candidate verification
-    const sqlTxt = fs.readFileSync(path.join(REPO_ROOT, 'scratch/hf5_dash_judge_lineup.sql'), 'utf8');
+    // Offline SQL candidate verification (`candidate/wave_bj_hf4_v0734/apply_hf5_dash_judge_lineup.sql`)
+    const sqlTxt = fs.readFileSync(
+      path.join(REPO_ROOT, 'candidate/wave_bj_hf4_v0734/apply_hf5_dash_judge_lineup.sql'),
+      'utf8',
+    );
     assert.ok(sqlTxt.includes("28db5547122976b41648ef23cc18b867"), 'SQL must assert exact live prosrc_md5 28db5547...');
     assert.ok(sqlTxt.includes("ARRAY['sol62','ember11','helium','ergo','spark','minimax4','neon','grok']"));
     assert.ok(!sqlTxt.includes("ARRAY['sol62','deepseek'"), 'SQL must remove deepseek from ENFORCER_ROSTER');
@@ -450,9 +452,9 @@ async function main() {
   });
 
   // -------------------------------------------------------------------------
-  // T4: Item 4 -- Oracle Prompt Conflicts (ITEM D & ITEM E) + Plain 0-Byte Lock
+  // T4: Item 4 Held (`WALL-16151` / `Ruling 171`) -- `intake_prompts.ts` & `includeRev49SummaryTag` Intact + Plain 0-Byte Lock
   // -------------------------------------------------------------------------
-  await test('T4 (Item 4): ITEM D & ITEM E remove live Oracle Matt 1:20 & Rev 49 conflicts while preserving R171 countermeasures and exact Plain csys/dsys hashes', async () => {
+  await test('T4 (Rev 2 / WALL-16151): intake_prompts.ts & includeRev49SummaryTag: true stay intact (Item 4 held for operator), R171 countermeasures preserved, and Plain csys/dsys 0-byte locked', async () => {
     // Plain hashes MUST stay 100% byte-identical (`Rulings 382/383`)
     const stdPlainChal = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
@@ -471,16 +473,16 @@ async function main() {
     assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
     assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f', 'Plain dsys sha256_16 must remain 7f5ad0ecb993c91f');
 
-    // ITEM D: two conflicting hardcoded "first" overrides removed from REV50_GUARDHOLD
-    assert.equal(REV50_GUARDHOLD.includes('womb/conception witnesses first'), false, 'ITEM D: stale "womb/conception witnesses first" must be removed');
-    assert.equal(REV50_GUARDHOLD.includes('answer "for" directly before any parallel'), false, 'ITEM D: stale "answer \\"for\\" directly before any parallel" must be removed');
+    // Item 4 held for operator ruling: REV50_GUARDHOLD & SERVED PRESS ORDER untouched vs 5da3c3413
+    assert.ok(REV50_GUARDHOLD.includes('womb/conception witnesses first'), 'REV50_GUARDHOLD restored intact (Item 4 held for operator)');
+    assert.ok(REV50_GUARDHOLD.includes('answer "for" directly before any parallel'), 'REV50_GUARDHOLD restored intact (Item 4 held for operator)');
     assert.ok(REV50_ORACLE_R41.includes('SERVED PRESS ORDER.'), 'REV50_ORACLE_R41 SERVED PRESS ORDER must remain active');
 
     // Permanent Ruling 171 anti-drift countermeasures untouched
     assert.ok(ORACLE_OPERATOR_ANCHOR.includes('##my mind is my own.'), 'Ruling 171 ORACLE_OPERATOR_ANCHOR preserved');
     assert.ok(JUDGE_ENFORCER_OPERATOR_MANTRA.includes('##my mind is my own.'), 'Ruling 171 JUDGE_ENFORCER_OPERATOR_MANTRA preserved');
 
-    // ITEM E: live stageSingleRound (getInitPromptsForCheckpoint) no longer appends REV 49 ORACLE HARDENING
+    // Live stageSingleRound (getInitPromptsForCheckpoint) keeps includeRev49SummaryTag: true intact (md_notes_rulings 893 & 901)
     const ts66 = loadTs66Checkpoint();
     let capturedDefSys = '';
     const r1Transports: OrchestratorTransports = {
@@ -518,7 +520,7 @@ async function main() {
     };
     await stageSingleRound(cpD1, r1Transports, 'D1');
     assert.ok(capturedDefSys.length > 5000, 'ROUND_D1 system prompt must be built');
-    assert.equal(capturedDefSys.includes('REV 49 ORACLE HARDENING'), false, 'ITEM E: live Oracle dsys must NOT append stale REV 49 ORACLE HARDENING');
+    assert.equal(capturedDefSys.includes('REV 49 ORACLE HARDENING'), true, 'Rev 2: includeRev49SummaryTag: true restored intact (md_notes_rulings 893 & 901)');
     assert.ok(capturedDefSys.includes('SERVED PRESS ORDER.'), 'Live Oracle dsys must preserve SERVED PRESS ORDER');
   });
 
