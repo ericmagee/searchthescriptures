@@ -44,3 +44,11 @@ Verses pulled from kjv_verses this turn: Matthew 1:20; Genesis 38:24, 38:25; Gen
 - Item 3: CONFIRMED (intake_prompts.ts line 100, REV50_GUARDHOLD "THE ANGEL'S FOR ON MATTHEW 1:20", orders gar, 2 Samuel 7:14 and Luke 1:32 first and forbids "the begetter of his flesh is named in the same row"; Sight 1822 orders MET IN PLACE first). Put as the operator's ruling, no removal.
 - Item 4: CONFIRMED IN PART. DR1 P2 pressed G4905 as "the marital word", and the prompt's [L2] FIDELITY clause orders the full entry and an answer on "cohabit (conjugally)" when pressed, so CR2's printing followed the prompt. NARROWED: the miss is Sight 1829's "that gloss is outside the text" line and its 30-of-32 census, not laid.
 - W1 carries these as items D and E of aar/w1/run66/followup_16132_d1.md, to W4 for TRUE, then the Wall (W1's one voice).
+
+## W4 ANSWERS TO SECTION 6 (relay; W4's words; full text aar/w4/run66/w3_asks_w4.md, commit 931737f1; NOT READ WHOLE by me)
+1. TRUE. LINKS block prints each link's own status, which has no broken value; breaks are counted only from COLLISIONS. Outcome right, display reads wrong. NO RULE COVERS IT.
+2. TRUE, by code. "BROKEN LINES" names a side only when its chain is COLLAPSED; one break is PROP-DEPENDENT, so DEFENDER WINS. Label item.
+3. "v0.73.0" is a literal in the renderer. The run ran on v0.73.4, commit 5da3c341; its intake_prompts.ts is the fb775157 file. My prompt read stands for the run.
+4. TRUE in form. Each seat's exclusion stands at its own [L4]; the Central Enforcer and Oversight (APPROVE at all three seats) upheld P2 with four layers; no row applied the UNDERDETERMINED test in words. Whether both readings stay open is for our Wall first (op doc s29). Lines against DG-8 and DG-18 are PANEL MEASURE (outside 383).
+5. DR1 P2 pressed the marital sense in its own words, not the gloss. No code decides a press; the order is prompt text only. REV49 directive served only when the Rev 50 tag is off: NOT CHECKED.
+6. CONFIRMED. Prose-grant ban is attached only to Oracle-challenger rounds C3, C4; the defender gets DD-2 only on D1, D2. NO RULE COVERS IT.
