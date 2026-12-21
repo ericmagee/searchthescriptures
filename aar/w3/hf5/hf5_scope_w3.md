@@ -40,3 +40,6 @@ Read; the reader now takes readVersesByRefs or readKjvVerses. No finding.
 
 ## Older tests changed
 phase68: version string, and one test re-seated with a judge that breaks blind, so the count of reconsidered judges moved from 3 to 2. That follows Item 1. phase69, phase70: version string only.
+
+## W4 check (20:17 CST 12-20; aar/w4/hf5/hf5_s1_and_grade_true_w4.md section D)
+TRUE: 1d, 2a, 2b, 2c, 2d, 2e, 3a (9 of 11 TRUE), 3b, 3c, 3d. 1c TRUE in form with one correction: D4 stays BROKEN in all THREE ledgers, not two (chatgpt ACCEPTed P2 at reconsideration; its stored line 60 is DEFENDER_LINK_BROKEN). Not replayed by W4. S2 withdrawal: NOT CHECKED by W4.
