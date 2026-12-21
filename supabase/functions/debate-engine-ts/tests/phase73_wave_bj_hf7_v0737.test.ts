@@ -52,12 +52,12 @@ console.log('=== Phase 73: Wave BJ Hotfix 7 (v0.73.7) Verification Suite ===\n')
 // ---------------------------------------------------------------------------
 // T1: Ruling 1 -- Matthew 1:20 Answer Order Follows Served Sight 1822
 // ---------------------------------------------------------------------------
-test('T1 (Ruling 1): REV50_GUARDHOLD defers Matthew 1:20 press order to served sight and aligns THE ANGEL\'S "FOR" with REV49 item (8)', () => {
+test('T1 (Ruling 1): REV50_GUARDHOLD defers Matthew 1:20 press order to Sight 1822 and aligns THE ANGEL\'S "FOR" with REV49 item (8)', () => {
   assert.ok(
     REV50_GUARDHOLD.includes(
-      'On Matthew 1:20 or Luke 1:35, follow the answering order given in your served sight for the press, include the womb/conception witnesses (Luke 1:15 and Galatians 4:29), and retain Luke 1:15 in your close rather than leaning on Acts 10:38 alone.',
+      'On Matthew 1:20 or Luke 1:35, follow the answering order given in Sight 1822 for the press, include the womb/conception witnesses (Luke 1:15 and Galatians 4:29), and retain Luke 1:15 in your close rather than leaning on Acts 10:38 alone.',
     ),
-    'Clause 1a must defer answering order to served sight while keeping Luke 1:15 and Galatians 4:29',
+    'Clause 1a must name Sight 1822 for the press answering order while keeping Luke 1:15 and Galatians 4:29',
   );
   assert.ok(
     !REV50_GUARDHOLD.includes('lay the womb/conception witnesses first'),

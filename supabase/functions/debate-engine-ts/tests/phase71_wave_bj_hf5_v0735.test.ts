@@ -473,8 +473,8 @@ async function main() {
     assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
     assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f', 'Plain dsys sha256_16 must remain 7f5ad0ecb993c91f');
 
-    // Hotfix 7 (v0.73.7 / WALL-16169 operator rulings): REV50_GUARDHOLD aligned to Sight 1822 press order & REV49 item (8)
-    assert.ok(REV50_GUARDHOLD.includes('follow the answering order given in your served sight for the press'), 'REV50_GUARDHOLD aligned to Sight 1822 press order (WALL-16169 Ruling 1)');
+    // Hotfix 7 (v0.73.7 / WALL-16169 + WALL-16175 F1-7): REV50_GUARDHOLD aligned to Sight 1822 press order & REV49 item (8)
+    assert.ok(REV50_GUARDHOLD.includes('follow the answering order given in Sight 1822 for the press'), 'REV50_GUARDHOLD aligned to Sight 1822 press order (WALL-16169 Ruling 1 + WALL-16175 F1-7)');
     assert.ok(!REV50_GUARDHOLD.includes('womb/conception witnesses first'), 'Old prompt-forced womb/conception first order removed');
     assert.ok(!REV50_GUARDHOLD.includes('answer "for" directly before any parallel'), 'Old "before any parallel" order conflict removed');
     assert.ok(REV50_ORACLE_R41.includes('SERVED PRESS ORDER.'), 'REV50_ORACLE_R41 SERVED PRESS ORDER must remain active');
