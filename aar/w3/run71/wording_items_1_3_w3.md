@@ -1,4 +1,4 @@
-# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 5, W4 S1 corrections, F1 to F3 and W1 C6 applied; for W1 grade)
+# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 6, W4 S1 corrections, F1 to F3, W1 C6 and the sentence-count revision applied; for W1 grade)
 
 Engine 95fbeb02, prompts/panel_prompts.ts. BEFORE lines are pasted from the printed file. AFTER keeps every BEFORE word and adds sentences only (operator 09:14 CST 12-15: "Each stage needs to keep the same contents"; row 893). Rule lines only, no coaching (operator 14:48 CST 12-14).
 
@@ -8,7 +8,7 @@ BEFORE:
 2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).
 
 AFTER (the BEFORE text whole, then these sentences added at its end):
-KEPT-LIMB RULE (both sides): a narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries every touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
+KEPT-LIMB RULE (both sides): a narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries every touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, every touched Round 1 position sentence and name the kept words that carry each; an entry without both for every touched sentence is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
 
 Source of the added words: PANEL_JUDGE_SYS_BASE, line 180: "A narrowing is spared ONLY when the kept limb by itself still carries every touched R1 Position sentence. On each narrowed link, quote every touched R1 Position sentence and name the kept words that carry it, or count the link CONCEDED".
 
@@ -27,7 +27,7 @@ BEFORE:
    - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).
 
 AFTER (the BEFORE text whole, then):
-REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On a "NARROWED_SPARED" entry the quoted Round 1 sentence is given whole; the rest of `reason` field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.
+REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On a "NARROWED_SPARED" entry each quoted Round 1 sentence is given whole; the rest of `reason` field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.
 
 ## Draft 2: W4's S1 corrections applied (aar/w4/run71/wording_1_3_s1_w4.md)
 
@@ -49,6 +49,10 @@ REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on 
 
 - F2: the verse-naming sentence of the REASON RULE now opens "On a collision", so it does not bind a "NARROWED_SPARED" link reason, where no verse is pressed.
 - F3: the D5 figure in the Draft 3 note is corrected to W4's measured 183 characters.
+
+## Draft 6: every touched sentence quoted
+
+- W1 relay 15:05 CST 12-21 (the operator's 14:59 and 15:00 CST ruling as W1 reports it, not read by me): the two free narrowings count sentences, not links. Item 1a now orders the quote of every touched Round 1 position sentence, with the kept words that carry each, so the quotes match a per-sentence count. This also follows line 180 ("quote every touched R1 Position sentence"). Item 3 reads "each quoted Round 1 sentence is given whole".
 
 ## Points for the grade
 
