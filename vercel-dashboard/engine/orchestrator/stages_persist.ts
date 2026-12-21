@@ -504,17 +504,19 @@ function buildCostSectionMarkdown(
 }
 
 export function computeDebateRuntimeSec(cp: DebateCheckpoint, nowMs?: number): number {
-  const stageValues = Object.values(cp.stage_times || {});
   const starts: number[] = [];
   const ends: number[] = [];
   let sumMs = 0;
   const cpStart = cp.created_at ? Date.parse(cp.created_at) : NaN;
   if (Number.isFinite(cpStart)) starts.push(cpStart);
-  for (const st of stageValues) {
+  for (const [stageKey, st] of Object.entries(cp.stage_times || {})) {
     if (!st || typeof st !== 'object') continue;
+    // Exclude PERSIST_AND_DRIVE so render-time transcripts (formatted before PERSIST_AND_DRIVE finishes)
+    // match the saved checkpoint and SQL dash_odv1_debates()/dash_odv1_by_id() to the exact second.
+    if (stageKey === 'PERSIST_AND_DRIVE') continue;
     const s = st.started_at ? Date.parse(st.started_at) : NaN;
     const e = st.finished_at ? Date.parse(st.finished_at) : NaN;
-    if (Number.isFinite(s)) starts.push(s);
+    if (Number.isFinite(s) && !Number.isFinite(cpStart)) starts.push(s);
     if (Number.isFinite(e)) ends.push(e);
     if (Number.isFinite(Number(st.elapsed_ms)) && Number(st.elapsed_ms) > 0) {
       sumMs += Number(st.elapsed_ms);
