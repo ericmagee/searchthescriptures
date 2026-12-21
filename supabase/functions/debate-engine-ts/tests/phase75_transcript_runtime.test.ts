@@ -1,19 +1,22 @@
 /**
- * Phase 75: Transcript Page-1 Runtime (`debate-engine-ts v0.73.9`, Hotfix 9 Rev 2) Verification Suite.
+ * Phase 75: Transcript Page-1 Runtime (`debate-engine-ts v0.73.9`, Hotfix 9 Rev 3) Verification Suite.
  *
  * Verifies unified debate runtime on page 1 across all 3 surfaces (operator order `2026-12-21 08:59 CST`
- * + `WALL-16187` F1-9 & N2-9 fixes):
+ * + `WALL-16187` F1-9 & N2-9 + `WALL-16203` F1-9r2, N3-9 & N5-9 fixes):
  * - T1 (Drive Transcript + Render-Time Parity): `computeDebateRuntimeSec` & `formatDebateRuntime` +
  *   `formatDebateMarkdown` on real stored Run 67 (`2907s` -> `48m 27s`), Run 64 (`2390s` -> `39m 50s`),
- *   and Run 66 (`3052s` -> `50m 52s`), verified IDENTICAL across render-time checkpoint (before
- *   `PERSIST_AND_DRIVE` is stamped), final saved checkpoint, and SQL `runtime_sec` formula.
+ *   Run 66 (`3052s` -> `50m 52s`), Run 69 (`2611s` -> `43m 31s`), and Run 70 (`2859s` -> `47m 39s`),
+ *   plus `N3-9` (missing `cp.created_at` / no finished stages) and `N5-9` (malformed ISO timestamp),
+ *   verified IDENTICAL across render-time checkpoint, final saved checkpoint, and SQL helper formula.
  * - T2 (Dashboard UI): `odv1.js` `odOpen` renders `Runtime` in BOTH top `.meta` badge strip AND
  *   the `Summary` card right next to `Date` (omits cleanly when `runtime_sec` is `0`/`null`),
  *   and `patch.js` + `index.html` carry synchronized `?v=20261221a` cache-bust tags.
- * - T3 (Guarded SQL): `sql/dash_odv1_by_id_runtime/{apply,revert}_dash_odv1_by_id_runtime.sql`
- *   align BOTH `dash_odv1_by_id(uuid)` (`6e2edd0c48d80a110996ef412db75489` -> `947ee29bee6e116a1960d54f10d6e985`)
- *   and `dash_odv1_debates()` (`7df580f0153747710adcdffed758915f` -> `71df15c9b47b6f385af03d7cc0a6d39a`),
- *   carry prior-state guards on BOTH apply and revert (`WALL-16187 N2-9`), exact grants, and balanced parens.
+ * - T3 (Guarded Fast SQL, `F1-9r2`): `sql/dash_odv1_by_id_runtime/{apply,revert}_dash_odv1_by_id_runtime.sql`
+ *   adds inline `debate_checkpoints.runtime_sec integer` + `BEFORE` trigger + one-time backfill and aligns
+ *   BOTH `dash_odv1_by_id(uuid)` (`6e2edd0c48d80a110996ef412db75489` -> `710dae93ec9a7c852765be35ab3902b5`)
+ *   and `dash_odv1_debates()` (`7df580f0153747710adcdffed758915f` -> `5a69ca7727b5201d123ea5431c27c788`)
+ *   with ZERO `dc.checkpoint` TOAST reads, safe `EXCEPTION WHEN others` timestamp parsing (`N5-9`),
+ *   prior-state guards on BOTH apply and revert (`N2-9`), exact `ASK 494 A2` grants, and balanced parens.
  * - T4 (Scope Lock): `SERVICE_VERSION === '0.73.9'`, `REV50_GUARDHOLD` & Plain `csys`/`dsys` locked.
  */
 
@@ -57,24 +60,48 @@ function evalSqlRuntimeSec(row: {
   checkpoint?: DebateCheckpoint;
 }): number {
   const cp = row.checkpoint;
+  const cpStart = cp?.created_at ? Date.parse(cp.created_at) : NaN;
   const st = cp?.stage_times;
-  let endMs = NaN;
+  let minStageStart = NaN;
+  let maxFin = NaN;
+  let sumMs = 0;
   if (st && typeof st === 'object' && !Array.isArray(st)) {
     for (const [k, v] of Object.entries(st)) {
       if (k === 'PERSIST_AND_DRIVE' || !v || typeof v !== 'object') continue;
-      const fin = v.finished_at ? Date.parse(v.finished_at) : NaN;
-      if (Number.isFinite(fin) && (!Number.isFinite(endMs) || fin > endMs)) {
-        endMs = fin;
+      if (!Number.isFinite(cpStart) && v.started_at) {
+        const s = Date.parse(v.started_at);
+        if (Number.isFinite(s) && (!Number.isFinite(minStageStart) || s < minStageStart)) {
+          minStageStart = s;
+        }
       }
+      if (v.finished_at) {
+        const fin = Date.parse(v.finished_at);
+        if (Number.isFinite(fin) && (!Number.isFinite(maxFin) || fin > maxFin)) {
+          maxFin = fin;
+        }
+      }
+      const el = Number(v.elapsed_ms);
+      if (Number.isFinite(el) && el > 0) sumMs += el;
     }
   }
-  if (!Number.isFinite(endMs) && row.updated_at) {
-    endMs = Date.parse(row.updated_at);
+  const rowCreated = row.created_at ? Date.parse(row.created_at) : NaN;
+  const rowUpdated = row.updated_at ? Date.parse(row.updated_at) : NaN;
+  const startMs = Number.isFinite(cpStart)
+    ? cpStart
+    : Number.isFinite(minStageStart)
+      ? minStageStart
+      : rowCreated;
+  if (Number.isFinite(maxFin)) {
+    if (Number.isFinite(startMs) && maxFin > startMs) {
+      return Math.floor((maxFin - startMs) / 1000);
+    }
+    return Math.max(0, Math.floor(sumMs / 1000));
   }
-  const startStr = cp?.created_at || row.created_at || '';
-  const startMs = startStr ? Date.parse(startStr) : NaN;
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 0;
-  return Math.max(0, Math.floor((endMs - startMs) / 1000));
+  if (sumMs > 0) return Math.floor(sumMs / 1000);
+  if (Number.isFinite(startMs) && Number.isFinite(rowUpdated) && rowUpdated > startMs) {
+    return Math.floor((rowUpdated - startMs) / 1000);
+  }
+  return 0;
 }
 
 let passed = 0;
@@ -93,16 +120,18 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main() {
-  console.log('=== Phase 75: Transcript Page-1 Runtime (v0.73.9 Hotfix 9 Rev 2) Verification Suite ===\n');
+  console.log('=== Phase 75: Transcript Page-1 Runtime (v0.73.9 Hotfix 9 Rev 3) Verification Suite ===\n');
 
   // -------------------------------------------------------------------------
-  // T1: Drive Transcript + Render-Time Parity Across Run 67, Run 64, Run 66
+  // T1: Drive Transcript + Render-Time Parity Across Runs 64, 66, 67, 69, 70 + N3-9/N5-9
   // -------------------------------------------------------------------------
-  await test('T1 (Drive Transcript + Render-Time Parity): Run 67 (2907s/48m 27s), Run 64 (2390s/39m 50s), and Run 66 (3052s/50m 52s) match to the exact second across render-time cp, final cp, and SQL', () => {
+  await test('T1 (Drive Transcript + Render-Time Parity): Runs 64, 66, 67, 69, 70 + N3-9/N5-9 edge cases match to the exact second across render-time cp, final cp, and SQL helper', () => {
     const cases: Array<{ rel: string; expectedSec: number; expectedStr: string }> = [
       { rel: 'inputs/ts67/checkpoint.json', expectedSec: 2907, expectedStr: '48m 27s' },
       { rel: 'inputs/ts64/checkpoint.json', expectedSec: 2390, expectedStr: '39m 50s' },
       { rel: 'inputs/ts66/checkpoint.json', expectedSec: 3052, expectedStr: '50m 52s' },
+      { rel: 'inputs/ts69/checkpoint.json', expectedSec: 2611, expectedStr: '43m 31s' },
+      { rel: 'inputs/ts70/checkpoint.json', expectedSec: 2859, expectedStr: '47m 39s' },
     ];
 
     let ts67RenderCp: DebateCheckpoint | null = null;
@@ -156,6 +185,32 @@ async function main() {
     assert.ok(
       incompleteMd.includes('**Date:** 2026-12-21\n**Runtime:** 48m 27s\n**Topic:**'),
       'Incomplete transcript must place **Runtime:** right under **Date:** on page 1',
+    );
+
+    // N3-9 & N5-9 edge cases: missing cp.created_at, elapsed_ms-only stage, malformed ISO timestamp
+    const edgeMissingCpStart = {
+      stage_times: {
+        INIT: { started_at: '2026-12-21T10:00:00.000Z', finished_at: '2026-12-21T10:01:30.900Z' },
+        BAD: { finished_at: 'not-an-iso-date', elapsed_ms: 0 },
+      },
+    } as unknown as DebateCheckpoint;
+    assert.equal(computeDebateRuntimeSec(edgeMissingCpStart), 90);
+    assert.equal(evalSqlRuntimeSec({ checkpoint: edgeMissingCpStart }), 90);
+
+    const edgeNoFinished = {
+      created_at: '2026-12-21T10:00:00.000Z',
+      stage_times: {
+        INIT: { started_at: '2026-12-21T10:00:00.000Z', elapsed_ms: 12500 },
+      },
+    } as unknown as DebateCheckpoint;
+    assert.equal(computeDebateRuntimeSec(edgeNoFinished, Date.parse('2026-12-21T10:05:00.000Z')), 12);
+    assert.equal(
+      evalSqlRuntimeSec({
+        created_at: '2026-12-21T10:00:00.000Z',
+        updated_at: '2026-12-21T10:05:00.000Z',
+        checkpoint: edgeNoFinished,
+      }),
+      12,
     );
   });
 
@@ -254,9 +309,9 @@ async function main() {
   });
 
   // -------------------------------------------------------------------------
-  // T3: Guarded SQL Apply/Revert Parity for BOTH dash_odv1_by_id & dash_odv1_debates
+  // T3: Guarded Fast SQL (F1-9r2): Inline `debate_checkpoints.runtime_sec` + 0 TOAST reads
   // -------------------------------------------------------------------------
-  await test('T3 (SQL Scripts): apply & revert scripts align both dash_odv1_by_id and dash_odv1_debates with exact MD5s, prior-state guards on BOTH scripts (N2-9), and balanced parens', () => {
+  await test('T3 (SQL Scripts F1-9r2): inline debate_checkpoints.runtime_sec + trigger + backfill, 0 dc.checkpoint reads in dashboard RPCs, N5-9 safe parsing, N2-9 revert guards, exact MD5s & grants', () => {
     const applySql = fs.readFileSync(
       path.join(REPO_ROOT, 'sql/dash_odv1_by_id_runtime/apply_dash_odv1_by_id_runtime.sql'),
       'utf8',
@@ -279,18 +334,20 @@ async function main() {
     };
     const applyBodies = extractBodies(applySql);
     const revertBodies = extractBodies(revertSql);
-    assert.equal(applyBodies.length, 2, 'apply SQL must define both dash_odv1_by_id and dash_odv1_debates');
+    assert.equal(applyBodies.length, 4, 'apply SQL must define compute helper, trigger fn, dash_odv1_by_id, and dash_odv1_debates');
     assert.equal(revertBodies.length, 2, 'revert SQL must restore both dash_odv1_by_id and dash_odv1_debates');
 
-    const [applyById, applyDebates] = applyBodies;
+    const [applyHelper, applyTrigFn, applyById, applyDebates] = applyBodies;
     const [revertById, revertDebates] = revertBodies;
 
     assert.equal(md5(revertById), '6e2edd0c48d80a110996ef412db75489', 'Revert dash_odv1_by_id prosrc_md5 mismatch');
-    assert.equal(md5(applyById), '947ee29bee6e116a1960d54f10d6e985', 'Apply dash_odv1_by_id prosrc_md5 mismatch');
+    assert.equal(md5(applyById), '710dae93ec9a7c852765be35ab3902b5', 'Apply dash_odv1_by_id prosrc_md5 mismatch');
     assert.equal(md5(revertDebates), '7df580f0153747710adcdffed758915f', 'Revert dash_odv1_debates prosrc_md5 mismatch');
-    assert.equal(md5(applyDebates), '71df15c9b47b6f385af03d7cc0a6d39a', 'Apply dash_odv1_debates prosrc_md5 mismatch');
+    assert.equal(md5(applyDebates), '5a69ca7727b5201d123ea5431c27c788', 'Apply dash_odv1_debates prosrc_md5 mismatch');
 
     for (const [label, body] of [
+      ['applyHelper', applyHelper],
+      ['applyTrigFn', applyTrigFn],
       ['applyById', applyById],
       ['applyDebates', applyDebates],
       ['revertById', revertById],
@@ -303,22 +360,39 @@ async function main() {
       );
     }
 
-    // Identical unified runtime_sec expression in BOTH apply functions (differing only in table qualifier)
-    const formulaById =
-      "(select greatest(0, floor(extract(epoch from (coalesce((select max((st.value->>'finished_at')::timestamptz) from jsonb_each(case when jsonb_typeof(dc.checkpoint->'stage_times') = 'object' then dc.checkpoint->'stage_times' else '{}'::jsonb end) as st where st.key <> 'PERSIST_AND_DRIVE' and jsonb_typeof(st.value) = 'object' and nullif(st.value->>'finished_at', '') is not null), dc.updated_at) - coalesce(nullif(dc.checkpoint->>'created_at', '')::timestamptz, dc.created_at)))))::int from debate_checkpoints dc where dc.run_token = debate_results.run_token limit 1) as runtime_sec";
-    const formulaDebates = formulaById.replace('debate_results.run_token', 'r.run_token');
-    assert.ok(applyById.includes(formulaById), 'dash_odv1_by_id must carry unified render-time floor formula');
-    assert.ok(applyDebates.includes(formulaDebates), 'dash_odv1_debates must carry identical unified render-time floor formula');
+    // F1-9r2 performance invariant: ZERO `dc.checkpoint` / `checkpoint->` / `jsonb_each` reads in either dashboard RPC!
+    assert.equal(/dc\.checkpoint|checkpoint->|jsonb_each/.test(applyById), false, 'dash_odv1_by_id must NOT read dc.checkpoint JSONB (F1-9r2)');
+    assert.equal(/dc\.checkpoint|checkpoint->|jsonb_each/.test(applyDebates), false, 'dash_odv1_debates must NOT read dc.checkpoint JSONB (F1-9r2)');
+
+    const fastExprById =
+      '(select coalesce(dc.runtime_sec, greatest(0, floor(extract(epoch from (dc.updated_at - dc.created_at))))::int) from debate_checkpoints dc where dc.run_token = debate_results.run_token limit 1) as runtime_sec';
+    const fastExprDebates = fastExprById.replace('debate_results.run_token', 'r.run_token');
+    assert.ok(applyById.includes(fastExprById), 'dash_odv1_by_id must read inline dc.runtime_sec');
+    assert.ok(applyDebates.includes(fastExprDebates), 'dash_odv1_debates must read inline dc.runtime_sec');
+
+    // N5-9 safe parsing & trigger/backfill invariants
+    assert.ok(applyHelper.includes('EXCEPTION WHEN others THEN'), 'odv1_compute_checkpoint_runtime_sec must trap malformed timestamps (N5-9)');
+    assert.ok(applyHelper.includes("v_stage_key = 'PERSIST_AND_DRIVE'"), 'odv1_compute_checkpoint_runtime_sec must exclude PERSIST_AND_DRIVE');
+    assert.ok(applySql.includes('ADD COLUMN runtime_sec integer;'));
+    assert.ok(applySql.includes('BEFORE INSERT OR UPDATE OF checkpoint, created_at, updated_at'));
+    assert.ok(applySql.includes('UPDATE public.debate_checkpoints'));
+    assert.ok(revertSql.includes('DROP TRIGGER IF EXISTS trg_debate_checkpoints_runtime_sec'));
+    assert.ok(revertSql.includes('DROP COLUMN IF EXISTS runtime_sec;'));
 
     // Prior-state guards on BOTH apply AND revert (`WALL-16187 N2-9`)
     assert.ok(applySql.includes("IF v_by_id_md5 IS DISTINCT FROM '6e2edd0c48d80a110996ef412db75489'"));
     assert.ok(applySql.includes("IF v_debates_md5 IS DISTINCT FROM '7df580f0153747710adcdffed758915f'"));
-    assert.ok(revertSql.includes("DO $guard$"), 'WALL-16187 N2-9: revert SQL must have prior-state DO $guard$ block');
-    assert.ok(revertSql.includes("IF v_by_id_md5 IS DISTINCT FROM '947ee29bee6e116a1960d54f10d6e985'"));
-    assert.ok(revertSql.includes("IF v_debates_md5 IS DISTINCT FROM '71df15c9b47b6f385af03d7cc0a6d39a'"));
+    assert.ok(revertSql.includes('DO $guard$'), 'WALL-16187 N2-9: revert SQL must have prior-state DO $guard$ block');
+    assert.ok(revertSql.includes("IF v_by_id_md5 IS DISTINCT FROM '710dae93ec9a7c852765be35ab3902b5'"));
+    assert.ok(revertSql.includes("IF v_debates_md5 IS DISTINCT FROM '5a69ca7727b5201d123ea5431c27c788'"));
 
-    // Exact grants preserved on both functions in both scripts
+    // Exact ASK 494 A2 grants preserved on all functions
+    assert.ok(applySql.includes('REVOKE ALL ON FUNCTION public.odv1_compute_checkpoint_runtime_sec(jsonb, timestamptz, timestamptz) FROM PUBLIC, anon, authenticated;'));
+    assert.ok(applySql.includes('GRANT EXECUTE ON FUNCTION public.odv1_compute_checkpoint_runtime_sec(jsonb, timestamptz, timestamptz) TO postgres, service_role, lab_seat;'));
+    assert.ok(applySql.includes('REVOKE ALL ON FUNCTION public.odv1_trg_checkpoint_runtime_sec() FROM PUBLIC, anon, authenticated;'));
+    assert.ok(applySql.includes('GRANT EXECUTE ON FUNCTION public.odv1_trg_checkpoint_runtime_sec() TO postgres, service_role, lab_seat;'));
     for (const sql of [applySql, revertSql]) {
+      assert.ok(sql.includes('BEGIN;') && sql.includes('COMMIT;'), 'SQL script must be wrapped in BEGIN/COMMIT');
       assert.ok(sql.includes("SET LOCAL truth.session_id = 'Anti_Neon_C1';"));
       assert.ok(sql.includes('REVOKE ALL ON FUNCTION public.dash_odv1_by_id(uuid) FROM PUBLIC, anon, authenticated;'));
       assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.dash_odv1_by_id(uuid) TO postgres, service_role, lab_seat;'));

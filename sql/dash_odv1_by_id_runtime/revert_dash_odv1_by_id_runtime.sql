@@ -1,11 +1,15 @@
--- Wave BJ Hotfix 9 Rev 2 (WALL-16187 F1-9 & N2-9) REVERT
+-- Wave BJ Hotfix 9 Rev 3 (WALL-16203 F1-9r2 + N2-9) REVERT
 -- Restores prior live `public.dash_odv1_by_id(uuid)` (`6e2edd0c48d80a110996ef412db75489`)
 -- and prior live `public.dash_odv1_debates()` (`7df580f0153747710adcdffed758915f`),
--- guarded by prior-state prosrc_md5 assertions (`operational_doc s30`, `WALL-16187 N2-9`).
+-- and removes `trg_debate_checkpoints_runtime_sec`, `odv1_trg_checkpoint_runtime_sec()`,
+-- `odv1_compute_checkpoint_runtime_sec(jsonb, timestamptz, timestamptz)`, and
+-- `debate_checkpoints.runtime_sec`, guarded by prior-state assertions (`operational_doc s30`, `N2-9`).
+
+BEGIN;
 
 SET LOCAL truth.session_id = 'Anti_Neon_C1';
 
--- 1. Prior-state guards (WALL-16187 N2-9): refuse unless live bodies match applied Rev 2 hashes.
+-- 1. Prior-state guards (WALL-16187 N2-9): refuse unless live bodies match applied Rev 3 hashes.
 DO $guard$
 DECLARE
   v_by_id_md5 text;
@@ -16,8 +20,8 @@ BEGIN
    WHERE pronamespace = 'public'::regnamespace
      AND proname = 'dash_odv1_by_id'
      AND oid::regprocedure::text = 'dash_odv1_by_id(uuid)';
-  IF v_by_id_md5 IS DISTINCT FROM '947ee29bee6e116a1960d54f10d6e985' THEN
-    RAISE EXCEPTION 'dash_odv1_by_id_runtime revert pre-check failed: expected 947ee29bee6e116a1960d54f10d6e985, got %', COALESCE(v_by_id_md5, '<null>');
+  IF v_by_id_md5 IS DISTINCT FROM '710dae93ec9a7c852765be35ab3902b5' THEN
+    RAISE EXCEPTION 'dash_odv1_by_id_runtime revert pre-check failed: expected 710dae93ec9a7c852765be35ab3902b5, got %', COALESCE(v_by_id_md5, '<null>');
   END IF;
 
   SELECT md5(prosrc) INTO v_debates_md5
@@ -25,8 +29,8 @@ BEGIN
    WHERE pronamespace = 'public'::regnamespace
      AND proname = 'dash_odv1_debates'
      AND oid::regprocedure::text = 'dash_odv1_debates()';
-  IF v_debates_md5 IS DISTINCT FROM '71df15c9b47b6f385af03d7cc0a6d39a' THEN
-    RAISE EXCEPTION 'dash_odv1_debates_runtime revert pre-check failed: expected 71df15c9b47b6f385af03d7cc0a6d39a, got %', COALESCE(v_debates_md5, '<null>');
+  IF v_debates_md5 IS DISTINCT FROM '5a69ca7727b5201d123ea5431c27c788' THEN
+    RAISE EXCEPTION 'dash_odv1_debates_runtime revert pre-check failed: expected 5a69ca7727b5201d123ea5431c27c788, got %', COALESCE(v_debates_md5, '<null>');
   END IF;
 END;
 $guard$;
@@ -81,17 +85,24 @@ AS $function$
     order by r.created_at desc limit 40) x;
 $function$;
 
--- 4. Preserve exact live grants.
+-- 4. Remove trigger, helper functions, and `debate_checkpoints.runtime_sec` column.
+DROP TRIGGER IF EXISTS trg_debate_checkpoints_runtime_sec ON public.debate_checkpoints;
+DROP FUNCTION IF EXISTS public.odv1_trg_checkpoint_runtime_sec();
+DROP FUNCTION IF EXISTS public.odv1_compute_checkpoint_runtime_sec(jsonb, timestamptz, timestamptz);
+ALTER TABLE public.debate_checkpoints DROP COLUMN IF EXISTS runtime_sec;
+
+-- 5. Preserve exact live grants.
 REVOKE ALL ON FUNCTION public.dash_odv1_by_id(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dash_odv1_by_id(uuid) TO postgres, service_role, lab_seat;
 REVOKE ALL ON FUNCTION public.dash_odv1_debates() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.dash_odv1_debates() TO postgres, service_role, lab_seat;
 
--- 5. Post-revert prosrc_md5 verification & audit log.
+-- 6. Post-revert verification & audit log.
 DO $verify$
 DECLARE
   v_by_id_md5 text;
   v_debates_md5 text;
+  v_has_col boolean;
 BEGIN
   SELECT md5(prosrc) INTO v_by_id_md5
     FROM pg_proc
@@ -111,11 +122,24 @@ BEGIN
     RAISE EXCEPTION 'dash_odv1_debates_runtime revert verification failed: expected 7df580f0153747710adcdffed758915f, got %', COALESCE(v_debates_md5, '<null>');
   END IF;
 
+  SELECT EXISTS (
+    SELECT 1
+      FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = 'debate_checkpoints'
+       AND column_name = 'runtime_sec'
+  ) INTO v_has_col;
+  IF v_has_col THEN
+    RAISE EXCEPTION 'debate_checkpoints.runtime_sec revert verification failed: column still exists';
+  END IF;
+
   PERFORM log_audit_event(
-    'DASHBOARD ODV1 RUNTIME SQL REVERT -- dash_odv1_by_id(uuid) + dash_odv1_debates()',
-    'Reverted dash_odv1_by_id(uuid) to ' || v_by_id_md5 || ' and dash_odv1_debates() to ' || v_debates_md5 || '; exact proacl grants preserved.',
+    'DASHBOARD ODV1 RUNTIME SQL REVERT (HF9 REV 3) -- dash_odv1_by_id(uuid) + dash_odv1_debates()',
+    'Reverted dash_odv1_by_id(uuid) to ' || v_by_id_md5 || ' and dash_odv1_debates() to ' || v_debates_md5 || ', and dropped debate_checkpoints.runtime_sec + trigger/helpers; exact proacl grants preserved.',
     'Anti_Neon_C1',
     truth_today()
   );
 END;
 $verify$;
+
+COMMIT;
