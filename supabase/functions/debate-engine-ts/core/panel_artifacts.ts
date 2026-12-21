@@ -449,7 +449,7 @@ export function buildGrantsLists(
   rounds: Record<string, string | null | undefined>,
 ): GrantsListsResult {
   const grantRe =
-    /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
+    /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
   const bareConcedeHeadingRe =
     /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
 

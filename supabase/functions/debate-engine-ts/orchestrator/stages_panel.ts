@@ -2032,7 +2032,9 @@ async function runWaveBjOversightPhaseForOutcomes(
   let oversightDecisions: OversightFinalDecision[] = [];
   const oversightSeat = cp.seats?.enforcer2 || cp.seats?.enforcer || null;
   if (transports && oversightSeat && (itemsToReview.length > 0 || dualAlarmSeats.length > 0)) {
-    const baseOvMsgs = buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats);
+    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
+    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
+    const baseOvMsgs = buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats, grantsListsBlock);
     const ovMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
     const t0 = Date.now();
     try {

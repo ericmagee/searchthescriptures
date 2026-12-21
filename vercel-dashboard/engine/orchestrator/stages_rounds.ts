@@ -1554,7 +1554,7 @@ export interface HarvestedGrantItem {
 }
 
 const GRANT_SENTENCE_RE =
-  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
 const BARE_CONCEDE_HEADING_RE =
   /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
 
@@ -3734,7 +3734,7 @@ export function splitForfeitSentences(text: string): string[] {
   const skipHeadingRe =
     /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS|GAPS\s+LEFT\s+OPEN)\b/i;
   const ownHeadingRe =
-    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
+    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES|FAULT\s+WRAP-?UP|FOUNDATIONAL\s+STAMP)\b/i;
   let inExcludedSection = false;
   for (const rawLine of String(text || '').split(/\r?\n/)) {
     const trimmed = rawLine.trim();

@@ -425,7 +425,7 @@ export function resolveEndpointUrl(fam: ProviderFamily, epUrl: string, cleanMode
   return epUrl;
 }
 
-function applyProviderWireRules(
+export function applyProviderWireRules(
   fam: ProviderFamily,
   rawModel: string,
   cleanBody: Record<string, unknown>,
@@ -434,6 +434,12 @@ function applyProviderWireRules(
   if (fam === 'deepseek') {
     if (/^(?:deepseek\/)?deepseek-v4\.1-flash-1017$/i.test(rawModel)) {
       out.model = 'deepseek-flash';
+    }
+  } else if (fam === 'anthropic') {
+    // Claude 5.x (e.g. claude-opus-5-6, claude-sonnet-5-6) enables adaptive thinking by default
+    // and rejects non-default temperature with HTTP 400.
+    if (/(?:^|\/)claude-(?:opus|sonnet|haiku)-5(?:[-.]|\b)/i.test(String(out.model || rawModel || ''))) {
+      delete out.temperature;
     }
   } else if (fam === 'openai') {
     // OpenAI direct: max_completion_tokens + MUST OMIT temperature (prevents HTTP 400 on reasoning models)
@@ -3427,8 +3433,8 @@ export function createMockTransports(
   const defaultModels: ModelSeatConfig[] = options.models || [
     { seat: 'oracle_def', fam: 'anthropic', family: 'anthropic', api_model: 'model-def-a', active: true, can_debate: true, max_tokens: 32000 },
     { seat: 'plain_chal', fam: 'openai', family: 'openai', api_model: 'model-chal-b', active: true, can_debate: true, max_tokens: 32000 },
-    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
-    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-sonnet-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.6', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-sonnet-5.6', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'minimax4', fam: 'openrouter', family: 'minimax', api_model: 'minimax/minimax-m4', active: true, can_debate: true, can_judge: false, max_tokens: 131072 },
     { seat: 'spark', fam: 'meta', family: 'meta', api_model: 'meta-muse-spark', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'judge_1', fam: 'gemini', family: 'gemini', api_model: 'model-judge-1', active: true, can_judge: true, max_tokens: 32000 },

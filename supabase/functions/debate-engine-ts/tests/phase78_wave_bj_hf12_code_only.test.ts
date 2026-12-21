@@ -132,22 +132,44 @@ await test('C1a: Run 71 CR4 captures all 3 Granted lines and skips bare What I c
   );
 });
 
-await test('C1b: Granted regex rejects bare stubs, mid-sentence opponent grants, and excluded opponent blocks', () => {
-  const gl = buildGrantsLists({
-    CR2: [
-      '## 0. What I concede (discipline)',
-      'Granted:',
-      'Granted   ',
-      '[L4] Granted:    ',
-      'The challenger has granted the origin as I name it.',
-      '[L2] hes (G3739), the feminine relative, granted by the challenger.',
-      'Granted: Luke 1:27 names Joseph as of the house of David.',
-      "OPPONENT'S GRANTS",
-      'Granted: this line is inside an excluded opponent block and must not leak.',
-    ].join('\n'),
-  });
-  assert.equal(gl.defenderGrants.length, 1);
-  assert.match(gl.defenderGrants[0].sentence, /^Granted: Luke 1:27 names Joseph/);
+await test('C1b + F6: Granted regex rejects bare stubs, mid-sentence opponent grants, excluded blocks, and opponent Granted by/in/from [...] lines while keeping own Granted in part / Granted as in lines', () => {
+  const cr2Text = [
+    '## 0. What I concede (discipline)',
+    'Granted:',
+    'Granted   ',
+    '[L4] Granted:    ',
+    'The challenger has granted the origin as I name it.',
+    '[L2] hes (G3739), the feminine relative, granted by the challenger.',
+    'Granted by the Challenger: Matthew 1:16 passive does not deny Joseph.',
+    'Granted in [DR3]: Acts 16:13 uses the same verb form enomizeto.',
+    'Granted from [DR2]: Luke 1:27 names Joseph of the house of David.',
+    'Granted in part: the phrase stands in Luke 3:23 without deciding paternity.',
+    'Granted as in Numbers 1:2: the pedigree is declared by the father\'s house.',
+    'Granted: Luke 1:27 names Joseph as of the house of David.',
+    "OPPONENT'S GRANTS",
+    'Granted: this line is inside an excluded opponent block and must not leak.',
+  ].join('\n');
+
+  const gl = buildGrantsLists({ CR2: cr2Text });
+  const glSents = gl.defenderGrants.map(g => g.sentence);
+  assert.equal(glSents.length, 3, `Expected 3 own grants, got: ${JSON.stringify(glSents)}`);
+  assert.ok(glSents.some(s => /^Granted in part:/.test(s)), 'F6: buildGrantsLists must keep "Granted in part:"');
+  assert.ok(glSents.some(s => /^Granted as in Numbers 1:2:/.test(s)), 'F6: buildGrantsLists must keep "Granted as in Numbers 1:2:"');
+  assert.ok(glSents.some(s => /^Granted: Luke 1:27 names Joseph/.test(s)), 'buildGrantsLists must keep "Granted: Luke 1:27..."');
+  assert.ok(
+    !glSents.some(s => /Granted by the Challenger|Granted in \[DR3\]|Granted from \[DR2\]/i.test(s)),
+    'F6: buildGrantsLists must reject Granted by / Granted in [DR3] / Granted from [DR2]',
+  );
+
+  const hd = harvestSideGrants([['CR2', cr2Text]]);
+  const hdTexts = hd.map(g => g.text);
+  assert.equal(hdTexts.length, 3, `Expected 3 harvested own grants, got: ${JSON.stringify(hdTexts)}`);
+  assert.ok(hdTexts.some(s => /^Granted in part:/.test(s)), 'F6: harvestSideGrants must keep "Granted in part:"');
+  assert.ok(hdTexts.some(s => /^Granted as in Numbers 1:2:/.test(s)), 'F6: harvestSideGrants must keep "Granted as in Numbers 1:2:"');
+  assert.ok(
+    !hdTexts.some(s => /Granted by the Challenger|Granted in \[DR3\]|Granted from \[DR2\]/i.test(s)),
+    'F6: harvestSideGrants must reject Granted by / Granted in [DR3] / Granted from [DR2]',
+  );
 });
 
 await test('C3: LedgerCollisionEntry.reason parses in parseJudgeLedgerJson and renders in renderLedgerMarkdown', () => {
@@ -401,7 +423,7 @@ await test('R6/V4: OPPONENT\'S GRANTS & CONTRADICTIONS do NOT exit on quoted/opp
     'splitForfeitSentences must retain own grant after ---',
   );
 
-  // Also verify unheaded top-level own structural heading (DECLARED CHAIN / CLOSING SYNTHESIS / UNSUPPORTED-[L4] PREMISES) exits cleanly
+  // Also verify unheaded top-level own structural headings (DECLARED CHAIN / CLOSING SYNTHESIS / UNSUPPORTED-[L4] PREMISES / FAULT WRAP-UP / FOUNDATIONAL STAMP) exit cleanly (F5)
   const ownHeadingResume = [
     "OPPONENT'S GRANTS",
     'LINK 3 [CR3]: NARROWED TO "still inside opponent block"',
@@ -411,6 +433,46 @@ await test('R6/V4: OPPONENT\'S GRANTS & CONTRADICTIONS do NOT exit on quoted/opp
   const glResume = buildGrantsLists({ CR4: ownHeadingResume });
   assert.equal(glResume.defenderGrants.length, 1);
   assert.match(glResume.defenderGrants[0].sentence, /Acts 16:13 uses the same verb enomizeto/);
+
+  // F5 (WALL-16305 scope): Plain-text GAPS LEFT OPEN followed by plain-text FAULT WRAP-UP and
+  // FOUNDATIONAL STAMP exits ONLY in splitForfeitSentences (NOT in buildGrantsLists / harvestSideGrants
+  // where FAULT WRAP-UP can list opponent grants)
+  const f5ClosingText = [
+    'GAPS LEFT OPEN',
+    'GAP: premise 1 [DR2] -- Luke 1:34 -- UNANSWERED',
+    'I withdraw the earlier house-register claim (inside GAPS LEFT OPEN block, must stay skipped).',
+    'FAULT WRAP-UP',
+    'I grant that Luke 1:27 names Joseph as of the house of David inside FAULT WRAP-UP.',
+    'GAPS LEFT OPEN',
+    'GAP: premise 2 [DR2] -- Matthew 1:20 -- UNANSWERED',
+    'FOUNDATIONAL STAMP',
+    'I concede that the earlier premise was reasserted inside FOUNDATIONAL STAMP.',
+  ].join('\n');
+  const f5Forfeit = splitForfeitSentences(f5ClosingText);
+  assert.ok(
+    !f5Forfeit.some(s => /inside GAPS LEFT OPEN block/i.test(s)),
+    'F5: splitForfeitSentences must skip text inside plain-text GAPS LEFT OPEN',
+  );
+  assert.ok(
+    f5Forfeit.some(s => /inside FAULT WRAP-UP/i.test(s)),
+    'F5: splitForfeitSentences must exit GAPS LEFT OPEN on plain-text FAULT WRAP-UP',
+  );
+  assert.ok(
+    f5Forfeit.some(s => /inside FOUNDATIONAL STAMP/i.test(s)),
+    'F5: splitForfeitSentences must exit GAPS LEFT OPEN on plain-text FOUNDATIONAL STAMP',
+  );
+  const f5Gl = buildGrantsLists({ CR4: f5ClosingText });
+  assert.equal(
+    f5Gl.defenderGrants.length,
+    0,
+    'F5 scope: buildGrantsLists stays excluded across plain-text FAULT WRAP-UP / FOUNDATIONAL STAMP after GAPS LEFT OPEN',
+  );
+  const f5Harvest = harvestSideGrants([['CR4', f5ClosingText]]);
+  assert.equal(
+    f5Harvest.length,
+    0,
+    'F5 scope: harvestSideGrants stays excluded across plain-text FAULT WRAP-UP / FOUNDATIONAL STAMP after GAPS LEFT OPEN',
+  );
 });
 
 await test('P1a + P2: Blind judge prompt preserves 879/880 BEFORE verbatim and appends W3 Draft 7 KEPT-LIMB, ROUND 1 POSITION DEFINITION, and REASON RULE', () => {
@@ -437,7 +499,7 @@ await test('P1a + P2: Blind judge prompt preserves 879/880 BEFORE verbatim and a
   );
   assert.ok(
     sys.includes(
-      '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches exactly one Round 1 position sentence of a link. A link with more than one Round 1 position sentence changed is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
+      '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches exactly one Round 1 position sentence of a link. A link with more than one Round 1 position sentence changed is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
     ),
     'P1a must preserve line 880 BEFORE verbatim and append W3 Draft 7 KEPT-LIMB + AG ROUND 1 POSITION DEFINITION verbatim',
   );
@@ -475,7 +537,7 @@ await test('P1b + C2 + P1c: Central Enforcer carries 5b + grantsListsBlock and O
     'C2: stages_panel.ts must pass grantsListsBlock into buildCentralEnforcerMessages',
   );
 
-  const ovMsgs = buildFinalOversightMessages({ CR1: 'test' }, [], []);
+  const ovMsgs = buildFinalOversightMessages({ CR1: 'test' }, [], [], grantsBlock);
   const ovSys = ovMsgs[0].content;
   assert.ok(
     ovSys.includes('- KEPT-LIMB & ONE-SENTENCE REWRITE CHECK (both sides): A link\'s Round 1 position is its declared line plus its layers:'),
@@ -484,6 +546,14 @@ await test('P1b + C2 + P1c: Central Enforcer carries 5b + grantsListsBlock and O
   assert.ok(
     ovSys.includes('APPROVE a CONCEDED grade (including a Central Enforcer NARROWED_SPARED-to-CONCEDED override)'),
     'P1c: Final Oversight must align APPROVE/VETO to actual Oversight inputs',
+  );
+  assert.ok(
+    ovSys.includes('NEUTRAL RECORD REPORTS:\n' + grantsBlock),
+    'F4: Final Oversight must inject grantsListsBlock under NEUTRAL RECORD REPORTS identically to blind judges & Central Enforcer',
+  );
+  assert.ok(
+    stagesPanelSrc.includes('buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats, grantsListsBlock)'),
+    'F4: stages_panel.ts must pass grantsListsBlock into buildFinalOversightMessages',
   );
 });
 
