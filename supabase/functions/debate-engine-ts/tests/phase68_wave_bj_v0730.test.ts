@@ -389,8 +389,8 @@ console.log('=== Phase 68: Wave BJ (v0.73.1) Verification Suite ===');
 // ---------------------------------------------------------------------------
 // 0. Version check
 // ---------------------------------------------------------------------------
-await test('T0: SERVICE_VERSION is bumped to 0.73.4', () => {
-  assert.equal(SERVICE_VERSION, '0.73.4');
+await test('T0: SERVICE_VERSION is bumped to 0.73.5', () => {
+  assert.equal(SERVICE_VERSION, '0.73.5');
 });
 
 // ---------------------------------------------------------------------------
@@ -898,6 +898,30 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
     collisions: [{ id: 'P1', def_link: 'D4', chal_link: 'C1', verse: 'Matthew 1:23', grade: 'DEFENDER_LINK_BROKEN' }],
   };
 
+  // Wave BJ Hotfix 5 (v0.73.5 Item 1): 0/3-blind E-CENTRAL-REF breaks are blocked; seat Reserve `helium`
+  // with a valid 4-part 1/3-blind `P1=DEFENDER_LINK_BROKEN` so `2/3` blind judges (`sol`, `chatgpt`) still
+  // disagree (triggering B2.5 on `sol` & `chatgpt` in E-RECON while `helium` keeps 1 broken non-keystone link -> DEFENDER WINS).
+  const goodLedgerHeliumOneBreak: VerdictLedger = {
+    ...goodLedgerDefWins,
+    answer_checks: [
+      { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:23', grade: 'MISSES', quoted_answer: 'the sign is laid on the account as a whole', layers: { ...VALID_LAYERS, l1: 'Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."' } },
+      goodLedgerDefWins.answer_checks[1],
+    ],
+    collisions: [
+      {
+        id: 'P1',
+        def_link: 'D4',
+        chal_link: 'C1',
+        verse: 'Matthew 1:23',
+        grade: 'DEFENDER_LINK_BROKEN',
+        pressed_verse: 'Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."',
+        quoted_answer: 'the sign is laid on the account as a whole',
+        why_not_fit: 'Matthew 1:23 renders the sign with parthenos (G3933) directly in the Gospel fulfillment.',
+        layers: { ...VALID_LAYERS, l1: 'Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."' },
+      },
+    ],
+  };
+
   const llmCalls: Array<{ stage: string; seat: string }> = [];
   const transports: OrchestratorTransports = {
     llm: {
@@ -910,6 +934,9 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
         ) {
           if (req.seat === 'spark') {
             return { text: JSON.stringify(badLedgerSpark), prompt_tokens: 100, completion_tokens: 50, cost_usd: 0.001 };
+          }
+          if (req.seat === 'helium') {
+            return { text: JSON.stringify(goodLedgerHeliumOneBreak), prompt_tokens: 100, completion_tokens: 50, cost_usd: 0.001 };
           }
           return { text: JSON.stringify(goodLedgerDefWins), prompt_tokens: 100, completion_tokens: 50, cost_usd: 0.001 };
         }
@@ -1068,7 +1095,7 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
   cp = await stageSendbackRereadGate(cp, transports);
   assert.equal(cp.stage_cursor, 'SENDBACK_REREAD_GATE');
   assert.equal(cp.wave_bj_phase, 'RECON_DONE');
-  assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_RECONSIDERATION').length, 3, 'All 3 judges reconsidered in Phase 3');
+  assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_RECONSIDERATION').length, 2, '2 disagreeing blind judges (sol, chatgpt) reconsidered in Phase 3 (helium already matched P1)');
   assert.equal(llmCalls.filter(c => c.stage === 'WAVE_BJ_OVERSIGHT_FINAL').length, 0, '0 stacked Oversight calls in Phase 3 step');
 
   // Phase 4 (E-OVERSIGHT-FINAL w/ B2.5) runs in its OWN fresh 720s step -> advances directly to SCORE_PANEL!

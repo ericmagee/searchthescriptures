@@ -1042,6 +1042,8 @@ export function buildFinalOversightMessages(
     pressed_verse?: string;
     quoted_answer?: string;
     why_not_fit?: string;
+    laid_verses?: string[];
+    omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
     reason?: string;
     layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
@@ -1055,7 +1057,7 @@ export function buildFinalOversightMessages(
     '',
     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
     '- For each `(seat, item_id)`, emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`).',
-    '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY: Inspect `pressed_verse`, `quoted_answer`, and `why_not_fit` directly. VETO any break that answers only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses standing in that block or round -- including any `why_not_fit` that lists `MEETS:` steps without refuting each named step; a misreading is NEVER a failed link) and VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break).',
+    '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY: Inspect `pressed_verse`, `quoted_answer`, and `why_not_fit` directly. VETO any break that answers only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses standing in that block or round -- including any `why_not_fit` that lists `MEETS:` steps without refuting each named step; a misreading is NEVER a failed link) and VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break). VETO any `DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN` override that recasts the debater\'s stated link into an unmade claim or ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge.',
     '- ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE + ' VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]), and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.',
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`): When a judge silently omitted a Central Enforcer disagreement in Reconsideration without a four-layer `HOLD` refutation, verify its adverse grade strictly against the transcript and VETO if ungrounded.',
     '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with the Central Enforcer reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding.',

@@ -2404,8 +2404,6 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
     guardsText: formatted.guardsText,
     conclusionsText: formatted.conclusionsText,
     tensionsText: formatted.tensionsText,
-    // Keep concise Rev 49 summary tag on Oracle side ONLY (Rulings 382/383; Challenger csys untouched!)
-    includeRev49SummaryTag: true,
   });
 }
 
@@ -4246,12 +4244,16 @@ export async function stageMidDebateGrants(
   const isOpenAiMdg =
     ergoSeat.fam === 'openai' ||
     /^gpt-/i.test(String(ergoSeat.api_model || '').replace(/^openai\//i, ''));
-  // Wave BF (`BUG-TS53-2`): OpenAI direct rejects max_completion_tokens > 128000 with HTTP 400
-  // (seen on `sol62` in TS53 & TS54 when forced to Ergo's 131072 floor). Respect seat ceiling for
-  // OpenAI (capped at 128000; default 16384 when unset) while preserving Ergo's >= 131072 floor.
+  // Wave BF (`BUG-TS53-2`) + Wave BJ Hotfix 5 (`v0.73.5`): OpenAI direct rejects max_completion_tokens > 128000,
+  // and Meta direct (`ember11`, `max_tokens: 64000`) must not be forced up to Ergo's 131072 floor.
+  // Preserve Ergo/Bedrock's >= 131072 floor while respecting every other seat's configured max_tokens (>= 16384).
+  const isBedrockMdg =
+    ergoSeat.fam === 'bedrock' || /ergo/i.test(String(ergoSeat.api_model || ''));
   const mdgMaxTokens = isOpenAiMdg
     ? Math.min(configuredMdgMaxTok > 0 ? configuredMdgMaxTok : 16384, 128000)
-    : Math.max(configuredMdgMaxTok, 131072);
+    : isBedrockMdg
+      ? Math.max(configuredMdgMaxTok, 131072)
+      : Math.max(configuredMdgMaxTok, 16384);
   const timeoutMs = Math.max(50, opts?.timeoutMs ?? MID_DEBATE_GRANTS_TIMEOUT_MS);
   const newCosts = [...cp.call_costs];
   const t0 = Date.now();
@@ -5076,8 +5078,8 @@ export function auditSynthesisChecksSK(
 
 /**
  * Stage 7 (`SYNTHESIS` -- Wave AG `Item 12` / `B1` Agnostic Four-Layer Member Synthesis):
- * calls `RS.synthesis` (`deepseek_debate`, `max_tokens >= 20000`, falling back to enforcer/judge[0]
- * only when `deepseek_debate` is absent in minimal mocks) with corpus-free `MEMBER_SYNTHESIS_SYS`
+ * calls `RS.synthesis` (`ember11` Meta Muse Ember 1.1, `max_tokens >= 20000`, falling back to legacy `deepseek_debate` / enforcer / judge[0]
+ * only when `ember11` is absent in minimal mocks) with corpus-free `MEMBER_SYNTHESIS_SYS`
  * + `buildMemberSynthesisUserPrompt` (ZERO Sights, Held Conclusions, Drift Guards, or internal
  * corpus text), then runs deterministic `auditMemberSynthesisLeaks` + `AUDIT v28` / `S-A..S-K`
  * post-synthesis checks (followed by `GROUNDING` KJV verification and `GPT-6.2 Sol` `E-SYN`).
@@ -7741,11 +7743,16 @@ async function buildPrePanelKjvMap(
     seen.add(key);
     missing.push({ book: ref.book, chapter: ref.chapter, verse: ref.verse });
   }
-  if (missing.length > 0 && transports?.db?.readKjvVerses) {
+  const dbAny = transports?.db as unknown as {
+    readVersesByRefs?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+    readKjvVerses?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+  };
+  const kjvReader = dbAny?.readVersesByRefs || dbAny?.readKjvVerses;
+  if (missing.length > 0 && typeof kjvReader === 'function') {
     let timer: ReturnType<typeof setTimeout> | null = null;
     try {
       const fetched = await Promise.race([
-        transports.db.readKjvVerses(missing),
+        kjvReader.call(transports!.db, missing),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error('pre-panel kjv hydrate timeout')), 20_000);
         }),

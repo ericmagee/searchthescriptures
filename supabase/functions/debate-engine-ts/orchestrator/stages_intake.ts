@@ -34,10 +34,10 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 };
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'mimo']);
-const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-/** Wave BG v0.70.0 (Ruling 174, 2026-12-19 08:41 CST): unified 9-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`sol62` #1 Primary Enforcer, `deepseek` #2 Backup/Oversight Enforcer, `ember11` slot 3, `helium` slot 4; `qwen4max` excluded; `grok` last). */
-export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'deepseek', 'ember11', 'helium', 'ergo', 'spark', 'minimax4', 'neon', 'grok'] as const;
-/** Wave BG v0.70.0 (Ruling 174, 2026-12-19 08:41 CST): Enforcer Copy 2/oversight and failover priority roster (`sol62` primary, `deepseek` backup/oversight; `grok` last). */
+export const SYNTHESIS_SEAT_NAME = 'ember11';
+/** Wave BJ Hotfix 5 v0.73.5 (2026-12-20 19:24 CST): unified 8-seat Enforcer primary, Copy 2/oversight, and failover priority roster (`sol62` #1 Primary Enforcer, `ember11` #2 Backup/Oversight Enforcer, `helium` slot 3; `deepseek` & `qwen4max` excluded; `grok` last). */
+export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'ember11', 'helium', 'ergo', 'spark', 'minimax4', 'neon', 'grok'] as const;
+/** Wave BJ Hotfix 5 v0.73.5 (2026-12-20 19:24 CST): Enforcer Copy 2/oversight and failover priority roster (`sol62` primary, `ember11` backup/oversight; `grok` last). */
 export const BACKUP_ENFORCER_ROSTER = PRIMARY_ENFORCER_ROSTER;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',
@@ -662,7 +662,7 @@ export function isPostureAccepted(replyText: unknown): boolean {
 /**
  * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 3 (`Resolve Seats` `__EF2`), updated
  * in Wave R v2 (operator 05:54/06:00 CST): picks the first active seat in
- * `BACKUP_ENFORCER_ROSTER` (`['helium','sol62','ember11','ergo','spark','minimax4','neon','grok']`)
+ * `BACKUP_ENFORCER_ROSTER` (`['sol62','ember11','helium','ergo','spark','minimax4','neon','grok']`)
  * whose seat and provider family differ from the primary `enforcer`, whose family and model
  * do not collide with either debater, whose seat is not in `excludedSeats` (such as seated
  * panel judges), and whose `max_tokens` (when present) is `> 0`. Returns `null` when none eligible.
@@ -926,8 +926,8 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     failResolve(`ENFORCER2: backup enforcer seat "${enforcer2.seat}" collided with a judge/reserve/alternate seat in this run (ASK 608).`);
   }
 
-  // Synthesis seat (`deepseek_debate` from live model_config_jfl; null if absent in minimal mocks)
-  const synthRow = bySeat.get(SYNTHESIS_SEAT_NAME) || null;
+  // Synthesis seat (`ember11` Meta Muse Ember 1.1 per Wave BJ Hotfix 5 v0.73.5; fallback to legacy `deepseek_debate` only when `ember11` is absent in minimal mocks)
+  const synthRow = bySeat.get(SYNTHESIS_SEAT_NAME) || bySeat.get('deepseek_debate') || null;
   const synthesis: ModelSeatConfig | null = synthRow
     ? { ...synthRow, max_tokens: Math.max(Number(synthRow.max_tokens || 0), 20000) }
     : null;

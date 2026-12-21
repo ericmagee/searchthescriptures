@@ -1522,6 +1522,156 @@ async function runWaveBjCentralEnforcer(
   };
 }
 
+const WAVE_BJ_BREAK_COLLISION_GRADES = new Set(['DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN']);
+
+/**
+ * Wave BJ Hotfix 5 (`v0.73.5`, Item 1 -- symmetric, zero-corpus):
+ * Filters `E-CENTRAL-REF` diffs before Reconsideration (`E-RECON`) so a `DEFENDER_LINK_BROKEN`
+ * or `CHALLENGER_LINK_BROKEN` collision grade is NOT pushed onto the panel when `0` seated
+ * blind judges broke that collision (`blindBreakCount === 0`). Keeps `E-RECON` active for
+ * `MISSES`, `NARROWED_SPARED`, `CONCEDED`, `UNFOOTED_L4`, and `>=1`-blind breaks.
+ */
+export function filterWaveBjReconDiffs(
+  seated: JudgeSeatOutcome[],
+  ref: EnforcerReferenceTable,
+): {
+  diffsBySeat: Map<string, ReturnType<typeof diffLedgerAgainstReference>>;
+  disagreeCountById: Map<string, number>;
+  blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string }>;
+} {
+  const blindBreakCountByKey = new Map<string, number>();
+  for (const j of seated) {
+    for (const c of j.verdict_ledger?.collisions || []) {
+      const g = String(c.grade || '').trim().toUpperCase();
+      if (WAVE_BJ_BREAK_COLLISION_GRADES.has(g)) {
+        const bk = `${c.id.trim().toUpperCase()}|${g}`;
+        blindBreakCountByKey.set(bk, (blindBreakCountByKey.get(bk) || 0) + 1);
+      }
+    }
+  }
+
+  const disagreeCountById = new Map<string, number>();
+  const diffsBySeat = new Map<string, ReturnType<typeof diffLedgerAgainstReference>>();
+  const blockedSeen = new Set<string>();
+  const blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string }> = [];
+
+  for (const j of seated) {
+    const rawDiffs = diffLedgerAgainstReference(j.verdict_ledger!, ref);
+    const filteredDiffs = rawDiffs.filter(d => {
+      if (d.kind === 'collision') {
+        const eg = String(d.enforcer_grade || '').trim().toUpperCase();
+        if (WAVE_BJ_BREAK_COLLISION_GRADES.has(eg)) {
+          const bk = `${d.item_id.trim().toUpperCase()}|${eg}`;
+          if ((blindBreakCountByKey.get(bk) || 0) === 0) {
+            if (!blockedSeen.has(bk)) {
+              blockedSeen.add(bk);
+              blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: eg });
+            }
+            return false;
+          }
+        }
+      }
+      return true;
+    });
+    diffsBySeat.set(j.seat, filteredDiffs);
+    for (const d of filteredDiffs) {
+      const key = d.item_id.toUpperCase();
+      disagreeCountById.set(key, (disagreeCountById.get(key) || 0) + 1);
+    }
+  }
+
+  return { diffsBySeat, disagreeCountById, blockedZeroBlindBreaks };
+}
+
+/**
+ * Wave BJ Hotfix 5 (`v0.73.5`, Item 2 -- symmetric, zero-corpus):
+ * Deterministically extracts the defending side's laid `[L1]`-`[L3]` verses for a broken link
+ * (`D<n>` from `CR3`/`CR4`/`CR1`; `C<n>` from `DR3`/`DR4`/`DR1`) and computes `omitted_laid_verses`
+ * (laid verses not addressed in the break rationale) for `E-OVERSIGHT-FINAL`.
+ */
+export function extractLaidVersesForLinkAndComputeOmitted(
+  rounds: Record<string, string | null | undefined>,
+  targetSide: 'DEFENDER' | 'CHALLENGER',
+  linkId: string | null | undefined,
+  rationaleText: string,
+): { laid_verses: string[]; omitted_laid_verses: string[] } {
+  const normLink = String(linkId || '').trim().toUpperCase();
+  const linkMatch = normLink.match(/^([DC])(\d+)$/);
+  if (!linkMatch) return { laid_verses: [], omitted_laid_verses: [] };
+
+  const sidePrefix = targetSide === 'DEFENDER' ? 'D' : 'C';
+  const linkNum = linkMatch[2];
+  const sideRounds =
+    targetSide === 'DEFENDER'
+      ? [rounds.CR3, rounds.CR4, rounds.CR1]
+      : [rounds.DR3, rounds.DR4, rounds.DR1];
+
+  const targetHeadRe = new RegExp(
+    `^(?:LINK\\s+${linkNum}\\b|${sidePrefix}${linkNum}(?:\\s*[:.)]|\\s+|-)|ANSWER\\s*:[^\\n]*--\\s*${sidePrefix}${linkNum}\\b)`,
+    'i',
+  );
+  const anyBlockHeadRe = new RegExp(
+    `^(?:LINK\\s+\\d+\\b|[DC]\\d+(?:\\s*[:.)]|\\s+|-)|ANSWER\\s*:|UNSUPPORTED-L4\\s+PREMISES|GAPS\\s+LEFT\\s+OPEN|DECLARED\\s+CHAIN|CLOSING\\s+STATEMENT)`,
+    'i',
+  );
+
+  const canonRef = (r: { book: string; chapter: number; verse: number }): string => {
+    const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+    return `${b} ${r.chapter}:${r.verse}`;
+  };
+
+  const laidSeen = new Set<string>();
+  const laidVerses: string[] = [];
+  const addRefsFrom = (text: string) => {
+    for (const r of extractAllCanonicalKjvRefs(text)) {
+      const c = canonRef(r);
+      const k = c.toLowerCase();
+      if (!laidSeen.has(k)) {
+        laidSeen.add(k);
+        laidVerses.push(c);
+      }
+    }
+  };
+
+  for (const roundText of sideRounds) {
+    if (!roundText) continue;
+    let inTarget = false;
+    let blockLines: string[] = [];
+    const flushBlock = () => {
+      if (!blockLines.length) return;
+      const layerLines = blockLines.filter(l => /^\s*[*_`>\-•]*\s*\[L[123]\]/i.test(l));
+      const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
+      addRefsFrom(sourceText);
+      blockLines = [];
+    };
+    for (const rawLine of String(roundText).split(/\r?\n/)) {
+      const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-•]+\s*)+/, '').trim();
+      const isHeadingLine =
+        /^\s*(?:#{1,4}\s+|\*\*|LINK\s+\d+|ANSWER\s*:|[DC]\d+\s*[:.)])/i.test(rawLine) &&
+        anyBlockHeadRe.test(cleanLine);
+      if (isHeadingLine) {
+        if (inTarget) flushBlock();
+        if (targetHeadRe.test(cleanLine)) {
+          inTarget = true;
+          blockLines = [rawLine];
+        } else {
+          inTarget = false;
+        }
+      } else if (inTarget) {
+        blockLines.push(rawLine);
+      }
+    }
+    if (inTarget) flushBlock();
+  }
+
+  const rationaleSet = new Set<string>();
+  for (const r of extractAllCanonicalKjvRefs(rationaleText || '')) {
+    rationaleSet.add(canonRef(r).toLowerCase());
+  }
+  const omittedLaidVerses = laidVerses.filter(v => !rationaleSet.has(v.toLowerCase()));
+  return { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses };
+}
+
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`): Phase 3 ONLY (`E-RECON`, 1 bounded LLM phase per step with `stepDeadlineMs`).
  */
@@ -1544,15 +1694,20 @@ async function runWaveBjReconPhaseForOutcomes(
   const addedLogs: EnforcerLogEntry[] = [];
   const seated = outcomes.filter(j => !j.removed && j.verdict_ledger);
 
-  const disagreeCountById = new Map<string, number>();
-  const diffsBySeat = new Map<string, ReturnType<typeof diffLedgerAgainstReference>>();
-  for (const j of seated) {
-    const diffs = diffLedgerAgainstReference(j.verdict_ledger!, ref);
-    diffsBySeat.set(j.seat, diffs);
-    for (const d of diffs) {
-      const key = d.item_id.toUpperCase();
-      disagreeCountById.set(key, (disagreeCountById.get(key) || 0) + 1);
-    }
+  const { diffsBySeat, disagreeCountById, blockedZeroBlindBreaks } = filterWaveBjReconDiffs(seated, ref);
+  for (const blk of blockedZeroBlindBreaks) {
+    addedLogs.push({
+      run_token: cp.run_token,
+      seat: cp.seats?.enforcer?.seat || 'enforcer',
+      seat_role: 'enforcer',
+      judge_model: cp.seats?.enforcer?.api_model || null,
+      kind: 'enforcer_check',
+      rule: 'E-RECON-GUARD',
+      item: blk.item_id,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `Blocked 0/${seated.length}-blind E-CENTRAL-REF collision break (${blk.item_id}=${blk.enforcer_grade}) from pushing into E-RECON`,
+      at: new Date().toISOString(),
+    });
   }
   const blindMajorityDisagreed = [...disagreeCountById.entries()]
     .filter(([, cnt]) => cnt >= 2)
@@ -1738,18 +1893,21 @@ async function runWaveBjOversightPhaseForOutcomes(
     pressed_verse?: string;
     quoted_answer?: string;
     why_not_fit?: string;
+    laid_verses?: string[];
+    omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
     reason?: string;
     layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
   }> = [];
   const dualAlarmSeats: string[] = [];
   const refById = new Map((ref.items || []).map(i => [i.id.toUpperCase(), i]));
+  const { diffsBySeat: filteredReconDiffsBySeat } = filterWaveBjReconDiffs(seated, ref);
 
   for (const j of seated) {
     const replies = repliesBySeat[j.seat] || [];
     const replyById = new Map(replies.map(r => [r.item_id.toUpperCase(), r]));
     const sentDiffIds = new Set(
-      diffLedgerAgainstReference(j.verdict_ledger!, ref).map(d => d.item_id.trim().toUpperCase()),
+      (filteredReconDiffsBySeat.get(j.seat) || []).map(d => d.item_id.trim().toUpperCase()),
     );
     const reconStatusOf = (idUpper: string): 'OMITTED' | 'REPLIED' | 'BLIND' =>
       replyById.has(idUpper) ? 'REPLIED' : sentDiffIds.has(idUpper) ? 'OMITTED' : 'BLIND';
@@ -1813,6 +1971,39 @@ async function runWaveBjOversightPhaseForOutcomes(
         effectiveGrade === 'CHALLENGER_LINK_BROKEN' ||
         (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
       ) {
+        const effPressed = (acceptedGrade ? r?.pressed_verse : undefined) || c.pressed_verse;
+        const effQuoted = (acceptedGrade ? r?.quoted_answer : undefined) || c.quoted_answer;
+        const effWhyNotFit = (acceptedGrade ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit;
+        const effReason = (useReplyMeta ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit;
+        const effLayers = (useReplyMeta ? r?.layers : undefined) || c.layers;
+        let laidVerses: string[] | undefined;
+        let omittedLaidVerses: string[] | undefined;
+        if (effectiveGrade === 'DEFENDER_LINK_BROKEN' || effectiveGrade === 'CHALLENGER_LINK_BROKEN') {
+          const targetSide = effectiveGrade === 'DEFENDER_LINK_BROKEN' ? 'DEFENDER' : 'CHALLENGER';
+          const targetLink = targetSide === 'DEFENDER' ? c.def_link : c.chal_link;
+          const rationaleCombined = [
+            effPressed,
+            effQuoted,
+            effWhyNotFit,
+            effReason,
+            effLayers?.l1,
+            effLayers?.l2,
+            effLayers?.l3,
+            effLayers?.l4,
+          ]
+            .filter(Boolean)
+            .join('\n');
+          const extracted = extractLaidVersesForLinkAndComputeOmitted(
+            cp.rounds,
+            targetSide,
+            targetLink,
+            rationaleCombined,
+          );
+          if (extracted.laid_verses.length > 0) {
+            laidVerses = extracted.laid_verses;
+            omittedLaidVerses = extracted.omitted_laid_verses;
+          }
+        }
         itemsToReview.push({
           seat: j.seat,
           item_id: c.id,
@@ -1822,14 +2013,13 @@ async function runWaveBjOversightPhaseForOutcomes(
           def_link: c.def_link,
           chal_link: c.chal_link,
           verse: c.verse,
-          pressed_verse: (acceptedGrade ? r?.pressed_verse : undefined) || c.pressed_verse,
-          quoted_answer: (acceptedGrade ? r?.quoted_answer : undefined) || c.quoted_answer,
-          why_not_fit:
-            (acceptedGrade ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit,
+          pressed_verse: effPressed,
+          quoted_answer: effQuoted,
+          why_not_fit: effWhyNotFit,
+          ...(laidVerses ? { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses } : {}),
           recon_status: reconStatusOf(idUpper),
-          reason:
-            (useReplyMeta ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit,
-          layers: (useReplyMeta ? r?.layers : undefined) || c.layers,
+          reason: effReason,
+          layers: effLayers,
         });
       }
     }

@@ -790,7 +790,7 @@ export function formatDebateMarkdown(
   const synthNotes = (cp.enforcer_state?.review_notes || []).filter(n => n.includes('SYNTHESIS CHECK'));
   const synthSec = [
     '## Synthesis',
-    `**Analyst:** ${cp.seats?.synthesis?.api_model || 'deepseek-flash'}, gives no verdict`,
+    `**Analyst:** ${cp.seats?.synthesis?.api_model || 'meta/muse-ember-1.1'}, gives no verdict`,
     demoteHeadings(cp.synthesis || '(no synthesis)'),
     synthNotes.length ? '**Synthesis checks**\n' + synthNotes.map(n => '- ' + n).join('\n') : '',
   ]
@@ -1463,7 +1463,7 @@ export function resolveStageErrorEngine(cp: DebateCheckpoint, stage: string): st
     return cp.request?.challenger?.engine || cp.seats?.challenger?.seat || 'debate-engine-ts';
   }
   if (s === 'SYNTHESIS') {
-    return cp.seats?.synthesis?.seat || cp.seats?.synthesis?.api_model || 'deepseek-flash';
+    return cp.seats?.synthesis?.seat || cp.seats?.synthesis?.api_model || 'ember11';
   }
   if (s === 'MID_DEBATE_GRANTS_R2' || s === 'MID_DEBATE_GRANTS_R3') {
     return cp.seats?.enforcer2?.seat || cp.seats?.enforcer?.seat || 'enforcer2';
