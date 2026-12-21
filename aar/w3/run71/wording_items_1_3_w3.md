@@ -1,4 +1,4 @@
-# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 2, W4 S1 corrections applied; for W1 grade)
+# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 3, W4 S1 corrections and F1 applied; for W1 grade)
 
 Engine 95fbeb02, prompts/panel_prompts.ts. BEFORE lines are pasted from the printed file. AFTER keeps every BEFORE word and adds sentences only (operator 09:14 CST 12-15: "Each stage needs to keep the same contents"; row 893). Rule lines only, no coaching (operator 14:48 CST 12-14).
 
@@ -27,7 +27,7 @@ BEFORE:
    - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).
 
 AFTER (the BEFORE text whole, then):
-REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. `reason` field length MAX is 160 char. `reason` names the pressed verse and the answering verse by book, chapter and verse.
+REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char, except a "NARROWED_SPARED" entry, whose `reason` field length MAX is 400 char. `reason` names the pressed verse and the answering verse by book, chapter and verse.
 
 ## Draft 2: W4's S1 corrections applied (aar/w4/run71/wording_1_3_s1_w4.md)
 
@@ -36,6 +36,10 @@ REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on 
 - C3: item 1b depends on item 2. The Central Enforcer is not served THE GRANTS LISTS today, so 1b and item 2 go in one release or 1b's grants sentence has nothing to read.
 - C4: the keystone part of the REASON RULE is defender-only in effect today, because the checklist marks a keystone on defender links only. The UNDERDETERMINED part binds both sides. Stated here so the package does not call it symmetric.
 - W4 also found: links already carry `reason`; collisions need the field added in code; the BEFORE texts of 879 and 880 are exact; no double count with Rulings 184 or 185; 1b will raise recon items on spared against conceded, and no validator checks a spared-link quote.
+
+## Draft 3: W4's F1 applied
+
+- F1 (W4, 14:43 CST 12-21): the 160 cap of item 3 collided with item 1a, which puts the quoted Round 1 sentence and the kept words in the same `reason` (W4: the Run 71 D5 Round 1 claim alone is about 140 characters). The cap is now scoped to the item 3 reasons, and a "NARROWED_SPARED" `reason` has its own cap. The figure 400 is a guess, not measured on stored Round 1 sentences.
 
 ## Points for the grade
 
