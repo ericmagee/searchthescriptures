@@ -1885,6 +1885,7 @@ async function runWaveBjOversightPhaseForOutcomes(
     seat: string;
     item_id: string;
     kind: string;
+    side?: 'DEFENDER' | 'CHALLENGER';
     final_grade: string;
     blind_majority_disagreed: boolean;
     def_link?: string | null;
@@ -1950,6 +1951,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           seat: j.seat,
           item_id: a.id,
           kind: 'answer_check',
+          side: a.side,
           final_grade: effectiveGrade,
           blind_majority_disagreed: blindMajorityDisagreedIds.has(idUpper),
           verse: a.verse,

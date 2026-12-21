@@ -984,6 +984,8 @@ export function buildReconsiderationUserPrompt(
   diffs: Array<{
     item_id: string;
     kind: EnforcerReferenceItem['kind'];
+    side?: 'DEFENDER' | 'CHALLENGER';
+    verse?: string;
     judge_grade: string;
     enforcer_grade: string;
     ref: EnforcerReferenceItem;
@@ -991,12 +993,17 @@ export function buildReconsiderationUserPrompt(
   dualAlarm: boolean,
 ): string {
   const diffLines = diffs
-    .map(
-      (d, i) =>
-        `${i + 1}. ITEM ${d.item_id} (${d.kind}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
+    .map((d, i) => {
+      const scopeTag =
+        d.kind === 'answer_check' && (d.side || d.verse)
+          ? ` -- ${[d.side, d.verse].filter(Boolean).join(' ')}`
+          : '';
+      return (
+        `${i + 1}. ITEM ${d.item_id} (${d.kind}${scopeTag}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
         `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
-        `   ENFORCER REASON: ${d.ref.reason}`,
-    )
+        `   ENFORCER REASON: ${d.ref.reason}`
+      );
+    })
     .join('\n\n');
 
   const alarmNote = dualAlarm
@@ -1034,6 +1041,7 @@ export function buildFinalOversightMessages(
     seat: string;
     item_id: string;
     kind: string;
+    side?: 'DEFENDER' | 'CHALLENGER';
     final_grade: string;
     blind_majority_disagreed: boolean;
     def_link?: string | null;

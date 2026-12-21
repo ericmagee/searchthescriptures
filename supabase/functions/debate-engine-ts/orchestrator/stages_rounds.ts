@@ -1433,7 +1433,7 @@ function runBarCheck(
   return { pass: hits.length === 0, hits };
 }
 
-function runLayCheck(
+export function runLayCheck(
   roundKey: RoundKey,
   raw: string,
 ): { round: RoundKey; flagged: boolean; missing_layers: boolean; missing_blocks: string[]; note: string } {
@@ -1441,11 +1441,18 @@ function runLayCheck(
   const text = String(raw || '');
   const missingBlocks: string[] = [];
   // Per-block layer verification (matching live Shared Library `LAY` per-block discipline)
-  const blockRe = /(?:^|\n)(?=\s*(?:#+\s*)?(?:\*\*)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\s*:))/gi;
-  const blocks = text.split(blockRe).filter(b => /^\s*(?:#+\s*)?(?:\*\*)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\s*:)/i.test(b));
+  const blockRe =
+    /(?:^|\n)(?=\s*(?:#+\s*)?[*_`]*?(?:ANSWER\s*:|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/gi;
+  const blocks = text
+    .split(blockRe)
+    .filter(b =>
+      /^\s*(?:#+\s*)?[*_`]*?(?:ANSWER\s*:|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(
+        b,
+      ),
+    );
   for (const blk of blocks) {
     const head = (blk.split(/\r?\n/)[0] || '').replace(/[*_#`]+/g, '').trim().slice(0, 80);
-    if (/LINK\s+(?:\d+|none)\s*:\s*CONCEDED\b/i.test(head)) continue;
+    if (/LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED\b/i.test(head)) continue;
     const hasL1 = /\[L1\]/i.test(blk);
     const hasAnyLayer = /\[L[1-4]\]/i.test(blk);
     if (!hasAnyLayer || (blk.length > 180 && !hasL1)) {
@@ -1547,7 +1554,7 @@ export interface HarvestedGrantItem {
 }
 
 const GRANT_SENTENCE_RE =
-  /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+  /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
 
 function parsePremiseVerseListBlock(pressingText: string, headingRe: RegExp): string {
   const txt = String(pressingText || '');
@@ -1796,7 +1803,7 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
     /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|GAPS\s+LEFT\s+OPEN)\b/i;
   const ANSWERS_SECTION_RE = /^(?:#{1,6}\s+)?Answers?\s+to\s+(?:the\s+)?presses\b/i;
   const PRIORITY_GRANT_RE =
-    /^(?:#{1,6}\s+)?(?:LINK\s+\d+\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b|Limb\s+dropped\s*:)/i;
+    /^(?:#{1,6}\s+)?(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b|Limb\s+dropped\s*:)/i;
   for (const [rd, txt] of roundPairs) {
     const isDefRound = /^CR/i.test(String(rd || ''));
     const oppTagRe = isDefRound ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
@@ -1858,12 +1865,13 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
     .map((item, idx) => ({ g: idx + 1, round: item.round, text: item.text }));
 }
 
-function parseChallengerLinkBlocks(dr3Text: string): Array<{ idx: number; head: string }> {
+export function parseChallengerLinkBlocks(dr3Text: string): Array<{ idx: number; head: string }> {
   const out: Array<{ idx: number; head: string }> = [];
-  const re = /^\s*(?:#+\s*)?(?:\*\*)?(?:CHALLENGER\s+)?LINK\s+(\d+|none)\s*:(.*)$/gim;
+  const re =
+    /^\s*(?:#+\s*)?[*_`]*?(?:CHALLENGER\s+)?LINK\s+(\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:(.*)$/gim;
   let m: RegExpExecArray | null;
   while ((m = re.exec(String(dr3Text || ''))) !== null) {
-    out.push({ idx: out.length + 1, head: `C${out.length + 1} (LINK ${m[1]}): ${m[2].trim().slice(0, 140)}` });
+    out.push({ idx: out.length + 1, head: `C${out.length + 1} (LINK ${m[1]}): ${m[2].replace(/[*_`]+/g, '').trim().slice(0, 140)}` });
   }
   return out;
 }
@@ -1898,9 +1906,11 @@ export function checkC3Presses(
   const T = String(c3Text || '');
   // Exact live n8n `OAN.sections` + `OAN.check`: scope each press to its `LINK n` section & +900c segment
   const sections: Record<string, { g: string; text: string }> = {};
-  const parts = T.split(/\n(?=\s*(?:#+\s*)?(?:\*\*)?(?:CHALLENGER\s+)?LINK\s+(?:\d+|none)\b)/i);
+  const parts = T.split(/\n(?=\s*(?:#+\s*)?[*_`]*?(?:CHALLENGER\s+)?LINK\s+(?:\d+|none)\b)/i);
   for (const part of parts) {
-    const hm = part.match(/^\s*(?:#+\s*)?(?:\*\*)?(?:CHALLENGER\s+)?LINK\s+(\d+|none)\s*:\s*([A-Z]+)?/i);
+    const hm = part.match(
+      /^\s*(?:#+\s*)?[*_`]*?(?:CHALLENGER\s+)?LINK\s+(\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*([A-Z]+)?/i,
+    );
     if (!hm) continue;
     sections[hm[1].toLowerCase()] = { g: (hm[2] || '').toUpperCase(), text: part };
   }
@@ -2163,7 +2173,7 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
   let curItem: Cr3AuditItem | null = null;
 
   const linkHdrRe =
-    /^(?:[#>*\-\u2022\s]*)(?:\*{1,2})?\s*LINK\s+(\d+|none)(?:\s*\[\s*premise\s+\d+\s*\])?\s*:\s*(.*)$/i;
+    /^(?:[#>*\-\u2022\s]*)(?:\*{1,2})?\s*LINK\s+(\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:\s*(.*)$/i;
   const dropOrGrantRe =
     /\b(?:NARROWED\s+TO\s*:|Dropped\s*:|Kept\s+limb\s*:|I\s+(?:drop|withdraw|concede|grant|do\s+not\s+rest|retreat\s+from|give\s+up)\b|no\s+(?:scriptural\s+|quoted\s+)?row\s+(?:gives|states|names))/i;
 

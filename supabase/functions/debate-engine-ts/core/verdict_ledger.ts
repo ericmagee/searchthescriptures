@@ -355,7 +355,7 @@ export function extractCanonicalChecklist(
       if (prefix === 'D' && /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i.test(line)) {
         break;
       }
-      const m = line.match(/^\s*(?:#{1,6}\s*)?[*_`]*LINK\s+(\d+)(?:\s*\[[^\]]*\])?\s*(?::|--|\u2014|\u2013)\s*(.*)$/i);
+      const m = line.match(/^\s*(?:#{1,6}\s*)?[*_`]*LINK\s+(\d+)(?:\s*(?:\[[^\]]*\]|\([^)]*\)))?[*_`]*\s*(?::|--|\u2014|\u2013)\s*(.*)$/i);
       if (m) {
         const num = Number(m[1]);
         if (Number.isInteger(num) && num >= 1 && num <= 12) {
@@ -666,7 +666,7 @@ export function extractAnswerBlocksForVerse(
   if (!targetRef) return [];
   const roundKeys = side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
   const blocks: string[] = [];
-  const splitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
+  const splitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
   for (const rk of roundKeys) {
     const raw = String(rounds[rk] || '');
@@ -773,7 +773,7 @@ export function validateJudgeLedger(
     }
   }
 
-  const nonConclSplitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
+  const nonConclSplitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
   for (const c of ledger.collisions || []) {
     if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
@@ -1318,10 +1318,20 @@ export function parseLedgerDetailLine(rawText: string | null | undefined): Parse
 export function diffLedgerAgainstReference(
   ledger: VerdictLedger,
   ref: EnforcerReferenceTable,
-): Array<{ item_id: string; kind: EnforcerReferenceItem['kind']; judge_grade: string; enforcer_grade: string; ref: EnforcerReferenceItem }> {
+): Array<{
+  item_id: string;
+  kind: EnforcerReferenceItem['kind'];
+  side?: LedgerSide;
+  verse?: string;
+  judge_grade: string;
+  enforcer_grade: string;
+  ref: EnforcerReferenceItem;
+}> {
   const diffs: Array<{
     item_id: string;
     kind: EnforcerReferenceItem['kind'];
+    side?: LedgerSide;
+    verse?: string;
     judge_grade: string;
     enforcer_grade: string;
     ref: EnforcerReferenceItem;
@@ -1336,7 +1346,15 @@ export function diffLedgerAgainstReference(
     } else if (item.kind === 'answer_check') {
       const a = ledger.answer_checks.find(x => x.id.toUpperCase() === item.id.toUpperCase());
       if (a && a.grade !== item.grade) {
-        diffs.push({ item_id: item.id, kind: 'answer_check', judge_grade: a.grade, enforcer_grade: item.grade, ref: item });
+        diffs.push({
+          item_id: item.id,
+          kind: 'answer_check',
+          side: a.side,
+          verse: a.verse,
+          judge_grade: a.grade,
+          enforcer_grade: item.grade,
+          ref: item,
+        });
       }
     } else if (item.kind === 'collision') {
       const c = ledger.collisions.find(x => x.id.toUpperCase() === item.id.toUpperCase());
@@ -1708,6 +1726,11 @@ export function applyReconsiderationAndOversight(
         if (hasBareMeetsWithoutRefutation(c.why_not_fit)) {
           return 'BARE_MEETS_REFUSED';
         }
+      } else {
+        // Hotfix 6 (`v0.73.6`, `BUG-TS67-2`): clear stale break fields on downgrade away from `*_LINK_BROKEN`.
+        delete c.pressed_verse;
+        delete c.quoted_answer;
+        delete c.why_not_fit;
       }
       const res = tryCommitCandidate(candidate, idKey);
       return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
@@ -1824,7 +1847,10 @@ export function applyReconsiderationAndOversight(
     if (col && (col.grade === 'DEFENDER_LINK_BROKEN' || col.grade === 'CHALLENGER_LINK_BROKEN')) {
       col.grade = 'UNDERDETERMINED';
       col.layers = ov.layers;
+      delete col.pressed_verse;
+      delete col.quoted_answer;
       if (ov.reason) col.why_not_fit = `OVERSIGHT VETO: ${ov.reason}`;
+      else delete col.why_not_fit;
       applied++;
       continue;
     }
