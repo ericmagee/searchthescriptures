@@ -1,4 +1,4 @@
-# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 6, W4 S1 corrections, F1 to F3, W1 C6 and the sentence-count revision applied; for W1 grade)
+# Run 71 package: BEFORE / AFTER wording for items 1 and 3 (W3 draft 7, one-sentence narrowing; for W1 grade)
 
 Engine 95fbeb02, prompts/panel_prompts.ts. BEFORE lines are pasted from the printed file. AFTER keeps every BEFORE word and adds sentences only (operator 09:14 CST 12-15: "Each stage needs to keep the same contents"; row 893). Rule lines only, no coaching (operator 14:48 CST 12-14).
 
@@ -8,7 +8,7 @@ BEFORE:
 2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).
 
 AFTER (the BEFORE text whole, then these sentences added at its end):
-KEPT-LIMB RULE (both sides): a narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries every touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, every touched Round 1 position sentence and name the kept words that carry each; an entry without both for every touched sentence is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
+KEPT-LIMB RULE (both sides): a narrowing touches exactly one Round 1 position sentence of a link. A link with more than one Round 1 position sentence changed is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side's Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side's own grant of a fact its Round 1 position sentence for that link needs, and no kept words of that side carry the sentence without that fact.
 
 Source of the added words: PANEL_JUDGE_SYS_BASE, line 180: "A narrowing is spared ONLY when the kept limb by itself still carries every touched R1 Position sentence. On each narrowed link, quote every touched R1 Position sentence and name the kept words that carry it, or count the link CONCEDED".
 
@@ -17,7 +17,7 @@ Source of the added words: PANEL_JUDGE_SYS_BASE, line 180: "A narrowing is spare
 BEFORE: no rule on CONCEDED or NARROWED_SPARED stands in this prompt (rules 1 to 6 printed; W4 to confirm).
 
 AFTER (one rule added; the numbers after it shift, or it is lettered 5b):
-5b. Enforce the KEPT-LIMB RULE (both sides): [the same four sentences as item 1a, word for word].
+5b. Enforce the KEPT-LIMB RULE (both sides): [the same six sentences as item 1a, word for word].
 
 One voice: the judge and the Central Enforcer read the same sentences (operator 21:34 CST 12-15: "all areas must sync (speak with one voice)").
 
@@ -27,7 +27,7 @@ BEFORE:
    - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).
 
 AFTER (the BEFORE text whole, then):
-REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On a "NARROWED_SPARED" entry each quoted Round 1 sentence is given whole; the rest of `reason` field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.
+REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On a "NARROWED_SPARED" entry the quoted Round 1 sentence is given whole; the rest of `reason` field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.
 
 ## Draft 2: W4's S1 corrections applied (aar/w4/run71/wording_1_3_s1_w4.md)
 
@@ -53,6 +53,12 @@ REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on 
 ## Draft 6: every touched sentence quoted
 
 - W1 relay 15:05 CST 12-21 (the operator's 14:59 and 15:00 CST ruling as W1 reports it, not read by me): the two free narrowings count sentences, not links. Item 1a now orders the quote of every touched Round 1 position sentence, with the kept words that carry each, so the quotes match a per-sentence count. This also follows line 180 ("quote every touched R1 Position sentence"). Item 3 reads "each quoted Round 1 sentence is given whole".
+
+## Draft 7: a narrowing touches exactly one sentence
+
+- W1 relay 15:12 CST 12-21, the operator's 15:11 CST words as W1 quotes them (not read by me): "because changing more than 1 sentence isn't narrowing ... that's  rewrite". Item 1a now opens with two added sentences: a narrowing touches exactly one Round 1 position sentence of a link; a link with more than one changed is a rewrite and is "CONCEDED". The quote order returns to the singular, so one "NARROWED_SPARED" entry carries one quote. Draft 6's "every touched sentence" form is superseded.
+- Conflict to settle in AG's spec: PANEL_JUDGE_SYS_BASE line 180 still says "every touched R1 Position sentence", which allows more than one. That line is not served on the Wave BJ path (W4), but it should not stand against this rule if it is ever served.
+- Open on the wording of the ruling: it does not say whether one link may carry two separate one-sentence narrowings (two entries, both free narrowings used on one link). This draft follows W1's reading: more than one changed sentence in a link is a rewrite.
 
 ## Points for the grade
 
