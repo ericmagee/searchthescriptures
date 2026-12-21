@@ -143,8 +143,8 @@ test('T3 (Ruling 3): REV50_GUARDHOLD places almah (H5959) vs unused bethulah (H1
 // ---------------------------------------------------------------------------
 // T4: Hard Locks, Ruling 171 Anti-Drift & Plain csys/dsys Neutrality Lock
 // ---------------------------------------------------------------------------
-test('T4 (Hard Locks): SERVICE_VERSION is 0.73.8, Ruling 171 & REV50_ORACLE_R41 intact, and Plain csys/dsys 0-byte locked', () => {
-  assert.equal(SERVICE_VERSION, '0.73.8');
+test('T4 (Hard Locks): SERVICE_VERSION is 0.73.9, Ruling 171 & REV50_ORACLE_R41 intact, and Plain csys/dsys 0-byte locked', () => {
+  assert.equal(SERVICE_VERSION, '0.73.9');
   assert.ok(REV50_ORACLE_R41.includes('SERVED PRESS ORDER.'));
   assert.ok(ORACLE_OPERATOR_ANCHOR.includes('##my mind is my own.'));
   assert.ok(JUDGE_ENFORCER_OPERATOR_MANTRA.includes('##my mind is my own.'));

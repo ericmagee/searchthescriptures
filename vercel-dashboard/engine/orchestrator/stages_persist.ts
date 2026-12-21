@@ -503,6 +503,40 @@ function buildCostSectionMarkdown(
   );
 }
 
+export function computeDebateRuntimeSec(cp: DebateCheckpoint, nowMs?: number): number {
+  const stageValues = Object.values(cp.stage_times || {});
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let sumMs = 0;
+  const cpStart = cp.created_at ? Date.parse(cp.created_at) : NaN;
+  if (Number.isFinite(cpStart)) starts.push(cpStart);
+  for (const st of stageValues) {
+    if (!st || typeof st !== 'object') continue;
+    const s = st.started_at ? Date.parse(st.started_at) : NaN;
+    const e = st.finished_at ? Date.parse(st.finished_at) : NaN;
+    if (Number.isFinite(s)) starts.push(s);
+    if (Number.isFinite(e)) ends.push(e);
+    if (Number.isFinite(Number(st.elapsed_ms)) && Number(st.elapsed_ms) > 0) {
+      sumMs += Number(st.elapsed_ms);
+    }
+  }
+  const startMs = starts.length ? Math.min(...starts) : NaN;
+  const endMs = ends.length ? Math.max(...ends) : sumMs > 0 ? NaN : nowMs != null ? nowMs : NaN;
+  if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+    return Math.floor((endMs - startMs) / 1000);
+  }
+  return sumMs > 0 ? Math.floor(sumMs / 1000) : 0;
+}
+
+export function formatDebateRuntime(sec: number): string {
+  const n = Math.floor(Number(sec));
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const h = Math.floor(n / 3600);
+  const m = Math.floor((n % 3600) / 60);
+  const s = n % 60;
+  return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
 /**
  * Exact 14-section live `Format Markdown` + `Plain Rule Lines` transcript generator.
  */
@@ -516,6 +550,7 @@ export function formatDebateMarkdown(
   const D = formatModelDisplayName(defEng, cp.seats?.defender?.api_model);
   const C = formatModelDisplayName(chalEng, cp.seats?.challenger?.api_model);
   const date = String(cp.created_at || new Date().toISOString()).slice(0, 10);
+  const runtimeStr = formatDebateRuntime(computeDebateRuntimeSec(cp, Date.now()));
 
   if (incomplete) {
     const r = cp.rounds || {};
@@ -558,7 +593,7 @@ export function formatDebateMarkdown(
     return [
       '# TRUTH App Debate (RUN INCOMPLETE)',
       `> **RUN INCOMPLETE:** ${cp.error || 'unknown failure'} (stage: ${cp.stage_cursor})`,
-      `**Run Token:** ${cp.run_token}\n**Date:** ${date}\n**Topic:** ${cp.request?.topic || 'untitled'}\n**Defender:** ${D} (${cp.request?.defender?.profile || 'unknown'})\n**Challenger:** ${C} (${cp.request?.challenger?.profile || 'unknown'})`,
+      `**Run Token:** ${cp.run_token}\n**Date:** ${date}${runtimeStr ? `\n**Runtime:** ${runtimeStr}` : ''}\n**Topic:** ${cp.request?.topic || 'untitled'}\n**Defender:** ${D} (${cp.request?.defender?.profile || 'unknown'})\n**Challenger:** ${C} (${cp.request?.challenger?.profile || 'unknown'})`,
       `## Constructive - Defender [CR1]\n${r.CR1 ? demoteHeadings(r.CR1) : '(not produced)'}`,
       `## Constructive - Challenger [DR1]\n${r.DR1 ? demoteHeadings(r.DR1) : '(not produced)'}`,
       `## Rebuttal - Defender [CR2]\n${r.CR2 ? demoteHeadings(r.CR2) : '(not produced)'}`,
@@ -642,6 +677,8 @@ export function formatDebateMarkdown(
         ]
       : []),
     `**Topic:** ${cp.request.topic}`,
+    `**Date:** ${date}`,
+    ...(runtimeStr ? [`**Runtime:** ${runtimeStr}`] : []),
     `**Defender:** ${D} (${cp.request.defender.profile})`,
     `**Challenger:** ${C} (${cp.request.challenger.profile})`,
     '**Judges:**\n' +
@@ -718,6 +755,7 @@ export function formatDebateMarkdown(
       return `| Reserve | ${seatedReserve ? `${formatTranscriptSeat(seatedReserve.seat)} (${seatedReserve.api_model})` : 'none'} |`;
     })(),
     `| Run token | ${cp.run_token} (${date}) |`,
+    ...(runtimeStr ? [`| Runtime | ${runtimeStr} |`] : []),
   ].join('\n');
 
   // 3. Citation check + Citation check of the synthesis
