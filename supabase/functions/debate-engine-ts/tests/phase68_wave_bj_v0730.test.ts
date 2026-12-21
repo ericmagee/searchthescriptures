@@ -389,8 +389,8 @@ console.log('=== Phase 68: Wave BJ (v0.73.1) Verification Suite ===');
 // ---------------------------------------------------------------------------
 // 0. Version check
 // ---------------------------------------------------------------------------
-await test('T0: SERVICE_VERSION is bumped to 0.73.7', () => {
-  assert.equal(SERVICE_VERSION, '0.73.7');
+await test('T0: SERVICE_VERSION is bumped to 0.73.8', () => {
+  assert.equal(SERVICE_VERSION, '0.73.8');
 });
 
 // ---------------------------------------------------------------------------
