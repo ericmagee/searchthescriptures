@@ -250,8 +250,11 @@ export function inspectJudgeInternalConsistency(
     const rm = line.match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED|NO VERDICT|HELD|BROKEN)\b/i);
     if (rm) resultWord = rm[1].toUpperCase();
 
-    const km = line.match(/^KEYSTONE\s*:\s*.*?\b(STANDS|BROKEN)\b/i);
-    if (km) keystoneStatus = km[1].toUpperCase() as 'STANDS' | 'BROKEN';
+    const km = line.match(/^KEYSTONE\s*:\s*.*?\b(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
+    if (km) {
+      const ks = km[1].toUpperCase();
+      keystoneStatus = ks === 'STANDS' ? 'STANDS' : 'BROKEN';
+    }
 
     const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (dsm) defenseStanding = dsm[1].toUpperCase();

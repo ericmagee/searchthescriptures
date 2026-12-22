@@ -4720,11 +4720,11 @@ export function evaluateCureReplySubstance(
         // Strip leading `RETRACT(ED): <old KEYSTONE line>` echo so a bare retraction echoing the old line never self-cures.
         const replyWithoutRetractEcho = lines
           .join('\n')
-          .replace(/\bRETRACT(?:ED)?\s*(?::|--|\u2014|\u2013|-)?\s*KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN|WITHDRAWN)\b/gi, '');
+          .replace(/\bRETRACT(?:ED)?\s*(?::|--|\u2014|\u2013|-)?\s*KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/gi, '');
         const hasFix = isUngroundedKeystoneBreak
           ? /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i.test(replyWithoutRetractEcho)
-          : /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN)\b/i.test(replyWithoutRetractEcho) ||
-            /\bRULING\s*(?:--|\u2014|\u2013|:)\s*[^\n]{0,48}\b(?:D\d+|keystone)\b[^\n]{0,48}\b(?:STANDS|BROKEN|WITHDRAWN)\b/i.test(
+          : /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(replyWithoutRetractEcho) ||
+            /\bRULING\s*(?:--|\u2014|\u2013|:)\s*[^\n]{0,48}\b(?:D\d+|keystone)\b[^\n]{0,48}\b(?:STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i.test(
               replyWithoutRetractEcho,
             ) ||
             /\bCONCEDED\s+LINKS\s*:\s*\d+/i.test(replyWithoutRetractEcho);

@@ -202,8 +202,8 @@ P['ANSWER CHECK'] = s => {
 };
 
 P.KEYSTONE = s => {
-  const m = s.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN)\b/);
-  if (!m) return /^KEYSTONE\s*:/i.test(s) ? { why: 'KEYSTONE: no D<i> and STANDS, BROKEN or WITHDRAWN', code: 'KEYSTONE_NO_D_I_AND_STANDS_BROKEN_OR_WITHDRAWN' } : null;
+  const m = s.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/);
+  if (!m) return /^KEYSTONE\s*:/i.test(s) ? { why: 'KEYSTONE: no D<i> and STANDS, BROKEN, WITHDRAWN or CONCEDED', code: 'KEYSTONE_NO_D_I_AND_STANDS_BROKEN_OR_WITHDRAWN' } : null;
   const r = s.slice(m[0].length);
   return { link: m[1], grade: m[2], tag: m[3] ? +m[3] : null, reason: r.replace(new RegExp('^\\s*' + SEP + '\\s*'), '').trim(), derived: /derived by the engine/i.test(r) };
 };

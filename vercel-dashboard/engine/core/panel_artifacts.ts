@@ -508,18 +508,41 @@ export function buildGrantsLists(
         ) {
           continue;
         }
+        // Hotfix 13 (`WALL-16338 B7` / `A5`): unwrap 1 optional leading Markdown table cell
+        // (`| C1 | Granted: ... |`) while preserving opponent-form table row exclusions (`oppTagRe`, `G<n> [CR/DR1-4]`).
+        const tblLead = clean.match(/^\|\s*([^|\n]{1,32})\|\s*/);
+        if (tblLead) {
+          const leadCell = tblLead[1].trim();
+          if (oppTagRe.test(leadCell) || /^G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(leadCell)) {
+            continue;
+          }
+        }
+        const workLine = tblLead
+          ? clean.slice(tblLead[0].length).replace(/\s*\|\s*$/, '').trim()
+          : clean;
+        if (workLine.length < 12) continue;
+        if (
+          tblLead &&
+          (/^(?:UNSUPPORTED-?\[?L4\]?|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN|GAP\s*:|SUPPORTS\s*:)/i.test(
+            workLine,
+          ) ||
+            /^G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine) ||
+            (oppTagRe.test(workLine) && /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine)))
+        ) {
+          continue;
+        }
         // Reject lines quoting an opponent's round grant (`[CR2] "I grant..."` inside DR4 or
         // `[DR3] "I grant..."` inside CR4), including lines with nested inner quotation marks.
-        const firstQuoteIdx = clean.search(/["\u201c]/);
-        const lastQuoteIdx = Math.max(clean.lastIndexOf('"'), clean.lastIndexOf('\u201d'));
+        const firstQuoteIdx = workLine.search(/["\u201c]/);
+        const lastQuoteIdx = Math.max(workLine.lastIndexOf('"'), workLine.lastIndexOf('\u201d'));
         const ownUnquotedLine =
-          oppTagRe.test(clean) && firstQuoteIdx >= 0 && lastQuoteIdx > firstQuoteIdx
-            ? `${clean.slice(0, firstQuoteIdx)} ${clean.slice(lastQuoteIdx + 1)}`
-            : clean.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+          oppTagRe.test(workLine) && firstQuoteIdx >= 0 && lastQuoteIdx > firstQuoteIdx
+            ? `${workLine.slice(0, firstQuoteIdx)} ${workLine.slice(lastQuoteIdx + 1)}`
+            : workLine.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
         if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine)) {
           continue;
         }
-        const sentences = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
+        const sentences = workLine.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
         for (const sent of sentences) {
           const s = sent.trim();
           if (s.length < 12 || !grantRe.test(s)) continue;

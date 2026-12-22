@@ -1,0 +1,851 @@
+/**
+ * Phase 80 Verification Suite: Unified Wave BJ Hotfix 13 (`v0.73.13`, Two-Team Freeze Draft 5 + Part 4 Companion Code)
+ *
+ * Covers every requirement in the unified `v0.73.13` build:
+ * 1. Symmetric keystone collapse (`D5 CONCEDED` -> CHALLENGER WINS; `CK CONCEDED` -> DEFENDER WINS; both -> UNDERDETERMINED).
+ * 2. Challenger keystone `CK` checklist extraction + closed-enum guard (`STANDS|CONCEDED` only in validator, Central Enforcer filter, Recon).
+ * 3. Oversight unconditional routing (both keystones + every `NARROWED_SPARED` link) & dual-proof `ENFORCE_CONCEDED`
+ *    (Block G keystone requires >=2 quotes + 4 layers; `A3` non-keystone `NARROWED_SPARED` requires >=1 quote without 4 layers).
+ * 4. DG-8 topic gate (`resolveBioFatherTopicGate`): DG-8 sights serve `E15` (after `adaptOraclePromptForChallenger`) + `Block C`;
+ *    non-DG-8 omits both; empty sights fail-open and log deduped `TOPIC_GATE_UNRESOLVED`.
+ * 5. Exact Draft 5 verbatim fidelity (Part 1 Blocks D/F/A/B/C/E15 in exact order D, F, A, B, C; Part 2 L100 + E1..E14c;
+ *    Part 3 G1..G6b + P2a/b + A3a..d) and `SERVICE_VERSION === '0.73.13'`.
+ * 6. 10/10 Plain Defender & Plain Challenger prompts (`PLAIN_DSYS`, `PLAIN_CSYS`, `PLAIN_D1..D4`, `PLAIN_C1..C4`) 0-byte locked vs `d09147f94`.
+ * 7. Legacy `KEYSTONE:` readers (`K-SC` exemption in `panel_cure_audit.ts`, `rl.ts`, `ks586`, `contracts.ts`, `gate.ts`, `sendback.ts`, `factual_appeal.ts`).
+ */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { evaluateOption1ChainSurvival, SERVICE_VERSION } from '../core/contracts.ts';
+import { inspectJudgeInternalConsistency } from '../core/factual_appeal.ts';
+import { scanSck624SelfCheck } from '../core/gate.ts';
+import { runDeterministicCureAudit } from '../core/panel_cure_audit.ts';
+import { ks586 } from '../core/panel_pipeline.ts';
+import { REV42_ORACLE_PROMPT_RULES, REV49_ORACLE_HARDENING_DIRECTIVE } from '../core/prompt_rules.ts';
+import { readLine } from '../core/rl.ts';
+import { classifySendBackEvictionTier } from '../core/sendback.ts';
+import {
+  applyReconsiderationAndOversight,
+  deriveSeatOutcome,
+  extractCanonicalChecklist,
+  filterCentralEnforcerReference,
+  parseJudgeLedgerJson,
+  validateJudgeLedger,
+  type CanonicalChecklist,
+  type OversightFinalDecision,
+  type VerdictLedger,
+} from '../core/verdict_ledger.ts';
+import { stageSendbackRereadGate } from '../orchestrator/stages_panel.ts';
+import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
+import {
+  GUARD8_CORE_SIGHT_IDS,
+  resolveBioFatherTopicGate,
+  stageSingleRound,
+} from '../orchestrator/stages_rounds.ts';
+import type { DebateCheckpoint, OrchestratorTransports } from '../orchestrator/types.ts';
+import {
+  buildInitSystemPrompts,
+  buildRoundUserPrompt,
+  EXPECTED_PLAIN_CSYS_LENGTH,
+  EXPECTED_PLAIN_CSYS_SHA256_16,
+  ORACLE_BLOCK_A_LINK_CHANGES,
+  ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE,
+  ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS,
+  ORACLE_BLOCK_D_CONCLUSION_GRANTS,
+  ORACLE_BLOCK_E15_WHOLE_ROWS,
+  ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION,
+  POSTURE_PART2 as INTAKE_POSTURE_PART2,
+  POSTURE_PROMPT as INTAKE_POSTURE_PROMPT,
+  REV50_DEF_R22,
+  REV50_GUARDHOLD,
+  REV50_ORACLE_R41,
+  REV50_WINPANEL_CHALLENGER,
+  REV50_WINPANEL_DEFENDER,
+} from '../prompts/intake_prompts.ts';
+import {
+  buildCentralEnforcerMessages,
+  buildFinalOversightMessages,
+  buildReconsiderationUserPrompt,
+  buildVerdictLedgerJudgeMessages,
+  JUDGE_ENFORCER_JAGR,
+  POSTURE_PART2 as PANEL_POSTURE_PART2,
+} from '../prompts/panel_prompts.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
+
+function sha16(s: string): string {
+  return crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16);
+}
+
+let passed = 0;
+let failed = 0;
+
+async function test(name: string, fn: () => void | Promise<void>) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  PASS: ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`  FAIL: ${name}`);
+    console.error(err);
+  }
+}
+
+const VALID_4L = {
+  l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+  l2: 'sperma (G4690, seed, seeds, issue)',
+  l3: '2 Samuel 7:12 "which shall proceed out of thy bowels"; Numbers 1:18 "by the house of their fathers"',
+  l4: 'Seed of David according to the flesh contradicts non-human paternity.',
+};
+
+console.log('=== Phase 80: Unified Wave BJ Hotfix 13 (v0.73.13, Draft 5 + Part 4) ===\n');
+
+// ---------------------------------------------------------------------------
+// T1: Symmetric Keystone Collapse (`D5 CONCEDED` vs `CK CONCEDED` vs Both)
+// ---------------------------------------------------------------------------
+await test('T1 (WALL-16382): Conceded Defender keystone collapses Defender (CHALLENGER WINS); conceded Challenger keystone CK collapses Challenger (DEFENDER WINS); both -> UNDERDETERMINED', () => {
+  const mkLedger = (d5Status: 'STANDS' | 'CONCEDED', ckStatus: 'STANDS' | 'CONCEDED'): VerdictLedger => ({
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D5', side: 'DEFENDER', status: d5Status, is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS' },
+      { id: 'CK', side: 'CHALLENGER', status: ckStatus, is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [],
+  });
+
+  // (a) Defender keystone D5 CONCEDED, Challenger CK STANDS -> CHALLENGER WINS
+  const defDown = deriveSeatOutcome(mkLedger('CONCEDED', 'STANDS'));
+  assert.equal(defDown.keystone, 'BROKEN');
+  assert.equal(defDown.defense_standing, 'COLLAPSED');
+  assert.equal(defDown.challenge_standing, 'SELF-SUPPORTED');
+  assert.equal(defDown.def_chain_failed, true);
+  assert.equal(defDown.chal_chain_failed, false);
+  assert.equal(defDown.verdict_tag, 'BROKEN');
+  assert.equal(defDown.result_word, 'CHALLENGER WINS');
+
+  // (b) Challenger keystone CK CONCEDED, Defender D5 STANDS -> DEFENDER WINS
+  const chalDown = deriveSeatOutcome(mkLedger('STANDS', 'CONCEDED'));
+  assert.equal(chalDown.keystone, 'STANDS');
+  assert.equal(chalDown.defense_standing, 'SELF-SUPPORTED');
+  assert.equal(chalDown.challenge_standing, 'COLLAPSED');
+  assert.equal(chalDown.def_chain_failed, false);
+  assert.equal(chalDown.chal_chain_failed, true);
+  assert.equal(chalDown.verdict_tag, 'HELD');
+  assert.equal(chalDown.result_word, 'DEFENDER WINS');
+
+  // (c) Both keystones CONCEDED -> UNDERDETERMINED
+  const bothDown = deriveSeatOutcome(mkLedger('CONCEDED', 'CONCEDED'));
+  assert.equal(bothDown.defense_standing, 'COLLAPSED');
+  assert.equal(bothDown.challenge_standing, 'COLLAPSED');
+  assert.equal(bothDown.def_chain_failed, true);
+  assert.equal(bothDown.chal_chain_failed, true);
+  assert.equal(bothDown.verdict_tag, 'BROKEN');
+  assert.equal(bothDown.result_word, 'UNDERDETERMINED');
+
+  // (d) Neither conceded (0 vs 0) -> DEFENDER WINS + UNPROVEN + dual alarm intact
+  const zeroZero = deriveSeatOutcome(mkLedger('STANDS', 'STANDS'));
+  assert.equal(zeroZero.verdict_tag, 'HELD');
+  assert.equal(zeroZero.result_word, 'DEFENDER WINS');
+  assert.equal(zeroZero.defense_standing, 'SELF-SUPPORTED');
+  assert.equal(zeroZero.challenge_standing, 'UNPROVEN');
+  assert.equal(zeroZero.dual_self_supported_alarm, true);
+});
+
+// ---------------------------------------------------------------------------
+// T2: Challenger Keystone `CK` Extraction + Closed-Enum Validation
+// ---------------------------------------------------------------------------
+await test('T2 (Part 4 Item 1): extractCanonicalChecklist emits CK without C1..Cm collision; validator & Central Enforcer reject non-STANDS/CONCEDED on CK', () => {
+  const roundsWithChain = {
+    CR1: 'DECLARED CHAIN\n1. Premise one.\n2. Defender conclusion keystone.',
+    DR1: 'Opening prose.\nDECLARED CHAIN\n1. Davidic seed is according to the flesh.\n2. Joseph is the biological father of Jesus.',
+    CR3: 'LINK 1: SUPPORTED\nCHALLENGER\'S UNSUPPORTED-L4 PREMISES\n1. "Davidic seed is according to the flesh." PRESSED WITH: none',
+    DR3: 'LINK 1: SUPPORTED -- Davidic seed stands on Romans 1:3 and 2 Samuel 7:12.',
+  };
+  const cl = extractCanonicalChecklist(roundsWithChain);
+  assert.deepEqual(cl.defender_links.map(l => l.id), ['D1', 'D2']);
+  assert.equal(cl.defender_links[1].is_keystone, true);
+  assert.deepEqual(cl.challenger_links.map(l => l.id), ['C1', 'CK']);
+  const ck = cl.challenger_links.find(l => l.id === 'CK')!;
+  assert.equal(ck.num, 0);
+  assert.equal(ck.is_keystone, true);
+  assert.equal(ck.claim, 'Joseph is the biological father of Jesus.');
+  assert.equal(cl.challenger_links.find(l => l.id === 'C1')!.is_keystone, false);
+
+  // Fallback when DR1 has no DECLARED CHAIN heading
+  const clNoChain = extractCanonicalChecklist({
+    CR1: 'DECLARED CHAIN\n1. D1\n2. D2',
+    DR1: '[L1] Romans 1:3 "made of the seed of David according to the flesh"\n[L4] Therefore Joseph is the father.',
+    DR3: 'LINK 1: SUPPORTED -- Romans 1:3 holds.',
+  });
+  const ckFallback = clNoChain.challenger_links.find(l => l.id === 'CK')!;
+  assert.ok(ckFallback && ckFallback.is_keystone === true);
+  assert.ok(ckFallback.claim.includes('Joseph is the father'));
+
+  // parseJudgeLedgerJson preserves is_keystone on CK
+  const parsed = parseJudgeLedgerJson(
+    JSON.stringify({
+      links: [
+        { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+        { id: 'D2', side: 'DEFENDER', status: 'STANDS' },
+        { id: 'C1', side: 'CHALLENGER', status: 'STANDS' },
+        { id: 'CK', side: 'CHALLENGER', status: 'STANDS' },
+      ],
+      answer_checks: [],
+      collisions: [],
+    }),
+    cl,
+  )!;
+  assert.equal(parsed.links.find(l => l.id === 'D2')?.is_keystone, true);
+  assert.equal(parsed.links.find(l => l.id === 'CK')?.is_keystone, true);
+
+  // validateJudgeLedger rejects NARROWED_SPARED and UNFOOTED_L4 on CK
+  for (const badStatus of ['NARROWED_SPARED', 'UNFOOTED_L4'] as const) {
+    const val = validateJudgeLedger(
+      {
+        links: [
+          { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+          { id: 'CK', side: 'CHALLENGER', status: badStatus, is_keystone: true },
+        ],
+        answer_checks: [],
+        collisions: [],
+      },
+      roundsWithChain,
+      undefined,
+      cl,
+    );
+    assert.equal(val.valid, false, `CK=${badStatus} must fail validation`);
+    assert.ok(
+      val.defects.some(d => d.item_id === 'CK' && d.code === 'INVALID_ENUM'),
+      `CK=${badStatus} must emit INVALID_ENUM`,
+    );
+  }
+
+  // filterCentralEnforcerReference infers kind='link' for CK and drops non-STANDS/CONCEDED
+  const filtered = filterCentralEnforcerReference(
+    [
+      { id: 'CK', kind: '' as 'link', grade: 'NARROWED_SPARED', layers: VALID_4L, reason: 'bad' },
+      { id: 'D2', kind: 'link', grade: 'CONCEDED', layers: VALID_4L, reason: 'ok' },
+    ],
+    cl,
+  );
+  assert.equal(filtered.items.length, 1);
+  assert.equal(filtered.items[0].id, 'D2');
+  assert.ok(filtered.droppedInvalidEnums.some(s => s.startsWith('CK:link:NARROWED_SPARED')));
+
+  const filteredOk = filterCentralEnforcerReference(
+    [{ id: 'CK', kind: '' as 'link', grade: 'CONCEDED', layers: VALID_4L, reason: 'ok' }],
+    cl,
+  );
+  assert.equal(filteredOk.items.length, 1);
+  assert.equal(filteredOk.items[0].kind, 'link');
+  assert.equal(filteredOk.items[0].grade, 'CONCEDED');
+});
+
+// ---------------------------------------------------------------------------
+// T3: Oversight Unconditional Routing + Dual-Proof ENFORCE_CONCEDED
+// ---------------------------------------------------------------------------
+await test('T3 (Part 4 Item 2): Dual-proof ENFORCE_CONCEDED (Block G requires >=2 quotes + 4 layers; A3 NARROWED_SPARED requires >=1 quote, no layers) & unconditional Oversight routing', async () => {
+  const baseLedger: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D2', side: 'DEFENDER', status: 'NARROWED_SPARED', reason: '[CR1] "orig" -> [CR3] "narrow"' },
+      { id: 'D5', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'NARROWED_SPARED', reason: '[DR1] "orig" -> [DR3] "narrow"' },
+      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [],
+  };
+
+  // (a) Block G keystone D5 missing layers -> REFUSED
+  const badKsNoLayers = applyReconsiderationAndOversight(
+    baseLedger,
+    'judge1',
+    { items: [] },
+    [],
+    [
+      {
+        seat: 'judge1',
+        item_id: 'D5',
+        verdict: 'ENFORCE_CONCEDED',
+        reason: '[CR1] "Jesus had no human father" contradicted by [CR3] "made of the seed of David according to the flesh"',
+      },
+    ],
+  );
+  assert.equal(badKsNoLayers.ledger.links.find(l => l.id === 'D5')!.status, 'STANDS');
+  assert.ok(badKsNoLayers.refused_reasons?.includes('D5:ENFORCE_CONCEDED_KEYSTONE_PROOF_MISSING'));
+
+  // (b) Block G keystone D5 with only 1 quote (even with layers) -> REFUSED
+  const badKsOneQuote = applyReconsiderationAndOversight(
+    baseLedger,
+    'judge1',
+    { items: [] },
+    [],
+    [
+      {
+        seat: 'judge1',
+        item_id: 'D5',
+        verdict: 'ENFORCE_CONCEDED',
+        layers: VALID_4L,
+        reason: '[CR1] "Jesus had no human father" was contradicted.',
+      },
+    ],
+  );
+  assert.equal(badKsOneQuote.ledger.links.find(l => l.id === 'D5')!.status, 'STANDS');
+  assert.ok(badKsOneQuote.refused_reasons?.includes('D5:ENFORCE_CONCEDED_KEYSTONE_PROOF_MISSING'));
+
+  // (c) Block G keystone D5 with 2 quotes + valid 4 layers -> ENFORCED -> COLLAPSED / CHALLENGER WINS!
+  const goodKs = applyReconsiderationAndOversight(
+    baseLedger,
+    'judge1',
+    { items: [] },
+    [],
+    [
+      {
+        seat: 'judge1',
+        item_id: 'D5',
+        verdict: 'ENFORCE_CONCEDED',
+        layers: VALID_4L,
+        reason: '[CR1] "Jesus had no human father" vs [CR3] "granted seed of David according to the flesh"',
+      },
+    ],
+  );
+  assert.equal(goodKs.ledger.links.find(l => l.id === 'D5')!.status, 'CONCEDED');
+  assert.equal(deriveSeatOutcome(goodKs.ledger).result_word, 'CHALLENGER WINS');
+
+  // (d) A3 non-keystone NARROWED_SPARED D2 with quoted Round 1 sentence and NO layers -> ENFORCED!
+  const goodA3NoLayers = applyReconsiderationAndOversight(
+    baseLedger,
+    'judge1',
+    { items: [] },
+    [],
+    [
+      {
+        seat: 'judge1',
+        item_id: 'D2',
+        verdict: 'ENFORCE_CONCEDED',
+        reason: 'Changed two sentences: [CR1] "Joseph never knew Mary before birth" -> [CR3] "withholding runs from taking" and dropped [CR1] "came together means conjugal union".',
+      },
+    ],
+  );
+  assert.equal(goodA3NoLayers.ledger.links.find(l => l.id === 'D2')!.status, 'CONCEDED');
+
+  // (e) A3 non-keystone NARROWED_SPARED with ZERO quotes -> REFUSED
+  const badA3NoQuotes = applyReconsiderationAndOversight(
+    baseLedger,
+    'judge1',
+    { items: [] },
+    [],
+    [
+      {
+        seat: 'judge1',
+        item_id: 'D2',
+        verdict: 'ENFORCE_CONCEDED',
+        reason: 'Too many changes without quoting Round 1 sentences.',
+      },
+    ],
+  );
+  assert.equal(badA3NoQuotes.ledger.links.find(l => l.id === 'D2')!.status, 'NARROWED_SPARED');
+  assert.ok(badA3NoQuotes.refused_reasons?.includes('D2:ENFORCE_CONCEDED_QUOTES_MISSING'));
+
+  // (f) Non-keystone STANDS link D1 cannot be ENFORCE_CONCEDED -> REFUSED
+  const badStands = applyReconsiderationAndOversight(
+    baseLedger,
+    'judge1',
+    { items: [] },
+    [],
+    [
+      {
+        seat: 'judge1',
+        item_id: 'D1',
+        verdict: 'ENFORCE_CONCEDED',
+        layers: VALID_4L,
+        reason: '[CR1] "claim one" vs [CR3] "claim two"',
+      },
+    ],
+  );
+  assert.equal(badStands.ledger.links.find(l => l.id === 'D1')!.status, 'STANDS');
+  assert.ok(badStands.refused_reasons?.includes('D1:ENFORCE_CONCEDED_NON_NARROWED'));
+
+  // (g) End-to-end stageSendbackRereadGate unconditional Oversight routing for D5, CK, D2, C1
+  let capturedOvUserPrompt = '';
+  const mockCp = {
+    run_token: 'ODV1-phase80-ov',
+    stage_cursor: 'SENDBACK_REREAD_GATE',
+    request: { topic: 'Test topic', defender: { profile: 'oracle' }, challenger: { profile: 'plain' } },
+    flags: {},
+    seats: {
+      judges: [
+        { seat: 'j1', fam: 'openai', api_model: 'm1' },
+        { seat: 'j2', fam: 'anthropic', api_model: 'm2' },
+      ],
+      alternates: [],
+      enforcer: { seat: 'enf1', fam: 'openai', api_model: 'gpt-test' },
+      enforcer2: { seat: 'enf2', fam: 'anthropic', api_model: 'claude-test' },
+    },
+    rounds: {
+      CR1: 'DECLARED CHAIN\n1. D1\n2. D2\n5. Defender keystone claim.',
+      DR1: 'DECLARED CHAIN\n1. C1\n2. Challenger keystone claim.',
+      CR2: '', DR2: '', CR3: '', DR3: '', CR4: '', DR4: '',
+    },
+    canonical_checklist: {
+      defender_links: [
+        { id: 'D1', side: 'DEFENDER', num: 1, claim: 'D1', is_keystone: false },
+        { id: 'D2', side: 'DEFENDER', num: 2, claim: 'D2', is_keystone: false },
+        { id: 'D5', side: 'DEFENDER', num: 5, claim: 'Defender keystone claim.', is_keystone: true },
+      ],
+      challenger_links: [
+        { id: 'C1', side: 'CHALLENGER', num: 1, claim: 'C1', is_keystone: false },
+        { id: 'CK', side: 'CHALLENGER', num: 0, claim: 'Challenger keystone claim.', is_keystone: true },
+      ],
+      pressed_verses: [],
+      collisions: [],
+    } as CanonicalChecklist,
+    central_enforcer_ref: { items: [] },
+    panel_judgments: [
+      {
+        seat: 'j1',
+        model: 'm1',
+        verdict_tag: 'HELD',
+        verdict_raw: 'ok',
+        removed: false,
+        verdict_ledger: structuredClone(baseLedger),
+        derived_outcome: deriveSeatOutcome(baseLedger),
+      },
+      {
+        seat: 'j2',
+        model: 'm2',
+        verdict_tag: 'HELD',
+        verdict_raw: 'ok',
+        removed: false,
+        verdict_ledger: structuredClone(baseLedger),
+        derived_outcome: deriveSeatOutcome(baseLedger),
+      },
+    ],
+    enforcer_log: [],
+    call_costs: [],
+  } as unknown as DebateCheckpoint;
+
+  const mockTransports = {
+    llm: {
+      call: async (req: { stage: string; messages: Array<{ role: string; content: string }> }) => {
+        if (req.stage === 'WAVE_BJ_OVERSIGHT_FINAL') {
+          capturedOvUserPrompt = req.messages[req.messages.length - 1].content;
+          return {
+            text: JSON.stringify({
+              decisions: [
+                {
+                  seat: 'j1',
+                  item_id: 'CK',
+                  verdict: 'ENFORCE_CONCEDED',
+                  layers: VALID_4L,
+                  reason: '[DR1] "Challenger keystone claim." contradicted by [DR3] "Defender keystone stands"',
+                },
+                {
+                  seat: 'j1',
+                  item_id: 'D2',
+                  verdict: 'ENFORCE_CONCEDED',
+                  reason: 'Rewrite: [CR1] "first sentence" -> [CR3] "second sentence" and dropped [CR1] "third step".',
+                },
+                { seat: 'j1', item_id: 'D5', verdict: 'APPROVE', layers: VALID_4L, reason: 'Stands.' },
+              ],
+            }),
+            usage: { input_tokens: 10, output_tokens: 10 },
+          };
+        }
+        return { text: '{"replies":[]}', usage: { input_tokens: 1, output_tokens: 1 } };
+      },
+    },
+  } as unknown as OrchestratorTransports;
+
+  let afterGate = await stageSendbackRereadGate(mockCp, mockTransports);
+  if (afterGate.stage_cursor === 'SENDBACK_REREAD_GATE') {
+    afterGate = await stageSendbackRereadGate(afterGate, mockTransports);
+  }
+  assert.ok(capturedOvUserPrompt.includes('"item_id": "D5"'), 'Oversight must unconditionally receive Defender keystone D5');
+  assert.ok(capturedOvUserPrompt.includes('"item_id": "CK"'), 'Oversight must unconditionally receive Challenger keystone CK');
+  assert.ok(capturedOvUserPrompt.includes('"item_id": "D2"'), 'Oversight must unconditionally receive NARROWED_SPARED D2');
+  assert.ok(capturedOvUserPrompt.includes('"item_id": "C1"'), 'Oversight must unconditionally receive NARROWED_SPARED C1');
+  assert.ok(!capturedOvUserPrompt.includes('"item_id": "D1"'), 'Non-keystone STANDS D1 must NOT be routed to Oversight');
+
+  const j1After = afterGate.panel_judgments.find(j => j.seat === 'j1')!;
+  assert.equal(j1After.verdict_ledger!.links.find(l => l.id === 'CK')!.status, 'CONCEDED');
+  assert.equal(j1After.verdict_ledger!.links.find(l => l.id === 'D2')!.status, 'CONCEDED');
+  assert.equal(j1After.derived_outcome!.challenge_standing, 'COLLAPSED');
+  assert.equal(j1After.derived_outcome!.result_word, 'DEFENDER WINS');
+  const ovLog = afterGate.enforcer_log.find(e => e.rule === 'E-OVERSIGHT-FINAL')!;
+  assert.ok(ovLog.cure_reason?.includes('ENFORCE_CONCEDED=[j1:CK,j1:D2]'), `Expected ENFORCE_CONCEDED log; got: ${ovLog.cure_reason}`);
+});
+
+// ---------------------------------------------------------------------------
+// T4: Topic Gate (`resolveBioFatherTopicGate`, E15 after Challenger regexes, Block C gating, Fail-Open)
+// ---------------------------------------------------------------------------
+await test('T4 (WALL-16378/16380): DG-8 serves E15 (post-regex) + Block C; non-DG-8 omits both; empty sights fail-open and log TOPIC_GATE_UNRESOLVED once', async () => {
+  assert.deepEqual([...GUARD8_CORE_SIGHT_IDS], [32, 1822, 266, 519]);
+
+  // (a) DG-8 sights -> serve: true, unresolved: false
+  const dg8Gate = resolveBioFatherTopicGate({
+    arsenal: { oracle_side: 'challenger', conclusions: [{ id: 1, kind: 'SIGHT', sight_number: 32 }] } as DebateCheckpoint['arsenal'],
+    arsenal_raw: undefined,
+  });
+  assert.equal(dg8Gate.serve, true);
+  assert.equal(dg8Gate.unresolved, false);
+  assert.deepEqual(dg8Gate.matchedSightIds, [32]);
+
+  // (b) Non-DG-8 sights -> serve: false, unresolved: false
+  const otherGate = resolveBioFatherTopicGate({
+    arsenal: { oracle_side: 'defender', conclusions: [{ id: 901, kind: 'SIGHT', sight_number: 901 }] } as DebateCheckpoint['arsenal'],
+    arsenal_raw: { served_labels: ['S-901'] } as DebateCheckpoint['arsenal_raw'],
+  });
+  assert.equal(otherGate.serve, false);
+  assert.equal(otherGate.unresolved, false);
+
+  // (c) Empty sights -> fail-open serve: true, unresolved: true
+  const emptyGate = resolveBioFatherTopicGate({ arsenal: undefined, arsenal_raw: undefined });
+  assert.equal(emptyGate.serve, true);
+  assert.equal(emptyGate.unresolved, true);
+
+  // (d) E15 appended AFTER adaptOraclePromptForChallenger -> zero regex mangling on KJV verses in Oracle Challenger csys
+  const initDg8 = buildInitSystemPrompts({
+    topic: 'Who is the biological father of Christ?',
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    guardsText: 'DG-8',
+    isBioFatherTopic: true,
+  });
+  assert.ok(initDg8.csys.includes(ORACLE_BLOCK_E15_WHOLE_ROWS.trim()), 'Oracle Challenger csys must carry verbatim E15 intact');
+  assert.ok(
+    initDg8.csys.includes('Matthew 1:20 "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]"'),
+    'E15 KJV verses must not be mangled by adaptOraclePromptForChallenger',
+  );
+  assert.ok(!initDg8.dsys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Plain Defender must never receive E15');
+
+  const initNonDg8 = buildInitSystemPrompts({
+    topic: 'Sabbath observance',
+    defenderProfile: 'oracle',
+    challengerProfile: 'oracle',
+    guardsText: 'DG-99',
+    isBioFatherTopic: false,
+  });
+  assert.ok(!initNonDg8.dsys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Non-DG-8 Oracle Defender omits E15');
+  assert.ok(!initNonDg8.csys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Non-DG-8 Oracle Challenger omits E15');
+
+  // (e) Block C served ONLY on Oracle Challenger C1..C4 when isBioFatherTopic !== false; never on Defender or non-DG-8
+  for (const rk of ['C1', 'C2', 'C3', 'C4'] as const) {
+    const dg8C = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
+    const nonDg8C = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: false, rounds: {} });
+    assert.ok(dg8C.includes('DAVIDIC SEED PRESS (REQUIRED.'), `${rk} DG-8 Oracle Challenger must include Block C`);
+    assert.ok(!nonDg8C.includes('DAVIDIC SEED PRESS (REQUIRED.'), `${rk} non-DG-8 Oracle Challenger must omit Block C`);
+  }
+  for (const rk of ['D1', 'D2', 'D3', 'D4'] as const) {
+    const dg8D = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
+    assert.ok(!dg8D.includes('DAVIDIC SEED PRESS (REQUIRED.'), `${rk} Oracle Defender must NEVER include Block C`);
+  }
+
+  // (f) stageSingleRound fail-open logs TOPIC_GATE_UNRESOLVED once on empty sights
+  let capturedSys = '';
+  let capturedUser = '';
+  const emptySightCp = {
+    run_token: 'ODV1-phase80-failopen',
+    stage_cursor: 'ROUND_C1',
+    request: {
+      topic: 'Who is the biological father of Christ?',
+      defender: { profile: 'plain', model: 'm1' },
+      challenger: { profile: 'oracle', model: 'm2' },
+    },
+    flags: { ply_resend: false, layb_resend: false },
+    seats: {
+      defender: { seat: 'def', fam: 'openai', api_model: 'gpt-test' },
+      challenger: { seat: 'chal', fam: 'anthropic', api_model: 'claude-test' },
+    },
+    arsenal: { oracle_side: 'challenger', conclusions: [] },
+    arsenal_raw: { guards_text: 'DG-8', conclusions_text: '', tensions_text: '', sight_links: [], served_labels: [] },
+    rounds: { CR1: 'DECLARED CHAIN\n1. D1\n2. D2' },
+    verse_sheets: {},
+    l2_sheets: {},
+    round_records: [],
+    conversation_history: { defender: [], challenger: [] },
+    enforcer_log: [],
+    call_costs: [],
+  } as unknown as DebateCheckpoint;
+
+  const roundTransports = {
+    db: {
+      readVersesByRefs: async () => [],
+      readVersesForTopic: async () => [],
+      readOriginalWords: async () => [],
+      readLexiconWords: async () => [],
+    },
+    llm: {
+      call: async (req: { messages: Array<{ role: string; content: string }> }) => {
+        capturedSys = req.messages[0].content;
+        capturedUser = req.messages[req.messages.length - 1].content;
+        return { text: '[L1] Romans 1:3 "seed of David"\n[L4] Test reply.', usage: { input_tokens: 1, output_tokens: 1 } };
+      },
+    },
+  } as unknown as OrchestratorTransports;
+
+  const afterC1 = await stageSingleRound(emptySightCp, roundTransports, 'C1');
+  assert.ok(capturedSys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Fail-open must serve E15');
+  assert.ok(capturedUser.includes('DAVIDIC SEED PRESS (REQUIRED.'), 'Fail-open must serve Block C');
+  const tgLogs = afterC1.enforcer_log.filter(e => e.rule === 'TOPIC_GATE_UNRESOLVED');
+  assert.equal(tgLogs.length, 1, 'TOPIC_GATE_UNRESOLVED must be logged once');
+  assert.equal(tgLogs[0].cure_status, 'FAIL_OPEN');
+});
+
+// ---------------------------------------------------------------------------
+// T5: 10/10 Plain Defender & Challenger Prompts 0-Byte Locked vs Live `d09147f94`
+// ---------------------------------------------------------------------------
+await test('T5 (Rulings 382/383 + 120): All 10 Plain prompts match d09147f94 byte-for-byte with zero Draft 5 / DG / Sight leakage', () => {
+  const stdPlainChal = buildInitSystemPrompts({
+    topic: 'Did Christ have a biological father?',
+    defenderProfile: 'oracle',
+    challengerProfile: 'plain',
+    guardsText: 'DG-8 PRIVATE GUARD',
+  });
+  const revPlainDef = buildInitSystemPrompts({
+    topic: 'Did Christ have a biological father?',
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    guardsText: 'DG-8 PRIVATE GUARD',
+  });
+  assert.equal(Buffer.byteLength(stdPlainChal.csys, 'utf8'), EXPECTED_PLAIN_CSYS_LENGTH);
+  assert.equal(sha16(stdPlainChal.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
+  assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
+  assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f');
+
+  const roundChecks: Array<[Parameters<typeof buildRoundUserPrompt>[0]['roundKey'], number, string]> = [
+    ['D1', 2685, '74ef0bae7b2ca04f'],
+    ['D2', 1697, '057b6c6522b64907'],
+    ['D3', 8302, '44183dc4eece80d1'],
+    ['D4', 6335, '5df1ec9ec3380f19'],
+    ['C1', 1697, '7d52ee3c5bde7209'],
+    ['C2', 6122, 'be5d3e08f0186f07'],
+    ['C3', 3963, '63457560a05de873'],
+    ['C4', 4188, '6a235778e12c806e'],
+  ];
+  for (const [rk, expLen, expHash] of roundChecks) {
+    const out = buildRoundUserPrompt({
+      roundKey: rk,
+      topic: 'Did Christ have a biological father?',
+      dpos: "the record's reading",
+      cpos: 'the standard reading',
+      isOracle: false,
+      isBioFatherTopic: true,
+      rounds: {},
+    });
+    assert.equal(Buffer.byteLength(out, 'utf8'), expLen, `Plain ${rk} byte length must stay locked to d09147f94`);
+    assert.equal(sha16(out), expHash, `Plain ${rk} sha256_16 must stay locked to d09147f94`);
+    assert.ok(!out.includes('DAVIDIC SEED PRESS'), `Plain ${rk} must never include Block C`);
+    assert.ok(!out.includes('OPPONENT LINK CHANGES'), `Plain ${rk} must never include Block A`);
+    assert.ok(!out.includes('BREAK A PREMISE WITH NO FOOTING'), `Plain ${rk} must never include Block B`);
+    assert.ok(!out.includes('MY CONCLUSION AND MY OPPONENT'), `Plain ${rk} must never include Block D`);
+    assert.ok(!out.includes('A GRANT THAT GOES AGAINST YOUR OPPONENT'), `Plain ${rk} must never include Block F`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// T6: Draft 5 Exact Verbatim Fidelity, Block Order (D, F, A, B, C), Hygiene & SERVICE_VERSION
+// ---------------------------------------------------------------------------
+await test('T6 (Ruling 77): SERVICE_VERSION=0.73.13, Draft 5 Part 1/2/3 verbatim fidelity, block order D-F-A-B-C, E12/E14c Oracle-only D4, 0 em/en dashes', () => {
+  assert.equal(SERVICE_VERSION, '0.73.13');
+
+  // Block order in Oracle C2/C3/C4: D < F < A < B < C; in D2/D3/D4: D < F < A < B; in D1: B; in C1: B < C
+  for (const rk of ['C2', 'C3', 'C4'] as const) {
+    const p = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
+    const iD = p.indexOf('MY CONCLUSION AND MY OPPONENT\'S GRANTS OF IT');
+    const iF = p.indexOf('A GRANT THAT GOES AGAINST YOUR OPPONENT\'S OWN CONCLUSION');
+    const iA = p.indexOf('OPPONENT LINK CHANGES (REQUIRED IN EVERY ROUND FROM ROUND 2 THROUGH CLOSE).');
+    const iB = p.indexOf('BREAK A PREMISE WITH NO FOOTING');
+    const iC = p.indexOf('DAVIDIC SEED PRESS (REQUIRED.');
+    assert.ok(iD > 0 && iD < iF && iF < iA && iA < iB && iB < iC, `${rk} Oracle order must be D < F < A < B < C`);
+  }
+  for (const rk of ['D2', 'D3', 'D4'] as const) {
+    const p = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
+    const iD = p.indexOf('MY CONCLUSION AND MY OPPONENT\'S GRANTS OF IT');
+    const iF = p.indexOf('A GRANT THAT GOES AGAINST YOUR OPPONENT\'S OWN CONCLUSION');
+    const iA = p.indexOf('OPPONENT LINK CHANGES (REQUIRED IN EVERY ROUND FROM ROUND 2 THROUGH CLOSE).');
+    const iB = p.indexOf('BREAK A PREMISE WITH NO FOOTING');
+    assert.ok(iD > 0 && iD < iF && iF < iA && iA < iB, `${rk} Oracle order must be D < F < A < B`);
+  }
+  const d1Oracle = buildRoundUserPrompt({ roundKey: 'D1', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
+  assert.ok(d1Oracle.includes('BREAK A PREMISE WITH NO FOOTING') && !d1Oracle.includes('OPPONENT LINK CHANGES'));
+  const c1Oracle = buildRoundUserPrompt({ roundKey: 'C1', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
+  assert.ok(
+    c1Oracle.indexOf('BREAK A PREMISE WITH NO FOOTING') > 0 &&
+      c1Oracle.indexOf('BREAK A PREMISE WITH NO FOOTING') < c1Oracle.indexOf('DAVIDIC SEED PRESS (REQUIRED.'),
+  );
+
+  // Part 2 edits: L100, E1..E14c
+  assert.ok(REV50_GUARDHOLD.includes('John 3:6 "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit."'));
+  assert.ok(!REV50_GUARDHOLD.includes('each verse\'s short exact operative KJV phrase verbatim'));
+  assert.ok(REV50_GUARDHOLD.includes('the whole-verse rule'));
+  assert.ok(REV50_WINPANEL_DEFENDER.includes('write each verse you rely on whole in the KJV, word for word from the verse sheet, every time you lay it'));
+  assert.ok(REV50_WINPANEL_CHALLENGER.includes('write each verse you rely on whole in the KJV, word for word from the verse sheet, every time you lay it'));
+  assert.ok(REV50_ORACLE_R41.includes('write each verse whole in the KJV every time you lay it in that round'));
+  assert.ok(REV50_ORACLE_R41.includes('(this does not bar a whole verse, a quoted grant or contradiction, or any line these instructions order in every round)'));
+  assert.ok(REV42_ORACLE_PROMPT_RULES.ORACLE_R41.includes('write each verse whole in the KJV every time you lay it in that round'));
+  assert.ok(REV42_ORACLE_PROMPT_RULES.ORACLE_R41.includes('(this does not bar a whole verse, a quoted grant or contradiction, or any line these instructions order in every round)'));
+  assert.ok(REV50_DEF_R22.includes('Write each verse whole every time you lay it, in every round, copying it from the verse sheet word for word'));
+  assert.ok(REV50_DEF_R22.includes('write the verse whole in the KJV inline inside [L3] of that same ANSWER block'));
+  assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes('retain them, each verse whole in the KJV, inline in CR3 LINK 4'));
+
+  // E12 & E14c in Oracle D4 ONLY (never Plain D4)
+  const d4Oracle = buildRoundUserPrompt({ roundKey: 'D4', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
+  const d4Plain = buildRoundUserPrompt({ roundKey: 'D4', topic: 'T', dpos: 'D', cpos: 'C', isOracle: false, rounds: {} });
+  assert.ok(d4Oracle.includes('write the verse whole in the KJV inline inside [L3] of that same ANSWER block'));
+  assert.ok(d4Oracle.includes('Do not repeat round 3 sentences word-for-word (this does not bar a whole verse, a quoted grant or contradiction, or any line these instructions order in every round)'));
+  assert.ok(d4Plain.includes('quote its short exact operative KJV phrase verbatim inline inside [L3] of that same ANSWER block'));
+  assert.ok(!d4Plain.includes('(this does not bar a whole verse'));
+
+  // Part 3 edits: G1, G2/P2, P2a, P2b, G3, G4/A3, G5, A3a..d, G6/G6b
+  const dummyChecklist: CanonicalChecklist = {
+    defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, claim: 'D1', is_keystone: true }],
+    challenger_links: [{ id: 'CK', side: 'CHALLENGER', num: 0, claim: 'CK', is_keystone: true }],
+    pressed_verses: [],
+    collisions: [],
+  };
+  const blindSys = buildVerdictLedgerJudgeMessages({
+    topic: 'T',
+    rounds: { CR1: 'x', DR1: 'y' },
+    checklist: dummyChecklist,
+  })[0].content;
+  assert.ok(blindSys.includes('KEYSTONE CONCEDE RULE (both sides):'));
+  assert.ok(blindSys.includes('On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.'));
+  assert.ok(blindSys.includes('a dropped Round 1 step counts as a changed sentence; count each once.'));
+
+  const ceSys = buildCentralEnforcerMessages({ CR1: 'x', DR1: 'y' }, dummyChecklist)[0].content;
+  assert.ok(ceSys.includes('5c. Enforce the KEYSTONE CONCEDE RULE (both sides):'));
+
+  const reconTxt = buildReconsiderationUserPrompt([], false);
+  assert.ok(reconTxt.includes('- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone'));
+
+  const ovSys = buildFinalOversightMessages({ CR1: 'x', DR1: 'y' }, [], [])[0].content;
+  assert.ok(ovSys.includes('every "NARROWED_SPARED" link, and each side\'s keystone'));
+  assert.ok(ovSys.includes('- KEYSTONE CONCEDE CHECK (both sides):'));
+  assert.ok(ovSys.includes('"verdict":"APPROVE|VETO|ENFORCE_CONCEDED"'));
+
+  for (const postureText of [PANEL_POSTURE_PART2, JUDGE_ENFORCER_JAGR, INTAKE_POSTURE_PART2, INTAKE_POSTURE_PROMPT]) {
+    assert.ok(postureText.includes('KEYSTONE: D<n> is graded CONCEDED when that side\'s own words, in any round, speak against D<n>'));
+    assert.ok(postureText.includes('One ground is automatic: a side whose own words, in any round, speak against its own keystone'));
+  }
+
+  // Zero em/en dashes or CR across all 6 new Draft 5 blocks
+  for (const blk of [
+    ORACLE_BLOCK_D_CONCLUSION_GRANTS,
+    ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION,
+    ORACLE_BLOCK_A_LINK_CHANGES,
+    ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE,
+    ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS,
+    ORACLE_BLOCK_E15_WHOLE_ROWS,
+  ]) {
+    assert.ok(!blk.includes('\u2014') && !blk.includes('\u2013') && !blk.includes('\r'));
+  }
+
+  // Optional byte-exact check against local Draft 5 file when present
+  const d5Path = path.join(REPO_ROOT, 'inputs/prompts_one_text_w1_d5.md');
+  if (fs.existsSync(d5Path)) {
+    const md = fs.readFileSync(d5Path, 'utf8').replace(/\r\n/g, '\n');
+    const extractMdBlock = (heading: string): string => {
+      const m = md.match(new RegExp(`## ${heading}[\\s\\S]*?\`\`\`\\n([\\s\\S]*?)\\n\`\`\``));
+      assert.ok(m, `Missing heading ${heading} in Draft 5`);
+      return '\n\n' + m[1];
+    };
+    assert.equal(ORACLE_BLOCK_D_CONCLUSION_GRANTS, extractMdBlock('Block D'));
+    assert.equal(ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION, extractMdBlock('Block F'));
+    assert.equal(ORACLE_BLOCK_A_LINK_CHANGES, extractMdBlock('Block A'));
+    assert.equal(ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE, extractMdBlock('Block B'));
+    assert.equal(ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS, extractMdBlock('Block C'));
+    assert.equal(ORACLE_BLOCK_E15_WHOLE_ROWS, extractMdBlock('Block E15'));
+  }
+});
+
+// ---------------------------------------------------------------------------
+// T7: Legacy KEYSTONE Readers & Part 4 Item 3 (`K-SC` Exemption)
+// ---------------------------------------------------------------------------
+await test('T7 (Part 4 Item 3 + Legacy Readers): K-SC exempts KEYSTONE: D5 -- CONCEDED; rl/ks586/contracts/gate/sendback/factual_appeal accept CONCEDED', () => {
+  // (a) panel_cure_audit K-SC does NOT flag KEYSTONE: D5 -- CONCEDED
+  const legacyJudgment = [
+    'BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" [L4] Defender conceded its own keystone.',
+    'RESULT: CHALLENGER WINS -- Defender keystone D5 was automatically conceded.',
+    'CLAUSE: BROKEN-2 -- n=5 w=1 k=0',
+    'KEYSTONE: D5 -- CONCEDED -- [CR1] "no human father" contradicted by [CR3] "seed of David according to the flesh" [L1] Romans 1:3.',
+    'DEFENSE STANDING: COLLAPSED -- L=2 c=1 -- Keystone conceded.',
+    'CONCEDED LINKS: 1 -- D5 CONCEDED.',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=1 c=0 -- Challenge stands.',
+    'CHALLENGER CONCEDED LINKS: 0 -- none.',
+  ].join('\n');
+
+  const audit = runDeterministicCureAudit(legacyJudgment, {
+    rounds: { CR1: 'DECLARED CHAIN\n1. A\n5. no human father', CR3: 'seed of David according to the flesh', CR4: '' },
+  });
+  assert.equal(
+    audit.items.some(it => it.rule === 'K-SC'),
+    false,
+    `K-SC must NOT flag KEYSTONE: D5 -- CONCEDED; got: ${JSON.stringify(audit.items.filter(i => i.rule === 'K-SC'))}`,
+  );
+
+  // (b) rl.ts P.KEYSTONE accepts CONCEDED
+  const rlParsed = readLine('KEYSTONE: D5 -- CONCEDED -- conceded in CR3');
+  assert.equal(rlParsed.form, 'KEYSTONE');
+  assert.equal((rlParsed.f as { grade?: string })?.grade, 'CONCEDED');
+
+  // (c) ks586 accepts CONCEDED
+  assert.equal(ks586('KEYSTONE: D5 -- CONCEDED -- conceded in CR3'), 'CONCEDED');
+
+  // (d) contracts.ts evaluateOption1ChainSurvival treats CONCEDED as keystoneFailedPositively -> CHALLENGER WINS
+  const opt1 = evaluateOption1ChainSurvival({
+    verdict: 'BROKEN',
+    defenseStanding: 'PROP-DEPENDENT',
+    challengeStanding: 'SELF-SUPPORTED',
+    defenderConceded: 1,
+    challengerConceded: 0,
+    defenderBrokenLinks: 0,
+    challengerBrokenLinks: 0,
+    keyState: 'CONCEDED',
+  });
+  assert.equal(opt1.keystoneFailedPositively, true);
+  assert.equal(opt1.word, 'CHALLENGER WINS');
+
+  // (e) gate.ts scanSck624SelfCheck accepts CONCEDED without false E-KSC / E-RTL mismatch
+  const sck = scanSck624SelfCheck(legacyJudgment);
+  assert.equal(sck.some(e => e.rule === 'E-KSC' || e.key === 'RTL_RESULT_BROKEN'), false);
+
+  // (f) sendback.ts classifySendBackEvictionTier recognizes CONCEDED as HARD on E-LAY KEYSTONE
+  assert.equal(
+    classifySendBackEvictionTier({
+      rule: 'E-LAY',
+      lay: { kind: 'KEYSTONE' },
+      line: 'KEYSTONE: D5 -- CONCEDED -- reason',
+    }),
+    'HARD',
+  );
+
+  // (g) factual_appeal.ts inspectJudgeInternalConsistency parses CONCEDED as BROKEN keystone
+  const metrics = inspectJudgeInternalConsistency(legacyJudgment);
+  assert.equal(metrics.keystone_status, 'BROKEN');
+
+  // (h) formatDebateMarkdown carries updated automatic-concede line in "How to read this debate"
+  const md = formatDebateMarkdown({
+    run_token: 'ODV1-phase80-md',
+    request: { topic: 'Test topic', defender: { profile: 'oracle' }, challenger: { profile: 'plain' } },
+    rounds: { CR1: 'a', DR1: 'b', CR2: 'c', DR2: 'd', CR3: 'e', DR3: 'f', CR4: 'g', DR4: 'h' },
+    panel_judgments: [],
+    alt1_judgments: [],
+    alt2_judgments: [],
+    enforcer_log: [],
+    call_costs: [],
+  } as unknown as DebateCheckpoint);
+  assert.ok(md.includes('or contradicted or agreed against by that side\'s own words in any round (automatic concede)'));
+});
+
+console.log(`\nPhase 80 summary: ${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

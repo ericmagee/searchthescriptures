@@ -1,0 +1,82 @@
+[
+  {
+    "proname": "dash_debaters",
+    "prosrc_md5": "ddc7a6b5aefad28c5ef97ca8323cb933",
+    "def": "CREATE OR REPLACE FUNCTION public.dash_debaters()\n RETURNS TABLE(ord integer, key text, name text, mc_seat text, api_model text, active boolean)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  select l.ord, l.key, l.name, l.mc_seat, m.api_model, coalesce(m.active, false)\n  from (values\n    (1,'claude','Claude','claude_synthesis'),\n    (2,'chatgpt','OpenAI','chatgpt'),\n    (3,'gemini','Gemini','gemini'),\n    (4,'grok','Grok','grok'),\n    (5,'mimo','MiMo','mimo'),\n    (7,'opus','Opus','opus'),\n    (8,'glm','GLM','glm'),\n    (9,'qwen4max','Qwen 4 Max','qwen4max'),\n    (10,'spark','Spark','spark'),\n    (11,'sol62','Sol 6.2','sol62'),\n    (12,'hydrogen','Gemini 4 Hydrogen','hydrogen'),  -- ASK 623\n    (13,'neon','Gemini 4 Neon','neon')  -- ASK 623\n  ) as l(ord, key, name, mc_seat)\n  left join model_config m on m.seat = l.mc_seat\n  order by l.ord;\n$function$\n",
+    "grants": [
+      {
+        "grantee": "lab_seat",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "postgres",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "service_role",
+        "priv": "EXECUTE"
+      }
+    ]
+  },
+  {
+    "proname": "dash_judge_lineup",
+    "prosrc_md5": "2ef7884861511109060227ea2077f8be",
+    "def": "CREATE OR REPLACE FUNCTION public.dash_judge_lineup(p_def text, p_ch text, p_order jsonb DEFAULT NULL::jsonb, p_moved text[] DEFAULT NULL::text[])\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  NOT_PANEL constant text[] := ARRAY['deepseek','qwen','mimo'];\n  TIME_REMOVED constant text[] := ARRAY['qwen'];\n  l jsonb := coalesce(p_order, odv1_judge_order_lists());\n  pan text[]; alt text[]; ord0 text[]; moved text[]; dfam text[]; bothc boolean; deb text[];\n  free text[] := '{}'; pfree0 text[] := '{}'; pfree text[]; panel text[] := '{}'; rem text[];\n  reserve text; alts text[] := '{}'; seen_fam text[] := '{}'; pan_fam text[] := '{}'; enf_seat text;\n  dropped jsonb := '{}'::jsonb; s text; f text; dmc text[]; mfam text[]; dm text[];\nBEGIN\n  pan := ARRAY(SELECT jsonb_array_elements_text(l->'panel')); alt := ARRAY(SELECT jsonb_array_elements_text(l->'alternate'));\n  ord0 := pan || alt;\n  moved := coalesce(p_moved, ARRAY(SELECT seat FROM model_config_jfl WHERE active AND jfl_move));\n  deb := ARRAY[lower(btrim(p_def)), lower(btrim(p_ch))];\n  dmc := ARRAY(SELECT CASE x WHEN 'claude' THEN 'claude_synthesis' WHEN 'deepseek' THEN 'deepseek_debate' ELSE x END FROM unnest(deb) x);\n  dfam := ARRAY(\n    SELECT coalesce(\n      (SELECT lower(btrim(m.family)) FROM model_config_jfl m WHERE m.active AND m.seat = x LIMIT 1),\n      (SELECT lower(btrim(m.family)) FROM model_config m WHERE m.seat = x LIMIT 1)\n    )\n    FROM unnest(dmc) x\n  );\n  dfam := ARRAY(SELECT x FROM unnest(dfam) x WHERE x IS NOT NULL AND x <> '');\n  bothc := coalesce(cardinality(dfam) = 2 AND dfam[1] = 'anthropic' AND dfam[2] = 'anthropic', false);\n  dm := ARRAY(SELECT replace(regexp_replace(lower(btrim(m.api_model)),'^anthropic/',''),'.','-') FROM unnest(dmc) x JOIN model_config_jfl m ON m.active AND m.seat = x);\n  SELECT m.seat INTO enf_seat\n    FROM unnest(ARRAY['sol62','grok','neon']) WITH ORDINALITY u(k, ord)\n    JOIN model_config_jfl m ON m.active AND m.seat = u.k\n   WHERE m.api_model IS NOT NULL\n     AND coalesce(m.max_tokens, 0) > 0\n     AND m.family IS NOT NULL AND btrim(m.family) <> ''\n     AND NOT (lower(btrim(m.family)) = ANY (dfam))\n     AND NOT (replace(regexp_replace(lower(btrim(m.api_model)),'^anthropic/',''),'.','-') = ANY (dm))\n   ORDER BY u.ord\n   LIMIT 1;\n  FOREACH s IN ARRAY ord0 LOOP\n    IF s = ANY (deb) THEN dropped := dropped || jsonb_build_object(s, 'is a debater'); ELSE free := free || s; END IF;\n  END LOOP;\n  FOREACH s IN ARRAY free LOOP\n    SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;\n    IF s = ANY (NOT_PANEL) THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'not a panel seat'); END IF;\n    ELSIF enf_seat IS NOT NULL AND s = enf_seat THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'is the enforcer seat'); END IF;\n    ELSIF f IS NOT NULL AND f <> '' AND f = ANY (dfam) AND NOT (f = 'anthropic' AND bothc) THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'family '||f||' debates in this debate'); END IF;\n    ELSIF EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.active AND m.seat = s AND m.api_model IS NOT NULL AND replace(regexp_replace(lower(btrim(m.api_model)),'^anthropic/',''),'.','-') = ANY (dm)) THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'runs the same model as a debater ('||(SELECT m.api_model FROM model_config_jfl m WHERE m.seat = s LIMIT 1)||')'); END IF;\n    ELSE pfree0 := pfree0 || s; END IF;\n  END LOOP;\n  pfree := ARRAY(SELECT x FROM unnest(pfree0) WITH ORDINALITY u(x,n) WHERE NOT (x = ANY (moved)) AND NOT (x = ANY (alt)) ORDER BY n)\n        || ARRAY(SELECT x FROM unnest(pfree0) WITH ORDINALITY u(x,n) WHERE (x = ANY (moved)) AND NOT (x = ANY (alt)) ORDER BY n)\n        || ARRAY(SELECT x FROM unnest(pfree0) WITH ORDINALITY u(x,n) WHERE x = ANY (alt) ORDER BY n);\n  FOREACH s IN ARRAY pfree LOOP\n    EXIT WHEN cardinality(panel) >= 3;\n    SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;\n    IF coalesce(f, '') <> 'anthropic' AND (f IS NULL OR f = '' OR NOT (f = ANY (seen_fam))) THEN\n      panel := panel || s;\n      IF f IS NOT NULL AND f <> '' THEN seen_fam := seen_fam || f; END IF;\n    END IF;\n  END LOOP;\n  IF cardinality(panel) < 3 THEN\n    FOREACH s IN ARRAY pfree LOOP\n      EXIT WHEN cardinality(panel) >= 3;\n      SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;\n      IF coalesce(f, '') <> 'anthropic' AND NOT (s = ANY (panel)) THEN\n        panel := panel || s;\n      END IF;\n    END LOOP;\n  END IF;\n  IF cardinality(panel) < 3 THEN\n    FOREACH s IN ARRAY pfree LOOP\n      EXIT WHEN cardinality(panel) >= 3;\n      IF NOT (s = ANY (panel)) THEN panel := panel || s; END IF;\n    END LOOP;\n  END IF;\n  IF coalesce(cardinality(panel),0) <> 3 THEN\n    RETURN jsonb_build_object('error','NOT GRADED: the derived panel is '||coalesce(cardinality(panel),0)||' seat(s); the roster is exactly three', 'dropped', dropped);\n  END IF;\n  FOREACH s IN ARRAY panel LOOP IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'sits on the panel'); END IF; END LOOP;\n  pan_fam := ARRAY(SELECT DISTINCT lower(btrim(m.family)) FROM unnest(panel) x JOIN model_config_jfl m ON m.active AND m.seat = x WHERE m.family IS NOT NULL AND btrim(m.family) <> '');\n  rem := ARRAY(SELECT x FROM unnest(pfree) WITH ORDINALITY u(x,n) WHERE NOT (x = ANY (panel)) ORDER BY n);\n  mfam := ARRAY(SELECT coalesce(lower(btrim(m.family)),'') FROM unnest(dmc) WITH ORDINALITY u(x,n) LEFT JOIN model_config m ON m.seat = u.x ORDER BY n);\n  reserve := NULL;\n  FOREACH s IN ARRAY rem LOOP\n    IF NOT (s = ANY (TIME_REMOVED)) AND NOT (s = ANY (moved)) THEN\n      SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;\n      IF coalesce(f, '') <> 'anthropic' AND (f IS NULL OR f = '' OR NOT (f = ANY (pan_fam)))\n         AND EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active AND m.api_model IS NOT NULL AND coalesce(m.max_tokens,0) > 0\n                     AND (f IS NULL OR f = '' OR NOT (f = ANY (mfam)))) THEN\n        reserve := s; EXIT;\n      END IF;\n    END IF;\n  END LOOP;\n  IF reserve IS NULL THEN\n    FOREACH s IN ARRAY rem LOOP\n      IF NOT (s = ANY (TIME_REMOVED)) AND NOT (s = ANY (moved)) THEN\n        SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;\n        IF coalesce(f, '') <> 'anthropic'\n           AND EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active AND m.api_model IS NOT NULL AND coalesce(m.max_tokens,0) > 0\n                       AND (f IS NULL OR f = '' OR NOT (f = ANY (mfam)))) THEN\n          reserve := s; EXIT;\n        END IF;\n      END IF;\n    END LOOP;\n  END IF;\n  IF reserve IS NULL THEN\n    FOREACH s IN ARRAY rem LOOP\n      IF NOT (s = ANY (TIME_REMOVED)) AND NOT (s = ANY (moved)) THEN\n        IF EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active AND m.api_model IS NOT NULL AND coalesce(m.max_tokens,0) > 0\n                   AND ((coalesce(lower(btrim(m.family)),'') = 'anthropic' AND mfam <@ ARRAY['anthropic']) OR NOT (coalesce(lower(btrim(m.family)),'') = ANY (mfam)))) THEN\n          reserve := s; EXIT;\n        END IF;\n      END IF;\n    END LOOP;\n  END IF;\n  FOREACH s IN ARRAY coalesce(rem, '{}') LOOP\n    IF NOT EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active) THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'not a known judge seat'); END IF; CONTINUE; END IF;\n    IF s = 'mimo' THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'mimo is never an alternate'); END IF; CONTINUE; END IF;\n    IF s = ANY (TIME_REMOVED) THEN IF NOT dropped ? s THEN dropped := dropped || jsonb_build_object(s,'removed for judge time'); END IF; CONTINUE; END IF;\n    IF EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active AND m.api_model IS NOT NULL AND coalesce(m.max_tokens,0) > 0\n               AND ((coalesce(lower(btrim(m.family)),'') = 'anthropic' AND mfam <@ ARRAY['anthropic']) OR NOT (coalesce(lower(btrim(m.family)),'') = ANY (mfam)))) THEN alts := alts || s; END IF;\n  END LOOP;\n  RETURN jsonb_build_object('panel', to_jsonb(panel), 'reserve', reserve, 'alternates', to_jsonb(alts),\n    'enforcer', enf_seat, 'moved', to_jsonb(moved), 'dropped', dropped, 'version', (SELECT max(id) FROM odv1_judge_order_log),\n    'note', 'As the engine would seat it now. A seat that does not accept the posture at the run''s start is left out then; the page cannot know that before the run.');\nEND $function$\n",
+    "grants": [
+      {
+        "grantee": "lab_seat",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "postgres",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "service_role",
+        "priv": "EXECUTE"
+      }
+    ]
+  },
+  {
+    "proname": "dash_queue",
+    "prosrc_md5": "eb3d6380c026b66c1b6cb7971b3d5336",
+    "def": "CREATE OR REPLACE FUNCTION public.dash_queue()\n RETURNS jsonb\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  -- ASK 482 rev 5: each side is named by its model (the run's own model; a launch not yet run shows the engine's model now).\n  -- Queue tab: current Any vs Any (ORACLE_DEBATE_V1) debates. The old debate_queue is obsolete (operator fix 2026-10-17).\n  WITH l AS (SELECT * FROM odv1_launches ORDER BY launched_at DESC LIMIT 40),\n  lm AS (\n    SELECT l.*,\n      (SELECT r.id FROM debate_results r WHERE r.variant='ORACLE_DEBATE_V1' AND lower(trim(r.topic))=lower(trim(l.topic))\n         AND r.defender_engine=l.def_engine AND r.challenger_engine=l.ch_engine AND r.created_at>=l.launched_at\n       ORDER BY r.created_at LIMIT 1) AS rid,\n      (SELECT h.status_code FROM net._http_response h WHERE h.id=l.request_id) AS http,\n      EXISTS (SELECT 1 FROM net._http_response h WHERE h.id=l.request_id) AS answered\n    FROM l),\n  rows AS (\n    SELECT lm.launched_at AS sort_key, lm.topic,\n      odv1_side_label(lm.def_engine, coalesce((SELECT r.defender_model FROM debate_results r WHERE r.id=lm.rid), (SELECT d.api_model FROM dash_debaters() d WHERE d.key=lm.def_engine)))||CASE WHEN lm.def_profile='oracle' THEN ' as The Oracle' ELSE '' END||' defends \u00b7 '||\n      odv1_side_label(lm.ch_engine, coalesce((SELECT r.challenger_model FROM debate_results r WHERE r.id=lm.rid), (SELECT d.api_model FROM dash_debaters() d WHERE d.key=lm.ch_engine)))||CASE WHEN lm.ch_profile='oracle' THEN ' as The Oracle' ELSE '' END||' challenges' AS sides,\n      CASE WHEN lm.rid IS NOT NULL THEN 'complete'\n           WHEN lm.answered AND (lm.http IS NULL OR lm.http NOT BETWEEN 200 AND 299) THEN 'refused'\n           WHEN now()-lm.launched_at > interval '30 minutes' THEN 'failed'\n           ELSE 'running' END AS status,\n      lm.rid AS result_id\n    FROM lm\n    UNION ALL\n    SELECT * FROM (\n      SELECT r.created_at, r.topic,\n        odv1_side_label(r.defender_engine, r.defender_model)||CASE WHEN r.defender_profile='oracle' THEN ' as The Oracle' ELSE '' END||' defends \u00b7 '||\n        odv1_side_label(r.challenger_engine, r.challenger_model)||CASE WHEN r.challenger_profile='oracle' THEN ' as The Oracle' ELSE '' END||' challenges',\n        'complete', r.id\n      FROM debate_results r\n      WHERE r.variant='ORACLE_DEBATE_V1' AND r.id NOT IN (SELECT rid FROM lm WHERE rid IS NOT NULL)\n      ORDER BY r.created_at DESC LIMIT 40) x\n  ),\n  top AS (SELECT * FROM rows ORDER BY sort_key DESC LIMIT 40)\n  SELECT jsonb_build_object(\n    'running', (SELECT count(*) FROM top WHERE status='running'),\n    'finished_24h', (SELECT count(*) FROM debate_results WHERE variant='ORACLE_DEBATE_V1' AND created_at > now()-interval '24 hours'),\n    'depth', (SELECT count(*) FROM top WHERE status='running'),\n    'rows', COALESCE((SELECT jsonb_agg(jsonb_build_object(\n        'topic', t.topic, 'sides', t.sides, 'engine', t.sides, 'status', t.status, 'result_id', t.result_id,\n        'verdict', (SELECT r.panel_verdict FROM debate_results r WHERE r.id=t.result_id),\n        'submitted_at', to_char(t.sort_key AT TIME ZONE 'America/Chicago','YYYY-MM-DD HH24:MI'), 'rounds', 3)\n      ORDER BY t.sort_key DESC) FROM top t), '[]'::jsonb));\n$function$\n",
+    "grants": [
+      {
+        "grantee": "anon",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "lab_seat",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "postgres",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "service_role",
+        "priv": "EXECUTE"
+      }
+    ]
+  },
+  {
+    "proname": "odv1_side_label",
+    "prosrc_md5": "3d597fe89036677cdb34375bd9b03973",
+    "def": "CREATE OR REPLACE FUNCTION public.odv1_side_label(e text, m text)\n RETURNS text\n LANGUAGE sql\n STABLE\nAS $function$\n  -- ASK 482 rev 5: the model's name when the model is known; otherwise the engine label.\n  SELECT coalesce(odv1_model_name(m), odv1_eng_label(e))\n$function$\n",
+    "grants": [
+      {
+        "grantee": "lab_seat",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "postgres",
+        "priv": "EXECUTE"
+      },
+      {
+        "grantee": "service_role",
+        "priv": "EXECUTE"
+      }
+    ]
+  }
+]

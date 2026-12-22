@@ -7999,7 +7999,7 @@ export function ks586(k: unknown): string | null {
     .replace(/^[\s\-\u2022>#]+/, '')
     .trim();
   const m = t.match(
-    /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
+    /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|BROKEN|WITHDRAWN|CONCEDED|UNDERDETERMINED)\b/i,
   );
   return m ? m[1].toUpperCase() : null;
 }

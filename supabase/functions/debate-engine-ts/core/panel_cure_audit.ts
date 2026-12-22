@@ -1045,7 +1045,7 @@ export function runDeterministicCureAudit(
   const keystoneLine = lines.find(l => /^KEYSTONE\s*:/i.test(l.replace(/[*_`]+/g, '')));
   if (keystoneLine) {
     const kClean = keystoneLine.replace(/[*_`]+/g, '');
-    const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
     if (km) {
       const keyNum = Number(km[1]);
       const kState = km[2].toUpperCase();
@@ -1575,7 +1575,7 @@ export function runDeterministicCureAudit(
   const KK_GROUND_RE = /\d+:\d+|\[?\b[CD]R[1-4]\b\]?|\bround\b|\bLINK\s+\d|\[L[1-4]\]|\b(?:answered|unanswered|refuted|refutes|withdrawn|withdrew|withdraws|conceded|concedes|pressed|witness\w*|GROUND|because|since|exhibit\w*|footing|premise|chain|verse|row)\b/i;
   for (const line of lines) {
     const clean = line.replace(/[*_`]+/g, '').trim();
-    const km = clean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b\s*(?:--|\u2014|-|:)?\s*(.*)$/i);
+    const km = clean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b\s*(?:--|\u2014|-|:)?\s*(.*)$/i);
     if (!km) continue;
     const rs = km[3].replace(/^[\s.\-\u2013\u2014:]+/, '').trim();
     if (rs.split(/\s+/).filter(Boolean).length >= 3 && !KK_GROUND_RE.test(rs)) {
@@ -3913,7 +3913,7 @@ export function isAdverseJudgeRewriteLine(line: string): boolean {
   if (/^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i.test(clean)) return true;
   if (/^ANSWER\s+CHECK\s*:[\s\S]*?(?:--|\u2014)\s*(?:MISSES|FAILS)\b/i.test(clean)) return true;
   if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*(?=\S)(?!0\b|NONE\b)[^\n]*\b(?:UNEXHIBITED|CONCEDED)\b/i.test(clean)) return true;
-  if (/^KEYSTONE\s*:\s*D\d+\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:BROKEN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
+  if (/^KEYSTONE\s*:\s*D\d+\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:BROKEN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
   if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:CHALLENGER\s+WINS|UNDERDETERMINED|BROKEN|PARTIAL)\b/i.test(clean)) return true;
   if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:PROP-DEPENDENT|COLLAPSED)\b/i.test(clean)) return true;
   if (/^WHICH\s+HOLDS\s*:\s*(?:DEFENDER|CHALLENGER)\b/i.test(clean)) return true;
@@ -4417,7 +4417,7 @@ export function scanPkgLayFourLayerProof(
     const kM = lc.match(/^KEYSTONE\s*:\s*(D\d+)\b/i);
     const isR = /^RESULT\s*:/i.test(lc);
     if (!kM && !isR) continue;
-    if (kM && /^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|-|:)?\s*WITHDRAWN\b/i.test(lc)) continue;
+    if (kM && /^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|-|:)?\s*(?:WITHDRAWN|CONCEDED)\b/i.test(lc)) continue;
     const hasNoColForK =
       Boolean(kM) &&
       !allLines.some(x =>

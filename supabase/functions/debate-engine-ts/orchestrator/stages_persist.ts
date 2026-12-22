@@ -804,13 +804,43 @@ export function formatDebateMarkdown(
         .join('\n')
     : '';
 
-  // 7. How to read this debate
+  // 7. How to read this debate (restored multi-part reader guide updated to current two-strike ledger rules)
   const howToRead = [
     '---',
     '## How to read this debate',
-    'Isaiah 28:10 KJV: "For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little."',
-    'Layers: [L1] KJV text, [L2] Hebrew/Greek original word and lexicon gloss, [L3] cross-reference scripture, [L4] inference resting on at least two lower layers.',
-    'Standings follow conceded link count c (two-strike collapse): c=0 SELF-SUPPORTED, c=1 (with L>=2) PROP-DEPENDENT, c>=2 (or c>=L) COLLAPSED. When the Defender wins with c=0 on both sides (0 vs 0: zero failed links across breaks, unfooted, conceded, and narrow_cap), the Challenger standing is labeled UNPROVEN (c=0, failed to break an unbroken Defense).',
+    '**The method.** Isaiah 28:10 (KJV): "For precept [must be] upon precept, precept upon precept; line upon line, line upon line; here a little, [and] there a little." The case is not one verse; it is verses laid on verses until the point stands. That is how these debates are built and how they are judged.',
+    [
+      '- **[L1] The KJV verse:** the verse itself, quoted whole and exact from the 1611 KJV.',
+      '- **[L2] Source language:** the original Hebrew or Greek word behind the English.',
+      '- **[L3] Cross-reference:** what the rest of scripture says.',
+      '- **[L4] Inference:** a conclusion the debater draws from at least two lower layers.',
+    ].join('\n'),
+    '**How the case is judged.** To win, the challenger must break the defender\'s chain, the linked argument the defender builds for the topic. Defeating one isolated verse or term does not break the chain. A chain breaks in one of two ways: the challenger shows from the text that a link cannot agree with the meaning of a verse pressed against it (with its layers) and the defender shows no fit, or a side loses two or more links (or loses its keystone) across textual breaks, unfooted inferences, concessions, or narrowings past the second. No one verse need state the contrary.',
+    '**The link round and close rounds.** The challenger ends its second round ([DR2]), and the defender ends its link round ([CR3]), by listing up to six of the other side\'s inferences that it says have no footing. Each side then answers every item on the list against it in Round 3 ([CR3] for Defender, [DR3] for Challenger), showing the verses and layers it rests on or conceding that it has no footing. Round 4 gives each side a close ([CR4] for Defender, [DR4] for Challenger): no new verses may be introduced in Close (any verse not already cited in Rounds 1 to 3 is marked NEW IN CLOSE and is not counted), and the Defender\'s close answers witnesses still pressed against its chain without grading or pressing Challenger links.',
+    '**Labels in the judges\' texts.** [CR1], [CR2], [CR3], and [CR4] are the Defender\'s rounds 1 to 4; [DR1], [DR2], [DR3], and [DR4] are the Challenger\'s rounds 1 to 4. D1, D2, and so on are the links of the Defender\'s declared chain in [CR1], where the last link (Dn) is the Defender\'s keystone. C1, C2, and so on are the Challenger\'s premises answered in [DR3] (from the list charged in [CR3]), and CK is the Challenger\'s Round 1 final conclusion keystone.',
+    '**How each judge reaches a verdict.** Every judge grades each link, pressed witness, and collision on the shared checklist, and each seat\'s outcome is derived symmetrically from the two chains:',
+    [
+      '- **HELD (Defender Wins):** the Defender\'s chain stands and the Challenger\'s chain fails, OR both chains stand (an unbroken Defense holds on 0 vs 0, and the Challenger standing is labeled UNPROVEN).',
+      '- **BROKEN (Challenger Wins):** the Defender\'s chain collapses (2 or more failed links, or its keystone is broken or conceded) and the Challenger\'s chain stands.',
+      '- **UNDERDETERMINED:** both chains collapse, or no valid 2-of-3 panel majority exists.',
+    ].join('\n'),
+    '**One rulebook.** Every panel judge applies these same rules, and each adverse or contested ruling is checked against the 1611 KJV and the debate record.',
+    '**What else decides a link.**',
+    [
+      '- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when it asserts a conclusion with no layer footing or fewer than two lower layers exhibited, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.',
+      '- **CONCEDED.** A link is graded CONCEDED when that side explicitly surrenders the link, replaces its Round 1 claim with a different claim under the same link number, or enters its own grant of a fact that a Round 1 position sentence of that link needs with no kept words carrying it.',
+      '- **NARROWING vs. REWRITE.** A narrowing touches at most one Round 1 position sentence of a link (a dropped Round 1 step counts as a changed sentence) and is NARROWED_SPARED only when the kept words by themselves still carry that touched sentence. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is graded CONCEDED. Up to two valid narrowings are spared; each narrowing after the second counts as a failed link.',
+      '- **VERSE CITATION (whole-verse rule).** A verse counts as evidence, footing, a witness, or an answer only when its book, chapter, and verse are stated and the exact 1611 KJV wording is written whole. Paraphrased, misquoted, or unreferenced text does not count.',
+      '- **VOID PREMISE.** A premise charged without a verbatim quote from an earlier round of the opponent, or charged in terms stronger than its quote, is VOID and counts for neither side; a conceded answer to a void premise is not a concession.',
+      '- **KEYSTONE (both sides).** The keystone is the last line of each side\'s Round 1 declared chain (or topic answer): Dn for Defender and CK for Challenger. A keystone explicitly withdrawn, conceded, textually broken, or contradicted or agreed against by that side\'s own words in any round (automatic concede) collapses that side, and a conceded keystone is printed as KEYSTONE: BROKEN in the panel ledger summary.',
+    ].join('\n'),
+    '**What the standings mean.** Both sides are graded symmetrically by failed link count (across textual breaks, unfooted inferences, concessions, and narrowings past the second):',
+    [
+      '- **SELF-SUPPORTED:** 0 failed links.',
+      '- **PROP-DEPENDENT:** 1 failed link (with at least 2 links and the keystone standing).',
+      '- **COLLAPSED:** 2 or more failed links, or all links failed, or the keystone failed or conceded.',
+      '- **UNPROVEN (Challenger only):** 0 failed links when the Defender also has 0 failed links (failed to break an unbroken Defense).',
+    ].join('\n'),
   ].join('\n\n');
 
   // 8. Debate Speeches (Constructive, Rebuttal, Link Examination, Closing Statement)

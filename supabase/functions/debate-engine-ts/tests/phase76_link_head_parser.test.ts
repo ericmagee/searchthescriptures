@@ -81,11 +81,11 @@ async function main() {
     const defCols = cl.collisions.filter(c => c.target_side === 'DEFENDER');
     assert.equal(defCols.length, 6, 'Defender must retain 6 intact collisions');
 
-    // Challenger side repaired: C1..C6 (C2 no longer dropped!), 0 skipped_unlinked, 6 Challenger collisions
+    // Challenger side repaired: C1..C6 (C2 no longer dropped!) + DR1 keystone CK, 0 skipped_unlinked, 6 Challenger collisions
     assert.deepEqual(
       cl.challenger_links.map(l => l.id),
-      ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'],
-      `Expected C1..C6; got ${cl.challenger_links.map(l => l.id).join(', ')}`,
+      ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CK'],
+      `Expected C1..C6 + CK; got ${cl.challenger_links.map(l => l.id).join(', ')}`,
     );
     assert.deepEqual(cl.skipped_unlinked || [], [], `Expected 0 skipped_unlinked; got ${JSON.stringify(cl.skipped_unlinked)}`);
 
@@ -165,15 +165,15 @@ async function main() {
   // T3: Runs 67 & 69 Regression + Multi-Annotation, Defender CR3 Fallback, & Boundary Edges
   // -------------------------------------------------------------------------
   await test('T3 (Regressions & Edges): Runs 67 & 69 intact; multi-annotation (the seed) [premise 2], Defender CR3 duplicate LINK 1 merge, and ANSWERS TO THE PRESSES boundary clean', () => {
-    // Run 67 regression: parenthesized `(premise k)` heads -> C1..C6, 0 skipped
+    // Run 67 regression: parenthesized `(premise k)` heads -> C1..C6 + DR1 keystone CK, 0 skipped
     const cl67 = extractCanonicalChecklist(loadCheckpointRounds('inputs/ts67/checkpoint.json'));
-    assert.deepEqual(cl67.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    assert.deepEqual(cl67.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CK']);
     assert.deepEqual(cl67.skipped_unlinked || [], []);
     assert.equal(cl67.collisions.filter(c => c.target_side === 'CHALLENGER').length, 6);
 
-    // Run 69 regression: parenthesized `(premise k)` heads -> C1..C6, 6 Challenger collisions
+    // Run 69 regression: parenthesized `(premise k)` heads -> C1..C6 + DR1 keystone CK, 6 Challenger collisions
     const cl69 = extractCanonicalChecklist(loadCheckpointRounds('inputs/ts69/checkpoint.json'));
-    assert.deepEqual(cl69.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    assert.deepEqual(cl69.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CK']);
     assert.equal(cl69.collisions.filter(c => c.target_side === 'CHALLENGER').length, 6);
     assert.deepEqual(
       (cl69.skipped_unlinked || []).filter(s => s.includes('CR3 premise')),
@@ -226,9 +226,9 @@ async function main() {
   // -------------------------------------------------------------------------
   // T4: Scope Lock (SERVICE_VERSION, REV50_GUARDHOLD & Plain csys/dsys locked)
   // -------------------------------------------------------------------------
-  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.12, REV50_GUARDHOLD & Plain csys/dsys locked', () => {
-    assert.equal(SERVICE_VERSION, '0.73.12');
-    assert.equal(sha16(REV50_GUARDHOLD), '3ce082e96b53f02a');
+  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.13, REV50_GUARDHOLD & Plain csys/dsys locked', () => {
+    assert.equal(SERVICE_VERSION, '0.73.13');
+    assert.equal(sha16(REV50_GUARDHOLD), '78b4ecbd5b0262a2');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',

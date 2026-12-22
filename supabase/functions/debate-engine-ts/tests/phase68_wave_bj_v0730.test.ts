@@ -389,8 +389,8 @@ console.log('=== Phase 68: Wave BJ (v0.73.1) Verification Suite ===');
 // ---------------------------------------------------------------------------
 // 0. Version check
 // ---------------------------------------------------------------------------
-await test('T0: SERVICE_VERSION is bumped to 0.73.12', () => {
-  assert.equal(SERVICE_VERSION, '0.73.12');
+await test('T0: SERVICE_VERSION is bumped to 0.73.13', () => {
+  assert.equal(SERVICE_VERSION, '0.73.13');
 });
 
 // ---------------------------------------------------------------------------
@@ -1530,16 +1530,20 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
   ) as { run_token: string; rounds: Record<string, string> };
   const r59Checklist = extractCanonicalChecklist(run59.rounds);
   assert.equal(r59Checklist.defender_links.length, 5, 'Run 59 declares 5 Defender links D1..D5');
-  assert.equal(r59Checklist.challenger_links.length, 6, 'Run 59 DR3 declares 6 Challenger links C1..C6');
+  assert.equal(r59Checklist.challenger_links.length, 7, 'Run 59 DR3 declares 6 Challenger links C1..C6 plus DR1 keystone CK');
   assert.ok(
-    r59Checklist.challenger_links.every(
-      l =>
-        l.claim.length > 30 &&
-        !/^SUPPORTED\b/i.test(l.claim) &&
-        !/on\s+the\s+following\s+footing/i.test(l.claim),
-    ),
+    r59Checklist.challenger_links
+      .filter(l => l.id !== 'CK')
+      .every(
+        l =>
+          l.claim.length > 30 &&
+          !/^SUPPORTED\b/i.test(l.claim) &&
+          !/on\s+the\s+following\s+footing/i.test(l.claim),
+      ),
     'WALL-16036 P2: Run 59 C1..C6 carry substantive DR3 block-body claims (zero boilerplate "stands on the following footing" tails)',
   );
+  const r59Ck = r59Checklist.challenger_links.find(l => l.id === 'CK');
+  assert.ok(r59Ck && r59Ck.is_keystone === true, 'Run 59 must include Challenger Round 1 conclusion keystone CK');
   assert.ok(
     r59Checklist.collisions.length > 0 && r59Checklist.collisions.length <= 12,
     `Run 59 collisions collapsed from 86 to <=12 (actual=${r59Checklist.collisions.length})`,

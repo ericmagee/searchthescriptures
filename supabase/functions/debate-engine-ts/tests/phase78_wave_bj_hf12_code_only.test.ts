@@ -301,7 +301,8 @@ await test('V1: validateJudgeLedger keeps NARROWED_BROKEN_CONTRADICTION without 
         status: 'NARROWED_SPARED',
         reason: "CR3 drops the lexical proof and the exclusive 'only if' limb; the retained fulfilment claim is expressly supported.",
       },
-      { id: 'D5', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D5', side: 'DEFENDER', status: 'NARROWED_SPARED', is_keystone: true },
     ],
     answer_checks: [],
     collisions: [],
@@ -493,15 +494,15 @@ await test('P1a + P2: Blind judge prompt preserves 879/880 BEFORE verbatim and a
   const sys = msgs[0].content;
   assert.ok(
     sys.includes(
-      '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`). REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On a "NARROWED_SPARED" entry the quoted Round 1 sentence is given whole; the rest of `reason` field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
+      '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`). REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole. The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
     ),
-    'P2 must preserve line 879 BEFORE verbatim and append W3 Draft 7 REASON RULE verbatim',
+    'P2 + Draft 5 G2/P2 must be verbatim on line 879',
   );
   assert.ok(
     sys.includes(
-      '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches exactly one Round 1 position sentence of a link. A link with more than one Round 1 position sentence changed is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
+      '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
     ),
-    'P1a must preserve line 880 BEFORE verbatim and append W3 Draft 7 KEPT-LIMB + AG ROUND 1 POSITION DEFINITION verbatim',
+    'P1a + Draft 5 P2a/G1 must be verbatim on line 880',
   );
 });
 
@@ -516,8 +517,8 @@ await test('P1b + C2 + P1c: Central Enforcer carries 5b + grantsListsBlock and O
   const ceMsgs = buildCentralEnforcerMessages({ CR1: 'test' }, checklist, grantsBlock);
   const ceSys = ceMsgs[0].content;
   assert.ok(
-    ceSys.includes('5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches exactly one Round 1 position sentence of a link.'),
-    'Central Enforcer must include 5b KEPT-LIMB RULE verbatim',
+    ceSys.includes('5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once.'),
+    'Central Enforcer must include 5b KEPT-LIMB RULE verbatim (Draft 5 P2b)',
   );
   assert.ok(
     ceSys.includes('ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers:'),
@@ -589,8 +590,8 @@ await test('P3: CLOSE_ENFORCER_PROMPT carries append-only 3A/3B/3C and qr_and_co
   );
 });
 
-await test('P4 + P5 + Plain csys/dsys neutrality + SERVICE_VERSION 0.73.12', () => {
-  assert.equal(SERVICE_VERSION, '0.73.12');
+await test('P4 + P5 + Plain csys/dsys neutrality + SERVICE_VERSION 0.73.13', () => {
+  assert.equal(SERVICE_VERSION, '0.73.13');
 
   const p5Expected =
     "A link's Round 1 position is its Round 1 declared line together with its [L1] to [L4] sentences. A narrowing touches at most one Round 1 position sentence of a link; changing more than one Round 1 sentence of a link is a rewrite and counts as a conceded link. You may narrow at most two of your links (one Round 1 sentence each) across the debate and have them counted as spared; each narrowing after the second counts as a conceded link.";

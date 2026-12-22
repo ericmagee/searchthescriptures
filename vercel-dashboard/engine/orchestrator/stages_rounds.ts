@@ -1844,27 +1844,42 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
       if (/^SUPPORTS\s*:/i.test(clean)) continue;
       if (BARE_CONCEDE_HEADING_RE.test(clean)) continue;
-      if (clean.length < 16 || !GRANT_SENTENCE_RE.test(clean)) continue;
+      // Hotfix 13 (`WALL-16338 B7` / `A5`): unwrap 1 optional leading Markdown table cell
+      // (`| C1 | Granted: ... |`) while preserving opponent-form table row exclusions (`oppTagRe`, `G<n> [CR/DR1-4]`).
+      const tblLead = clean.match(/^\|\s*([^|\n]{1,32})\|\s*/);
+      if (tblLead) {
+        const leadCell = tblLead[1].trim();
+        if (oppTagRe.test(leadCell) || /^G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(leadCell)) {
+          continue;
+        }
+      }
+      const workLine = tblLead
+        ? clean.slice(tblLead[0].length).replace(/\s*\|\s*$/, '').trim()
+        : clean;
+      if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine)) continue;
+      if (/^SUPPORTS\s*:/i.test(workLine)) continue;
+      if (BARE_CONCEDE_HEADING_RE.test(workLine)) continue;
+      if (workLine.length < 16 || !GRANT_SENTENCE_RE.test(workLine)) continue;
       // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`) + Wave Y v2 (`DEF-WY1-1`):
       // never harvest quoted opponent grants, while using quote-bounded spans (never greedy `[^\n]*`)
       // so `[DR2] "..."` followed later by `"of the Holy Ghost"` never swallows an unquoted own grant in between.
-      const stripOuterQuotedOpp = clean
+      const stripOuterQuotedOpp = workLine
         .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*(?:"[^"\n]*"|\u201c[^\u201d\n]*\u201d)/gi, ' ')
         .replace(/"[^"\n]*"/g, ' ')
         .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
       if (!GRANT_SENTENCE_RE.test(stripOuterQuotedOpp)) continue;
       if (
         oppTagRe.test(stripOuterQuotedOpp) &&
-        /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]\s*[:\-"'\u201c]?/i.test(clean)
+        /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]\s*[:\-"'\u201c]?/i.test(workLine)
       ) {
         continue;
       }
-      const excerpt = extractGrantExcerpt(clean, 260);
+      const excerpt = extractGrantExcerpt(workLine, 260);
       const key = excerpt.toLowerCase().slice(0, 80);
       if (seen.has(key)) continue;
       seen.add(key);
       const entry = { round: rd, text: excerpt };
-      if (!inAnswersSection || PRIORITY_GRANT_RE.test(clean)) {
+      if (!inAnswersSection || PRIORITY_GRANT_RE.test(workLine)) {
         priorityItems.push(entry);
       } else {
         secondaryItems.push(entry);
@@ -2407,6 +2422,55 @@ export function computeRoundPromptExtras(
   return { extras, presses, grants };
 }
 
+/**
+ * Wave BJ Hotfix 13 (`WALL-16378`/`16380`): core Sight IDs identifying the biological-father-of-Christ
+ * (DG-8) topic for gating `Block E15` and `Block C`. Fail-open (`serve: true`, `unresolved: true`) when
+ * no served sight IDs are readable from the checkpoint so the engine never silently drops E15/Block C.
+ */
+export const GUARD8_CORE_SIGHT_IDS = [32, 1822, 266, 519] as const;
+
+export interface BioFatherTopicGateResult {
+  serve: boolean;
+  unresolved: boolean;
+  servedSightIds: number[];
+  matchedSightIds: number[];
+}
+
+export function resolveBioFatherTopicGate(
+  cp: Pick<DebateCheckpoint, 'arsenal' | 'arsenal_raw'>,
+): BioFatherTopicGateResult {
+  const rawIds = [
+    ...(cp.arsenal?.conclusions || [])
+      .filter(c => {
+        const rec = c as { kind?: unknown; status?: unknown; sight_number?: unknown };
+        return (
+          String(rec.kind || '').toUpperCase() === 'SIGHT' ||
+          String(rec.status || '').toUpperCase().startsWith('SIGHT/') ||
+          rec.sight_number != null
+        );
+      })
+      .map(c => Number((c as { sight_number?: unknown; id?: unknown }).sight_number ?? c.id)),
+    ...(cp.arsenal_raw?.sight_links || []).map(sl =>
+      Number((sl as { sight_number?: unknown; id?: unknown }).sight_number ?? (sl as { id?: unknown }).id),
+    ),
+    ...(cp.arsenal_raw?.served_labels || []).map(lbl => {
+      const m = String(lbl || '').match(/^S-(\d+)$/i);
+      return m ? Number(m[1]) : NaN;
+    }),
+  ].filter(Number.isFinite);
+  const servedSightIds = [...new Set(rawIds)];
+  if (servedSightIds.length === 0) {
+    return { serve: true, unresolved: true, servedSightIds: [], matchedSightIds: [] };
+  }
+  const matchedSightIds = GUARD8_CORE_SIGHT_IDS.filter(id => servedSightIds.includes(id));
+  return {
+    serve: matchedSightIds.length > 0,
+    unresolved: false,
+    servedSightIds,
+    matchedSightIds,
+  };
+}
+
 function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
   const formatted = cp.arsenal_raw
     ? {
@@ -2415,6 +2479,7 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
         tensionsText: cp.arsenal_raw.tensions_text,
       }
     : formatArsenalBlocks(cp.arsenal);
+  const topicGate = resolveBioFatherTopicGate(cp);
 
   return buildInitSystemPrompts({
     topic: cp.request.topic,
@@ -2427,6 +2492,7 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
     tensionsText: formatted.tensionsText,
     // Keep concise Rev 49 summary tag on Oracle side ONLY (Rulings 382/383; Challenger csys untouched!)
     includeRev49SummaryTag: true,
+    isBioFatherTopic: topicGate.serve,
   });
 }
 
@@ -2451,6 +2517,30 @@ export async function stageSingleRound(
 
   const seatCfg = spec.side === 'defender' ? cp.seats.defender : cp.seats.challenger;
   const isOracle = cp.arsenal?.oracle_side === spec.side;
+  const topicGate = resolveBioFatherTopicGate(cp);
+  let topicGateLogEntry: DebateCheckpoint['enforcer_log'][number] | null = null;
+  if (
+    isOracle &&
+    topicGate.unresolved &&
+    !(cp.enforcer_log || []).some(e => e.rule === 'TOPIC_GATE_UNRESOLVED')
+  ) {
+    console.warn(
+      `[TOPIC_GATE_UNRESOLVED] run=${cp.run_token} round=${roundKey}: no served sight IDs readable; serving E15 and Block C fail-open`,
+    );
+    topicGateLogEntry = {
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: spec.side,
+      judge_model: seatCfg.api_model,
+      kind: 'enforcer_check',
+      rule: 'TOPIC_GATE_UNRESOLVED',
+      item: roundKey,
+      cure_status: 'FAIL_OPEN',
+      cure_reason:
+        'No served sight IDs readable from checkpoint arsenal; serving E15 and Block C fail-open (WALL-16378/16380)',
+      at: new Date().toISOString(),
+    };
+  }
   const initPrompts = getInitPromptsForCheckpoint(cp);
   const sysPrompt = spec.side === 'defender' ? initPrompts.dsys : initPrompts.csys;
 
@@ -2554,6 +2644,7 @@ export async function stageSingleRound(
     dpos: initPrompts.dpos,
     cpos: initPrompts.cpos,
     isOracle,
+    isBioFatherTopic: topicGate.serve,
     rounds: cp.rounds,
     verseSheetText,
     l2SheetText,
@@ -2882,6 +2973,7 @@ export async function stageSingleRound(
     enforcer_state: roundAuditNotes.length
       ? { ...prevEnfState, review_notes: [...prevEnfState.review_notes, ...roundAuditNotes] }
       : cp.enforcer_state,
+    ...(topicGateLogEntry ? { enforcer_log: [...(cp.enforcer_log || []), topicGateLogEntry] } : {}),
     call_costs: callCosts,
     pending_round_retry: null,
     stage_cursor: spec.nextStage,
@@ -7149,6 +7241,7 @@ export function harvestCloseEnforcerCandidates(
     r: [string, string, string];
     r1: string;
     O: RegExp;
+    oppTagRe: RegExp;
     other: string[];
   }> = [
     {
@@ -7157,6 +7250,7 @@ export function harvestCloseEnforcerCandidates(
       r: [String(rounds.CR2 || ''), String(rounds.CR3 || ''), String(rounds.CR4 || '')],
       r1: String(rounds.CR1 || ''),
       O: /\b(?:challenger|opponent|other side|oracle)\b/i,
+      oppTagRe: /\[\s*DR[1-4]\s*\]/i,
       other: [String(rounds.DR1 || ''), String(rounds.DR2 || ''), String(rounds.DR3 || ''), String(rounds.DR4 || '')],
     },
     {
@@ -7165,20 +7259,74 @@ export function harvestCloseEnforcerCandidates(
       r: [String(rounds.DR2 || ''), String(rounds.DR3 || ''), String(rounds.DR4 || '')],
       r1: String(rounds.DR1 || ''),
       O: /\b(?:defender|opponent|other side)\b/i,
+      oppTagRe: /\[\s*CR[1-4]\s*\]/i,
       other: [String(rounds.CR1 || ''), String(rounds.CR2 || ''), String(rounds.CR3 || ''), String(rounds.CR4 || '')],
     },
   ];
+
+  // Hotfix 13 (`X3` / `#4789`): filter opponent sections (`OPPONENT'S GRANTS`, `OPPONENT'S CONTRADICTIONS`,
+  // `GAPS LEFT OPEN`), `G<n> [CR/DR1-4]` / `SUPPORTS:` lines, and quoted spans before sections #2-#6.
+  const CEC_SKIP_SECTION_RE =
+    /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|GAPS\s+LEFT\s+OPEN)\b/i;
+  const CEC_OWN_STRUCTURAL_HEADING_RE =
+    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
+  const SE_MASKED = /(?<=[.!?]["\u201d\u2019')\]]*|\u0000QE\d+\u0000)\s+/;
+  const ownClosingSentences = (sp: (typeof sideSpecs)[number]): Array<{ raw: string; unquoted: string }> => {
+    const out: Array<{ raw: string; unquoted: string }> = [];
+    let inSkipSection = false;
+    for (const rawLine of sp.r[2].split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      const clean = rawLine.replace(/[*_`]+/g, '').trim();
+      if (!clean) continue;
+      if (/^[-*_]{3,}$/.test(trimmed)) {
+        inSkipSection = false;
+        continue;
+      }
+      const isQuotedOrOppRef =
+        /^[-*\u2022>"'\u201c]/.test(trimmed) ||
+        /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
+        /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
+      if (/^#{1,6}\s+/.test(trimmed)) {
+        inSkipSection = CEC_SKIP_SECTION_RE.test(clean);
+        if (inSkipSection) continue;
+      } else if (CEC_SKIP_SECTION_RE.test(clean)) {
+        inSkipSection = true;
+        continue;
+      } else if (inSkipSection && !isQuotedOrOppRef && CEC_OWN_STRUCTURAL_HEADING_RE.test(clean)) {
+        inSkipSection = false;
+      }
+      if (inSkipSection) continue;
+      if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
+      if (/^SUPPORTS\s*:/i.test(clean)) continue;
+      if (/^(?:[-*\u2022]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) && sp.oppTagRe.test(clean)) continue;
+      // Protect quoted spans BEFORE sentence splitting so multi-sentence opponent quotes on one line
+      // never split internally and leak their 2nd+ sentences into `unquoted`.
+      const quotes: string[] = [];
+      const maskedLine = rawLine.replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, m => {
+        const idx = quotes.push(m) - 1;
+        return /[.!?]["\u201d]$/.test(m) ? `\u0000QE${idx}\u0000` : `\u0000Q${idx}\u0000`;
+      });
+      for (const maskedSeg of maskedLine.split(SE_MASKED)) {
+        const raw = st(maskedSeg.replace(/\u0000QE?(\d+)\u0000/g, (_, i) => quotes[Number(i)] || ''));
+        if (!raw) continue;
+        const unquoted = st(maskedSeg.replace(/\u0000QE?\d+\u0000/g, ' ')).replace(/\s+/g, ' ').trim();
+        out.push({ raw, unquoted });
+      }
+    }
+    return out;
+  };
 
   // 2. cecReclaim (pkgRCL): closing claims "as declared" on links narrowed/conceded/withdrawn in R2/R3
   for (const sp of sideSpecs) {
     let q: string | null = null;
     let cl = '';
-    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
-      const m = x.match(/\bas declared\b/i);
+    for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
+      if (sp.oppTagRe.test(xu)) continue;
+      const m = xu.match(/\bas declared\b/i);
       if (!m || m.index == null) continue;
       const c =
-        (x.slice(0, m.index + 11).split(/[;:]|\bbut\b|\bas narrowed\b/i).pop() || '') +
-        (x.slice(m.index + 11).split(/\band\b|[;:.]|\bbut\b/i)[0] || '');
+        (xu.slice(0, m.index + 11).split(/[;:]|\bbut\b|\bas narrowed\b/i).pop() || '') +
+        (xu.slice(m.index + 11).split(/\band\b|[;:.]|\bbut\b/i)[0] || '');
       if (
         /\b(?:stands?|keep|kept|holds?|remains?)\b/i.test(c) &&
         !/\b(?:not|never|no longer|cannot)\b|n['\u2019]t\b/i.test(c) &&
@@ -7226,8 +7374,8 @@ export function harvestCloseEnforcerCandidates(
   const denyExc = /\b(?:beyond|except|save|other\s+than|apart\s+from|besides|further|more|else|new|again|here|in\s+(?:this|the)\s+close)\b/i;
   for (const sp of sideSpecs) {
     const closeDenies: string[] = [];
-    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
-      if (denyRe.test(x) && !denyExc.test(x) && !sp.O.test(x) && !/\b(?:if|unless|whether|would|should|could)\b/i.test(x)) {
+    for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
+      if (denyRe.test(xu) && !denyExc.test(xu) && !sp.O.test(xu) && !sp.oppTagRe.test(xu) && !/\b(?:if|unless|whether|would|should|could)\b/i.test(xu)) {
         closeDenies.push(x);
         if (closeDenies.length >= 2) break;
       }
@@ -7256,9 +7404,9 @@ export function harvestCloseEnforcerCandidates(
   // 4. cecWvr: closing withdraws/narrowed/drops a link or verse claim in R4 vs earlier assertion
   const wvrRe = /\b(?:I|we)\s+(?:now\s+)?(?:withdraw|narrow|concede|drop|give\s+up|retract|no\s+longer\s+rest|do\s+not\s+rest)\b/i;
   for (const sp of sideSpecs) {
-    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
-      if (!wvrRe.test(x) || sp.O.test(x)) continue;
-      const lm = x.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
+    for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
+      if (!wvrRe.test(xu) || sp.O.test(xu) || sp.oppTagRe.test(xu)) continue;
+      const lm = xu.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
       const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
       const earlierLine = (sp.r1.split('\n').find(l => new RegExp(`\\b(?:LINK\\s+|D|C)?${n}\\b`, 'i').test(l)) || sp.r1.slice(0, 180)).trim();
       if (earlierLine) {
@@ -7281,8 +7429,8 @@ export function harvestCloseEnforcerCandidates(
   // 5. cecQph: closing quotes a verse/phrase with a reversed polarity ("does not say" / "never says" vs earlier quote)
   const qphNeg = /\b(?:does\s+not\s+(?:say|teach|mean|state)|never\s+(?:says|teaches|means|states)|cannot\s+mean)\b/i;
   for (const sp of sideSpecs) {
-    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
-      if (!qphNeg.test(x) || sp.O.test(x)) continue;
+    for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
+      if (!qphNeg.test(xu) || sp.O.test(xu) || sp.oppTagRe.test(xu)) continue;
       const qm = x.match(/["\u201c]([^"\u201d]{12,160})["\u201d]/);
       if (!qm) continue;
       const qNorm = norm(qm[1]);
@@ -7310,9 +7458,9 @@ export function harvestCloseEnforcerCandidates(
   // 6. cecNrh: closing explicitly says "not resting on / no longer resting on" an earlier-cited link/verse
   const nrhRe = /\b(?:not\s+resting\s+on|no\s+longer\s+rest(?:s|ing)?\s+on|set\s+aside)\b/i;
   for (const sp of sideSpecs) {
-    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
-      if (!nrhRe.test(x) || sp.O.test(x)) continue;
-      const lm = x.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
+    for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
+      if (!nrhRe.test(xu) || sp.O.test(xu) || sp.oppTagRe.test(xu)) continue;
+      const lm = xu.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
       const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
       const hitLine = sp.r[1].split('\n').find(l => new RegExp(`\\bLINK\\s+${n}\\b`, 'i').test(l));
       if (hitLine) {
@@ -7332,7 +7480,8 @@ export function harvestCloseEnforcerCandidates(
     }
   }
 
-  // 7. cecRev (ASK 590): same side reads the same verse in R4 and an earlier round (skipping opponent-quoted blocks)
+  // 7. cecRev (ASK 590 + Hotfix 13 `WALL-16337 B3`/`A4`): same side reads the same verse in R4 and an
+  // earlier round; select the verse-bearing sentence/line and dedupe identical `(earlier_q, closing_q)` pairs.
   const REF_RE = /\b((?:[1-3]\s?)?[A-Z][a-z]+)\.?\s+(\d{1,3}):(\d{1,3})(?:\s?-\s?(\d{1,3}))?/g;
   const keysOf = (t: string) => {
     const K = new Map<string, string>();
@@ -7348,6 +7497,16 @@ export function harvestCloseEnforcerCandidates(
     }
     return K;
   };
+  const extractVerseSnippet = (block: string, verseKey: string): string => {
+    const lines = String(block || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const hitLine = lines.find(l => keysOf(l).has(verseKey));
+    if (hitLine) {
+      const sents = hitLine.split(SE).map(s => s.trim()).filter(Boolean);
+      const hitSent = sents.find(s => keysOf(s).has(verseKey));
+      return (hitSent || hitLine).slice(0, 600);
+    }
+    return String(block || '').slice(0, 600);
+  };
   const QT = (t: string) =>
     [...String(t || '').matchAll(/"([^"\n]{20,})"|\u201c([^\u201d\n]{20,})\u201d/g)]
       .map(m => norm(m[1] || m[2] || ''))
@@ -7362,9 +7521,10 @@ export function harvestCloseEnforcerCandidates(
     const closeByKey = new Map<string, { lab: string; close: string }>();
     for (const b of closeBlocks) {
       for (const [k, lab] of keysOf(b)) {
-        if (!closeByKey.has(k)) closeByKey.set(k, { lab, close: b.slice(0, 600) });
+        if (!closeByKey.has(k)) closeByKey.set(k, { lab, close: extractVerseSnippet(b, k) });
       }
     }
+    const seenRevPairs = new Set<string>();
     let revCount = 0;
     for (const [k, entry] of closeByKey) {
       if (revCount >= 6) break;
@@ -7372,13 +7532,17 @@ export function harvestCloseEnforcerCandidates(
       for (const [er, txt] of earlierRounds) {
         const eb = txt.split(/\n\s*\n/).map(b => b.trim()).find(b => b && !isTheirs(b) && keysOf(b).has(k));
         if (eb) {
+          const earlierSnippet = extractVerseSnippet(eb, k);
+          const pairKey = `${norm(earlierSnippet)}||${norm(entry.close)}`;
+          if (seenRevPairs.has(pairKey)) break;
+          seenRevPairs.add(pairKey);
           cands.push({
             id: 'X' + ++seq,
             side: sp.sd,
             kind: 'VERSE',
             n: entry.lab,
             earlier_round: er,
-            earlier_q: eb.slice(0, 600),
+            earlier_q: earlierSnippet,
             closing_round: `${sp.P}4`,
             closing_q: entry.close,
             by: 'the code (ASK 590: cecRev)',

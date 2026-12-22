@@ -665,7 +665,7 @@ const EMBEDDED_RESULT_CLAUSE_RE =
   /(^|(?:[.!?;\n]|\|\|?)\s*)RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b([^;\n]*?)(?=(?:\s*(?:;|CLAUSE\s*:|KEYSTONE\s*:|DEFENSE\s+STANDING\s*:|CHALLENGE\s+STANDING\s*:|CONCEDED\s+LINKS\s*:|CHALLENGER\s+CONCEDED\s+LINKS\s*:|WHICH\s+HOLDS\s*:|FINAL\s*:|\|\||$)))/gi;
 
 const EMBEDDED_KEYSTONE_CLAUSE_RE =
-  /(^|(?:[.!?;\n]|\|\|?)\s*)KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013)\s*(STANDS|BROKEN|WITHDRAWN|UNDETERMINED)\b([^;\n]*?)(?=(?:\s*(?:;|CLAUSE\s*:|RESULT\s*:|DEFENSE\s+STANDING\s*:|CHALLENGE\s+STANDING\s*:|CONCEDED\s+LINKS\s*:|CHALLENGER\s+CONCEDED\s+LINKS\s*:|WHICH\s+HOLDS\s*:|FINAL\s*:|\|\||$)))/gi;
+  /(^|(?:[.!?;\n]|\|\|?)\s*)KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|UNDETERMINED)\b([^;\n]*?)(?=(?:\s*(?:;|CLAUSE\s*:|RESULT\s*:|DEFENSE\s+STANDING\s*:|CHALLENGE\s+STANDING\s*:|CONCEDED\s+LINKS\s*:|CHALLENGER\s+CONCEDED\s+LINKS\s*:|WHICH\s+HOLDS\s*:|FINAL\s*:|\|\||$)))/gi;
 
 function isInsideQuotesAt(s: string, idx: number): boolean {
   let inStraight = false;
@@ -1753,7 +1753,7 @@ export function isHardEvictingGateItem(g: GateItemSpec | null | undefined): bool
       return false;
     }
     if (layKind === 'KEYSTONE' || /^KEYSTONE\s*:/i.test(line0)) {
-      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN)\b/i.test(line0);
+      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(line0);
     }
     if (layKind === 'RESULT' || /^RESULT\s*:/i.test(line0)) {
       return /^RESULT\s*:\s*(?:\([^)]*\)\s*)?BROKEN\b/i.test(line0);
@@ -2047,14 +2047,14 @@ export function scanSck624SelfCheck(
   let parsedResWord: string | null = null;
   if (resLine) {
     const rm = resLine.match(/^RESULT\s*:\s*(HELD|BROKEN|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
-    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
     const keyState = km ? km[2].toUpperCase() : null;
     if (rm) {
       const rWord = rm[1].replace(/\s+/g, ' ').toUpperCase();
       parsedResWord = rWord;
       const saysHeld = rWord === 'HELD' || rWord === 'DEFENDER WINS';
       const saysBroken = rWord === 'BROKEN' || rWord === 'CHALLENGER WINS';
-      if (saysHeld && (defBrokenCount >= 1 || keyState === 'BROKEN' || keyState === 'WITHDRAWN')) {
+      if (saysHeld && (defBrokenCount >= 1 || keyState === 'BROKEN' || keyState === 'WITHDRAWN' || keyState === 'CONCEDED')) {
         seq++;
         out.push({
           sid: `SCK${seq}`,
@@ -2070,6 +2070,7 @@ export function scanSck624SelfCheck(
         defBrokenCount === 0 &&
         keyState !== 'BROKEN' &&
         keyState !== 'WITHDRAWN' &&
+        keyState !== 'CONCEDED' &&
         !/BROKEN-2/i.test(resLine) &&
         !/BROKEN-2/i.test(clauseLine)
       ) {
@@ -2150,7 +2151,7 @@ export function scanSck624SelfCheck(
 
   // 5. E-KSC: KEYSTONE consistency (`SCK624.ksc`) (HARD)
   if (keyLine) {
-    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
     if (km) {
       const kId = km[1].toUpperCase();
       const kState = km[2].toUpperCase();
@@ -2784,8 +2785,8 @@ export function eLayGateCure2024(
   const isAdv =
     kind === 'RESULT'
       ? GATE_LAY_ADV_RK_RE.test((to.match(/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead)
-      : /\b(?:BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(
-          (to.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead,
+      : /\b(?:BROKEN|WITHDRAWN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(
+          (to.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead,
         );
 
   if (isAdv) {

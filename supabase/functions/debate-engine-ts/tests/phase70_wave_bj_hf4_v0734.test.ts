@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   console.log('=== Phase 70: Wave BJ Hotfix 4 (v0.73.4) UNPROVEN Singular Rule Suite ===\n');
 
   await test('T1: 0 vs 0 Defender wins -> DEF SELF-SUPPORTED, CHAL UNPROVEN, alarm=true, round-trips cleanly', () => {
-    assert.equal(SERVICE_VERSION, '0.73.12');
+    assert.equal(SERVICE_VERSION, '0.73.13');
     const ledger = makeSimpleLedger(0, 0);
     const derived = deriveSeatOutcome(ledger);
 
@@ -395,9 +395,12 @@ async function main(): Promise<void> {
     assert.ok(transcript.includes('[ALARM -- RULING 176] BOTH SIDES SELF-SUPPORTED (0 vs 0)'), 'Transcript keeps Ruling 176 alarm banner');
     assert.ok(
       transcript.includes(
-        'When the Defender wins with c=0 on both sides (0 vs 0: zero failed links across breaks, unfooted, conceded, and narrow_cap), the Challenger standing is labeled UNPROVEN (c=0, failed to break an unbroken Defense).',
-      ),
-      'Transcript legend accurately defines UNPROVEN by c=0 failure total (breaks, unfooted, conceded, narrow_cap)',
+        'Both sides are graded symmetrically by failed link count (across textual breaks, unfooted inferences, concessions, and narrowings past the second):',
+      ) &&
+        transcript.includes(
+          '- **UNPROVEN (Challenger only):** 0 failed links when the Defender also has 0 failed links (failed to break an unbroken Defense).',
+        ),
+      'Transcript legend accurately defines UNPROVEN by 0 failed links (breaks, unfooted, conceded, narrowings past the second)',
     );
   });
 

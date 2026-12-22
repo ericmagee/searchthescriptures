@@ -159,6 +159,7 @@ export interface LedgerDefect {
     | 'MISSING_FOUR_PARTS'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
+    | 'UNREPORTED_NARROWING'
     | 'UNDECLARED_LINK_ID'
     | 'INVALID_ENUM';
   reason: string;
@@ -198,7 +199,7 @@ export interface ReconsiderationReply {
 export interface OversightFinalDecision {
   seat: string;
   item_id: string;
-  verdict: 'APPROVE' | 'VETO';
+  verdict: 'APPROVE' | 'VETO' | 'ENFORCE_CONCEDED';
   layers?: FourLayers;
   reason?: string;
 }
@@ -273,6 +274,23 @@ function hasFourValidLayers(layers?: FourLayers | null): boolean {
 }
 
 /**
+ * Counts distinct non-trivial quoted spans (`"..."` or curly double quotes, >= 4 chars inside)
+ * in a reason string for Oversight `ENFORCE_CONCEDED` dual-proof verification (`WALL-16348`/`16369`).
+ */
+function countQuotedSpans(text?: string | null): number {
+  const s = String(text || '');
+  if (!s) return 0;
+  const spans = new Set<string>();
+  const re = /(?:"([^"\n]{4,})"|\u201C([^\u201D\n]{4,})\u201D)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) {
+    const inner = String(m[1] || m[2] || '').trim().toLowerCase();
+    if (inner.length >= 4) spans.add(inner);
+  }
+  return spans.size;
+}
+
+/**
  * Wave BJ Hotfix 1 (`v0.73.1`, `WALL-16021..16031` Item 1):
  * Deterministically extracts Defender links (`D1..Dn` from `CR1` `DECLARED CHAIN`, stopping at next heading),
  * Challenger links (`C1..Cm` exclusively from `DR3` `LINK n:` blocks + substantive body claim, NEVER `DR1`),
@@ -284,6 +302,7 @@ export function extractCanonicalChecklist(
   rounds: Record<string, string | null | undefined>,
 ): CanonicalChecklist {
   const cr1 = String(rounds.CR1 || '');
+  const dr1 = String(rounds.DR1 || '');
   const cr3 = String(rounds.CR3 || '');
   const dr3 = String(rounds.DR3 || '');
 
@@ -424,8 +443,38 @@ export function extractCanonicalChecklist(
     defLinks[defLinks.length - 1].is_keystone = true;
   }
 
-  // WALL-16027 1b/1c: DR3 is the SINGLE source for Challenger IDs (C1..Cm) AND claims (NEVER DR1).
+  // WALL-16027 1b/1c: DR3 is the SINGLE source for Challenger premise IDs (C1..Cm) AND claims (NEVER DR1).
+  // Wave BJ Hotfix 13 (Part 4 Item 1, Block G): add one separate Challenger keystone item `CK`
+  // (`num: 0`, `is_keystone: true`) from the last line of `[DR1]` DECLARED CHAIN (or `[DR1]` topic-answer
+  // conclusion sentence when `[DR1]` has no DECLARED CHAIN) so `CK` never collides with `C1..Cm`.
   const chalLinks = parseLinkRoundBlocks(dr3, 'C', 'CHALLENGER');
+  if (dr1.trim().length > 0) {
+    const dr1Declared = parseDeclaredChain(dr1, 'C', 'CHALLENGER');
+    let ckClaim = '';
+    if (dr1Declared.length > 0) {
+      ckClaim = dr1Declared[dr1Declared.length - 1].claim;
+    } else {
+      const dr1Lines = dr1
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l && !/^---+$/.test(l) && !/^#{1,6}\s+/.test(l));
+      const conclusionLine = [...dr1Lines]
+        .reverse()
+        .find(l =>
+          /(?:^[*_`]*\[L4\]|\b(?:CONCLUSION|MY\s+POSITION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC)\b)/i.test(l),
+        );
+      ckClaim = (conclusionLine || dr1Lines[dr1Lines.length - 1] || '(Challenger Round 1 conclusion)').trim();
+    }
+    if (ckClaim) {
+      chalLinks.push({
+        id: 'CK',
+        side: 'CHALLENGER',
+        num: 0,
+        claim: ckClaim,
+        is_keystone: true,
+      });
+    }
+  }
 
   const defIdSet = new Set(defLinks.map(l => l.id.toUpperCase()));
   const chalIdSet = new Set(chalLinks.map(l => l.id.toUpperCase()));
@@ -621,8 +670,13 @@ export function parseJudgeLedgerJson(
     return l1 || l2 || l3 || l4 ? { l1, l2, l3, l4 } : undefined;
   };
 
-  const keystoneIds = new Set<string>(
+  const defKeystoneIds = new Set<string>(
     (checklist?.defender_links || [])
+      .filter(l => l.is_keystone)
+      .map(l => String(l.id || '').trim().toUpperCase()),
+  );
+  const chalKeystoneIds = new Set<string>(
+    (checklist?.challenger_links || [])
       .filter(l => l.is_keystone)
       .map(l => String(l.id || '').trim().toUpperCase()),
   );
@@ -635,10 +689,10 @@ export function parseJudgeLedgerJson(
       const id = String(it.id || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).trim().toUpperCase();
       const isKs =
         side === 'DEFENDER'
-          ? keystoneIds.size > 0
-            ? keystoneIds.has(id)
+          ? defKeystoneIds.size > 0
+            ? defKeystoneIds.has(id)
             : it.is_keystone === true
-          : false;
+          : id === 'CK' || (chalKeystoneIds.size > 0 ? chalKeystoneIds.has(id) : it.is_keystone === true);
       return {
         id,
         side,
@@ -726,6 +780,67 @@ export function extractAnswerBlocksForVerse(
 }
 
 /**
+ * Hotfix 13 (`WALL-16338 B8` / `A6`): deterministically extracts link IDs (`D<k>` or `C<k>`)
+ * that a side explicitly headed `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` / `C<k>: NARROWED TO:`
+ * in its own rounds (`CR2..CR4` or `DR2..DR4`), skipping excluded opponent sections (`OPPONENT'S GRANTS`,
+ * `OPPONENT'S CONTRADICTIONS`, `GAPS LEFT OPEN`) and quoted opponent lines.
+ */
+export function extractDeclaredNarrowedLinkIds(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+): Set<string> {
+  const out = new Set<string>();
+  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : ['DR2', 'DR3', 'DR4'];
+  const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
+  const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
+  const skipHeadingRe =
+    /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i;
+  const ownStructuralHeadingRe =
+    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
+  const narrowedHeadRe = new RegExp(
+    `^(?:LINK\\s+(\\d+)|${sidePrefix}(\\d+))(?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))?\\s*:\\s*NARROWED\\s+TO\\b`,
+    'i',
+  );
+
+  for (const rk of roundKeys) {
+    const raw = String(rounds[rk] || '');
+    if (!raw.trim()) continue;
+    let inExcludedSection = false;
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      const clean = rawLine.replace(/[*_`]+/g, '').trim();
+      if (!clean) continue;
+      const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
+      const isExcludedHeading = skipHeadingRe.test(headingStripped);
+      const isQuotedOrOpponentRef =
+        /^[-*\u2022>"'\u201c]/.test(trimmed) ||
+        /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
+        /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
+      if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
+        inExcludedSection = isExcludedHeading;
+        if (inExcludedSection) continue;
+      } else if (isExcludedHeading) {
+        inExcludedSection = true;
+        continue;
+      } else if (inExcludedSection && !isQuotedOrOpponentRef && ownStructuralHeadingRe.test(clean)) {
+        inExcludedSection = false;
+      }
+      if (inExcludedSection) continue;
+      if (/^[-*\u2022>\s]*["'\u201c]/.test(trimmed)) continue;
+      if (/^(?:[-*\u2022>\s]*)?(?:G(?:\d+|\+)\s*)?\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
+      if (/^SUPPORTS\s*:/i.test(headingStripped)) continue;
+      const m = headingStripped.match(narrowedHeadRe);
+      if (!m) continue;
+      const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
+      if (oppTagRe.test(beforeMatch)) continue;
+      const num = m[1] || m[2];
+      if (num) out.add(`${sidePrefix}${num}`);
+    }
+  }
+  return out;
+}
+
+/**
  * Step 2 Mechanical Validator BEFORE any `BROKEN` counts (`v0.73.1`, `WALL-16021..16031`, `audit 48597`):
  * verifies fail-closed enums, 80-book 1611 KJV exactness (with engine-fault separation),
  * Operator Ruling #2 strict `[L1] === pressed_verse`, answer-block quote presence (markdown-normalized,
@@ -761,9 +876,32 @@ export function validateJudgeLedger(
     if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) brokenChalIds.add(String(c.chal_link).trim().toUpperCase());
   }
 
+  const declaredNarrowedDef = extractDeclaredNarrowedLinkIds(rounds, 'DEFENDER');
+  const declaredNarrowedChal = extractDeclaredNarrowedLinkIds(rounds, 'CHALLENGER');
+
   for (const l of ledger.links || []) {
-    if (l.status !== 'NARROWED_SPARED') continue;
     const id = l.id.trim().toUpperCase();
+    // Wave BJ Hotfix 13 (Part 4 Item 1, Block G): Challenger keystone CK accepts STANDS or CONCEDED only.
+    if (id === 'CK' && l.status !== 'STANDS' && l.status !== 'CONCEDED') {
+      defects.push({
+        item_id: l.id,
+        code: 'INVALID_ENUM',
+        reason: `Challenger keystone CK allows only STANDS or CONCEDED (got ${l.status})`,
+      });
+      continue;
+    }
+    if (l.status === 'STANDS') {
+      const narrowedSet = l.side === 'DEFENDER' ? declaredNarrowedDef : declaredNarrowedChal;
+      if (narrowedSet.has(id)) {
+        defects.push({
+          item_id: l.id,
+          code: 'UNREPORTED_NARROWING',
+          reason: `${l.side} explicitly headed ${l.id} as "NARROWED TO"; STANDS is invalid for a link headed NARROWED TO. Re-grade ${l.id} as either NARROWED_SPARED or CONCEDED based on the debate record.`,
+        });
+      }
+      continue;
+    }
+    if (l.status !== 'NARROWED_SPARED') continue;
     const brokenSet = l.side === 'DEFENDER' ? brokenDefIds : brokenChalIds;
     if (brokenSet.has(id)) {
       defects.push({
@@ -1101,6 +1239,14 @@ export function deriveSeatOutcome(
       ? 'BROKEN'
       : 'STANDS';
 
+  // Wave BJ Hotfix 13 (Part 4 Item 1, Block G symmetric): Challenger keystone (`CK` or `is_keystone: true`)
+  // collapses Challenger symmetrically on `CONCEDED` (or collision break).
+  const chalLinks = (ledger.links || []).filter(l => l.side === 'CHALLENGER');
+  const chalKeystoneId =
+    chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() || '';
+  const chalKeystoneBroken =
+    chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId));
+
   const defense_standing: StandingLabel =
     cfoDef || keystone === 'BROKEN' || defCalc.bd.total >= 2
       ? 'COLLAPSED'
@@ -1109,7 +1255,7 @@ export function deriveSeatOutcome(
         : 'SELF-SUPPORTED';
 
   const rawChallengeStanding: StandingLabel =
-    cfoChal || chalCalc.bd.total >= 2
+    cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2
       ? 'COLLAPSED'
       : chalCalc.bd.total === 1
         ? 'PROP-DEPENDENT'
@@ -1470,13 +1616,13 @@ export function filterCentralEnforcerReference(
     const kind: EnforcerReferenceItem['kind'] =
       kindRaw === 'link' || kindRaw === 'answer_check' || kindRaw === 'collision'
         ? kindRaw
-        : /^[DC]\d+$/i.test(id)
+        : /^(?:[DC]\d+|CK)$/i.test(id)
           ? 'link'
           : /^V\d+$/i.test(id)
             ? 'answer_check'
             : 'collision';
     const normGrade = normalizeWaveBjGradeByKind(kind, it.grade);
-    if (!normGrade) {
+    if (!normGrade || (id.toUpperCase() === 'CK' && normGrade !== 'STANDS' && normGrade !== 'CONCEDED')) {
       droppedInvalidEnums.push(`${id}:${kind}:${String(it.grade || '')}`);
       continue;
     }
@@ -1633,6 +1779,9 @@ export function resolveValidatedReconAcceptGrade(
   const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
   const targetGrade = normalizeWaveBjGradeByKind(refItem.kind, reply.new_grade || refItem.grade);
   if (!refGrade || !targetGrade || targetGrade !== refGrade) return null;
+  if (refItem.id.trim().toUpperCase() === 'CK' && targetGrade !== 'STANDS' && targetGrade !== 'CONCEDED') {
+    return null;
+  }
   return refGrade;
 }
 
@@ -1879,12 +2028,75 @@ export function applyReconsiderationAndOversight(
     refusedReasons.push(item.lastReason);
   }
 
-  // Phase 4 Final-Item Oversight VETO sweep: honors valid 4-layer Oversight VETOs on ALL final
-  // adverse items (including HOLDs and blind adverse items that had no E-RECON reply).
+  // Phase 4 Final-Item Oversight sweep:
+  // (a) VETO: honors valid 4-layer Oversight VETOs on ALL final adverse items (including HOLDs and blind adverse items).
+  // (b) ENFORCE_CONCEDED (Wave BJ HF13, Part 4 Item 2, dual proof bar WALL-16348/16365/16369):
+  //     - Keystone (Block G, `is_keystone === true`, `CK`, or highest `D<n>`): requires BOTH >=2 quoted spans in `reason` AND `hasFourValidLayers(ov.layers)`.
+  //     - Non-keystone `NARROWED_SPARED` link (`A3`): requires >=1 quoted span in `reason` (does NOT require `hasFourValidLayers(ov.layers)`).
+  const defLinksInNext = next.links.filter(l => l.side === 'DEFENDER');
+  let defKeystoneId = defLinksInNext.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() || '';
+  if (!defKeystoneId && defLinksInNext.length > 0) {
+    let maxNum = -1;
+    for (const l of defLinksInNext) {
+      const m = l.id.match(/(\d+)/);
+      const n = m ? Number(m[1]) : 0;
+      if (n >= maxNum) {
+        maxNum = n;
+        defKeystoneId = l.id.trim().toUpperCase();
+      }
+    }
+  }
+  const enforceHandled = new Set<string>();
+
   for (const ov of oversight || []) {
-    if (ov.seat !== seat || ov.verdict !== 'VETO' || !hasFourValidLayers(ov.layers)) continue;
+    if (ov.seat !== seat) continue;
     const idKey = String(ov.item_id || '').trim().toUpperCase();
-    if (!idKey || acceptedVetoHandled.has(idKey)) continue;
+    if (!idKey) continue;
+
+    if (ov.verdict === 'ENFORCE_CONCEDED') {
+      if (enforceHandled.has(idKey)) continue;
+      enforceHandled.add(idKey);
+      const lnk = next.links.find(x => x.id.toUpperCase() === idKey);
+      if (!lnk) {
+        refused++;
+        refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_NOT_A_LINK`);
+        continue;
+      }
+      const isKeystone =
+        lnk.is_keystone === true ||
+        idKey === 'CK' ||
+        (lnk.side === 'DEFENDER' && defKeystoneId !== '' && idKey === defKeystoneId);
+      const quoteCount = countQuotedSpans(ov.reason);
+      if (isKeystone) {
+        if (!hasFourValidLayers(ov.layers) || quoteCount < 2) {
+          refused++;
+          refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_KEYSTONE_PROOF_MISSING`);
+          continue;
+        }
+      } else {
+        if (lnk.status === 'CONCEDED') continue;
+        if (lnk.status !== 'NARROWED_SPARED') {
+          refused++;
+          refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_NON_NARROWED`);
+          continue;
+        }
+        if (quoteCount < 1) {
+          refused++;
+          refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_QUOTES_MISSING`);
+          continue;
+        }
+      }
+      if (lnk.status !== 'CONCEDED') {
+        lnk.status = 'CONCEDED';
+        if (hasFourValidLayers(ov.layers)) lnk.layers = ov.layers;
+        if (ov.reason) lnk.reason = `OVERSIGHT ENFORCE_CONCEDED: ${ov.reason}`;
+        applied++;
+      }
+      continue;
+    }
+
+    if (ov.verdict !== 'VETO' || !hasFourValidLayers(ov.layers)) continue;
+    if (acceptedVetoHandled.has(idKey)) continue;
     acceptedVetoHandled.add(idKey);
 
     const col = next.collisions.find(x => x.id.toUpperCase() === idKey);

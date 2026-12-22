@@ -76,10 +76,11 @@ async function main() {
     );
   });
 
-  await test('T2 (Line 739 / C3_USER_TEMPLATE): exact new clause rendered for both Oracle and Plain Challenger C3', () => {
+  await test('T2 (C3_USER_TEMPLATE): exact new clause rendered for both Oracle and Plain Challenger C3', () => {
     const expectedClause =
       "LINK ROUND -- exhibit-or-concede. For EACH numbered premise in the CHALLENGER'S UNSUPPORTED-L4 PREMISES list, where n is that premise's list number (1, 2, 3...) in CHALLENGER'S UNSUPPORTED-L4 PREMISES (NOT a [DR1] chain number and NOT a defender link number), answer in exactly one of three forms: LINK n: SUPPORTED";
-    assert.ok(srcLines[738].includes(expectedClause), 'Line 739 must contain exact operator-approved C3 clause');
+    const c3Line = srcLines.find(l => l.startsWith('const C3_USER_TEMPLATE = ')) || '';
+    assert.ok(c3Line.includes(expectedClause), 'C3_USER_TEMPLATE must contain exact operator-approved C3 clause');
 
     for (const isOracle of [true, false]) {
       const rendered = buildRoundUserPrompt({
@@ -102,15 +103,16 @@ async function main() {
     }
   });
 
-  await test('T3 (Hard Locks): D3 line 738 untouched, REV50_GUARDHOLD untouched, Plain csys/dsys locked, SERVICE_VERSION=0.73.12', () => {
-    assert.equal(SERVICE_VERSION, '0.73.12');
+  await test('T3 (Hard Locks): D3_USER_TEMPLATE untouched, REV50_GUARDHOLD locked, Plain csys/dsys locked, SERVICE_VERSION=0.73.13', () => {
+    assert.equal(SERVICE_VERSION, '0.73.13');
+    const d3Line = srcLines.find(l => l.startsWith('const D3_USER_TEMPLATE = ')) || '';
     assert.ok(
-      srcLines[737].includes(
+      d3Line.includes(
         'where n is the chain-link number written on that premise\'s line, not its position in the list; LINK none: for a premise labelled LINK none; and where two premises carry the same label, add the premise\'s list number in brackets, e.g. LINK 3 [premise 4]:',
       ),
-      'Line 738 (D3_USER_TEMPLATE) must remain untouched',
+      'D3_USER_TEMPLATE must remain untouched',
     );
-    assert.equal(sha16(REV50_GUARDHOLD), '3ce082e96b53f02a');
+    assert.equal(sha16(REV50_GUARDHOLD), '78b4ecbd5b0262a2');
 
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',

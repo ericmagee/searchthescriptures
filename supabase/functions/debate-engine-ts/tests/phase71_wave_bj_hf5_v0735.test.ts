@@ -125,7 +125,7 @@ async function main() {
   // T1: Item 1 -- 0/3-Blind Break Guard (Real TS66 Replay + Symmetric Unit Tests)
   // -------------------------------------------------------------------------
   await test('T1 (Item 1): 0/3-blind break guard blocks TS66 P5 while preserving >=1-blind P2, non-break P3/P7, MISSES, NARROWED_SPARED & symmetric Challenger guard', () => {
-    assert.equal(SERVICE_VERSION, '0.73.12');
+    assert.equal(SERVICE_VERSION, '0.73.13');
 
     const ts66 = loadTs66Checkpoint();
     const ref = ts66.central_enforcer_ref!;

@@ -1166,7 +1166,7 @@ export function classifySendBackEvictionTier(
       return 'SOFT';
     }
     if (layKind === 'KEYSTONE' || /^KEYSTONE\s*:/i.test(line)) {
-      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN)\b/i.test(line) ? 'HARD' : 'SOFT';
+      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(line) ? 'HARD' : 'SOFT';
     }
     if (layKind === 'RESULT' || /^RESULT\s*:/i.test(line)) {
       return /^RESULT\s*:\s*(?:\([^)]*\)\s*)?BROKEN\b/i.test(line) ? 'HARD' : 'SOFT';
@@ -1781,9 +1781,10 @@ export function isSameGradeEnforcerDisagree(
       if (/\bSTANDS\b/.test(v)) return 'STANDS';
       if (/\bBROKEN\b/.test(v)) return 'BROKEN';
       if (/\bWITHDRAWN\b/.test(v)) return 'WITHDRAWN';
+      if (/\bCONCEDED\b/.test(v)) return 'CONCEDED';
       return null;
     };
-    const fromLineM = cleanLine.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:|\s+(?:remains|is|stays))\s*)?(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const fromLineM = cleanLine.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:|\s+(?:remains|is|stays))\s*)?(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
     const nj = normKey(explicitGrade) || (fromLineM ? normKey(fromLineM[1].toUpperCase()) : null);
     const nr = normKey(rawRight);
     if (nj && nr && nj === nr) {

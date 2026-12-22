@@ -1,5 +1,5 @@
 export const SERVICE_NAME = 'truth-debate-engine-ts';
-export const SERVICE_VERSION = '0.73.12';
+export const SERVICE_VERSION = '0.73.13';
 export const SCHEMA_VERSION = '2026-11-28.phase0.v1';
 
 /** Live Rev 40..42 provider HTTP request timeout across Direct, Cure, PPJ, Early Alt (1500s). */
@@ -211,7 +211,7 @@ export function evaluateOption1ChainSurvival(
   const defCollapsed = ds === 'COLLAPSED' || (Number.isFinite(dc) && dc >= 2);
   const chalCollapsed = cs === 'COLLAPSED' || (Number.isFinite(cc) && cc >= 2);
   const ks = input.keyState ? String(input.keyState).trim().toUpperCase() : null;
-  const keystoneFailedPositively = ks === 'BROKEN' || ks === 'WITHDRAWN';
+  const keystoneFailedPositively = ks === 'BROKEN' || ks === 'WITHDRAWN' || ks === 'CONCEDED';
 
   // C1(a) (WALL-15849 / WALL-15851): missing/empty verdict_raw returns UNDERDETERMINED in TS
   // in both collapsed and non-collapsed cases (live SQL judgment_result_word returns NULL).

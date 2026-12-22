@@ -137,7 +137,7 @@ async function main() {
 
     assert.deepEqual(
       cl.challenger_links.map(l => l.id),
-      ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'],
+      ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CK'],
       `Expected TS67 DR3 to parse C1..C6; got ${JSON.stringify(cl.challenger_links.map(l => l.id))}`,
     );
     const cr3Skipped = (cl.skipped_unlinked || []).filter(s => /CR3 premise/i.test(s));
@@ -448,8 +448,8 @@ async function main() {
   // -------------------------------------------------------------------------
   // T4: Version & Locked Plain Prompt Non-Regression
   // -------------------------------------------------------------------------
-  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.12 and locked Plain csys/dsys hashes remain 100% byte-identical', () => {
-    assert.equal(SERVICE_VERSION, '0.73.12');
+  await test('T4 (Scope Lock): SERVICE_VERSION is 0.73.13 and locked Plain csys/dsys hashes remain 100% byte-identical', () => {
+    assert.equal(SERVICE_VERSION, '0.73.13');
     const stdPlainChal = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',
