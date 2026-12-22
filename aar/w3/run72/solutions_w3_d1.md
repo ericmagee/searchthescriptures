@@ -40,3 +40,14 @@ RISK TO OUR OWN SIDE, to be tested first: the defender charged the Oracle with "
 
 ## 4. NOT PROPOSED
 A separate checklist item for each ASSUMES charge (F5) would be a code change. S1 and S2 are prompt sentences at sites that already exist. Raised only if the replay shows S1 and S2 do not reach the charge.
+
+## 5. ADDED AFTER THE SERVED SET OF GUARD 8 AND [DR1] WERE READ WHOLE (UNVERIFIED)
+
+5a. [DR1] read whole. The Oracle laid three of the charges in its opening, in the form "STEP: ... -- ASSUMES: ... -- ROWS GIVE: ...": at LINK D2 (Rebekah's state at the well), at LINK D3 ("ASSUMES: Joseph's withholding reaches back before the taking"), at LINK D4 (Mary's "thy father" as household speech). It put the Hebrews 7:14 question with Numbers 1:2, 1:18, Hebrews 7:10, Luke 2:4. So the charges stood from round 1, and the defender's later admissions answer charges four rounds old. This strengthens F1.
+
+5b. The served set already holds S3 in substance. Sight sight_number 1822, part "WHEN THE DEFENDER ANSWERS THIS CHALLENGE BY THE WOMAN": "Press the step that answer stands on, in the same block as the link it answers. If the defender has granted that no row states Mary's line, lay that grant there in its own words." and its [L4] 4: "No row names Mary's tribe; a line of David through Mary is the defender's own inference, and where the defender has granted that no row states it, that grant is the defender's own word against its carrier. The flesh by Mary alone has no row. Do not grant that both carriers stand." Sight sight_number 6 and Sight sight_number 1578 item (4) hold the same ("Mary's lineage: none stated -- Luke 1:36 gives her a kinswoman (syngenes) Elisabeth, who is "of the daughters of Aaron" (1:5)").
+   So S3 is not new doctrine: it carries a served order into the [DR3] audit and the [DR4] close, where the close prompt now bars charge and grade wording (F6). S3 stays an ADDITION; it conflicts with intake line 741 only if "restate the premise" is read as a charge. That conflict of forms is the operator's call (method 26), not a removal I propose.
+
+5c. Served rows the Oracle did not lay on the Mary carrier (exact-string counts over scratch copies of [DR1], [DR2], [DR3]; [DR4] not counted here): "Aaron" 0, 0, 0. The kinswoman row (Luke 1:36 with Luke 1:5, Sight 1578 item (4)) is the only served row that says anything of Mary's kin, and it was not used against "through Mary". This is an Oracle-side miss with a served row behind it. Layer: [L3] support only; it does not state Mary's tribe (Sight 6), so it is laid as "the one row on her kin points to Aaron's daughters, and none to David", never as "Mary was of Levi" (single verse; guard 8 and Sight 6 hold her tribe unnamed).
+
+5d. S1's example "that a named person is of a named house" is the legacy judge text's own example (panel_prompts.ts line 180). Under ruling 383 this is a judge rule, not a guard put before judges.
