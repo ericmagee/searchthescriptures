@@ -1,7 +1,7 @@
-# One text: Oracle, judge and enforcer prompt changes from Run 72 (W1, draft 2, 12-21-2026)
+# One text: Oracle, judge and enforcer prompt changes from Run 72 (W1, draft 3, 12-21-2026)
 DRAFT. Nothing here is approved and nothing here authorizes a build or a deploy. Base: engine commit d09147f94 (v0.73.12), folder supabase/functions/debate-engine-ts.
 State: AG has agreed to blocks A to D, F, E14, the text of G, P2 and A3 (WALL-16369); its change to F is in this draft. Open for AG: the exact pairs of block E, of E15 and of G as they stand here. After both teams agree, the exact text goes to the operator.
-New blocks (part 1) are given whole. Line edits (parts 2 and 3) are given as BEFORE and AFTER, in the source form of the file (a backslash before a quote mark is source, not text). build.py in this folder applies parts 2 and 3 to a copy: every BEFORE was found on the line named, and the three files still compile. No round and no judge has been run under this text.
+New blocks (part 1) are given whole. Line edits (parts 2 and 3) are given as BEFORE and AFTER, in the source form of the file (a backslash before a quote mark is source, not text), except that item L100 is printed as text: its quote marks carry a backslash in the source. build.py in this folder applies parts 2 and 3 to a copy: every BEFORE was found on the line named, and the three files still compile. No round and no judge has been run under this text.
 
 ## The operator's words (12-21, Central time)
 - 18:53: "the oracle model is suppose to be tracking those things" (block A)
@@ -401,7 +401,7 @@ BEFORE:
 ```
 AFTER:
 ```
-    '- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO it only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
+    '- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO a keystone graded "CONCEDED" on this ground only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`)
 ```
 
@@ -466,7 +466,18 @@ AFTER:
 without an explicit withdrawal of D<n> or a textual DEFENDER LINK BROKEN collision on D<n>. One ground is automatic: a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded that keystone; this is a concession, not a broken link. This binds both sides alike.
 ```
 
+## G6b. prompts/panel_prompts.ts lines 182 and 258, and prompts/intake_prompts.ts lines 546 and 568 (head of the same commitment)
+BEFORE:
+```
+KEYSTONE: D<n> is graded WITHDRAWN when D<n> itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when
+```
+AFTER:
+```
+KEYSTONE: D<n> is graded CONCEDED when that side's own words, in any round, speak against D<n> or agree with the other side against it, WITHDRAWN when D<n> itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when
+```
+
 # PART 4. CODE ITEMS (no prompt text)
 1. Challenger keystone: one checklist item for the Challenger's Round 1 conclusion, is_keystone true, grades STANDS or CONCEDED only; CONCEDED collapses that side. Its ID must not collide with the [CR3] premise numbers C1..Cm (AG proposes CK).
+   Block G and this item ship in one build: until it is there, the checklist marks a keystone for the Defender only.
 2. Oversight always receives both keystones and every NARROWED_SPARED link, and ENFORCE_CONCEDED sets the grade. On a keystone (block G) it needs the two quotes and the layers; on a NARROWED_SPARED link (A3) it needs the quoted Round 1 sentences beside their later form.
 3. core/panel_cure_audit.ts, rule K-SC (about line 1097): a keystone CONCEDED under block G must not be flagged or sent back. AG measured: ledger panels do not reach K-SC; the older path does, and gets the exception.

@@ -45,6 +45,8 @@ def bl(h):
     m=re.search(r'### '+re.escape(h)+r'.*?BEFORE\n```\n(.*?)\n```\nAFTER\n```\n(.*?)\n```',g,re.S); return m.group(1),m.group(2)
 G1=bl('G1');G3=bl('G3');G4=bl('G4');G5=bl('G5');G6=bl('G6 Commitment 15 (panel')
 g4=one(G4[1],'its keystone is "CONCEDED": APPROVE that grade; the kept-limb VETO above does not apply to it.','its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS".')
+g4=one(g4,'VETO it only when the quoted words','VETO a keystone graded "CONCEDED" on this ground only when the quoted words')
+G6b=('KEYSTONE: D<n> is graded WITHDRAWN when D<n> itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when','KEYSTONE: D<n> is graded CONCEDED when that side\'s own words, in any round, speak against D<n> or agree with the other side against it, WITHDRAWN when D<n> itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when')
 KB='a narrowing touches exactly one Round 1 position sentence of a link. A link with more than one Round 1 position sentence changed is a rewrite and is "CONCEDED".'
 KA='a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED".'
 J=[('G1',pp,880,*G1),
@@ -77,8 +79,8 @@ def apply(n,fl,l,b,a):
 out=[];w=out.append
 rep=[]
 multi=('G3','G4 with A3','G5')
-for n,fl,l,b,a in [L100]+E+[j for j in J if j[0] not in multi]+[j for j in J if j[0] in multi]+[('G6',pp,0,*G6),('G6',ip,0,*G6)]:
+for n,fl,l,b,a in [L100]+E+[j for j in J if j[0] not in multi]+[j for j in J if j[0] in multi]+[('G6',pp,0,*G6),('G6',ip,0,*G6),('G6b',pp,0,*G6b),('G6b',ip,0,*G6b)]:
     c,ln=apply(n,fl,l,b,a); rep.append((n,fl,l,c,ln)); print(n,fl,'line',l,'count in base',c,'on',ln)
 for fl,t in cur.items(): open(f'{DST}/{fl}','w').write(t)
 json.dump(dict(A=A,B=B,C=C,D=D,F=F,E15=E15),open('blocks.json','w'),indent=1)
-import pickle; pickle.dump(([L100],E,J,G6,rep),open(S+'/ot.pkl','wb'))
+import pickle; pickle.dump(([L100],E,J,G6,G6b,rep),open(S+'/ot.pkl','wb'))
