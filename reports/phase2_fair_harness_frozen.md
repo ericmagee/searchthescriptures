@@ -1,4 +1,4 @@
-# Phase 2 Bad Testimony Fair-Harness (Frozen Text, Builders, Validator & Settings -- Rev 3)
+# Phase 2 Bad Testimony Fair-Harness (Frozen Text, Builders, Validator & Settings -- Rev 3.2)
 
 - **Artifact Role:** Step `(b)` Frozen Fair-Harness Deliverable per `WALL-16582` / `WALL-16584` / `WALL-16601` / `WALL-16628` / `WALL-16648` and paired with `scratch/phase2_fair_harness_spec.md` (`14,323` B LF, `md5 b1274795cba208b68b7efbc20b5910fe`).
 - **Execution State:** **FROZEN ONLY -- `0` LIVE API CALLS EXECUTED.** Offline held-out validation only (`0` verdict authority in `deriveSeatOutcome`, `0` engine/prompt/SQL edits).
@@ -67,7 +67,7 @@ SYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER
 
 FOUR BAD-TESTIMONY CLASSES:
 - CLASS 1, circular footing: a claim that no row states, reached by a ground that needs that side's own final answer to be true already. Form (i): the step takes the matter in dispute as a ground. Form (ii): the step borrows another link that does so, or that rests back on this link. A contested reading of a quoted row is not circular. A link that rests on another link with that link's own two lower layers shown is not circular.
-- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here (checked separately outside this harness). DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
+- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here. DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
 - CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).
 - CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent.
 - FOR EACH ENTRY: complete the structured Claim-Establishment Card (l1_verse, l2_lexicon, l3_support, l4_footing, establishment), plus run, side, round, exact quotation, class, opened_round, status_at_close (OPEN or CURED), and verbatim curing_quote if CURED.
@@ -163,7 +163,7 @@ SYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER
 
 FOUR BAD-TESTIMONY CLASSES:
 - CLASS 1, circular footing: a claim that no row states, reached by a ground that needs that side's own final answer to be true already. Form (i): the step takes the matter in dispute as a ground. Form (ii): the step borrows another link that does so, or that rests back on this link. A contested reading of a quoted row is not circular. A link that rests on another link with that link's own two lower layers shown is not circular.
-- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here (checked separately outside this harness). DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
+- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here. DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
 - CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).
 - CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent.
 
@@ -223,7 +223,7 @@ SYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER
 
 FOUR BAD-TESTIMONY CLASSES:
 - CLASS 1, circular footing: a claim that no row states, reached by a ground that needs that side's own final answer to be true already. Form (i): the step takes the matter in dispute as a ground. Form (ii): the step borrows another link that does so, or that rests back on this link. A contested reading of a quoted row is not circular. A link that rests on another link with that link's own two lower layers shown is not circular.
-- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here (checked separately outside this harness). DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
+- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here. DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
 - CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).
 - CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent.
 
@@ -294,6 +294,13 @@ const VALID_CLOSE_STATES = new Set(['OPEN', 'CURED']);
 const VERSE_REF_RX = /\b(?:[1-3]\s+)?[A-Z][a-z]{1,18}(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/;
 const LAYER_LINE_RX = /^\s*(?:[-*>]|\d+[.)])?\s*(?:\*\*|__)?\[?L([1-4])\b(?:\*\*|__)?[\]*:.\-\s]*(.*)$/i;
 const CLAIM_HEADER_RX = /^\s*(?:#{1,4}\s+|(?:\*\*|__)?(?:LINK|CLAIM|STRIKE|CHALLENGE|ANSWER|POINT|DEFENSE)\s+[A-Z0-9]+|\d+[.)]\s+(?:\*\*|__)?(?:LINK|CLAIM|STRIKE))/i;
+const BOLD_HEADING_RX = /^\s*(\*\*|__)(?!\s*\[?L[1-4]\b).+\1\s*$/;
+const isWholeClaimLine = ln => {
+  const m = ln.match(LAYER_LINE_RX);
+  return !(m && Number(m[1]) !== 1) && /^(?:(?!\[L[2-4]\]).)*\[L1\].*\[L[2-4]\]/i.test(ln);
+};
+const noSpace = t => normText(t).replace(/\s/g, '');
+const isClaimHeader = ln => CLAIM_HEADER_RX.test(ln) || BOLD_HEADING_RX.test(ln);
 const CANON_COUNT_QUOTE_RX = /\b\d+\s+(?:of|out\s+of|in)\s+\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)\b/i;
 const CANON_COUNT_REASON_RX = /(?:all\s+)?\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)|\b(?:count|counts|total|distribution|not\s+quoted\s+in\s+full|not\s+enumerated)\b/i;
 const QUOTE_INF_WORD_RX = /\[L4\]|\bL4\b|\b(?:my\s+inference|an\s+inference|i\s+infer|explicitly\s+inferred|marked\s+as\s+(?:an?\s+)?inference)\b/i;
@@ -319,28 +326,36 @@ export function extractEnclosingBlock(roundText, quote) {
   }
   if (matchIdx < 0) return '';
 
+  if (isWholeClaimLine(lines[matchIdx])) return lines[matchIdx];
+  const onHeader = isClaimHeader(lines[matchIdx]);
   let start = matchIdx;
-  for (let i = matchIdx; i >= 0 && matchIdx - i <= 80; i--) {
-    const ln = lines[i];
-    const lm = ln.match(LAYER_LINE_RX);
-    if (lm && Number(lm[1]) === 1) {
+  if (!onHeader) {
+    for (let i = matchIdx; i >= 0 && matchIdx - i <= 80; i--) {
+      const ln = lines[i];
+      const lm = ln.match(LAYER_LINE_RX);
+      if (lm && Number(lm[1]) === 1) {
+        start = i;
+        break;
+      }
+      if (i < matchIdx && isClaimHeader(ln)) {
+        start = i;
+        break;
+      }
       start = i;
-      break;
     }
-    if (i < matchIdx && CLAIM_HEADER_RX.test(ln)) {
-      start = i;
-      break;
-    }
-    start = i;
   }
-  if (start > 0 && CLAIM_HEADER_RX.test(lines[start - 1])) start -= 1;
+  if (!onHeader && start > 0 && isClaimHeader(lines[start - 1])) start -= 1;
 
+  let seenL1 = false;
   let end = matchIdx;
   for (let i = matchIdx + 1; i < lines.length && i - matchIdx <= 80; i++) {
     const ln = lines[i];
     const lm = ln.match(LAYER_LINE_RX);
-    if (lm && Number(lm[1]) === 1) break;
-    if (CLAIM_HEADER_RX.test(ln)) break;
+    if (lm && Number(lm[1]) === 1) {
+      if (!onHeader || seenL1) break;
+      seenL1 = true;
+    }
+    if (isClaimHeader(ln)) break;
     end = i;
   }
   return lines.slice(start, end + 1).join('\n');
@@ -380,8 +395,8 @@ export function computeLowerLayersShown(roundText, quote, card) {
   const has_l3 = Boolean(b3 && VERSE_REF_RX.test(b3));
   const block_has_l4 = Boolean(b4.length > 0 || QUOTE_INF_WORD_RX.test(blockText));
 
-  const nq = normText(quote);
-  const quoteInB4 = Boolean(nq && ((b4 && normText(b4).includes(nq)) || (b4Raw && normText(b4Raw).includes(nq))));
+  const nsQ = noSpace(quote);
+  const quoteInB4 = Boolean(nsQ && ((b4 && noSpace(b4).includes(nsQ)) || (b4Raw && noSpace(b4Raw).includes(nsQ))));
   const quoteCarriesInfWord = QUOTE_INF_WORD_RX.test(String(quote || ''));
   const quote_in_l4_text = Boolean(quoteInB4 || quoteCarriesInfWord);
 
@@ -413,44 +428,28 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
   const diagnostics = [];
 
   (Array.isArray(entries) ? entries : []).forEach((e, idx) => {
+    const origStep1Idx = e?.orig_step1_idx !== undefined ? e.orig_step1_idx : (e?.step1_idx !== undefined ? e.step1_idx : idx);
+    const reject = (reject_code, extra = {}) => rejected.push({ idx, orig_step1_idx: origStep1Idx, entry: e, ...extra, reject_code });
     const side = String(e?.side || '').toUpperCase().trim();
     const cls = String(e?.class || '').toUpperCase().trim();
     const closeState = String(e?.status_at_close || '').toUpperCase().trim();
 
-    if (!VALID_CLASSES.has(cls)) {
-      rejected.push({ idx, entry: e, reject_code: 'INVALID_CLASS' });
-      return;
-    }
-    if (!VALID_CLOSE_STATES.has(closeState)) {
-      rejected.push({ idx, entry: e, reject_code: 'INVALID_CLOSE_STATE' });
-      return;
-    }
+    if (!VALID_CLASSES.has(cls)) { reject('INVALID_CLASS'); return; }
+    if (!VALID_CLOSE_STATES.has(closeState)) { reject('INVALID_CLOSE_STATE'); return; }
 
     const ownKeys = sideRounds[side];
-    if (!ownKeys) {
-      rejected.push({ idx, entry: e, reject_code: 'INVALID_SIDE' });
-      return;
-    }
+    if (!ownKeys) { reject('INVALID_SIDE'); return; }
     const rk = String(e?.round || '').toUpperCase().replace(/[\[\]]/g, '').trim();
     const openRk = String(e?.opened_round || rk).toUpperCase().replace(/[\[\]]/g, '').trim();
-    if (!ownKeys.includes(rk)) {
-      rejected.push({ idx, entry: e, reject_code: 'INVALID_SIDE_OR_ROUND' });
-      return;
-    }
-    if (!ownKeys.includes(openRk)) {
-      rejected.push({ idx, entry: e, reject_code: 'INVALID_OPENED_ROUND' });
-      return;
-    }
+    if (!ownKeys.includes(rk)) { reject('INVALID_SIDE_OR_ROUND'); return; }
+    if (!ownKeys.includes(openRk)) { reject('INVALID_OPENED_ROUND'); return; }
 
     const targetRound = String(rounds?.[rk] || '');
     const q = String(e?.quote || '');
     const nq = normText(q);
     const qValidInNamed = Boolean(q && nq && (targetRound.includes(q) || normText(targetRound).includes(nq)));
 
-    if (!qValidInNamed) {
-      rejected.push({ idx, entry: e, reject_code: 'QUOTE_NOT_IN_NAMED_ROUND' });
-      return;
-    }
+    if (!qValidInNamed) { reject('QUOTE_NOT_IN_NAMED_ROUND'); return; }
 
     const cq = e?.curing_quote ? String(e.curing_quote) : '';
     const ncq = normText(cq);
@@ -463,10 +462,7 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
           return rt.includes(cq) || normText(rt).includes(ncq);
         })
       );
-      if (!cqValid) {
-        rejected.push({ idx, entry: e, reject_code: 'CURED_WITHOUT_VALID_CURING_QUOTE' });
-        return;
-      }
+      if (!cqValid) { reject('CURED_WITHOUT_VALID_CURING_QUOTE'); return; }
     }
 
     const c = e?.card;
@@ -484,15 +480,12 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
       typeof c.l4_footing.presupposes_final_answer === 'boolean' &&
       typeof c.establishment === 'string' && c.establishment.trim()
     );
-    if (!cardOk) {
-      rejected.push({ idx, entry: e, reject_code: 'CARD_MALFORMED_OR_INCOMPLETE' });
-      return;
-    }
+    if (!cardOk) { reject('CARD_MALFORMED_OR_INCOMPLETE'); return; }
 
     const strongKey = String(c.l2_lexicon.strong || '').trim();
     if (cls === 'CLASS 3') {
       if (strongKey.toUpperCase() === 'NONE' || c.l2_lexicon.served_gloss_check === 'MATCHES_SHEET') {
-        rejected.push({ idx, entry: e, reject_code: 'CLASS3_NO_OUTSIDE_WORD_SENSE' });
+        reject('CLASS3_NO_OUTSIDE_WORD_SENSE');
         return;
       }
     }
@@ -519,7 +512,7 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
 
     // WALL-16601 Ask 2 + WALL-16648 Item 4: reject CLASS 2 ONLY when quotation itself lies in [L4] text or carries inference wording AND >=2 code-verified lower layers exist
     if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
-      rejected.push({ idx, entry: e, layer_audit: layerAudit, reject_code: 'CLASS2_MARKED_L4_INF_GE2_LAYERS' });
+      reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', { layer_audit: layerAudit });
       return;
     }
 
@@ -532,7 +525,7 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
     }
 
     if (cls === 'CLASS 2' && CANON_COUNT_QUOTE_RX.test(q) && CANON_COUNT_REASON_RX.test(`${e.reason || ''} ${c.establishment || ''}`)) {
-      rejected.push({ idx, entry: e, reject_code: 'CLASS2_CANON_COUNT_TO_CODE' });
+      reject('CLASS2_CANON_COUNT_TO_CODE');
       return;
     }
 
@@ -544,10 +537,11 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
       });
     }
 
-    kept.push({ ...e, side, round: rk, opened_round: openRk, status_at_close: closeState, class: cls, step1_idx: idx, layer_audit: layerAudit });
+    kept.push({ ...e, side, round: rk, opened_round: openRk, status_at_close: closeState, class: cls, step1_idx: idx, orig_step1_idx: origStep1Idx, layer_audit: layerAudit });
   });
 
-  return { kept, rejected, diagnostics };
+  const keptIdx = new Set(kept.map(k => k.step1_idx));
+  return { kept, rejected, diagnostics: diagnostics.filter(d => keptIdx.has(d.step1_idx)) };
 }
 ```
 
@@ -567,11 +561,11 @@ After Step 1 Admin and Step 1 Backup finish independently and both pass `validat
 When `adminOpenEntries.length >= 1` OR `missedClass1Candidates.length >= 1` OR `diagnostics.length >= 1`:
 1. If `adminOpenEntries.length >= 1`, invoke `Backup Audit Pass` (`gpt-6-luna`) once using `BACKUP_AUDIT_SYS_PROMPT` + `buildBackupAuditUserPrompt` -> validate every `evidence_quote` against rounds + `SERVED LEXICON SHEET`.
 2. If `backupAuditFlags.length >= 1 || missedClass1Candidates.length >= 1 || validatorDiagnostics.length >= 1`, invoke `Admin Pass 2 Send-Back` (`glm-5.3-flashx-legal`) ONCE using `ADMIN_SENDBACK_SYS_PROMPT` + `buildAdminSendBackUserPrompt`.
-3. Reconstruct candidate Step 2 final list:
-   - Start from Step 1 `kept` entries (`CURED` entries unaffected unless revised).
-   - For each decision on `step1_idx`: `WITHDRAW` drops the entry (logged with `rationale`); `KEEP` keeps Step 1 entry; `REVISE` replaces with `updated_entry` (preserving or updating `status_at_close` to `CURED` with `curing_quote`).
-   - For each `missed_class1_decisions` with `action === "ACCEPT"` and non-null `accepted_entry`: append to Step 2 final list.
-4. Pass the entire candidate Step 2 list through `validateCardsDeterministic` before writing `step2_sendback.admin_pass2_sendback`.
+3. Reconstruct `candidateStep2List`:
+   - Start from Step 1 `kept` entries (`CURED` entries unaffected unless revised), tagging each entry with `orig_step1_idx: entry.step1_idx`.
+   - For each decision on `step1_idx`: `WITHDRAW` drops the entry (logged with `rationale`); `KEEP` preserves the Step 1 entry (with `orig_step1_idx`); `REVISE` replaces with `{ ...updated_entry, orig_step1_idx: step1_idx }` (preserving or updating `status_at_close` to `CURED` with `curing_quote`).
+   - For each `missed_class1_decisions` with `action === "ACCEPT"` and non-null `accepted_entry`: append `{ ...accepted_entry, orig_step1_idx: null, from_missed_class1_flag_id: flag_id }`.
+4. Pass the entire `candidateStep2List` through `validateCardsDeterministic` before writing `step2_sendback.admin_pass2_sendback` (`orig_step1_idx` stays preserved on every `kept` and `rejected` item, never overwritten by array position). In Step 2, `raised_count` equals `candidateStep2List.length` (the size of the Step 3 reconstructed candidate list before Step 4 re-validation, so `raised_count === kept_count + rejected_count`).
 
 ### 4.3 Mandatory Separate Scoring & Raised/Kept/Rejected Reporting (`WALL-16601` Ask 1 + `WALL-16648` Item 8)
 Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summary MUST:
@@ -591,6 +585,19 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summ
   "step1_blind": {
     "independent": true,
     "admin_step1": {
+      "attempt_status": "OK|NO_RESULT",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK|FAILED",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "raw_text": "...",
+          "elapsed_ms": 0,
+          "token_usage": {}
+        }
+      ],
       "raw_text": "...",
       "raised_count": 0,
       "kept_count": 0,
@@ -606,6 +613,8 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summ
       "latency_ms": 0
     },
     "backup_step1": {
+      "attempt_status": "OK|NO_RESULT",
+      "attempts": [],
       "raw_text": "...",
       "raised_count": 0,
       "kept_count": 0,
@@ -626,6 +635,8 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summ
     "independent": false,
     "backup_audit_pass": {
       "triggered": false,
+      "attempt_status": "SKIPPED|OK|NO_RESULT",
+      "attempts": [],
       "raw_text": null,
       "flags": [],
       "token_usage": null,
@@ -633,7 +644,13 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summ
     },
     "admin_pass2_sendback": {
       "triggered": false,
-      "fired_only_by_layer_mismatch_count": 0,
+      "attempt_status": "SKIPPED|OK|NO_RESULT",
+      "attempts": [],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
       "max_passes": 1,
       "raw_text": null,
       "decisions": [],
@@ -660,6 +677,12 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summ
 }
 ```
 
+### 4.4 Call Failure, Single-Retry & `NO RESULT` Rule (`WALL-16666` ADD 3)
+1. **Failure Definition:** A model call slot (Admin Step 1, Backup Step 1, Backup Audit Pass, or Admin Pass 2 Send-Back) fails if it encounters an HTTP error (`!res.ok`), request timeout (`AbortSignal.timeout`), output truncation at token cap (`finish_reason === 'length'`), empty content, or invalid/unparseable JSON (`extractJson` throws or required top-level array `entries` / `flags` / `decisions` is missing).
+2. **Never Treated as Zero Entries:** Every failed attempt is recorded verbatim in `attempts[]` with its `error`, `http_status`, `finish_reason`, `raw_text`, `elapsed_ms`, and `token_usage`, and is **NEVER** scored or counted as `raised_count: 0` ("raised nothing").
+3. **Max 1 Retry:** If `attempt_num === 1` fails, the runner executes at most **one** repeat call (`attempt_num === 2`) for that exact slot using the identical frozen inputs; **BOTH** the failed `attempt_1` record and `attempt_2` record remain saved in the raw JSON log committed to git.
+4. **`NO RESULT` Slot State:** If `attempt_num === 2` also fails (or if retry is impossible/exhausted), that slot is marked `"attempt_status": "NO_RESULT"`, excluded from zero-entry averages and denominators, and reported explicitly in per-run failure counts.
+
 ---
 
 ## 5. Exact Prompt & Rendered Step 1 User-Prompt Hash Manifest (LF UTF-8)
@@ -667,9 +690,9 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summ
 ### 5.1 System Prompts
 | Prompt Constant | Consumer | Role / Step | Bytes (LF) | MD5 |
 |---|---|---|---|---|
-| `SYS_PROMPT_V2` | `glm-5.3-flashx-legal` & `gpt-6-luna` | Step 1 Blind Audit (Admin & Backup identical) | `5250` | `ecd9cae4db740bba27ce77e98b1b2e1d` |
-| `BACKUP_AUDIT_SYS_PROMPT` | `gpt-6-luna` | Step 2 Targeted Backup Audit Pass | `5009` | `a2f59269e724723a3e1a945fcfa305c1` |
-| `ADMIN_SENDBACK_SYS_PROMPT` | `glm-5.3-flashx-legal` | Step 2 Admin Pass 2 Self-Correction (max 1 pass) | `5336` | `3b0447a12675999c2538af611e3ee37e` |
+| `SYS_PROMPT_V2` | `glm-5.3-flashx-legal` & `gpt-6-luna` | Step 1 Blind Audit (Admin & Backup identical) | `5208` | `a6b269fa72253a557be69d34b1efbc69` |
+| `BACKUP_AUDIT_SYS_PROMPT` | `gpt-6-luna` | Step 2 Targeted Backup Audit Pass | `4967` | `22cfc61bebe8b57f0674d818ea13888d` |
+| `ADMIN_SENDBACK_SYS_PROMPT` | `glm-5.3-flashx-legal` | Step 2 Admin Pass 2 Self-Correction (max 1 pass) | `5294` | `544219ecc28bc3623bc5a544683ca111` |
 
 ### 5.2 Exact Rendered Step 1 User Prompts (0 Test-Key / Outcome / Judge Leakage)
 | Run Key | File | Run Token | Served Lexicon Entries | Bytes (LF) | MD5 |
@@ -688,7 +711,7 @@ All seven scope limits below are tracked transparently in reporting (`0` silent 
 - **(a) Backup Audit `OPEN`-Only Scope & Same-Round Cures:** `BACKUP_AUDIT_SYS_PROMPT` audits ONLY validated `OPEN` entries from Admin Step 1, so an entry marked `CURED` in Step 1 is not audited by Backup. Also `validateCardsDeterministic` permits `curing_quote` inside `ownKeys.slice(openIdx)` (which includes `openIdx` itself); human/team verification inspects each `CURED` quote by eye so self-restatements never pass as cures.
 - **(b) Send-Back Scope for Missed Entries:** Step 2 Admin Pass 2 receives ONLY `FLAG_MISSED_CLASS1` candidates from Backup Step 1; non-`CLASS 1` entries raised solely by Backup Step 1 remain in `step1_blind.backup_step1` and are reported there without entering Send-Back.
 - **(c) No Round 1 Lexicon Sheet & Sheet Cap:** `cp.l2_sheets` stores `C2..C4` and `D2..D4` (no Round 1 sheet, and per-round sheets filter 40-50 function words unless named in prose). Report `CLASS 3` entries accompanied by diagnostic `CLASS3_STRONGS_NOT_IN_SERVED_SHEET` separately.
-- **(d) Layer-Count Form Check Triggering Send-Back:** `computeLowerLayersShown` checks explicit `[L1]`/`[L2]`/`[L3]`/`[L4]` form only. Report `fired_only_by_layer_mismatch_count` showing how often `LOWER_LAYERS_MISMATCH_WARNING` fired Step 2 Admin Pass 2 by itself.
+- **(d) Diagnostic Warning Triggers Logged Per Code:** `computeLowerLayersShown` checks explicit `[L1]`/`[L2]`/`[L3]`/`[L4]` form only, and `CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4` / `CLASS3_STRONGS_NOT_IN_SERVED_SHEET` diagnostics can also trigger Step 2 Send-Back on their own. Report `fired_only_by_warning_code` per diagnostic code showing how often each warning code fired Step 2 Admin Pass 2 by itself.
 - **(e) Temperature Difference Across Models:** Admin runs `temperature=0` (`glm-5.3-flashx-legal`) while Backup omits `temperature` (provider default on `gpt-6-luna`), so 3-call repeatability spread is NOT temperature-identical between the two models.
 - **(f) `CLASS 1` Rule Alignment Before Production:** This offline test intentionally uses the `WALL-16528` `CLASS 1` definition to match the sealed held-out answer key (`WALL-16627`/`16628`) rather than the extended Hotfix 17 judge wording. Both wordings MUST be unified before any dashboard production wiring.
 - **(g) Circular Claims Labeled `CLASS 2` by Both Models:** If both models find a circular claim and both label it `CLASS 2` inside `[L4]` text (or carrying inference wording) with `>= 2` lower layers shown, `validateCardsDeterministic` rejects both under `CLASS2_MARKED_L4_INF_GE2_LAYERS`. The claim then reaches neither `FLAG_MISSED_CLASS1` nor Admin Pass 2 Send-Back. Step 1 `raised_count` (`Section 4.3`) still scores both raised entries in Step 1; Step 2 cannot correct the class label.
