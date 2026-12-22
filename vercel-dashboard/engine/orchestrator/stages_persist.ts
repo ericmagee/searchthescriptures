@@ -675,7 +675,7 @@ export function formatDebateMarkdown(
     `**Outcome:** ${outcome}${panelSplit ? ` (${panelSplit})` : ''}`,
     ...(dualAlarmActive
       ? [
-          `> **[ALARM -- RULING 176] BOTH SIDES SELF-SUPPORTED (0 vs 0):** ${dualAlarmSeatNames} (${dualAlarmTrails})`,
+          `> **[ALARM -- RULING 176] 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN):** ${dualAlarmSeatNames} (${dualAlarmTrails})`,
         ]
       : []),
     `**Topic:** ${cp.request.topic}`,
@@ -724,7 +724,7 @@ export function formatDebateMarkdown(
     `| Panel Split | ${panelSplit || 'none'} |`,
     ...(dualAlarmActive
       ? [
-          `| Standing Alarm | ACTIVE (Ruling 176: BOTH SIDES SELF-SUPPORTED 0 vs 0 -- ${dualAlarmSeatNames}) |`,
+          `| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN -- ${dualAlarmSeatNames}) |`,
         ]
       : []),
     ...seated.map((j, idx) => {

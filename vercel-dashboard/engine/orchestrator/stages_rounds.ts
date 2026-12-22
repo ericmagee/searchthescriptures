@@ -5,6 +5,7 @@ import {
   routeVerseConfirmedToReversed,
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
+import { extractMeansHeaderQuote, matchMeansHoldGrant } from '../core/panel_artifacts.ts';
 import {
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
@@ -1810,15 +1811,18 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
     /^(?:#{1,6}\s+)?(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b|Limb\s+dropped\s*:)/i;
   for (const [rd, txt] of roundPairs) {
     const isDefRound = /^CR/i.test(String(rd || ''));
+    const side: 'DEFENDER' | 'CHALLENGER' = isDefRound ? 'DEFENDER' : 'CHALLENGER';
     const oppTagRe = isDefRound ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
     let inSkipSection = false;
     let inAnswersSection = false;
+    let activeMeansQuote: string | null = null;
     for (const ln of String(txt || '').split(/\r?\n/)) {
       const trimmed = ln.trim();
       const clean = ln.replace(/[*_`]+/g, '').trim();
       if (/^[-*_]{3,}$/.test(trimmed)) {
         inSkipSection = false;
         inAnswersSection = false;
+        activeMeansQuote = null;
         continue;
       }
       const isQuotedOrOpponentRef =
@@ -1826,10 +1830,12 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
         /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
       if (/^#{1,6}\s+/.test(trimmed)) {
+        activeMeansQuote = null;
         inSkipSection = SKIP_SECTION_RE.test(clean);
         inAnswersSection = !inSkipSection && ANSWERS_SECTION_RE.test(clean);
         if (inSkipSection) continue;
       } else if (SKIP_SECTION_RE.test(clean)) {
+        activeMeansQuote = null;
         inSkipSection = true;
         inAnswersSection = false;
         continue;
@@ -1839,6 +1845,13 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         inAnswersSection = true;
       }
       if (inSkipSection) continue;
+      if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(clean)) {
+        activeMeansQuote = null;
+      }
+      if (/^(?:[-*\u2022>]\s*)?MEANS\b/i.test(clean)) {
+        activeMeansQuote = extractMeansHeaderQuote(clean, side);
+        continue;
+      }
       // Wave S (`BUG-TS16-4`): skip `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quote lines
       // and `SUPPORTS:` lines even outside a markdown heading (eliminating DR4 G1..G7 false K-S3).
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
@@ -1859,6 +1872,26 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine)) continue;
       if (/^SUPPORTS\s*:/i.test(workLine)) continue;
       if (BARE_CONCEDE_HEADING_RE.test(workLine)) continue;
+      // Wave BJ Hotfix 14 (`WALL-16438` point 2 / `WALL-16441 A1`): capture `"I hold this."` /
+      // `"I hold that."` strictly inside `MEANS [CRn]` / `MEANS [DRn]` blocks (quoted opponent line
+      // + hold phrase ONLY, stripping any trailing own-thesis sentence).
+      if (activeMeansQuote && !oppTagRe.test(clean) && workLine.length >= 10) {
+        const unquotedHold = workLine
+          .replace(/"[^"\n]*"/g, ' ')
+          .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+        const holdGrant = matchMeansHoldGrant(unquotedHold, activeMeansQuote);
+        if (holdGrant) {
+          const hKey = holdGrant.toLowerCase().slice(0, 80);
+          if (!seen.has(hKey)) {
+            seen.add(hKey);
+            if (!inAnswersSection) {
+              priorityItems.push({ round: rd, text: holdGrant });
+            } else {
+              secondaryItems.push({ round: rd, text: holdGrant });
+            }
+          }
+        }
+      }
       if (workLine.length < 16 || !GRANT_SENTENCE_RE.test(workLine)) continue;
       // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`) + Wave Y v2 (`DEF-WY1-1`):
       // never harvest quoted opponent grants, while using quote-bounded spans (never greedy `[^\n]*`)
@@ -3708,6 +3741,53 @@ export function parseMidDebateGrantsReply(replyText: string): MidDebateGrantEntr
   return out;
 }
 
+/**
+ * Wave BJ Hotfix 14 (W1 Bug 3 minimal code-only guard + W4 `WALL-16445` 3(c)):
+ * Drops any `REASSERTION` entry in `after_r3` when no prior `WITHDRAWAL`, `NARROWING`,
+ * `CONCESSION`, `GRANT`, or dropped-limb entry exists for that side in `after_r2` (or R1/R2 rounds).
+ */
+export function filterUnbackedMidDebateReassertions(
+  entries: MidDebateGrantEntry[],
+  priorEntries: MidDebateGrantEntry[] | null | undefined,
+  priorRounds?: Record<string, string | null | undefined> | null,
+): MidDebateGrantEntry[] {
+  const priorBySide = new Set<'DEFENDER' | 'CHALLENGER'>();
+  for (const p of priorEntries || []) {
+    const k = String(p.kind || '').toUpperCase();
+    if (
+      k === 'WITHDRAWAL' ||
+      k === 'NARROWING' ||
+      k === 'CONCESSION' ||
+      k === 'GRANT' ||
+      k === 'DROPPED' ||
+      /\b(?:limb\s+dropped|dropped?\s+(?:(?:this|that|a|an|the)(?:\s+[a-z-]+){0,3}\s+limb|this|that|limb))\b/i.test(
+        `${p.quote || ''} ${p.detail || ''}`,
+      )
+    ) {
+      priorBySide.add(p.side);
+    }
+  }
+  if (priorRounds) {
+    if (
+      harvestSideGrants([
+        ['CR1', priorRounds.CR1 ?? undefined],
+        ['CR2', priorRounds.CR2 ?? undefined],
+      ]).length > 0
+    ) {
+      priorBySide.add('DEFENDER');
+    }
+    if (
+      harvestSideGrants([
+        ['DR1', priorRounds.DR1 ?? undefined],
+        ['DR2', priorRounds.DR2 ?? undefined],
+      ]).length > 0
+    ) {
+      priorBySide.add('CHALLENGER');
+    }
+  }
+  return entries.filter(e => e.kind !== 'REASSERTION' || priorBySide.has(e.side));
+}
+
 function mergeMidDebateGrantEntries(
   a: MidDebateGrantEntry[],
   b: MidDebateGrantEntry[],
@@ -4462,7 +4542,11 @@ export async function stageMidDebateGrants(
         stage_cursor: nextStage,
       };
     }
-    const entries = parseMidDebateGrantsReply(res.text);
+    const parsedEntries = parseMidDebateGrantsReply(res.text);
+    const entries =
+      phase === 'R3'
+        ? filterUnbackedMidDebateReassertions(parsedEntries, prevMdg.after_r2?.entries, cp.rounds)
+        : parsedEntries;
     const stageRes = {
       seat: ergoSeat.seat,
       model: ergoSeat.api_model,
@@ -7513,6 +7597,19 @@ export function harvestCloseEnforcerCandidates(
       .filter(q => q.split(' ').length >= 6);
   const UQ = (t: string) => String(t || '').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' qqq ');
 
+  const stripCecMarker = (s: string): string =>
+    String(s || '')
+      .replace(/[*_`]+/g, '')
+      .replace(/^[-*\u2022>\s]*(?:\[L[1-4]\]\s*)?/i, '')
+      .trim();
+  const extractPureVerseQuote = (s: string): string | null => {
+    const stripped = stripCecMarker(s);
+    const m = stripped.match(
+      /^(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*(?:margin\s*)?[,:]?\s*(?:(?:--|\u2014|\u2013)\s*)?["\u201c]([^"\u201d]+)["\u201d]?\s*\.?\s*$/,
+    );
+    return m ? norm(m[1]) : null;
+  };
+
   for (const sp of sideSpecs) {
     if (!sp.r[2].trim()) continue;
     const otherText = norm(sp.other.map(UQ).join('\n'));
@@ -7533,6 +7630,14 @@ export function harvestCloseEnforcerCandidates(
         const eb = txt.split(/\n\s*\n/).map(b => b.trim()).find(b => b && !isTheirs(b) && keysOf(b).has(k));
         if (eb) {
           const earlierSnippet = extractVerseSnippet(eb, k);
+          // Wave BJ Hotfix 14 (`WALL-16434 F3` / `WALL-16445` 3(b) / W1 Bug 6): drop a pair ONLY
+          // when BOTH sides are verse words alone (identical or pure verse-quote substring with zero
+          // added debater prose/meaning on either side); any pair where either side adds prose stays.
+          const ePure = extractPureVerseQuote(earlierSnippet);
+          const cPure = extractPureVerseQuote(entry.close);
+          if (ePure && cPure && (ePure === cPure || ePure.includes(cPure) || cPure.includes(ePure))) {
+            break;
+          }
           const pairKey = `${norm(earlierSnippet)}||${norm(entry.close)}`;
           if (seenRevPairs.has(pairKey)) break;
           seenRevPairs.add(pairKey);
@@ -7727,15 +7832,50 @@ export function extractSynthesisGiveGroundClaims(
       .replace(/\s+/g, ' ')
       .trim();
 
-  const ownSideLines = (keys: Array<keyof DebateCheckpoint['rounds']>): string[] => {
+  const ownSideLines = (
+    keys: Array<keyof DebateCheckpoint['rounds']>,
+    side: 'DEFENDER' | 'CHALLENGER',
+  ): string[] => {
     const hits: string[] = [];
+    const seenOwn = new Set<string>();
+    const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
     for (const k of keys) {
       const t = String(rounds[k] || '');
+      let activeMeansQuote: string | null = null;
       for (const ln of t.split(/\r?\n/)) {
+        const trimmed = ln.trim();
         const c = ln.replace(/[*_`]+/g, '').trim();
+        if (!c) continue;
+        if (
+          /^#{1,6}\s+/.test(trimmed) ||
+          /^[-*_]{3,}$/.test(trimmed) ||
+          /^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(c)
+        ) {
+          activeMeansQuote = null;
+        }
+        if (/^(?:[-*\u2022>]\s*)?MEANS\b/i.test(c)) {
+          activeMeansQuote = extractMeansHeaderQuote(c, side);
+          continue;
+        }
+        if (activeMeansQuote && !oppTagRe.test(c)) {
+          const unquoted = c.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+          const holdGrant = matchMeansHoldGrant(unquoted, activeMeansQuote);
+          if (holdGrant) {
+            const entry = `[${String(k)}] ${holdGrant.slice(0, 260)}`;
+            if (!seenOwn.has(entry)) {
+              seenOwn.add(entry);
+              hits.push(entry);
+              if (hits.length >= 12) return hits;
+            }
+          }
+        }
         if (c.length >= 12 && OWN_GIVE_GROUND_RE.test(c)) {
-          hits.push(`[${String(k)}] ${c.slice(0, 260)}`);
-          if (hits.length >= 12) return hits;
+          const entry = `[${String(k)}] ${c.slice(0, 260)}`;
+          if (!seenOwn.has(entry)) {
+            seenOwn.add(entry);
+            hits.push(entry);
+            if (hits.length >= 12) return hits;
+          }
         }
       }
     }
@@ -7889,8 +8029,36 @@ export function extractSynthesisGiveGroundClaims(
 
   const defKeys: Array<keyof DebateCheckpoint['rounds']> = ['CR1', 'CR2', 'CR3', 'CR4'];
   const chalKeys: Array<keyof DebateCheckpoint['rounds']> = ['DR1', 'DR2', 'DR3', 'DR4'];
-  const ownDefList = ownSideLines(defKeys);
-  const ownChalList = ownSideLines(chalKeys);
+  const ownDefList = ownSideLines(defKeys, 'DEFENDER');
+  const ownChalList = ownSideLines(chalKeys, 'CHALLENGER');
+
+  // Wave BJ Hotfix 14 (W1 Bug 4): when the synthesis groups grants/narrowings under a standalone
+  // heading (`**Challenger grants concerning ...**` / `**Defender grants and narrowings**`) followed
+  // immediately by quoted bullet items, collect those bullet lines so `findQuotedRoundLines` matches
+  // the actual quoted round text instead of returning `(none found)` on quote-free heading lines.
+  const rawSynLines = sy.split(/\r?\n/);
+  const headingBulletText = new Map<string, string>();
+  for (let li = 0; li < rawSynLines.length; li++) {
+    const trimmed = rawSynLines[li].trim();
+    if (!trimmed) continue;
+    const isHeadingLine =
+      /^#{1,6}\s+/.test(trimmed) ||
+      (/^\*\*[^*\n]+\*\*\s*:?$/.test(trimmed) && !/^[-*\u2022]\s+/.test(trimmed));
+    if (!isHeadingLine || !SYN_GIVE_GROUND_RE.test(trimmed)) continue;
+    const bullets: string[] = [];
+    for (let lj = li + 1; lj < rawSynLines.length; lj++) {
+      const bl = rawSynLines[lj].trim();
+      if (!bl) continue;
+      if (/^[-*\u2022]\s+/.test(bl)) {
+        bullets.push(bl);
+      } else {
+        break;
+      }
+    }
+    if (bullets.length > 0) {
+      headingBulletText.set(trimmed, bullets.join('\n'));
+    }
+  }
 
   const out: SynthesisEnforcerItem[] = [];
   let si = 0;
@@ -7910,7 +8078,8 @@ export function extractSynthesisGiveGroundClaims(
     const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(sideWord) ? 'DEFENDER' : 'CHALLENGER';
     const sideKeys = side === 'DEFENDER' ? defKeys : chalKeys;
     const baseList = side === 'DEFENDER' ? ownDefList : ownChalList;
-    const quotedHits = findQuotedRoundLines(s, sideKeys);
+    const bulletBlock = headingBulletText.get(s);
+    const quotedHits = findQuotedRoundLines(bulletBlock ? `${s}\n${bulletBlock}` : s, sideKeys);
     const merged: string[] = [];
     for (const ln of [...quotedHits, ...baseList]) {
       if (!merged.includes(ln)) {
@@ -8098,6 +8267,7 @@ export async function stagePrePanelAssumeAndSyn(
       cr2: cp.rounds.CR2,
       cr3: cp.rounds.CR3,
     },
+    l2_sheets: cp.l2_sheets,
   })[0];
 
   const newCosts = [...cp.call_costs];

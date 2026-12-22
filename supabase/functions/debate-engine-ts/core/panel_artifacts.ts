@@ -442,6 +442,57 @@ export function buildPressedWitnessLedger(
 }
 
 /**
+ * Wave BJ Hotfix 14 (`WALL-16438` point 2 / `WALL-16441 A1`):
+ * Parses an opponent press header inside a link-answer block:
+ * - Challenger rounds (`side === 'CHALLENGER'`): `MEANS [CRn] ...: "<quoted opponent line>"`
+ * - Defender rounds (`side === 'DEFENDER'`): `MEANS [DRn] ...: "<quoted opponent line>"`
+ */
+export function extractMeansHeaderQuote(
+  cleanLine: string,
+  side: 'DEFENDER' | 'CHALLENGER',
+): string | null {
+  const oppRe =
+    side === 'DEFENDER'
+      ? /^(?:[-*\u2022>]\s*)?MEANS\s+\[\s*DR[1-4]\s*\][^:\n]*:\s*(.+)$/i
+      : /^(?:[-*\u2022>]\s*)?MEANS\s+\[\s*CR[1-4]\s*\][^:\n]*:\s*(.+)$/i;
+  const m = cleanLine.match(oppRe);
+  if (!m) return null;
+  const rhs = m[1].trim();
+  const qStart = rhs.search(/["\u201c]/);
+  const qEnd = Math.max(rhs.lastIndexOf('"'), rhs.lastIndexOf('\u201d'));
+  if (qStart >= 0 && qEnd > qStart) {
+    const inner = rhs.slice(qStart + 1, qEnd).trim();
+    return inner || null;
+  }
+  return rhs.length >= 6 ? rhs : null;
+}
+
+/**
+ * Wave BJ Hotfix 14 (`WALL-16438` point 2 / `WALL-16441 A1`):
+ * Matches unquoted `"I hold this."` / `"I hold that."` (or `"we hold ..."`) strictly inside an
+ * active `MEANS [CRn]` / `MEANS [DRn]` block, recording ONLY the quoted opponent line plus
+ * `"I hold this."` / `"I hold that."` and stripping any trailing own-thesis sentence after it.
+ */
+export function matchMeansHoldGrant(
+  unquotedLine: string,
+  activeMeansQuote: string | null,
+): string | null {
+  if (!activeMeansQuote) return null;
+  if (
+    /\b(?:nor|neither|not\s+that|never|if|whether|do|did|does|should|would|could|can|may|might|must)\b[^.;:\n]{0,24}\b(?:I|we)\s+hold\s+(?:this|that)(?=\s*(?:[.,;:!]|$))/i.test(
+      unquotedLine,
+    )
+  ) {
+    return null;
+  }
+  const hm = unquotedLine.match(/\b(I|we)\s+hold\s+(this|that)(?=\s*(?:[.,;:!]|$))/i);
+  if (!hm) return null;
+  const subj = hm[1].toLowerCase() === 'we' ? 'We' : 'I';
+  const obj = hm[2].toLowerCase();
+  return `"${activeMeansQuote}" ${subj} hold ${obj}.`;
+}
+
+/**
  * Extracts explicit grant, concession, or withdrawal sentences (`G1..Gn`) per side
  * across `CR1..CR4` (Defender) and `DR1..DR4` (Challenger).
  */
@@ -465,6 +516,7 @@ export function buildGrantsLists(
       if (!txt.trim()) continue;
       const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
       let inExcludedSection = false;
+      let activeMeansQuote: string | null = null;
       for (const rawLine of txt.split(/\r?\n/)) {
         const trimmed = rawLine.trim();
         const clean = rawLine.replace(/[*_`]+/g, '').trim();
@@ -487,15 +539,24 @@ export function buildGrantsLists(
             clean,
           );
         if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
+          activeMeansQuote = null;
           inExcludedSection = isExcludedHeading;
           if (inExcludedSection) continue;
         } else if (isExcludedHeading) {
+          activeMeansQuote = null;
           inExcludedSection = true;
           continue;
         } else if (inExcludedSection && isOwnStructuralHeading) {
           inExcludedSection = false;
         }
         if (inExcludedSection) continue;
+        if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(headingStripped)) {
+          activeMeansQuote = null;
+        }
+        if (/^(?:[-*\u2022>]\s*)?MEANS\b/i.test(clean)) {
+          activeMeansQuote = extractMeansHeaderQuote(clean, side);
+          continue;
+        }
         if (clean.length < 12) continue;
         if (bareConcedeHeadingRe.test(clean) || bareConcedeHeadingRe.test(headingStripped)) continue;
         // Skip prompt headings / boilerplate / structured opponent-gap tracking lines (`WALL-14998` SI #1)
@@ -539,6 +600,22 @@ export function buildGrantsLists(
           oppTagRe.test(workLine) && firstQuoteIdx >= 0 && lastQuoteIdx > firstQuoteIdx
             ? `${workLine.slice(0, firstQuoteIdx)} ${workLine.slice(lastQuoteIdx + 1)}`
             : workLine.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+        const holdGrant = !oppTagRe.test(clean)
+          ? matchMeansHoldGrant(ownUnquotedLine, activeMeansQuote)
+          : null;
+        if (holdGrant) {
+          const normHold = `${rk}:${holdGrant.toLowerCase().replace(/\s+/g, ' ')}`;
+          if (!seen.has(normHold)) {
+            seen.add(normHold);
+            n++;
+            out.push({
+              id: `G${n}`,
+              side,
+              round: rk,
+              sentence: holdGrant.slice(0, 360),
+            });
+          }
+        }
         if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine)) {
           continue;
         }

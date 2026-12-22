@@ -298,7 +298,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     }
     // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute Dual-SELF-SUPPORTED (0 vs 0) alarm.
     if (hasDualSelfSupportedStanding(j.raw_text || '', ds, cs)) {
-      flags.push({ seat: j.seat, issue: `RULING-176: ${j.seat} BOTH SIDES SELF-SUPPORTED (0 vs 0)` });
+      flags.push({ seat: j.seat, issue: `RULING-176: ${j.seat} 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)` });
     }
   }
 
@@ -325,7 +325,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     const alarmSeats = (dualSelfSeats.length > 0 ? dualSelfSeats : seated).map(j => j.seat).join(', ');
     flags.push({
       seat: 'panel',
-      issue: `RULING-176: PANEL BOTH SIDES SELF-SUPPORTED (0 vs 0) -- seats: ${alarmSeats}`,
+      issue: `RULING-176: PANEL 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) -- seats: ${alarmSeats}`,
     });
   }
 

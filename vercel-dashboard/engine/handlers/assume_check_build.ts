@@ -28,6 +28,8 @@ export interface AssumeCheckBuildInput {
   regrade_load?: { f?: RoundSet | null; [key: string]: unknown } | null;
   final_output?: RoundSet | null;
   rounds?: RoundSet | null;
+  /** Wave BJ Hotfix 14 (`BUG-TS73-1`): live `[L2]` lexical sheets keyed by round (`C2..D4`). */
+  l2_sheets?: Record<string, string | null | undefined> | null;
 }
 
 export interface Vp4AllItem {
@@ -60,6 +62,7 @@ export interface PressItem {
   ref: string;
   words: string;
   means: string;
+  l2?: string;
   line: string;
 }
 
@@ -455,7 +458,9 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
               const rm = l.match(/^(?:[-\u2022]\s*)?(?:\[L[1-4]\]\s*)?((?:[1-3]\s)?(?:Song of Solomon|[A-Za-z][A-Za-z ]*?)\s\d+:\d+(?:\s*[-\u2013,]\s*\d+)*)/);
               if (!rm) continue;
               const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*(?:(?:[\u2014\u2013]|--)\s*)?["\u201c]([\s\S]*?)["\u201d]/);
-              const mm = l.match(/(?:--|\u2014)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|\u2014)\s+|\s*\|\s*PROVEN\b|$)/i);
+              const mm = l.match(/(?:--|\u2014)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|\u2014)\s+|\s*\|\s*(?:\[L[1-4]\]|PROVEN\b)|$)/i);
+              const l2m = l.match(/(?:(?:--|\u2014|\|)\s*)?\[L2\]\s*(.*?)(?:\s*\|\s*(?:\[L[134]\]|PROVEN\b)|\s+(?:--|\u2014)\s+PROVEN\b|$)/i);
+              const l2Text = l2m ? l2m[1].replace(/\s+/g, ' ').trim() : '';
               presses.push({
                 side,
                 n: k + 1,
@@ -463,6 +468,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
                 ref: rm[1].replace(/\s+/g, ' ').trim(),
                 words: q ? q[1].replace(/\s+/g, ' ').trim() : '',
                 means: mm ? mm[1].trim() : '',
+                ...(l2Text ? { l2: l2Text } : {}),
                 line: l.slice(0, 1200),
               });
             }
@@ -514,6 +520,81 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
         ? "(this premise stands in the defender's round 2 list only; no LINK block answers it: read it against the challenger's listed verses)"
         : p.block || '(no LINK ' + p.link + ' block found in [' + p.answer_round + '])');
 
+    // Wave BJ Hotfix 14 (`BUG-TS73-1`): attach matching `[L2]` lexicon entries from `cp.l2_sheets`
+    // for all Strong's numbers and pressed verse refs carried in presses/premises (0 prompt rule changes).
+    const buildMatchedL2Section = (): string => {
+      const sheets = input.l2_sheets;
+      if (!sheets || typeof sheets !== 'object') return '';
+      const orderedKeys = [
+        ...['D4', 'C4', 'D3', 'C3', 'D2', 'C2'].filter(k => typeof sheets[k] === 'string' && sheets[k]),
+        ...Object.keys(sheets).filter(
+          k => !['D4', 'C4', 'D3', 'C3', 'D2', 'C2'].includes(k) && typeof sheets[k] === 'string' && sheets[k],
+        ),
+      ];
+      if (!orderedKeys.length) return '';
+
+      const wantedCodes = new Set<string>();
+      const addCodes = (txt: string | undefined | null): void => {
+        if (!txt) return;
+        for (const m of txt.matchAll(/\b([HG]\d{1,5})\b/gi)) {
+          wantedCodes.add(m[1].toUpperCase());
+        }
+      };
+      const wantedRefs = new Set<string>();
+      for (const p of presses) {
+        addCodes(p.l2);
+        addCodes(p.line);
+        const normRef = p.ref.toLowerCase().replace(/\s+/g, ' ').trim();
+        if (normRef) {
+          wantedRefs.add(normRef);
+          const baseRef = normRef.replace(/[-\u2013,].*$/, '').trim();
+          if (baseRef) wantedRefs.add(baseRef);
+        }
+      }
+      for (const p of prem) {
+        addCodes(String(p.block || ''));
+      }
+      if (!wantedCodes.size && !wantedRefs.size) return '';
+
+      const verseLines: string[] = [];
+      const seenVerse = new Set<string>();
+      for (const k of orderedKeys) {
+        for (const rawLine of String(sheets[k] || '').split(/\r?\n/)) {
+          const line = rawLine.trim();
+          const vm = line.match(/^((?:[1-3]\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+\d+:\d+)\s+--\s+/);
+          if (!vm) continue;
+          const refNorm = vm[1].toLowerCase().replace(/\s+/g, ' ').trim();
+          if (!wantedRefs.has(refNorm)) continue;
+          addCodes(line);
+          if (!seenVerse.has(line)) {
+            seenVerse.add(line);
+            verseLines.push(line);
+          }
+        }
+      }
+
+      const glossByCode = new Map<string, string>();
+      for (const k of orderedKeys) {
+        for (const rawLine of String(sheets[k] || '').split(/\r?\n/)) {
+          const line = rawLine.trim();
+          const gm = line.match(/^([HG]\d{1,5})\s+/i);
+          if (!gm) continue;
+          const code = gm[1].toUpperCase();
+          if (wantedCodes.has(code) && !glossByCode.has(code)) {
+            glossByCode.set(code, line);
+          }
+        }
+      }
+
+      const entries = [...glossByCode.values(), ...verseLines].slice(0, 80);
+      if (!entries.length) return '';
+      return (
+        '\n\n######## [L2] LEXICAL ENTRIES FROM THE RECORD (matching pressed verses and cited Strong\'s numbers) ########\n' +
+        entries.join('\n')
+      );
+    };
+    const l2Section = buildMatchedL2Section();
+
     if (!presses.length) {
       user =
         ASSUME_CHECK_PROMPT +
@@ -528,7 +609,8 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
               ' QUOTED IN ROUNDS 1 TO 3, read together ########\n' +
               (vp524Case[s].length ? vp524Case[s].map(v => v.ref + ': "' + v.w + '"').join('\n') : '(none found)'),
           )
-          .join('');
+          .join('') +
+        l2Section;
     } else {
       const PFT =
         ASSUME_CHECK_PROMPT.replace('Your one task: ', 'You have two tasks. TASK 1, ASSUME-CHECK: ').replace(
@@ -558,7 +640,9 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
               ' -- ' +
               p.ref +
               (p.words ? ' "' + p.words + '"' : '') +
-              (p.means ? ' -- MEANS: ' + p.means : ' -- AS LISTED: ' + p.line),
+              (p.means
+                ? ' -- MEANS: ' + p.means + (p.l2 ? ' -- [L2] ' + p.l2 : '')
+                : ' -- AS LISTED: ' + p.line),
           )
           .join('\n') +
         (['DEFENDER', 'CHALLENGER'] as const)
@@ -569,7 +653,8 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
               ' QUOTED IN ROUNDS 1 TO 3, read together ########\n' +
               (vp524Case[s].length ? vp524Case[s].map(v => v.ref + ': "' + v.w + '"').join('\n') : '(none found)'),
           )
-          .join('');
+          .join('') +
+        l2Section;
     }
 
     const body = {

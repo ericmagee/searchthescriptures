@@ -11762,7 +11762,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
         item: 'RULING-176-POST-RECOMPUTE',
         flagged_line: `DEFENSE STANDING: ${j.defense_standing} (${j.conceded_links}) | CHALLENGE STANDING: ${j.challenge_standing} (${j.challenger_conceded_links})`,
         cure_status: 'RECORD-ONLY',
-        cure_reason: `RULING 176 ALARM (post-recompute): BOTH SIDES SELF-SUPPORTED (0 vs 0) -- ${trail}`,
+        cure_reason: `RULING 176 ALARM (post-recompute): 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) -- ${trail}`,
         at: nowIsoDss,
       });
     }
@@ -11773,7 +11773,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       seatTrails.length > 0
         ? seatTrails.join(' ; ')
         : merged.seated.map(j => buildRuling176SeatTrail(j, merged.deduped_enforcer_log)).join(' ; ');
-    const alarmNote = `[AUDIT: RULING 176 ALARM -- BOTH SIDES SELF-SUPPORTED (0 vs 0) on ${seatNames}; ${trailSummary}]`;
+    const alarmNote = `[AUDIT: RULING 176 ALARM -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) on ${seatNames}; ${trailSummary}]`;
     const prevNotes = cp.enforcer_state?.review_notes || [];
     if (!prevNotes.some(n => n.startsWith('[AUDIT: RULING 176 ALARM --'))) {
       postDssNotes.push(alarmNote);

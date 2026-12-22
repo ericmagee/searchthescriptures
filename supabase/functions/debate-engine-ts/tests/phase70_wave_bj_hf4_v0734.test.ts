@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   console.log('=== Phase 70: Wave BJ Hotfix 4 (v0.73.4) UNPROVEN Singular Rule Suite ===\n');
 
   await test('T1: 0 vs 0 Defender wins -> DEF SELF-SUPPORTED, CHAL UNPROVEN, alarm=true, round-trips cleanly', () => {
-    assert.equal(SERVICE_VERSION, '0.73.13');
+    assert.equal(SERVICE_VERSION, '0.73.14');
     const ledger = makeSimpleLedger(0, 0);
     const derived = deriveSeatOutcome(ledger);
 
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
     const md = renderLedgerMarkdown('sol', ledger, derived);
     assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED (total=0:'), 'MD emits DEF SELF-SUPPORTED');
     assert.ok(md.includes('CHALLENGE STANDING: UNPROVEN (total=0:'), 'MD emits CHAL UNPROVEN');
-    assert.ok(md.includes('ALARM: RULING 176 -- BOTH SIDES SELF-SUPPORTED (0 vs 0)'), 'MD keeps Ruling 176 alarm');
+    assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'), 'MD keeps Ruling 176 alarm');
 
     const parsed = parseLedgerDetailLine(md);
     assert.ok(parsed, 'parseLedgerDetailLine parses CHAL UNPROVEN');
@@ -392,7 +392,7 @@ async function main(): Promise<void> {
 
     const transcript = formatDebateMarkdown(cpMock);
     assert.ok(transcript.includes('CHAL UNPROVEN (0: b=0, u=0, c=0, nc=0)'), 'Transcript renders CHAL UNPROVEN');
-    assert.ok(transcript.includes('[ALARM -- RULING 176] BOTH SIDES SELF-SUPPORTED (0 vs 0)'), 'Transcript keeps Ruling 176 alarm banner');
+    assert.ok(transcript.includes('[ALARM -- RULING 176] 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'), 'Transcript keeps Ruling 176 alarm banner');
     assert.ok(
       transcript.includes(
         'Both sides are graded symmetrically by failed link count (across textual breaks, unfooted inferences, concessions, and narrowings past the second):',

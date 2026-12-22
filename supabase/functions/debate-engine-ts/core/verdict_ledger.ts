@@ -463,6 +463,7 @@ export function extractCanonicalChecklist(
     const isBoilerplateHeader =
       !cleanedHead ||
       /^(?:SUPPORTED|CONCEDED|NARROWED|UNEXHIBITED)\.?$/i.test(cleanedHead) ||
+      /^\([^()\n]{2,}\)\.?$/.test(cleanedHead) ||
       /\bstands?\s+on\s+the\s+following\s+footing\b/i.test(cleanedHead) ||
       /\bare\s+distinguished\s+on\s+the\s+following\s+footing\b/i.test(cleanedHead) ||
       /\bon\s+the\s+following\s+footing\.?$/i.test(cleanedHead);
@@ -1619,7 +1620,7 @@ export function renderLedgerMarkdown(
     `DEFENSE STANDING: ${derived.defense_standing} (total=${d.total}: breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap})`,
     `CHALLENGE STANDING: ${derived.challenge_standing} (total=${c.total}: breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap})`,
     ...(derived.dual_self_supported_alarm
-      ? ['ALARM: RULING 176 -- BOTH SIDES SELF-SUPPORTED (0 vs 0)']
+      ? ['ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)']
       : []),
     '',
     'LINKS',
