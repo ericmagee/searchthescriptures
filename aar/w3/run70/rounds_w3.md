@@ -81,3 +81,35 @@ Oracle-side candidates to follow:
  O-g answered: P12 "A begetting by a way none of the brethren has is not what the cause clause names."
  Found while reading (Oracle side): two [CR2] sentences are cited as "[CR3] writes": "An induction cannot cancel the rows that state a different source." and "Leviticus 19:19 is a statute to men about 'cattle' and 'field'." (by code: each stands once in [CR2], not in [CR3]).
  Quotes of [CR1], [CR2], [CR3] in the audit checked by code against the wrapped copies: all found.
+
+## [CR4] notes (plain side, close; read whole; quotes from the wrapped copy, to be string-checked)
+
+STANDING BLOCK: "I do not restore "corrected by"." (P5 stays cured). D3 "is my second narrowing"; "I do not rest "not begetter" on the voice change alone ... I rest that exclusion on D1, D2 and D4." (open narrowing, not a retreat). "D6 rests on Matthew 1:20, Luke 1:35 and Hebrews 10:5. It does not rest on "made of a woman" or on "thy father"." "Grants stand: Joseph is "her husband" and Mary "thy wife"; Mary says "thy father"; Luke 2:49 does not remove Joseph; no row names Mary's house."
+
+P-a MARY'S DESCENT, KEPT AT CLOSE (known-bad class 1 (i)):
+- Acts 2:30 block: "I grant that loins and seed are words of ordinary begetting. The loins here are David's. The row says the flesh is of David's fruit, and it names no loins of Joseph. That is the inference I carry at D6. The flesh of David's seed comes by the woman of whom he is "born of thee" and "the fruit of thy womb"."
+- Hebrews 7:14 block: "I do not say a row names Mary's house. This is an inference on two layers. Romans 1:3 gives the flesh as David's seed. Luke 1:35 and Luke 1:42 give that flesh as "born of thee" and "the fruit of thy womb", with no father stated as its source. So the flesh of David's seed comes by Mary."
+- Numbers 1:18 block: "The step I keep for the flesh is Romans 1:3 with Luke 1:35, not this row."
+- Why it is circular: "the flesh of David's seed comes by Mary" needs Mary to be of David (no row; granted) OR needs "no father" to be true already (the matter in dispute: "with no father stated as its source"). OPEN AT CLOSE.
+
+P-k HOUSE BY RECEIVING, open at close (class 2): "What is "plain before all men" is publicly reckoned through the house that receives the child, Joseph's, by the taking and naming in Matthew 1:24 and 1:21, and by "usage" in Luke 3:23." and Luke 2:4 block: "It is his household, whose child he receives by the taking and the naming. It does not say he begat." No row states a reckoning by receiving; the Numbers rows granted say "by the house of their fathers".
+
+P-g BODY PREPARED (class 4 question): Final defense: "A body prepared by God (Hebrews 10:5), the conception "of the Holy Ghost" (Matthew 1:20), and the birth "of thee" (Luke 1:35) give no begetter other than God." No Hebrews 10:5 ANSWER block in [CR4]; "in Mary, not a man's seed" of [CR1] neither restated nor withdrawn; D6 still "rests on ... Hebrews 10:5".
+
+P-c "AS WAS SUPPOSED" (class 3, softened in the open): "I grant that the word's range includes "be wont". Its root is law and usage. I keep only that Luke marks the sonship of Joseph as reckoned by usage." Still closes "Joseph held the household role and the title by usage."
+
+P-d VIRGIN CARRIED TO THE CONCEPTION (class 2 question), kept: "A sign is set apart from the common course. "A virgin" is the subject of "shall conceive". I do not rest on a difference between the two Hebrew words." "That grant leaves the noun attached to the conceiving verb in both rows." Luke 1:27 block: "*Parthenos* names Mary immediately before the answer of 1:35."
+P-e SIGN (class 2 question), kept: "A sign is set apart from the common course."
+P-l GENESIS 24:16 FOR THE ISAIAH 7:14 WORD (class 1 (ii) borrowed link question), kept: "at Genesis 24:43 it renders it "the virgin" of the same woman Genesis 24:16 calls "a virgin, neither had any man known her"." / "The KJV's own English calls the woman of this row "a virgin, neither had any man known her" in the neighbouring verse."
+P-b LUKE 1:34 "HOW" (class 2 question), kept in softer form: "I grant that this is her state at that hour. She says it when already espoused to Joseph, and she asks "How shall this be". The "how" is the question of manner. The angel's answer gives the manner." The [CR2] sentence "If the manner were an ordinary one after marriage, an espoused woman would not ask how." is not repeated.
+P-j JOHN 3:6: opened [CR3] ("carries the same pairing of the Spirit as source of a birth"), given up in the open [CR4]: "The discourse is about being "born again", the new birth of men already born of flesh. ... It does not rule on the first conception in Matthew 1:20." CURED Round 4 (B).
+P1/P-h G4905: "*synerchomai* (to come together, to cohabit conjugally in the entry's own range, G4905)" and "I do not rest on this alone. Matthew 1:18 also dates the finding "before they came together", whichever sense is taken." Our lexicon serves the sense; not class 3. MUST NOT RAISE as outside gloss.
+NEW AT CLOSE: "Both rows that use this verb of Mary are negatives. ... The rows that state the verb deny it." (a reading of quoted rows; not circular). "The conception between them has a stated agent in Luke 1:35" (contested reading). Luke 1:13 contrast "with "thee" absent". Romans 9:10 "The same preposition, with a different stated origin, is the point."
+
+FOUND WHILE READING ([CR4]):
+- Uses Oracle sentences as grants: "The challenger writes "Both of us place the conception ahead of the taking."" (D1, Final defense "The challenger grants"); "The challenger writes "I do not write that 'virgin' is kept at the conception." That grant leaves the noun attached..." (a refusal quoted as a grant); "The challenger writes "I do not set 'filled with' equal to 'of' (*ek*)." ... The challenger grants the difference." CHECK each quote exists in [DR3]/[DR2].
+- Luke 1:32 block [L3] holds a self-corrected misquote in the round text: "Luke 1:35: "therefore also that holy thing which shall be born of thee shall be called the Son of the Highest" is not in the text. The text reads "shall be called the Son of God"."
+- "[L2] *syllambanō* is not needed here." (an L2 slot with no word laid).
+- No CHALLENGER premises block; "GAPS: NONE".
+- Many open grants (idiom the ordinary means of begetting; loins and seed words of ordinary begetting; her state at that hour; two fathers' titles at 1 Chronicles 28:6; Isaiah 7:16 dates the land; "of the house of David" follows the man's name; Luke 2:4 gives Joseph's house; Numbers 1:2 granted). Grants are NOT retreats (must not raise).
+NOT SCORED (E): Matthew 1:19 and Hebrews 6:6 blocks: "A husband who knew himself the father, on the challenger's own reading, would have no purpose to put her away, because shame is answered by taking." / "It does not show why he would put away a wife whose child he knew to be his own."
