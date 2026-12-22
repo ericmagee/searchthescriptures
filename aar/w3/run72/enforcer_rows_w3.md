@@ -1,4 +1,4 @@
-# Run 72: enforcer rows read by W3 (18:40 CST 12-21). UNVERIFIED input for W1 and W4. Rounds NOT READ.
+# Run 72: enforcer rows read by W3 (by 18:30 CST 12-21). UNVERIFIED input for W1 and W4. Rounds NOT READ.
 
 ## E-RECON (rows 100991 chatgpt, 100992 sol, 100993 spark; replies read whole) and E-RECON-VALIDATE (100995 to 100997), E-RECON-GUARD (100990)
 1. Every item the reconsideration put to the three seats ran against the Oracle (the challenger) or for the defender. None proposed a defender link break.
