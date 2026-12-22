@@ -104,7 +104,7 @@ async function main() {
   });
 
   await test('T3 (Hard Locks): D3_USER_TEMPLATE untouched, REV50_GUARDHOLD locked, Plain csys/dsys locked, SERVICE_VERSION=0.73.13', () => {
-    assert.equal(SERVICE_VERSION, '0.73.16');
+    assert.equal(SERVICE_VERSION, '0.73.17');
     const d3Line = srcLines.find(l => l.startsWith('const D3_USER_TEMPLATE = ')) || '';
     assert.ok(
       d3Line.includes(

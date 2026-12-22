@@ -159,7 +159,7 @@ async function main(): Promise<void> {
   // T0: Version, Plain 0-byte parity, N1 alignment & prompt checks
   // -------------------------------------------------------------------------
   await test('T0: SERVICE_VERSION=0.73.16, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2/3 prompts', () => {
-    assert.equal(SERVICE_VERSION, '0.73.16');
+    assert.equal(SERVICE_VERSION, '0.73.17');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',
@@ -238,8 +238,9 @@ async function main(): Promise<void> {
         `${label} includes shared symmetric boundary header`,
       );
       assert.ok(
-        txt.includes('exhibits fewer than two prior layers ([L1]-[L3]) for it; that one test applies to the defender and the challenger alike.'),
-        `${label} restores exact L180 single objective <2 prior layers UNFOOTED_L4 test (A1)`,
+        txt.includes('(a) the block stating the [L4] exhibits fewer than two prior layers ([L1]-[L3]) for it; or') &&
+          txt.includes('These tests apply to the defender and the challenger alike.'),
+        `${label} enforces symmetric <2 prior layers (a) and circular-footing (b) UNFOOTED_L4 tests (A1 + Phase 1B)`,
       );
       assert.ok(
         txt.includes('That no quoted row states an [L4] is never a reason to grade it "UNFOOTED_L4": an [L4] is an inference by definition, and demanding a verse that states it is the retired stating-verse test.'),
@@ -264,10 +265,10 @@ async function main(): Promise<void> {
     }
 
     assert.ok(
-      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]),') &&
+      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted,') &&
         ovSys.includes('VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion') &&
         !ovSys.includes('and shows the link'),
-      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 (>=2 prior layers) and non-statement breaks (F1+A1)',
+      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 (>=2 prior layers, non-circular) and non-statement breaks (F1+A1+Phase 1B)',
     );
   });
 

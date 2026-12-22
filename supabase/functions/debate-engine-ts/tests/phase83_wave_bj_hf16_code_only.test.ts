@@ -767,7 +767,7 @@ await test('T6 (WALL-16555 / WALL-16584 §6 Limit L8 & Limit 2): isOppQuoteOnlyL
 // T7: Hard Locks, Ruling 77, & WALL-16597 F3 Fail-Loud Fixture Check
 // ---------------------------------------------------------------------------
 await test('T7 (Hard Locks, Ruling 77, & WALL-16597 F3): SERVICE_VERSION === 0.73.16, Plain csys/dsys 0-byte locked with 0 DG/Sight tokens, and missing required checkpoint fails loud', () => {
-  assert.equal(SERVICE_VERSION, '0.73.16');
+  assert.equal(SERVICE_VERSION, '0.73.17');
   assert.throws(
     () => loadRequiredCp('nonexistent_ts9999'),
     /Missing required checkpoint fixture/,

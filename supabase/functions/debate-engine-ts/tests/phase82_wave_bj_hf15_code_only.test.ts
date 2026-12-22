@@ -555,7 +555,7 @@ await test('T3b (WALL-16540 F1..F6 + E1 Rev 2 Known-Bad Regressions): opponent-q
 });
 
 await test('T4 (Hard Locks): SERVICE_VERSION === 0.73.16 & Plain csys/dsys neutrality 0-byte locked', () => {
-  assert.equal(SERVICE_VERSION, '0.73.16');
+  assert.equal(SERVICE_VERSION, '0.73.17');
   const oracleDefPlainChal = buildInitSystemPrompts({
     defenderProfile: 'oracle',
     challengerProfile: 'plain',

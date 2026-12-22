@@ -43,7 +43,7 @@ const odMName = ctx.odMName as (m: string) => string;
 const odEng = ctx.odEng as (e: string) => string;
 const ODV1_PICK = ctx.ODV1_PICK as Array<[string, string]>;
 
-assert.equal(SERVICE_VERSION, '0.73.16');
+assert.equal(SERVICE_VERSION, '0.73.17');
 assert.equal(odMName('anthropic/claude-opus-5.6'), 'Opus 5.6');
 assert.equal(odMName('claude-opus-5-6'), 'Opus 5.6');
 assert.equal(odMName('anthropic/claude-sonnet-5.6'), 'Sonnet 5.6');

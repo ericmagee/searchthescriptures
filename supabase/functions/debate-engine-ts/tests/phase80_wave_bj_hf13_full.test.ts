@@ -657,7 +657,7 @@ await test('T5 (Rulings 382/383 + 120): All 10 Plain prompts match d09147f94 byt
 // T6: Draft 5 Exact Verbatim Fidelity, Block Order (D, F, A, B, C), Hygiene & SERVICE_VERSION
 // ---------------------------------------------------------------------------
 await test('T6 (Ruling 77): SERVICE_VERSION=0.73.13, Draft 5 Part 1/2/3 verbatim fidelity, block order D-F-A-B-C, E12/E14c Oracle-only D4, 0 em/en dashes', () => {
-  assert.equal(SERVICE_VERSION, '0.73.16');
+  assert.equal(SERVICE_VERSION, '0.73.17');
 
   // Block order in Oracle C2/C3/C4: D < F < A < B < C; in D2/D3/D4: D < F < A < B; in D1: B; in C1: B < C
   for (const rk of ['C2', 'C3', 'C4'] as const) {

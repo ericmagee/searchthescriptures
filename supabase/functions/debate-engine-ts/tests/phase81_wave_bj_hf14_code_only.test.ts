@@ -950,7 +950,7 @@ await test('T7 (W1 Bug 3 + W4 WALL-16445 3(c) code guard): filterUnbackedMidDeba
 });
 
 await test('T8 (Hard Locks & Ruling 77): SERVICE_VERSION=0.73.16 & Plain csys/dsys 0-byte locked with 0 DG/Sight tokens', () => {
-  assert.equal(SERVICE_VERSION, '0.73.16');
+  assert.equal(SERVICE_VERSION, '0.73.17');
   const oracleDefPlainChal = buildInitSystemPrompts({
     defenderProfile: 'oracle',
     challengerProfile: 'plain',
