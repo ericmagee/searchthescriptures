@@ -1534,6 +1534,25 @@ function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint
   );
 }
 
+/**
+ * Wave BJ Hotfix 16 (`#4997` Companion Note 2 -- strictly code-only, 0 prompt edits):
+ * Combines `THE GRANTS LISTS` with `ASSUME-CHECK (E-ASSUME)` confirmed `NOT STATED` facts
+ * when present so Blind Judges, Central Enforcer, and Final Oversight share identical visibility.
+ */
+export function buildWaveBjNeutralRecordReports(cp: DebateCheckpoint): string | null {
+  const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
+  if (!hasRounds) return null;
+  const parts: string[] = [];
+  const grantsText = buildGrantsLists(cp.rounds).text?.trim();
+  if (grantsText) parts.push(grantsText);
+  const bns = Array.isArray(cp.assume_check?.both_not_stated) ? cp.assume_check!.both_not_stated : [];
+  if (bns.length > 0) {
+    const lines = bns.map(b => `- ${b.side} Premise ${b.premise_num}: NOT STATED -- "${b.fact}"`);
+    parts.push(`ASSUME-CHECK (E-ASSUME, 2-of-2 confirmed NOT STATED):\n${lines.join('\n')}`);
+  }
+  return parts.length > 0 ? parts.join('\n\n') : null;
+}
+
 async function runWaveBjCentralEnforcer(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
@@ -1547,8 +1566,7 @@ async function runWaveBjCentralEnforcer(
   let refTable: EnforcerReferenceTable = { items: [] };
 
   if (transports && enfSeat) {
-    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
-    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
+    const grantsListsBlock = buildWaveBjNeutralRecordReports(cp);
     const baseMsgs = buildCentralEnforcerMessages(cp.rounds, checklist, grantsListsBlock);
     const msgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
@@ -1651,11 +1669,14 @@ async function runWaveBjCentralEnforcer(
 const WAVE_BJ_BREAK_COLLISION_GRADES = new Set(['DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN']);
 
 /**
- * Wave BJ Hotfix 5 (`v0.73.5`, Item 1 -- symmetric, zero-corpus):
- * Filters `E-CENTRAL-REF` diffs before Reconsideration (`E-RECON`) so a `DEFENDER_LINK_BROKEN`
- * or `CHALLENGER_LINK_BROKEN` collision grade is NOT pushed onto the panel when `0` seated
- * blind judges broke that collision (`blindBreakCount === 0`). Keeps `E-RECON` active for
- * `MISSES`, `NARROWED_SPARED`, `CONCEDED`, `UNFOOTED_L4`, and `>=1`-blind breaks.
+ * Wave BJ Hotfix 5 (`v0.73.5`, Item 1) + Hotfix 16 (`v0.73.16`, symmetric, zero-corpus):
+ * Filters `E-CENTRAL-REF` diffs before Reconsideration (`E-RECON`) so:
+ *  - a `DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN` collision grade is NOT pushed when `0`
+ *    seated blind judges broke that collision (`blindBreakCount === 0`); and
+ *  - an `answer_check` `MISSES` grade is NOT pushed when `0` seated blind judges graded that `V`
+ *    item adverse (`MISSES` or `UNANSWERED`, i.e. unanimous blind `MEETS`).
+ * Keeps `E-RECON` active for `>=1`-blind breaks/`MISSES`, `UNANSWERED`, `NARROWED_SPARED`,
+ * `CONCEDED`, `UNFOOTED_L4`, and de-escalations (`MISSES -> MEETS`, `*_LINK_BROKEN -> UNDERDETERMINED`).
  */
 export function filterWaveBjReconDiffs(
   seated: JudgeSeatOutcome[],
@@ -1666,12 +1687,20 @@ export function filterWaveBjReconDiffs(
   blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string }>;
 } {
   const blindBreakCountByKey = new Map<string, number>();
+  const blindAdverseAnswerCountById = new Map<string, number>();
   for (const j of seated) {
     for (const c of j.verdict_ledger?.collisions || []) {
       const g = String(c.grade || '').trim().toUpperCase();
       if (WAVE_BJ_BREAK_COLLISION_GRADES.has(g)) {
         const bk = `${c.id.trim().toUpperCase()}|${g}`;
         blindBreakCountByKey.set(bk, (blindBreakCountByKey.get(bk) || 0) + 1);
+      }
+    }
+    for (const a of j.verdict_ledger?.answer_checks || []) {
+      const g = String(a.grade || '').trim().toUpperCase();
+      if (g === 'MISSES' || g === 'UNANSWERED') {
+        const ak = a.id.trim().toUpperCase();
+        blindAdverseAnswerCountById.set(ak, (blindAdverseAnswerCountById.get(ak) || 0) + 1);
       }
     }
   }
@@ -1689,6 +1718,20 @@ export function filterWaveBjReconDiffs(
         if (WAVE_BJ_BREAK_COLLISION_GRADES.has(eg)) {
           const bk = `${d.item_id.trim().toUpperCase()}|${eg}`;
           if ((blindBreakCountByKey.get(bk) || 0) === 0) {
+            if (!blockedSeen.has(bk)) {
+              blockedSeen.add(bk);
+              blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: eg });
+            }
+            return false;
+          }
+        }
+      }
+      if (d.kind === 'answer_check') {
+        const eg = String(d.enforcer_grade || '').trim().toUpperCase();
+        if (eg === 'MISSES') {
+          const ak = d.item_id.trim().toUpperCase();
+          if ((blindAdverseAnswerCountById.get(ak) || 0) === 0) {
+            const bk = `${ak}|${eg}`;
             if (!blockedSeen.has(bk)) {
               blockedSeen.add(bk);
               blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: eg });
@@ -1799,6 +1842,103 @@ export function extractLaidVersesForLinkAndComputeOmitted(
 }
 
 /**
+ * Wave BJ Hotfix 16 (`#4997` Companion Note 1 -- symmetric, zero-corpus):
+ * Deterministically extracts the answering side's laid `[L1]`-`[L3]` verses from its laid answer
+ * block for a pressed `answer_check` verse (`CR3`/`CR4`/`CR2` for Defender; `DR3`/`DR4`/`DR2`
+ * for Challenger) and computes `omitted_laid_verses` (laid verses not addressed in the `MISSES`
+ * rationale) for `E-OVERSIGHT-FINAL`.
+ */
+export function extractLaidVersesForAnswerCheckAndComputeOmitted(
+  rounds: Record<string, string | null | undefined>,
+  targetSide: 'DEFENDER' | 'CHALLENGER',
+  pressedVerse: string | null | undefined,
+  rationaleText: string,
+): { laid_verses: string[]; omitted_laid_verses: string[] } {
+  const canonRef = (r: { book: string; chapter: number; verse: number }): string => {
+    const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+    return `${b} ${r.chapter}:${r.verse}`;
+  };
+  const targetRefs = extractAllCanonicalKjvRefs(String(pressedVerse || ''));
+  if (!targetRefs.length) return { laid_verses: [], omitted_laid_verses: [] };
+  const targetKeySet = new Set(targetRefs.map(r => canonRef(r).toLowerCase()));
+
+  const sideRounds =
+    targetSide === 'DEFENDER'
+      ? [rounds.CR3, rounds.CR4, rounds.CR2]
+      : [rounds.DR3, rounds.DR4, rounds.DR2];
+
+  const anyBlockHeadRe =
+    /^(?:ANSWER\s*:|LINK\s+\d+\b|[DC]\d+(?:\s*[:.)]|\s+|-)|UNSUPPORTED-L4\s+PREMISES|GAPS\s+LEFT\s+OPEN|DECLARED\s+CHAIN|CLOSING\s+STATEMENT|OPPONENT['\u2019]?S\s+)/i;
+
+  const laidSeen = new Set<string>();
+  const laidVerses: string[] = [];
+  const addRefsFrom = (text: string) => {
+    for (const r of extractAllCanonicalKjvRefs(text)) {
+      const c = canonRef(r);
+      const k = c.toLowerCase();
+      if (!laidSeen.has(k)) {
+        laidSeen.add(k);
+        laidVerses.push(c);
+      }
+    }
+  };
+
+  for (const roundText of sideRounds) {
+    if (!roundText) continue;
+    // Scan paragraph blocks first for `ANSWER: <verse>` / `## <verse>` / `- <verse>` / `[L1] <verse>` answer blocks
+    let inTarget = false;
+    let blockLines: string[] = [];
+    const flushBlock = () => {
+      if (!blockLines.length) return;
+      const layerLines = blockLines.filter(l => /^\s*[*_`>\-•]*\s*\[L[123]\]/i.test(l));
+      const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
+      addRefsFrom(sourceText);
+      blockLines = [];
+    };
+    for (const rawLine of String(roundText).split(/\r?\n/)) {
+      const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-•]+\s*)+/, '').trim();
+      const lineRefs = extractAllCanonicalKjvRefs(cleanLine).map(r => canonRef(r).toLowerCase());
+      const matchesTarget = lineRefs.some(k => targetKeySet.has(k));
+      const isAnswerOrSectionHead =
+        /^\s*(?:#{1,4}\s+|\*\*|ANSWER\s*:|LINK\s+\d+|[-*•]\s+)/i.test(rawLine) &&
+        (anyBlockHeadRe.test(cleanLine) ||
+          /^\s*#{1,4}\s+/.test(rawLine) ||
+          (/^\s*(?:[-*•]\s+|\*\*)/.test(rawLine) &&
+            /^(?:ANSWER\s*:|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}\b)/i.test(cleanLine)));
+      const isDirectL1TargetHead =
+        !inTarget && /^\s*[*_`>\-•]*\s*\[L1\]/i.test(rawLine) && matchesTarget;
+      if (isAnswerOrSectionHead) {
+        if (inTarget) flushBlock();
+        if (matchesTarget && !/^(?:OPPONENT['\u2019]?S\s+|GAPS\s+LEFT\s+OPEN)/i.test(cleanLine)) {
+          inTarget = true;
+          blockLines = [rawLine];
+        } else {
+          inTarget = false;
+        }
+      } else if (isDirectL1TargetHead) {
+        inTarget = true;
+        blockLines = [rawLine];
+      } else if (inTarget) {
+        if (!cleanLine && blockLines.some(l => /\[L4\]/i.test(l))) {
+          flushBlock();
+          inTarget = false;
+        } else {
+          blockLines.push(rawLine);
+        }
+      }
+    }
+    if (inTarget) flushBlock();
+  }
+
+  const rationaleSet = new Set<string>();
+  for (const r of extractAllCanonicalKjvRefs(rationaleText || '')) {
+    rationaleSet.add(canonRef(r).toLowerCase());
+  }
+  const omittedLaidVerses = laidVerses.filter(v => !rationaleSet.has(v.toLowerCase()));
+  return { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses };
+}
+
+/**
  * Wave BJ Hotfix 1 (`v0.73.1`): Phase 3 ONLY (`E-RECON`, 1 bounded LLM phase per step with `stepDeadlineMs`).
  */
 async function runWaveBjReconPhaseForOutcomes(
@@ -1822,6 +1962,7 @@ async function runWaveBjReconPhaseForOutcomes(
 
   const { diffsBySeat, disagreeCountById, blockedZeroBlindBreaks } = filterWaveBjReconDiffs(seated, ref);
   for (const blk of blockedZeroBlindBreaks) {
+    const kindLabel = blk.enforcer_grade === 'MISSES' ? 'answer_check MISSES' : 'collision break';
     addedLogs.push({
       run_token: cp.run_token,
       seat: cp.seats?.enforcer?.seat || 'enforcer',
@@ -1831,7 +1972,7 @@ async function runWaveBjReconPhaseForOutcomes(
       rule: 'E-RECON-GUARD',
       item: blk.item_id,
       cure_status: 'RECORD-ONLY',
-      cure_reason: `Blocked 0/${seated.length}-blind E-CENTRAL-REF collision break (${blk.item_id}=${blk.enforcer_grade}) from pushing into E-RECON`,
+      cure_reason: `Blocked 0/${seated.length}-blind E-CENTRAL-REF ${kindLabel} (${blk.item_id}=${blk.enforcer_grade}) from pushing into E-RECON`,
       at: new Date().toISOString(),
     });
   }
@@ -2068,6 +2209,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         effectiveGrade === 'UNFOOTED_L4' ||
         effectiveGrade === 'NARROWED_SPARED' ||
         isKeystone ||
+        r?.action === 'HOLD' ||
         (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
       ) {
         itemsToReview.push({
@@ -2090,11 +2232,44 @@ async function runWaveBjOversightPhaseForOutcomes(
       const acceptedGrade = resolveValidatedReconAcceptGrade(r, refById.get(idUpper));
       const effectiveGrade = acceptedGrade ?? a.grade;
       const useReplyMeta = Boolean(acceptedGrade) || r?.action === 'HOLD';
+      // Wave BJ Hotfix 16 (`BUG-TS75-2` / W4 Bug 3 + `#4997` Companion Note 1):
+      // route `r?.action === 'HOLD'` replies (e.g. `HOLD -> MEETS`) to Oversight so held
+      // reconsideration decisions are never silently omitted, AND populate `laid_verses` /
+      // `omitted_laid_verses` on `answer_check` `MISSES` items symmetrically with collisions.
       if (
         effectiveGrade === 'MISSES' ||
         effectiveGrade === 'UNANSWERED' ||
+        r?.action === 'HOLD' ||
         (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
       ) {
+        const effQuoted = (useReplyMeta ? r?.quoted_answer : undefined) || a.quoted_answer;
+        const effReason = (useReplyMeta ? r?.reason : undefined) || a.quoted_answer;
+        const effLayers = (useReplyMeta ? r?.layers : undefined) || a.layers;
+        let laidVerses: string[] | undefined;
+        let omittedLaidVerses: string[] | undefined;
+        if (effectiveGrade === 'MISSES') {
+          const rationaleCombined = [
+            a.verse,
+            effQuoted,
+            effReason,
+            effLayers?.l1,
+            effLayers?.l2,
+            effLayers?.l3,
+            effLayers?.l4,
+          ]
+            .filter(Boolean)
+            .join('\n');
+          const extracted = extractLaidVersesForAnswerCheckAndComputeOmitted(
+            cp.rounds,
+            a.side,
+            a.verse,
+            rationaleCombined,
+          );
+          if (extracted.laid_verses.length > 0) {
+            laidVerses = extracted.laid_verses;
+            omittedLaidVerses = extracted.omitted_laid_verses;
+          }
+        }
         itemsToReview.push({
           seat: j.seat,
           item_id: a.id,
@@ -2103,10 +2278,11 @@ async function runWaveBjOversightPhaseForOutcomes(
           final_grade: effectiveGrade,
           blind_majority_disagreed: blindMajorityDisagreedIds.has(idUpper),
           verse: a.verse,
-          quoted_answer: (acceptedGrade ? r?.quoted_answer : undefined) || a.quoted_answer,
+          quoted_answer: effQuoted,
+          ...(laidVerses ? { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses } : {}),
           recon_status: reconStatusOf(idUpper),
-          reason: (useReplyMeta ? r?.reason : undefined) || a.quoted_answer,
-          layers: (useReplyMeta ? r?.layers : undefined) || a.layers,
+          reason: effReason,
+          layers: effLayers,
         });
       }
     }
@@ -2119,6 +2295,7 @@ async function runWaveBjOversightPhaseForOutcomes(
       if (
         effectiveGrade === 'DEFENDER_LINK_BROKEN' ||
         effectiveGrade === 'CHALLENGER_LINK_BROKEN' ||
+        r?.action === 'HOLD' ||
         (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
       ) {
         const effPressed = (acceptedGrade ? r?.pressed_verse : undefined) || c.pressed_verse;
@@ -2178,8 +2355,7 @@ async function runWaveBjOversightPhaseForOutcomes(
   let oversightDecisions: OversightFinalDecision[] = [];
   const oversightSeat = cp.seats?.enforcer2 || cp.seats?.enforcer || null;
   if (transports && oversightSeat && (itemsToReview.length > 0 || dualAlarmSeats.length > 0)) {
-    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
-    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
+    const grantsListsBlock = buildWaveBjNeutralRecordReports(cp);
     const baseOvMsgs = buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats, grantsListsBlock);
     const ovMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
     const ovPromptForLog = formatWaveBjPromptForLog(ovMsgs);

@@ -1,5 +1,5 @@
 /**
- * Phase 82 Verification Suite: Wave BJ Hotfix 15 (`v0.73.15`, Strictly Code-Only -- ZERO Prompt Edits)
+ * Phase 82 Verification Suite: Wave BJ Hotfix 15 (`v0.73.16`, Strictly Code-Only -- ZERO Prompt Edits)
  *
  * Covers all 3 code-only Hotfix 15 items agreed across both labs (`WALL-16494`, `WALL-16495`,
  * `WALL-16499`, `WALL-16512`, `WALL-16515`) against live Run 74 (`inputs/ts74/checkpoint.json`),
@@ -17,7 +17,7 @@
  *  - T3 (`WALL-16495` Point 2): `extractSynthesisGiveGroundClaims` + `findQuotedRoundLines` scales
  *    past the hardcoded 6-line cap for multi-bullet synthesis grant headings (resolving all `21/21`
  *    Run 74 Defender bullets across `[CR2]` `7`, `[CR3]` `9`, `[CR4]` `5`, bounded safely at `30`).
- *  - T4 (Hard Locks): `SERVICE_VERSION === '0.73.15'`, Plain `csys`/`dsys` 0-byte locked, `0` `DG-`/`Sight`
+ *  - T4 (Hard Locks): `SERVICE_VERSION === '0.73.16'`, Plain `csys`/`dsys` 0-byte locked, `0` `DG-`/`Sight`
  *    in plain prompts.
  */
 
@@ -69,7 +69,7 @@ async function test(name: string, fn: () => void | Promise<void>) {
   console.log(`  PASS: ${name}`);
 }
 
-console.log('Phase 82 -- Wave BJ Hotfix 15 (v0.73.15 Code-Only) Verification');
+console.log('Phase 82 -- Wave BJ Hotfix 15 (v0.73.16 Code-Only) Verification');
 
 await test('T1a (BUG-TS74-1 / WALL-16495 & WALL-16499): unit tests for pure-verse drop AFTER [L4] attachment, ANSWER heading skip, X11 identical prose drop, and long-line F4 + [L4] retention', () => {
   // 1. Pure verse words alone on both sides (NO [L4]) -> DROPPED
@@ -406,11 +406,13 @@ await test('T2 (BUG-TS74-2 / WALL-16491 B2 & D4): buildGrantsLists & harvestSide
 
 await test('T3 (WALL-16495 Point 2): extractSynthesisGiveGroundClaims resolves all 21/21 TS74 Defender grant bullets across CR2/CR3/CR4 and caps cleanly on runaway lists', () => {
   const syn74 = extractSynthesisGiveGroundClaims(ts74Cp.synthesis, ts74Cp.rounds);
-  assert.equal(syn74.length, 2, 'TS74 synthesis produces Y1.1 (DEFENDER) and Y2.1 (CHALLENGER)');
+  assert.equal(syn74.length, 3, 'TS74 synthesis produces Y1.1 (DEFENDER grants), Y2.1 (CHALLENGER grants), and Y3.1 (DEFENDER narrowings, HF16)');
   const y1 = syn74[0];
   const y2 = syn74[1];
+  const y3 = syn74[2];
   assert.equal(y1.side, 'DEFENDER');
   assert.equal(y2.side, 'CHALLENGER');
+  assert.equal(y3.side, 'DEFENDER');
 
   const y1Lines = y1.own_give_ground.split('\n').filter(Boolean);
   assert.equal(y1Lines.length, 21, `TS74 Y1.1 must resolve all 21 Defender bullets (was capped at 6/8), got ${y1Lines.length}`);
@@ -552,8 +554,8 @@ await test('T3b (WALL-16540 F1..F6 + E1 Rev 2 Known-Bad Regressions): opponent-q
   );
 });
 
-await test('T4 (Hard Locks): SERVICE_VERSION === 0.73.15 & Plain csys/dsys neutrality 0-byte locked', () => {
-  assert.equal(SERVICE_VERSION, '0.73.15');
+await test('T4 (Hard Locks): SERVICE_VERSION === 0.73.16 & Plain csys/dsys neutrality 0-byte locked', () => {
+  assert.equal(SERVICE_VERSION, '0.73.16');
   const oracleDefPlainChal = buildInitSystemPrompts({
     defenderProfile: 'oracle',
     challengerProfile: 'plain',

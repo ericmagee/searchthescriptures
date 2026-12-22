@@ -591,7 +591,7 @@ await test('P3: CLOSE_ENFORCER_PROMPT carries append-only 3A/3B/3C and qr_and_co
 });
 
 await test('P4 + P5 + Plain csys/dsys neutrality + SERVICE_VERSION 0.73.13', () => {
-  assert.equal(SERVICE_VERSION, '0.73.15');
+  assert.equal(SERVICE_VERSION, '0.73.16');
 
   const p5Expected =
     "A link's Round 1 position is its Round 1 declared line together with its [L1] to [L4] sentences. A narrowing touches at most one Round 1 position sentence of a link; changing more than one Round 1 sentence of a link is a rewrite and counts as a conceded link. You may narrow at most two of your links (one Round 1 sentence each) across the debate and have them counted as spared; each narrowing after the second counts as a conceded link.";

@@ -125,7 +125,7 @@ async function main() {
   // T1: Item 1 -- 0/3-Blind Break Guard (Real TS66 Replay + Symmetric Unit Tests)
   // -------------------------------------------------------------------------
   await test('T1 (Item 1): 0/3-blind break guard blocks TS66 P5 while preserving >=1-blind P2, non-break P3/P7, MISSES, NARROWED_SPARED & symmetric Challenger guard', () => {
-    assert.equal(SERVICE_VERSION, '0.73.15');
+    assert.equal(SERVICE_VERSION, '0.73.16');
 
     const ts66 = loadTs66Checkpoint();
     const ref = ts66.central_enforcer_ref!;
@@ -178,8 +178,8 @@ async function main() {
       'TS66 P7 non-break diff must still pass to spark',
     );
 
-    // Symmetric Challenger side + MISSES + NARROWED_SPARED
-    const mkJudge = (seat: string, c1Grade: string, c2Grade: string): JudgeSeatOutcome => ({
+    // Symmetric Challenger side + 0/3-blind MISSES guard (HF16) + >=1/3-blind MISSES + UNANSWERED + NARROWED_SPARED
+    const mkJudge = (seat: string, c1Grade: string, c2Grade: string, v2Grade: 'MEETS' | 'MISSES' = 'MEETS'): JudgeSeatOutcome => ({
       seat,
       fam: 'openai',
       api_model: 'gpt-6.1-sol',
@@ -192,6 +192,8 @@ async function main() {
         ],
         answer_checks: [
           { id: 'V1', side: 'CHALLENGER', verse: 'Matthew 1:20', grade: 'MEETS' },
+          { id: 'V2', side: 'CHALLENGER', verse: 'Luke 1:35', grade: v2Grade },
+          { id: 'V3', side: 'DEFENDER', verse: 'Romans 1:3', grade: 'MEETS' },
         ],
         collisions: [
           { id: 'PC1', def_link: null, chal_link: 'C1', verse: 'Hebrews 7:14', grade: c1Grade as any },
@@ -201,24 +203,32 @@ async function main() {
       },
     });
     const symSeated = [
-      mkJudge('j1', 'STANDS', 'CHALLENGER_LINK_BROKEN'),
-      mkJudge('j2', 'STANDS', 'STANDS'),
-      mkJudge('j3', 'STANDS', 'STANDS'),
+      mkJudge('j1', 'STANDS', 'CHALLENGER_LINK_BROKEN', 'MISSES'),
+      mkJudge('j2', 'STANDS', 'STANDS', 'MEETS'),
+      mkJudge('j3', 'STANDS', 'STANDS', 'MEETS'),
     ];
     const symRef: EnforcerReferenceTable = {
       items: [
         { id: 'PC1', kind: 'collision', grade: 'CHALLENGER_LINK_BROKEN' }, // 0/3 blind -> BLOCK
         { id: 'PC2', kind: 'collision', grade: 'CHALLENGER_LINK_BROKEN' }, // 1/3 blind -> ALLOW
         { id: 'PN1', kind: 'collision', grade: 'NARROWED_SPARED' }, // non-break -> ALLOW
-        { id: 'V1', kind: 'answer_check', grade: 'MISSES' }, // answer_check -> ALLOW
+        { id: 'V1', kind: 'answer_check', grade: 'MISSES' }, // 0/3 blind MISSES -> BLOCK (HF16)
+        { id: 'V2', kind: 'answer_check', grade: 'MISSES' }, // 1/3 blind MISSES -> ALLOW
+        { id: 'V3', kind: 'answer_check', grade: 'UNANSWERED' }, // UNANSWERED -> ALLOW
       ],
     };
     const symRes = filterWaveBjReconDiffs(symSeated, symRef);
-    assert.deepEqual(symRes.blockedZeroBlindBreaks, [{ item_id: 'PC1', enforcer_grade: 'CHALLENGER_LINK_BROKEN' }]);
+    const blockedSorted = [...symRes.blockedZeroBlindBreaks].sort((a, b) => a.item_id.localeCompare(b.item_id));
+    assert.deepEqual(blockedSorted, [
+      { item_id: 'PC1', enforcer_grade: 'CHALLENGER_LINK_BROKEN' },
+      { item_id: 'V1', enforcer_grade: 'MISSES' },
+    ]);
     assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'PC1'), false, '0/3 CHALLENGER_LINK_BROKEN blocked');
     assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'PC2'), true, '1/3 CHALLENGER_LINK_BROKEN allowed');
     assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'PN1'), true, 'NARROWED_SPARED allowed');
-    assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'V1'), true, 'MISSES allowed');
+    assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'V1'), false, '0/3 blind MISSES blocked (HF16)');
+    assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'V2'), true, '1/3 blind MISSES allowed');
+    assert.equal((symRes.diffsBySeat.get('j2') || []).some(d => d.item_id === 'V3'), true, 'UNANSWERED allowed');
   });
 
   // -------------------------------------------------------------------------

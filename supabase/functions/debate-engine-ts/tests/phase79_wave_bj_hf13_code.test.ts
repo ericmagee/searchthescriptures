@@ -288,13 +288,14 @@ await test('B3.2: cecRev dedupes two verses appearing inside the exact same sing
 // 3. B7 / A5: Markdown table grants in buildGrantsLists + harvestSideGrants
 // ============================================================================
 
-await test('B7.1: Real Run 72 recovers all 8 Defender grants (including 3 [CR2] table rows) in BOTH buildGrantsLists and harvestSideGrants', () => {
+await test('B7.1: Real Run 72 recovers all 9 Defender grants (incl. 3 [CR2] table rows + HF16 CR2 "I affirm that...") in BOTH buildGrantsLists and harvestSideGrants', () => {
   const gl = buildGrantsLists(ts72Cp.rounds);
-  assert.equal(gl.defenderGrants.length, 8, `Expected 8 Defender grants in buildGrantsLists, got ${gl.defenderGrants.length}`);
+  assert.equal(gl.defenderGrants.length, 9, `Expected 9 Defender grants in buildGrantsLists (HF16 captures CR2 I affirm that...), got ${gl.defenderGrants.length}`);
   assert.equal(gl.challengerGrants.length, 0, `Expected 0 Challenger grants in buildGrantsLists, got ${gl.challengerGrants.length}`);
   assert.ok(gl.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('Granted: they are called husband and wife.')));
   assert.ok(gl.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes("Granted that he is David's seed in the flesh.")));
   assert.ok(gl.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('Granted that the title is used.')));
+  assert.ok(gl.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes("I affirm that he is of David's seed")));
 
   const hgDef = harvestSideGrants([
     ['CR1', ts72Cp.rounds.CR1],
@@ -302,7 +303,7 @@ await test('B7.1: Real Run 72 recovers all 8 Defender grants (including 3 [CR2] 
     ['CR3', ts72Cp.rounds.CR3],
     ['CR4', ts72Cp.rounds.CR4],
   ]);
-  assert.equal(hgDef.length, 8, `Expected 8 Defender grants in harvestSideGrants, got ${hgDef.length}`);
+  assert.equal(hgDef.length, 9, `Expected 9 Defender grants in harvestSideGrants (HF16 captures CR2 I affirm that...), got ${hgDef.length}`);
   assert.ok(hgDef.some(g => g.round === 'CR2' && g.text.includes('Granted: they are called husband and wife.')));
   assert.ok(hgDef.some(g => g.round === 'CR2' && g.text.includes("Granted that he is David's seed in the flesh.")));
   assert.ok(hgDef.some(g => g.round === 'CR2' && g.text.includes('Granted that the title is used.')));

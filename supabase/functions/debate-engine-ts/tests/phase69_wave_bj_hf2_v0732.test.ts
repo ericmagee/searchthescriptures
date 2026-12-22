@@ -158,8 +158,8 @@ async function main(): Promise<void> {
   // -------------------------------------------------------------------------
   // T0: Version, Plain 0-byte parity, N1 alignment & prompt checks
   // -------------------------------------------------------------------------
-  await test('T0: SERVICE_VERSION=0.73.15, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2/3 prompts', () => {
-    assert.equal(SERVICE_VERSION, '0.73.15');
+  await test('T0: SERVICE_VERSION=0.73.16, Plain csys/dsys 0-byte diff, N1 wording alignment & Hotfix 2/3 prompts', () => {
+    assert.equal(SERVICE_VERSION, '0.73.16');
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',
       defenderProfile: 'oracle',
@@ -404,18 +404,30 @@ async function main(): Promise<void> {
         { id: 'V8', kind: 'answer_check', grade: 'MISSES', layers: GOOD_4L_HEB714, reason: 'misses' },
       ],
     };
-    cp.panel_judgments = ['sol', 'chatgpt', 'ergo'].map(seat => ({
-      seat,
-      fam: seat === 'ergo' ? 'bedrock' : 'openai',
-      api_model: seat,
-      role: 'panel',
-      raw_text: '',
-      removed: false,
-      drv_uncured: 0,
-      verdict_ledger: blind,
-      derived_outcome: deriveSeatOutcome(blind),
-      conversation_messages: [{ role: 'user', content: 'judge' }],
-    })) as never;
+    cp.panel_judgments = ['sol', 'chatgpt', 'ergo'].map(seat => {
+      // HF16: seed 1/3 blind MISSES on ergo so V8 passes the 0/3-blind MISSES guard to sol & chatgpt
+      const seatBlind: VerdictLedger =
+        seat === 'ergo'
+          ? {
+              ...blind,
+              answer_checks: blind.answer_checks.map(a =>
+                a.id === 'V8' ? { ...a, grade: 'MISSES' as const } : a,
+              ),
+            }
+          : blind;
+      return {
+        seat,
+        fam: seat === 'ergo' ? 'bedrock' : 'openai',
+        api_model: seat,
+        role: 'panel',
+        raw_text: '',
+        removed: false,
+        drv_uncured: 0,
+        verdict_ledger: seatBlind,
+        derived_outcome: deriveSeatOutcome(seatBlind),
+        conversation_messages: [{ role: 'user', content: 'judge' }],
+      };
+    }) as never;
 
     const longReason = 'r'.repeat(4300);
     const transports = {

@@ -576,7 +576,10 @@ export function matchMeansHoldGrant(
 }
 
 const EXPANDED_GRANT_RE =
-  /\bwhich\s+(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\b|(?:^|[,;]\s*|\band\s+)(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\s+(?:it|that|this)(?=\s*(?:[,.;!?]|$))|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+that\b|\bas\s+(?:I|we)\s+(?:already\s+|previously\s+|earlier\s+|have\s+)?granted\b/gi;
+  /\bwhich\s+(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\b|(?:^|[,;]\s*|\band\s+|\[L[1-4]\]\s+)(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\s+(?:(?:it|that|this)(?=\s*(?:[,.;!?]|$))|that\b|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}|[CD]\d+\b)|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+that\b|\bas\s+(?:I|we)\s+(?:already\s+|previously\s+|earlier\s+|have\s+)?granted\b|\b([CD]\d+)\s+is\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirmed\b/gi;
+
+const EXPANDED_GRANT_OWN_LINK_RE =
+  /\b(?:my|our)\s+(?:link|chain|claim|position|premise|thesis|keystone)\b|\bLINK\s+\d+\b/i;
 
 const EXPANDED_GRANT_FRAME_DISQUALIFY_RE =
   /\b(?:false|untrue|wrong|deny|denies|denied|refuse|refuses|refused|reject|rejects|rejected|says|said|say|claims?|claimed|asserts?|asserted|argues?|argued|contends?|contended|charges?|charged|alleges?|alleged|supposes?|supposed|thinks?|thought|suggests?|suggested|writes?|wrote|accuses?|accused|if|whether|unless|though|although)\b/i;
@@ -585,19 +588,26 @@ const EXPANDED_GRANT_NEG_MODAL_RE =
   /\b(?:not|no|never|nor|neither|cannot|can't|don't|doesn't|didn't|won't|wouldn't|shouldn't|couldn't|mustn't|mightn't|should|would|could|can|may|might|must|do|did|does)\b/i;
 
 /**
- * Wave BJ Hotfix 15 (`BUG-TS74-2` / `WALL-16491 B2 & D4`):
- * Matches the 4 plain-English own-grant phrasings missed by `grantRe`
- * (`"which I affirm"`, `"I affirm it/that/this"`, `"I agree that"`, `"as I granted"`)
+ * Wave BJ Hotfix 15 (`BUG-TS74-2` / `WALL-16491 B2 & D4`) + Hotfix 16 (`BUG-TS75-5`):
+ * Matches plain-English own-grant phrasings missed by `grantRe`
+ * (`"which I affirm"`, `"I affirm it/that/this"`, `"I affirm that ..."`, `"I affirm <Book Ch:V>"`,
+ * `"I affirm <oppLink>"`, `"<oppLink> is affirmed"`, `"I agree that"`, `"as I granted"`)
  * strictly on unquoted text while:
  *  - rejecting sentence-level attribution, conditional, falsity, refusal, and interrogative framing;
+ *  - rejecting own-link affirmations (Defender `D<n>`, Challenger `C<n>`, `LINK <n>`, `my link/chain`);
  *  - rejecting `"as I granted"` immediately followed by negation (`no|not|nothing|none|neither|never`);
  *  - scoping negation/modal auxiliary checks to the owning grant clause (after a comma boundary for
  *    subordinate/appended `"which I affirm"`, `"and I affirm it"`, and `", as I granted"`) so real
  *    grants of negative propositions (`"Matthew 1:18 does not name the act, which I affirm."`) match.
  */
-export function matchExpandedGrantPhrase(sUnquoted: string): RegExpExecArray | null {
+export function matchExpandedGrantPhrase(
+  sUnquoted: string,
+  side?: 'DEFENDER' | 'CHALLENGER',
+  roundKey?: string,
+): RegExpExecArray | null {
   const text = String(sUnquoted || '');
   if (!text) return null;
+  const rkUp = String(roundKey || '').trim().toUpperCase();
   EXPANDED_GRANT_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = EXPANDED_GRANT_RE.exec(text)) !== null) {
@@ -619,6 +629,40 @@ export function matchExpandedGrantPhrase(sUnquoted: string): RegExpExecArray | n
     // Reject `"as I granted no/nothing/not/none/neither/never ..."`
     if (/^as\s+/i.test(matched) && /^\s+(?:no|not|nothing|none|neither|never)\b/i.test(afterAll)) {
       continue;
+    }
+    // Hotfix 16 (`BUG-TS75-5` Rev 2): in opening Round 1 (`CR1`), Challenger has not spoken yet, so
+    // NO `"I affirm ..."` / `"<id> is affirmed"` opening thesis can be a grant; in `DR1`, block
+    // bare `"I affirm that ..."` / `"I affirm <Book Ch:V>"` opening theses while allowing explicit
+    // opponent-link affirmations (`"D<n> is affirmed"` / `"I affirm D<n>"`).
+    const passiveLinkId = m[1] ? m[1].toUpperCase() : '';
+    const directLinkMatch = matched.match(/\baffirm\s+([CD]\d+)\b/i);
+    if (rkUp === 'CR1' && /\baffirm(?:ed)?\b/i.test(matched)) {
+      continue;
+    }
+    if (rkUp === 'DR1' && /\baffirm\b/i.test(matched) && !passiveLinkId && !directLinkMatch) {
+      continue;
+    }
+    // Hotfix 16 (`BUG-TS75-5`): side-aware guard for `"I affirm <id>"` / `"<id> is affirmed"`
+    // so a side affirming its OWN link (`D<n>` for Defender, `C<n>` for Challenger, or `LINK N` /
+    // `my link/chain`) is NEVER misclassified as a grant.
+    if (passiveLinkId) {
+      if (!side) continue;
+      const isOwnLink = side === 'DEFENDER' ? passiveLinkId.startsWith('D') : passiveLinkId.startsWith('C');
+      if (isOwnLink) continue;
+    }
+    if (directLinkMatch) {
+      const lid = directLinkMatch[1].toUpperCase();
+      if (!side) continue;
+      const isOwnLink = side === 'DEFENDER' ? lid.startsWith('D') : lid.startsWith('C');
+      if (isOwnLink) continue;
+    }
+    if (/\baffirm\s+that\b/i.test(matched)) {
+      const restOfSent = nextEndRel >= 0 ? afterAll.slice(0, nextEndRel) : afterAll;
+      if (EXPANDED_GRANT_OWN_LINK_RE.test(restOfSent)) continue;
+      if (side) {
+        const ownLinkRefRe = side === 'DEFENDER' ? /\bD\d+\b/ : /\bC\d+\b/;
+        if (ownLinkRefRe.test(restOfSent)) continue;
+      }
     }
     const clauseBefore = text.slice(sentStart, idx);
     if (EXPANDED_GRANT_FRAME_DISQUALIFY_RE.test(clauseBefore)) continue;
@@ -787,7 +831,7 @@ export function buildGrantsLists(
             });
           }
         }
-        if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine) && !matchExpandedGrantPhrase(ownUnquotedLine)) {
+        if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine) && !matchExpandedGrantPhrase(ownUnquotedLine, side, rk)) {
           continue;
         }
         const sentences = workLine.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
@@ -795,7 +839,7 @@ export function buildGrantsLists(
           const s = sent.trim();
           if (s.length < 12) continue;
           const sUnquoted = s.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-          if (!grantRe.test(sUnquoted) && !matchExpandedGrantPhrase(sUnquoted)) continue;
+          if (!grantRe.test(sUnquoted) && !matchExpandedGrantPhrase(sUnquoted, side, rk)) continue;
           const norm = `${rk}:${s.toLowerCase().replace(/\s+/g, ' ')}`;
           if (seen.has(norm)) continue;
           seen.add(norm);

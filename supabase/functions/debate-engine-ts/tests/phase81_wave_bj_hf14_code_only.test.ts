@@ -1,5 +1,5 @@
 /**
- * Phase 81 Verification Suite: Wave BJ Hotfix 14 (`v0.73.15`, Strictly Code-Only -- ZERO Prompt Edits)
+ * Phase 81 Verification Suite: Wave BJ Hotfix 14 (`v0.73.16`, Strictly Code-Only -- ZERO Prompt Edits)
  *
  * Covers all 7 Hotfix 14 items against real stored Run 73 (`inputs/ts73/checkpoint.json`,
  * `inputs/ts73/debate_enforcer_log.json`), 19 stored fixture runs (`inputs/hf13_k1_n1_fixtures.json`),
@@ -25,7 +25,7 @@
  *  - T7 (W1 Bug 3 code guard): `filterUnbackedMidDebateReassertions` drops `after_r3` `REASSERTION`
  *    entries when no prior `WITHDRAWAL` / `NARROWING` / `CONCESSION` exists for that side in `after_r2`,
  *    and keeps backed reassertions when a prior `WITHDRAWAL` / `NARROWING` / `CONCESSION` exists.
- *  - T8 (Hard Locks): `SERVICE_VERSION === '0.73.15'`, Plain `csys`/`dsys` 0-byte locked, 0 `DG-`/`Sight`
+ *  - T8 (Hard Locks): `SERVICE_VERSION === '0.73.16'`, Plain `csys`/`dsys` 0-byte locked, 0 `DG-`/`Sight`
  *    in plain prompts.
  */
 
@@ -84,7 +84,7 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
   }
 }
 
-console.log('=== Phase 81: Wave BJ Hotfix 14 Rev 2 (v0.73.15, Code-Only) ===\n');
+console.log('=== Phase 81: Wave BJ Hotfix 14 Rev 2 (v0.73.16, Code-Only) ===\n');
 
 // W1 WALL-16458: fail loudly if Run 73 fixture inputs are missing (never skip in silence)
 assert.ok(fs.existsSync(TS73_CP_PATH), `Required TS73 checkpoint missing: ${TS73_CP_PATH}`);
@@ -404,7 +404,7 @@ await test('T2 (W1 Bug 2): Parenthetical C1..C6 headings fall through to [L4] on
 await test('T3 (W1 Bug 4): extractSynthesisGiveGroundClaims resolves TS73 grant headings while preserving S-E false-claim detection', () => {
   if (ts73Cp) {
     const synClaims = extractSynthesisGiveGroundClaims(ts73Cp.synthesis, ts73Cp.rounds);
-    assert.equal(synClaims.length, 5, `TS73 synthesis must extract 5 grant heading items, got ${synClaims.length}`);
+    assert.equal(synClaims.length, 6, `TS73 synthesis must extract 6 grant/narrowing heading items (HF16 captures Challenger narrowing for C4), got ${synClaims.length}`);
     for (const item of synClaims) {
       assert.notEqual(
         item.own_give_ground,
@@ -413,7 +413,7 @@ await test('T3 (W1 Bug 4): extractSynthesisGiveGroundClaims resolves TS73 grant 
       );
     }
     const chalItems = synClaims.filter(x => x.side === 'CHALLENGER');
-    assert.equal(chalItems.length, 4);
+    assert.equal(chalItems.length, 5);
     assert.ok(
       chalItems.some(x => x.own_give_ground.includes('I hold this.') || x.own_give_ground.includes('[DR1]')),
       'Challenger synthesis items must surface real DR1..DR3 quotes/holds',
@@ -949,8 +949,8 @@ await test('T7 (W1 Bug 3 + W4 WALL-16445 3(c) code guard): filterUnbackedMidDeba
   }
 });
 
-await test('T8 (Hard Locks & Ruling 77): SERVICE_VERSION=0.73.15 & Plain csys/dsys 0-byte locked with 0 DG/Sight tokens', () => {
-  assert.equal(SERVICE_VERSION, '0.73.15');
+await test('T8 (Hard Locks & Ruling 77): SERVICE_VERSION=0.73.16 & Plain csys/dsys 0-byte locked with 0 DG/Sight tokens', () => {
+  assert.equal(SERVICE_VERSION, '0.73.16');
   const oracleDefPlainChal = buildInitSystemPrompts({
     defenderProfile: 'oracle',
     challengerProfile: 'plain',
