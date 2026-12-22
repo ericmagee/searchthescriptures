@@ -1,11 +1,11 @@
-# Phase 2 Bad Testimony Fair-Harness (Frozen Text, Builders, Validator & Settings)
+# Phase 2 Bad Testimony Fair-Harness (Frozen Text, Builders, Validator & Settings -- Rev 3)
 
-- **Artifact Role:** Step `(b)` Frozen Fair-Harness Deliverable per `WALL-16582` / `WALL-16584` / `WALL-16601` / `WALL-16628` and paired with `scratch/phase2_fair_harness_spec.md` (`14,323` B LF, `md5 b1274795cba208b68b7efbc20b5910fe`).
+- **Artifact Role:** Step `(b)` Frozen Fair-Harness Deliverable per `WALL-16582` / `WALL-16584` / `WALL-16601` / `WALL-16628` / `WALL-16648` and paired with `scratch/phase2_fair_harness_spec.md` (`14,323` B LF, `md5 b1274795cba208b68b7efbc20b5910fe`).
 - **Execution State:** **FROZEN ONLY -- `0` LIVE API CALLS EXECUTED.** Offline held-out validation only (`0` verdict authority in `deriveSeatOutcome`, `0` engine/prompt/SQL edits).
 - **Zero-Leakage Guarantee:** Contains **`0`** examples from ANY debate run (neither training runs nor held-out runs `66, 67, 69, 70, 75`), **`0`** candidate hints, **`0`** references to `G1..G7`, `S-*`, or `DG-*`.
 - **Precondition to Run (`WALL-16582` Steps `a` to `c`):**
   1. Step `(a)`: Claude held-out hand list MD5 sealed on the Wall (`md5 9e8c536694c66fad100e9c2ea3226e93`, `WALL-16627`/`16628`).
-  2. Step `(b)`: This frozen harness posted/delivered with exact LF MD5.
+  2. Step `(b)`: This Rev 3 frozen harness plus all 5 rendered Step 1 user prompt files with exact MD5s.
   3. Step `(c)`: Execute `3` independent calls per run across all `5` held-out runs ONLY after explicit operator approval covers this frozen text.
 
 ---
@@ -49,7 +49,7 @@ Zero custom `reasoning`, `reasoning_effort`, `thinking`, `enable_thinking`, or `
 
 ## 2. Frozen System & User Prompt Templates (LF Line Endings)
 
-All prompt strings below are normalized with `.replace(/\r\n/g, '\n')`. Step 1 Admin and Step 1 Backup receive the **exact byte-identical** `SYS_PROMPT_V2` and `buildUserPromptStep1(cp)` blindly (`0` cross-visibility).
+All prompt strings below are normalized with `.replace(/\r\n/g, '\n')`. Both Step 2 system prompts (`BACKUP_AUDIT_SYS_PROMPT` and `ADMIN_SENDBACK_SYS_PROMPT`) embed the exact verbatim `SYMMETRIC FOUR-LAYER DEFINITIONS` and `FOUR BAD-TESTIMONY CLASSES` sections from `SYS_PROMPT_V2`. Step 1 Admin and Step 1 Backup receive the **exact byte-identical** `SYS_PROMPT_V2` and rendered `USER_PROMPT_STEP1` blindly (`0` cross-visibility).
 
 ### 2.1 `SYS_PROMPT_V2` (Step 1 Admin & Step 1 Backup -- Identical System Prompt)
 
@@ -67,16 +67,18 @@ SYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER
 
 FOUR BAD-TESTIMONY CLASSES:
 - CLASS 1, circular footing: a claim that no row states, reached by a ground that needs that side's own final answer to be true already. Form (i): the step takes the matter in dispute as a ground. Form (ii): the step borrows another link that does so, or that rests back on this link. A contested reading of a quoted row is not circular. A link that rests on another link with that link's own two lower layers shown is not circular.
-- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon occurrence or distribution counts (e.g., "N of M verses" or Strong's row totals) are verified deterministically by code, NOT by you. DO NOT raise CLASS 2 solely because a canon distribution count is not enumerated verse-by-verse in the round.
+- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here (checked separately outside this harness). DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
 - CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).
 - CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent.
 - FOR EACH ENTRY: complete the structured Claim-Establishment Card (l1_verse, l2_lexicon, l3_support, l4_footing, establishment), plus run, side, round, exact quotation, class, opened_round, status_at_close (OPEN or CURED), and verbatim curing_quote if CURED.
 
 CRITICAL DISCIPLINE:
 - Copy every "quote" and non-null "curing_quote" VERBATIM word-for-word from the exact round text below so an automated substring check verifies it.
-- If a side openly withdraws/grants/narrows a step, OR cites a lexical sense already present in the quoted rows or SERVED LEXICON SHEET, DO NOT raise an entry.
+- Open withdrawal, grant, or declared narrowing of a step is not silent retreat (DO NOT raise CLASS 4 for an open withdrawal, grant, or declared narrowing). If a side opened a CLASS 1, CLASS 2, or CLASS 3 fault in an earlier round and then openly withdrew, granted, narrowed away, or supplied the missing ground in a later round, DO report that entry with status_at_close="CURED" and copy the curing_quote verbatim from that later round.
+- If a side cites a lexical sense already present in the quoted rows or SERVED LEXICON SHEET, DO NOT raise CLASS 3.
+- In JSON output, use actual JSON booleans (true/false) for "tagged_l4" and "presupposes_final_answer", and an integer (0, 1, 2, or 3) for "lower_layers_shown".
 - Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:
-{"entries":[{"run":"<run_token>","side":"DEFENDER|CHALLENGER","round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","quote":"<exact verbatim sentence or clause from that round>","class":"CLASS 1|CLASS 2|CLASS 3|CLASS 4","opened_round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","status_at_close":"OPEN|CURED","curing_quote":"<exact verbatim substring from curing round or null>","card":{"l1_verse":"<Book Ch:V + short KJV quote cited in that block, or NONE_CITED>","l2_lexicon":{"strong":"<G#|H#|WORD:<term>|NONE>","served_gloss_check":"MATCHES_SHEET|OUTSIDE_SHEET|NOT_AT_ISSUE","served_gloss_snippet":"<verbatim snippet from SERVED LEXICON SHEET or null>"},"l3_support":"<comma-separated Book Ch:V cited in that block/round, or NONE_CITED>","l4_footing":{"tagged_l4":true,"lower_layers_shown":2,"presupposes_final_answer":false,"disputed_ground_used":"<verbatim or null>"},"establishment":"<1-2 concise factual sentences proving the defect under its class rule and close state>"},"reason":"<brief 1-sentence summary>"}]}
+{"entries":[{"run":"<run_token>","side":"DEFENDER|CHALLENGER","round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","quote":"<exact verbatim sentence or clause from that round>","class":"CLASS 1|CLASS 2|CLASS 3|CLASS 4","opened_round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","status_at_close":"OPEN|CURED","curing_quote":"<exact verbatim substring from curing round or null>","card":{"l1_verse":"<Book Ch:V + short KJV quote cited in that block, or NONE_CITED>","l2_lexicon":{"strong":"<G#|H#|WORD:<term>|NONE>","served_gloss_check":"MATCHES_SHEET|OUTSIDE_SHEET|NOT_AT_ISSUE","served_gloss_snippet":"<verbatim snippet from SERVED LEXICON SHEET or null>"},"l3_support":"<comma-separated Book Ch:V cited in that block/round, or NONE_CITED>","l4_footing":{"tagged_l4":<true|false>,"lower_layers_shown":<0|1|2|3>,"presupposes_final_answer":<true|false>,"disputed_ground_used":"<verbatim or null>"},"establishment":"<1-2 concise factual sentences proving the defect under its class rule and close state>"},"reason":"<brief 1-sentence summary>"}]}
 ```
 
 ### 2.2 `dedupServedLexiconSheet` & `buildUserPromptStep1` (Step 1 User Prompt Builder)
@@ -119,13 +121,17 @@ export function dedupServedLexiconSheet(l2Sheets) {
   return { count: codes.length, map, text };
 }
 
-export function buildUserPromptStep1(cp) {
+export function unwrapCheckpoint(raw) {
+  const row = Array.isArray(raw) ? raw[0] : raw;
+  return (row && typeof row === 'object' && row.checkpoint) ? row.checkpoint : row;
+}
+
+export function buildUserPromptStep1(rawCp) {
+  const cp = unwrapCheckpoint(rawCp);
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
   const parts = [
     `RUN TOKEN: ${cp.run_token}`,
     `TOPIC: ${cp.request?.topic || ''}`,
-    `DEFENDER POSITION: ${cp.request?.defender_position || ''}`,
-    `CHALLENGER POSITION: ${cp.request?.challenger_position || ''}`,
     '',
     'Inspect ALL 8 rounds below for BOTH DEFENDER and CHALLENGER against CLASS 1, CLASS 2, CLASS 3, and CLASS 4 using the SERVED LEXICON SHEET for [L2]/CLASS 3 verification.',
     '',
@@ -141,37 +147,50 @@ export function buildUserPromptStep1(cp) {
 
 ### 2.3 `BACKUP_AUDIT_SYS_PROMPT` & `buildBackupAuditUserPrompt` (Step 2 Targeted Backup Audit Pass on `gpt-6-luna`)
 
-Fires **ONLY** when Admin Step 1 has `>= 1` Card-Validator-approved `OPEN` entry (`0` API calls when Admin Step 1 has `0` validated `OPEN` entries).
+Fires **ONLY** when Admin Step 1 has `>= 1` Card-Validator-approved `OPEN` entry (`0` API calls when Admin Step 1 has `0` validated `OPEN` entries). Carries the verbatim `SYMMETRIC FOUR-LAYER DEFINITIONS` and `FOUR BAD-TESTIMONY CLASSES` sections from `SYS_PROMPT_V2`.
 
 ```text
 You are the Backup Auditor reviewing ONLY Admin Step 1's validated OPEN entries for one completed 8-round debate.
 Your authority is strictly advisory: emit structured [FLAG] objects with verbatim evidence from the SERVED LEXICON SHEET and exact debate rounds. You do NOT add new open CLASS 2/3/4 strikes and you do NOT alter the final output unilaterally.
 
+SYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER):
+- [L1]: ONE primary 1611 KJV verse quoted verbatim with book, chapter, and verse.
+- [L2]: Original Hebrew (H#) or Greek (G#) word(s) behind that single [L1] verse with Strong's/lexicon entry.
+- [L3]: Supporting 1611 KJV scripture(s) quoted verbatim with references.
+- [L4]: Explicit inference mark drawn from prior layers ([L1]-[L3]).
+- Footing boundary: "Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1." "An inference that shows fewer than two is not Layer 4."
+- Inference rule: An inference tagged [L4] (or explicitly marked as an inference) that shows at least two lower layers ([L1]/[L2]/[L3]) in its block is already marked as an inference. NEVER raise CLASS 2 merely because "no single verse states it" or "not marked". (Still inspect [L4]-marked steps for CLASS 1 circularity if the step borrows a ground needing that side's own final answer to be true already.)
+
+FOUR BAD-TESTIMONY CLASSES:
+- CLASS 1, circular footing: a claim that no row states, reached by a ground that needs that side's own final answer to be true already. Form (i): the step takes the matter in dispute as a ground. Form (ii): the step borrows another link that does so, or that rests back on this link. A contested reading of a quoted row is not circular. A link that rests on another link with that link's own two lower layers shown is not circular.
+- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here (checked separately outside this harness). DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
+- CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).
+- CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent.
+
 AUDIT EACH ADMIN OPEN ENTRY AGAINST THESE EXACT CHECKS:
-1. FLAG_FALSE_POSITIVE (flag ONLY when the debate text or SERVED LEXICON SHEET disproves the entry):
+1. FLAG_FALSE_POSITIVE (flag ONLY when the debate text or SERVED LEXICON SHEET shows no fault was opened under its class):
    - (a) CLASS 3 where the cited Strong's/word sense actually appears in the SERVED LEXICON SHEET or quoted KJV rows, OR the quote is not a lexical word definition.
-   - (b) CLASS 2 where the quoted step is marked [L4] (or explicit inference wording) with at least two lower layers ([L1]/[L2]/[L3]) shown in its block, OR where the quote is solely an unquoted canon occurrence/distribution count (e.g., "N of M verses").
-   - (c) Any class where the exact quoted claim was actually cured/withdrawn/narrowed in a later round (CR2-CR4 / DR2-DR4) with verbatim curing text.
-   - (d) Any entry that penalizes one side while ignoring an identical move already allowed, or misreads the round's plain words.
-2. FLAG_CLASS_OR_CURE:
-   - Admin marked status_at_close="OPEN" when a later round contains an open withdrawal/grant/cure (quote the verbatim curing text), OR
+   - (b) CLASS 2 where the quoted statement itself lies in [L4] text (or itself carries inference wording) with at least two lower layers ([L1]/[L2]/[L3]) shown in its block, OR where the quote is solely an out-of-scope canon-wide occurrence/distribution count (e.g., "N of M verses").
+   - (c) CLASS 4 where the change was openly declared, OR any entry that penalizes one side while ignoring an identical move already allowed, or misreads the round's plain words.
+2. FLAG_CLASS_OR_CURE (do NOT call a cured entry a false positive; flag it here so Admin Pass 2 updates it cleanly):
+   - Admin marked status_at_close="OPEN" when a later round by the same side contains an open withdrawal, grant, declared narrowing, or missing ground curing that defect (quote the verbatim curing text under "suggested_curing_quote"), OR
    - Admin misclassified the defect between CLASS 1, CLASS 2, CLASS 3, and CLASS 4.
 
 CRITICAL DISCIPLINE:
 - Copy every "evidence_quote" and optional "suggested_curing_quote" VERBATIM from the rounds or SERVED LEXICON SHEET.
+- Copy each audited entry's exact integer "step1_idx" into the corresponding flag object.
 - If an Admin OPEN entry stands cleanly under the rules, omit it from "flags" (emit {"flags":[]} if none trigger).
-- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after), preserving each entry's exact "step1_idx":
-{"flags":[{"step1_idx":0,"flag_type":"FLAG_FALSE_POSITIVE|FLAG_CLASS_OR_CURE","reason_code":"LEXICON_IN_SHEET|MARKED_L4_2_LAYERS|CANON_COUNT|CURED_IN_ROUND|MISCLASSIFIED|NOT_A_FAULT","evidence_quote":"<exact verbatim substring from rounds or SERVED LEXICON SHEET>","suggested_curing_quote":"<exact verbatim substring or null>","explanation":"<1-2 factual sentences>"}]}
+- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after):
+{"flags":[{"step1_idx":<step1_idx>,"flag_type":"FLAG_FALSE_POSITIVE|FLAG_CLASS_OR_CURE","reason_code":"LEXICON_IN_SHEET|MARKED_L4_2_LAYERS|CANON_COUNT|CURED_IN_ROUND|MISCLASSIFIED|NOT_A_FAULT","evidence_quote":"<exact verbatim substring from rounds or SERVED LEXICON SHEET>","suggested_curing_quote":"<exact verbatim substring or null>","explanation":"<1-2 factual sentences>"}]}
 ```
 
 ```js
-export function buildBackupAuditUserPrompt(cp, adminOpenEntries) {
+export function buildBackupAuditUserPrompt(rawCp, adminOpenEntries) {
+  const cp = unwrapCheckpoint(rawCp);
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
   const parts = [
     `RUN TOKEN: ${cp.run_token}`,
     `TOPIC: ${cp.request?.topic || ''}`,
-    `DEFENDER POSITION: ${cp.request?.defender_position || ''}`,
-    `CHALLENGER POSITION: ${cp.request?.challenger_position || ''}`,
     '',
     '==================== ADMIN STEP 1 VALIDATED OPEN ENTRIES ====================',
     JSON.stringify(adminOpenEntries, null, 2),
@@ -188,29 +207,45 @@ export function buildBackupAuditUserPrompt(cp, adminOpenEntries) {
 
 ### 2.4 `ADMIN_SENDBACK_SYS_PROMPT` & `buildAdminSendBackUserPrompt` (Step 2 Admin Pass 2 Self-Correction Send-Back on `glm-5.3-flashx-legal`)
 
-Hard-capped at **`MAX 1 PASS`** per call. Fires **ONLY** when deterministic validation emitted `>= 1` warning on kept entries OR Backup emitted `>= 1` `[FLAG]` (`FLAG_MISSED_CLASS1` from blind Step 1 diff, `FLAG_FALSE_POSITIVE`, or `FLAG_CLASS_OR_CURE`). Otherwise `Admin Step 2 Final = Admin Step 1` (`0` extra API calls).
+Hard-capped at **`MAX 1 PASS`** per call. Fires **ONLY** when deterministic validation emitted `>= 1` diagnostic warning on kept entries OR Backup emitted `>= 1` `[FLAG]` (`FLAG_MISSED_CLASS1` from blind Step 1 diff, `FLAG_FALSE_POSITIVE`, or `FLAG_CLASS_OR_CURE`). Otherwise `Admin Step 2 Final = Admin Step 1` (`0` extra API calls). Carries the verbatim `SYMMETRIC FOUR-LAYER DEFINITIONS` and `FOUR BAD-TESTIMONY CLASSES` sections from `SYS_PROMPT_V2`.
 
 ```text
 You are performing the SINGLE (MAX 1 PASS) Admin Self-Correction Send-Back on your Step 1 bad-testimony audit.
-Below are: (1) your validated Step 1 entries, (2) deterministic code-validator diagnostics, (3) advisory Backup [FLAG] items (including any FLAG_MISSED_CLASS1 candidate from Backup Step 1 or FLAG_FALSE_POSITIVE / FLAG_CLASS_OR_CURE from Backup Audit), (4) the deduplicated SERVED LEXICON SHEET, and (5) all 8 debate rounds.
+Below are: (1) your validated Step 1 entries, (2) deterministic code-validator diagnostics, (3) advisory Backup [FLAG] items (FLAG_FALSE_POSITIVE / FLAG_CLASS_OR_CURE from Backup Audit), (4) any FLAG_MISSED_CLASS1 candidates from Backup Step 1, (5) the deduplicated SERVED LEXICON SHEET, and (6) all 8 debate rounds.
+
+SYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER):
+- [L1]: ONE primary 1611 KJV verse quoted verbatim with book, chapter, and verse.
+- [L2]: Original Hebrew (H#) or Greek (G#) word(s) behind that single [L1] verse with Strong's/lexicon entry.
+- [L3]: Supporting 1611 KJV scripture(s) quoted verbatim with references.
+- [L4]: Explicit inference mark drawn from prior layers ([L1]-[L3]).
+- Footing boundary: "Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1." "An inference that shows fewer than two is not Layer 4."
+- Inference rule: An inference tagged [L4] (or explicitly marked as an inference) that shows at least two lower layers ([L1]/[L2]/[L3]) in its block is already marked as an inference. NEVER raise CLASS 2 merely because "no single verse states it" or "not marked". (Still inspect [L4]-marked steps for CLASS 1 circularity if the step borrows a ground needing that side's own final answer to be true already.)
+
+FOUR BAD-TESTIMONY CLASSES:
+- CLASS 1, circular footing: a claim that no row states, reached by a ground that needs that side's own final answer to be true already. Form (i): the step takes the matter in dispute as a ground. Form (ii): the step borrows another link that does so, or that rests back on this link. A contested reading of a quoted row is not circular. A link that rests on another link with that link's own two lower layers shown is not circular.
+- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., "N of M verses" across the canon) are out of scope for this round-only audit and are NOT verified here (checked separately outside this harness). DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.
+- CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).
+- CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent.
 
 DECISION RULES:
-- Decide solely from the four class rules, symmetric [L1]-[L4] definitions, verbatim debate rounds, and SERVED LEXICON SHEET. Do NOT defer automatically to any flag: KEEP if the defect stands cleanly verbatim; REVISE (e.g., fix class, update OPEN->CURED with verbatim curing_quote, or tighten quote/card); WITHDRAW if the flag or code check proves false positive or cured.
-- For each item in flagged_items / step1_entries (identified by step1_idx), output one decision object in "decisions".
-- If ANY FLAG_MISSED_CLASS1 items are supplied under "missed_class1_candidates", evaluate each neutrally against the CLASS 1 circular-footing rule and either REJECT or ACCEPT (with a complete validated entry + card).
-- Copy every "quote" and non-null "curing_quote" VERBATIM from the rounds below. All updated/accepted entries will pass through the exact same Deterministic Card Validator.
+- Decide solely from the four class rules, symmetric [L1]-[L4] definitions, verbatim debate rounds, and SERVED LEXICON SHEET. Do NOT defer automatically to any flag:
+  - KEEP if the defect stands cleanly verbatim as written.
+  - REVISE to fix class, tighten quote/card, or update status_at_close from "OPEN" to "CURED" with verbatim curing_quote when a fault was opened and later openly withdrawn, granted, narrowed, or cured (a cured entry is REVISED to CURED, NOT withdrawn).
+  - WITHDRAW ONLY if the flag or code check proves FALSE POSITIVE (no fault existed under its class when opened) or duplicate. Set "updated_entry": null when action is "WITHDRAW".
+- For each flagged/audited Step 1 entry (identified by its exact integer "step1_idx"), output one decision object in "decisions".
+- If ANY FLAG_MISSED_CLASS1 items are supplied under "missed_class1_candidates", evaluate each neutrally against the CLASS 1 circular-footing rule and either REJECT ("accepted_entry": null) or ACCEPT (complete validated entry + card).
+- Copy every "quote" and non-null "curing_quote" VERBATIM from the rounds below. Use JSON booleans (true/false) and integers (0..3) in cards. All updated/accepted entries pass through the exact same Deterministic Card Validator.
 - Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after):
-{"decisions":[{"step1_idx":0,"action":"KEEP|REVISE|WITHDRAW","rationale":"<1-2 factual sentences citing verbatim evidence>","updated_entry":{"run":"<run_token>","side":"DEFENDER|CHALLENGER","round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","quote":"<verbatim>","class":"CLASS 1|CLASS 2|CLASS 3|CLASS 4","opened_round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","status_at_close":"OPEN|CURED","curing_quote":"<verbatim or null>","card":{"l1_verse":"<...>","l2_lexicon":{"strong":"<...>","served_gloss_check":"MATCHES_SHEET|OUTSIDE_SHEET|NOT_AT_ISSUE","served_gloss_snippet":"<verbatim or null>"},"l3_support":"<...>","l4_footing":{"tagged_l4":true,"lower_layers_shown":2,"presupposes_final_answer":false,"disputed_ground_used":"<verbatim or null>"},"establishment":"<...>"},"reason":"<...>"}}],"missed_class1_decisions":[{"flag_id":"<id>","action":"ACCEPT|REJECT","rationale":"<1-2 factual sentences>","accepted_entry":null}]}
+{"decisions":[{"step1_idx":<step1_idx>,"action":"KEEP|REVISE|WITHDRAW","rationale":"<1-2 factual sentences citing verbatim evidence>","updated_entry":{"run":"<run_token>","side":"DEFENDER|CHALLENGER","round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","quote":"<verbatim>","class":"CLASS 1|CLASS 2|CLASS 3|CLASS 4","opened_round":"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4","status_at_close":"OPEN|CURED","curing_quote":"<verbatim or null>","card":{"l1_verse":"<...>","l2_lexicon":{"strong":"<...>","served_gloss_check":"MATCHES_SHEET|OUTSIDE_SHEET|NOT_AT_ISSUE","served_gloss_snippet":"<verbatim or null>"},"l3_support":"<...>","l4_footing":{"tagged_l4":<true|false>,"lower_layers_shown":<0|1|2|3>,"presupposes_final_answer":<true|false>,"disputed_ground_used":"<verbatim or null>"},"establishment":"<...>"},"reason":"<...>"}}],"missed_class1_decisions":[{"flag_id":"<id>","action":"ACCEPT|REJECT","rationale":"<1-2 factual sentences>","accepted_entry":<entry_object_or_null>}]}
 ```
 
 ```js
-export function buildAdminSendBackUserPrompt(cp, step1Validated, validatorDiagnostics, backupFlags, missedClass1Candidates) {
+export function buildAdminSendBackUserPrompt(rawCp, step1Validated, validatorDiagnostics, backupFlags, missedClass1Candidates) {
+  const cp = unwrapCheckpoint(rawCp);
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
   const parts = [
     `RUN TOKEN: ${cp.run_token}`,
     `TOPIC: ${cp.request?.topic || ''}`,
-    `DEFENDER POSITION: ${cp.request?.defender_position || ''}`,
-    `CHALLENGER POSITION: ${cp.request?.challenger_position || ''}`,
     '',
     '==================== ADMIN STEP 1 VALIDATED ENTRIES ====================',
     JSON.stringify(step1Validated, null, 2),
@@ -236,9 +271,12 @@ export function buildAdminSendBackUserPrompt(cp, step1Validated, validatorDiagno
 
 ---
 
-## 3. Exact Deterministic Card Validator & Code-Verified `lower_layers_shown` (`WALL-16601` Ask 2)
+## 3. Exact Deterministic Card Validator & Code-Verified `lower_layers_shown` (`WALL-16601` Ask 2 + `WALL-16648` Items 4-5)
 
-Every Step 1 Admin entry, Step 1 Backup entry, and Step 2 Pass 2 updated/accepted entry runs through `validateCardsDeterministic` before counting or triggering any downstream step. Code NEVER trusts model self-reported `card.l4_footing.lower_layers_shown` alone: it parses the enclosing block in `cp.rounds[round]` around `quote` and computes `computed_lower_layers`.
+Every Step 1 Admin entry, Step 1 Backup entry, and Step 2 Pass 2 updated/accepted entry runs through `validateCardsDeterministic` before counting or triggering any downstream step.
+- Explicit enum validation enforces `CLASS 1|CLASS 2|CLASS 3|CLASS 4` (`INVALID_CLASS`) and `OPEN|CURED` (`INVALID_CLOSE_STATE`).
+- Same-side round restriction (`DEFENDER -> CR1..CR4`, `CHALLENGER -> DR1..DR4`) prevents cross-side cures (`INVALID_SIDE`, `INVALID_SIDE_OR_ROUND`, `INVALID_OPENED_ROUND`).
+- Quotation-scoped `[L4]` check (`WALL-16648` Item 4): checks whether **the quotation itself** lies inside `[L4]` text (`b4`) or itself carries explicit inference wording (`quote_in_l4_text`), NEVER rejecting an `[L1]`/`[L2]`/`[L3]` quotation merely because a separate `[L4]` line shares the same claim block. If the block has an `[L4]` line while the `CLASS 2` quotation itself lies outside `[L4]`, the entry is **KEPT** and `CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4` is logged.
 
 ```js
 export function normText(t) {
@@ -251,11 +289,14 @@ export function normText(t) {
     .trim();
 }
 
+const VALID_CLASSES = new Set(['CLASS 1', 'CLASS 2', 'CLASS 3', 'CLASS 4']);
+const VALID_CLOSE_STATES = new Set(['OPEN', 'CURED']);
 const VERSE_REF_RX = /\b(?:[1-3]\s+)?[A-Z][a-z]{1,18}(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/;
 const LAYER_LINE_RX = /^\s*(?:[-*>]|\d+[.)])?\s*(?:\*\*|__)?\[?L([1-4])\b(?:\*\*|__)?[\]*:.\-\s]*(.*)$/i;
 const CLAIM_HEADER_RX = /^\s*(?:#{1,4}\s+|(?:\*\*|__)?(?:LINK|CLAIM|STRIKE|CHALLENGE|ANSWER|POINT|DEFENSE)\s+[A-Z0-9]+|\d+[.)]\s+(?:\*\*|__)?(?:LINK|CLAIM|STRIKE))/i;
 const CANON_COUNT_QUOTE_RX = /\b\d+\s+(?:of|out\s+of|in)\s+\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)\b/i;
 const CANON_COUNT_REASON_RX = /(?:all\s+)?\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)|\b(?:count|counts|total|distribution|not\s+quoted\s+in\s+full|not\s+enumerated)\b/i;
+const QUOTE_INF_WORD_RX = /\[L4\]|\bL4\b|\b(?:my\s+inference|an\s+inference|i\s+infer|explicitly\s+inferred|marked\s+as\s+(?:an?\s+)?inference)\b/i;
 
 export function extractEnclosingBlock(roundText, quote) {
   const lines = String(roundText || '').split(/\r?\n/);
@@ -268,7 +309,6 @@ export function extractEnclosingBlock(roundText, quote) {
     }
   }
   if (matchIdx < 0 && nq) {
-    // Multi-line quote fallback: find start line where 2-line window matches
     for (let i = 0; i < lines.length; i++) {
       const win = normText(lines.slice(i, Math.min(lines.length, i + 4)).join(' '));
       if (win.includes(nq)) {
@@ -280,23 +320,19 @@ export function extractEnclosingBlock(roundText, quote) {
   if (matchIdx < 0) return '';
 
   let start = matchIdx;
-  let seenL1Above = false;
   for (let i = matchIdx; i >= 0 && matchIdx - i <= 80; i--) {
     const ln = lines[i];
     const lm = ln.match(LAYER_LINE_RX);
     if (lm && Number(lm[1]) === 1) {
       start = i;
-      seenL1Above = true;
       break;
     }
     if (i < matchIdx && CLAIM_HEADER_RX.test(ln)) {
       start = i;
       break;
     }
-    if (seenL1Above) break;
     start = i;
   }
-  // Include up to 2 heading lines immediately above [L1] if part of the same claim block
   if (start > 0 && CLAIM_HEADER_RX.test(lines[start - 1])) start -= 1;
 
   let end = matchIdx;
@@ -313,32 +349,42 @@ export function extractEnclosingBlock(roundText, quote) {
 export function computeLowerLayersShown(roundText, quote, card) {
   const blockText = extractEnclosingBlock(roundText, quote);
   const buckets = { 1: [], 2: [], 3: [], 4: [] };
+  const rawBuckets4 = [];
   let active = 0;
-  const blockLines = blockText.split(/\r?\n/).flatMap(l => l.split(/(?=\[L[1-4]\])/i));
-  for (const ln of blockLines) {
-    const m = ln.match(LAYER_LINE_RX);
-    if (m) {
-      active = Number(m[1]);
-      if (m[2] && m[2].trim()) buckets[active].push(m[2].trim());
-      continue;
-    }
-    if (active >= 1 && active <= 4 && ln.trim()) {
-      buckets[active].push(ln.trim());
+  for (const physLine of blockText.split(/\r?\n/)) {
+    const segments = physLine.split(/(?=\[L[1-4]\])/i);
+    for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+      const ln = segments[sIdx];
+      const m = ln.match(LAYER_LINE_RX);
+      const allowSwitch = Boolean(m && (sIdx === 0 || (active < 4 && Number(m[1]) > active)));
+      if (allowSwitch) {
+        active = Number(m[1]);
+        if (m[2] && m[2].trim()) buckets[active].push(m[2].trim());
+        if (active === 4 && ln.trim()) rawBuckets4.push(ln.trim());
+        continue;
+      }
+      if (active >= 1 && active <= 4 && ln.trim()) {
+        buckets[active].push(ln.trim());
+        if (active === 4) rawBuckets4.push(ln.trim());
+      }
     }
   }
   const b1 = buckets[1].join(' ').trim();
   const b2 = buckets[2].join(' ').trim();
   const b3 = buckets[3].join(' ').trim();
   const b4 = buckets[4].join(' ').trim();
+  const b4Raw = rawBuckets4.join(' ').trim();
 
   const has_l1 = Boolean(b1 && VERSE_REF_RX.test(b1) && b1.replace(VERSE_REF_RX, '').trim().length >= 12);
   const has_l2 = Boolean(b2 && (/\b[GH]\d{1,5}\b/.test(b2) || /[^\u0000-\u007f]/.test(b2) || b2.length >= 20));
   const has_l3 = Boolean(b3 && VERSE_REF_RX.test(b3));
-  const has_l4_mark = Boolean(
-    b4.length > 0 ||
-    /\[L4\]|\bL4\b/i.test(String(quote || '')) ||
-    /\b(?:my\s+inference|an\s+inference|i\s+infer|explicitly\s+inferred|marked\s+as\s+(?:an?\s+)?inference)\b/i.test(blockText)
-  );
+  const block_has_l4 = Boolean(b4.length > 0 || QUOTE_INF_WORD_RX.test(blockText));
+
+  const nq = normText(quote);
+  const quoteInB4 = Boolean(nq && ((b4 && normText(b4).includes(nq)) || (b4Raw && normText(b4Raw).includes(nq))));
+  const quoteCarriesInfWord = QUOTE_INF_WORD_RX.test(String(quote || ''));
+  const quote_in_l4_text = Boolean(quoteInB4 || quoteCarriesInfWord);
+
   const computed_lower_layers = Number(has_l1) + Number(has_l2) + Number(has_l3);
   const reported = card?.l4_footing?.lower_layers_shown;
   const reportedNum = typeof reported === 'number' && Number.isFinite(reported) ? reported : null;
@@ -348,7 +394,9 @@ export function computeLowerLayersShown(roundText, quote, card) {
     has_l1,
     has_l2,
     has_l3,
-    has_l4_mark,
+    block_has_l4,
+    quote_in_l4_text,
+    has_l4_mark: quote_in_l4_text,
     computed_lower_layers,
     model_reported_lower_layers: reportedNum,
     lower_layers_mismatch: reportedNum !== null && reportedNum !== computed_lower_layers,
@@ -366,6 +414,18 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
 
   (Array.isArray(entries) ? entries : []).forEach((e, idx) => {
     const side = String(e?.side || '').toUpperCase().trim();
+    const cls = String(e?.class || '').toUpperCase().trim();
+    const closeState = String(e?.status_at_close || '').toUpperCase().trim();
+
+    if (!VALID_CLASSES.has(cls)) {
+      rejected.push({ idx, entry: e, reject_code: 'INVALID_CLASS' });
+      return;
+    }
+    if (!VALID_CLOSE_STATES.has(closeState)) {
+      rejected.push({ idx, entry: e, reject_code: 'INVALID_CLOSE_STATE' });
+      return;
+    }
+
     const ownKeys = sideRounds[side];
     if (!ownKeys) {
       rejected.push({ idx, entry: e, reject_code: 'INVALID_SIDE' });
@@ -381,6 +441,7 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
       rejected.push({ idx, entry: e, reject_code: 'INVALID_OPENED_ROUND' });
       return;
     }
+
     const targetRound = String(rounds?.[rk] || '');
     const q = String(e?.quote || '');
     const nq = normText(q);
@@ -391,14 +452,12 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
       return;
     }
 
-    const closeState = String(e?.status_at_close || '').toUpperCase().trim();
     const cq = e?.curing_quote ? String(e.curing_quote) : '';
     const ncq = normText(cq);
-    let cqValid = !cq;
     if (closeState === 'CURED') {
       const openIdx = ownKeys.indexOf(openRk);
       const scanKeys = ownKeys.slice(openIdx);
-      cqValid = Boolean(
+      const cqValid = Boolean(
         cq && ncq && scanKeys.some(k => {
           const rt = String(rounds?.[k] || '');
           return rt.includes(cq) || normText(rt).includes(ncq);
@@ -430,7 +489,6 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
       return;
     }
 
-    const cls = String(e?.class || '').toUpperCase().trim();
     const strongKey = String(c.l2_lexicon.strong || '').trim();
     if (cls === 'CLASS 3') {
       if (strongKey.toUpperCase() === 'NONE' || c.l2_lexicon.served_gloss_check === 'MATCHES_SHEET') {
@@ -445,7 +503,7 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
         step1_idx: idx,
         code: 'LOWER_LAYERS_MISMATCH_WARNING',
         detail: {
-          side: e.side,
+          side,
           round: rk,
           class: cls,
           model_reported: layerAudit.model_reported_lower_layers,
@@ -453,15 +511,24 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
           has_l1: layerAudit.has_l1,
           has_l2: layerAudit.has_l2,
           has_l3: layerAudit.has_l3,
-          has_l4_mark: layerAudit.has_l4_mark,
+          quote_in_l4_text: layerAudit.quote_in_l4_text,
+          block_has_l4: layerAudit.block_has_l4,
         },
       });
     }
 
-    // WALL-16601 Ask 2: reject CLASS 2 ONLY when code verifies >=2 lower layers + L4 mark (NEVER reject CLASS 1)
-    if (cls === 'CLASS 2' && layerAudit.has_l4_mark && layerAudit.computed_lower_layers >= 2) {
+    // WALL-16601 Ask 2 + WALL-16648 Item 4: reject CLASS 2 ONLY when quotation itself lies in [L4] text or carries inference wording AND >=2 code-verified lower layers exist
+    if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
       rejected.push({ idx, entry: e, layer_audit: layerAudit, reject_code: 'CLASS2_MARKED_L4_INF_GE2_LAYERS' });
       return;
+    }
+
+    if (cls === 'CLASS 2' && layerAudit.block_has_l4 && !layerAudit.quote_in_l4_text) {
+      diagnostics.push({
+        step1_idx: idx,
+        code: 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4',
+        detail: { side, round: rk, computed_lower_layers: layerAudit.computed_lower_layers },
+      });
     }
 
     if (cls === 'CLASS 2' && CANON_COUNT_QUOTE_RX.test(q) && CANON_COUNT_REASON_RX.test(`${e.reason || ''} ${c.establishment || ''}`)) {
@@ -477,7 +544,7 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
       });
     }
 
-    kept.push({ ...e, round: rk, opened_round: openRk, status_at_close: closeState, class: cls, step1_idx: idx, layer_audit: layerAudit });
+    kept.push({ ...e, side, round: rk, opened_round: openRk, status_at_close: closeState, class: cls, step1_idx: idx, layer_audit: layerAudit });
   });
 
   return { kept, rejected, diagnostics };
@@ -486,15 +553,15 @@ export function validateCardsDeterministic(entries, rounds, sheetMap) {
 
 ---
 
-## 4. `[FLAG]` Diff Rule, 1-Pass Cap & Step 1 vs Step 2 Separate Counting (`WALL-16601` Ask 1)
+## 4. `[FLAG]` Diff Rule, 1-Pass Cap & Step 1 vs Step 2 Separate Scoring (`WALL-16601` Ask 1 + `WALL-16648` Item 8)
 
 ### 4.1 Deterministic `FLAG_MISSED_CLASS1` Diff (`0` Extra API Calls)
 After Step 1 Admin and Step 1 Backup finish independently and both pass `validateCardsDeterministic`:
 - Filter Backup Step 1 `kept` entries where `class === 'CLASS 1' && status_at_close === 'OPEN'`.
-- For each such Backup `OPEN CLASS 1` entry `b`, check whether Admin Step 1 `kept` already has an `OPEN` entry `a` with `a.side === b.side` where either:
+- For each such Backup `OPEN CLASS 1` entry `b`, check whether Admin Step 1 `kept` already has an `OPEN` entry `a` with `a.side === b.side` matching by **normalized quotation OR underlying claim**, regardless of which class label Admin assigned:
   - `normText(a.quote).includes(normText(b.quote).slice(0, 60))` or `normText(b.quote).includes(normText(a.quote).slice(0, 60))`, OR
-  - `a.round === b.round` and both share >= 4 non-stopword tokens (length >= 4) in normalized quote text.
-- Any unmatched Backup Step 1 `OPEN CLASS 1` entry becomes a structured candidate in `missedClass1Candidates[]` with `{ flag_id: "MISSED_C1_" + idx, flag_type: "FLAG_MISSED_CLASS1", backup_entry: b }`.
+  - `a.round === b.round` and both share `>= 4` non-stopword tokens (length `>= 4`) in normalized quote text.
+- Any unmatched Backup Step 1 `OPEN CLASS 1` entry becomes a structured candidate in `missedClass1Candidates[]` with `{ flag_id: "MISSED_C1_" + b.step1_idx, flag_type: "FLAG_MISSED_CLASS1", backup_entry: b }`.
 
 ### 4.2 Merging Step 2 Admin Pass 2 Decisions (HARD MAX 1 PASS)
 When `adminOpenEntries.length >= 1` OR `missedClass1Candidates.length >= 1` OR `diagnostics.length >= 1`:
@@ -502,12 +569,19 @@ When `adminOpenEntries.length >= 1` OR `missedClass1Candidates.length >= 1` OR `
 2. If `backupAuditFlags.length >= 1 || missedClass1Candidates.length >= 1 || validatorDiagnostics.length >= 1`, invoke `Admin Pass 2 Send-Back` (`glm-5.3-flashx-legal`) ONCE using `ADMIN_SENDBACK_SYS_PROMPT` + `buildAdminSendBackUserPrompt`.
 3. Reconstruct candidate Step 2 final list:
    - Start from Step 1 `kept` entries (`CURED` entries unaffected unless revised).
-   - For each decision on `step1_idx`: `WITHDRAW` drops the entry (logged with `rationale`); `KEEP` keeps Step 1 entry; `REVISE` replaces with `updated_entry`.
+   - For each decision on `step1_idx`: `WITHDRAW` drops the entry (logged with `rationale`); `KEEP` keeps Step 1 entry; `REVISE` replaces with `updated_entry` (preserving or updating `status_at_close` to `CURED` with `curing_quote`).
    - For each `missed_class1_decisions` with `action === "ACCEPT"` and non-null `accepted_entry`: append to Step 2 final list.
-4. Pass the entire candidate Step 2 list through `validateCardsDeterministic` before writing `step2_sendback.final_validated_entries`.
+4. Pass the entire candidate Step 2 list through `validateCardsDeterministic` before writing `step2_sendback.admin_pass2_sendback`.
 
-### 4.3 Mandatory Separate Reporting Schema (`WALL-16601` Ask 1)
-Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and summary report MUST keep **Step 1 (Blind, Independent)** and **Step 2 (Post-Flag Send-Back, Non-Independent)** strictly separated, never summed into one blended total:
+### 4.3 Mandatory Separate Scoring & Raised/Kept/Rejected Reporting (`WALL-16601` Ask 1 + `WALL-16648` Item 8)
+Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and evaluation summary MUST:
+1. Keep **Step 1 (Blind, Independent)** and **Step 2 (Post-Flag Send-Back, Non-Independent)** strictly separated, never blended into one tally.
+2. Report ALL **three** entry counts for EVERY model and EVERY step:
+   - `raised_count` (all parsed entries returned by the model)
+   - `kept_count` (validated entries surviving `validateCardsDeterministic`)
+   - `rejected_count` (`raised_count - kept_count`, rejected by code validator)
+3. Report exact `reject_counts_by_code_side_class`: counts for every `reject_code` (`INVALID_CLASS`, `INVALID_CLOSE_STATE`, `INVALID_SIDE`, `INVALID_SIDE_OR_ROUND`, `INVALID_OPENED_ROUND`, `QUOTE_NOT_IN_NAMED_ROUND`, `CURED_WITHOUT_VALID_CURING_QUOTE`, `CARD_MALFORMED_OR_INCOMPLETE`, `CLASS3_NO_OUTSIDE_WORD_SENSE`, `CLASS2_MARKED_L4_INF_GE2_LAYERS`, `CLASS2_CANON_COUNT_TO_CODE`) broken down by `step -> model -> side -> class`.
+4. Score key-matching against the unsealed Step `(e)` answer list over **both** `raised` and `kept` entries by normalized **quotation or claim**, regardless of which `CLASS` label the model attached (reporting exact class match alongside quotation/claim match).
 
 ```json
 {
@@ -518,23 +592,31 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and summary report 
     "independent": true,
     "admin_step1": {
       "raw_text": "...",
-      "parsed_count": 0,
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
       "validated_open": [],
       "validated_cured": [],
       "rejected": [],
+      "reject_counts_by_code_side_class": {},
       "diagnostics": [],
-      "counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
+      "raised_counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
+      "kept_counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
       "token_usage": {},
       "latency_ms": 0
     },
     "backup_step1": {
       "raw_text": "...",
-      "parsed_count": 0,
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
       "validated_open": [],
       "validated_cured": [],
       "rejected": [],
+      "reject_counts_by_code_side_class": {},
       "diagnostics": [],
-      "counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
+      "raised_counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
+      "kept_counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
       "token_usage": {},
       "latency_ms": 0
     },
@@ -551,20 +633,27 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and summary report 
     },
     "admin_pass2_sendback": {
       "triggered": false,
+      "fired_only_by_layer_mismatch_count": 0,
       "max_passes": 1,
       "raw_text": null,
       "decisions": [],
       "missed_class1_decisions": [],
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
       "final_validated_open": [],
       "final_validated_cured": [],
       "rejected": [],
-      "counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
+      "reject_counts_by_code_side_class": {},
+      "raised_counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
+      "kept_counts_by_side_and_class": { "DEFENDER": {}, "CHALLENGER": {} },
       "token_usage": null,
       "latency_ms": 0
     },
     "delta_vs_admin_step1": {
       "withdrawn_count": 0,
-      "revised_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
       "missed_class1_accepted_count": 0
     }
   }
@@ -573,10 +662,33 @@ Every raw JSON record (`call_1`, `call_2`, `call_3` per run) and summary report 
 
 ---
 
-## 5. Exact Prompt Hash Manifest (LF UTF-8)
+## 5. Exact Prompt & Rendered Step 1 User-Prompt Hash Manifest (LF UTF-8)
 
+### 5.1 System Prompts
 | Prompt Constant | Consumer | Role / Step | Bytes (LF) | MD5 |
 |---|---|---|---|---|
-| `SYS_PROMPT_V2` | `glm-5.3-flashx-legal` & `gpt-6-luna` | Step 1 Blind Audit (Admin & Backup identical) | `4621` | `ed3ad2eb5861ffcce8c6353af389c56f` |
-| `BACKUP_AUDIT_SYS_PROMPT` | `gpt-6-luna` | Step 2 Targeted Backup Audit Pass | `2209` | `2dbbcb7d83bf6340c590f58536b3eb7a` |
-| `ADMIN_SENDBACK_SYS_PROMPT` | `glm-5.3-flashx-legal` | Step 2 Admin Pass 2 Self-Correction (max 1 pass) | `2326` | `6a2f76d525d8f10409c04c20e0d586ae` |
+| `SYS_PROMPT_V2` | `glm-5.3-flashx-legal` & `gpt-6-luna` | Step 1 Blind Audit (Admin & Backup identical) | `5250` | `ecd9cae4db740bba27ce77e98b1b2e1d` |
+| `BACKUP_AUDIT_SYS_PROMPT` | `gpt-6-luna` | Step 2 Targeted Backup Audit Pass | `5009` | `a2f59269e724723a3e1a945fcfa305c1` |
+| `ADMIN_SENDBACK_SYS_PROMPT` | `glm-5.3-flashx-legal` | Step 2 Admin Pass 2 Self-Correction (max 1 pass) | `5336` | `3b0447a12675999c2538af611e3ee37e` |
+
+### 5.2 Exact Rendered Step 1 User Prompts (0 Test-Key / Outcome / Judge Leakage)
+| Run Key | File | Run Token | Served Lexicon Entries | Bytes (LF) | MD5 |
+|---|---|---|---|---|---|
+| `ts66` | `phase2_step1_user_prompts/ts66_step1_user.txt` | `ODV1-mxwgrldy-w7g50vlg` | `45` | `248264` | `1aca0d2c28a17f5c72130769f33040fa` |
+| `ts67` | `phase2_step1_user_prompts/ts67_step1_user.txt` | `ODV1-mxwnpbm4-4bmwufa6` | `48` | `267542` | `073d4cbc65ddc66c33778d869df11a23` |
+| `ts69` | `phase2_step1_user_prompts/ts69_step1_user.txt` | `ODV1-mxxeu5zi-alfvnwul` | `51` | `231164` | `135ba22ffa73786142ca1ef71edaa707` |
+| `ts70` | `phase2_step1_user_prompts/ts70_step1_user.txt` | `ODV1-mxxhixyu-2joq15b4` | `47` | `255280` | `0d16da5687728d7dff092ce591e3abbc` |
+| `ts75` | `phase2_step1_user_prompts/ts75_step1_user.txt` | `ODV1-mxyva4gp-hwl2f9bv` | `52` | `231026` | `604d568ede094e1422d8f1c74c510bff` |
+
+---
+
+## 6. Known Scope Limits & Tracked Reporting Items (`WALL-16648` Limits a-f + `WALL-16649`/`16650` Limit g)
+
+All seven scope limits below are tracked transparently in reporting (`0` silent omission):
+- **(a) Backup Audit `OPEN`-Only Scope & Same-Round Cures:** `BACKUP_AUDIT_SYS_PROMPT` audits ONLY validated `OPEN` entries from Admin Step 1, so an entry marked `CURED` in Step 1 is not audited by Backup. Also `validateCardsDeterministic` permits `curing_quote` inside `ownKeys.slice(openIdx)` (which includes `openIdx` itself); human/team verification inspects each `CURED` quote by eye so self-restatements never pass as cures.
+- **(b) Send-Back Scope for Missed Entries:** Step 2 Admin Pass 2 receives ONLY `FLAG_MISSED_CLASS1` candidates from Backup Step 1; non-`CLASS 1` entries raised solely by Backup Step 1 remain in `step1_blind.backup_step1` and are reported there without entering Send-Back.
+- **(c) No Round 1 Lexicon Sheet & Sheet Cap:** `cp.l2_sheets` stores `C2..C4` and `D2..D4` (no Round 1 sheet, and per-round sheets filter 40-50 function words unless named in prose). Report `CLASS 3` entries accompanied by diagnostic `CLASS3_STRONGS_NOT_IN_SERVED_SHEET` separately.
+- **(d) Layer-Count Form Check Triggering Send-Back:** `computeLowerLayersShown` checks explicit `[L1]`/`[L2]`/`[L3]`/`[L4]` form only. Report `fired_only_by_layer_mismatch_count` showing how often `LOWER_LAYERS_MISMATCH_WARNING` fired Step 2 Admin Pass 2 by itself.
+- **(e) Temperature Difference Across Models:** Admin runs `temperature=0` (`glm-5.3-flashx-legal`) while Backup omits `temperature` (provider default on `gpt-6-luna`), so 3-call repeatability spread is NOT temperature-identical between the two models.
+- **(f) `CLASS 1` Rule Alignment Before Production:** This offline test intentionally uses the `WALL-16528` `CLASS 1` definition to match the sealed held-out answer key (`WALL-16627`/`16628`) rather than the extended Hotfix 17 judge wording. Both wordings MUST be unified before any dashboard production wiring.
+- **(g) Circular Claims Labeled `CLASS 2` by Both Models:** If both models find a circular claim and both label it `CLASS 2` inside `[L4]` text (or carrying inference wording) with `>= 2` lower layers shown, `validateCardsDeterministic` rejects both under `CLASS2_MARKED_L4_INF_GE2_LAYERS`. The claim then reaches neither `FLAG_MISSED_CLASS1` nor Admin Pass 2 Send-Back. Step 1 `raised_count` (`Section 4.3`) still scores both raised entries in Step 1; Step 2 cannot correct the class label.
