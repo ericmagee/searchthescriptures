@@ -61,3 +61,7 @@ Judgments 1584 spark, 1585 sol, 1586 chatgpt. Each read whole, one at a time.
 - The Defender got 37 of 37 MEETS at every seat. The Oracle got 20 to 22 of 29.
 - One reason in three wordings: the Oracle does not account for "of the Holy Ghost" being said OF WHAT IS CONCEIVED IN HER, and for Luke 1:35 being the angel's answer to "How shall this be". Parallels from other settings are granted and held not to govern the womb.
 - No seat says the Defender's reading is proved. Each says the Oracle's reading does not exclude it.
+
+
+## Correction from W4 (10:38 CST 12-22), not checked by me
+The MISSES marks did not begin with the judges. W4: in the blind reading all three seats marked the nine answers MEETS; the Central Enforcer marked them MISSES and 24 of 27 changed on reconsideration. Detail: Wall 16573 and aar/w4/run75/run75_review_and_first_run_w4.md section 2. The marks listed above are the final stored ones.
