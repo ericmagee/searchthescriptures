@@ -983,19 +983,55 @@ export function buildVerdictLedgerRetryUserPrompt(defects: LedgerDefect[]): stri
 }
 
 /**
- * Step 2 (`WALL-16719` / `WALL-16732` S5): dedicated statement-only send-back prompt, sent ONCE
- * on its own non-disqualifying path returning ONLY `{"statement":[...]}`.
+ * Step 2 (`WALL-16719` / `WALL-16732` S5 + `WALL-16761`/`16762` S-a): dedicated statement-only
+ * send-back prompt, sent ONCE on its own non-disqualifying path returning ONLY `{"statement":[...]}`.
+ * Emits ZERO unapproved heading and ZERO internal code tokens (`[LINE_NOT_IN_ROUND]`, etc.):
+ * one line per faulty entry naming only side, point, and the exact unmet clause copied verbatim
+ * from approved `PHASE1_STATEMENT_RULE_S1`, followed by `\n\n` + verbatim `PHASE1_STATEMENT_RETRY_PROMPT_S5`.
  */
+const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
+  MISSING_STATEMENT: 'For each side, name its strongest point and its weakest point in this debate.',
+  MALFORMED_STATEMENT_JSON: 'For each side, name its strongest point and its weakest point in this debate.',
+  MISSING_SLOT: 'For each side, name its strongest point and its weakest point in this debate.',
+  DUPLICATE_SLOT: 'For each side, name its strongest point and its weakest point in this debate.',
+  INVALID_ROUND_FOR_SIDE: 'Each point quotes one line of that side whole, with its round tag',
+  LINE_NOT_IN_ROUND: 'Each point quotes one line of that side whole, with its round tag',
+  MISSING_L1: '`l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole',
+  L1_VERSE_TEXT_MISMATCH:
+    '`l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole',
+  MISSING_L2:
+    '`l2`, the Hebrew or Greek of that verse as laid in the record; Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID.',
+  MISSING_L3: '`l3`, the supporting verses laid in the record',
+  MISSING_L4:
+    '`l4`, your conclusion why the point is strong or weak, resting on at least two of the lower layers shown.',
+};
+
 export function buildStatementRetryUserPrompt(defects: StatementDefect[]): string {
-  const list = defects
-    .map((d, i) => `${i + 1}. ${d.slot} [${d.code}]: ${d.reason}`)
-    .join('\n');
-  return [
-    'THE STATEMENT entries requiring correction:',
-    list,
-    '',
-    PHASE1_STATEMENT_RETRY_PROMPT_S5,
-  ].join('\n');
+  const clausesByEntry = new Map<string, string[]>();
+  const order: string[] = [];
+  for (const d of defects) {
+    const label =
+      d.side && d.point
+        ? `${d.side} ${d.point}`
+        : d.slot && d.slot.includes(':')
+          ? d.slot.replace(':', ' ')
+          : '';
+    const clause = STATEMENT_DEFECT_S1_CLAUSE[d.code] || STATEMENT_DEFECT_S1_CLAUSE.MISSING_STATEMENT;
+    let list = clausesByEntry.get(label);
+    if (!list) {
+      list = [];
+      clausesByEntry.set(label, list);
+      order.push(label);
+    }
+    if (!list.includes(clause)) {
+      list.push(clause);
+    }
+  }
+  const lines = order.map(label => {
+    const joined = (clausesByEntry.get(label) || []).join('; ');
+    return label ? `${label}: ${joined}` : joined;
+  });
+  return `${lines.join('\n')}\n\n${PHASE1_STATEMENT_RETRY_PROMPT_S5}`;
 }
 
 /**

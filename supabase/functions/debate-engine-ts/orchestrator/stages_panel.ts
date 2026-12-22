@@ -1074,12 +1074,26 @@ export async function hydrateWaveBjKjvMap(
   const missingRefs: VerseRef[] = [];
   const seenMissing = new Set<string>();
   for (const ldg of ledgers) {
-    if (!ldg || !Array.isArray(ldg.collisions)) continue;
-    for (const c of ldg.collisions) {
-      if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
-      const texts = [c.pressed_verse || c.verse || '', c.layers?.l1 || ''];
-      for (const txt of texts) {
-        for (const r of extractAllCanonicalKjvRefs(txt)) {
+    if (!ldg) continue;
+    if (Array.isArray(ldg.collisions)) {
+      for (const c of ldg.collisions) {
+        if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
+        const texts = [c.pressed_verse || c.verse || '', c.layers?.l1 || ''];
+        for (const txt of texts) {
+          for (const r of extractAllCanonicalKjvRefs(txt)) {
+            if (kjvMap.has(r.key) || seenMissing.has(r.key)) continue;
+            seenMissing.add(r.key);
+            missingRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
+          }
+        }
+      }
+    }
+    // S-f(1): hydrate KJV rows for statement `l1` refs too so exact KJV checks run on `l1`.
+    if (Array.isArray(ldg.statement)) {
+      for (const st of ldg.statement) {
+        const l1 = String(st?.layers?.l1 || '');
+        if (!l1) continue;
+        for (const r of extractAllCanonicalKjvRefs(l1)) {
           if (kjvMap.has(r.key) || seenMissing.has(r.key)) continue;
           seenMissing.add(r.key);
           missingRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
@@ -1268,9 +1282,18 @@ async function parseAndValidateWaveBjPass1(
   }
   const t0 = Date.now();
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
-  const ledger = parseJudgeLedgerJson(rawText, checklist);
-  const pass1Statement = ledger?.statement ?? parseStatementOnlyJson(rawText);
+  const rawLedger = parseJudgeLedgerJson(rawText, checklist);
   const statementEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
+  // W4 polish: when `statementEnabled=false`, ignore and strip any unrequested `"statement"` so switch-OFF stays 100% untouched.
+  const ledger: VerdictLedger | null = rawLedger
+    ? statementEnabled
+      ? rawLedger
+      : (() => {
+          const { statement: _ignoredStmt, ...rest } = rawLedger;
+          return rest;
+        })()
+    : null;
+  const pass1Statement = statementEnabled ? (ledger?.statement ?? parseStatementOnlyJson(rawText)) : null;
   const thread: Array<{ role: string; content: string }> = [
     ...baseMsgs,
     { role: 'assistant', content: rawText },
@@ -1336,7 +1359,16 @@ async function parseAndValidateWaveBjPass1(
         engine_faults: [] as string[],
       };
 
-  const allFaults = [...hydrated.engineFaults, ...(validation.engine_faults || [])];
+  const pass1StmtVal =
+    statementEnabled && validation.valid && ledger
+      ? validateJudgeStatement(pass1Statement, cp.rounds, kjvCheckFn)
+      : null;
+
+  const allFaults = [
+    ...hydrated.engineFaults,
+    ...(validation.engine_faults || []),
+    ...(pass1StmtVal?.engine_faults || []),
+  ];
   for (const ef of allFaults) {
     logs.push({
       run_token: cp.run_token,
@@ -1369,11 +1401,9 @@ async function parseAndValidateWaveBjPass1(
     const stmtMeta = statementEnabled
       ? {
           judge_statement: pass1Statement ?? null,
-          statement_defects: validateJudgeStatement(pass1Statement, cp.rounds).defects,
+          statement_defects: pass1StmtVal ? pass1StmtVal.defects : [],
         }
-      : pass1Statement
-        ? { judge_statement: pass1Statement }
-        : undefined;
+      : undefined;
     return {
       mode: 'wave_bj',
       ok: true,
@@ -1440,6 +1470,7 @@ async function runWaveBjStep2RetryInFreshStep(
   outcomes: JudgeSeatOutcome[],
   transports: OrchestratorTransports,
   stageLabel: string,
+  sharedStepDeadlineMs?: number,
 ): Promise<{
   updatedOutcomes: JudgeSeatOutcome[];
   costs: CallCostEntry[];
@@ -1448,7 +1479,7 @@ async function runWaveBjStep2RetryInFreshStep(
   disqualifiedSlots: Array<{ slot_idx: number; seat: string; reason: string }>;
 }> {
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
-  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const stepDeadlineMs = sharedStepDeadlineMs ?? Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const costs: CallCostEntry[] = [];
   const logs: EnforcerLogEntry[] = [];
   const disqualifiedSlots: Array<{ slot_idx: number; seat: string; reason: string }> = [];
@@ -1540,32 +1571,59 @@ async function runWaveBjStep2RetryInFreshStep(
           full_reply: retryRaw.slice(0, 4000),
           at: nowIso,
         });
-        // Step 2 (`WALL-16719` Requirement 3): preserve Pass 1's valid `"statement"` across
-        // grade-only retries (which return only `links`, `answer_checks`, `collisions`).
+        // Step 2 (`WALL-16719` Requirement 3 + W4 polish): preserve Pass 1's valid `"statement"` across
+        // grade-only retries ONLY when `statementEnabled=true`; strip any unrequested statement when OFF.
+        const stmtEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
+        if (!stmtEnabled) {
+          const { statement: _ignoredStmt, ...ledgerNoStmt } = ledger;
+          const built = buildWaveBjSeatOutcome(cp, seatCfg, j.role, ledgerNoStmt, finalThread, j.finish_reason);
+          return { ...built, step2_retry_raw_text: retryRaw };
+        }
         const priorStmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
         const retryStmt = ledger.statement ?? null;
+        const hydratedStmt = await hydrateWaveBjKjvMap(
+          cp,
+          [{ links: [], answer_checks: [], collisions: [], statement: [...(priorStmt || []), ...(retryStmt || [])] }],
+          transports,
+        );
+        const stmtKjvCheckFn = buildWaveBjKjvCheckFn(cp, hydratedStmt);
         let preservedStmt: JudgeStatementEntry[] | null = null;
         if (priorStmt && priorStmt.length > 0) {
-          const priorValid = validateJudgeStatement(priorStmt, cp.rounds).valid;
-          if (priorValid || !retryStmt || retryStmt.length === 0) {
+          const priorVal = validateJudgeStatement(priorStmt, cp.rounds, stmtKjvCheckFn);
+          if (priorVal.valid || !retryStmt || retryStmt.length === 0) {
             preservedStmt = priorStmt;
           } else {
-            preservedStmt = mergeStatementEntries(priorStmt, retryStmt);
+            preservedStmt = mergeStatementEntries(
+              priorStmt,
+              retryStmt,
+              priorVal.defects.map(d => d.slot),
+            );
           }
         } else if (retryStmt && retryStmt.length > 0) {
           preservedStmt = retryStmt;
         }
-        const stmtEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
-        const stmtMeta = stmtEnabled
-          ? {
-              judge_statement: preservedStmt,
-              statement_defects: validateJudgeStatement(preservedStmt, cp.rounds).defects,
-              statement_retry_used: j.statement_retry_used,
-              statement_retry_raw_text: j.statement_retry_raw_text,
-            }
-          : preservedStmt !== null
-            ? { judge_statement: preservedStmt }
-            : undefined;
+        const finalStmtVal = validateJudgeStatement(preservedStmt, cp.rounds, stmtKjvCheckFn);
+        const stmtFaults = [...hydratedStmt.engineFaults, ...(finalStmtVal.engine_faults || [])];
+        for (const ef of stmtFaults) {
+          logs.push({
+            run_token: cp.run_token,
+            seat: seatCfg.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: seatCfg.api_model,
+            kind: 'enforcer_check',
+            rule: 'KJV-ENGINE-FAULT',
+            item: 'ENGINE_FAULT',
+            cure_status: 'RECORD-ONLY',
+            cure_reason: ef,
+            at: nowIso,
+          });
+        }
+        const stmtMeta = {
+          judge_statement: preservedStmt,
+          statement_defects: finalStmtVal.defects,
+          statement_retry_used: j.statement_retry_used,
+          statement_retry_raw_text: j.statement_retry_raw_text,
+        };
         const built = buildWaveBjSeatOutcome(cp, seatCfg, j.role, ledger, finalThread, j.finish_reason, stmtMeta);
         return { ...built, step2_retry_raw_text: retryRaw };
       }
@@ -1621,6 +1679,7 @@ export async function runWaveBjStatementRetryForOutcomes(
   outcomes: JudgeSeatOutcome[],
   transports: OrchestratorTransports,
   stageLabel: string,
+  sharedStepDeadlineMs?: number,
 ): Promise<{
   updatedOutcomes: JudgeSeatOutcome[];
   costs: CallCostEntry[];
@@ -1631,44 +1690,85 @@ export async function runWaveBjStatementRetryForOutcomes(
   if (!cfg.statementEnabled) {
     return { updatedOutcomes: outcomes, costs: [], logs: [], ranCount: 0 };
   }
-  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const stepDeadlineMs = sharedStepDeadlineMs ?? Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const costs: CallCostEntry[] = [];
   const logs: EnforcerLogEntry[] = [];
   let ranCount = 0;
+
+  // S-f(1): hydrate KJV map once for all initial statements so `l1` KJV verification runs live.
+  const preHydrated = await hydrateWaveBjKjvMap(
+    cp,
+    outcomes
+      .filter(j => !j.removed)
+      .map(j => ({
+        links: [],
+        answer_checks: [],
+        collisions: [],
+        statement: j.judge_statement ?? j.verdict_ledger?.statement ?? [],
+      })),
+    transports,
+  );
+  const preKjvCheckFn = buildWaveBjKjvCheckFn(cp, preHydrated);
 
   const updatedOutcomes = await Promise.all(
     outcomes.map(async j => {
       if (j.removed || j.statement_retry_used || !j.verdict_ledger) {
         return j;
       }
-      const priorStmt = j.judge_statement ?? j.verdict_ledger.statement ?? null;
-      const preVal = validateJudgeStatement(priorStmt, cp.rounds);
-      if (preVal.valid) {
-        return {
-          ...j,
-          judge_statement: preVal.entries,
-          statement_defects: [],
-          verdict_ledger: { ...j.verdict_ledger, statement: preVal.entries },
-        };
-      }
-
-      ranCount++;
       const seatCfg = findSeatConfig(cp, j.seat) || {
         seat: j.seat,
         fam: j.fam,
         api_model: j.api_model,
       };
+      const priorStmt = j.judge_statement ?? j.verdict_ledger.statement ?? null;
+      const preVal = validateJudgeStatement(priorStmt, cp.rounds, preKjvCheckFn);
+      const preFaults = [...preHydrated.engineFaults, ...(preVal.engine_faults || [])];
+      if (preFaults.length > 0) {
+        const preFaultAt = new Date().toISOString();
+        for (const ef of preFaults) {
+          logs.push({
+            run_token: cp.run_token,
+            seat: seatCfg.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: seatCfg.api_model,
+            kind: 'enforcer_check',
+            rule: 'KJV-ENGINE-FAULT',
+            item: 'ENGINE_FAULT',
+            cure_status: 'RECORD-ONLY',
+            cure_reason: ef,
+            at: preFaultAt,
+          });
+        }
+      }
+      if (preVal.valid) {
+        const updatedLedger: VerdictLedger = { ...j.verdict_ledger, statement: preVal.entries };
+        const derived = j.derived_outcome || deriveSeatOutcome(updatedLedger, { cfo_sides: collectWaveBjCfoSides(cp) });
+        return {
+          ...j,
+          raw_text: renderLedgerMarkdown(j.seat, updatedLedger, derived),
+          judge_statement: preVal.entries,
+          statement_defects: [],
+          verdict_ledger: updatedLedger,
+        };
+      }
+
+      ranCount++;
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+      const targetSlots = preVal.defects.map(d => d.slot);
       const stmtPrompt = buildStatementRetryUserPrompt(preVal.defects);
       const retryMsgs = [...baseThread, { role: 'user', content: stmtPrompt }];
       const rT0 = Date.now();
       let retryRaw = '';
       let finalStmt: JudgeStatementEntry[] = priorStmt ? [...priorStmt] : [];
       let finalDefects: StatementDefect[] = preVal.defects;
+      let postFaults: string[] = [];
 
+      const callStage = stageLabel.endsWith('_STATEMENT_RETRY')
+        ? stageLabel
+        : `${stageLabel}_STATEMENT_RETRY`;
       try {
         const retryRes = await transports.llm.call({
-          stage: `${stageLabel}_STATEMENT_RETRY`,
+          stage: callStage,
           seat: seatCfg.seat,
           fam: seatCfg.fam,
           model: seatCfg.api_model,
@@ -1679,7 +1779,7 @@ export async function runWaveBjStatementRetryForOutcomes(
           conv_id: `${cp.run_token}:judge:${seatCfg.seat}`,
           messages: retryMsgs,
         });
-        costs.push(toCallCostEntry(`${stageLabel}_STATEMENT_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
+        costs.push(toCallCostEntry(callStage, seatCfg.seat, seatCfg.api_model, retryRes));
         retryRaw = retryRes.text;
         const parsed = parseStatementOnlyJson(retryRaw);
         if (parsed === null) {
@@ -1691,13 +1791,22 @@ export async function runWaveBjStatementRetryForOutcomes(
             },
           ];
         } else {
-          finalStmt = mergeStatementEntries(priorStmt, parsed);
-          finalDefects = validateJudgeStatement(finalStmt, cp.rounds).defects;
+          // S-c: replace ONLY the faulty slots listed in `targetSlots` (never clobber already-valid slots).
+          finalStmt = mergeStatementEntries(priorStmt, parsed, targetSlots);
+          const postHydrated = await hydrateWaveBjKjvMap(
+            cp,
+            [{ links: [], answer_checks: [], collisions: [], statement: finalStmt }],
+            transports,
+          );
+          const postKjvCheckFn = buildWaveBjKjvCheckFn(cp, postHydrated);
+          const postVal = validateJudgeStatement(finalStmt, cp.rounds, postKjvCheckFn);
+          finalDefects = postVal.defects;
+          postFaults = [...postHydrated.engineFaults, ...(postVal.engine_faults || [])];
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         costs.push(
-          toFailedCallCostEntry(`${stageLabel}_STATEMENT_RETRY`, seatCfg.seat, seatCfg.api_model, Date.now() - rT0, msg),
+          toFailedCallCostEntry(callStage, seatCfg.seat, seatCfg.api_model, Date.now() - rT0, msg),
         );
         finalDefects = [
           {
@@ -1709,6 +1818,20 @@ export async function runWaveBjStatementRetryForOutcomes(
       }
 
       const nowIso = new Date().toISOString();
+      for (const ef of postFaults) {
+        logs.push({
+          run_token: cp.run_token,
+          seat: seatCfg.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: seatCfg.api_model,
+          kind: 'enforcer_check',
+          rule: 'KJV-ENGINE-FAULT',
+          item: 'ENGINE_FAULT',
+          cure_status: 'RECORD-ONLY',
+          cure_reason: ef,
+          at: nowIso,
+        });
+      }
       const passed = finalDefects.length === 0;
       logSlotProgress(
         stageLabel,
@@ -1735,24 +1858,64 @@ export async function runWaveBjStatementRetryForOutcomes(
         at: nowIso,
       });
 
-      const finalThread = retryRaw ? [...retryMsgs, { role: 'assistant', content: retryRaw }] : retryMsgs;
-      // CRITICAL (`WALL-16719` Requirement 2): NEVER set `removed: true` and NEVER alter any grade!
+      // W4 polish: on failed/empty S5 call, roll back the unanswered retry user turn so we NEVER leave two consecutive user messages!
+      const finalThread =
+        retryRaw && retryRaw.trim() ? [...retryMsgs, { role: 'assistant', content: retryRaw }] : baseThread;
+      const updatedLedger: VerdictLedger = {
+        ...j.verdict_ledger,
+        ...(finalStmt.length > 0 ? { statement: finalStmt } : {}),
+      };
+      const derived = j.derived_outcome || deriveSeatOutcome(updatedLedger, { cfo_sides: collectWaveBjCfoSides(cp) });
+      // CRITICAL (`WALL-16719` Requirement 2 + `S-e`): NEVER set `removed: true` and NEVER alter any grade;
+      // re-render `raw_text` so the stored judgment carries the whole updated `THE STATEMENT`.
       return {
         ...j,
+        raw_text: renderLedgerMarkdown(j.seat, updatedLedger, derived),
         judge_statement: finalStmt,
         statement_defects: finalDefects,
         statement_retry_used: true,
         statement_retry_raw_text: retryRaw || null,
-        verdict_ledger: {
-          ...j.verdict_ledger,
-          ...(finalStmt.length > 0 ? { statement: finalStmt } : {}),
-        },
+        verdict_ledger: updatedLedger,
         conversation_messages: finalThread,
       };
     }),
   );
 
   return { updatedOutcomes, costs, logs, ranCount };
+}
+
+/**
+ * Step 2 Rev 3 (`WALL-16761`/`16762` S-d): dedicated `PANEL_STATEMENT_RETRY` stage running in its
+ * OWN step right after `PANEL_CURING` and before `JUDGE_CONTRADICTION`/`ENFORCERS` (Reconsideration).
+ * Clean no-op pass-through when `statementEnabled=false`. Never disqualifies a judge or alters grades.
+ */
+export async function stagePanelStatementRetry(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const nextStage = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!cfg.statementEnabled || !isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
+    return {
+      ...cp,
+      stage_cursor: nextStage,
+    };
+  }
+  const stmtStepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const stmtRetry = await runWaveBjStatementRetryForOutcomes(
+    cp,
+    cp.panel_judgments,
+    transports,
+    'PANEL_STATEMENT_RETRY',
+    stmtStepDeadlineMs,
+  );
+  return {
+    ...cp,
+    panel_judgments: stmtRetry.updatedOutcomes,
+    call_costs: [...cp.call_costs, ...stmtRetry.costs],
+    enforcer_log: [...cp.enforcer_log, ...stmtRetry.logs],
+    stage_cursor: nextStage,
+  };
 }
 
 function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint): boolean {
@@ -2186,6 +2349,7 @@ async function runWaveBjReconPhaseForOutcomes(
   cp: DebateCheckpoint,
   outcomes: JudgeSeatOutcome[],
   transports?: OrchestratorTransports,
+  sharedStepDeadlineMs?: number,
 ): Promise<{
   outcomesWithThreads: JudgeSeatOutcome[];
   repliesBySeat: Record<string, ReconsiderationReply[]>;
@@ -2196,7 +2360,7 @@ async function runWaveBjReconPhaseForOutcomes(
   madeLlmCalls: boolean;
 }> {
   const ref: EnforcerReferenceTable = cp.central_enforcer_ref || { items: [] };
-  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const stepDeadlineMs = sharedStepDeadlineMs ?? Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const addedCosts: CallCostEntry[] = [];
   const addedLogs: EnforcerLogEntry[] = [];
   const seated = outcomes.filter(j => !j.removed && j.verdict_ledger);
@@ -5983,18 +6147,30 @@ export async function stagePanelCuring(
         stage_cursor: 'FAILED',
       };
     }
-    // Step 2 (`WALL-16719` Requirements 2 & 3): run dedicated non-disqualifying `S5` statement-only
-    // retry ONCE on any active judge whose statement is still missing or faulty after Pass 1 / grade retry.
-    const stmtRetry = await runWaveBjStatementRetryForOutcomes(cp, step2.updatedOutcomes, transports, 'PANEL_CURING');
-    const allCosts = [...mergedCosts, ...stmtRetry.costs];
-    const allLogs = [...mergedLogs, ...stmtRetry.logs];
+    // Step 2 Rev 3 (`S-d`): when `statementEnabled=true` and any active judge still needs statement
+    // validation/retry, hand off to dedicated `PANEL_STATEMENT_RETRY` step (never stacking a second
+    // 720s retry window inside `PANEL_CURING`!). When OFF, advance directly as before.
+    const stmtEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
+    const needsStmtStage =
+      stmtEnabled &&
+      step2.updatedOutcomes.some(
+        j =>
+          !j.removed &&
+          !j.statement_retry_used &&
+          Boolean(j.verdict_ledger) &&
+          (j.statement_defects === undefined || j.statement_defects === null || j.statement_defects.length > 0),
+      );
     // WALL-16036 F4: Step-2 retry runs BEFORE JUDGE_CONTRADICTION, never in place of it!
     return {
       ...cp,
-      panel_judgments: stmtRetry.updatedOutcomes,
-      call_costs: allCosts,
-      enforcer_log: allLogs,
-      stage_cursor: cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION',
+      panel_judgments: step2.updatedOutcomes,
+      call_costs: mergedCosts,
+      enforcer_log: mergedLogs,
+      stage_cursor: needsStmtStage
+        ? 'PANEL_STATEMENT_RETRY'
+        : cp.contradiction_checked
+          ? 'ENFORCERS'
+          : 'JUDGE_CONTRADICTION',
     };
   }
   const stageT0 = Date.now();
@@ -10874,8 +11050,17 @@ export async function stageAltCure(
     return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
   }
   if (isWaveBjLedgerPanel(active.outcomes, cp)) {
+    // S-d: share ONE single step deadline inside the 800s Vercel step budget across grade retry,
+    // statement retry, and reconsideration in `stageAltCure` (no stacked fresh 720s windows!).
+    const altStepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
     if (!active.wave_bj_phase && active.outcomes.some(o => !o.removed && Boolean(o.step2_pending_defects?.length))) {
-      const step2 = await runWaveBjStep2RetryInFreshStep(cp, active.outcomes, transports, `${active.stage_name}_CURE`);
+      const step2 = await runWaveBjStep2RetryInFreshStep(
+        cp,
+        active.outcomes,
+        transports,
+        `${active.stage_name}_CURE`,
+        altStepDeadlineMs,
+      );
       const mergedCosts = [...cp.call_costs, ...step2.costs];
       return {
         ...cp,
@@ -10896,9 +11081,10 @@ export async function stageAltCure(
         active.outcomes,
         transports,
         `${active.stage_name}_CURE`,
+        altStepDeadlineMs,
       );
       const outcomesAfterStmt = stmtRetry.updatedOutcomes;
-      const recon = await runWaveBjReconPhaseForOutcomes(cp, outcomesAfterStmt, transports);
+      const recon = await runWaveBjReconPhaseForOutcomes(cp, outcomesAfterStmt, transports, altStepDeadlineMs);
       const mergedCosts = [...cp.call_costs, ...stmtRetry.costs, ...recon.costs];
       const mergedLogs = [...cp.enforcer_log, ...stmtRetry.logs, ...recon.logs];
       const cpAfterRecon: DebateCheckpoint =

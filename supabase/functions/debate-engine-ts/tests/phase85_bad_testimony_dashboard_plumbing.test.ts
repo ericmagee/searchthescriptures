@@ -2027,4 +2027,67 @@ test('P85-12 (WALL-16749 R1..R7 + WALL-16750 Adds 1..3 + WALL-16752/16753 NOT FO
     { seat: 'spark', verdict_ledger: { links: [{ id: 'D5', side: 'DEFENDER', is_keystone: true, status: 'CONCEDED', reason: 'Conceded.' }] } },
   ]);
   assert.ok(mdNotTested.includes('NOT TESTED'), 'Transcript diagnostic must display NOT TESTED');
+
+  // Step 2 Rev 3/4 M1 (`WALL-16762` / `WALL-16764`) + W4 Polish 1:
+  // (1) Stored-round (`ts76`) pass + fail cases for M1:
+  //     PASS: explicit own grants `"C4 is granted: ..."` (Defender CR2) and `"D2 is granted ..."` (Challenger DR2).
+  //     FAIL: opposing-side attribution (`"C4 is granted by the challenger."`, `"C2 is withdrawn by the challenger."`,
+  //           `"C4 is granted in full by the challenger."`, `"D2 is granted in full by the defender."`) and
+  //           opposing-link withdrawal (`"C3 is withdrawn."`) MUST stay OFF own grants.
+  const m1Entries = buildKeystoneVsGrantsEntries(
+    {
+      ...ts76.rounds,
+      CR2: [
+        String(ts76.rounds.CR2 || ''),
+        'C4 is granted: Matthew 1:18 records the espousal before they came together, though D6 still holds.',
+        'C4 is granted by the challenger.',
+        'C2 is withdrawn by the challenger.',
+        'C4 is granted in full by the challenger.',
+        'C3 is withdrawn.',
+      ].join('\n'),
+      DR2: [
+        String(ts76.rounds.DR2 || ''),
+        'D2 is granted for the legal genealogy line, while the blood-seed objection stands.',
+        'D2 is granted in full by the defender.',
+      ].join('\n'),
+    },
+    ts76.canonical_checklist,
+  );
+  const m1Def = m1Entries.find(e => e.side === 'DEFENDER')!;
+  const m1Chal = m1Entries.find(e => e.side === 'CHALLENGER')!;
+  assert.ok(
+    m1Def.grants.some(g => g.round === 'CR2' && g.quote.includes('C4 is granted:')),
+    'M1 PASS: Defender "C4 is granted: ..." on stored ts76 CR2 must be harvested under Defender own grants',
+  );
+  assert.ok(
+    !m1Def.grants.some(g => g.quote.includes('C4 is granted by the challenger')),
+    'M1 FAIL: Defender "C4 is granted by the challenger." must stay OFF Defender own grants',
+  );
+  assert.ok(
+    !m1Def.grants.some(g => g.quote.includes('C2 is withdrawn by the challenger')),
+    'M1 FAIL: Defender "C2 is withdrawn by the challenger." must stay OFF Defender own grants',
+  );
+  assert.ok(
+    !m1Def.grants.some(g => g.quote.includes('C4 is granted in full by the challenger')),
+    'M1 FAIL: Defender "C4 is granted in full by the challenger." must stay OFF Defender own grants',
+  );
+  assert.ok(
+    !m1Def.grants.some(g => g.quote.includes('C3 is withdrawn')),
+    'M1 FAIL: Defender "C3 is withdrawn." must stay OFF Defender own grants',
+  );
+  assert.ok(
+    m1Chal.grants.some(g => g.round === 'DR2' && g.quote.includes('D2 is granted for the legal genealogy line')),
+    'M1 PASS: Challenger "D2 is granted ..." on stored ts76 DR2 must be harvested under Challenger own grants',
+  );
+  assert.ok(
+    !m1Chal.grants.some(g => g.quote.includes('D2 is granted in full by the defender')),
+    'M1 FAIL: Challenger "D2 is granted in full by the defender." must stay OFF Challenger own grants',
+  );
+
+  // (2) W4 Polish 1: enabling dashboard alone (`enabled: true`) must NOT implicitly enable `partBEnabled`!
+  const cfgEnabledOnly = resolveBadTestimonyDashboardConfig({ enabled: true });
+  assert.equal(cfgEnabledOnly.enabled, true);
+  assert.equal(cfgEnabledOnly.partBEnabled, false, 'W4 Polish 1: partBEnabled must stay false unless explicitly enabled');
+  const cfgPartBExplicit = resolveBadTestimonyDashboardConfig({ enabled: true, partBEnabled: true });
+  assert.equal(cfgPartBExplicit.partBEnabled, true);
 });

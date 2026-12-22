@@ -116,6 +116,7 @@ export interface StatementDefect {
     | 'INVALID_ROUND_FOR_SIDE'
     | 'LINE_NOT_IN_ROUND'
     | 'MISSING_L1'
+    | 'L1_VERSE_TEXT_MISMATCH'
     | 'MISSING_L2'
     | 'MISSING_L3'
     | 'MISSING_L4'
@@ -127,6 +128,7 @@ export interface StatementValidationResult {
   valid: boolean;
   entries: JudgeStatementEntry[];
   defects: StatementDefect[];
+  engine_faults?: string[];
 }
 
 export interface VerdictLedger {
@@ -1026,15 +1028,23 @@ export function parseStatementOnlyJson(raw: string | null | undefined): JudgeSta
   }
 }
 
-function isWholeStatementLineInRound(roundText: string, quotedLine: string): boolean {
-  const q = String(quotedLine || '').trim();
+function stripMatchingLeadingRoundTag(line: string, expectedRound: string): string {
+  const rk = String(expectedRound || '').trim().toUpperCase();
+  if (!rk) return String(line || '').trim();
+  const rx = new RegExp(`^\\s*(?:\\[\\s*${rk}\\s*\\]|${rk}\\s*:)\\s*[:\\-]?\\s*`, 'i');
+  return String(line || '').replace(rx, '').trim();
+}
+
+function isWholeStatementLineInRound(roundText: string, quotedLine: string, expectedRound?: string): boolean {
+  const rawQ = String(quotedLine || '').trim();
+  const q = expectedRound ? stripMatchingLeadingRoundTag(rawQ, expectedRound) : rawQ;
   if (!q || !roundText.trim()) return false;
   const qNorm = normQuoteCompare(q);
   if (qNorm.length < 4) return false;
   for (const rawLine of roundText.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
-    if (trimmed === q) return true;
+    if (trimmed === q || trimmed === rawQ) return true;
     const lNorm = normQuoteCompare(trimmed);
     if (lNorm === qNorm) return true;
     const stripped = trimmed.replace(/^(?:#{1,6}\s+|[-*\u2022>]\s+|\d+[.)]\s+)/, '').trim();
@@ -1044,17 +1054,22 @@ function isWholeStatementLineInRound(roundText: string, quotedLine: string): boo
 }
 
 /**
- * Dedicated passive validator for Phase I `THE STATEMENT` (`WALL-16719` / `WALL-16732`):
- * Checks all 4 required slots (`DEFENDER`/`CHALLENGER` x `STRONGEST`/`WEAKEST`), side-round match,
- * whole-line quote presence in that side's named round, and `l1..l4` presence (`l2 === "NOT LAID"`
- * explicitly allowed when no Hebrew/Greek is laid in the record). Never disqualifies a judge.
+ * Dedicated passive validator for Phase I `THE STATEMENT` (`WALL-16719` / `WALL-16732` / `WALL-16713`):
+ * - Checks all 4 required slots (`DEFENDER`/`CHALLENGER` x `STRONGEST`/`WEAKEST`), side-round match,
+ *   whole-line quote presence in that side's named round (stripping a matching leading `[ROUND]` tag, `S-b`),
+ *   and `l1..l4` presence (`l2 === "NOT LAID"` explicitly allowed when no Hebrew/Greek is laid).
+ * - `S-f(1)`: verifies `l1` KJV quote text via `kjvCheckFn` when provided (or against quoted text in `rounds`),
+ *   rejecting altered/fabricated KJV quotes as `L1_VERSE_TEXT_MISMATCH`.
+ * - Never disqualifies a judge.
  */
 export function validateJudgeStatement(
   statement: JudgeStatementEntry[] | null | undefined,
   rounds: Record<string, string | null | undefined>,
+  kjvCheckFn?: (verse: string, l1Text: string) => KjvCheckOutcome,
 ): StatementValidationResult {
   const entries = Array.isArray(statement) ? statement : [];
   const defects: StatementDefect[] = [];
+  const engineFaults: string[] = [];
 
   if (entries.length === 0) {
     defects.push({
@@ -1064,6 +1079,12 @@ export function validateJudgeStatement(
     });
     return { valid: false, entries: [], defects };
   }
+
+  const allRoundsNorm = normQuoteCompare(
+    Object.values(rounds || {})
+      .filter(Boolean)
+      .join('\n'),
+  );
 
   const slotCounts = new Map<string, number>();
   for (const e of entries) {
@@ -1091,7 +1112,7 @@ export function validateJudgeStatement(
       });
     } else {
       const roundText = String(rounds[e.round] || '');
-      if (!e.line || !isWholeStatementLineInRound(roundText, e.line)) {
+      if (!e.line || !isWholeStatementLineInRound(roundText, e.line, e.round)) {
         defects.push({
           slot: slotKey,
           side: e.side,
@@ -1106,7 +1127,8 @@ export function validateJudgeStatement(
     const l2 = String(e.layers?.l2 || '').trim();
     const l3 = String(e.layers?.l3 || '').trim();
     const l4 = String(e.layers?.l4 || '').trim();
-    if (!l1 || extractVerseRefs(l1).length === 0) {
+    const l1Refs = extractVerseRefs(l1);
+    if (!l1 || l1Refs.length === 0) {
       defects.push({
         slot: slotKey,
         side: e.side,
@@ -1114,6 +1136,37 @@ export function validateJudgeStatement(
         code: 'MISSING_L1',
         reason: `${e.side} ${e.point} layers.l1 must quote one KJV verse with Book Ch:V from the debate record.`,
       });
+    } else {
+      // S-f(1): verify exact KJV text in `l1` via `kjvCheckFn` (when hydrated) or against the debate record.
+      const l1QuoteM = l1.match(/["\u201C]([^"\u201D]+)["\u201D]/);
+      if (kjvCheckFn) {
+        const l1RefSpan = l1.replace(/["\u201C][^"\u201D]*["\u201D]/g, '').trim() || l1Refs[0];
+        const res = kjvCheckFn(l1RefSpan, l1);
+        if (res === 'ENGINE_FAULT') {
+          engineFaults.push(
+            `[AUDIT: KJV_ENGINE_FAULT -- statement ${slotKey} ${l1Refs[0]} unavailable in KJV DB; not charged to judge]`,
+          );
+        } else if (res === false || res === 'MISMATCH') {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'L1_VERSE_TEXT_MISMATCH',
+            reason: `${e.side} ${e.point} layers.l1 KJV verse quote does not match 1611 KJV text for ${l1Refs[0]}.`,
+          });
+        }
+      } else if (l1QuoteM && allRoundsNorm) {
+        const quotedNorm = normQuoteCompare(l1QuoteM[1]);
+        if (quotedNorm.length >= 12 && !allRoundsNorm.includes(quotedNorm)) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'L1_VERSE_TEXT_MISMATCH',
+            reason: `${e.side} ${e.point} layers.l1 quoted KJV words do not match the debate record for ${l1Refs[0]}.`,
+          });
+        }
+      }
     }
     if (!l2) {
       defects.push({
@@ -1161,23 +1214,34 @@ export function validateJudgeStatement(
     valid: defects.length === 0,
     entries,
     defects,
+    ...(engineFaults.length > 0 ? { engine_faults: engineFaults } : {}),
   };
 }
 
 /**
- * Merges `S5` statement-only retry entries into prior statement entries by `(side, point)` slot
- * so both partial-fix returns (only corrected entries) and full 4-entry returns preserve valid slots.
+ * Merges `S5` statement-only retry entries into prior statement entries by `(side, point)` slot.
+ * `S-c`: when `targetSlots` names specific faulty slots (without `'STATEMENT'`), replaces ONLY
+ * those faulty slots and NEVER overwrites an already-valid slot even if the model re-emits it.
  */
 export function mergeStatementEntries(
   prior: JudgeStatementEntry[] | null | undefined,
   updates: JudgeStatementEntry[] | null | undefined,
+  targetSlots?: ReadonlySet<string> | readonly string[] | null,
 ): JudgeStatementEntry[] {
   const bySlot = new Map<string, JudgeStatementEntry>();
   for (const e of prior || []) {
     bySlot.set(`${e.side}:${e.point}`, e);
   }
+  const slotList = targetSlots ? Array.from(targetSlots).map(s => String(s || '').toUpperCase().trim()) : [];
+  const restrictToTargets = slotList.length > 0 && !slotList.includes('STATEMENT');
+  const allowedTargets = new Set<string>(slotList);
+
   for (const e of updates || []) {
-    bySlot.set(`${e.side}:${e.point}`, e);
+    const key = `${e.side}:${e.point}`;
+    if (restrictToTargets && bySlot.has(key) && !allowedTargets.has(key)) {
+      continue;
+    }
+    bySlot.set(key, e);
   }
   const ordered: JudgeStatementEntry[] = [];
   for (const [side, point] of STATEMENT_REQUIRED_SLOTS) {
@@ -1902,6 +1966,21 @@ export function renderLedgerMarkdown(
   const auditLine =
     `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${derived.result_word}; RULE: Ruling 185; BROKEN LINES ${derived.broken_lines_flag}; END]`;
 
+  const statementLines =
+    Array.isArray(ledger.statement) && ledger.statement.length > 0
+      ? [
+          '',
+          'THE STATEMENT',
+          ...ledger.statement.flatMap(st => {
+            const lay = fmtLayers(st.layers);
+            return [
+              `- ${st.side} ${st.point} [${st.round}]: "${st.line}"`,
+              ...(lay ? [`  ${lay}`] : []),
+            ];
+          }),
+        ]
+      : [];
+
   return [
     'DERIVED SUMMARY',
     `VERDICT: ${derived.verdict_tag}`,
@@ -1912,6 +1991,7 @@ export function renderLedgerMarkdown(
     ...(derived.dual_self_supported_alarm
       ? ['ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)']
       : []),
+    ...statementLines,
     '',
     'LINKS',
     ...(linkLines.length ? linkLines : ['- none']),

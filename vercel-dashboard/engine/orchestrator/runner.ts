@@ -26,6 +26,7 @@ import {
   stagePanelCuring,
   stagePanelJudging,
   stagePanelReserveSub,
+  stagePanelStatementRetry,
   stageQrRound,
   stageRereadAndGate,
   stageScorePanel,
@@ -92,6 +93,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PANEL_RESERVE_SUB',
   'JUDGE_CONTRADICTION',
   'PANEL_CURING',
+  'PANEL_STATEMENT_RETRY',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
   'SENDBACK_ONLY',
@@ -363,6 +365,9 @@ export async function stepDebate(
           break;
         case 'PANEL_CURING':
           next = await stagePanelCuring(cp, transports);
+          break;
+        case 'PANEL_STATEMENT_RETRY':
+          next = await stagePanelStatementRetry(cp, transports);
           break;
         case 'ENFORCERS':
           next = await runStageCompat(stageEnforcers, cp, transports);

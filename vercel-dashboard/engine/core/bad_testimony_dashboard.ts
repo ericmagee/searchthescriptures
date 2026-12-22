@@ -436,8 +436,11 @@ export function resolveBadTestimonyDashboardConfig(
       : envEnabled || DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.enabled;
   const partAEnabled =
     typeof override?.partAEnabled === 'boolean' ? override.partAEnabled : enabled;
+  // W4 polish: `enabled: true` alone does NOT auto-enable Part B; Part B stays OFF unless explicitly enabled.
   const partBEnabled =
-    typeof override?.partBEnabled === 'boolean' ? override.partBEnabled : enabled;
+    typeof override?.partBEnabled === 'boolean'
+      ? override.partBEnabled
+      : DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.partBEnabled;
   const envStmtRaw = readDashboardEnv('BAD_TESTIMONY_STATEMENT_ENABLED', envOverride);
   const envStmt = envStmtRaw != null && /^(?:1|true|yes|on)$/i.test(envStmtRaw.trim());
   const statementEnabled =
@@ -1201,20 +1204,39 @@ const PART_A_PASSIVE_GRANT_RE =
 const PART_A_PASSIVE_NARROW_WITHDRAW_RE =
   /(?<!\b(?:nothing|none|neither|not|what)\s+)\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+|now\s+)?(?:narrowed|withdrawn|conceded|dropped)\b(?!\s+(?:by\b|(?:in|from)\s+\[))/i;
 
+function oppLinkGrantedOpeningRe(side: BadTestimonySide): RegExp {
+  // M1 (`WALL-16762`): allow explicit grants opening with opposing link ID (`"C4 is granted: ..."` by Defender,
+  // `"D2 is granted ..."` by Challenger) while still rejecting opposing link withdrawals (`"C3 is withdrawn."`).
+  const oppPrefix = side === 'DEFENDER' ? 'C' : 'D';
+  return new RegExp(
+    `^(?:[-*\\u2022>]\\s*)?(?:\\[L[1-4]\\]\\s*)?(?:${oppPrefix}\\d+|${oppPrefix}K)\\s+(?:is|are)\\s+(?:also\\s+|freely\\s+|explicitly\\s+|hereby\\s+|now\\s+)?granted\\b(?!\\s+(?:by\\b|to\\b|unto\\b|(?:in|from)\\s+\\[))`,
+    'i',
+  );
+}
+
 function matchesPartAStrictPassiveConcession(
   unquotedLine: string,
   side: BadTestimonySide,
 ): boolean {
   const oppRefRe = opposingSideReferenceRe(side);
+  const oppGrantOpenRe = oppLinkGrantedOpeningRe(side);
   for (const rawSent of unquotedLine.split(/(?<=[.!?])\s+/)) {
     const s = rawSent.trim();
     if (!s || PART_A_NEGATED_PASSIVE_GRANT_RE.test(s)) continue;
-    // Defect 1: never treat a passive `is/are granted|narrowed|withdrawn|conceded|dropped` in a sentence
-    // that references the opposing side or opposing round tag (`CR1..CR4` / `DR1..DR4`) as an own concession,
-    // while preserving multi-sentence paragraphs where a separate sentence makes an own grant (`ts76` CR2).
-    if (oppRefRe.test(s)) continue;
     if (/\b(?:from|on|of|upon)\s+what\s+(?:is|are)\s+granted\b/i.test(s)) continue;
     if (/\bgranted\s+(?:to|unto)\b/i.test(s)) continue;
+    // M1 (`WALL-16762` / `WALL-16764`): explicit `"C4 is granted: ..."` (Defender) / `"D2 is granted ..."` (Challenger)
+    // is an own grant, EXCEPT when attributed to the opposing side (`"C4 is granted [in full] by the challenger"`).
+    if (
+      oppGrantOpenRe.test(s) &&
+      !/\bby\s+(?:the\s+)?(?:challenger|defender|opponent)\b/i.test(s)
+    ) {
+      return true;
+    }
+    // Defect 1 + R7: never treat a passive `is/are granted|narrowed|withdrawn|conceded|dropped` in a sentence
+    // that references the opposing side, opposing round tag (`CR1..CR4` / `DR1..DR4`), or opposing link ID
+    // (`C3 is withdrawn.`) as an own concession, while preserving multi-sentence own grants (`ts76` CR2).
+    if (oppRefRe.test(s)) continue;
     if (PART_A_PASSIVE_GRANT_RE.test(s) || PART_A_PASSIVE_NARROW_WITHDRAW_RE.test(s)) {
       return true;
     }
@@ -3160,10 +3182,12 @@ export interface BadTestimonyPhase1StatementFinding {
   kind:
     | 'MISSING_OR_FAULTY_STATEMENT'
     | 'IDENTICAL_STATEMENT_ACROSS_JUDGES'
-    | 'OPPOSITE_STRONG_WEAK_CALL';
+    | 'OPPOSITE_STRONG_WEAK_CALL'
+    | 'STATEMENT_UNNAMED_KEYSTONE_CHARGES';
   seats: string[];
   side?: BadTestimonySide;
   point?: 'STRONGEST' | 'WEAKEST';
+  unnamed_charges?: number[];
   detail: string;
 }
 
@@ -3192,15 +3216,17 @@ export interface Phase1StatementSeatInput {
 }
 
 /**
- * Passive Phase I Statement diagnostic report (`WALL-16715` / `WALL-16719` / `WALL-16732`):
+ * Passive Phase I Statement diagnostic report (`WALL-16713` / `WALL-16715` / `WALL-16719` / `WALL-16732`):
  * Reports ONLY passively (ZERO standalone verdict authority, NEVER alters grades or disqualifies):
  *  1) missing or faulty statement entries per active judge,
  *  2) identical 4-slot statements across panel judges,
- *  3) opposite STRONGEST vs WEAKEST calls on the same line across panel judges.
+ *  3) opposite STRONGEST vs WEAKEST calls on the same line across panel judges,
+ *  4) S-f(2): any keystone `CHARGE <num>` never named in that judge's statement.
  */
 export function evaluatePhase1StatementReport(
   seatOutcomes: Phase1StatementSeatInput[] | null | undefined,
   rounds?: Record<string, string | null | undefined> | null,
+  dashboardState?: BadTestimonyDashboardState | null,
 ): BadTestimonyPhase1StatementReport {
   const active = (seatOutcomes || []).filter(j => j && !j.removed);
   const findings: BadTestimonyPhase1StatementFinding[] = [];
@@ -3208,12 +3234,40 @@ export function evaluatePhase1StatementReport(
 
   type SeatStmtRecord = { seat: string; entries: JudgeStatementEntry[] };
   const validStmtRecords: SeatStmtRecord[] = [];
+  const keystoneEntries = dashboardState?.keystone_grants_entries || [];
 
   for (const j of active) {
     const stmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
     if (Array.isArray(stmt) && stmt.length > 0) {
       presentSeats.push(j.seat);
       validStmtRecords.push({ seat: j.seat, entries: stmt });
+
+      // S-f(2) (`WALL-16713` / `WALL-16762`): passively report any keystone CHARGE never named in the statement.
+      if (keystoneEntries.length > 0) {
+        const stmtJoinedText = stmt
+          .map(e =>
+            [e.round, e.line, e.layers?.l1, e.layers?.l2, e.layers?.l3, e.layers?.l4]
+              .filter(Boolean)
+              .join(' '),
+          )
+          .join('\n');
+        for (const ke of keystoneEntries) {
+          if (ke.keystone_line === PART_A_KEYSTONE_NOT_FOUND_LABEL || ke.keystone_num <= 0) continue;
+          const kCharges = ke.opponent_contradiction_charges || [];
+          if (kCharges.length === 0) continue;
+          const unnamed = kCharges.filter(ch => !isChargeNamedInText(stmtJoinedText, ch));
+          if (unnamed.length > 0) {
+            const nums = unnamed.map(c => c.num);
+            findings.push({
+              kind: 'STATEMENT_UNNAMED_KEYSTONE_CHARGES',
+              seats: [j.seat],
+              side: ke.side,
+              unnamed_charges: nums,
+              detail: `Seat ${j.seat} statement did not name ${nums.length}/${kCharges.length} ${ke.side} keystone charge(s): ${nums.map(n => `CHARGE ${n}`).join(', ')}.`,
+            });
+          }
+        }
+      }
     }
     const defects: StatementDefect[] =
       Array.isArray(j.statement_defects) && j.statement_defects.length > 0
@@ -3317,9 +3371,35 @@ export function recordDashboardSignOff(
   };
 }
 
+function renderWholeStatementsMarkdownLines(
+  seatOutcomes: Phase1StatementSeatInput[] | null | undefined,
+): string[] {
+  const out: string[] = [];
+  for (const j of seatOutcomes || []) {
+    if (!j || j.removed) continue;
+    const stmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
+    if (!Array.isArray(stmt) || stmt.length === 0) continue;
+    out.push(`- **${j.seat} THE STATEMENT:**`);
+    for (const e of stmt) {
+      out.push(`  - **${e.side} ${e.point}** [${e.round}]: "${e.line}"`);
+      const parts = [
+        e.layers?.l1 ? `[L1] ${e.layers.l1}` : '',
+        e.layers?.l2 ? `[L2] ${e.layers.l2}` : '',
+        e.layers?.l3 ? `[L3] ${e.layers.l3}` : '',
+        e.layers?.l4 ? `[L4] ${e.layers.l4}` : '',
+      ].filter(Boolean);
+      if (parts.length > 0) {
+        out.push(`    ${parts.join(' | ')}`);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Renders the clean `## Bad Testimony Dashboard` transcript display section.
- * Returns `''` when absent or disabled so disabled runs remain 100% byte-identical.
+ * Returns `''` when absent or disabled and no standalone Phase I statement data exists,
+ * so disabled runs remain 100% byte-identical.
  */
 export function renderBadTestimonyDashboardTranscriptSection(
   state: BadTestimonyDashboardState | null | undefined,
@@ -3339,12 +3419,15 @@ export function renderBadTestimonyDashboardTranscriptSection(
         ),
     );
     if (!hasStandaloneStatementData) return '';
-    const stmtRep = evaluatePhase1StatementReport(seatOutcomes, rounds);
+    const stmtRep = evaluatePhase1StatementReport(seatOutcomes, rounds, state);
+    const wholeStmtLines = renderWholeStatementsMarkdownLines(seatOutcomes);
     const standaloneLines: string[] = [
       '## Phase I Statement Passive Audit',
       '',
       '*Audit record (zero standalone verdict authority).*',
       '',
+      ...wholeStmtLines,
+      ...(wholeStmtLines.length > 0 ? [''] : []),
     ];
     if (!stmtRep.has_findings) {
       standaloneLines.push(
@@ -3532,9 +3615,14 @@ export function renderBadTestimonyDashboardTranscriptSection(
             (Array.isArray(j.statement_defects) && j.statement_defects.length > 0)),
       );
     if (anyStmtActive) {
-      const stmtRep = evaluatePhase1StatementReport(seatOutcomes, rounds);
+      const stmtRep = evaluatePhase1StatementReport(seatOutcomes, rounds, state);
+      const wholeStmtLines = renderWholeStatementsMarkdownLines(seatOutcomes);
       lines.push('');
       lines.push('#### Phase I Statement Passive Audit (zero standalone verdict authority)');
+      if (wholeStmtLines.length > 0) {
+        lines.push(...wholeStmtLines);
+        lines.push('');
+      }
       if (!stmtRep.has_findings) {
         lines.push(`All active judges (${stmtRep.statement_present_seats.join(', ')}) returned valid, non-identical statements with no opposite strong/weak calls.`);
       } else {
