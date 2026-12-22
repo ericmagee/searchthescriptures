@@ -52,10 +52,10 @@ c. verdict_raw holds the derived summary only. Whether any judge wrote an ASSUME
 
 ## 5. Did the Oracle charge it in terms a judge could grade? IN SUBSTANCE YES, IN THE RULE'S WORDS NO.
 
-Charged in rounds 1, 2 and 3, under link 5, with STEP / ASSUMES / ROWS GIVE:
+Charged in rounds 1 and 2, under link 5, with STEP / ASSUMES / ROWS GIVE:
 - [DR1] D. Strike on link 5: "The ground, "Since the conception was of the Holy Ghost", is the matter in dispute. The defender takes it as given in order to move David's seed from the man to the woman." and "[L4] STEP: "this flesh of David came to him through his mother" -- ASSUMES: Mary descends from David -- ROWS GIVE: Luke 1:27 gives the house of David to Joseph, and Luke 1:36 with Luke 1:5 gives Mary a cousin who is of the daughters of Aaron."
 - [DR2] UNSUPPORTED-L4 PREMISES item 3: "LINK 5: The line of David through Mary floats, and one of its two grounds is the matter in dispute."
-- [DR3]: "left resting on "of the Holy Ghost", which is the matter in dispute."; "The question is still open: the fact asked is Mary's descent from David."
+- [DR3]: on the Mary step the words "the matter in dispute" do NOT stand. [DR3] says of it only: "The question is still open: the fact asked is Mary's descent from David." CORRECTED (W1, Wall 16674; MY ERROR): draft 1 of this line placed the [DR3] sentence "left resting on "of the Holy Ghost", which is the matter in dispute" on the Mary step. Stored line 467 of [DR3] reads "The footing of D3 was two time bounds. One now dates a finding. The span before the taking is left resting on "of the Holy Ghost", which is the matter in dispute." It is a D3 charge. So on the Mary step the charge in the rule's sense stands in [DR1] and [DR2] only, and is dropped from round 3 on.
 Gaps in the charge:
 - "circular" stands 0 times and "circle" 0 times in all eight rounds. The Oracle's words are "floats", "the matter in dispute", "takes it as given". The judge rule's name for the fault is CIRCULAR FOOTING and its grade is UNFOOTED_L4; the Oracle names neither (tracked limit L-i: the Oracle prompt and the judge rule use different words).
 - The Oracle's own change ledger says "D5: NO CHANGE FOUND." in [DR2], [DR3] and [DR4], so its ledger gives a judge nothing to count on D5.
