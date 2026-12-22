@@ -51,6 +51,7 @@ import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
 import {
+  checkC4Grants,
   extractSynthesisGiveGroundClaims,
   filterUnbackedMidDebateReassertions,
   harvestCloseEnforcerCandidates,
@@ -83,11 +84,12 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
   }
 }
 
-console.log('=== Phase 81: Wave BJ Hotfix 14 (v0.73.14, Code-Only) ===\n');
+console.log('=== Phase 81: Wave BJ Hotfix 14 Rev 2 (v0.73.14, Code-Only) ===\n');
 
-const ts73Cp = fs.existsSync(TS73_CP_PATH)
-  ? (JSON.parse(fs.readFileSync(TS73_CP_PATH, 'utf8')) as DebateCheckpoint)
-  : null;
+// W1 WALL-16458: fail loudly if Run 73 fixture inputs are missing (never skip in silence)
+assert.ok(fs.existsSync(TS73_CP_PATH), `Required TS73 checkpoint missing: ${TS73_CP_PATH}`);
+assert.ok(fs.existsSync(TS73_ENF_PATH), `Required TS73 enforcer log missing: ${TS73_ENF_PATH}`);
+const ts73Cp = JSON.parse(fs.readFileSync(TS73_CP_PATH, 'utf8')) as DebateCheckpoint;
 
 await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly without trailing own-thesis on TS73 + symmetric Defender/Challenger', () => {
   // Unit checks for helpers
@@ -153,7 +155,40 @@ await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly with
     '"The Christ is fruit of David\'s loins in the flesh." I hold this.',
   );
 
-  // Symmetric Defender + Challenger round test (W1 WALL-16446 Point 2: opponent-form AND own-form for BOTH sides)
+  // W1 WALL-16458 1(a)-(d) + W4 WALL-16456 F2 checks:
+  // (a) Period or comma only (reject colon and semicolon)
+  assert.equal(matchMeansHoldGrant('I hold this: no man begat him.', 'Quote A'), null, '1(a) colon rejected');
+  assert.equal(matchMeansHoldGrant('I hold this; no man begat him.', 'Quote A'), null, '1(a) semicolon rejected');
+  assert.equal(matchMeansHoldGrant('I hold that: Mary carried the line.', 'Quote A'), null, '1(a) colon on that rejected');
+  // (b) Intervening finished debater sentence before hold phrase rejected; Run 73 single-sentence comma form passes
+  assert.equal(
+    matchMeansHoldGrant('Christ had no biological father. I hold this.', 'Quote A'),
+    null,
+    '1(b) prior finished own sentence on same line rejected',
+  );
+  assert.equal(
+    matchMeansHoldGrant("The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears.", "The stated house of David beside Mary is her husband's."),
+    '"The stated house of David beside Mary is her husband\'s." The house in 1:27 is Joseph\'s, and I hold that.',
+    '1(b)/(c) Run 73 P4 single hold sentence kept whole to period and trailing 2nd sentence stripped',
+  );
+  // (c) Comma-continued limited/qualified grant kept WHOLE to its period
+  assert.equal(
+    matchMeansHoldGrant('I hold this, but only of Mary. Next sentence is stripped.', 'Quote A'),
+    '"Quote A" I hold this, but only of Mary.',
+    '1(c) limited comma grant kept whole to its period',
+  );
+  assert.equal(
+    matchMeansHoldGrant('I hold that, and it gives the child public standing in that house. Extra sentence.', 'Quote A'),
+    '"Quote A" I hold that, and it gives the child public standing in that house.',
+    '1(c) W4 stored CR3 comma grant kept whole to its period',
+  );
+  // (d) Attribution, falsity, cannot, and trailing denial refused on BOTH sides
+  assert.equal(matchMeansHoldGrant('The Defender says I hold this. I do not.', 'Quote A'), null, '1(d) Defender attribution + denial rejected');
+  assert.equal(matchMeansHoldGrant('The Challenger says I hold this. I do not.', 'Quote A'), null, '1(d) Challenger attribution + denial rejected');
+  assert.equal(matchMeansHoldGrant('It is false that I hold this.', 'Quote A'), null, '1(d) falsity rejected');
+  assert.equal(matchMeansHoldGrant('I cannot say that I hold this.', 'Quote A'), null, '1(d) cannot say rejected');
+
+  // Symmetric Defender + Challenger round test (W1 WALL-16446 Point 2 + WALL-16458 1(a)-(d): opponent-form AND own-form for BOTH sides)
   const symRounds: Record<string, string> = {
     CR1: 'I hold this. Outside any MEANS block this is a bare thesis sentence and must NOT be harvested.',
     CR3: [
@@ -164,6 +199,16 @@ await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly with
       '',
       'MEANS [DR2] P2: "Mary had no human husband at conception."',
       '[L4] I hold that Joseph was the biological father, and I hold this claim false. If I hold this, the seed oath collapses.',
+      '',
+      'MEANS [DR2] P3: "A colon or prior sentence must fail."',
+      '[L4] I hold this: no man begat him.',
+      '',
+      'MEANS [DR2] P4: "Intervening own line before hold."',
+      'Christ had a biological father in Joseph.',
+      '[L4] I hold this.',
+      '',
+      'MEANS [DR2] P5: "Attribution or cannot must fail."',
+      '[L4] The Challenger says I hold this. I do not.',
       '',
       'MEANS [CR3] P99: "Opponent-form header using own tag inside CR3 must NOT match Defender."',
       '[L4] I hold this. Must not be captured.',
@@ -183,6 +228,12 @@ await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly with
       'MEANS [CR3] P5: "Mary has no Davidic lineage."',
       '[L4] I hold that Mary is of David. Should I hold that? No, I hold this reading to be unfooted.',
       '',
+      'MEANS [CR3] P6: "Prior finished sentence on same line must fail."',
+      '[L4] Christ had no biological father. I hold this.',
+      '',
+      'MEANS [CR3] P8: "It is false / cannot say must fail."',
+      '[L4] I cannot say that I hold this.',
+      '',
       'MEANS [DR2] P99: "Opponent-form header using own tag inside DR3 must NOT match Challenger."',
       '[L4] I hold that. Must not be captured.',
     ].join('\n'),
@@ -194,8 +245,12 @@ await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly with
   assert.ok(!symGl.defenderGrants[0].sentence.includes('espousal thesis'), 'trailing own thesis stripped for Defender');
   assert.equal(symGl.challengerGrants.length, 2, `expected 2 Challenger grants, got ${JSON.stringify(symGl.challengerGrants)}`);
   assert.equal(symGl.challengerGrants[0].sentence, '"The Christ is fruit of David\'s loins in the flesh." I hold this.');
-  assert.equal(symGl.challengerGrants[1].sentence, '"The stated house of David beside Mary is her husband\'s." I hold that.');
+  assert.equal(
+    symGl.challengerGrants[1].sentence,
+    '"The stated house of David beside Mary is her husband\'s." The house in 1:27 is Joseph\'s, and I hold that.',
+  );
   assert.ok(!symGl.challengerGrants[0].sentence.includes('daughter'), 'trailing own thesis stripped for Challenger');
+  assert.ok(!symGl.challengerGrants[1].sentence.includes('virgin herself'), 'trailing own thesis stripped on P4');
 
   const symHDef = harvestSideGrants([['CR1', symRounds.CR1], ['CR3', symRounds.CR3], ['CR4', symRounds.CR4]]);
   assert.equal(symHDef.length, 1);
@@ -204,41 +259,93 @@ await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly with
   assert.equal(symHChal.length, 2);
 
   // Real Run 73 replay + W4 WALL-16445 3(a): P7 & P9 listed cleanly without trailing thesis and do NOT cause CK CONCEDED
-  if (ts73Cp) {
-    const gl = buildGrantsLists(ts73Cp.rounds);
-    assert.equal(gl.defenderGrants.length, 0, 'TS73 Defender grants stays clean (0 false own-thesis captures)');
-    assert.equal(gl.challengerGrants.length, 4, `TS73 Challenger grants must capture exact 4 MEANS holds, got ${gl.challengerGrants.length}`);
-    const p7Grant = gl.challengerGrants.find(g => g.sentence.includes("fruit of David's loins in the flesh"));
-    const p9Grant = gl.challengerGrants.find(g => g.sentence.includes("His flesh is of David's seed"));
-    assert.ok(p7Grant, 'W4 3(a): Run 73 DR3 P7 must be listed in Challenger grants');
-    assert.ok(p9Grant, 'W4 3(a): Run 73 DR3 P9 must be listed in Challenger grants');
-    assert.equal(p7Grant!.sentence, '"The Christ is fruit of David\'s loins in the flesh." I hold this.');
-    assert.equal(p9Grant!.sentence, '"His flesh is of David\'s seed." I hold this.');
-    for (const g of gl.challengerGrants) {
-      assert.equal(g.round, 'DR3');
-      assert.ok(/I hold (?:this|that)\.$/.test(g.sentence), `must end cleanly at hold phrase: ${g.sentence}`);
-      assert.ok(!g.sentence.includes('daughter'), `must strip P7 trailing maternal thesis: ${g.sentence}`);
-      assert.ok(!g.sentence.includes('received of a woman'), `must strip P9 trailing maternal thesis: ${g.sentence}`);
-    }
-    // W4 3(a): DR1 C5/CK already holds "He is David's seed according to the flesh"; P7/P9 grants do NOT concede CK
-    const canon73 = extractCanonicalChecklist(ts73Cp.rounds);
-    const ck = canon73.challenger_links.find(l => l.id === 'CK' && l.is_keystone);
-    assert.ok(ck && ck.claim.includes("David's seed according to the flesh"), 'TS73 CK already holds Davidic seed according to the flesh');
-    const ckOutcome = deriveSeatOutcome({
-      links: [
-        { id: 'D1', side: 'DEFENDER', status: 'SUPPORTED', is_keystone: true, reason: 'Stands' },
-        { id: 'C1', side: 'CHALLENGER', status: 'SUPPORTED', is_keystone: false, reason: 'Stands' },
-        { id: 'CK', side: 'CHALLENGER', status: 'SUPPORTED', is_keystone: true, reason: 'P7/P9 grants agree with DR1 C5 seed statement; CK stands' },
-      ],
-      answer_checks: [],
-      collisions: [],
-    });
-    assert.notEqual(ckOutcome.challenge_standing, 'COLLAPSED', 'W4 3(a): P7/P9 grants must NOT cause CK to collapse/be graded CONCEDED');
-    const hDef = harvestSideGrants([['CR1', ts73Cp.rounds.CR1], ['CR2', ts73Cp.rounds.CR2], ['CR3', ts73Cp.rounds.CR3]]);
-    const hChal = harvestSideGrants([['DR1', ts73Cp.rounds.DR1], ['DR2', ts73Cp.rounds.DR2], ['DR3', ts73Cp.rounds.DR3]]);
-    assert.equal(hDef.length, 0);
-    assert.equal(hChal.length, 4);
+  const gl = buildGrantsLists(ts73Cp.rounds);
+  assert.equal(gl.defenderGrants.length, 0, 'TS73 Defender grants stays clean (0 false own-thesis captures)');
+  assert.equal(gl.challengerGrants.length, 4, `TS73 Challenger grants must capture exact 4 MEANS holds, got ${gl.challengerGrants.length}`);
+  const p7Grant = gl.challengerGrants.find(g => g.sentence.includes("fruit of David's loins in the flesh"));
+  const p9Grant = gl.challengerGrants.find(g => g.sentence.includes("His flesh is of David's seed"));
+  assert.ok(p7Grant, 'W4 3(a): Run 73 DR3 P7 must be listed in Challenger grants');
+  assert.ok(p9Grant, 'W4 3(a): Run 73 DR3 P9 must be listed in Challenger grants');
+  assert.equal(p7Grant!.sentence, '"The Christ is fruit of David\'s loins in the flesh." I hold this.');
+  assert.equal(p9Grant!.sentence, '"His flesh is of David\'s seed." I hold this.');
+  for (const g of gl.challengerGrants) {
+    assert.equal(g.round, 'DR3');
+    assert.ok(/I hold (?:this|that)\.$/.test(g.sentence), `must end cleanly at hold phrase: ${g.sentence}`);
+    assert.ok(!g.sentence.includes('daughter'), `must strip P7 trailing maternal thesis: ${g.sentence}`);
+    assert.ok(!g.sentence.includes('received of a woman'), `must strip P9 trailing maternal thesis: ${g.sentence}`);
   }
+  // W4 3(a): DR1 C5/CK already holds "He is David's seed according to the flesh"; P7/P9 grants do NOT concede CK
+  const canon73 = extractCanonicalChecklist(ts73Cp.rounds);
+  const ck = canon73.challenger_links.find(l => l.id === 'CK' && l.is_keystone);
+  assert.ok(ck && ck.claim.includes("David's seed according to the flesh"), 'TS73 CK already holds Davidic seed according to the flesh');
+  const ckOutcome = deriveSeatOutcome({
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'SUPPORTED', is_keystone: true, reason: 'Stands' },
+      { id: 'C1', side: 'CHALLENGER', status: 'SUPPORTED', is_keystone: false, reason: 'Stands' },
+      { id: 'CK', side: 'CHALLENGER', status: 'SUPPORTED', is_keystone: true, reason: 'P7/P9 grants agree with DR1 C5 seed statement; CK stands' },
+    ],
+    answer_checks: [],
+    collisions: [],
+  });
+  assert.notEqual(ckOutcome.challenge_standing, 'COLLAPSED', 'W4 3(a): P7/P9 grants must NOT cause CK to collapse/be graded CONCEDED');
+  const hDef = harvestSideGrants([['CR1', ts73Cp.rounds.CR1], ['CR2', ts73Cp.rounds.CR2], ['CR3', ts73Cp.rounds.CR3]]);
+  const hChal = harvestSideGrants([['DR1', ts73Cp.rounds.DR1], ['DR2', ts73Cp.rounds.DR2], ['DR3', ts73Cp.rounds.DR3]]);
+  assert.equal(hDef.length, 0);
+  assert.equal(hChal.length, 4);
+});
+
+await test('T1e (W4 WALL-16456 F1 / W1 WALL-16458 1(e)): checkC4Grants verifies MEANS hold entries as two ordered pieces', () => {
+  // 1. With [L4] between MEANS quote and hold phrase
+  const cr3WithL4 = [
+    'MEANS [DR2] P1: "Israel is reckoned by the father\'s house."',
+    '[L1] Numbers 1:2 "after their families, by the house of their fathers"',
+    '[L4] I hold this. Reckoning gives him the house.',
+  ].join('\n');
+  const gWithL4 = harvestSideGrants([['CR3', cr3WithL4]]);
+  assert.equal(gWithL4.length, 1);
+  const c4WithL4 = `## OPPONENT'S GRANTS\n- G1 [CR3] "${gWithL4[0].text}" -- SUPPORTS: Link 1`;
+  const resWithL4 = checkC4Grants(c4WithL4, gWithL4, { CR3: cr3WithL4 });
+  assert.equal(resWithL4.pass, true, `with [L4] must PASS, got: ${JSON.stringify(resWithL4)}`);
+
+  // 2. Without [L4] (direct hold line)
+  const cr3NoL4 = 'MEANS [DR2] P1: "A betrothed virgin is called wife."\nI hold this. It fits my premise.';
+  const gNoL4 = harvestSideGrants([['CR3', cr3NoL4]]);
+  assert.equal(gNoL4.length, 1);
+  const c4NoL4 = `## OPPONENT'S GRANTS\n- G1 [CR3] "${gNoL4[0].text}" -- SUPPORTS: Link 1`;
+  const resNoL4 = checkC4Grants(c4NoL4, gNoL4, { CR3: cr3NoL4 });
+  assert.equal(resNoL4.pass, true, `without [L4] must PASS, got: ${JSON.stringify(resNoL4)}`);
+
+  // 3. With an own clause before the hold phrase ("The house in 1:27 is Joseph's, and I hold that.")
+  const cr3OwnClause = [
+    'MEANS [DR2] P4: "The stated house of David beside Mary is her husband\'s."',
+    '[L1] Luke 1:27 "of the house of David"',
+    "[L4] The house in 1:27 is Joseph's, and I hold that. Extra sentence.",
+  ].join('\n');
+  const gOwnClause = harvestSideGrants([['CR3', cr3OwnClause]]);
+  assert.equal(gOwnClause.length, 1);
+  const c4OwnClause = `## OPPONENT'S GRANTS\n- G1 [CR3] "${gOwnClause[0].text}" -- SUPPORTS: Link 2`;
+  const resOwnClause = checkC4Grants(c4OwnClause, gOwnClause, { CR3: cr3OwnClause });
+  assert.equal(resOwnClause.pass, true, `with own clause before phrase must PASS, got: ${JSON.stringify(resOwnClause)}`);
+
+  // 4. Full Run 73 [DR3] wording placed in [CR3], all 4 G lines copied verbatim into [C4] -> 4/4 PASS!
+  const cr3FromTs73Dr3 = String(ts73Cp.rounds.DR3 || '').replace(/MEANS\s+\[CR3\]/g, 'MEANS [DR2]');
+  const gTs73 = harvestSideGrants([['CR3', cr3FromTs73Dr3]]);
+  assert.equal(gTs73.length, 4, 'Run 73 DR3 wording in CR3 yields 4 harvested grants');
+  const c4Ts73 = [
+    "## OPPONENT'S GRANTS",
+    ...gTs73.map(h => `- G${h.g} [${h.round}] "${h.text}" -- SUPPORTS: Link 1`),
+  ].join('\n');
+  const resTs73 = checkC4Grants(c4Ts73, gTs73, { CR3: cr3FromTs73Dr3 });
+  assert.equal(resTs73.pass, true, `TS73 4/4 copied G lines must PASS: ${JSON.stringify(resTs73)}`);
+  assert.deepEqual(resTs73.ok, ['G1', 'G2', 'G3', 'G4']);
+
+  // 5. Negative: wrong order (hold phrase BEFORE quoted line) or altered hold wording MUST FAIL
+  const cr3Reversed = 'I hold this.\nMEANS [DR2] P1: "A betrothed virgin is called wife."';
+  const resRev = checkC4Grants(c4NoL4, gNoL4, { CR3: cr3Reversed });
+  assert.equal(resRev.pass, false, 'wrong order (hold before quoted line) MUST FAIL');
+  const c4Altered = `## OPPONENT'S GRANTS\n- G1 [CR3] "\\"A betrothed virgin is called wife.\\" I hold this completely." -- SUPPORTS: Link 1`;
+  const resAlt = checkC4Grants(c4Altered, gNoL4, { CR3: cr3NoL4 });
+  assert.equal(resAlt.pass, false, 'altered hold wording MUST FAIL');
 });
 
 await test('T2 (W1 Bug 2): Parenthetical C1..C6 headings fall through to [L4] on TS73, symmetric Defender/Challenger, and 0 regressions across 19 stored runs', () => {
@@ -404,20 +511,51 @@ await test('T4 (W1 Bug 5 / BUG-TS73-1): runAssumeCheckBuild preserves -- [L2] on
   }
 });
 
-await test('T5 (W1 Bug 6): cecRev skips identical & pure verse-quote substring duplicates while keeping genuine close contradictions', () => {
-  if (ts73Cp) {
-    const cands = harvestCloseEnforcerCandidates(ts73Cp.rounds);
-    assert.equal(cands.length, 2, `TS73 close candidates must drop from 13 to 2, got ${cands.length}: ${JSON.stringify(cands.map(c => `${c.side} ${c.n}`))}`);
-    const cecRevCands = cands.filter(c => c.by.includes('cecRev'));
-    assert.equal(cecRevCands.length, 1, 'TS73 cecRev must drop 11/12 pure verse-quote duplicates, keeping only Romans 1:3 prose claim');
-    assert.equal(cecRevCands[0].n, 'Romans 1:3');
+await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5): cecRev skips ONLY pure verse-words-alone pairs and keeps trailing meaning sentences on same line or next line', () => {
+  const cands = harvestCloseEnforcerCandidates(ts73Cp.rounds);
+  assert.equal(cands.length, 2, `TS73 close candidates must drop from 13 to 2, got ${cands.length}: ${JSON.stringify(cands.map(c => `${c.side} ${c.n}`))}`);
+  const cecRevCands = cands.filter(c => c.by.includes('cecRev'));
+  assert.equal(cecRevCands.length, 1, 'TS73 cecRev must drop 11/12 pure verse-quote duplicates, keeping only Romans 1:3 prose claim');
+  assert.equal(cecRevCands[0].n, 'Romans 1:3');
 
-    if (fs.existsSync(TS73_ENF_PATH)) {
-      const enfLogs = JSON.parse(fs.readFileSync(TS73_ENF_PATH, 'utf8')) as Array<{ rule?: string }>;
-      const priorCloseChecks = enfLogs.filter(e => e.rule === 'E-CLOSECON').length;
-      assert.equal(priorCloseChecks, 26, 'Run 73 previously emitted 26 E-CLOSECON rows (13 x 2 seats)');
-    }
-  }
+  const enfLogs = JSON.parse(fs.readFileSync(TS73_ENF_PATH, 'utf8')) as Array<{ rule?: string }>;
+  const priorCloseChecks = enfLogs.filter(e => e.rule === 'E-CLOSECON').length;
+  assert.equal(priorCloseChecks, 26, 'Run 73 previously emitted 26 E-CLOSECON rows (13 x 2 seats)');
+
+  // W1 WALL-16458 Item 5 exact unit test (both sides): meaning in 2nd sentence on same line AND next line in block MUST STAY!
+  const w1SecondSentenceRounds = {
+    CR1: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This names the Holy Ghost as the begetter.',
+    CR2: '',
+    CR3: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This names the Holy Ghost as the begetter.',
+    CR4: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This does not name a begetter.',
+    DR1: '1 Corinthians 7:5 "Defraud ye not one the other, except [it be] with consent for a time."\nIt is the same verb said of husband and wife.',
+    DR2: '',
+    DR3: '1 Corinthians 7:5 "Defraud ye not one the other, except [it be] with consent for a time." It is the same verb said of husband and wife.',
+    DR4: '1 Corinthians 7:5 "Defraud ye not one the other, except [it be] with consent for a time." This does not name marital union.',
+  };
+  const keptSecondSent = harvestCloseEnforcerCandidates(w1SecondSentenceRounds).filter(c => c.by.includes('cecRev'));
+  assert.ok(
+    keptSecondSent.some(c => c.side === 'DEFENDER' && c.n === 'Matthew 1:20' && c.earlier_q.includes('names the Holy Ghost')),
+    'W1 Item 5: Defender same-line 2nd sentence meaning MUST STAY and stay intact in earlier_q',
+  );
+  assert.ok(
+    keptSecondSent.some(c => c.side === 'CHALLENGER' && c.n === '1 Corinthians 7:5' && c.earlier_q.includes('same verb said of husband and wife')),
+    'W1 Item 5 / Run 67 pattern: Challenger same-line 2nd sentence meaning MUST STAY',
+  );
+
+  // Next-line untagged prose inside same block MUST STAY too
+  const nextLineProseRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost."\nThis names the Holy Ghost as the begetter.',
+    CR4: '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost."\nThis does not name a begetter.',
+    DR1: '',
+    DR2: '',
+    DR3: '[L1] Romans 1:3 "made of the seed of David according to the flesh;"\nThis reaches Christ through Mary.',
+    DR4: '[L1] Romans 1:3 "made of the seed of David according to the flesh;"\nThis does not run through Mary.',
+  };
+  const keptNextLine = harvestCloseEnforcerCandidates(nextLineProseRounds).filter(c => c.by.includes('cecRev'));
+  assert.equal(keptNextLine.length, 2, 'next-line untagged prose in same block MUST STAY on both Defender and Challenger');
 
   // W4 WALL-16445 3(b) + W1 symmetric test: drop ONLY when BOTH sides are verse words alone;
   // whenever EITHER side adds debater prose or gives the verse a meaning (on Defender OR Challenger), pair STAYS!
@@ -557,7 +695,13 @@ await test('T7 (W1 Bug 3 + W4 WALL-16445 3(c) code guard): filterUnbackedMidDeba
     { side: 'CHALLENGER', round: 'DR3', kind: 'REASSERTION', quote: "So David's flesh reaches him through her." },
   ];
 
-  // Negative: empty prior -> drop ALL reassertions for BOTH sides
+  // W4 WALL-16456 F3: missing/null/undefined R2 ledger (no R2 ledger to compare against) -> KEEP all REASSERTIONs!
+  const keptOnNull = filterUnbackedMidDebateReassertions(sampleR3, null);
+  assert.equal(keptOnNull.length, 3, 'W4 F3: null R2 ledger must keep all REASSERTION entries intact');
+  const keptOnUndef = filterUnbackedMidDebateReassertions(sampleR3, undefined);
+  assert.equal(keptOnUndef.length, 3, 'W4 F3: undefined R2 ledger must keep all REASSERTION entries intact');
+
+  // Negative: empty [] R2 ledger (ran with zero prior grants/withdrawals/drops) -> drop ALL reassertions for BOTH sides
   const filteredEmpty = filterUnbackedMidDebateReassertions(sampleR3, []);
   assert.equal(filteredEmpty.length, 1);
   assert.equal(filteredEmpty[0].kind, 'GRANT');

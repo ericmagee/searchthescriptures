@@ -468,28 +468,111 @@ export function extractMeansHeaderQuote(
 }
 
 /**
- * Wave BJ Hotfix 14 (`WALL-16438` point 2 / `WALL-16441 A1`):
- * Matches unquoted `"I hold this."` / `"I hold that."` (or `"we hold ..."`) strictly inside an
- * active `MEANS [CRn]` / `MEANS [DRn]` block, recording ONLY the quoted opponent line plus
- * `"I hold this."` / `"I hold that."` and stripping any trailing own-thesis sentence after it.
+ * Quote-aware split of a single line into sentences (preserving periods inside double quotes).
+ */
+function splitSentencesQuoteAware(line: string): string[] {
+  const s = String(line || '').trim();
+  if (!s) return [];
+  const out: string[] = [];
+  let inQuote = false;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"' || ch === '\u201c' || ch === '\u201d') {
+      const wasInQuote = inQuote;
+      inQuote = ch === '\u201c' ? true : ch === '\u201d' ? false : !inQuote;
+      if (wasInQuote && !inQuote && i > 0 && /[.!?]/.test(s[i - 1])) {
+        let j = i + 1;
+        while (j < s.length && /[)*]/.test(s[j])) j++;
+        if (j < s.length && /\s/.test(s[j])) {
+          let k = j;
+          while (k < s.length && /\s/.test(s[k])) k++;
+          if (k < s.length && /[A-Z["\u201c]/.test(s[k])) {
+            out.push(s.slice(start, j).trim());
+            start = k;
+            i = k - 1;
+          }
+        }
+      }
+      continue;
+    }
+    if (!inQuote && (ch === '.' || ch === '!' || ch === '?')) {
+      let j = i + 1;
+      while (j < s.length && /[)"'\u201d*]/.test(s[j])) j++;
+      if (j < s.length && /\s/.test(s[j])) {
+        let k = j;
+        while (k < s.length && /\s/.test(s[k])) k++;
+        if (k < s.length && /[A-Z["\u201c]/.test(s[k])) {
+          out.push(s.slice(start, j).trim());
+          start = k;
+          i = k - 1;
+        }
+      }
+    }
+  }
+  const tail = s.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+/**
+ * Wave BJ Hotfix 14 Rev 2 (`WALL-16438` point 2 / `WALL-16441 A1` / `WALL-16456 F2` / `WALL-16458` 1(a)-(d)):
+ * Matches unquoted `"I hold this."` / `"I hold that."` (or comma-continued `"I hold this, ..."`) strictly inside an
+ * active `MEANS [CRn]` / `MEANS [DRn]` block when NO finished debater sentence intervened before it:
+ * - (a) Period or comma (or EOL) ONLY immediately after `this|that` (refuses `:`, `;`, `?`, `!`, `<word>`).
+ * - (b) Refuses when a finished debater sentence precedes the hold phrase on the same line (only sentence 0 qualifies).
+ * - (c) Keeps the hold sentence WHOLE to its terminating period (stripping any 2nd own-thesis sentence after it).
+ * - (d) Refuses attribution (`says/said/claims/...`), negation/falsity (`not/cannot/false/deny/...`),
+ *       conditional/interrogative leads, and immediately following denial sentences (`I do not.`).
  */
 export function matchMeansHoldGrant(
-  unquotedLine: string,
+  rawLine: string,
   activeMeansQuote: string | null,
 ): string | null {
   if (!activeMeansQuote) return null;
+  const body = String(rawLine || '')
+    .replace(/[*_`]+/g, '')
+    .replace(/^(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?/i, '')
+    .trim();
+  if (!body) return null;
+
+  const sents = splitSentencesQuoteAware(body);
+  if (!sents.length) return null;
+  const sent0 = sents[0];
+  const sent1 = sents[1] || '';
+
+  // Reject trailing immediate denial sentence (e.g. "The Defender says I hold this. I do not.")
   if (
-    /\b(?:nor|neither|not\s+that|never|if|whether|do|did|does|should|would|could|can|may|might|must)\b[^.;:\n]{0,24}\b(?:I|we)\s+hold\s+(?:this|that)(?=\s*(?:[.,;:!]|$))/i.test(
-      unquotedLine,
+    sent1 &&
+    /^(?:(?:I|we)\s+(?:do\s+not|don't|cannot|can't|never\s+did|deny|refuse|reject)\b|not\s+so\b|false\b|no[.,!])/i.test(
+      sent1,
     )
   ) {
     return null;
   }
-  const hm = unquotedLine.match(/\b(I|we)\s+hold\s+(this|that)(?=\s*(?:[.,;:!]|$))/i);
-  if (!hm) return null;
-  const subj = hm[1].toLowerCase() === 'we' ? 'We' : 'I';
-  const obj = hm[2].toLowerCase();
-  return `"${activeMeansQuote}" ${subj} hold ${obj}.`;
+
+  // Mask quoted spans inside sent0 so quoted opponent/scripture phrases never match as own hold
+  const sent0Unquoted = sent0
+    .replace(/"[^"\n]*"/g, ' ')
+    .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+
+  // (a) Period or comma only (or EOL) immediately after (this|that)
+  const hm = sent0Unquoted.match(/\b(I|we)\s+hold\s+(this|that)(?=\s*(?:[.,]|$))/i);
+  if (!hm || typeof hm.index !== 'number') return null;
+
+  // (d) Reject attribution, negation, falsity, refusal, conditional, or interrogative before the hold phrase
+  const beforeHold = sent0Unquoted.slice(0, hm.index);
+  if (
+    /\b(?:not|no|never|nor|neither|cannot|can't|don't|doesn't|didn't|won't|wouldn't|shouldn't|couldn't|mustn't|mightn't|false|untrue|wrong|deny|denies|denied|refuse|refuses|refused|reject|rejects|rejected|says|said|say|claims?|claimed|asserts?|asserted|argues?|argued|contends?|contended|charges?|charged|alleges?|alleged|supposes?|supposed|thinks?|thought|suggests?|suggested|writes?|wrote|accuses?|accused|if|whether|unless|though|although|should|would|could|can|may|might|must|do|did|does)\b/i.test(
+      beforeHold,
+    )
+  ) {
+    return null;
+  }
+
+  // (c) Keep the hold sentence WHOLE to its period (stripping any 2nd sentence after the period)
+  const holdSentence = /[.]$/.test(sent0) ? sent0 : `${sent0}.`;
+  return `"${activeMeansQuote}" ${holdSentence}`;
 }
 
 /**
@@ -517,6 +600,7 @@ export function buildGrantsLists(
       const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
       let inExcludedSection = false;
       let activeMeansQuote: string | null = null;
+      let meansHadOwnSentence = false;
       for (const rawLine of txt.split(/\r?\n/)) {
         const trimmed = rawLine.trim();
         const clean = rawLine.replace(/[*_`]+/g, '').trim();
@@ -540,10 +624,12 @@ export function buildGrantsLists(
           );
         if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
           activeMeansQuote = null;
+          meansHadOwnSentence = false;
           inExcludedSection = isExcludedHeading;
           if (inExcludedSection) continue;
         } else if (isExcludedHeading) {
           activeMeansQuote = null;
+          meansHadOwnSentence = false;
           inExcludedSection = true;
           continue;
         } else if (inExcludedSection && isOwnStructuralHeading) {
@@ -552,12 +638,29 @@ export function buildGrantsLists(
         if (inExcludedSection) continue;
         if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(headingStripped)) {
           activeMeansQuote = null;
+          meansHadOwnSentence = false;
         }
         if (/^(?:[-*\u2022>]\s*)?MEANS\b/i.test(clean)) {
           activeMeansQuote = extractMeansHeaderQuote(clean, side);
+          meansHadOwnSentence = false;
           continue;
         }
-        if (clean.length < 12) continue;
+        const isMeansCitationLine = /^(?:[-*\u2022>]\s*)?\[L[1-3]\]/i.test(clean);
+        if (clean.length < 12) {
+          if (activeMeansQuote && !isMeansCitationLine && !meansHadOwnSentence && !oppTagRe.test(clean)) {
+            const shortHold = matchMeansHoldGrant(clean, activeMeansQuote);
+            if (shortHold) {
+              const normHold = `${rk}:${shortHold.toLowerCase().replace(/\s+/g, ' ')}`;
+              if (!seen.has(normHold)) {
+                seen.add(normHold);
+                n++;
+                out.push({ id: `G${n}`, side, round: rk, sentence: shortHold.slice(0, 360) });
+              }
+            }
+            meansHadOwnSentence = true;
+          }
+          continue;
+        }
         if (bareConcedeHeadingRe.test(clean) || bareConcedeHeadingRe.test(headingStripped)) continue;
         // Skip prompt headings / boilerplate / structured opponent-gap tracking lines (`WALL-14998` SI #1)
         // and standalone `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quotation rows (`BUG-TS16-4`).
@@ -600,9 +703,13 @@ export function buildGrantsLists(
           oppTagRe.test(workLine) && firstQuoteIdx >= 0 && lastQuoteIdx > firstQuoteIdx
             ? `${workLine.slice(0, firstQuoteIdx)} ${workLine.slice(lastQuoteIdx + 1)}`
             : workLine.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-        const holdGrant = !oppTagRe.test(clean)
-          ? matchMeansHoldGrant(ownUnquotedLine, activeMeansQuote)
-          : null;
+        const holdGrant =
+          activeMeansQuote && !isMeansCitationLine && !meansHadOwnSentence && !oppTagRe.test(clean)
+            ? matchMeansHoldGrant(workLine, activeMeansQuote)
+            : null;
+        if (activeMeansQuote && !isMeansCitationLine) {
+          meansHadOwnSentence = true;
+        }
         if (holdGrant) {
           const normHold = `${rk}:${holdGrant.toLowerCase().replace(/\s+/g, ' ')}`;
           if (!seen.has(normHold)) {

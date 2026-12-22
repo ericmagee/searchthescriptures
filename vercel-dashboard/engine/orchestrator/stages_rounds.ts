@@ -1816,6 +1816,7 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
     let inSkipSection = false;
     let inAnswersSection = false;
     let activeMeansQuote: string | null = null;
+    let meansHadOwnSentence = false;
     for (const ln of String(txt || '').split(/\r?\n/)) {
       const trimmed = ln.trim();
       const clean = ln.replace(/[*_`]+/g, '').trim();
@@ -1823,6 +1824,7 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         inSkipSection = false;
         inAnswersSection = false;
         activeMeansQuote = null;
+        meansHadOwnSentence = false;
         continue;
       }
       const isQuotedOrOpponentRef =
@@ -1831,11 +1833,13 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
       if (/^#{1,6}\s+/.test(trimmed)) {
         activeMeansQuote = null;
+        meansHadOwnSentence = false;
         inSkipSection = SKIP_SECTION_RE.test(clean);
         inAnswersSection = !inSkipSection && ANSWERS_SECTION_RE.test(clean);
         if (inSkipSection) continue;
       } else if (SKIP_SECTION_RE.test(clean)) {
         activeMeansQuote = null;
+        meansHadOwnSentence = false;
         inSkipSection = true;
         inAnswersSection = false;
         continue;
@@ -1847,11 +1851,14 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       if (inSkipSection) continue;
       if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(clean)) {
         activeMeansQuote = null;
+        meansHadOwnSentence = false;
       }
       if (/^(?:[-*\u2022>]\s*)?MEANS\b/i.test(clean)) {
         activeMeansQuote = extractMeansHeaderQuote(clean, side);
+        meansHadOwnSentence = false;
         continue;
       }
+      const isMeansCitationLine = /^(?:[-*\u2022>]\s*)?\[L[1-3]\]/i.test(clean);
       // Wave S (`BUG-TS16-4`): skip `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quote lines
       // and `SUPPORTS:` lines even outside a markdown heading (eliminating DR4 G1..G7 false K-S3).
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
@@ -1872,25 +1879,25 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine)) continue;
       if (/^SUPPORTS\s*:/i.test(workLine)) continue;
       if (BARE_CONCEDE_HEADING_RE.test(workLine)) continue;
-      // Wave BJ Hotfix 14 (`WALL-16438` point 2 / `WALL-16441 A1`): capture `"I hold this."` /
-      // `"I hold that."` strictly inside `MEANS [CRn]` / `MEANS [DRn]` blocks (quoted opponent line
-      // + hold phrase ONLY, stripping any trailing own-thesis sentence).
-      if (activeMeansQuote && !oppTagRe.test(clean) && workLine.length >= 10) {
-        const unquotedHold = workLine
-          .replace(/"[^"\n]*"/g, ' ')
-          .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-        const holdGrant = matchMeansHoldGrant(unquotedHold, activeMeansQuote);
-        if (holdGrant) {
-          const hKey = holdGrant.toLowerCase().slice(0, 80);
-          if (!seen.has(hKey)) {
-            seen.add(hKey);
-            if (!inAnswersSection) {
-              priorityItems.push({ round: rd, text: holdGrant });
-            } else {
-              secondaryItems.push({ round: rd, text: holdGrant });
+      // Wave BJ Hotfix 14 Rev 2 (`WALL-16438` point 2 / `WALL-16441 A1` / `WALL-16458` 1(a)-(d)):
+      // capture `"I hold this."` / `"I hold that."` (whole hold sentence to its period) strictly
+      // inside `MEANS [CRn]` / `MEANS [DRn]` blocks with no intervening finished debater sentence.
+      if (activeMeansQuote && !isMeansCitationLine && workLine.length > 0) {
+        if (!meansHadOwnSentence && !oppTagRe.test(clean)) {
+          const holdGrant = matchMeansHoldGrant(workLine, activeMeansQuote);
+          if (holdGrant) {
+            const hKey = holdGrant.toLowerCase().slice(0, 80);
+            if (!seen.has(hKey)) {
+              seen.add(hKey);
+              if (!inAnswersSection) {
+                priorityItems.push({ round: rd, text: holdGrant });
+              } else {
+                secondaryItems.push({ round: rd, text: holdGrant });
+              }
             }
           }
         }
+        meansHadOwnSentence = true;
       }
       if (workLine.length < 16 || !GRANT_SENTENCE_RE.test(workLine)) continue;
       // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`) + Wave Y v2 (`DEF-WY1-1`):
@@ -2093,11 +2100,42 @@ export function checkC4Grants(
       entry.match(/["\u201c]([^"\u201d]{6,})["\u201d]/) ||
       [])[1];
 
+  // Wave BJ Hotfix 14 Rev 2 (`WALL-16456 F1` / `WALL-16458` 1(e)):
+  // For a joined MEANS hold entry (`"<quoted line>" <hold sentence>`), test `<quoted line>` and
+  // `<hold sentence>` separately against the round in order (allowing `[L1]`..`[L4]` or own clause between).
+  const splitHoldGrantPieces = (text: string): { quoted: string; hold: string } | null => {
+    const m = String(text || '')
+      .trim()
+      .match(/^["\u201c](.{4,})["\u201d]\s+([^\n]+)$/);
+    if (!m) return null;
+    const holdPart = m[2].trim();
+    if (!/\b(?:I|we)\s+hold\s+(?:this|that)(?=\s*(?:[.,]|$))/i.test(holdPart)) return null;
+    return { quoted: m[1].trim(), hold: holdPart };
+  };
+  const isHoldEntryInRoundOrdered = (roundText: string, entryText: string): boolean => {
+    const pieces = splitHoldGrantPieces(entryText);
+    if (!pieces) return false;
+    const normRound = barNormWords(roundText);
+    const normQ = barNormWords(pieces.quoted);
+    const normH = barNormWords(pieces.hold);
+    if (!normQ || !normH) return false;
+    const qIdx = normRound.indexOf(normQ);
+    if (qIdx < 0) return false;
+    return normRound.indexOf(normH, qIdx + normQ.length) >= 0;
+  };
+
   // Check any G+ extra grants against cited Defender round
   for (const l of lines.filter(z => /^\s*[-*\u2022]?\s*[*_`]*\s*G\+/.test(z))) {
     const q = extractGrantQuote(l);
     const rk = (l.match(/\[(CR[1-4])\]/i) || [])[1]?.toUpperCase();
-    const inR = Boolean(q && rk && (!rounds || barNormWords(String(rounds[rk] || '')).includes(barNormWords(q))));
+    const roundText = rk && rounds ? String(rounds[rk] || '') : '';
+    const inR = Boolean(
+      q &&
+        rk &&
+        (!rounds ||
+          barNormWords(roundText).includes(barNormWords(q)) ||
+          isHoldEntryInRoundOrdered(roundText, q)),
+    );
     if (!inR) {
       misquoted.push(`G+ (${q ? `"${q.slice(0, 60)}" not in [${rk || 'no round'}]` : 'no quotation'})`);
     }
@@ -2132,7 +2170,13 @@ export function checkC4Grants(
     })();
     const same = wq.includes(wt) || (wt.includes(wq) && wq.split(' ').length >= 6) || legacyTailCutMatch;
     if (rounds) {
-      const inRound = barNormWords(String(rounds[rk] || '')).includes(wq);
+      const roundText = String(rounds[rk] || '');
+      const isHoldHarvest = splitHoldGrantPieces(g.text) !== null;
+      const inRound =
+        barNormWords(roundText).includes(wq) ||
+        (isHoldHarvest &&
+          (isHoldEntryInRoundOrdered(roundText, q) ||
+            (wq === wt && isHoldEntryInRoundOrdered(roundText, g.text))));
       if (!inRound) {
         misquoted.push(`G${g.g} (quotation not verbatim in [${rk}])`);
       } else if (!same) {
@@ -3742,15 +3786,18 @@ export function parseMidDebateGrantsReply(replyText: string): MidDebateGrantEntr
 }
 
 /**
- * Wave BJ Hotfix 14 (W1 Bug 3 minimal code-only guard + W4 `WALL-16445` 3(c)):
+ * Wave BJ Hotfix 14 Rev 2 (W1 Bug 3 minimal code-only guard + W4 `WALL-16445` 3(c) + `WALL-16456` F3):
  * Drops any `REASSERTION` entry in `after_r3` when no prior `WITHDRAWAL`, `NARROWING`,
  * `CONCESSION`, `GRANT`, or dropped-limb entry exists for that side in `after_r2` (or R1/R2 rounds).
+ * When the Round 2 ledger is missing/null/undefined (no Round 2 ledger to compare against), keeps
+ * `REASSERTION` entries intact (W4 F3 fail-open).
  */
 export function filterUnbackedMidDebateReassertions(
   entries: MidDebateGrantEntry[],
   priorEntries: MidDebateGrantEntry[] | null | undefined,
   priorRounds?: Record<string, string | null | undefined> | null,
 ): MidDebateGrantEntry[] {
+  if (priorEntries == null) return entries;
   const priorBySide = new Set<'DEFENDER' | 'CHALLENGER'>();
   for (const p of priorEntries || []) {
     const k = String(p.kind || '').toUpperCase();
@@ -4543,9 +4590,10 @@ export async function stageMidDebateGrants(
       };
     }
     const parsedEntries = parseMidDebateGrantsReply(res.text);
+    const hasPriorR2Ledger = Boolean(prevMdg.after_r2 && !prevMdg.after_r2.skipped);
     const entries =
-      phase === 'R3'
-        ? filterUnbackedMidDebateReassertions(parsedEntries, prevMdg.after_r2?.entries, cp.rounds)
+      phase === 'R3' && hasPriorR2Ledger
+        ? filterUnbackedMidDebateReassertions(parsedEntries, prevMdg.after_r2!.entries, cp.rounds)
         : parsedEntries;
     const stageRes = {
       seat: ergoSeat.seat,
@@ -7583,11 +7631,20 @@ export function harvestCloseEnforcerCandidates(
   };
   const extractVerseSnippet = (block: string, verseKey: string): string => {
     const lines = String(block || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const hitLine = lines.find(l => keysOf(l).has(verseKey));
-    if (hitLine) {
-      const sents = hitLine.split(SE).map(s => s.trim()).filter(Boolean);
-      const hitSent = sents.find(s => keysOf(s).has(verseKey));
-      return (hitSent || hitLine).slice(0, 600);
+    const hitIdx = lines.findIndex(l => keysOf(l).has(verseKey));
+    if (hitIdx >= 0) {
+      const hitLine = lines[hitIdx];
+      // Wave BJ Hotfix 14 Rev 2 (`WALL-16456` / `WALL-16458` Item 5): keep the FULL verse-bearing line
+      // (never split at `SE` and discard a trailing meaning sentence on the same line!) AND attach an
+      // immediately following untagged prose continuation line inside the same block so debater meaning
+      // is never amputated before the pure-verse-quote check.
+      const nextLine = lines[hitIdx + 1] || '';
+      const isContinuationProse =
+        Boolean(nextLine) &&
+        !/^(?:[-*\u2022>#]+\s*|\[L[1-4]\]|ANSWER\s*:|LINK\s+\d+|MEANS\b)/i.test(nextLine) &&
+        !keysOf(nextLine).size;
+      const combined = isContinuationProse ? `${hitLine} ${nextLine}` : hitLine;
+      return combined.slice(0, 600);
     }
     return String(block || '').slice(0, 600);
   };
@@ -7605,7 +7662,7 @@ export function harvestCloseEnforcerCandidates(
   const extractPureVerseQuote = (s: string): string | null => {
     const stripped = stripCecMarker(s);
     const m = stripped.match(
-      /^(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*(?:margin\s*)?[,:]?\s*(?:(?:--|\u2014|\u2013)\s*)?["\u201c]([^"\u201d]+)["\u201d]?\s*\.?\s*$/,
+      /^(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*(?:margin\s*)?[,:]?\s*(?:(?:--|\u2014|\u2013)\s*)?["\u201c]([^"\u201d]+)["\u201d]\s*\.?\s*$/,
     );
     return m ? norm(m[1]) : null;
   };
@@ -7842,6 +7899,7 @@ export function extractSynthesisGiveGroundClaims(
     for (const k of keys) {
       const t = String(rounds[k] || '');
       let activeMeansQuote: string | null = null;
+      let meansHadOwnSentence = false;
       for (const ln of t.split(/\r?\n/)) {
         const trimmed = ln.trim();
         const c = ln.replace(/[*_`]+/g, '').trim();
@@ -7852,22 +7910,27 @@ export function extractSynthesisGiveGroundClaims(
           /^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(c)
         ) {
           activeMeansQuote = null;
+          meansHadOwnSentence = false;
         }
         if (/^(?:[-*\u2022>]\s*)?MEANS\b/i.test(c)) {
           activeMeansQuote = extractMeansHeaderQuote(c, side);
+          meansHadOwnSentence = false;
           continue;
         }
-        if (activeMeansQuote && !oppTagRe.test(c)) {
-          const unquoted = c.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-          const holdGrant = matchMeansHoldGrant(unquoted, activeMeansQuote);
-          if (holdGrant) {
-            const entry = `[${String(k)}] ${holdGrant.slice(0, 260)}`;
-            if (!seenOwn.has(entry)) {
-              seenOwn.add(entry);
-              hits.push(entry);
-              if (hits.length >= 12) return hits;
+        const isMeansCitationLine = /^(?:[-*\u2022>]\s*)?\[L[1-3]\]/i.test(c);
+        if (activeMeansQuote && !isMeansCitationLine) {
+          if (!meansHadOwnSentence && !oppTagRe.test(c)) {
+            const holdGrant = matchMeansHoldGrant(c, activeMeansQuote);
+            if (holdGrant) {
+              const entry = `[${String(k)}] ${holdGrant.slice(0, 260)}`;
+              if (!seenOwn.has(entry)) {
+                seenOwn.add(entry);
+                hits.push(entry);
+                if (hits.length >= 12) return hits;
+              }
             }
           }
+          meansHadOwnSentence = true;
         }
         if (c.length >= 12 && OWN_GIVE_GROUND_RE.test(c)) {
           const entry = `[${String(k)}] ${c.slice(0, 260)}`;
