@@ -1,0 +1,61 @@
+--- a/validator.mjs
++++ b/validator.mjs
+@@ -13,6 +13,10 @@
+ const VERSE_REF_RX = /\b(?:[1-3]\s+)?[A-Z][a-z]{1,18}(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/;
+ const LAYER_LINE_RX = /^\s*(?:[-*>]|\d+[.)])?\s*(?:\*\*|__)?\[?L([1-4])\b(?:\*\*|__)?[\]*:.\-\s]*(.*)$/i;
+ const CLAIM_HEADER_RX = /^\s*(?:#{1,4}\s+|(?:\*\*|__)?(?:LINK|CLAIM|STRIKE|CHALLENGE|ANSWER|POINT|DEFENSE)\s+[A-Z0-9]+|\d+[.)]\s+(?:\*\*|__)?(?:LINK|CLAIM|STRIKE))/i;
++const BOLD_HEADING_RX = /^\s*(\*\*|__)(?!\s*\[?L[1-4]\b).+\1\s*$/;
++// one line that carries its own [L1] ... [L4], as in a list of pressed verses
++const isWholeClaimLine = (ln) => /^(?:(?!\[L[2-4]\]).)*\[L1\].*\[L4\]/i.test(ln);
++const isClaimHeader = (ln) => CLAIM_HEADER_RX.test(ln) || BOLD_HEADING_RX.test(ln);
+ const CANON_COUNT_QUOTE_RX = /\b\d+\s+(?:of|out\s+of|in)\s+\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)\b/i;
+ const CANON_COUNT_REASON_RX = /(?:all\s+)?\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)|\b(?:count|counts|total|distribution|not\s+quoted\s+in\s+full|not\s+enumerated)\b/i;
+ const QUOTE_INF_WORD_RX = /\[L4\]|\bL4\b|\b(?:my\s+inference|an\s+inference|i\s+infer|explicitly\s+inferred|marked\s+as\s+(?:an?\s+)?inference)\b/i;
+@@ -38,28 +42,34 @@
+   }
+   if (matchIdx < 0) return '';
+ 
++  if (isWholeClaimLine(lines[matchIdx])) return lines[matchIdx];
++  const onHeader = isClaimHeader(lines[matchIdx]);
+   let start = matchIdx;
+-  for (let i = matchIdx; i >= 0 && matchIdx - i <= 80; i--) {
++  if (!onHeader) for (let i = matchIdx; i >= 0 && matchIdx - i <= 80; i--) {
+     const ln = lines[i];
+     const lm = ln.match(LAYER_LINE_RX);
+     if (lm && Number(lm[1]) === 1) {
+       start = i;
+       break;
+     }
+-    if (i < matchIdx && CLAIM_HEADER_RX.test(ln)) {
++    if (i < matchIdx && isClaimHeader(ln)) {
+       start = i;
+       break;
+     }
+     start = i;
+   }
+-  if (start > 0 && CLAIM_HEADER_RX.test(lines[start - 1])) start -= 1;
++  if (!onHeader && start > 0 && isClaimHeader(lines[start - 1])) start -= 1;
+ 
++  let seenL1 = false;
+   let end = matchIdx;
+   for (let i = matchIdx + 1; i < lines.length && i - matchIdx <= 80; i++) {
+     const ln = lines[i];
+     const lm = ln.match(LAYER_LINE_RX);
+-    if (lm && Number(lm[1]) === 1) break;
+-    if (CLAIM_HEADER_RX.test(ln)) break;
++    if (lm && Number(lm[1]) === 1) {
++      if (!onHeader || seenL1) break;
++      seenL1 = true;
++    }
++    if (isClaimHeader(ln)) break;
+     end = i;
+   }
+   return lines.slice(start, end + 1).join('\n');
+@@ -266,5 +276,6 @@
+     kept.push({ ...e, side, round: rk, opened_round: openRk, status_at_close: closeState, class: cls, step1_idx: idx, layer_audit: layerAudit });
+   });
+ 
+-  return { kept, rejected, diagnostics };
++  const keptIdx = new Set(kept.map((k) => k.step1_idx));
++  return { kept, rejected, diagnostics: diagnostics.filter((d) => keptIdx.has(d.step1_idx)) };
+ }
