@@ -1671,9 +1671,16 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
       .map(s => s.trim())
       .filter(Boolean);
     if (layerSegs.length > 1) {
-      const matchedSeg = [...layerSegs]
-        .reverse()
-        .find(seg => Boolean(matchGrantTrigger(stripQuotesForGrantCheck(seg))));
+      // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F2`): prioritize primary `GRANT_SENTENCE_RE`
+      // triggers (e.g. withdrawals/concessions) ahead of expanded grant phrases so a trailing
+      // `"as I granted it"` segment cannot overwrite an earlier withdrawal on the same line.
+      const matchedSeg =
+        [...layerSegs]
+          .reverse()
+          .find(seg => GRANT_SENTENCE_RE.test(stripQuotesForGrantCheck(seg))) ||
+        [...layerSegs]
+          .reverse()
+          .find(seg => Boolean(matchGrantTrigger(stripQuotesForGrantCheck(seg))));
       if (matchedSeg) {
         candidate = matchedSeg;
       }
@@ -7712,6 +7719,12 @@ export function harvestCloseEnforcerCandidates(
     /^(?:[-*\u2022>\s]*)[*_`]*\[L4\][*_`]*/i.test(String(l || '').trim());
   const isTaggedAnyLayerLine = (l: string): boolean =>
     /^(?:[-*\u2022>\s]*)[*_`]*\[L[1-4]\][*_`]*/i.test(String(l || '').trim());
+  const isListItemLine = (l: string): boolean => {
+    const t = String(l || '').trim();
+    if (/^[-*\u2022]\s+/.test(t)) return true;
+    const c = t.replace(/^[*_`]+/, '').trim();
+    return /^(?:\d+[.)]|\(\d+\)|[ivx]+[.)])\s+/i.test(c);
+  };
   const isBlockSectionBoundary = (b: string, allowL1Body = false): boolean => {
     const first = String(b || '').split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
     const c = first.replace(/[*_`]+/g, '').trim();
@@ -7720,7 +7733,24 @@ export function harvestCloseEnforcerCandidates(
       c,
     );
   };
-  const extractL4FromLines = (lines: string[], startIdx: number): string | null => {
+  const isOppQuoteOnlyL4 = (inlineBody: string): boolean => {
+    if (!/\[\s*(?:CR|DR)[1-4]\s*\]/i.test(inlineBody)) return false;
+    const firstQ = inlineBody.search(/["\u201c]/);
+    const lastQ = Math.max(inlineBody.lastIndexOf('"'), inlineBody.lastIndexOf('\u201d'));
+    const unquoted =
+      firstQ >= 0 && lastQ > firstQ
+        ? `${inlineBody.slice(0, firstQ)} ${inlineBody.slice(lastQ + 1)}`
+        : inlineBody.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+    const ownWords = unquoted
+      .replace(/\[[^\]\n]*\]/g, ' ')
+      .replace(/\b(?:the\s+)?(?:challenger|defender|opponent)\s+(?:wrote|writes|says|said)\b/gi, ' ')
+      .replace(/[^a-z]/gi, '');
+    return ownWords.length < 12;
+  };
+  const extractL4FromLines = (
+    lines: string[],
+    startIdx: number,
+  ): { text: string; endsWithColon: boolean; atLastLine: boolean } | null => {
     for (let i = Math.max(0, startIdx); i < lines.length; i++) {
       const ln = lines[i];
       if (i > startIdx && isBareHeadingLine(ln)) break;
@@ -7729,16 +7759,48 @@ export function harvestCloseEnforcerCandidates(
         .replace(/[*_`]+/g, '')
         .replace(/^[-*\u2022>\s]*\[L4\]\s*:?\s*/i, '')
         .trim();
-      if (inlineBody.length >= 4) return ln;
-      // Standalone `**[L4]**` header line followed by prose on the next line(s): join body lines
-      // so `l4Text` carries actual substantive reading prose rather than a bare `[L4]` marker.
+      const oppQuoteOnly = isOppQuoteOnlyL4(inlineBody);
+      // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F1`): if the first `[L4]` line only quotes the
+      // opponent and another tagged `[L4]` line follows in the same block, skip to that `[L4]`.
+      if (oppQuoteOnly) {
+        let hasLaterTaggedL4 = false;
+        for (let k = i + 1; k < lines.length; k++) {
+          if (isBareHeadingLine(lines[k])) break;
+          if (isTaggedL4Line(lines[k])) {
+            hasLaterTaggedL4 = true;
+            break;
+          }
+        }
+        if (hasLaterTaggedL4) continue;
+      }
+      const endsWithColon = /:\s*$/.test(inlineBody);
+      const nextIsList = i + 1 < lines.length && isListItemLine(lines[i + 1]);
+      const isLeadIn = inlineBody.length < 4 || endsWithColon || nextIsList;
+      if (!isLeadIn && !oppQuoteOnly) {
+        return { text: ln, endsWithColon: false, atLastLine: i === lines.length - 1 };
+      }
+      // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F1 & F4`): join following non-heading, non-layer
+      // body/list lines when `[L4]` is standalone, a lead-in (ends in `:` or precedes a list),
+      // or an opponent-quote-only header followed by own prose (`STEP CHECK: ...`).
       const bodyParts: string[] = [];
+      let lastUsedIdx = i;
       for (let m = i + 1; m < lines.length; m++) {
         if (isBareHeadingLine(lines[m]) || isTaggedAnyLayerLine(lines[m])) break;
         bodyParts.push(lines[m]);
+        lastUsedIdx = m;
         if (bodyParts.join(' ').length >= 260) break;
       }
-      if (bodyParts.length > 0) return `${ln} ${bodyParts.join(' ')}`;
+      if (bodyParts.length > 0) {
+        const joined = oppQuoteOnly ? `[L4] ${bodyParts.join(' ')}` : `${ln} ${bodyParts.join(' ')}`;
+        return {
+          text: joined,
+          endsWithColon: false,
+          atLastLine: lastUsedIdx === lines.length - 1,
+        };
+      }
+      if (!oppQuoteOnly && inlineBody.length >= 4) {
+        return { text: ln, endsWithColon, atLastLine: i === lines.length - 1 };
+      }
     }
     return null;
   };
@@ -7749,23 +7811,55 @@ export function harvestCloseEnforcerCandidates(
     hitIdx: number,
     isTheirs: (t: string) => boolean,
   ): string | null => {
-    const inBlock = extractL4FromLines(lines, Math.max(0, hitIdx));
-    if (inBlock) return inBlock;
-    // Wave BJ Hotfix 15 (`BUG-TS74-1` / `WALL-16495` Points 3-5): when a debater separates
-    // `**[L1]**`/`**[L3]**` (or a bare `ANSWER:` heading) from `**[L4]**` by blank line(s),
-    // inspect immediately following sibling blocks until a new section/answer/opponent boundary.
-    const startedOnHeading = hitIdx >= 0 && isBareHeadingLine(lines[hitIdx]);
-    const maxLookahead = startedOnHeading ? 8 : 5;
-    for (let j = blockIdx + 1; j < Math.min(blocks.length, blockIdx + maxLookahead); j++) {
-      const nb = blocks[j];
-      if (!nb) continue;
-      if (isTheirs(nb)) break;
-      if (isBlockSectionBoundary(nb, startedOnHeading)) break;
-      const nbLines = nb.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const l4 = extractL4FromLines(nbLines, 0);
-      if (l4) return l4;
+    let found = extractL4FromLines(lines, Math.max(0, hitIdx));
+    let foundBlockIdx = blockIdx;
+    if (!found) {
+      // Wave BJ Hotfix 15 (`BUG-TS74-1` / `WALL-16495` Points 3-5): when a debater separates
+      // `**[L1]**`/`**[L3]**` (or a bare `ANSWER:` heading) from `**[L4]**` by blank line(s),
+      // inspect immediately following sibling blocks until a new section/answer/opponent boundary.
+      const startedOnHeading = hitIdx >= 0 && isBareHeadingLine(lines[hitIdx]);
+      const maxLookahead = startedOnHeading ? 8 : 5;
+      for (let j = blockIdx + 1; j < Math.min(blocks.length, blockIdx + maxLookahead); j++) {
+        const nb = blocks[j];
+        if (!nb) continue;
+        if (isTheirs(nb)) break;
+        if (isBlockSectionBoundary(nb, startedOnHeading)) break;
+        const nbLines = nb.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const l4 = extractL4FromLines(nbLines, 0);
+        if (l4) {
+          found = l4;
+          foundBlockIdx = j;
+          break;
+        }
+      }
     }
-    return null;
+    if (!found) return null;
+    // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F4`): when the `[L4]` line is the last line of its
+    // block, append following sibling list blocks (or, after a colon, the first following block)
+    // up to 260 extra characters, stopping at any opponent block or section boundary.
+    let result = found.text;
+    if (found.atLastLine) {
+      const extraParts: string[] = [];
+      let extraLen = 0;
+      for (let j = foundBlockIdx + 1; j < Math.min(blocks.length, foundBlockIdx + 5); j++) {
+        const nb = blocks[j];
+        if (!nb) continue;
+        if (isTheirs(nb)) break;
+        if (isBlockSectionBoundary(nb, false)) break;
+        const firstNbLine = nb.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
+        const acceptBlock =
+          isListItemLine(firstNbLine) || (found.endsWithColon && j === foundBlockIdx + 1);
+        if (!acceptBlock) break;
+        const flatNb = nb.replace(/\s*\r?\n\s*/g, ' ').trim();
+        extraParts.push(flatNb);
+        extraLen += flatNb.length + 1;
+        if (extraLen >= 260) break;
+      }
+      if (extraParts.length > 0) {
+        result = `${result} ${extraParts.join(' ').slice(0, 260).trim()}`;
+      }
+    }
+    return result;
   };
   const extractVerseSnippet = (
     blocks: string[],
@@ -7871,29 +7965,55 @@ export function harvestCloseEnforcerCandidates(
         }
         if (ebIdx >= 0 && earlierEx) {
           const earlierSnippet = earlierEx.snippet;
-          // Wave BJ Hotfix 14 Rev 3 + Hotfix 15 (`BUG-TS74-1` / `WALL-16495` & `WALL-16499`):
-          // AFTER `[L4]` attachment, drop:
-          // (1) pure verse-words-alone pairs on both sides;
-          // (2) verbatim-identical prose pairs (`X11`: normalized uncut `fullText` / substantive `[L4]`
-          //     equality, or closing `[L4]` already standing verbatim in a non-opponent earlier block).
+          // Wave BJ Hotfix 14 Rev 3 + Hotfix 15 Rev 2 (`WALL-16540 F3, F5, E1`):
+          // AFTER `[L4]` attachment:
+          // (F3) Drop verse if closing side is pure verse words alone (`cPure -> break`);
+          //      skip earlier round if earlier side is pure verse words alone (`ePure -> continue`).
+          // (F5) Compute `ownOf(fullText, l4Text)` (non-L4, non-quoted, non-ref own words) so an
+          //      equal `[L4]` never drops a genuine reversal written on the verse line itself.
+          // (E1) Deduplicate repeated `[L4]` reading pairs sent under multiple verse keys.
           const ePure = extractPureVerseQuote(earlierEx.fullText);
           const cPure = extractPureVerseQuote(entry.closeFull);
-          if (ePure && cPure && (ePure === cPure || ePure.includes(cPure) || cPure.includes(ePure))) {
-            break;
-          }
+          if (cPure) break;
+          if (ePure) continue;
+          const ownOf = (fullTxt: string, l4Txt: string | null): string => {
+            let t = String(fullTxt || '');
+            if (l4Txt && t.includes(l4Txt)) {
+              t = t.replace(l4Txt, ' ');
+            }
+            return norm(
+              t
+                .replace(/"[^"\n]*"/g, ' ')
+                .replace(/\u201c[^\u201d\n]*\u201d/g, ' ')
+                .replace(/\[[^\]\n]*\]/g, ' ')
+                .replace(
+                  /\b(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?/g,
+                  ' ',
+                ),
+            );
+          };
+          const eOwn = ownOf(earlierEx.fullText, earlierEx.l4Text);
+          const cOwn = ownOf(entry.closeFull, entry.closeL4);
+          const noNewOwnWords = cOwn.length < 8 || cOwn === eOwn;
           const eFullNorm = norm(stripCecMarker(earlierEx.fullText));
           const cFullNorm = norm(stripCecMarker(entry.closeFull));
           const eL4Norm = earlierEx.l4Text ? norm(stripCecMarker(earlierEx.l4Text)) : '';
           const cL4Norm = entry.closeL4 ? norm(stripCecMarker(entry.closeL4)) : '';
           const identicalProse =
             (eFullNorm.length >= 10 && eFullNorm === cFullNorm) ||
-            (eL4Norm.length >= 10 && eL4Norm === cL4Norm) ||
-            (cL4Norm.length >= 25 &&
+            (noNewOwnWords && eL4Norm.length >= 10 && eL4Norm === cL4Norm) ||
+            (noNewOwnWords &&
+              cL4Norm.length >= 25 &&
               earlierBlocksAll.some(b => !isTheirs(b) && norm(b).includes(cL4Norm)));
           if (identicalProse) {
             break;
           }
-          const pairKey = `${norm(earlierSnippet)}||${norm(entry.close)}`;
+          const pairKey =
+            eL4Norm && cL4Norm
+              ? cOwn.length >= 8
+                ? `${sp.sd}||${eL4Norm}||${cL4Norm}||${eOwn}||${cOwn}`
+                : `${sp.sd}||${eL4Norm}||${cL4Norm}`
+              : `${norm(earlierSnippet)}||${norm(entry.close)}`;
           if (seenRevPairs.has(pairKey)) break;
           seenRevPairs.add(pairKey);
           cands.push({
@@ -8372,7 +8492,10 @@ export function extractSynthesisGiveGroundClaims(
     } else {
       quotedHits = findQuotedRoundLines(s, sideKeys, 6);
     }
-    const mergeLimit = bulletLines.length > 0 ? Math.min(36, Math.max(12, quotedHits.length + 4)) : 12;
+    // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F6`): reserve at least 12 trailing slots for
+    // `baseList` (bounded at 42 total) so existing narrowings, limb drops, and grants from
+    // `ownSideLines` (Runs 67/70/71) are never crowded out after `quotedHits`.
+    const mergeLimit = bulletLines.length > 0 ? Math.min(42, Math.max(12, quotedHits.length + 12)) : 12;
     const merged: string[] = [];
     for (const ln of [...quotedHits, ...baseList]) {
       if (!merged.includes(ln)) {

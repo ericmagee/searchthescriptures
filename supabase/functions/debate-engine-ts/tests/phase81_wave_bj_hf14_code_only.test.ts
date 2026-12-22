@@ -520,10 +520,18 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499):
   const cecRevCands = cands.filter(c => c.by.includes('cecRev'));
   assert.ok(cecRevCands.length >= 1, 'TS73 cecRev retains non-pure-verse reading pairs');
   assert.ok(cecRevCands.some(c => c.n === 'Romans 1:3'), 'TS73 cecRev retains Romans 1:3');
+  assert.equal(
+    cecRevCands.filter(c => c.side === 'DEFENDER').length,
+    0,
+    'TS73 Defender verse-only closing blocks (F3) must all drop cleanly',
+  );
+  const pureVerseCheckRe =
+    /^(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*(?:margin\s*)?[,:]?\s*(?:(?:--|\u2014|\u2013)\s*)?["\u201c]([^"\u201d]+)["\u201d]\s*\.?\s*$/;
   for (const c of cecRevCands) {
+    const cClean = c.closing_q.replace(/[*_`]+/g, '').replace(/^[-*\u2022>\s]*(?:\[L[1-4]\]\s*)?/i, '').trim();
     assert.ok(
-      /\[L4\]/i.test(c.earlier_q) || /\[L4\]/i.test(c.closing_q) || c.n === 'Romans 1:3',
-      `TS73 retained cecRev pair ${c.id} (${c.n}) must carry substantive reading prose or [L4]`,
+      !pureVerseCheckRe.test(cClean),
+      `TS73 retained cecRev pair ${c.id} (${c.side} ${c.n}) must NOT have a verse-words-only close: ${c.closing_q}`,
     );
   }
   const pureVerseOnlyRounds = {
@@ -663,7 +671,7 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499):
     CR1: '',
     CR2: '',
     CR3: `Luke 1:26 "${longPureQuoteWords}" This proves physical lineage through Mary.`,
-    CR4: `Luke 1:26 "${longPureQuoteWords}"`,
+    CR4: `Luke 1:26 "${longPureQuoteWords}" This does not prove physical lineage through Mary.`,
     DR1: '',
     DR2: '',
     DR3: `Luke 1:26 "${longPureQuoteWords}"`,
@@ -690,7 +698,7 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499):
     DR1: '',
     DR2: '',
     DR3: `Luke 1:26 "${longPureQuoteWords}" This proves physical lineage through Mary.`,
-    DR4: `Luke 1:26 "${longPureQuoteWords}"`,
+    DR4: `Luke 1:26 "${longPureQuoteWords}" This does not prove physical lineage through Mary.`,
   }).filter(c => c.by.includes('cecRev') && c.n === 'Luke 1:26');
   assert.equal(
     f4UncutFlipped.filter(c => c.side === 'CHALLENGER').length,
@@ -732,8 +740,9 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499):
     'WALL-16458 Romans 1:3 pattern kept with target verse',
   );
 
-  // W4 WALL-16445 3(b) + W1 symmetric test: drop ONLY when BOTH sides are verse words alone;
-  // whenever EITHER side adds debater prose or gives the verse a meaning (on Defender OR Challenger), pair STAYS!
+  // HF15 Rev 2 (W4 WALL-16540 F3 superseding W4 3(b) both-sides-only check):
+  // Drop when the closing turn is pure verse words alone (cPure -> break), and skip pure-verse earlier turns (ePure -> continue)
+  // so a real earlier prose turn (DR1) still pairs with closing prose (DR4), while a pure-verse close (CR4) is dropped.
   const proseEarlierPureClose = {
     CR1: 'Romans 1:3 "made of the seed of David according to the flesh" means Joseph begat Jesus.',
     CR2: 'Defender rebuttal.',
@@ -746,12 +755,12 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499):
   };
   const keptProse = harvestCloseEnforcerCandidates(proseEarlierPureClose).filter(c => c.by.includes('cecRev'));
   assert.ok(
-    keptProse.some(c => c.side === 'DEFENDER' && c.n === 'Romans 1:3'),
-    'W4 3(b): Defender pair with prose/meaning in CR3 + pure quote in CR4 MUST STAY',
+    !keptProse.some(c => c.side === 'DEFENDER' && c.n === 'Romans 1:3'),
+    'WALL-16540 F3: Defender pair with pure verse quote alone in CR4 MUST BE DROPPED',
   );
   assert.ok(
-    keptProse.some(c => c.side === 'CHALLENGER' && c.n === 'Luke 1:35'),
-    'W4 3(b): Challenger pair with pure quote in DR3 + prose/meaning in DR4 MUST STAY',
+    keptProse.some(c => c.side === 'CHALLENGER' && c.n === 'Luke 1:35' && c.earlier_q.includes('divine origination')),
+    'WALL-16540 F3: Challenger skips pure-quote DR3 and pairs prose DR1 with prose DR4',
   );
 
   // Symmetric pure-verse-words-alone pair on BOTH sides MUST BE DROPPED

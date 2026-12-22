@@ -89,12 +89,14 @@ await test('T1a (BUG-TS74-1 / WALL-16495 & WALL-16499): unit tests for pure-vers
     'pure verse-words-alone pair without [L4] must be dropped on both sides',
   );
 
-  // 2. X4/X10 bare ANSWER heading + X5 [L3] line WITH [L4] reading -> KEPT with BOTH verse AND [L4] in snippet
+  // 2. X4/X10 bare ANSWER heading + X5 [L3] line WITH distinct [L4] readings -> KEPT with BOTH verse AND [L4] in snippet
   const answerBlockRounds = {
     CR1: '',
     CR2: '',
     CR3:
-      '**[L3]**\n- Luke 1:31: "thou shalt conceive in thy womb, and bring forth a son"\n- Luke 1:34: "seeing I know not a man?"\n\n' +
+      '**[L3]**\n- Luke 1:31: "thou shalt conceive in thy womb, and bring forth a son"\n\n' +
+      '**[L4]** The son whom Mary conceives has David for father in CR3.\n\n' +
+      '**[L3]**\n- Luke 1:34: "seeing I know not a man?"\n\n' +
       '**[L4]** The conception falls between the promise and the greeting in CR3.',
     CR4:
       '**ANSWER: Luke 1:31 -- D1**\n' +
@@ -148,7 +150,7 @@ await test('T1a (BUG-TS74-1 / WALL-16495 & WALL-16499): unit tests for pure-vers
   );
 
   // 4. Long line (>600 chars) + [L4] retains BOTH target verse AND [L4] within 600 chars
-  const padding = 'Genesis 1:1 "In the beginning God created the heaven and the earth." '.repeat(8);
+  const padding = 'In this extended review of the opening argument, the witness lines are carefully examined before the target verse. '.repeat(6);
   const longWithL4 = {
     CR1: '',
     CR2: '',
@@ -216,37 +218,34 @@ await test('T1b (BUG-TS74-1 Live TS74 Replay + 20-Checkpoint F4 Invariant): X4/X
     'TS74 X10 closing_q skips bare ANSWER heading and carries both Matthew 1:23 and [L4]',
   );
 
-  // Full 20-checkpoint F4 invariant sweep: 0 missing-verse sides across every stored checkpoint
+  // Full checkpoint F4 + Defect 1 + F3 sweep across every checkpoint in inputs/ (9 committed in git; 20 locally)
   const inputsDir = path.join(REPO_ROOT, 'inputs');
   const dirs = fs
     .readdirSync(inputsDir)
     .filter(d => fs.existsSync(path.join(inputsDir, d, 'checkpoint.json')))
     .sort();
-  assert.ok(dirs.length >= 20, `expected >= 20 stored checkpoints, found ${dirs.length}`);
+  assert.ok(dirs.length >= 9, `expected >= 9 stored checkpoints (git holds 9), found ${dirs.length}`);
+  const loadCp = (d: string) => {
+    const raw = JSON.parse(fs.readFileSync(path.join(inputsDir, d, 'checkpoint.json'), 'utf8'));
+    const obj = Array.isArray(raw) ? raw[0] : raw;
+    return obj.checkpoint || obj;
+  };
+  const pureVerseOnlyRe =
+    /^(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*(?:margin\s*)?[,:]?\s*(?:(?:--|\u2014|\u2013)\s*)?["\u201c]([^"\u201d]+)["\u201d]\s*\.?\s*$/;
   let totalPairs = 0;
   let missingSides = 0;
+  let bareAnswerHeads = 0;
+  let pureCloseCount = 0;
   for (const d of dirs) {
-    const raw = JSON.parse(fs.readFileSync(path.join(inputsDir, d, 'checkpoint.json'), 'utf8'));
-    const cp = raw.checkpoint || raw;
+    const cp = loadCp(d);
     if (!cp.rounds) continue;
     for (const c of harvestCloseEnforcerCandidates(cp.rounds)) {
       if (c.kind !== 'VERSE') continue;
       totalPairs++;
       if (!hasVerseRef(c.earlier_q, c.n)) missingSides++;
       if (!hasVerseRef(c.closing_q, c.n)) missingSides++;
-    }
-  }
-  assert.ok(totalPairs >= 150, `expected >= 150 cecRev pairs across 20 runs, got ${totalPairs}`);
-  assert.equal(missingSides, 0, `F4 invariant breached: ${missingSides} missing-verse sides across ${totalPairs * 2} sides`);
-
-  // Defect 1 (#4937): ZERO bare ANSWER:/## ANSWER: heading-only snippets across all 20 stored runs (incl. ts69, ts64, ts62, run_ts13)
-  let bareAnswerHeads = 0;
-  for (const d of dirs) {
-    const raw = JSON.parse(fs.readFileSync(path.join(inputsDir, d, 'checkpoint.json'), 'utf8'));
-    const cp = raw.checkpoint || raw;
-    if (!cp.rounds) continue;
-    for (const c of harvestCloseEnforcerCandidates(cp.rounds)) {
-      if (c.kind !== 'VERSE') continue;
+      const cClean = c.closing_q.replace(/[*_`]+/g, '').replace(/^[-*\u2022>\s]*(?:\[L[1-4]\]\s*)?/i, '').trim();
+      if (pureVerseOnlyRe.test(cClean)) pureCloseCount++;
       for (const txt of [c.earlier_q, c.closing_q]) {
         const cleaned = txt.replace(/[*_`]+/g, '').trim();
         if (/^(?:#{1,6}\s+)?(?:ANSWER|LINK\s+\d+)\s*:/i.test(cleaned) && !/\[L[1-4]\]/i.test(cleaned)) {
@@ -255,14 +254,17 @@ await test('T1b (BUG-TS74-1 Live TS74 Replay + 20-Checkpoint F4 Invariant): X4/X
       }
     }
   }
-  assert.equal(bareAnswerHeads, 0, `Defect 1: expected 0 bare ANSWER heading snippets across all 20 runs, got ${bareAnswerHeads}`);
+  assert.ok(totalPairs >= 70, `expected >= 70 cecRev pairs across stored runs, got ${totalPairs}`);
+  assert.equal(missingSides, 0, `F4 invariant breached: ${missingSides} missing-verse sides across ${totalPairs * 2} sides`);
+  assert.equal(bareAnswerHeads, 0, `Defect 1: expected 0 bare ANSWER heading snippets across stored runs, got ${bareAnswerHeads}`);
+  assert.equal(pureCloseCount, 0, `WALL-16540 F3: expected 0 verse-words-only closes across stored runs, got ${pureCloseCount}`);
 
   // Defect 2a (#4937): opponent-quoted sibling [L4] block must NEVER leak onto own snippet
   const oppSiblingRounds = {
     CR1: '',
     CR2: '',
     CR3:
-      '[L1] Matthew 1:20: "for that which is conceived in her is of the Holy Ghost."\n\n' +
+      '[L1] Matthew 1:20: "for that which is conceived in her is of the Holy Ghost." Own CR3 line reading.\n\n' +
       '"The opponent claims Joseph begat the child in Matthew 1:20 directly."\n' +
       '[L4] Opponent quoted claim about Matthew 1:20.',
     CR4:
@@ -438,6 +440,116 @@ await test('T3 (WALL-16495 Point 2): extractSynthesisGiveGroundClaims resolves a
   assert.equal(synCap.length, 1);
   const capLines = synCap[0].own_give_ground.split('\n').filter(Boolean);
   assert.ok(capLines.length <= 36 && capLines.length >= 30, `runaway 40-bullet list safely bounded to 30..36 lines, got ${capLines.length}`);
+});
+
+await test('T3b (WALL-16540 F1..F6 + E1 Rev 2 Known-Bad Regressions): opponent-quote [L4], withdrawal priority, TS73 zero pure-verse close, lead-in lists, verse-line reversal w/ equal [L4], synthesis baseList preservation, and E1 dedup', () => {
+  const loadCpByName = (name: string) => {
+    const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'inputs', name, 'checkpoint.json'), 'utf8'));
+    const obj = Array.isArray(raw) ? raw[0] : raw;
+    return obj.checkpoint || obj;
+  };
+
+  // F1 (Run 67 Defender Romans 1:3 [CR4]): opponent-quoted [L4] with nested quotes is skipped and own STEP CHECK attaches
+  const cp67 = loadCpByName('ts67');
+  const ts67Rom = harvestCloseEnforcerCandidates(cp67.rounds).find(
+    c => c.side === 'DEFENDER' && c.kind === 'VERSE' && c.n === 'Romans 1:3',
+  );
+  assert.ok(ts67Rom, 'F1: Run 67 Defender Romans 1:3 cecRev pair found');
+  assert.ok(
+    ts67Rom!.closing_q.includes('STEP CHECK:') && !ts67Rom!.closing_q.includes('[DR3] "So "seed of David'),
+    `F1: Run 67 Romans 1:3 closing_q must attach own STEP CHECK and NOT opponent [DR3] quote: ${ts67Rom!.closing_q}`,
+  );
+
+  // F2 (Withdrawal priority in harvestSideGrants): primary withdrawal beats trailing "as I granted it" on same line
+  const f2Harvest = harvestSideGrants([
+    [
+      'DR2',
+      '[L4] I do not rest it on any claim about Mary\'s father, and so I withdraw C4\'s words on that point. [L4] Romans 1:3 stands as I granted it.',
+    ],
+  ]);
+  assert.equal(f2Harvest.length, 1);
+  assert.ok(
+    f2Harvest[0].text.includes('withdraw C4\'s words'),
+    `F2: harvestSideGrants must preserve withdrawal ahead of trailing "as I granted it", got: ${f2Harvest[0].text}`,
+  );
+
+  // F3 (Run 73): zero pairs have a verse-words-only close, and all 6 Defender verse-only closes drop
+  const ts73Cands = harvestCloseEnforcerCandidates(ts73Cp.rounds).filter(c => c.by.includes('cecRev'));
+  assert.equal(
+    ts73Cands.filter(c => c.side === 'DEFENDER').length,
+    0,
+    'F3: all 6 Run 73 Defender verse-only closes must be dropped',
+  );
+  const pureRe =
+    /^(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*(?:margin\s*)?[,:]?\s*(?:(?:--|\u2014|\u2013)\s*)?["\u201c]([^"\u201d]+)["\u201d]\s*\.?\s*$/;
+  for (const c of ts73Cands) {
+    const cleanClose = c.closing_q.replace(/[*_`]+/g, '').replace(/^[-*\u2022>\s]*(?:\[L[1-4]\]\s*)?/i, '').trim();
+    assert.ok(!pureRe.test(cleanClose), `F3: TS73 ${c.id} close must not be verse words alone`);
+  }
+
+  // F4 (Lead-in [L4] with colon or list below): Run 74 CR3 Matthew 1:20 & Run 71 CR3 John 3:6 + colon across blank line
+  const ts74Matt20 = harvestCloseEnforcerCandidates(ts74Cp.rounds).find(
+    c => c.side === 'DEFENDER' && c.kind === 'VERSE' && c.n === 'Matthew 1:20',
+  );
+  assert.ok(
+    ts74Matt20 && ts74Matt20.earlier_q.includes('The pregnancy has two spans.') && ts74Matt20.earlier_q.includes('Up to the taking'),
+    `F4: Run 74 CR3 Matthew 1:20 must append list below "The pregnancy has two spans.", got: ${ts74Matt20?.earlier_q}`,
+  );
+  const cp71 = loadCpByName('ts71');
+  const ts71John36 = harvestCloseEnforcerCandidates(cp71.rounds).find(
+    c => c.side === 'DEFENDER' && c.kind === 'VERSE' && c.n === 'John 3:6',
+  );
+  assert.ok(
+    ts71John36 && ts71John36.earlier_q.includes('The chain has four footings.') && ts71John36.earlier_q.includes('1. **Matthew 1:18'),
+    `F4: Run 71 CR3 John 3:6 must append list block below "The chain has four footings.", got: ${ts71John36?.earlier_q}`,
+  );
+  const colonLeadRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '[L1] Romans 1:3: "made of the seed of David according to the flesh;"\n[L4] Two points follow:\n\nFirst, seed runs through fathers in Israel.',
+    CR4: '[L1] Romans 1:3: "made of the seed of David according to the flesh;"\n[L4] Seed runs through Mary alone.',
+    DR1: '',
+    DR2: '',
+    DR3: '',
+    DR4: '',
+  };
+  const colonCand = harvestCloseEnforcerCandidates(colonLeadRounds).find(c => c.n === 'Romans 1:3');
+  assert.ok(
+    colonCand && colonCand.earlier_q.includes('First, seed runs through fathers'),
+    'F4: colon lead-in appends following block prose',
+  );
+
+  // F5 (Reversal on verse line with identical [L4] on BOTH sides): MUST be kept on Defender AND Challenger
+  const f5Rounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This names the Holy Ghost as the begetter.\n[L4] The child is named of the Spirit in this passage.',
+    CR4: '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This does not name a begetter.\n[L4] The child is named of the Spirit in this passage.',
+    DR1: '',
+    DR2: '',
+    DR3: '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This names the Holy Ghost as the begetter.\n[L4] The child is named of the Spirit in this passage.',
+    DR4: '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This does not name a begetter.\n[L4] The child is named of the Spirit in this passage.',
+  };
+  const f5Cands = harvestCloseEnforcerCandidates(f5Rounds).filter(c => c.by.includes('cecRev') && c.n === 'Matthew 1:20');
+  assert.equal(f5Cands.length, 2, `F5: verse-line reversal with identical [L4] must be kept on BOTH sides, got ${f5Cands.length}`);
+
+  // F6 (Synthesis check baseList preservation on Runs 70, 71, 67)
+  const cp70 = loadCpByName('ts70');
+  const syn70 = extractSynthesisGiveGroundClaims(cp70.synthesis, cp70.rounds);
+  assert.ok(syn70.some(s => s.side === 'DEFENDER' && s.own_give_ground.includes('Under LINK 5 I narrow')), 'F6: Run 70 CR3 "Under LINK 5 I narrow" preserved');
+  assert.ok(syn70.some(s => s.side === 'DEFENDER' && s.own_give_ground.includes('LINK 5: NARROWED TO')), 'F6: Run 70 CR3 "LINK 5: NARROWED TO" preserved');
+  const syn71 = extractSynthesisGiveGroundClaims(cp71.synthesis, cp71.rounds);
+  assert.ok(syn71.some(s => s.side === 'DEFENDER' && s.own_give_ground.includes('I drop that answer to Hebrews 7:14')), 'F6: Run 71 CR3 limb drop preserved');
+  assert.ok(syn71.some(s => s.side === 'DEFENDER' && s.own_give_ground.includes('I grant both')), 'F6: Run 71 "I grant both" preserved');
+  const syn67 = extractSynthesisGiveGroundClaims(cp67.synthesis, cp67.rounds);
+  assert.ok(syn67.some(s => s.side === 'CHALLENGER' && s.own_give_ground.includes('I grant the word is shame before men')), 'F6: Run 67 DR3 grant preserved');
+
+  // E1 (pairKey deduplication): same [L4] pair under multiple verses collapses to 1 candidate; TS74 Challenger reaches Matthew 1:23 live
+  const ts74ChalCands = harvestCloseEnforcerCandidates(ts74Cp.rounds).filter(c => c.side === 'CHALLENGER' && c.by.includes('cecRev'));
+  assert.ok(
+    ts74ChalCands.some(c => c.n === 'Matthew 1:23'),
+    'E1: deduplicating repeated [L4] pairs frees slots so TS74 Challenger Matthew 1:23 surfaces cleanly',
+  );
 });
 
 await test('T4 (Hard Locks): SERVICE_VERSION === 0.73.15 & Plain csys/dsys neutrality 0-byte locked', () => {
