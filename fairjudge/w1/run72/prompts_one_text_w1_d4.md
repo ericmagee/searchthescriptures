@@ -1,6 +1,6 @@
-# One text: Oracle, judge and enforcer prompt changes from Run 72 (W1, draft 3, 12-21-2026)
+# One text: Oracle, judge and enforcer prompt changes from Run 72 (W1, draft 4, 12-21-2026)
 DRAFT. Nothing here is approved and nothing here authorizes a build or a deploy. Base: engine commit d09147f94 (v0.73.12), folder supabase/functions/debate-engine-ts.
-State: AG has agreed to blocks A to D, F, E14, the text of G, P2 and A3 (WALL-16369); its change to F is in this draft. Open for AG: the exact pairs of block E, of E15 and of G as they stand here. After both teams agree, the exact text goes to the operator.
+State: AG has agreed to blocks A to D, F, E14, the text of G, P2 and A3 (WALL-16369); its change to F is in this draft. AG read draft 2 whole and agreed with W4's fix to G4 (WALL-16376); W4 read draft 3: TRUE (WALL-16375). Draft 4 adds AG's two clarity notes (G1 and G3: the grades of CK; A3b: the word proof). After both teams agree, the exact text goes to the operator.
 New blocks (part 1) are given whole. Line edits (parts 2 and 3) are given as BEFORE and AFTER, in the source form of the file (a backslash before a quote mark is source, not text), except that item L100 is printed as text: its quote marks carry a backslash in the source. build.py in this folder applies parts 2 and 3 to a copy: every BEFORE was found on the line named, and the three files still compile. No round and no judge has been run under this text.
 
 ## The operator's words (12-21, Central time)
@@ -77,7 +77,7 @@ CLOSE: lay the same rows again, each written whole, from verses your earlier rou
 ```
 
 ## Block E15
-Place: Item E15: Oracle only, after line 100 of prompts/intake_prompts.ts, and only when the topic is the biological father of Christ (the same topic condition as block C); other topics do not get it. If the topic test fails to read the topic, the engine logs it. 79 verses of W4, checked by W1 against kjv_verses, and 6 that blocks B and C order (Ezra 2:59, Psalms 132:11, Luke 1:5, Luke 2:4, John 3:4, Hebrews 7:10).
+Place: Item E15: Oracle only, after line 100 of prompts/intake_prompts.ts, and only when the topic is the biological father of Christ (the same topic condition as block C); other topics do not get it. If the engine cannot read the topic, it serves E15 and block C all the same and logs it. 79 verses of W4, checked by W1 against kjv_verses, and 6 that blocks B and C order (Ezra 2:59, Psalms 132:11, Luke 1:5, Luke 2:4, John 3:4, Hebrews 7:10).
 ```
 THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE. Where an instruction prints part of one of these verses, the verse is laid in the whole words printed here. This list orders no verse to be laid; the instructions do.
 Genesis 4:1 "And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]"
@@ -350,7 +350,7 @@ BEFORE:
 ```
 AFTER:
 ```
- and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED"; no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides):
+ and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides):
 ```
 
 ## G2 with P2. prompts/panel_prompts.ts line 879
@@ -390,7 +390,7 @@ BEFORE:
 ```
 AFTER:
 ```
-    '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED"; no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
+    '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
     '6. STRICT ALLOWED GRADES BY `kind` (never mix enums across kinds):',
 ```
 
@@ -433,7 +433,7 @@ emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4
 ```
 AFTER:
 ```
-emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`), or `"ENFORCE_CONCEDED"` with the quotes and layers that its rule below requires.
+emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`), or `"ENFORCE_CONCEDED"` with the proof that its rule below requires.
 ```
 
 ## A3c. prompts/panel_prompts.ts line 1074
@@ -477,7 +477,7 @@ KEYSTONE: D<n> is graded CONCEDED when that side's own words, in any round, spea
 ```
 
 # PART 4. CODE ITEMS (no prompt text)
-1. Challenger keystone: one checklist item for the Challenger's Round 1 conclusion, is_keystone true, grades STANDS or CONCEDED only; CONCEDED collapses that side. Its ID must not collide with the [CR3] premise numbers C1..Cm (AG proposes CK).
+1. Challenger keystone: one checklist item for the Challenger's Round 1 conclusion, is_keystone true, grades STANDS or CONCEDED only; CONCEDED collapses that side. Its ID must not collide with the [CR3] premise numbers C1..Cm (CK).
    Block G and this item ship in one build: until it is there, the checklist marks a keystone for the Defender only.
 2. Oversight always receives both keystones and every NARROWED_SPARED link, and ENFORCE_CONCEDED sets the grade. On a keystone (block G) it needs the two quotes and the layers; on a NARROWED_SPARED link (A3) it needs the quoted Round 1 sentences beside their later form.
 3. core/panel_cure_audit.ts, rule K-SC (about line 1097): a keystone CONCEDED under block G must not be flagged or sent back. AG measured: ledger panels do not reach K-SC; the older path does, and gets the exception.

@@ -43,7 +43,8 @@ E15=head+'\n'+'\n'.join(rows[1:]+[f'{x["r"]} "{x["t"]}"' for x in extra])
 # G, P2, A3 as merged
 def bl(h): 
     m=re.search(r'### '+re.escape(h)+r'.*?BEFORE\n```\n(.*?)\n```\nAFTER\n```\n(.*?)\n```',g,re.S); return m.group(1),m.group(2)
-G1=bl('G1');G3=bl('G3');G4=bl('G4');G5=bl('G5');G6=bl('G6 Commitment 15 (panel')
+ck=lambda p:(p[0],one(p[1],'its keystone is "CONCEDED"; no kept words spare it','its keystone is "CONCEDED" (on the Challenger\\\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it'))
+G1=ck(bl('G1'));G3=ck(bl('G3'));G4=bl('G4');G5=bl('G5');G6=bl('G6 Commitment 15 (panel')
 g4=one(G4[1],'its keystone is "CONCEDED": APPROVE that grade; the kept-limb VETO above does not apply to it.','its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS".')
 g4=one(g4,'VETO it only when the quoted words','VETO a keystone graded "CONCEDED" on this ground only when the quoted words')
 G6b=('KEYSTONE: D<n> is graded WITHDRAWN when D<n> itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when','KEYSTONE: D<n> is graded CONCEDED when that side\'s own words, in any round, speak against D<n> or agree with the other side against it, WITHDRAWN when D<n> itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when')
@@ -55,7 +56,7 @@ J=[('G1',pp,880,*G1),
  ('P2a',pp,880,KB,KA),('P2b',pp,957,KB,KA),
  ('G3',pp,958,*G3),('G4 with A3',pp,1075,G4[0],g4),('G5',pp,0,*G5),
  ('A3a',pp,1070,'Review ONLY the final adverse items (and any `0 vs 0` alarm seats) below','Review ONLY the final adverse items, every "NARROWED_SPARED" link, and each side\\\'s keystone (and any `0 vs 0` alarm seats) below'),
- ('A3b',pp,1071,'emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`).','emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`), or `"ENFORCE_CONCEDED"` with the quotes and layers that its rule below requires.'),
+ ('A3b',pp,1071,'emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`).','emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`), or `"ENFORCE_CONCEDED"` with the proof that its rule below requires.'),
  ('A3c',pp,1074,'VETO any Central Enforcer CONCEDED-to-NARROWED_SPARED upgrade if more than one Round 1 position sentence changed or a load-bearing limb was dropped.',
   'A dropped Round 1 step counts as a changed sentence; count each once. On any NARROWED_SPARED link (blind or proposed by the Central Enforcer), emit "ENFORCE_CONCEDED" when more than one Round 1 position sentence or step was changed or dropped (a rewrite), or when the kept words by themselves do not carry the touched Round 1 sentence, quoting in `reason` each changed or dropped Round 1 sentence whole beside its later form (or marked dropped); otherwise emit "APPROVE". Keep "VETO" for blocking an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").'),
  ('A3d',pp,1079,'"verdict":"APPROVE|VETO"','"verdict":"APPROVE|VETO|ENFORCE_CONCEDED"')]
