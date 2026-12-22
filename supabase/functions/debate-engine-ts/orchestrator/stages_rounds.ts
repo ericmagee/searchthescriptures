@@ -7629,24 +7629,93 @@ export function harvestCloseEnforcerCandidates(
     }
     return K;
   };
-  const extractVerseSnippet = (block: string, verseKey: string): string => {
+  const findVerseKeyOffset = (text: string, verseKey: string): number => {
+    for (const m of String(text || '').matchAll(REF_RE)) {
+      if (typeof m.index !== 'number') continue;
+      const b3 = m[1].replace(/\s/g, '').slice(0, 3).toLowerCase();
+      const a = Number(m[3]);
+      const z = m[4] ? Number(m[4]) : a;
+      if (z < a || z - a > 12) continue;
+      for (let v = a; v <= z; v++) {
+        if (`${b3} ${m[2]}:${v}` === verseKey) return m.index;
+      }
+    }
+    return -1;
+  };
+  const sliceFromVerseSentence = (fullText: string, verseKey: string, maxLen = 600): string => {
+    if (fullText.length <= maxLen) return fullText;
+    const refIdx = findVerseKeyOffset(fullText, verseKey);
+    if (refIdx < 0) return fullText.slice(0, maxLen);
+    let inQuote = false;
+    let sentStart = 0;
+    let clauseStart = 0;
+    for (let i = 0; i < refIdx; i++) {
+      const ch = fullText[i];
+      if (ch === '"' || ch === '\u201c' || ch === '\u201d') {
+        const wasInQuote = inQuote;
+        inQuote = ch === '\u201c' ? true : ch === '\u201d' ? false : !inQuote;
+        if (wasInQuote && !inQuote && i > 0 && /[.!?]/.test(fullText[i - 1]) && i + 1 < refIdx) {
+          let j = i + 1;
+          while (j < refIdx && /[)'\u201d*]/.test(fullText[j])) j++;
+          if (j < refIdx && /\s/.test(fullText[j])) {
+            while (j < refIdx && /\s/.test(fullText[j])) j++;
+            if (j <= refIdx) {
+              sentStart = j;
+              clauseStart = j;
+            }
+          }
+        }
+        continue;
+      }
+      if (!inQuote) {
+        if ((ch === '.' || ch === '!' || ch === '?') && i + 1 < refIdx) {
+          let j = i + 1;
+          while (j < refIdx && /[)"'\u201d*]/.test(fullText[j])) j++;
+          if (j < refIdx && /\s/.test(fullText[j])) {
+            while (j < refIdx && /\s/.test(fullText[j])) j++;
+            if (j <= refIdx) {
+              sentStart = j;
+              clauseStart = j;
+            }
+          }
+        } else if ((ch === ';' || ch === '|') && i + 1 < refIdx && /\s/.test(fullText[i + 1])) {
+          let j = i + 1;
+          while (j < refIdx && /\s/.test(fullText[j])) j++;
+          if (j <= refIdx) clauseStart = j;
+        }
+      }
+    }
+    const start =
+      refIdx - sentStart <= Math.floor(maxLen * 0.5)
+        ? sentStart
+        : refIdx - clauseStart <= Math.floor(maxLen * 0.5)
+          ? clauseStart
+          : refIdx;
+    return fullText.slice(start, start + maxLen);
+  };
+  const extractVerseSnippet = (
+    block: string,
+    verseKey: string,
+  ): { snippet: string; fullText: string } => {
     const lines = String(block || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const hitIdx = lines.findIndex(l => keysOf(l).has(verseKey));
     if (hitIdx >= 0) {
       const hitLine = lines[hitIdx];
-      // Wave BJ Hotfix 14 Rev 2 (`WALL-16456` / `WALL-16458` Item 5): keep the FULL verse-bearing line
-      // (never split at `SE` and discard a trailing meaning sentence on the same line!) AND attach an
-      // immediately following untagged prose continuation line inside the same block so debater meaning
-      // is never amputated before the pure-verse-quote check.
+      // Wave BJ Hotfix 14 Rev 2/3 (`WALL-16456` / `WALL-16458` Item 5 / `WALL-16466` F4):
+      // (a) Keep the UNCUT whole line plus any immediately following untagged continuation prose
+      //     in `fullText` so `extractPureVerseQuote` tests verse-words-alone BEFORE any 600-char cut.
+      // (b) When `fullText.length > 600`, start `snippet` at the sentence/clause holding `verseKey`
+      //     before cutting at 600 chars so the target verse and its reading are never cut away.
       const nextLine = lines[hitIdx + 1] || '';
       const isContinuationProse =
         Boolean(nextLine) &&
         !/^(?:[-*\u2022>#]+\s*|\[L[1-4]\]|ANSWER\s*:|LINK\s+\d+|MEANS\b)/i.test(nextLine) &&
         !keysOf(nextLine).size;
-      const combined = isContinuationProse ? `${hitLine} ${nextLine}` : hitLine;
-      return combined.slice(0, 600);
+      const fullText = isContinuationProse ? `${hitLine} ${nextLine}` : hitLine;
+      return { snippet: sliceFromVerseSentence(fullText, verseKey, 600), fullText };
     }
-    return String(block || '').slice(0, 600);
+    const rawBlock = String(block || '');
+    return { snippet: sliceFromVerseSentence(rawBlock, verseKey, 600), fullText: rawBlock };
   };
   const QT = (t: string) =>
     [...String(t || '').matchAll(/"([^"\n]{20,})"|\u201c([^\u201d\n]{20,})\u201d/g)]
@@ -7672,10 +7741,13 @@ export function harvestCloseEnforcerCandidates(
     const otherText = norm(sp.other.map(UQ).join('\n'));
     const isTheirs = (t: string) => QT(t).some(q => otherText.includes(q));
     const closeBlocks = sp.r[2].split(/\n\s*\n/).map(b => b.trim()).filter(b => b && !isTheirs(b));
-    const closeByKey = new Map<string, { lab: string; close: string }>();
+    const closeByKey = new Map<string, { lab: string; close: string; closeFull: string }>();
     for (const b of closeBlocks) {
       for (const [k, lab] of keysOf(b)) {
-        if (!closeByKey.has(k)) closeByKey.set(k, { lab, close: extractVerseSnippet(b, k) });
+        if (!closeByKey.has(k)) {
+          const ex = extractVerseSnippet(b, k);
+          closeByKey.set(k, { lab, close: ex.snippet, closeFull: ex.fullText });
+        }
       }
     }
     const seenRevPairs = new Set<string>();
@@ -7686,12 +7758,12 @@ export function harvestCloseEnforcerCandidates(
       for (const [er, txt] of earlierRounds) {
         const eb = txt.split(/\n\s*\n/).map(b => b.trim()).find(b => b && !isTheirs(b) && keysOf(b).has(k));
         if (eb) {
-          const earlierSnippet = extractVerseSnippet(eb, k);
-          // Wave BJ Hotfix 14 (`WALL-16434 F3` / `WALL-16445` 3(b) / W1 Bug 6): drop a pair ONLY
-          // when BOTH sides are verse words alone (identical or pure verse-quote substring with zero
-          // added debater prose/meaning on either side); any pair where either side adds prose stays.
-          const ePure = extractPureVerseQuote(earlierSnippet);
-          const cPure = extractPureVerseQuote(entry.close);
+          const earlierEx = extractVerseSnippet(eb, k);
+          const earlierSnippet = earlierEx.snippet;
+          // Wave BJ Hotfix 14 Rev 3 (`WALL-16434 F3` / `WALL-16445` 3(b) / `WALL-16466` F4(a)):
+          // evaluate "verse words alone" on the UNCUT full line + continuation BEFORE any 600-char cut.
+          const ePure = extractPureVerseQuote(earlierEx.fullText);
+          const cPure = extractPureVerseQuote(entry.closeFull);
           if (ePure && cPure && (ePure === cPure || ePure.includes(cPure) || cPure.includes(ePure))) {
             break;
           }

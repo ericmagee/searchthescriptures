@@ -557,6 +557,157 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5): cecRev skips ONLY pure 
   const keptNextLine = harvestCloseEnforcerCandidates(nextLineProseRounds).filter(c => c.by.includes('cecRev'));
   assert.equal(keptNextLine.length, 2, 'next-line untagged prose in same block MUST STAY on both Defender and Challenger');
 
+  // W4 WALL-16466 F4 required long-line test (>600 chars) on BOTH sides:
+  // nine Luke verses followed on the same long line by Matthew 1:20 + "This names the Holy Ghost as the begetter.",
+  // against a close reading "This does not name a begetter." -> pair STAYS AND snippet holds BOTH Matthew 1:20 AND the reading!
+  const nineLukeVerses = [
+    'Luke 1:26 "And in the sixth month the angel Gabriel was sent from God unto a city of Galilee, named Nazareth."',
+    'Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary."',
+    'Luke 1:28 "And the angel came in unto her, and said, Hail, thou that art highly favoured, the Lord is with thee."',
+    'Luke 1:29 "And when she saw him, she was troubled at his saying, and cast in her mind what manner of salutation this should be."',
+    'Luke 1:30 "And the angel said unto her, Fear not, Mary: for thou hast found favour with God."',
+    'Luke 1:31 "And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS."',
+    'Luke 1:32 "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David."',
+    'Luke 1:33 "And he shall reign over the house of Jacob for ever; and of his kingdom there shall be no end."',
+    'Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+  ].join(' ');
+  const longEarlierLine =
+    `${nineLukeVerses} Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This names the Holy Ghost as the begetter.`;
+  assert.ok(longEarlierLine.length > 900, `long line must exceed 600 chars (got ${longEarlierLine.length})`);
+  const f4LongLineRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: longEarlierLine,
+    CR4: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This does not name a begetter.',
+    DR1: '',
+    DR2: '',
+    DR3: longEarlierLine,
+    DR4: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This does not name a begetter.',
+  };
+  const f4Cands = harvestCloseEnforcerCandidates(f4LongLineRounds).filter(
+    c => c.by.includes('cecRev') && c.n === 'Matthew 1:20',
+  );
+  assert.equal(f4Cands.length, 2, `W4 F4 long-line test must keep Matthew 1:20 on BOTH sides, got ${f4Cands.length}`);
+  for (const c of f4Cands) {
+    assert.ok(c.earlier_q.includes('Matthew 1:20'), `${c.side} F4 earlier_q must hold Matthew 1:20: ${c.earlier_q}`);
+    assert.ok(
+      c.earlier_q.includes('This names the Holy Ghost as the begetter.'),
+      `${c.side} F4 earlier_q must hold the reading: ${c.earlier_q}`,
+    );
+    assert.ok(
+      c.closing_q.includes('Matthew 1:20') && c.closing_q.includes('This does not name a begetter.'),
+      `${c.side} F4 closing_q must hold Matthew 1:20 and close reading: ${c.closing_q}`,
+    );
+  }
+
+  // F4(a) uncut verse-words-alone check BEFORE 600-char slice:
+  // A long (>600 char) line whose trailing prose sits AFTER char 600 must NOT be dropped as pure verse words alone;
+  // and a long (>600 char) close line with Matthew 1:20 late in the line (after >700 chars of close prose) must ALSO keep Matthew 1:20 in closing_q.
+  const longCloseLeadIn =
+    'In closing review of the record, we summarize the sequence of arguments across the whole opening and rebuttal chain. '.repeat(7);
+  assert.ok(longCloseLeadIn.length > 700, 'close lead-in must exceed 600 chars');
+  const longCloseLine =
+    `${longCloseLeadIn}Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." This does not name a begetter.`;
+  const f4BothLongRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: longEarlierLine,
+    CR4: longCloseLine,
+    DR1: '',
+    DR2: '',
+    DR3: longEarlierLine,
+    DR4: longCloseLine,
+  };
+  const f4BothLongCands = harvestCloseEnforcerCandidates(f4BothLongRounds).filter(
+    c => c.by.includes('cecRev') && c.n === 'Matthew 1:20',
+  );
+  assert.equal(f4BothLongCands.length, 2, `F4 both-long lines must keep Matthew 1:20 on BOTH sides, got ${f4BothLongCands.length}`);
+  for (const c of f4BothLongCands) {
+    assert.ok(
+      c.earlier_q.includes('Matthew 1:20') && c.earlier_q.includes('This names the Holy Ghost as the begetter.'),
+      `${c.side} F4 both-long earlier_q must hold Matthew 1:20 and reading`,
+    );
+    assert.ok(
+      c.closing_q.includes('Matthew 1:20') && c.closing_q.includes('This does not name a begetter.'),
+      `${c.side} F4 both-long closing_q must hold Matthew 1:20 and reading`,
+    );
+  }
+  const longPureQuoteWords =
+    'And in the sixth month the angel Gabriel was sent from God unto a city of Galilee, named Nazareth, to a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary. And the angel came in unto her, and said, Hail, thou that art highly favoured, the Lord is with thee: blessed art thou among women. And when she saw him, she was troubled at his saying, and cast in her mind what manner of salutation this should be. And the angel said unto her, Fear not, Mary: for thou hast found favour with God. And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.';
+  assert.ok(longPureQuoteWords.length > 600, 'fixture quote must exceed 600 chars');
+  const f4UncutPureVsProse = {
+    CR1: '',
+    CR2: '',
+    CR3: `Luke 1:26 "${longPureQuoteWords}" This proves physical lineage through Mary.`,
+    CR4: `Luke 1:26 "${longPureQuoteWords}"`,
+    DR1: '',
+    DR2: '',
+    DR3: `Luke 1:26 "${longPureQuoteWords}"`,
+    DR4: `Luke 1:26 "${longPureQuoteWords}"`,
+  };
+  const f4UncutCands = harvestCloseEnforcerCandidates(f4UncutPureVsProse).filter(
+    c => c.by.includes('cecRev') && c.n === 'Luke 1:26',
+  );
+  assert.equal(
+    f4UncutCands.filter(c => c.side === 'DEFENDER').length,
+    1,
+    'F4(a) Defender (CR): >600-char line with trailing prose AFTER char 600 must NOT be dropped as verse words alone',
+  );
+  assert.equal(
+    f4UncutCands.filter(c => c.side === 'CHALLENGER').length,
+    0,
+    'F4(a) Challenger (DR): >600-char identical pure verse quote alone on BOTH sides must be dropped using uncut fullText',
+  );
+  const f4UncutFlipped = harvestCloseEnforcerCandidates({
+    CR1: '',
+    CR2: '',
+    CR3: `Luke 1:26 "${longPureQuoteWords}"`,
+    CR4: `Luke 1:26 "${longPureQuoteWords}"`,
+    DR1: '',
+    DR2: '',
+    DR3: `Luke 1:26 "${longPureQuoteWords}" This proves physical lineage through Mary.`,
+    DR4: `Luke 1:26 "${longPureQuoteWords}"`,
+  }).filter(c => c.by.includes('cecRev') && c.n === 'Luke 1:26');
+  assert.equal(
+    f4UncutFlipped.filter(c => c.side === 'CHALLENGER').length,
+    1,
+    'F4(a) Challenger (DR) symmetric: >600-char line with trailing prose AFTER char 600 must NOT be dropped',
+  );
+  assert.equal(
+    f4UncutFlipped.filter(c => c.side === 'DEFENDER').length,
+    0,
+    'F4(a) Defender (CR) symmetric: >600-char identical pure verse quote alone on BOTH sides must be dropped',
+  );
+
+  // WALL-16458 stored-pair patterns (1 Corinthians 7:5, 2 Samuel 7:12, Romans 1:3, Matthew 1:2 with trailing meaning) stay kept with target verse present
+  const wall16458Patterns = {
+    CR1: '',
+    CR2: '',
+    CR3: 'Matthew 1:2 "Abraham begat Isaac; and Isaac begat Jacob." The active verb marks biological paternity across the chain.\n\n1 Corinthians 7:5 "Defraud ye not one the other, except it be with consent for a time" Marriage implies normal conjugal union.',
+    CR4: 'Matthew 1:2 "Abraham begat Isaac; and Isaac begat Jacob." Legal reckoning can stand behind begat.\n\n1 Corinthians 7:5 "Defraud ye not one the other, except it be with consent for a time" Mutual abstinence is permitted.',
+    DR1: '2 Samuel 7:12 "which shall proceed out of thy bowels" This promises seed through David\'s line including daughters.',
+    DR2: '',
+    DR3: 'Romans 1:3 "made of the seed of David according to the flesh;" This comes through Mary alone.',
+    DR4: '2 Samuel 7:12 "which shall proceed out of thy bowels" Only a male line satisfies the bowels promise.\n\nRomans 1:3 "made of the seed of David according to the flesh;" Both parents supply flesh.',
+  };
+  const kept16458 = harvestCloseEnforcerCandidates(wall16458Patterns).filter(c => c.by.includes('cecRev'));
+  assert.ok(
+    kept16458.some(c => c.side === 'DEFENDER' && c.n === 'Matthew 1:2' && c.earlier_q.includes('Matthew 1:2')),
+    'WALL-16458 Matthew 1:2 pattern kept with target verse',
+  );
+  assert.ok(
+    kept16458.some(c => c.side === 'DEFENDER' && c.n === '1 Corinthians 7:5' && c.earlier_q.includes('1 Corinthians 7:5')),
+    'WALL-16458 1 Corinthians 7:5 pattern kept with target verse',
+  );
+  assert.ok(
+    kept16458.some(c => c.side === 'CHALLENGER' && c.n === '2 Samuel 7:12' && c.earlier_q.includes('2 Samuel 7:12')),
+    'WALL-16458 2 Samuel 7:12 pattern kept with target verse',
+  );
+  assert.ok(
+    kept16458.some(c => c.side === 'CHALLENGER' && c.n === 'Romans 1:3' && c.earlier_q.includes('Romans 1:3')),
+    'WALL-16458 Romans 1:3 pattern kept with target verse',
+  );
+
   // W4 WALL-16445 3(b) + W1 symmetric test: drop ONLY when BOTH sides are verse words alone;
   // whenever EITHER side adds debater prose or gives the verse a meaning (on Defender OR Challenger), pair STAYS!
   const proseEarlierPureClose = {
