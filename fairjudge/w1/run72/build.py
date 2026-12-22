@@ -24,6 +24,7 @@ C=one(C,'ROUND 1: quote each of these verses whole, then','ROUND 1: quote each o
 C=one(C,'whom the account names is Joseph (Luke 1:27, Luke 2:4).','whom the account names is Joseph (Luke 1:27, Luke 2:4). Lay Luke 1:27 and Luke 2:4 in a second block directly after it, with Luke 1:27 as [L1] and Luke 2:4 as [L3], and state there the part of the step that names Joseph.')
 C=one(C,'Numbers 1:18, 2 Samuel 7:12, Acts 2:30 and Romans 1:3 under PRESSED WITH:','Numbers 1:18, 2 Samuel 7:12, Psalms 132:11, Acts 2:30 and Romans 1:3 under PRESSED WITH:')
 C=one(C,'lay the same rows again, quoted from your earlier rounds,','lay the same rows again, each written whole, from verses your earlier rounds laid,')
+F=one(F,'As Challenger in Close, write it as the first X line','As Challenger in Close, where [CR4] repeats the grant, write it as the first X line')
 # E items
 E=[(n,fl,int(l),b,a) for n,fl,l,c,b,a in re.findall(r'^## (E\d+)\. (\S+) line (\d+), (\d+) time.*?BEFORE:\n```\n(.*?)\n```\nAFTER:\n```\n(.*?)\n```',e,re.S|re.M)]
 assert len(E)==13

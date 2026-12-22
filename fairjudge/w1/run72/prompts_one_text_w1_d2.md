@@ -1,6 +1,6 @@
-# One text: Oracle, judge and enforcer prompt changes from Run 72 (W1, draft 1, 12-21-2026)
+# One text: Oracle, judge and enforcer prompt changes from Run 72 (W1, draft 2, 12-21-2026)
 DRAFT. Nothing here is approved and nothing here authorizes a build or a deploy. Base: engine commit d09147f94 (v0.73.12), folder supabase/functions/debate-engine-ts.
-State: blocks A to D, P2 and A3 carry the AG changes of WALL-16362 as answered in WALL-16365. Blocks E, E14, E15, F and G wait for the AG answer. After both teams agree, the exact text goes to the operator.
+State: AG has agreed to blocks A to D, F, E14, the text of G, P2 and A3 (WALL-16369); its change to F is in this draft. Open for AG: the exact pairs of block E, of E15 and of G as they stand here. After both teams agree, the exact text goes to the operator.
 New blocks (part 1) are given whole. Line edits (parts 2 and 3) are given as BEFORE and AFTER, in the source form of the file (a backslash before a quote mark is source, not text). build.py in this folder applies parts 2 and 3 to a copy: every BEFORE was found on the line named, and the three files still compile. No round and no judge has been run under this text.
 
 ## The operator's words (12-21, Central time)
@@ -38,7 +38,7 @@ Quote your conclusion in words in every round; a link number by itself does not 
 ## Block F
 Place: Both Oracle roles; C2, D2, D3, C3, D4, C4; directly after block D.
 ```
-A GRANT THAT GOES AGAINST YOUR OPPONENT'S OWN CONCLUSION (REQUIRED IN EVERY ROUND FROM ROUND 2 THROUGH CLOSE). Set every grant your opponent has made beside the last line of its own Round 1 DECLARED CHAIN. Where the rows show that the two do not stand together, the grant is also a contradiction: list it FIRST under `## OPPONENT'S CONTRADICTIONS`, and keep it under `## OPPONENT'S GRANTS`. Quote its Round 1 conclusion, then the grant, each with its round tag, and name the rows that set them apart by book, chapter and verse. In that round's block on that link, quote those rows whole and state the [L4] step from them, marked as inference. Where your opponent gives a way for both to stand, quote that way and show whether it has its own rows or is called an inference. Carry the entry in every later round. As Challenger in Close, write it as the first X line, with its Round 1 conclusion as EARLIER and its own closing words that repeat the grant as CLOSING.
+A GRANT THAT GOES AGAINST YOUR OPPONENT'S OWN CONCLUSION (REQUIRED IN EVERY ROUND FROM ROUND 2 THROUGH CLOSE). Set every grant your opponent has made beside the last line of its own Round 1 DECLARED CHAIN. Where the rows show that the two do not stand together, the grant is also a contradiction: list it FIRST under `## OPPONENT'S CONTRADICTIONS`, and keep it under `## OPPONENT'S GRANTS`. Quote its Round 1 conclusion, then the grant, each with its round tag, and name the rows that set them apart by book, chapter and verse. In that round's block on that link, quote those rows whole and state the [L4] step from them, marked as inference. Where your opponent gives a way for both to stand, quote that way and show whether it has its own rows or is called an inference. Carry the entry in every later round. As Challenger in Close, where [CR4] repeats the grant, write it as the first X line, with its Round 1 conclusion as EARLIER and its own closing words that repeat the grant as CLOSING.
 ```
 
 ## Block A
@@ -77,7 +77,7 @@ CLOSE: lay the same rows again, each written whole, from verses your earlier rou
 ```
 
 ## Block E15
-Place: Item E15: end of prompts/intake_prompts.ts line 100 (Oracle only). 79 verses of W4, checked by W1 against kjv_verses, and 6 that blocks B and C order (Ezra 2:59, Psalms 132:11, Luke 1:5, Luke 2:4, John 3:4, Hebrews 7:10).
+Place: Item E15: Oracle only, after line 100 of prompts/intake_prompts.ts, and only when the topic is the biological father of Christ (the same topic condition as block C); other topics do not get it. If the topic test fails to read the topic, the engine logs it. 79 verses of W4, checked by W1 against kjv_verses, and 6 that blocks B and C order (Ezra 2:59, Psalms 132:11, Luke 1:5, Luke 2:4, John 3:4, Hebrews 7:10).
 ```
 THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE. Where an instruction prints part of one of these verses, the verse is laid in the whole words printed here. This list orders no verse to be laid; the instructions do.
 Genesis 4:1 "And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]"
@@ -467,6 +467,6 @@ without an explicit withdrawal of D<n> or a textual DEFENDER LINK BROKEN collisi
 ```
 
 # PART 4. CODE ITEMS (no prompt text)
-1. Challenger keystone: one checklist item for the Challenger's Round 1 conclusion, is_keystone true, grades STANDS or CONCEDED only; CONCEDED collapses that side.
-2. Oversight always receives both keystones and every NARROWED_SPARED link, and ENFORCE_CONCEDED sets the grade.
-3. core/panel_cure_audit.ts, rule K-SC (about line 1097): a keystone CONCEDED under block G must not be flagged or sent back. To be tested by AG.
+1. Challenger keystone: one checklist item for the Challenger's Round 1 conclusion, is_keystone true, grades STANDS or CONCEDED only; CONCEDED collapses that side. Its ID must not collide with the [CR3] premise numbers C1..Cm (AG proposes CK).
+2. Oversight always receives both keystones and every NARROWED_SPARED link, and ENFORCE_CONCEDED sets the grade. On a keystone (block G) it needs the two quotes and the layers; on a NARROWED_SPARED link (A3) it needs the quoted Round 1 sentences beside their later form.
+3. core/panel_cure_audit.ts, rule K-SC (about line 1097): a keystone CONCEDED under block G must not be flagged or sent back. AG measured: ledger panels do not reach K-SC; the older path does, and gets the exception.
