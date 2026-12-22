@@ -1,0 +1,20 @@
+# Run 72 [DR4] (the Oracle's close, debate_results.challenger_r4): W3 notes, read whole. UNVERIFIED. Verses as stored in the round, carried, not pulled.
+
+WHAT THE CLOSE HOLDS
+1. OPPONENT'S GRANTS: three parts. (a) "Agreement that bears on the answer to the topic": [CR2] "I affirm that he is of David's seed according to the flesh." and [CR3] "David is the child's father according to the flesh." (b) "The listed grants" G1 to G5, each with SUPPORTS: and a C-number. (c) "Further grants and narrowings": 13 lines, among them [CR3] "This is inferred from these rows." and [CR4] "The verse gives Joseph David's house, which I hold. Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting."
+2. OPPONENT'S CONTRADICTIONS: one item, X1 LINK 3, [CR1] "This covers the whole span in which Joseph could have begotten this son." beside [CR4] "The abstaining starts at the taking."
+3. Links C1 to C6 restated with layers; "The sign" block; "D1 to D5 beside the closing record"; CLOSING SYNTHESIS.
+
+WHERE THE CLOSE IS SOFT (the operator's 14:19 CST ruling: grants and contradictions exploited at each round and closing)
+A. The strongest grant is listed, not pressed. The Mary-descent sentence is a [L4] of the defender whose second footing is "her conceiving without a man's begetting", the thing in dispute. The Oracle says so once, inside C5 Hebrews 7:14 [L4]: "That inference takes the disputed matter as one of its grounds." It is the third sentence of a sub-block of link C5. It is not in the contradictions section, it is not tied to defender link D5 by name there, it is not called a concession, and the synthesis reduces it to "The defender's account of David's flesh runs through Mary by inference. The stated line to David runs through Joseph."
+B. No line asks for the consequence. Nowhere does [DR4] say that D5 (the keystone) is CONCEDED, UNSUPPORTED or broken, or that an [L4] with no two lower layers shown is not Layer 4 (Chapter 2: "An inference that shows fewer than two is not Layer 4."). The D1 to D5 block ends each line with a fact, never with the grade asked for.
+C. X1 is given bare. The pair is quoted with no sentence saying what follows: that link D3's Round 1 sentence is withdrawn, and that D3 now stands only on reading "of the Holy Ghost" as the begetter. The Oracle does say this, but in the D3 bullet lower down ("The time before the taking now rests in [CR4] on "of the Holy Ghost", which is the matter of D5."), away from X1.
+D. D2: the Oracle quotes "I drop only the step that carried Rebekah's state over to Mary" and notes that [CR1] had concluded from that step that Mary was "a woman no man had known." It does not say the conclusion fell with the step, and G5 is entered as "SUPPORTS: none".
+E. "Keystone agreed" is not made loud. The two agreement lines at the top ("David is the child's father according to the flesh") are the defender agreeing with the Oracle's seed premise. They sit as two bullets with no sentence after them. The operator at 15:02 CST 12-21 (W1 relay, not given in my thread) asked for a loud point when the defender agrees with the keystone.
+F. The narrowing count is not claimed. [CR4] narrows D2 and D3 and the X1 pair shows D3's Round 1 sentence changed; the Oracle never says how many sentences of D3 changed (the one-sentence rule) and asks for no CONCEDED on it.
+G. C1 Matthew 1:19 second block answers the defender's "fits ... far better" with "It can be derived", a derivation against a derivation; adequate, not a break.
+
+WHAT THE JUDGES DID WITH IT (from j1575.md, j1576.md, j1577.md)
+All three left P2 (Luke 1:27) UNDERDETERMINED and D5 STANDS/kept. No seat graded the Mary-descent [L4] as unfooted. Sol: "the grants do not withdraw its necessary claims."
+
+TO CHECK NEXT (not yet read): whether [DR2] and [DR3] pressed the same grants when they were first made ([CR2] G1 to G3, [CR3] "This is inferred from these rows"), and the live Round 4 challenger prompt lines for the contradictions and grants sections.
