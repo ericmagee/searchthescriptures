@@ -4,7 +4,7 @@ SOURCE: the 15 call files and summary.json at commit 82e3b0444, reports/phase2_b
 
 CALLS: 15 of 15 have a result for both models at Step 1 (attempt status OK, one attempt each). No call failed; none is filled. Where the backup audit or the admin second pass reads SKIPPED, that step did not run in that call (the harness did not trigger it); it is stated per call below.
 
-MATCHING RULE (stated so it can be re-run; script bt2w/count.py in my scratch, logic below): two entries are the same line when they are on the same side and, after whitespace is normalized, curly quotes are made straight and case is folded, the quoted words are equal or one quote contains the other. "exact=Y" marks equal quotes; "N(contained)" marks one inside the other. The three repeat calls of a run are listed separately and never merged.
+MATCHING RULE (stated so it can be re-run; script item8_count.py beside this file): two entries are the same line when they are on the same side and, after whitespace is normalized, curly quotes are made straight and case is folded, the quoted words are equal or one quote contains the other. "exact=Y" marks equal quotes; "N(contained)" marks one inside the other. The three repeat calls of a run are listed separately and never merged.
 
 STRIKE FORM (W4's per-round form, team item 2): a strike is one ROUND in which a side has at least one line that both models raised separately at Step 1 and both called OPEN at the close. Where the two differ on open or cured there is no strike. Concede at an allowance of one = two or more strike rounds for a side; at an allowance of two = three or more.
 
@@ -22,7 +22,7 @@ FOUR BASES are shown because the raw files allow more than one reading of "both 
    - Run 69: none in 3 of 3 calls. (Basis R only: DEFENDER, round CR2, CLASS 2, call 1, both entries rejected by the code.)
    - Run 70: none in 3 of 3 calls. (Basis F only: CHALLENGER, round DR1, CLASS 1, call 2, accepted by the admin at the second pass.)
    - Run 75: DEFENDER, round CR3, CLASS 1, in 1 of 3 calls (call 2). (Basis F only: DEFENDER, round CR2, CLASS 1, call 1.)
-3. Repeat stability, as the files show it: one line of five (Run 67 CHALLENGER DR1) is found by both in all three repeats; the other S1 lines appear in one repeat of three. In Run 70 the admin calls one DEFENDER CR1 CLASS 3 line CURED in calls 1 and 2 (call 2 by the backup only) and OPEN in call 3.
+3. Repeat stability, as the files show it: one S1 line of three (Run 67 CHALLENGER DR1) is found by both in all three repeats; the other two S1 lines appear in one repeat of three. In Run 70 the admin calls one DEFENDER CR1 CLASS 3 line CURED in call 1, does not raise it in call 2 (the backup raises it CURED), and calls it OPEN in call 3.
 4. Every strike round found is round 1, 2 or 3 of a side and stands alone for that side in its call; no call shows a second round for the same side.
 
 ## STRIKE TABLES
