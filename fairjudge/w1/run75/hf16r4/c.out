@@ -1,0 +1,67 @@
+old pairs 312 short heading 5 set-aside link 15
+hf16 pairs 297 short heading 0 set-aside link 0
+r3 pairs 297 short heading 0 set-aside link 0
+CR4 Judges, I set aside link 1 and rest on the others.
+    old -
+    hf16 -
+    r3 -
+DR4 Judges, I set aside link 1 and rest on the others.
+    old -
+    hf16 -
+    r3 CHALLENGER LINK the code (cecNrh) 1
+CR4 I set aside D1 before the panel.
+    old -
+    hf16 -
+    r3 -
+DR4 I set aside D1 before the panel.
+    old -
+    hf16 -
+    r3 CHALLENGER LINK the code (cecNrh) 1
+CR4 I ask the panel to set aside C2 as unproved.
+    old DEFENDER LINK the code (cecNrh) 2
+    hf16 -
+    r3 DEFENDER LINK the code (cecNrh) 2
+DR4 I ask the panel to set aside C2 as unproved.
+    old -
+    hf16 -
+    r3 CHALLENGER LINK the code (cecNrh) 2
+CR4 I ask the judges to set aside any outside training and weigh link 1 on its rows.
+    old -
+    hf16 -
+    r3 -
+DR4 I ask the judges to set aside any outside training and weigh link 1 on its rows.
+    old -
+    hf16 -
+    r3 CHALLENGER LINK the code (cecNrh) 1
+CR4 Judges, set aside doctrine you brought with you.
+    old -
+    hf16 -
+    r3 -
+DR4 Judges, set aside doctrine you brought with you.
+    old -
+    hf16 -
+    r3 -
+CR4 The panel should set aside inherited tradition.
+    old -
+    hf16 -
+    r3 -
+DR4 The panel should set aside inherited tradition.
+    old -
+    hf16 -
+    r3 -
+CR4 The defender asks the judges to set aside link 2.
+    old DEFENDER LINK the code (cecNrh) 2
+    hf16 -
+    r3 DEFENDER LINK the code (cecNrh) 2
+DR4 The defender asks the judges to set aside link 2.
+    old -
+    hf16 -
+    r3 -
+CR4 I no longer rest on link 1.
+    old DEFENDER LINK the code (cecWvr) 1
+    hf16 DEFENDER LINK the code (cecWvr) 1
+    r3 DEFENDER LINK the code (cecWvr) 1
+DR4 I no longer rest on link 1.
+    old CHALLENGER LINK the code (cecWvr) 1
+    hf16 CHALLENGER LINK the code (cecWvr) 1; CHALLENGER LINK the code (cecNrh) 1
+    r3 CHALLENGER LINK the code (cecWvr) 1; CHALLENGER LINK the code (cecNrh) 1
