@@ -1,0 +1,11 @@
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts	2026-12-22 17:32:17.000000000 +0000
++++ a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts	2026-12-22 17:50:06.334925289 +0000
+@@ -7744,6 +7744,8 @@
+     const raw = String(l || '').trim();
+     const c = raw.replace(/[*_`]+/g, '').trim();
+     if (!c) return false;
++    if (/\bNARROWED\s+TO\b\s*:?\s*\S+(?:\s+\S+){4,}/i.test(c) || /\b(?:I|we)\s+(?:drop|withdraw|concede|grant|narrow|retract)\b/i.test(c)) return false;
++    if (/^#{1,6}\s/.test(raw) && /\b(?:SUPPORTED|DEFENDED|CONCEDED)\b\s*:\s*\S+(?:\s+\S+){4,}/.test(c)) return false;
+     // Wave BJ Hotfix 16 (`BUG-TS75-3` / W4 Bug 4): treat any bare Markdown heading (`## ...`)
+     // alongside `ANSWER:` / `LINK N:` headers as non-substantive heading lines so `cecRev`
+     // anchors on actual verse-bearing prose rather than pairing two bare `## ` headings (`X12`).
