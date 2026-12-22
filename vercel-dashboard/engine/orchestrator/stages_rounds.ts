@@ -5,7 +5,11 @@ import {
   routeVerseConfirmedToReversed,
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
-import { extractMeansHeaderQuote, matchMeansHoldGrant } from '../core/panel_artifacts.ts';
+import {
+  extractMeansHeaderQuote,
+  matchExpandedGrantPhrase,
+  matchMeansHoldGrant,
+} from '../core/panel_artifacts.ts';
 import {
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
@@ -1657,6 +1661,9 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
       .replace(/"[^"\n]*"/g, m => ' '.repeat(m.length))
       .replace(/\u201c[^\u201d\n]*\u201d/g, m => ' '.repeat(m.length));
 
+  const matchGrantTrigger = (seg: string): RegExpMatchArray | null =>
+    seg.match(GRANT_SENTENCE_RE) || matchExpandedGrantPhrase(seg);
+
   let candidate = raw;
   if (/\[L[1-4]\]/i.test(raw)) {
     const layerSegs = raw
@@ -1666,7 +1673,7 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
     if (layerSegs.length > 1) {
       const matchedSeg = [...layerSegs]
         .reverse()
-        .find(seg => GRANT_SENTENCE_RE.test(stripQuotesForGrantCheck(seg)));
+        .find(seg => Boolean(matchGrantTrigger(stripQuotesForGrantCheck(seg))));
       if (matchedSeg) {
         candidate = matchedSeg;
       }
@@ -1679,7 +1686,7 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
   // `gm.index` locates the unquoted grant trigger cleanly.
   if (candidate.length > maxLen) {
     const stripped = stripQuotesForGrantCheck(candidate);
-    const gm = stripped.match(GRANT_SENTENCE_RE);
+    const gm = matchGrantTrigger(stripped);
     if (gm && typeof gm.index === 'number') {
       const rawIdx = gm.index;
       const afterGrant = candidate.slice(rawIdx);
@@ -1784,7 +1791,7 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
   }
   if (sentEnd > 0) {
     const sentSlice = head.slice(0, sentEnd).trim();
-    if (GRANT_SENTENCE_RE.test(stripQuotesForGrantCheck(sentSlice))) {
+    if (matchGrantTrigger(stripQuotesForGrantCheck(sentSlice))) {
       return sentSlice;
     }
   }
@@ -1899,7 +1906,7 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         }
         meansHadOwnSentence = true;
       }
-      if (workLine.length < 16 || !GRANT_SENTENCE_RE.test(workLine)) continue;
+      if (workLine.length < 16) continue;
       // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`) + Wave Y v2 (`DEF-WY1-1`):
       // never harvest quoted opponent grants, while using quote-bounded spans (never greedy `[^\n]*`)
       // so `[DR2] "..."` followed later by `"of the Holy Ghost"` never swallows an unquoted own grant in between.
@@ -1907,7 +1914,7 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*(?:"[^"\n]*"|\u201c[^\u201d\n]*\u201d)/gi, ' ')
         .replace(/"[^"\n]*"/g, ' ')
         .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-      if (!GRANT_SENTENCE_RE.test(stripOuterQuotedOpp)) continue;
+      if (!GRANT_SENTENCE_RE.test(stripOuterQuotedOpp) && !matchExpandedGrantPhrase(stripOuterQuotedOpp)) continue;
       if (
         oppTagRe.test(stripOuterQuotedOpp) &&
         /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]\s*[:\-"'\u201c]?/i.test(workLine)
@@ -7693,29 +7700,111 @@ export function harvestCloseEnforcerCandidates(
           : refIdx;
     return fullText.slice(start, start + maxLen);
   };
+  const isBareHeadingLine = (l: string): boolean => {
+    const c = String(l || '').replace(/[*_`]+/g, '').trim();
+    return /^(?:#{1,6}\s+)?(?:ANSWER|LINK\s+\d+)\s*:/i.test(c) && c.length <= 180;
+  };
+  const hasSubstantiveVerseLine = (b: string, verseKey: string): boolean => {
+    const ls = String(b || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    return ls.some(l => !isBareHeadingLine(l) && keysOf(l).has(verseKey));
+  };
+  const isTaggedL4Line = (l: string): boolean =>
+    /^(?:[-*\u2022>\s]*)[*_`]*\[L4\][*_`]*/i.test(String(l || '').trim());
+  const isTaggedAnyLayerLine = (l: string): boolean =>
+    /^(?:[-*\u2022>\s]*)[*_`]*\[L[1-4]\][*_`]*/i.test(String(l || '').trim());
+  const isBlockSectionBoundary = (b: string, allowL1Body = false): boolean => {
+    const first = String(b || '').split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
+    const c = first.replace(/[*_`]+/g, '').trim();
+    if (allowL1Body && /^\[L1\]/i.test(c)) return false;
+    return /^(?:#{1,6}\s+|-{3,}|ANSWER\s*:|LINK\s+\d+|MEANS\b|\[L1\]|MY\s+ROUND\s+1|OPPONENT['\u2019]?S\s+|GAPS\s+LEFT\s+OPEN|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)/i.test(
+      c,
+    );
+  };
+  const extractL4FromLines = (lines: string[], startIdx: number): string | null => {
+    for (let i = Math.max(0, startIdx); i < lines.length; i++) {
+      const ln = lines[i];
+      if (i > startIdx && isBareHeadingLine(ln)) break;
+      if (!isTaggedL4Line(ln)) continue;
+      const inlineBody = ln
+        .replace(/[*_`]+/g, '')
+        .replace(/^[-*\u2022>\s]*\[L4\]\s*:?\s*/i, '')
+        .trim();
+      if (inlineBody.length >= 4) return ln;
+      // Standalone `**[L4]**` header line followed by prose on the next line(s): join body lines
+      // so `l4Text` carries actual substantive reading prose rather than a bare `[L4]` marker.
+      const bodyParts: string[] = [];
+      for (let m = i + 1; m < lines.length; m++) {
+        if (isBareHeadingLine(lines[m]) || isTaggedAnyLayerLine(lines[m])) break;
+        bodyParts.push(lines[m]);
+        if (bodyParts.join(' ').length >= 260) break;
+      }
+      if (bodyParts.length > 0) return `${ln} ${bodyParts.join(' ')}`;
+    }
+    return null;
+  };
+  const findBlockL4Text = (
+    blocks: string[],
+    blockIdx: number,
+    lines: string[],
+    hitIdx: number,
+    isTheirs: (t: string) => boolean,
+  ): string | null => {
+    const inBlock = extractL4FromLines(lines, Math.max(0, hitIdx));
+    if (inBlock) return inBlock;
+    // Wave BJ Hotfix 15 (`BUG-TS74-1` / `WALL-16495` Points 3-5): when a debater separates
+    // `**[L1]**`/`**[L3]**` (or a bare `ANSWER:` heading) from `**[L4]**` by blank line(s),
+    // inspect immediately following sibling blocks until a new section/answer/opponent boundary.
+    const startedOnHeading = hitIdx >= 0 && isBareHeadingLine(lines[hitIdx]);
+    const maxLookahead = startedOnHeading ? 8 : 5;
+    for (let j = blockIdx + 1; j < Math.min(blocks.length, blockIdx + maxLookahead); j++) {
+      const nb = blocks[j];
+      if (!nb) continue;
+      if (isTheirs(nb)) break;
+      if (isBlockSectionBoundary(nb, startedOnHeading)) break;
+      const nbLines = nb.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const l4 = extractL4FromLines(nbLines, 0);
+      if (l4) return l4;
+    }
+    return null;
+  };
   const extractVerseSnippet = (
-    block: string,
+    blocks: string[],
+    blockIdx: number,
     verseKey: string,
-  ): { snippet: string; fullText: string } => {
-    const lines = String(block || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const hitIdx = lines.findIndex(l => keysOf(l).has(verseKey));
+    isTheirs: (t: string) => boolean,
+  ): { snippet: string; fullText: string; l4Text: string | null } => {
+    const block = blocks[blockIdx] || '';
+    const lines = String(block).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    // Wave BJ Hotfix 15 (`BUG-TS74-1` / `WALL-16495` & `WALL-16499`):
+    // 1. Skip bare `**ANSWER: ...**` / `LINK N:` headings when a non-heading line in the same block
+    //    names `verseKey`, so the verse text (not just the heading) is anchored.
+    // 2. Attach the block's `[L4]` reading BEFORE running `extractPureVerseQuote` and identical-prose
+    //    filtering, while preserving `verseKey` inside the 600-char snippet (`F4` invariant).
+    const nonHeadingHitIdx = lines.findIndex(l => !isBareHeadingLine(l) && keysOf(l).has(verseKey));
+    const hitIdx = nonHeadingHitIdx >= 0 ? nonHeadingHitIdx : lines.findIndex(l => keysOf(l).has(verseKey));
+    const l4Text = findBlockL4Text(blocks, blockIdx, lines, hitIdx, isTheirs);
     if (hitIdx >= 0) {
       const hitLine = lines[hitIdx];
-      // Wave BJ Hotfix 14 Rev 2/3 (`WALL-16456` / `WALL-16458` Item 5 / `WALL-16466` F4):
-      // (a) Keep the UNCUT whole line plus any immediately following untagged continuation prose
-      //     in `fullText` so `extractPureVerseQuote` tests verse-words-alone BEFORE any 600-char cut.
-      // (b) When `fullText.length > 600`, start `snippet` at the sentence/clause holding `verseKey`
-      //     before cutting at 600 chars so the target verse and its reading are never cut away.
       const nextLine = lines[hitIdx + 1] || '';
       const isContinuationProse =
         Boolean(nextLine) &&
         !/^(?:[-*\u2022>#]+\s*|\[L[1-4]\]|ANSWER\s*:|LINK\s+\d+|MEANS\b)/i.test(nextLine) &&
         !keysOf(nextLine).size;
-      const fullText = isContinuationProse ? `${hitLine} ${nextLine}` : hitLine;
-      return { snippet: sliceFromVerseSentence(fullText, verseKey, 600), fullText };
+      const baseText = isContinuationProse ? `${hitLine} ${nextLine}` : hitLine;
+      const attachL4 = Boolean(l4Text) && !isTaggedL4Line(hitLine) && !baseText.includes(l4Text!);
+      const fullText = attachL4 ? `${baseText} ${l4Text}` : baseText;
+      let snippet: string;
+      if (attachL4 && fullText.length > 600) {
+        const l4Part = l4Text!.slice(0, 260);
+        const verseBudget = Math.max(240, 600 - l4Part.length - 1);
+        snippet = `${sliceFromVerseSentence(baseText, verseKey, verseBudget)} ${l4Part}`;
+      } else {
+        snippet = sliceFromVerseSentence(fullText, verseKey, 600);
+      }
+      return { snippet, fullText, l4Text };
     }
     const rawBlock = String(block || '');
-    return { snippet: sliceFromVerseSentence(rawBlock, verseKey, 600), fullText: rawBlock };
+    return { snippet: sliceFromVerseSentence(rawBlock, verseKey, 600), fullText: rawBlock, l4Text };
   };
   const QT = (t: string) =>
     [...String(t || '').matchAll(/"([^"\n]{20,})"|\u201c([^\u201d\n]{20,})\u201d/g)]
@@ -7740,13 +7829,22 @@ export function harvestCloseEnforcerCandidates(
     if (!sp.r[2].trim()) continue;
     const otherText = norm(sp.other.map(UQ).join('\n'));
     const isTheirs = (t: string) => QT(t).some(q => otherText.includes(q));
-    const closeBlocks = sp.r[2].split(/\n\s*\n/).map(b => b.trim()).filter(b => b && !isTheirs(b));
-    const closeByKey = new Map<string, { lab: string; close: string; closeFull: string }>();
-    for (const b of closeBlocks) {
-      for (const [k, lab] of keysOf(b)) {
-        if (!closeByKey.has(k)) {
-          const ex = extractVerseSnippet(b, k);
-          closeByKey.set(k, { lab, close: ex.snippet, closeFull: ex.fullText });
+    const closeBlocksAll = sp.r[2].split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+    const closeByKey = new Map<string, { lab: string; close: string; closeFull: string; closeL4: string | null }>();
+    // Prefer blocks with a substantive non-heading line naming `k` over blocks where `k` appears
+    // only inside a bare `ANSWER:`/`## ANSWER:` heading (Run 69/64/62/13 separated heading blocks);
+    // never emit a bare heading alone with zero `[L4]` reading attached.
+    for (let pass = 0; pass < 2; pass++) {
+      for (let bi = 0; bi < closeBlocksAll.length; bi++) {
+        const b = closeBlocksAll[bi];
+        if (isTheirs(b)) continue;
+        for (const [k, lab] of keysOf(b)) {
+          if (closeByKey.has(k)) continue;
+          const hasSub = hasSubstantiveVerseLine(b, k);
+          if (pass === 0 && !hasSub) continue;
+          const ex = extractVerseSnippet(closeBlocksAll, bi, k, isTheirs);
+          if (!hasSub && !ex.l4Text) continue;
+          closeByKey.set(k, { lab, close: ex.snippet, closeFull: ex.fullText, closeL4: ex.l4Text });
         }
       }
     }
@@ -7756,15 +7854,43 @@ export function harvestCloseEnforcerCandidates(
       if (revCount >= 6) break;
       const earlierRounds: Array<[string, string]> = [[`${sp.P}3`, sp.r[1]], [`${sp.P}2`, sp.r[0]], [`${sp.P}1`, sp.r1]];
       for (const [er, txt] of earlierRounds) {
-        const eb = txt.split(/\n\s*\n/).map(b => b.trim()).find(b => b && !isTheirs(b) && keysOf(b).has(k));
-        if (eb) {
-          const earlierEx = extractVerseSnippet(eb, k);
+        const earlierBlocksAll = txt.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+        let ebIdx = earlierBlocksAll.findIndex(b => !isTheirs(b) && hasSubstantiveVerseLine(b, k));
+        let earlierEx: { snippet: string; fullText: string; l4Text: string | null } | null = null;
+        if (ebIdx >= 0) {
+          earlierEx = extractVerseSnippet(earlierBlocksAll, ebIdx, k, isTheirs);
+        } else {
+          const headIdx = earlierBlocksAll.findIndex(b => !isTheirs(b) && keysOf(b).has(k));
+          if (headIdx >= 0) {
+            const candEx = extractVerseSnippet(earlierBlocksAll, headIdx, k, isTheirs);
+            if (candEx.l4Text) {
+              ebIdx = headIdx;
+              earlierEx = candEx;
+            }
+          }
+        }
+        if (ebIdx >= 0 && earlierEx) {
           const earlierSnippet = earlierEx.snippet;
-          // Wave BJ Hotfix 14 Rev 3 (`WALL-16434 F3` / `WALL-16445` 3(b) / `WALL-16466` F4(a)):
-          // evaluate "verse words alone" on the UNCUT full line + continuation BEFORE any 600-char cut.
+          // Wave BJ Hotfix 14 Rev 3 + Hotfix 15 (`BUG-TS74-1` / `WALL-16495` & `WALL-16499`):
+          // AFTER `[L4]` attachment, drop:
+          // (1) pure verse-words-alone pairs on both sides;
+          // (2) verbatim-identical prose pairs (`X11`: normalized uncut `fullText` / substantive `[L4]`
+          //     equality, or closing `[L4]` already standing verbatim in a non-opponent earlier block).
           const ePure = extractPureVerseQuote(earlierEx.fullText);
           const cPure = extractPureVerseQuote(entry.closeFull);
           if (ePure && cPure && (ePure === cPure || ePure.includes(cPure) || cPure.includes(ePure))) {
+            break;
+          }
+          const eFullNorm = norm(stripCecMarker(earlierEx.fullText));
+          const cFullNorm = norm(stripCecMarker(entry.closeFull));
+          const eL4Norm = earlierEx.l4Text ? norm(stripCecMarker(earlierEx.l4Text)) : '';
+          const cL4Norm = entry.closeL4 ? norm(stripCecMarker(entry.closeL4)) : '';
+          const identicalProse =
+            (eFullNorm.length >= 10 && eFullNorm === cFullNorm) ||
+            (eL4Norm.length >= 10 && eL4Norm === cL4Norm) ||
+            (cL4Norm.length >= 25 &&
+              earlierBlocksAll.some(b => !isTheirs(b) && norm(b).includes(cL4Norm)));
+          if (identicalProse) {
             break;
           }
           const pairKey = `${norm(earlierSnippet)}||${norm(entry.close)}`;
@@ -8062,6 +8188,7 @@ export function extractSynthesisGiveGroundClaims(
   const findQuotedRoundLines = (
     sentence: string,
     keys: Array<keyof DebateCheckpoint['rounds']>,
+    maxHits = 6,
   ): string[] => {
     const quotes: string[] = [];
     for (const qm of sentence.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
@@ -8070,11 +8197,17 @@ export function extractSynthesisGiveGroundClaims(
         quotes.push(nq);
       }
     }
+    for (const sqm of sentence.matchAll(/(?:^|[:\s])'([^'\n]{16,240})'(?=\s|$|[.,;])/g)) {
+      const nq = normQuoteSearch(sqm[1]);
+      if (nq.split(' ').filter(Boolean).length >= 3) {
+        quotes.push(nq);
+      }
+    }
     if (!quotes.length) return [];
     // Wave S (`BUG-TS16-10`): prioritize longer substantive quotes over short section-title quotes
     // (e.g. `"It is feminine, and its antecedent is Mary. I grant this."` over `"OPPONENT'S GRANTS"`),
     // and scan any round tag(s) explicitly cited in `sentence` (e.g. `[DR4]` on Run 16 `SYN L69`)
-    // FIRST so earlier rounds (`DR2`/`DR3`) cannot exhaust the 6-hit cap before `[DR4]` is searched.
+    // FIRST so earlier rounds (`DR2`/`DR3`) cannot exhaust the hit cap before `[DR4]` is searched.
     const sortedQuotes = [...quotes].sort((a, b) => b.length - a.length);
     const citedRoundTags = new Set<string>(
       [...sentence.matchAll(/\[\s*(CR[1-4]|DR[1-4])\s*\]/gi)].map(m => m[1].toUpperCase()),
@@ -8088,23 +8221,25 @@ export function extractSynthesisGiveGroundClaims(
         : keys;
     const hits: string[] = [];
     const seen = new Set<string>();
-    for (const k of orderedKeys) {
-      const t = String(rounds[k] || '');
-      for (const ln of t.split(/\r?\n/)) {
-        // Wave S (`BUG-TS16-10`): skip bare Markdown heading lines (e.g. `## OPPONENT'S GRANTS`)
-        // so `findQuotedRoundLines` surfaces the actual body quotation line (`**G1** [CR2] ...`)
-        // instead of matching a section heading title.
-        if (/^\s*#{1,6}\s+/.test(ln)) continue;
-        const c = ln.replace(/[*_`]+/g, '').trim();
-        if (c.length < 12) continue;
-        const nc = normQuoteSearch(c);
-        const matchedQ = sortedQuotes.find(q => nc.includes(q));
-        if (matchedQ) {
-          const entry = `[${String(k)}] ${extractCenteredQuoteExcerpt(c, matchedQ, 400)}`;
-          if (!seen.has(entry)) {
-            seen.add(entry);
-            hits.push(entry);
-            if (hits.length >= 6) return hits;
+    const cap = Math.max(1, Math.min(30, maxHits));
+    for (const q of sortedQuotes) {
+      for (const k of orderedKeys) {
+        const t = String(rounds[k] || '');
+        for (const ln of t.split(/\r?\n/)) {
+          // Wave S (`BUG-TS16-10`): skip bare Markdown heading lines (e.g. `## OPPONENT'S GRANTS`)
+          // so `findQuotedRoundLines` surfaces the actual body quotation line (`**G1** [CR2] ...`)
+          // instead of matching a section heading title.
+          if (/^\s*#{1,6}\s+/.test(ln)) continue;
+          const c = ln.replace(/[*_`]+/g, '').trim();
+          if (c.length < 12) continue;
+          const nc = normQuoteSearch(c);
+          if (nc.includes(q)) {
+            const entry = `[${String(k)}] ${extractCenteredQuoteExcerpt(c, q, 400)}`;
+            if (!seen.has(entry)) {
+              seen.add(entry);
+              hits.push(entry);
+              if (hits.length >= cap) return hits;
+            }
           }
         }
       }
@@ -8214,12 +8349,35 @@ export function extractSynthesisGiveGroundClaims(
     const sideKeys = side === 'DEFENDER' ? defKeys : chalKeys;
     const baseList = side === 'DEFENDER' ? ownDefList : ownChalList;
     const bulletBlock = headingBulletText.get(s);
-    const quotedHits = findQuotedRoundLines(bulletBlock ? `${s}\n${bulletBlock}` : s, sideKeys);
+    const bulletLines = bulletBlock ? bulletBlock.split(/\r?\n/).filter(Boolean) : [];
+    // Wave BJ Hotfix 15 (`WALL-16495` Point 2): when a synthesis heading groups multiple quoted
+    // grant bullets across rounds (e.g. Run 74 `Y1.1` with 21 bullets across `[CR2]`, `[CR3]`,
+    // `[CR4]`), resolve each bullet against its own cited round first (bounded at 30 bullets)
+    // so early `[CR2]` matches never starve `[CR3]`/`[CR4]` bullets at the old 6-line cap.
+    let quotedHits: string[];
+    if (bulletLines.length > 0) {
+      const seenQ = new Set<string>();
+      const collected: string[] = [];
+      const bulletLimit = Math.min(30, bulletLines.length);
+      for (let bi = 0; bi < bulletLimit; bi++) {
+        const blHits = findQuotedRoundLines(bulletLines[bi], sideKeys, 1);
+        for (const h of blHits) {
+          if (!seenQ.has(h)) {
+            seenQ.add(h);
+            collected.push(h);
+          }
+        }
+      }
+      quotedHits = collected;
+    } else {
+      quotedHits = findQuotedRoundLines(s, sideKeys, 6);
+    }
+    const mergeLimit = bulletLines.length > 0 ? Math.min(36, Math.max(12, quotedHits.length + 4)) : 12;
     const merged: string[] = [];
     for (const ln of [...quotedHits, ...baseList]) {
       if (!merged.includes(ln)) {
         merged.push(ln);
-        if (merged.length >= 12) break;
+        if (merged.length >= mergeLimit) break;
       }
     }
 

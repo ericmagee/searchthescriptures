@@ -1,5 +1,5 @@
 /**
- * Phase 81 Verification Suite: Wave BJ Hotfix 14 (`v0.73.14`, Strictly Code-Only -- ZERO Prompt Edits)
+ * Phase 81 Verification Suite: Wave BJ Hotfix 14 (`v0.73.15`, Strictly Code-Only -- ZERO Prompt Edits)
  *
  * Covers all 7 Hotfix 14 items against real stored Run 73 (`inputs/ts73/checkpoint.json`,
  * `inputs/ts73/debate_enforcer_log.json`), 19 stored fixture runs (`inputs/hf13_k1_n1_fixtures.json`),
@@ -25,7 +25,7 @@
  *  - T7 (W1 Bug 3 code guard): `filterUnbackedMidDebateReassertions` drops `after_r3` `REASSERTION`
  *    entries when no prior `WITHDRAWAL` / `NARROWING` / `CONCESSION` exists for that side in `after_r2`,
  *    and keeps backed reassertions when a prior `WITHDRAWAL` / `NARROWING` / `CONCESSION` exists.
- *  - T8 (Hard Locks): `SERVICE_VERSION === '0.73.14'`, Plain `csys`/`dsys` 0-byte locked, 0 `DG-`/`Sight`
+ *  - T8 (Hard Locks): `SERVICE_VERSION === '0.73.15'`, Plain `csys`/`dsys` 0-byte locked, 0 `DG-`/`Sight`
  *    in plain prompts.
  */
 
@@ -84,7 +84,7 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
   }
 }
 
-console.log('=== Phase 81: Wave BJ Hotfix 14 Rev 2 (v0.73.14, Code-Only) ===\n');
+console.log('=== Phase 81: Wave BJ Hotfix 14 Rev 2 (v0.73.15, Code-Only) ===\n');
 
 // W1 WALL-16458: fail loudly if Run 73 fixture inputs are missing (never skip in silence)
 assert.ok(fs.existsSync(TS73_CP_PATH), `Required TS73 checkpoint missing: ${TS73_CP_PATH}`);
@@ -511,12 +511,36 @@ await test('T4 (W1 Bug 5 / BUG-TS73-1): runAssumeCheckBuild preserves -- [L2] on
   }
 });
 
-await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5): cecRev skips ONLY pure verse-words-alone pairs and keeps trailing meaning sentences on same line or next line', () => {
+await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499): cecRev skips ONLY pure verse-words-alone pairs AFTER [L4] attachment and keeps trailing meaning sentences on same line or next line', () => {
   const cands = harvestCloseEnforcerCandidates(ts73Cp.rounds);
-  assert.equal(cands.length, 2, `TS73 close candidates must drop from 13 to 2, got ${cands.length}: ${JSON.stringify(cands.map(c => `${c.side} ${c.n}`))}`);
+  // Note (Wave BJ Hotfix 15 `WALL-16495`/`WALL-16499`): Hotfix 14 dropped 11 TS73 4-layer blocks
+  // because `[L4]` was not yet attached (`HF14 L4` limit). Hotfix 15 attaches each block's `[L4]`
+  // BEFORE the pure-verse drop filter, so TS73's 4-layer blocks now stay WITH their `[L4]` readings,
+  // while pure verse-words-alone pairs (without `[L4]`) still drop 100% cleanly.
   const cecRevCands = cands.filter(c => c.by.includes('cecRev'));
-  assert.equal(cecRevCands.length, 1, 'TS73 cecRev must drop 11/12 pure verse-quote duplicates, keeping only Romans 1:3 prose claim');
-  assert.equal(cecRevCands[0].n, 'Romans 1:3');
+  assert.ok(cecRevCands.length >= 1, 'TS73 cecRev retains non-pure-verse reading pairs');
+  assert.ok(cecRevCands.some(c => c.n === 'Romans 1:3'), 'TS73 cecRev retains Romans 1:3');
+  for (const c of cecRevCands) {
+    assert.ok(
+      /\[L4\]/i.test(c.earlier_q) || /\[L4\]/i.test(c.closing_q) || c.n === 'Romans 1:3',
+      `TS73 retained cecRev pair ${c.id} (${c.n}) must carry substantive reading prose or [L4]`,
+    );
+  }
+  const pureVerseOnlyRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '[L1] Matthew 1:25: "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."',
+    CR4: '[L1] Matthew 1:25: "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."',
+    DR1: '',
+    DR2: '',
+    DR3: '[L1] Romans 1:3: "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+    DR4: '[L1] Romans 1:3: "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+  };
+  assert.equal(
+    harvestCloseEnforcerCandidates(pureVerseOnlyRounds).filter(c => c.by.includes('cecRev')).length,
+    0,
+    'pure verse-words-alone pairs without [L4] must drop cleanly on both sides',
+  );
 
   const enfLogs = JSON.parse(fs.readFileSync(TS73_ENF_PATH, 'utf8')) as Array<{ rule?: string }>;
   const priorCloseChecks = enfLogs.filter(e => e.rule === 'E-CLOSECON').length;
@@ -916,8 +940,8 @@ await test('T7 (W1 Bug 3 + W4 WALL-16445 3(c) code guard): filterUnbackedMidDeba
   }
 });
 
-await test('T8 (Hard Locks & Ruling 77): SERVICE_VERSION=0.73.14 & Plain csys/dsys 0-byte locked with 0 DG/Sight tokens', () => {
-  assert.equal(SERVICE_VERSION, '0.73.14');
+await test('T8 (Hard Locks & Ruling 77): SERVICE_VERSION=0.73.15 & Plain csys/dsys 0-byte locked with 0 DG/Sight tokens', () => {
+  assert.equal(SERVICE_VERSION, '0.73.15');
   const oracleDefPlainChal = buildInitSystemPrompts({
     defenderProfile: 'oracle',
     challengerProfile: 'plain',

@@ -575,6 +575,70 @@ export function matchMeansHoldGrant(
   return `"${activeMeansQuote}" ${holdSentence}`;
 }
 
+const EXPANDED_GRANT_RE =
+  /\bwhich\s+(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\b|(?:^|[,;]\s*|\band\s+)(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\s+(?:it|that|this)(?=\s*(?:[,.;!?]|$))|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+that\b|\bas\s+(?:I|we)\s+(?:already\s+|previously\s+|earlier\s+|have\s+)?granted\b/gi;
+
+const EXPANDED_GRANT_FRAME_DISQUALIFY_RE =
+  /\b(?:false|untrue|wrong|deny|denies|denied|refuse|refuses|refused|reject|rejects|rejected|says|said|say|claims?|claimed|asserts?|asserted|argues?|argued|contends?|contended|charges?|charged|alleges?|alleged|supposes?|supposed|thinks?|thought|suggests?|suggested|writes?|wrote|accuses?|accused|if|whether|unless|though|although)\b/i;
+
+const EXPANDED_GRANT_NEG_MODAL_RE =
+  /\b(?:not|no|never|nor|neither|cannot|can't|don't|doesn't|didn't|won't|wouldn't|shouldn't|couldn't|mustn't|mightn't|should|would|could|can|may|might|must|do|did|does)\b/i;
+
+/**
+ * Wave BJ Hotfix 15 (`BUG-TS74-2` / `WALL-16491 B2 & D4`):
+ * Matches the 4 plain-English own-grant phrasings missed by `grantRe`
+ * (`"which I affirm"`, `"I affirm it/that/this"`, `"I agree that"`, `"as I granted"`)
+ * strictly on unquoted text while:
+ *  - rejecting sentence-level attribution, conditional, falsity, refusal, and interrogative framing;
+ *  - rejecting `"as I granted"` immediately followed by negation (`no|not|nothing|none|neither|never`);
+ *  - scoping negation/modal auxiliary checks to the owning grant clause (after a comma boundary for
+ *    subordinate/appended `"which I affirm"`, `"and I affirm it"`, and `", as I granted"`) so real
+ *    grants of negative propositions (`"Matthew 1:18 does not name the act, which I affirm."`) match.
+ */
+export function matchExpandedGrantPhrase(sUnquoted: string): RegExpExecArray | null {
+  const text = String(sUnquoted || '');
+  if (!text) return null;
+  EXPANDED_GRANT_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = EXPANDED_GRANT_RE.exec(text)) !== null) {
+    const idx = m.index;
+    const matched = m[0];
+    const beforeAll = text.slice(0, idx);
+    const sentBreak = Math.max(
+      beforeAll.lastIndexOf('. '),
+      beforeAll.lastIndexOf('! '),
+      beforeAll.lastIndexOf('? '),
+      beforeAll.lastIndexOf('; '),
+      beforeAll.lastIndexOf('| '),
+    );
+    const sentStart = sentBreak >= 0 ? sentBreak + 2 : 0;
+    const afterAll = text.slice(idx + matched.length);
+    const nextEndRel = afterAll.search(/[.!?](?=\s|$)/);
+    const sentEndChar = nextEndRel >= 0 ? afterAll[nextEndRel] : '';
+    if (sentEndChar === '?' || /\?\s*$/.test(text.slice(sentStart))) continue;
+    // Reject `"as I granted no/nothing/not/none/neither/never ..."`
+    if (/^as\s+/i.test(matched) && /^\s+(?:no|not|nothing|none|neither|never)\b/i.test(afterAll)) {
+      continue;
+    }
+    const clauseBefore = text.slice(sentStart, idx);
+    if (EXPANDED_GRANT_FRAME_DISQUALIFY_RE.test(clauseBefore)) continue;
+    // For appended/subordinate clauses (`which I affirm`, `, and I affirm it`, `, as I granted`),
+    // scope negation/modal checks to the grant clause itself (after the comma boundary) so negative
+    // propositions being granted (`"No verse states Mary's tribe, and I affirm it."`) are not rejected.
+    const isAppendedClause =
+      /^which\s+/i.test(matched) ||
+      /^[,;]\s*/.test(matched) ||
+      /^\band\s+/i.test(matched) ||
+      (/^as\s+/i.test(matched) && /,\s*$/.test(clauseBefore));
+    const localBefore = isAppendedClause
+      ? clauseBefore.slice(Math.max(0, clauseBefore.lastIndexOf(',') + 1))
+      : clauseBefore;
+    if (EXPANDED_GRANT_NEG_MODAL_RE.test(localBefore)) continue;
+    return m;
+  }
+  return null;
+}
+
 /**
  * Extracts explicit grant, concession, or withdrawal sentences (`G1..Gn`) per side
  * across `CR1..CR4` (Defender) and `DR1..DR4` (Challenger).
@@ -723,15 +787,15 @@ export function buildGrantsLists(
             });
           }
         }
-        if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine)) {
+        if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine) && !matchExpandedGrantPhrase(ownUnquotedLine)) {
           continue;
         }
         const sentences = workLine.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
         for (const sent of sentences) {
           const s = sent.trim();
-          if (s.length < 12 || !grantRe.test(s)) continue;
+          if (s.length < 12) continue;
           const sUnquoted = s.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-          if (!grantRe.test(sUnquoted)) continue;
+          if (!grantRe.test(sUnquoted) && !matchExpandedGrantPhrase(sUnquoted)) continue;
           const norm = `${rk}:${s.toLowerCase().replace(/\s+/g, ' ')}`;
           if (seen.has(norm)) continue;
           seen.add(norm);
