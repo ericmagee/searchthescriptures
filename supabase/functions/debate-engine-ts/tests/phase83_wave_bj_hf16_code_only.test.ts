@@ -215,6 +215,52 @@ await test('T1 (BUG-TS75-3 / W4 Bug 4): cecRev skips bare ## headings (X12) and 
     `F2: 181-240c bold LINK narrowing heading must attach sibling [L4]; got: ${f2BoldCands[0].earlier_q}`,
   );
 
+  // (c) WALL-16612 F4 (ODV1-33490 shape): when a narrowing/drop heading (`<= 600` chars) plus attached
+  // sibling `[L4]` exceeds 600 chars, the narrowing/drop heading MUST stay whole (never sliced mid-word
+  // or stripped of `LINK 1: NARROWED TO`) while `[L4]` takes only the remaining room.
+  const f4HeadingIsa =
+    '## LINK 1: NARROWED TO: Isaiah 7:14 gives a sign to the house of David in Ahaz\'s day, while Matthew 1:23 quotes parthenos in the Greek Gospel narrative for Christ\'s birth, and the two rows stand together without erasing the Hebrew sense of almah. I drop the claim that Isaiah 7:14 alone closes Matthew 1:23 without Matthew\'s own wording.';
+  const f4HeadingMatt =
+    '## LINK 1: NARROWED TO: Matthew 1:18 dates the finding before the household taking, and Matthew 1:19 records Joseph\'s mind and two stated grounds without naming a verdict of adultery or any sentence of Moses\' law on the marriage itself. I drop the claim that Matthew 1:19 proves Joseph knew no prior relation existed.';
+  const f4LongL4 =
+    '[L4] ' +
+    'This extended Layer 4 reading walks through every layer carefully across the surrounding narrative context and cross-references so that the combined narrowing heading plus attached Layer 4 string clearly surpasses the 600-character snippet budget without truncating or discarding any part of the narrowing heading.';
+  assert.ok(f4HeadingIsa.length <= 600 && f4HeadingIsa.length + 1 + f4LongL4.length > 600);
+  assert.ok(f4HeadingMatt.length <= 600 && f4HeadingMatt.length + 1 + f4LongL4.length > 600);
+  const f4Rounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '',
+    CR4: '',
+    DR1: '',
+    DR2: '',
+    DR3:
+      `${f4HeadingIsa}\n\n` +
+      '[L1] Isaiah 7:14: "Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel."\n' +
+      `${f4LongL4}\n\n` +
+      `${f4HeadingMatt}\n\n` +
+      '[L1] Matthew 1:19: "Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily."\n' +
+      `${f4LongL4}`,
+    DR4:
+      '[L1] Isaiah 7:14: "Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel."\n' +
+      '[L4] Isaiah 7:14 alone settles Matthew 1:23 with no need for Matthew\'s wording.\n\n' +
+      '[L1] Matthew 1:19: "Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily."\n' +
+      '[L4] Matthew 1:19 proves conclusively that Joseph knew no prior relation existed.',
+  };
+  const f4Cands = harvestCloseEnforcerCandidates(f4Rounds).filter(c => c.kind === 'VERSE' && c.side === 'CHALLENGER');
+  const f4Isa = f4Cands.find(c => c.n === 'Isaiah 7:14');
+  const f4Matt = f4Cands.find(c => c.n === 'Matthew 1:19');
+  assert.ok(f4Isa, 'F4 (ODV1-33490 shape): Isaiah 7:14 narrowing >600c combined must emit cecRev pair');
+  assert.ok(
+    f4Isa!.earlier_q.includes(f4HeadingIsa) && f4Isa!.earlier_q.includes('[L4]') && f4Isa!.earlier_q.length <= 600,
+    `F4: Isaiah 7:14 narrowing heading must stay whole with trimmed [L4] <= 600c; got (${f4Isa!.earlier_q.length}c): ${f4Isa!.earlier_q}`,
+  );
+  assert.ok(f4Matt, 'F4 (ODV1-33490 shape): Matthew 1:19 narrowing >600c combined must emit cecRev pair');
+  assert.ok(
+    f4Matt!.earlier_q.includes(f4HeadingMatt) && f4Matt!.earlier_q.includes('[L4]') && f4Matt!.earlier_q.length <= 600,
+    `F4: Matthew 1:19 narrowing heading must stay whole with trimmed [L4] <= 600c; got (${f4Matt!.earlier_q.length}c): ${f4Matt!.earlier_q}`,
+  );
+
   // Real stored Run 75 + sweep across all 10 tracked checkpoints (fail-loud F3)
   const ts75 = loadRequiredCp('ts75');
   assert.ok(ts75.rounds, 'TS75 checkpoint must carry rounds');
@@ -282,6 +328,18 @@ await test('T2 (BUG-TS75-4 / W4 Bug 5): extractSynthesisGiveGroundClaims capture
     !unitClaims[1].own_give_ground.includes('G2 [CR4]') &&
       !unitClaims[1].own_give_ground.includes('as I grant'),
     `Challenger own_give_ground must NEVER leak opponent G2 [CR4] grant; got:\n${unitClaims[1].own_give_ground}`,
+  );
+
+  // WALL-16612 F5 (phase25 WS-10 parity): when the synthesis sentence itself explicitly cites the side's
+  // `OPPONENT'S GRANTS` list, findQuotedRoundLines MUST still retrieve that quoted `OPPONENT'S GRANTS` line.
+  const f5Syn =
+    'In [DR4], the Challenger lists under OPPONENT\'S GRANTS the quote "The register goes by fathers\' houses, and Joseph\'s house is the child\'s by that register, as I grant." as a Defender grant.';
+  const f5Claims = extractSynthesisGiveGroundClaims(f5Syn, roundsUnit);
+  assert.equal(f5Claims.length, 1, 'F5: explicit OPPONENT\'S GRANTS synthesis claim must be extracted');
+  assert.equal(f5Claims[0].side, 'CHALLENGER');
+  assert.ok(
+    f5Claims[0].own_give_ground.includes('[DR4]') && f5Claims[0].own_give_ground.includes('Joseph\'s house is the child\'s'),
+    `F5: explicit OPPONENT'S GRANTS synthesis claim must retrieve the quoted [DR4] list line; got:\n${f5Claims[0].own_give_ground}`,
   );
 
   const ts75 = loadRequiredCp('ts75');
