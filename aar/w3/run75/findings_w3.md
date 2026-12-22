@@ -116,3 +116,18 @@ Conflict of forms for the operator, not a removal: prompt item 4 "say in one sen
 ## 5. Not checked
 
 Run 75's serving commit; the judge prompt at that commit; every enforcer row; W1's draft and Wall 16565, 16566, 16569 (unopened until this file was written); Runs 72 to 74 not re-read.
+
+## 6. After reading W1 draft 4, W4's review and Wall 16565 to 16574 (read whole, after the sections above were written)
+
+Agreement: causes A, B, C and ground D of the team report (Wall 16574) match sections 0 to 2 above. I did not find ground D (the time of the coming together); W4 did.
+
+Answered by W4's record: the live commit is 71ecb0b7 (Wall 16566 readback), so the prompt sentences quoted above are from the commit that served Run 75. The enforcer mark and the oversight rows are in W4's file, section 2. No judge item for a circular ground: W4 lists it as already open.
+
+Correction that is mine: draft 4, Cause A, says "No KJV row uses that label." That came from my early note. It should not stand as the cause: the label is the record's own wording and the prompt orders it (1d item 3 above).
+
+Adds not in the team report:
+1. Cause A is prompt-made (1d item 3): source-first is ordered, the label is ordered, the positive statement at the pressed verse is ordered nowhere; "(Anointed)" followed 0 times.
+2. Two served wordings of the "for" at Matthew 1:20: Sight 32 ("the seed God claims as his own", the one the prompt orders) and Sight 1822 ("the child in her is holy, the Anointed").
+3. Luke 1:35: the coming upon as the anointing (Sights 8, 1824 (11); 1 Samuel 16:13 and Isaiah 11:2 0 in all rounds) and "born of thee ... names the mother" (Sight 1822) not laid at that verse; the Luke 1:34-35 answer split over three items.
+4. "Strongest ground" is copied from Sight 1822 (5); two more unasked grants ("The source named is the Holy Ghost"; "The source marks the child").
+5. Cause B: Luke 1:36 with 1:5 was laid in three rounds and closed "still open"; Ezra 2:61-62 not laid; prompt items 4 and 5 order "still open" and a Close "with no verdict"; X1 has no reason line.
