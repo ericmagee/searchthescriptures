@@ -307,12 +307,21 @@ export function extractCanonicalChecklist(
   const dr3 = String(rounds.DR3 || '');
 
   const isBareConclusionLabel = (line: string): boolean =>
-    /^[*_`>\-\u2022\s]*(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|MY\s+POSITION|THESIS|KEYSTONE|SUMMARY(?:\s+OF\s+(?:POSITION|CASE))?)\s*[:.\-\u2014\u2013]*[*_`\s]*$/i.test(
+    /^[*_`>\-\u2022\s]*(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|(?:MY\s+|CHALLENGER(?:'|\u2019)?S\s+|DEFENDER(?:'|\u2019)?S\s+)?POSITION|THESIS|KEYSTONE|SUMMARY(?:\s+OF\s+(?:POSITION|CASE))?)\s*[:.\-\u2014\u2013]*[*_`\s]*$/i.test(
       line.trim(),
     );
 
   const isNonHashSectionBreak = (line: string): boolean => {
-    const plain = line.replace(/[*_`]+/g, '').trim();
+    const trimmed = line.trim();
+    if (!trimmed) return false;
+    if (
+      /^[*_`]*\s*(?:PRESSES\s*:|PRESSING\s+(?:THE\s+)?(?:DEFENDER|CHALLENGER|DECLARED)|UNSUPPORTED-?\[?L4\]?\s*PREMISES\b|THE\s+(?:DEFENDER|CHALLENGER)(?:'|\u2019)?S\s+UNSUPPORTED\b)/i.test(
+        trimmed,
+      )
+    ) {
+      return true;
+    }
+    const plain = trimmed.replace(/[*_`]+/g, '').trim();
     if (!plain || plain.length > 80) return false;
     if (/[a-z]/.test(plain)) return false;
     if (!/^[A-Z]/.test(plain) || !/[A-Z]{4,}/.test(plain)) return false;
@@ -326,18 +335,26 @@ export function extractCanonicalChecklist(
     prefix: 'D' | 'C',
     side: LedgerSide,
   ): { links: CanonicalLink[]; trailingConclusion: string | null } => {
-    const ownOwner =
+    const ownRoleWord =
+      side === 'DEFENDER' ? "DEFENDER(?:'|\u2019)?S?" : "CHALLENGER(?:'|\u2019)?S?";
+    const oppRoleWordRe =
       side === 'DEFENDER'
-        ? "MY|OUR|DEFENDER(?:'|\u2019)?S?"
-        : "MY|OUR|CHALLENGER(?:'|\u2019)?S?";
+        ? /\b(?:CHALLENGER|OPPONENT)(?:'|\u2019)?S?\b/i
+        : /\b(?:DEFENDER|OPPONENT)(?:'|\u2019)?S?\b/i;
+    const ownOwner = `MY|OUR|${ownRoleWord}`;
+    const optionalLabelPrefix = `(?:(?:(?:PART|SECTION)\\s+)?(?:[A-Z]|[IVX]+|\\d+)\\s*[.):\\-]\\s+)?`;
     const ownChainHeadingRe = new RegExp(
-      `^\\s*(?:#{1,6}\\s*)?[*_\`]*\\s*(?:(?:${ownOwner})\\s+)?DECLARED\\s+CHAIN(?:\\s+RESTATED)?(?:[*_\`]*\\s*[:\\-\u2014\u2013(]|[*_\`]*\\s*$)`,
+      `^\\s*(?:#{1,6}\\s*)?[*_\`]*\\s*${optionalLabelPrefix}(?:(?:(?:${ownOwner})\\s+)?DECLARED\\s+CHAIN|${ownRoleWord}\\s+CHAIN)(?:\\s+RESTATED)?(?:(?:\\s+(?:OF|FOR)\\b[^\\n]*)|[*_\`]*\\s*[:\\-\u2014\u2013(][^\\n]*|[*_\`]*\\s*$)`,
       'i',
     );
     const lines = text.split(/\r?\n/);
     const headingIndices: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (ownChainHeadingRe.test(lines[i])) headingIndices.push(i);
+      const ln = lines[i];
+      if (!ownChainHeadingRe.test(ln)) continue;
+      if (oppRoleWordRe.test(ln)) continue;
+      if (/\b(?:AGAINST|PRESS(?:ES|ING)?\s+ON)\b|\bCHAIN\s+ON\b/i.test(ln)) continue;
+      headingIndices.push(i);
     }
     if (headingIndices.length === 0) return { links: [], trailingConclusion: null };
 
@@ -349,7 +366,7 @@ export function extractCanonicalChecklist(
       let endIdx = lines.length;
       for (let i = startIdx + 1; i < lines.length; i++) {
         const line = lines[i];
-        // Stop cleanly at the next markdown section heading, horizontal rule, or all-caps section header
+        // Stop cleanly at the next markdown section heading, horizontal rule, or section header
         if (/^\s*#{1,6}\s+/.test(line)) {
           endIdx = i;
           break;
@@ -374,11 +391,11 @@ export function extractCanonicalChecklist(
         if (openMd) {
           if (claim.startsWith(openMd)) {
             claim = claim.slice(openMd.length).trim();
-          } else if (
-            claim.endsWith(openMd) &&
-            claim.indexOf(openMd) === claim.length - openMd.length
-          ) {
-            claim = claim.slice(0, -openMd.length).trim();
+          } else {
+            const firstIdx = claim.indexOf(openMd);
+            if (firstIdx >= 0 && claim.indexOf(openMd, firstIdx + openMd.length) < 0) {
+              claim = (claim.slice(0, firstIdx) + claim.slice(firstIdx + openMd.length)).trim();
+            }
           }
         }
         if (!Number.isInteger(num) || num < 1 || num > 12 || !claim) continue;
@@ -399,6 +416,10 @@ export function extractCanonicalChecklist(
         for (let i = lastLinkLineIdx + 1; i < endIdx; i++) {
           const t = lines[i].trim();
           if (!t || /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(t) || isBareConclusionLabel(t)) continue;
+          // WALL-16414 ADD 2: stop at the first line beginning with [L1], [L2], [L3], or PRESSED WITH
+          // so per-link layer sub-lines or following presses never override the last chain line,
+          // while an immediate unnumbered closing [L4] / Conclusion (e.g. Run 66 / Run 69) is kept.
+          if (/^(?:[-*\u2022]\s*)?[*_`]*(\[L[123]\]|PRESSED\s+WITH\b)/i.test(t)) break;
           trailingLines.push(t);
         }
         const explicitTrailing = [...trailingLines]
@@ -574,15 +595,21 @@ export function extractCanonicalChecklist(
               !isBareConclusionLabel(l),
           );
       const tailLines = filterSubstantive(lastHeadingIdx >= 0 ? dr1RawLines.slice(lastHeadingIdx + 1) : dr1RawLines);
-      const allLines = tailLines.length > 0 ? tailLines : filterSubstantive(dr1RawLines);
-      const explicitConclusionLine = [...allLines]
-        .reverse()
-        .find(l =>
-          /^(?:[*_`>\-\u2022\s]*)(?:CONCLUSION|MY\s+POSITION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|KEYSTONE)\b/i.test(
-            l,
-          ),
-        );
-      const rawCk = (explicitConclusionLine || allLines[allLines.length - 1] || '(Challenger Round 1 conclusion)').trim();
+      const fullLines = filterSubstantive(dr1RawLines);
+      const labelledOwnPositionRe =
+        /^(?:[*_`>\-\u2022\s]*)(?:(?:MY\s+|CHALLENGER(?:'|\u2019)?S\s+)?POSITION|STANDARD\s+READING\s*\(\s*CHALLENGER\s*\)|CONCLUSION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|KEYSTONE)[*_`]*\s*(?:[:.\-\u2014\u2013])\s*[*_`]*\S/i;
+      // Prefer an explicitly labelled own-position/conclusion line anywhere in `[DR1]`
+      // (checking the final section first, then anywhere in `[DR1]`), before falling back to
+      // the final substantive line of the last section.
+      const explicitConclusionLine =
+        [...tailLines].reverse().find(l => labelledOwnPositionRe.test(l)) ||
+        [...fullLines].reverse().find(l => labelledOwnPositionRe.test(l));
+      const fallbackPool = tailLines.length > 0 ? tailLines : fullLines;
+      const rawCk = (
+        explicitConclusionLine ||
+        fallbackPool[fallbackPool.length - 1] ||
+        '(Challenger Round 1 conclusion)'
+      ).trim();
       ckClaim = rawCk.replace(/^\s*[-*\u2022]\s+/, '').trim() || rawCk;
     }
     if (ckClaim) {

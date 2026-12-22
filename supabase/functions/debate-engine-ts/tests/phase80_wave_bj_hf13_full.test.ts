@@ -1024,5 +1024,108 @@ await test('T9 (WALL-16406 N1 + ADD 2 + #4838): extractDeclaredNarrowedLinkIds k
   assert.equal(unrep[0].item_id, 'C2');
 });
 
+// ============================================================================
+// T10: Hotfix 13 Rev 3 (WALL-16412): 8 December runs (Ask a, b, c) + symmetric Defender & negative guards
+// ============================================================================
+await test('T10 (WALL-16412 K1 Rev 3): All 8 December runs, ODV1-45081 C5 vs trailing [L4], labelled position fallback, and symmetric heading guards', () => {
+  const fixturesPath = path.join(REPO_ROOT, 'inputs', 'hf13_k1_n1_fixtures.json');
+  const fixtures = JSON.parse(fs.readFileSync(fixturesPath, 'utf8')) as Record<
+    string,
+    { rounds: Record<string, string> }
+  >;
+
+  const assertRunCk = (token: string, expectedSubstr: string, expectedDefCount: number, forbiddenSubstr?: string) => {
+    const cl = extractCanonicalChecklist(fixtures[token].rounds);
+    const ck = cl.challenger_links.find(l => l.id === 'CK');
+    assert.ok(ck && ck.is_keystone, `${token} must emit CK keystone`);
+    assert.ok(
+      ck.claim.includes(expectedSubstr),
+      `${token} CK expected to include "${expectedSubstr}"; got: ${ck.claim}`,
+    );
+    if (forbiddenSubstr) {
+      assert.ok(
+        !ck.claim.includes(forbiddenSubstr),
+        `${token} CK must NOT include "${forbiddenSubstr}"; got: ${ck.claim}`,
+      );
+    }
+    assert.equal(cl.defender_links.length, expectedDefCount, `${token} Defender chain count`);
+    assert.equal(cl.defender_links[expectedDefCount - 1].is_keystone, true, `${token} Defender keystone`);
+  };
+
+  // Ask (a): 6 December runs with own chain headings
+  assertRunCk('ODV1-mxxdmggj-3ozeht5u', 'Therefore Christ had no biological father.', 6, 'Where the defender');
+  assertRunCk('ODV1-mxjnh2sx-si1bq4m4', 'Conclusion: Christ had no biological father.', 6);
+  assertRunCk('ODV1-45417-k2lrw0mk', 'No. Christ had no biological father.', 5, 'Charge.');
+  assertRunCk('ODV1-45270-nuu5vtv7', 'No. Christ had no biological father, if "biological" means a man\'s seed', 6);
+  assertRunCk(
+    'ODV1-45081-mxrfhs7m',
+    'No. Christ had no human biological father; the flesh is of the woman by the Holy Ghost',
+    5,
+    '[L4] Because [L1] Romans 1:3 affirms',
+  );
+  assertRunCk('ODV1-44708-0v78mnlv', 'No. Jesus had no begetter in the flesh', 5);
+
+  // Ask (b): 2 December runs with no own declared chain -> labelled own position line anywhere in DR1
+  assertRunCk(
+    'ODV1-mxtam82p-k6c4yh2y',
+    'Standard reading (challenger):** Christ was conceived in Mary by the Holy Ghost.',
+    6,
+    'For the defender\'s final round',
+  );
+  assertRunCk(
+    'ODV1-45733-ilqbvhqw',
+    'Position.** The standard reading is that Christ had no human biological father.',
+    6,
+    'The defender\'s D1 and D6 depend',
+  );
+
+  // W4 WALL-16414 ADD 1 & ADD 2: 5 additional December runs ("FOR ..." headings + trailing [L1]/[L2]/[L3]/PRESSED WITH stop)
+  assertRunCk('ODV1-44109-81fsx3wp', 'therefore Jesus had no biological father; Joseph was husband by taking', 6);
+  assertRunCk('ODV1-mxe0b7d9-st4t2onq', 'Joseph is husband by taking, not begetter by seed, and the child has no biological father.', 6);
+  assertRunCk(
+    'ODV1-45137-u7aepg9c',
+    'Christ had not a begetting by man, the flesh is of Mary, the begetting cause is the Holy Ghost',
+    6,
+    'Leviticus 19:19',
+  );
+  assertRunCk(
+    'ODV1-43666-cfpmfh6q',
+    'Therefore Christ had no biological human father, being of the Holy Ghost of the virgin Mary',
+    6,
+  );
+  assertRunCk('ODV1-45685-1x7u8879', 'C6. CONCLUSION: No. Christ had no biological father.', 6);
+
+  // Symmetric Defender own headings + negative refusals (AGAINST, ON, other side's name, W1 WALL-16409 test line)
+  const clSym = extractCanonicalChecklist({
+    CR1: [
+      '## CHALLENGER\'S CHAIN',
+      '1. Wrong side item that Defender must refuse.',
+      '## DECLARED CHAIN AGAINST THE CHALLENGER',
+      '1. Against heading that Defender must refuse.',
+      '## D. DEFENDER\'S CHAIN',
+      '1. D1: First defender premise.',
+      '2. D2: Final defender keystone.',
+    ].join('\n'),
+    DR1: [
+      '## DEFENDER\'S CHAIN',
+      '1. D1: Defender link that Challenger must refuse.',
+      '## SUMMARY AGAINST THE DECLARED CHAIN',
+      '2. D2: Joseph is the biological father, fails.',
+      '## DECLARED CHAIN ON THE DEFENDER',
+      '3. D3: Chain-on heading that Challenger must refuse.',
+      '## FINAL ANSWER',
+      'The standard reading stands: Christ had no human biological father.',
+    ].join('\n'),
+    DR3: 'LINK 1: SUPPORTED -- premise one.',
+  });
+  assert.equal(clSym.defender_links.length, 2, 'Defender matches ## D. DEFENDER\'S CHAIN and refuses CHALLENGER/AGAINST');
+  assert.equal(clSym.defender_links[1].claim, 'D2: Final defender keystone.');
+  assert.equal(
+    clSym.challenger_links.find(l => l.id === 'CK')?.claim,
+    'The standard reading stands: Christ had no human biological father.',
+    'Challenger refuses DEFENDER\'S CHAIN, SUMMARY AGAINST THE DECLARED CHAIN (2. D2: ...), and DECLARED CHAIN ON',
+  );
+});
+
 console.log(`\nPhase 80 summary: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
