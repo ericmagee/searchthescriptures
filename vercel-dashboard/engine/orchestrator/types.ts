@@ -7,8 +7,10 @@ import type {
   CanonicalChecklist,
   DerivedSeatOutcome,
   EnforcerReferenceTable,
+  JudgeStatementEntry,
   LedgerDefect,
   ReconsiderationReply,
+  StatementDefect,
   VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
@@ -379,6 +381,11 @@ export interface JudgeSeatOutcome {
   /** Wave BJ Hotfix 1 (`v0.73.1`): decoupled Step-2 defects pending retry in a fresh `720s` step + preserved retry raw text. */
   step2_pending_defects?: LedgerDefect[] | null;
   step2_retry_raw_text?: string | null;
+  /** Step 2 (`WALL-16719` / `WALL-16732`): Phase I Statement parsed & retried independently (never disqualifies or alters grades). */
+  judge_statement?: JudgeStatementEntry[] | null;
+  statement_defects?: StatementDefect[] | null;
+  statement_retry_used?: boolean;
+  statement_retry_raw_text?: string | null;
 }
 
 export interface CallCostEntry {

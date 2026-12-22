@@ -23,6 +23,7 @@ import type {
   CanonicalChecklist,
   EnforcerReferenceItem,
   LedgerDefect,
+  StatementDefect,
 } from '../core/verdict_ledger.ts';
 import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -291,6 +292,10 @@ export interface PanelPromptBuildInput {
   rulebook?: 'live' | 'draft' | null;
   closeEnforcer?: PanelPreCheckInput['closeEnforcer'];
   closeGraded?: { D?: string[] | null; C?: string[] | null } | null;
+  /** Step 2 (`WALL-16732`): gates exact operator-approved `THE STATEMENT` (`S1..S4`) wording; strictly `false` by default (0-byte diff when off). */
+  statementEnabled?: boolean;
+  /** Step 2 (`WALL-16732`): gates exact operator-approved `THE POSITIONS` REASON RULE (`C`) wording; strictly `false` by default (0-byte diff when off). */
+  partAEnabled?: boolean;
 }
 
 /**
@@ -849,6 +854,29 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE =
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 
 /**
+ * Step 2 (`WALL-16732`, operator-approved 16:05 CST 2026-12-22): exact character-for-character
+ * Phase I wording constants for `THE STATEMENT` (`S1..S5`) and `THE POSITIONS` REASON RULE (`C`).
+ * Strictly gated behind `statementEnabled` / `partAEnabled` (both default `false` -> 0-byte diff).
+ */
+export const PHASE1_STATEMENT_RULE_S1 =
+  'THE STATEMENT (`statement`), written before any grade. For each side, name its strongest point and its weakest point in this debate. Each point quotes one line of that side whole, with its round tag, and gives `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your conclusion why the point is strong or weak, resting on at least two of the lower layers shown. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. That no quoted row states an [L4] is no ground for a weak point. Where you find no weak point on a side, quote the line the other side pressed hardest, whole with its round tag, and say in `l4` why it does not weaken that side. The statement is not a grade, changes no grade and names no side as holding.';
+
+export const PHASE1_STATEMENT_COMPACTNESS_S2 =
+  'THE STATEMENT always carries `layers`, and the field lengths for `layers` apply to it.';
+
+export const PHASE1_STATEMENT_RULE1_OPENING_S3 =
+  'Emit THE STATEMENT and ONLY atomic grades in strict JSON';
+
+export const PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 =
+  '"statement":[{"side":"DEFENDER","point":"STRONGEST","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],';
+
+export const PHASE1_STATEMENT_RETRY_PROMPT_S5 =
+  'Correct ONLY the statement entries listed above and return the strict JSON object {"statement":[...]} and nothing else. This correction changes no grade.';
+
+export const PHASE1_POSITIONS_REASON_RULE_C =
+  'On a keystone given any other grade, the lines quoted in answer to THE POSITIONS are given whole.';
+
+/**
  * Wave BJ (`v0.73.3`) Phase 1 Judge Prompt: atomic structured Verdict Ledger JSON.
  * Carries verbatim `JUDGE_ENFORCER_OPERATOR_MANTRA` + `ENFORCER_FOUR_LAYER_CORE` (`Ruling 171`),
  * preserves neutral pre-check / citation / L2 / PWL / Grants blocks and the quoted agreement echo,
@@ -869,6 +897,22 @@ export function buildVerdictLedgerJudgeMessages(
   if (input.pressedWitnessLedger && input.pressedWitnessLedger.trim()) neutralReports.push(input.pressedWitnessLedger.trim());
   if (input.grantsListsBlock && input.grantsListsBlock.trim()) neutralReports.push(input.grantsListsBlock.trim());
 
+  const stmtOn = input.statementEnabled === true;
+  const partAOn = input.partAEnabled === true;
+
+  const rule1Line =
+    (stmtOn
+      ? `1. ${PHASE1_STATEMENT_RULE1_OPENING_S3}`
+      : '1. Emit ONLY atomic grades in strict JSON') +
+    ' -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).';
+
+  const compactnessAndReasonLine =
+    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).' +
+    (stmtOn ? ` ${PHASE1_STATEMENT_COMPACTNESS_S2}` : '') +
+    ' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
+    (partAOn ? ` ${PHASE1_POSITIONS_REASON_RULE_C}` : '') +
+    ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.';
+
   const sysText = [
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
@@ -877,8 +921,9 @@ export function buildVerdictLedgerJudgeMessages(
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     '',
     'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):',
-    '1. Emit ONLY atomic grades in strict JSON -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).',
-    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`). REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole. The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
+    ...(stmtOn ? [PHASE1_STATEMENT_RULE_S1] : []),
+    rule1Line,
+    compactnessAndReasonLine,
     '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
     '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
     '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
@@ -890,7 +935,9 @@ export function buildVerdictLedgerJudgeMessages(
     '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" or "UNDERDETERMINED" for that side unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.',
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
-    '{"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]}',
+    '{' +
+      (stmtOn ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 : '') +
+      '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]}',
     ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
   ].join('\n');
 
@@ -932,6 +979,22 @@ export function buildVerdictLedgerRetryUserPrompt(defects: LedgerDefect[]): stri
     list,
     '',
     'Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (`{"links":[...],"answer_checks":[...],"collisions":[...]}`) and nothing else. Every `*_LINK_BROKEN` MUST carry exact KJV `pressed_verse`, verbatim `quoted_answer` inside that side\'s laid answer block at that verse, `why_not_fit`, and `layers` (`l1`..`l4` with >=2 lower layers). Never grade `UNANSWERED` when an answer block exists at that verse.',
+  ].join('\n');
+}
+
+/**
+ * Step 2 (`WALL-16719` / `WALL-16732` S5): dedicated statement-only send-back prompt, sent ONCE
+ * on its own non-disqualifying path returning ONLY `{"statement":[...]}`.
+ */
+export function buildStatementRetryUserPrompt(defects: StatementDefect[]): string {
+  const list = defects
+    .map((d, i) => `${i + 1}. ${d.slot} [${d.code}]: ${d.reason}`)
+    .join('\n');
+  return [
+    'THE STATEMENT entries requiring correction:',
+    list,
+    '',
+    PHASE1_STATEMENT_RETRY_PROMPT_S5,
   ].join('\n');
 }
 

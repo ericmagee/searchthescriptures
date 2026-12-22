@@ -95,7 +95,42 @@ export interface LedgerCollisionEntry {
   layers?: FourLayers;
 }
 
+export type StatementPoint = 'STRONGEST' | 'WEAKEST';
+
+export interface JudgeStatementEntry {
+  side: LedgerSide;
+  point: StatementPoint;
+  round: string;
+  line: string;
+  layers: FourLayers;
+}
+
+export interface StatementDefect {
+  slot: string;
+  side?: LedgerSide;
+  point?: StatementPoint;
+  code:
+    | 'MISSING_STATEMENT'
+    | 'MISSING_SLOT'
+    | 'DUPLICATE_SLOT'
+    | 'INVALID_ROUND_FOR_SIDE'
+    | 'LINE_NOT_IN_ROUND'
+    | 'MISSING_L1'
+    | 'MISSING_L2'
+    | 'MISSING_L3'
+    | 'MISSING_L4'
+    | 'MALFORMED_STATEMENT_JSON';
+  reason: string;
+}
+
+export interface StatementValidationResult {
+  valid: boolean;
+  entries: JudgeStatementEntry[];
+  defects: StatementDefect[];
+}
+
 export interface VerdictLedger {
+  statement?: JudgeStatementEntry[];
   links: LedgerLinkEntry[];
   answer_checks: LedgerAnswerCheck[];
   collisions: LedgerCollisionEntry[];
@@ -818,6 +853,10 @@ export function parseJudgeLedgerJson(
     return l1 || l2 || l3 || l4 ? { l1, l2, l3, l4 } : undefined;
   };
 
+  // Step 2 (WALL-16719 / WALL-16732): parse `"statement"` independently without altering
+  // links/answer_checks/collisions or injecting any grade-ledger parse defect.
+  const statement = parseStatementArray(obj.statement);
+
   const defKeystoneIds = new Set<string>(
     (checklist?.defender_links || [])
       .filter(l => l.is_keystone)
@@ -890,11 +929,262 @@ export function parseJudgeLedgerJson(
     });
 
   return {
+    ...(statement !== undefined ? { statement } : {}),
     links,
     answer_checks,
     collisions,
     ...(parseDefects.length > 0 ? { parse_defects: parseDefects } : {}),
   };
+}
+
+const STATEMENT_REQUIRED_SLOTS: ReadonlyArray<readonly [LedgerSide, StatementPoint]> = [
+  ['DEFENDER', 'STRONGEST'],
+  ['DEFENDER', 'WEAKEST'],
+  ['CHALLENGER', 'STRONGEST'],
+  ['CHALLENGER', 'WEAKEST'],
+];
+
+const STATEMENT_SIDE_ROUNDS: Record<LedgerSide, ReadonlySet<string>> = {
+  DEFENDER: new Set(['CR1', 'CR2', 'CR3', 'CR4']),
+  CHALLENGER: new Set(['DR1', 'DR2', 'DR3', 'DR4']),
+};
+
+function readStatementLayerField(r: Record<string, unknown>, num: '1' | '2' | '3' | '4'): string | undefined {
+  for (const k of [`l${num}`, `L${num}`, `[L${num}]`, `[l${num}]`]) {
+    if (typeof r[k] === 'string' && String(r[k]).trim()) return String(r[k]).trim();
+  }
+  return undefined;
+}
+
+/**
+ * Normalizes a raw `statement` JSON array into `JudgeStatementEntry[]` without ever touching
+ * grade-ledger fields or throwing on partial entries. Returns `undefined` when absent.
+ */
+export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | undefined {
+  if (!Array.isArray(rawArr)) return undefined;
+  const out: JudgeStatementEntry[] = [];
+  for (const rawItem of rawArr) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+    const it = rawItem as Record<string, unknown>;
+    const sideRaw = String(it.side ?? '').trim().toUpperCase();
+    const side: LedgerSide | null = sideRaw.startsWith('DEF')
+      ? 'DEFENDER'
+      : sideRaw.startsWith('CHAL')
+        ? 'CHALLENGER'
+        : null;
+    const pointRaw = String(it.point ?? '').trim().toUpperCase();
+    const point: StatementPoint | null = pointRaw.startsWith('STRONG')
+      ? 'STRONGEST'
+      : pointRaw.startsWith('WEAK')
+        ? 'WEAKEST'
+        : null;
+    if (!side || !point) continue;
+    const round = String(it.round ?? '')
+      .trim()
+      .replace(/^\[|\]$/g, '')
+      .trim()
+      .toUpperCase();
+    const line = String(it.line ?? '').trim();
+    const rawLayers =
+      it.layers && typeof it.layers === 'object' && !Array.isArray(it.layers)
+        ? (it.layers as Record<string, unknown>)
+        : {};
+    const layers: FourLayers = {
+      ...(readStatementLayerField(rawLayers, '1') ? { l1: readStatementLayerField(rawLayers, '1') } : {}),
+      ...(readStatementLayerField(rawLayers, '2') ? { l2: readStatementLayerField(rawLayers, '2') } : {}),
+      ...(readStatementLayerField(rawLayers, '3') ? { l3: readStatementLayerField(rawLayers, '3') } : {}),
+      ...(readStatementLayerField(rawLayers, '4') ? { l4: readStatementLayerField(rawLayers, '4') } : {}),
+    };
+    out.push({ side, point, round, line, layers });
+  }
+  return out;
+}
+
+/**
+ * Dedicated parser for Step 2 (`WALL-16719` / `WALL-16732` S5) statement-only JSON replies
+ * (`{"statement":[...]}`). Never requires `links`, `answer_checks`, or `collisions`.
+ */
+export function parseStatementOnlyJson(raw: string | null | undefined): JudgeStatementEntry[] | null {
+  if (!raw || typeof raw !== 'string') return null;
+  let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) cleaned = fence[1].trim();
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const obj = parsed as Record<string, unknown>;
+    if (!Array.isArray(obj.statement)) return null;
+    const entries = parseStatementArray(obj.statement);
+    if (!entries) return null;
+    if (obj.statement.length > 0 && entries.length === 0) return null;
+    return entries;
+  } catch {
+    return null;
+  }
+}
+
+function isWholeStatementLineInRound(roundText: string, quotedLine: string): boolean {
+  const q = String(quotedLine || '').trim();
+  if (!q || !roundText.trim()) return false;
+  const qNorm = normQuoteCompare(q);
+  if (qNorm.length < 4) return false;
+  for (const rawLine of roundText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (trimmed === q) return true;
+    const lNorm = normQuoteCompare(trimmed);
+    if (lNorm === qNorm) return true;
+    const stripped = trimmed.replace(/^(?:#{1,6}\s+|[-*\u2022>]\s+|\d+[.)]\s+)/, '').trim();
+    if (stripped && normQuoteCompare(stripped) === qNorm) return true;
+  }
+  return false;
+}
+
+/**
+ * Dedicated passive validator for Phase I `THE STATEMENT` (`WALL-16719` / `WALL-16732`):
+ * Checks all 4 required slots (`DEFENDER`/`CHALLENGER` x `STRONGEST`/`WEAKEST`), side-round match,
+ * whole-line quote presence in that side's named round, and `l1..l4` presence (`l2 === "NOT LAID"`
+ * explicitly allowed when no Hebrew/Greek is laid in the record). Never disqualifies a judge.
+ */
+export function validateJudgeStatement(
+  statement: JudgeStatementEntry[] | null | undefined,
+  rounds: Record<string, string | null | undefined>,
+): StatementValidationResult {
+  const entries = Array.isArray(statement) ? statement : [];
+  const defects: StatementDefect[] = [];
+
+  if (entries.length === 0) {
+    defects.push({
+      slot: 'STATEMENT',
+      code: 'MISSING_STATEMENT',
+      reason: 'Missing or empty "statement" array (4 entries required: DEFENDER/CHALLENGER STRONGEST and WEAKEST).',
+    });
+    return { valid: false, entries: [], defects };
+  }
+
+  const slotCounts = new Map<string, number>();
+  for (const e of entries) {
+    const slotKey = `${e.side}:${e.point}`;
+    const prev = slotCounts.get(slotKey) || 0;
+    slotCounts.set(slotKey, prev + 1);
+    if (prev >= 1) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'DUPLICATE_SLOT',
+        reason: `Duplicate statement entry for ${e.side} ${e.point}.`,
+      });
+    }
+
+    const allowedRounds = STATEMENT_SIDE_ROUNDS[e.side];
+    if (!e.round || !allowedRounds.has(e.round)) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'INVALID_ROUND_FOR_SIDE',
+        reason: `${e.side} ${e.point} cites invalid round "${e.round || '(empty)'}" (allowed: ${Array.from(allowedRounds).join(', ')}).`,
+      });
+    } else {
+      const roundText = String(rounds[e.round] || '');
+      if (!e.line || !isWholeStatementLineInRound(roundText, e.line)) {
+        defects.push({
+          slot: slotKey,
+          side: e.side,
+          point: e.point,
+          code: 'LINE_NOT_IN_ROUND',
+          reason: `${e.side} ${e.point} "line" is not an exact whole line from ${e.round}.`,
+        });
+      }
+    }
+
+    const l1 = String(e.layers?.l1 || '').trim();
+    const l2 = String(e.layers?.l2 || '').trim();
+    const l3 = String(e.layers?.l3 || '').trim();
+    const l4 = String(e.layers?.l4 || '').trim();
+    if (!l1 || extractVerseRefs(l1).length === 0) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'MISSING_L1',
+        reason: `${e.side} ${e.point} layers.l1 must quote one KJV verse with Book Ch:V from the debate record.`,
+      });
+    }
+    if (!l2) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'MISSING_L2',
+        reason: `${e.side} ${e.point} layers.l2 is missing (use Hebrew/Greek from the record, or "NOT LAID" if none is laid).`,
+      });
+    }
+    if (!l3) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'MISSING_L3',
+        reason: `${e.side} ${e.point} layers.l3 is missing (provide supporting verses laid in the record).`,
+      });
+    }
+    if (!l4) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'MISSING_L4',
+        reason: `${e.side} ${e.point} layers.l4 is empty (state your conclusion why the point is strong or weak).`,
+      });
+    }
+  }
+
+  for (const [side, point] of STATEMENT_REQUIRED_SLOTS) {
+    const slotKey = `${side}:${point}`;
+    if (!slotCounts.has(slotKey)) {
+      defects.push({
+        slot: slotKey,
+        side,
+        point,
+        code: 'MISSING_SLOT',
+        reason: `Missing required statement entry for ${side} ${point}.`,
+      });
+    }
+  }
+
+  return {
+    valid: defects.length === 0,
+    entries,
+    defects,
+  };
+}
+
+/**
+ * Merges `S5` statement-only retry entries into prior statement entries by `(side, point)` slot
+ * so both partial-fix returns (only corrected entries) and full 4-entry returns preserve valid slots.
+ */
+export function mergeStatementEntries(
+  prior: JudgeStatementEntry[] | null | undefined,
+  updates: JudgeStatementEntry[] | null | undefined,
+): JudgeStatementEntry[] {
+  const bySlot = new Map<string, JudgeStatementEntry>();
+  for (const e of prior || []) {
+    bySlot.set(`${e.side}:${e.point}`, e);
+  }
+  for (const e of updates || []) {
+    bySlot.set(`${e.side}:${e.point}`, e);
+  }
+  const ordered: JudgeStatementEntry[] = [];
+  for (const [side, point] of STATEMENT_REQUIRED_SLOTS) {
+    const found = bySlot.get(`${side}:${point}`);
+    if (found) ordered.push(found);
+  }
+  return ordered;
 }
 
 /**
@@ -1965,6 +2255,9 @@ export function applyReconsiderationAndOversight(
   validationCtx?: ReconValidationContext,
 ): { ledger: VerdictLedger; applied: number; refused: number; refused_reasons?: string[] } {
   const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
+    ...(Array.isArray(src.statement)
+      ? { statement: src.statement.map(s => ({ ...s, layers: { ...s.layers } })) }
+      : {}),
     links: src.links.map(x => ({ ...x })),
     answer_checks: src.answer_checks.map(x => ({ ...x })),
     collisions: src.collisions.map(x => ({ ...x })),

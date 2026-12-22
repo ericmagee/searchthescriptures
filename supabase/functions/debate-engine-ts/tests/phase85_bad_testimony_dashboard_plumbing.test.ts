@@ -26,6 +26,8 @@ import {
   formatDashboardPartBBlock,
   isChargeNamedInText,
   mergeStep2Decisions,
+  PHASE1_POSITIONS_HEADER_A,
+  PHASE1_POSITIONS_KEYSTONE_QUESTION_B,
   renderBadTestimonyDashboardTranscriptSection,
   resolveBadTestimonyDashboardConfig,
   validateCardsDeterministic,
@@ -92,10 +94,11 @@ function makeMockTransports(
   };
 }
 
-test('P85-1: Default config is disabled, Phase II retry is off, and all 6 W3 prompt slots are empty strings', () => {
+test('P85-1: Default config is disabled, Phase II retry is off, Part A slots carry approved WALL-16732 A/B, and all 4 Part B/Sign-Off slots remain empty strings', () => {
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.enabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.partAEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.partBEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.statementEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.enforceSignOffRetry, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.adminModel, 'glm-5.3-flashx-legal');
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.backupModel, 'gpt-6-luna');
@@ -105,8 +108,8 @@ test('P85-1: Default config is disabled, Phase II retry is off, and all 6 W3 pro
   assert.equal(DASHBOARD_ADMIN_STEP1_PROMPT_SLOT, '');
   assert.equal(DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT, '');
   assert.equal(DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT, '');
-  assert.equal(DASHBOARD_JUDGE_HEADER_SLOT, '');
-  assert.equal(DASHBOARD_KEYSTONE_QUESTION_SLOT, '');
+  assert.equal(DASHBOARD_JUDGE_HEADER_SLOT, PHASE1_POSITIONS_HEADER_A);
+  assert.equal(DASHBOARD_KEYSTONE_QUESTION_SLOT, PHASE1_POSITIONS_KEYSTONE_QUESTION_B);
   assert.equal(DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT, '');
 
   // Hard cap enforcement on maxSendBackPasses & maxSignOffRetries
@@ -351,7 +354,12 @@ test('P85-4 (WALL-16724 a,f + WALL-16729 EXACT LABELS): Part A fails closed when
     zero_verdict_authority: true,
     prompts_status: 'EMPTY_SLOTS_PENDING_APPROVAL',
     status: 'PART_A_ONLY',
-    config: resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, partBEnabled: false }),
+    config: resolveBadTestimonyDashboardConfig({
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: false,
+      prompts: { ...makeMockPrompts(), judgeHeader: '', keystoneQuestion: '' },
+    }),
     keystone_grants_entries: entries,
     admin_step1: null,
     backup_step1: null,
@@ -820,7 +828,12 @@ test('P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1
       ...ts75,
       request: {
         ...ts75.request,
-        bad_testimony_dashboard: { enabled: true, partAEnabled: true, partBEnabled: false },
+        bad_testimony_dashboard: {
+          enabled: true,
+          partAEnabled: true,
+          partBEnabled: false,
+          prompts: { ...makeMockPrompts(), judgeHeader: '', keystoneQuestion: '' },
+        },
       },
     },
     zeroTransports,
@@ -841,7 +854,7 @@ test('P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1
   );
   assert.equal(zeroCalls, 0);
   assert.equal(unapprovedCp.bad_testimony_dashboard?.status, 'SKIPPED_UNAPPROVED_PROMPT_SLOT');
-  assert.equal(formatDashboardPartABlock(unapprovedCp.bad_testimony_dashboard), '');
+  assert.equal(formatDashboardPartBBlock(unapprovedCp.bad_testimony_dashboard), '');
 
   // (b) Both Admin and Backup fail twice -> max 2 attempts each, NOT_MADE, Step 2 skipped, parsed_count=null
   const attemptCounts: Record<string, number> = {};

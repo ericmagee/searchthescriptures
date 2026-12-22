@@ -1,6 +1,12 @@
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
-import { extractCanonicalChecklist, type CanonicalChecklist } from './verdict_ledger.ts';
+import {
+  extractCanonicalChecklist,
+  validateJudgeStatement,
+  type CanonicalChecklist,
+  type JudgeStatementEntry,
+  type StatementDefect,
+} from './verdict_ledger.ts';
 
 // ============================================================================
 // Bad Testimony Dashboard -- Core Config, Marked Empty Prompt Slots (W3),
@@ -32,16 +38,23 @@ export const DEFAULT_BAD_TESTIMONY_BACKUP_MAX_COMPLETION_TOKENS = 128_000;
 export const DEFAULT_BAD_TESTIMONY_BACKUP_TIMEOUT_MS = 480_000;
 
 // ============================================================================
-// MANDATORY W3 CONDITION (`WALL-16693` #2 / `WALL-16695` #1):
-// Marked empty slots ONLY -- ZERO unapproved judge-facing or model-facing
-// wording in offline Step 1 code until explicit operator approval (Ruling 77).
+// Step 2 (`WALL-16732`, operator-approved 16:05 CST 2026-12-22):
+// - Part A wording slots (`A`, `B`) populated with exact operator-approved text
+//   and strictly gated behind `partAEnabled` (default `false`).
+// - Part B & Sign-Off wording slots remain strictly `''` (pending Ruling 77 approval).
 // ============================================================================
+
+export const PHASE1_POSITIONS_HEADER_A =
+  'THE POSITIONS. Every line below is quoted whole from the round shown. A line headed CHARGE is the other side\'s words, not a finding. The lines it quotes, each with its round tag, are the words of the side charged.';
+
+export const PHASE1_POSITIONS_KEYSTONE_QUESTION_B =
+  'For each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone\'s link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side\'s rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.';
 
 export const DASHBOARD_ADMIN_STEP1_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
 export const DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
 export const DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
-export const DASHBOARD_JUDGE_HEADER_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
-export const DASHBOARD_KEYSTONE_QUESTION_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
+export const DASHBOARD_JUDGE_HEADER_SLOT = PHASE1_POSITIONS_HEADER_A;
+export const DASHBOARD_KEYSTONE_QUESTION_SLOT = PHASE1_POSITIONS_KEYSTONE_QUESTION_B;
 export const DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
 
 export type BadTestimonySide = 'DEFENDER' | 'CHALLENGER';
@@ -68,6 +81,7 @@ export interface BadTestimonyDashboardConfig {
   enabled: boolean;
   partAEnabled: boolean;
   partBEnabled: boolean;
+  statementEnabled: boolean;
   enforceSignOffRetry: boolean;
   adminModel: string;
   adminFam: ProviderFamily;
@@ -314,7 +328,7 @@ export interface BadTestimonySignOffRecord {
 export interface BadTestimonyDashboardState {
   enabled: boolean;
   zero_verdict_authority: true;
-  prompts_status: 'EMPTY_SLOTS_PENDING_APPROVAL' | 'CUSTOM_OVERRIDE';
+  prompts_status: 'PART_A_APPROVED_PART_B_PENDING' | 'EMPTY_SLOTS_PENDING_APPROVAL' | 'CUSTOM_OVERRIDE';
   status:
     | 'DISABLED'
     | 'COMPLETED'
@@ -357,6 +371,7 @@ export const DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG: Readonly<BadTestimonyDashbo
   enabled: false,
   partAEnabled: false,
   partBEnabled: false,
+  statementEnabled: false,
   enforceSignOffRetry: false,
   adminModel: DEFAULT_BAD_TESTIMONY_ADMIN_MODEL,
   adminFam: DEFAULT_BAD_TESTIMONY_ADMIN_FAM,
@@ -423,6 +438,12 @@ export function resolveBadTestimonyDashboardConfig(
     typeof override?.partAEnabled === 'boolean' ? override.partAEnabled : enabled;
   const partBEnabled =
     typeof override?.partBEnabled === 'boolean' ? override.partBEnabled : enabled;
+  const envStmtRaw = readDashboardEnv('BAD_TESTIMONY_STATEMENT_ENABLED', envOverride);
+  const envStmt = envStmtRaw != null && /^(?:1|true|yes|on)$/i.test(envStmtRaw.trim());
+  const statementEnabled =
+    typeof override?.statementEnabled === 'boolean'
+      ? override.statementEnabled
+      : envStmt || DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.statementEnabled;
   // Phase II structural retry gate: strictly OFF in Phase I read-only mode (WALL-16698).
   const enforceSignOffRetry =
     typeof override?.enforceSignOffRetry === 'boolean'
@@ -492,6 +513,7 @@ export function resolveBadTestimonyDashboardConfig(
     enabled,
     partAEnabled,
     partBEnabled,
+    statementEnabled,
     enforceSignOffRetry,
     adminModel,
     adminFam,
@@ -517,13 +539,20 @@ export function isBadTestimonyDashboardEnabled(
 
 export function resolveBadTestimonyPrompts(
   cfg: BadTestimonyDashboardConfig,
-): { prompts: BadTestimonyDashboardPrompts; promptsStatus: 'EMPTY_SLOTS_PENDING_APPROVAL' | 'CUSTOM_OVERRIDE' } {
+): {
+  prompts: BadTestimonyDashboardPrompts;
+  promptsStatus: 'PART_A_APPROVED_PART_B_PENDING' | 'EMPTY_SLOTS_PENDING_APPROVAL' | 'CUSTOM_OVERRIDE';
+} {
   if (cfg.prompts) {
     return { prompts: cfg.prompts, promptsStatus: 'CUSTOM_OVERRIDE' };
   }
+  const hasPartA = Boolean(
+    PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.judgeHeader.trim() &&
+      PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.keystoneQuestion.trim(),
+  );
   return {
     prompts: PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS,
-    promptsStatus: 'EMPTY_SLOTS_PENDING_APPROVAL',
+    promptsStatus: hasPartA ? 'PART_A_APPROVED_PART_B_PENDING' : 'EMPTY_SLOTS_PENDING_APPROVAL',
   };
 }
 
@@ -2445,7 +2474,9 @@ export function formatDashboardPartABlock(
   const keystoneEntries = Array.isArray(state.keystone_grants_entries) ? state.keystone_grants_entries : [];
   if (keystoneEntries.length === 0) return '';
 
-  const lines: string[] = ['THE POSITIONS', judgeHeaderSlot, keystoneQuestionSlot];
+  const lines: string[] = judgeHeaderSlot.startsWith('THE POSITIONS')
+    ? [judgeHeaderSlot, keystoneQuestionSlot]
+    : ['THE POSITIONS', judgeHeaderSlot, keystoneQuestionSlot];
 
   for (const ke of keystoneEntries) {
     lines.push('');
@@ -2946,6 +2977,151 @@ export function evaluatePhase1DashboardOutcome(
   return { phase1_failed: findings.length > 0, findings };
 }
 
+export interface BadTestimonyPhase1StatementFinding {
+  kind:
+    | 'MISSING_OR_FAULTY_STATEMENT'
+    | 'IDENTICAL_STATEMENT_ACROSS_JUDGES'
+    | 'OPPOSITE_STRONG_WEAK_CALL';
+  seats: string[];
+  side?: BadTestimonySide;
+  point?: 'STRONGEST' | 'WEAKEST';
+  detail: string;
+}
+
+export interface BadTestimonyPhase1StatementReport {
+  has_findings: boolean;
+  statement_present_seats: string[];
+  findings: BadTestimonyPhase1StatementFinding[];
+}
+
+export interface Phase1StatementSeatInput {
+  seat: string;
+  removed?: boolean;
+  judge_statement?: JudgeStatementEntry[] | null;
+  statement_defects?: StatementDefect[] | null;
+  verdict_ledger?: {
+    statement?: JudgeStatementEntry[] | null;
+    links?: Array<{
+      id: string;
+      side: string;
+      is_keystone?: boolean;
+      status?: string;
+      grade?: string;
+      reason?: string;
+    }>;
+  } | null;
+}
+
+/**
+ * Passive Phase I Statement diagnostic report (`WALL-16715` / `WALL-16719` / `WALL-16732`):
+ * Reports ONLY passively (ZERO standalone verdict authority, NEVER alters grades or disqualifies):
+ *  1) missing or faulty statement entries per active judge,
+ *  2) identical 4-slot statements across panel judges,
+ *  3) opposite STRONGEST vs WEAKEST calls on the same line across panel judges.
+ */
+export function evaluatePhase1StatementReport(
+  seatOutcomes: Phase1StatementSeatInput[] | null | undefined,
+  rounds?: Record<string, string | null | undefined> | null,
+): BadTestimonyPhase1StatementReport {
+  const active = (seatOutcomes || []).filter(j => j && !j.removed);
+  const findings: BadTestimonyPhase1StatementFinding[] = [];
+  const presentSeats: string[] = [];
+
+  type SeatStmtRecord = { seat: string; entries: JudgeStatementEntry[] };
+  const validStmtRecords: SeatStmtRecord[] = [];
+
+  for (const j of active) {
+    const stmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
+    if (Array.isArray(stmt) && stmt.length > 0) {
+      presentSeats.push(j.seat);
+      validStmtRecords.push({ seat: j.seat, entries: stmt });
+    }
+    const defects: StatementDefect[] =
+      Array.isArray(j.statement_defects) && j.statement_defects.length > 0
+        ? j.statement_defects
+        : rounds
+          ? validateJudgeStatement(stmt, rounds).defects
+          : !Array.isArray(stmt) || stmt.length < 4
+            ? [
+                {
+                  slot: 'STATEMENT',
+                  code: 'MISSING_STATEMENT',
+                  reason: `Expected 4 statement entries (got ${Array.isArray(stmt) ? stmt.length : 0}).`,
+                },
+              ]
+            : [];
+
+    if (defects.length > 0) {
+      findings.push({
+        kind: 'MISSING_OR_FAULTY_STATEMENT',
+        seats: [j.seat],
+        detail: `Seat ${j.seat} has ${defects.length} statement defect(s): ${defects.map(d => `${d.slot}[${d.code}]`).join(', ')}.`,
+      });
+    }
+  }
+
+  const slotKey = (e: JudgeStatementEntry): string => `${e.side}:${e.point}`;
+  const lineSig = (e: JudgeStatementEntry): string => `${String(e.round || '').toUpperCase()}:${normText(e.line)}`;
+
+  for (let i = 0; i < validStmtRecords.length; i++) {
+    for (let k = i + 1; k < validStmtRecords.length; k++) {
+      const a = validStmtRecords[i];
+      const b = validStmtRecords[k];
+      const aMap = new Map(a.entries.map(e => [slotKey(e), e]));
+      const bMap = new Map(b.entries.map(e => [slotKey(e), e]));
+
+      // (2) Identical 4-slot statements across panel judges
+      const requiredKeys: readonly string[] = [
+        'DEFENDER:STRONGEST',
+        'DEFENDER:WEAKEST',
+        'CHALLENGER:STRONGEST',
+        'CHALLENGER:WEAKEST',
+      ];
+      const bothComplete = requiredKeys.every(rk => aMap.has(rk) && bMap.has(rk));
+      if (
+        bothComplete &&
+        requiredKeys.every(rk => lineSig(aMap.get(rk) as JudgeStatementEntry) === lineSig(bMap.get(rk) as JudgeStatementEntry))
+      ) {
+        findings.push({
+          kind: 'IDENTICAL_STATEMENT_ACROSS_JUDGES',
+          seats: [a.seat, b.seat],
+          detail: `Seats ${a.seat} and ${b.seat} selected identical lines across all 4 statement slots.`,
+        });
+      }
+
+      // (3) Opposite STRONGEST vs WEAKEST calls on the same line for either side
+      for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+        const aStrong = aMap.get(`${side}:STRONGEST`);
+        const aWeak = aMap.get(`${side}:WEAKEST`);
+        const bStrong = bMap.get(`${side}:STRONGEST`);
+        const bWeak = bMap.get(`${side}:WEAKEST`);
+        if (aStrong && bWeak && lineSig(aStrong) === lineSig(bWeak)) {
+          findings.push({
+            kind: 'OPPOSITE_STRONG_WEAK_CALL',
+            seats: [a.seat, b.seat],
+            side,
+            detail: `Opposite ${side} call on [${aStrong.round}] "${aStrong.line.slice(0, 120)}": ${a.seat} named it STRONGEST while ${b.seat} named it WEAKEST.`,
+          });
+        }
+        if (bStrong && aWeak && lineSig(bStrong) === lineSig(aWeak)) {
+          findings.push({
+            kind: 'OPPOSITE_STRONG_WEAK_CALL',
+            seats: [b.seat, a.seat],
+            side,
+            detail: `Opposite ${side} call on [${bStrong.round}] "${bStrong.line.slice(0, 120)}": ${b.seat} named it STRONGEST while ${a.seat} named it WEAKEST.`,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    has_findings: findings.length > 0,
+    statement_present_seats: presentSeats,
+    findings,
+  };
+}
+
 export function recordDashboardSignOff(
   state: BadTestimonyDashboardState | null | undefined,
   record: BadTestimonySignOffRecord,
@@ -2968,22 +3144,40 @@ export function recordDashboardSignOff(
  */
 export function renderBadTestimonyDashboardTranscriptSection(
   state: BadTestimonyDashboardState | null | undefined,
-  seatOutcomes?: Array<{
-    seat: string;
-    removed?: boolean;
-    verdict_ledger?: {
-      links?: Array<{
-        id: string;
-        side: string;
-        is_keystone?: boolean;
-        status?: string;
-        grade?: string;
-        reason?: string;
-      }>;
-    } | null;
-  }>,
+  seatOutcomes?: Phase1StatementSeatInput[],
+  rounds?: Record<string, string | null | undefined> | null,
 ): string {
-  if (!state || !state.enabled) return '';
+  if (!state || !state.enabled) {
+    const hasStandaloneStatementData = Boolean(
+      seatOutcomes &&
+        seatOutcomes.some(
+          j =>
+            j &&
+            !j.removed &&
+            ((Array.isArray(j.judge_statement) && j.judge_statement.length > 0) ||
+              (Array.isArray(j.verdict_ledger?.statement) && j.verdict_ledger.statement.length > 0) ||
+              (Array.isArray(j.statement_defects) && j.statement_defects.length > 0)),
+        ),
+    );
+    if (!hasStandaloneStatementData) return '';
+    const stmtRep = evaluatePhase1StatementReport(seatOutcomes, rounds);
+    const standaloneLines: string[] = [
+      '## Phase I Statement Passive Audit',
+      '',
+      '*Audit record (zero standalone verdict authority).*',
+      '',
+    ];
+    if (!stmtRep.has_findings) {
+      standaloneLines.push(
+        `All active judges (${stmtRep.statement_present_seats.join(', ')}) returned valid, non-identical statements with no opposite strong/weak calls.`,
+      );
+    } else {
+      for (const sf of stmtRep.findings) {
+        standaloneLines.push(`- \`${sf.kind}\` (${sf.seats.join(', ')}): ${sf.detail}`);
+      }
+    }
+    return standaloneLines.join('\n').trimEnd();
+  }
   const lines: string[] = [
     '## Bad Testimony Dashboard',
     '',
@@ -3138,6 +3332,27 @@ export function renderBadTestimonyDashboardTranscriptSection(
       lines.push(`**PHASE I FAILURE TRIGGERED (${p1.findings.length} finding(s)):**`);
       for (const f of p1.findings) {
         lines.push(`- **${f.seat}** (${f.side} ${f.keystone_id}): \`${f.trigger}\` -- ${f.detail} *(reason: "${f.reason_excerpt}")*`);
+      }
+    }
+    const anyStmtActive =
+      state.config.statementEnabled ||
+      seatOutcomes.some(
+        j =>
+          !j.removed &&
+          ((Array.isArray(j.judge_statement) && j.judge_statement.length > 0) ||
+            (Array.isArray(j.verdict_ledger?.statement) && j.verdict_ledger.statement.length > 0) ||
+            (Array.isArray(j.statement_defects) && j.statement_defects.length > 0)),
+      );
+    if (anyStmtActive) {
+      const stmtRep = evaluatePhase1StatementReport(seatOutcomes, rounds);
+      lines.push('');
+      lines.push('#### Phase I Statement Passive Audit (zero standalone verdict authority)');
+      if (!stmtRep.has_findings) {
+        lines.push(`All active judges (${stmtRep.statement_present_seats.join(', ')}) returned valid, non-identical statements with no opposite strong/weak calls.`);
+      } else {
+        for (const sf of stmtRep.findings) {
+          lines.push(`- \`${sf.kind}\` (${sf.seats.join(', ')}): ${sf.detail}`);
+        }
       }
     }
   }

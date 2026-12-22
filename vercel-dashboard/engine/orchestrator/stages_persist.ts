@@ -1107,7 +1107,7 @@ export function formatDebateMarkdown(
   const namedHowToRead = nameGuards(howToRead, guardsTitleMap);
   const namedRoundsSec = nameGuards(roundsSec, guardsTitleMap);
   const namedSynthSec = nameGuards(synthSec, guardsTitleMap);
-  const dashboardSec = renderBadTestimonyDashboardTranscriptSection(cp.bad_testimony_dashboard, seated);
+  const dashboardSec = renderBadTestimonyDashboardTranscriptSection(cp.bad_testimony_dashboard, seated, cp.rounds);
   const namedJudgesSec = nameGuards(judgesSec, guardsTitleMap);
 
   // P0-21: Place ## Result at the top immediately under # TRUTH App Debate

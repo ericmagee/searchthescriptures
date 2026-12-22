@@ -3,6 +3,8 @@ import {
   appendDashboardPartAToUserMessages,
   appendDashboardPartBToUserMessages,
   formatDashboardPartBBlock,
+  hasApprovedPartAPrompts,
+  resolveBadTestimonyDashboardConfig,
   type BadTestimonyDashboardState,
 } from '../core/bad_testimony_dashboard.ts';
 import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.ts';
@@ -97,19 +99,24 @@ import {
   extractCanonicalChecklist,
   extractWholeLedgerReconFallback,
   filterCentralEnforcerReference,
+  mergeStatementEntries,
   normalizeWaveBjGradeByKind,
   parseJudgeLedgerJson,
   parseLedgerDetailLine,
+  parseStatementOnlyJson,
   renderLedgerMarkdown,
   resolveValidatedReconAcceptGrade,
   validateJudgeLedger,
+  validateJudgeStatement,
   type CanonicalChecklist,
   type EnforcerReferenceItem,
   type EnforcerReferenceTable,
+  type JudgeStatementEntry,
   type KjvCheckOutcome,
   type LedgerDefect,
   type OversightFinalDecision,
   type ReconsiderationReply,
+  type StatementDefect,
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import { runEs2Adjudicate, runResendBuild, type EnforcerBuildBatch } from '../handlers/enforcer_resend.ts';
@@ -131,6 +138,7 @@ import {
   buildReconsiderationUserPrompt,
   buildRereadMessages,
   buildSendBackUserPrompt,
+  buildStatementRetryUserPrompt,
   buildVerdictLedgerJudgeMessages,
   buildVerdictLedgerRetryUserPrompt,
   injectEnforcerFourLayerCoreIntoMessages,
@@ -834,10 +842,19 @@ function buildSeatJudgeMessages(
   const rulebook: 'live' | 'draft' = cp.request.rulebook === 'draft' ? 'draft' : 'live';
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
 
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const partAActive = Boolean(
+    cp.bad_testimony_dashboard?.enabled &&
+      cp.bad_testimony_dashboard?.config?.partAEnabled &&
+      hasApprovedPartAPrompts(cp.bad_testimony_dashboard.config),
+  );
+  const statementActive = dashCfg.statementEnabled === true;
+
   // Wave BJ (`v0.73.0`): live debates use the clean atomic Verdict Ledger prompt
   // carrying all neutral record reports and verbatim Ruling 171 anti-drift mantras.
-  // Bad Testimony Dashboard Part A (code-only Positions page: quotations only) is appended
-  // last ONLY when enabled; 100% untouched when disabled/empty.
+  // Bad Testimony Dashboard Part A (code-only Positions page: quotations only) and Step 2
+  // Phase I Statement (`S1..S4`) / Positions (`C`) wording are strictly gated off by default
+  // (`statementActive=false, partAActive=false` -> 0-byte diff vs `a9630ae4b`).
   const baseJudgeMsgs = buildVerdictLedgerJudgeMessages(
     {
       topic: cp.request.topic,
@@ -853,6 +870,8 @@ function buildSeatJudgeMessages(
       qrQaText,
       rulebook,
       closeEnforcer: cp.close_enforcer,
+      statementEnabled: statementActive,
+      partAEnabled: partAActive,
     },
     checklist,
   );
@@ -1177,9 +1196,23 @@ function buildWaveBjSeatOutcome(
   ledger: VerdictLedger,
   thread: Array<{ role: string; content: string }>,
   finishReason?: string | null,
+  stmtMeta?: {
+    judge_statement?: JudgeStatementEntry[] | null;
+    statement_defects?: StatementDefect[] | null;
+    statement_retry_used?: boolean;
+    statement_retry_raw_text?: string | null;
+  },
 ): JudgeSeatOutcome {
-  const derived = deriveSeatOutcome(ledger, { cfo_sides: collectWaveBjCfoSides(cp) });
-  const rendered = renderLedgerMarkdown(seatCfg.seat, ledger, derived);
+  const finalStatement =
+    stmtMeta && stmtMeta.judge_statement !== undefined
+      ? stmtMeta.judge_statement
+      : (ledger.statement ?? null);
+  const ledgerWithStmt: VerdictLedger =
+    finalStatement !== null && finalStatement.length > 0
+      ? { ...ledger, statement: finalStatement }
+      : ledger;
+  const derived = deriveSeatOutcome(ledgerWithStmt, { cfo_sides: collectWaveBjCfoSides(cp) });
+  const rendered = renderLedgerMarkdown(seatCfg.seat, ledgerWithStmt, derived);
   return {
     seat: seatCfg.seat,
     fam: seatCfg.fam,
@@ -1200,10 +1233,14 @@ function buildWaveBjSeatOutcome(
     cure_llm_called: false,
     fum_called: false,
     removed: false,
-    verdict_ledger: ledger,
+    verdict_ledger: ledgerWithStmt,
     derived_outcome: derived,
     step2_pending_defects: null,
     conversation_messages: thread,
+    ...(finalStatement !== null ? { judge_statement: finalStatement } : {}),
+    ...(stmtMeta?.statement_defects ? { statement_defects: stmtMeta.statement_defects } : {}),
+    ...(stmtMeta?.statement_retry_used ? { statement_retry_used: true } : {}),
+    ...(stmtMeta?.statement_retry_raw_text ? { statement_retry_raw_text: stmtMeta.statement_retry_raw_text } : {}),
   };
 }
 
@@ -1232,6 +1269,8 @@ async function parseAndValidateWaveBjPass1(
   const t0 = Date.now();
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
   const ledger = parseJudgeLedgerJson(rawText, checklist);
+  const pass1Statement = ledger?.statement ?? parseStatementOnlyJson(rawText);
+  const statementEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
   const thread: Array<{ role: string; content: string }> = [
     ...baseMsgs,
     { role: 'assistant', content: rawText },
@@ -1327,11 +1366,19 @@ async function parseAndValidateWaveBjPass1(
       cure_reason: `Pass 1 VerdictLedger validated cleanly (${ledger.links.length} links, ${ledger.answer_checks.length} checks, ${ledger.collisions.length} collisions)`,
       at: nowIso,
     });
+    const stmtMeta = statementEnabled
+      ? {
+          judge_statement: pass1Statement ?? null,
+          statement_defects: validateJudgeStatement(pass1Statement, cp.rounds).defects,
+        }
+      : pass1Statement
+        ? { judge_statement: pass1Statement }
+        : undefined;
     return {
       mode: 'wave_bj',
       ok: true,
       logs,
-      outcome: buildWaveBjSeatOutcome(cp, seatCfg, role, ledger, thread, finishReason),
+      outcome: buildWaveBjSeatOutcome(cp, seatCfg, role, ledger, thread, finishReason, stmtMeta),
     };
   }
 
@@ -1379,6 +1426,7 @@ async function parseAndValidateWaveBjPass1(
       derived_outcome: null,
       step2_pending_defects: validation.defects,
       conversation_messages: thread,
+      ...(pass1Statement !== null ? { judge_statement: pass1Statement } : {}),
     },
   };
 }
@@ -1492,7 +1540,33 @@ async function runWaveBjStep2RetryInFreshStep(
           full_reply: retryRaw.slice(0, 4000),
           at: nowIso,
         });
-        const built = buildWaveBjSeatOutcome(cp, seatCfg, j.role, ledger, finalThread, j.finish_reason);
+        // Step 2 (`WALL-16719` Requirement 3): preserve Pass 1's valid `"statement"` across
+        // grade-only retries (which return only `links`, `answer_checks`, `collisions`).
+        const priorStmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
+        const retryStmt = ledger.statement ?? null;
+        let preservedStmt: JudgeStatementEntry[] | null = null;
+        if (priorStmt && priorStmt.length > 0) {
+          const priorValid = validateJudgeStatement(priorStmt, cp.rounds).valid;
+          if (priorValid || !retryStmt || retryStmt.length === 0) {
+            preservedStmt = priorStmt;
+          } else {
+            preservedStmt = mergeStatementEntries(priorStmt, retryStmt);
+          }
+        } else if (retryStmt && retryStmt.length > 0) {
+          preservedStmt = retryStmt;
+        }
+        const stmtEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
+        const stmtMeta = stmtEnabled
+          ? {
+              judge_statement: preservedStmt,
+              statement_defects: validateJudgeStatement(preservedStmt, cp.rounds).defects,
+              statement_retry_used: j.statement_retry_used,
+              statement_retry_raw_text: j.statement_retry_raw_text,
+            }
+          : preservedStmt !== null
+            ? { judge_statement: preservedStmt }
+            : undefined;
+        const built = buildWaveBjSeatOutcome(cp, seatCfg, j.role, ledger, finalThread, j.finish_reason, stmtMeta);
         return { ...built, step2_retry_raw_text: retryRaw };
       }
 
@@ -1532,6 +1606,153 @@ async function runWaveBjStep2RetryInFreshStep(
   );
 
   return { updatedOutcomes, costs, logs, ranRetryCount, disqualifiedSlots };
+}
+
+/**
+ * Step 2 (`WALL-16719` Requirement 2 + `WALL-16732` S5): dedicated non-disqualifying
+ * statement-only retry path. Fires `S5` ONCE per active judge whose `statement` is missing
+ * or faulty, parsing ONLY `{"statement":[...]}` via `parseStatementOnlyJson` (NEVER routing
+ * through `parseJudgeLedgerJson` or `validateJudgeLedger`). If `S5` still fails or returns
+ * malformed output, records passive `statement_defects` (`RECORD-ONLY`) and NEVER disqualifies
+ * the judge or alters any grade.
+ */
+export async function runWaveBjStatementRetryForOutcomes(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+  transports: OrchestratorTransports,
+  stageLabel: string,
+): Promise<{
+  updatedOutcomes: JudgeSeatOutcome[];
+  costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
+  ranCount: number;
+}> {
+  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!cfg.statementEnabled) {
+    return { updatedOutcomes: outcomes, costs: [], logs: [], ranCount: 0 };
+  }
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const costs: CallCostEntry[] = [];
+  const logs: EnforcerLogEntry[] = [];
+  let ranCount = 0;
+
+  const updatedOutcomes = await Promise.all(
+    outcomes.map(async j => {
+      if (j.removed || j.statement_retry_used || !j.verdict_ledger) {
+        return j;
+      }
+      const priorStmt = j.judge_statement ?? j.verdict_ledger.statement ?? null;
+      const preVal = validateJudgeStatement(priorStmt, cp.rounds);
+      if (preVal.valid) {
+        return {
+          ...j,
+          judge_statement: preVal.entries,
+          statement_defects: [],
+          verdict_ledger: { ...j.verdict_ledger, statement: preVal.entries },
+        };
+      }
+
+      ranCount++;
+      const seatCfg = findSeatConfig(cp, j.seat) || {
+        seat: j.seat,
+        fam: j.fam,
+        api_model: j.api_model,
+      };
+      const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+      const stmtPrompt = buildStatementRetryUserPrompt(preVal.defects);
+      const retryMsgs = [...baseThread, { role: 'user', content: stmtPrompt }];
+      const rT0 = Date.now();
+      let retryRaw = '';
+      let finalStmt: JudgeStatementEntry[] = priorStmt ? [...priorStmt] : [];
+      let finalDefects: StatementDefect[] = preVal.defects;
+
+      try {
+        const retryRes = await transports.llm.call({
+          stage: `${stageLabel}_STATEMENT_RETRY`,
+          seat: seatCfg.seat,
+          fam: seatCfg.fam,
+          model: seatCfg.api_model,
+          max_tokens: seatMaxTokens(seatCfg),
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          stepDeadlineMs,
+          cache_key: `${cp.run_token}:judge:${seatCfg.seat}`,
+          conv_id: `${cp.run_token}:judge:${seatCfg.seat}`,
+          messages: retryMsgs,
+        });
+        costs.push(toCallCostEntry(`${stageLabel}_STATEMENT_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
+        retryRaw = retryRes.text;
+        const parsed = parseStatementOnlyJson(retryRaw);
+        if (parsed === null) {
+          finalDefects = [
+            {
+              slot: 'STATEMENT',
+              code: 'MALFORMED_STATEMENT_JSON',
+              reason: 'Statement-only retry (S5) returned malformed JSON or missing "statement" array.',
+            },
+          ];
+        } else {
+          finalStmt = mergeStatementEntries(priorStmt, parsed);
+          finalDefects = validateJudgeStatement(finalStmt, cp.rounds).defects;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        costs.push(
+          toFailedCallCostEntry(`${stageLabel}_STATEMENT_RETRY`, seatCfg.seat, seatCfg.api_model, Date.now() - rT0, msg),
+        );
+        finalDefects = [
+          {
+            slot: 'STATEMENT',
+            code: 'MALFORMED_STATEMENT_JSON',
+            reason: `Statement-only retry (S5) transport error: ${msg}`,
+          },
+        ];
+      }
+
+      const nowIso = new Date().toISOString();
+      const passed = finalDefects.length === 0;
+      logSlotProgress(
+        stageLabel,
+        seatCfg.seat,
+        'statement_retry',
+        Date.now() - rT0,
+        passed,
+        passed ? 'pass' : `passive_defects=${finalDefects.length}`,
+      );
+      logs.push({
+        run_token: cp.run_token,
+        seat: seatCfg.seat,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: seatCfg.api_model,
+        kind: 'enforcer_check',
+        rule: 'PHASE1-STATEMENT',
+        item: passed ? 'S5_RETRY' : finalDefects.map(d => `${d.slot}:${d.code}`).join(',').slice(0, 200),
+        cure_status: passed ? 'PASS' : 'RECORD-ONLY',
+        cure_reason: passed
+          ? `Statement-only S5 retry passed cleanly in ${Date.now() - rT0}ms (0 grades altered)`
+          : `Passive statement defect recorded after 1 S5 retry (judge NOT disqualified, 0 grades altered): ${finalDefects.map(d => `${d.slot}[${d.code}]`).join(', ')}`,
+        prompt_sent: stmtPrompt.slice(0, 4000),
+        full_reply: retryRaw.slice(0, 4000),
+        at: nowIso,
+      });
+
+      const finalThread = retryRaw ? [...retryMsgs, { role: 'assistant', content: retryRaw }] : retryMsgs;
+      // CRITICAL (`WALL-16719` Requirement 2): NEVER set `removed: true` and NEVER alter any grade!
+      return {
+        ...j,
+        judge_statement: finalStmt,
+        statement_defects: finalDefects,
+        statement_retry_used: true,
+        statement_retry_raw_text: retryRaw || null,
+        verdict_ledger: {
+          ...j.verdict_ledger,
+          ...(finalStmt.length > 0 ? { statement: finalStmt } : {}),
+        },
+        conversation_messages: finalThread,
+      };
+    }),
+  );
+
+  return { updatedOutcomes, costs, logs, ranCount };
 }
 
 function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint): boolean {
@@ -5762,12 +5983,17 @@ export async function stagePanelCuring(
         stage_cursor: 'FAILED',
       };
     }
+    // Step 2 (`WALL-16719` Requirements 2 & 3): run dedicated non-disqualifying `S5` statement-only
+    // retry ONCE on any active judge whose statement is still missing or faulty after Pass 1 / grade retry.
+    const stmtRetry = await runWaveBjStatementRetryForOutcomes(cp, step2.updatedOutcomes, transports, 'PANEL_CURING');
+    const allCosts = [...mergedCosts, ...stmtRetry.costs];
+    const allLogs = [...mergedLogs, ...stmtRetry.logs];
     // WALL-16036 F4: Step-2 retry runs BEFORE JUDGE_CONTRADICTION, never in place of it!
     return {
       ...cp,
-      panel_judgments: step2.updatedOutcomes,
-      call_costs: mergedCosts,
-      enforcer_log: mergedLogs,
+      panel_judgments: stmtRetry.updatedOutcomes,
+      call_costs: allCosts,
+      enforcer_log: allLogs,
       stage_cursor: cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION',
     };
   }
@@ -10665,9 +10891,16 @@ export async function stageAltCure(
       };
     }
     if (active.wave_bj_phase !== 'RECON_DONE') {
-      const recon = await runWaveBjReconPhaseForOutcomes(cp, active.outcomes, transports);
-      const mergedCosts = [...cp.call_costs, ...recon.costs];
-      const mergedLogs = [...cp.enforcer_log, ...recon.logs];
+      const stmtRetry = await runWaveBjStatementRetryForOutcomes(
+        cp,
+        active.outcomes,
+        transports,
+        `${active.stage_name}_CURE`,
+      );
+      const outcomesAfterStmt = stmtRetry.updatedOutcomes;
+      const recon = await runWaveBjReconPhaseForOutcomes(cp, outcomesAfterStmt, transports);
+      const mergedCosts = [...cp.call_costs, ...stmtRetry.costs, ...recon.costs];
+      const mergedLogs = [...cp.enforcer_log, ...stmtRetry.logs, ...recon.logs];
       const cpAfterRecon: DebateCheckpoint =
         recon.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
           ? { ...cp, bad_testimony_dashboard: recon.badTestimonyDashboard }
