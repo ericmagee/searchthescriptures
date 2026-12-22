@@ -118,3 +118,16 @@ WEAK POINTS IN THE ORACLE'S OWN ROUND:
 - Oracle's own grants: "Placing Luke beside Matthew is my inference" (Luke 1:31 block); "My placing of the begetting is an inference footed on these verses and the oath." (Luke 1:56 block). These are the same kind of own-word inference grant the Oracle charges against the challenger.
 
 SEEN ACROSS ROUNDS: [CR3] reports C3 of [DR1] (virgin sign) NO CHANGE; [DR3] then dropped it and rebuilt the chain to six links; [CR4] still reads NO CHANGE FOUND on C3. The chain rewrite went unnamed by the Oracle and uncounted by the judges.
+
+## COUNTS BY SQL on whitespace-normalized stored text (exact strings; order CR1 DR1 CR2 DR2 CR3 DR3 CR4 DR4)
+- "33 rows": 0 0 0 0 0 0 0 0. "No row in the canon": 0 in all eight. The whole count of sight_number 1822 was never laid by the Oracle, though the untold act was pressed from [DR1].
+- "Genesis 38:24": 0 0 2 2 2 1 1 0. "Genesis 38:25": 0 in all eight (sight_number 1822 item 1 orders 38:24 AND 38:25).
+- "cohabit": 0 0 2 1 6 4 3 0. The gloss enters at [CR2] (the Oracle), one round before the challenger's first use at [DR2].
+- "(Anointed)": 1 0 1 1 0 0 0 0. CORRECTION to my [CR2] note above: one occurrence in [CR2], not two blocks.
+- "ASSUMES:": 0 0 2 4 6 0 0 0 (Oracle 8 charges in form, challenger 4; judges counted none: ledgers 0 vs 0).
+- "fails": Oracle once ([CR2]); "still open" [CR3] 1; "stays open" [CR4] 1; "BROKEN" 0 in all eight.
+- "NO CHANGE FOUND": [CR2] 5, [CR3] 4, [CR4] 4. "CHANGED C": [CR3] 1, [CR4] 1.
+- "NOT IN THE [L2] LIST": [CR3] 2, [CR4] 3.
+- "Matthew 1:23": 1 3 3 0 0 0 0 0; "Isaiah 7:14": 2 2 4 0 0 0 0 0. The challenger's virgin-sign link (C3 of [DR1]) is cited 0 times by the challenger after [DR1]; the Oracle's "Link changes" still reads NO CHANGE FOUND on C3 in [CR3] and [CR4].
+- "Leviticus 19:19": 2 1 0 0 0 0 0 0. "Exodus 2:10": 0 1 0 1 1 0 1 0 (answered at [CR3], not [CR2]).
+- "2 Chronicles 22:11": 0 0 0 1 3 1 2 0. "Luke 1:36": 2 0 5 0 4 1 2 0. "Luke 1:26": 0 in all. "1 Corinthians 11:12": 0 in all. "kata sarka": 1 0 0 0 1 0 0 0.
