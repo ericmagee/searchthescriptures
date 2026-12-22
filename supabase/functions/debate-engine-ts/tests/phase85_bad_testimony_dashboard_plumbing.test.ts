@@ -25,7 +25,9 @@ import {
   formatDashboardPartABlock,
   formatDashboardPartBBlock,
   isChargeNamedInText,
+  isNumberedItemNamedInText,
   mergeStep2Decisions,
+  PART_A_KEYSTONE_NOT_FOUND_LABEL,
   PHASE1_POSITIONS_HEADER_A,
   PHASE1_POSITIONS_KEYSTONE_QUESTION_B,
   renderBadTestimonyDashboardTranscriptSection,
@@ -1789,4 +1791,240 @@ test('P85-11 (WALL-16724 item i + N1 + F1 + F2 + N9): Real stored judge replies 
   assert.equal(p1_72.phase1_failed, true, 'Defect 5: real stored ts72 panel_judgments must trigger Phase I failure');
   assert.ok(p1_72.findings.some(f => f.seat === 'spark' && f.trigger === 'SPARED_ON_KEPT_WORDS'));
   assert.ok(p1_72.findings.some(f => f.seat === 'sol' && f.trigger === 'SPARED_ON_KEPT_WORDS'));
+});
+
+test('P85-12 (WALL-16749 R1..R7 + WALL-16750 Adds 1..3 + WALL-16752/16753 NOT FOUND IN ROUND 1 / NOT TESTED): Complete Step 1 Rev 6 regression coverage', () => {
+  const loadRun = (k: string): DebateCheckpoint => {
+    const p = path.join(REPO_ROOT, 'inputs', k, 'checkpoint.json');
+    const raw = JSON.parse(fs.readFileSync(p, 'utf8')) as DebateCheckpoint & { checkpoint?: DebateCheckpoint };
+    return (raw && typeof raw === 'object' && raw.checkpoint ? raw.checkpoint : raw) as DebateCheckpoint;
+  };
+
+  // R1: Run 73 Challenger recovers all 4 two-line [DR3] grants as 8 exact whole physical lines (0 non-whole, 0 dupes)
+  const ts73 = loadRun('ts73');
+  const chal73 = buildKeystoneVsGrantsEntries(ts73.rounds, ts73.canonical_checklist).find(e => e.side === 'CHALLENGER');
+  assert.ok(chal73);
+  assert.equal(chal73.grants.length, 8, 'R1: Run 73 Challenger must recover all 4 paired [DR3] grants as 8 whole lines');
+  const dr3Lines = String(ts73.rounds.DR3 || '').split(/\r?\n/).map(l => l.trim());
+  for (const g of chal73.grants) {
+    assert.equal(g.round, 'DR3');
+    assert.ok(dr3Lines.includes(g.quote), `R1: every recovered grant must be a whole physical line in DR3: ${g.quote}`);
+  }
+  assert.ok(chal73.grants.some(g => g.quote.includes('MEANS [CR3] P2:')));
+  assert.ok(chal73.grants.some(g => g.quote.includes('MEANS [CR3] P4:')));
+  assert.ok(chal73.grants.some(g => g.quote.includes('MEANS [CR3] P7:')));
+  assert.ok(chal73.grants.some(g => g.quote.includes('MEANS [CR3] P9:')));
+  assert.equal(chal73.grants.filter(g => g.quote.includes('I hold this.') || g.quote.includes('and I hold that.')).length, 4);
+
+  // R2 + W4 Add 1: Run 72 Defender own narrowings & `which I hold.` under own grants (NOT other_side_called_grants),
+  // PLUS all W4 Add 1 heading shapes (`## C1. NARROWED TO:`, `## C1 (LINK 1): NARROWED TO:`, `C1: NARROWED TO (kept):`)
+  const ts72 = loadRun('ts72');
+  const def72 = buildKeystoneVsGrantsEntries(ts72.rounds, ts72.canonical_checklist).find(e => e.side === 'DEFENDER');
+  assert.ok(def72);
+  assert.ok(def72.grants.some(g => g.round === 'CR4' && g.quote.includes('**D2: NARROWED TO:**')));
+  assert.ok(def72.grants.some(g => g.round === 'CR4' && g.quote.includes('**D3: NARROWED TO:**')));
+  assert.ok(def72.grants.some(g => g.round === 'CR4' && g.quote.includes('which I hold.')));
+  assert.ok(
+    !def72.other_side_called_grants.some(g => /\*\*D[23]:\s*NARROWED\s+TO:\*\*|which\s+I\s+hold\./i.test(g.quote)),
+    'R2: own narrowings and hold-grants must stand under own words, never other_side_called_grants',
+  );
+
+  const add1Rounds = {
+    CR1: '## DECLARED CHAIN\n1. Opening A.\n2. Therefore K holds.',
+    CR2: [
+      'C3 is withdrawn.', // R7: opposing link ID written by Defender -> MUST be refused!
+      'I deny that I conceded it.', // R7: negated denial -> MUST be refused!
+      'I do not concede D2.', // R7: negated denial -> MUST be refused!
+      'I never conceded this claim.', // R7: negated denial -> MUST be refused!
+      '**D1: NARROWED TO:** narrowed scope of D1.',
+    ].join('\n'),
+    CR3: '',
+    CR4: '',
+    DR1: '## DECLARED CHAIN\n1. Counter A.\n2. Therefore K fails.',
+    DR2: [
+      '## C1. NARROWED TO: narrower scope on premise one',
+      '## C1 (LINK 1): NARROWED TO: narrower link one wording',
+      'C1: NARROWED TO (kept): kept clause only',
+      '## C2 (premise 2): WITHDRAWN',
+      'D2 is withdrawn.', // R7: opposing link ID written by Challenger -> MUST be refused!
+      'D1: NARROWED TO: opposing link declaration -> MUST be refused!',
+    ].join('\n'),
+    DR3: '',
+    DR4: '',
+  };
+  const add1Entries = buildKeystoneVsGrantsEntries(add1Rounds);
+  const add1Def = add1Entries.find(e => e.side === 'DEFENDER')!;
+  const add1Chal = add1Entries.find(e => e.side === 'CHALLENGER')!;
+  assert.ok(add1Def.grants.some(g => g.quote.includes('**D1: NARROWED TO:**')));
+  assert.ok(!add1Def.grants.some(g => g.quote.includes('C3 is withdrawn')), 'R7: opposing link ID withdrawal rejected');
+  assert.ok(!add1Def.grants.some(g => g.quote.includes('I deny that I conceded')), 'R7: negated denial rejected');
+  assert.ok(!add1Def.grants.some(g => g.quote.includes('I do not concede')), 'R7: do not concede rejected');
+  assert.ok(!add1Def.grants.some(g => g.quote.includes('I never conceded')), 'R7: never conceded rejected');
+  assert.ok(add1Chal.grants.some(g => g.quote.includes('## C1. NARROWED TO:')));
+  assert.ok(add1Chal.grants.some(g => g.quote.includes('## C1 (LINK 1): NARROWED TO:')));
+  assert.ok(add1Chal.grants.some(g => g.quote.includes('C1: NARROWED TO (kept):')));
+  assert.ok(add1Chal.grants.some(g => g.quote.includes('## C2 (premise 2): WITHDRAWN')));
+  assert.ok(!add1Chal.grants.some(g => g.quote.includes('D2 is withdrawn')), 'R7: opposing link ID rejected for Challenger');
+  assert.ok(!add1Chal.grants.some(g => g.quote.includes('D1: NARROWED TO:')), 'W4 Add 1: opposing link prefix rejected');
+
+  // R3(a): charge with one tagged quote then "The closing then states \"...\"" preserved with BOTH verified lines
+  const r3aRes = extractOpponentContradictionCharges(
+    {
+      CR1: '1. Opening keystone asserts zero prior overlap.',
+      CR4: 'In closing, the two periods overlap in part.',
+      DR4: '## OPPONENT\'S CONTRADICTIONS\n1. [CR1] "Opening keystone asserts zero prior overlap." The closing then states "the two periods overlap in part."',
+    },
+    'DEFENDER',
+    'D1',
+    '1. Opening keystone asserts zero prior overlap.',
+  );
+  assert.equal(r3aRes.keystoneCharges.length, 1, 'R3(a): charge with untagged closing quote must NOT be dropped');
+  assert.equal(r3aRes.keystoneCharges[0].verified_source_lines.length, 2);
+  assert.deepEqual(
+    r3aRes.keystoneCharges[0].verified_source_lines.map(v => v.round),
+    ['CR1', 'CR4'],
+  );
+
+  // R3(b): real stored ts75 DR4 CHANGED D3 with embedded `[CR3]` inside `[CR4]` quote captures BOTH CR1 and CR4!
+  const ts75 = loadRun('ts75');
+  const def75 = buildKeystoneVsGrantsEntries(ts75.rounds, ts75.canonical_checklist).find(e => e.side === 'DEFENDER')!;
+  const ts75D3WithCr4 = def75.other_link_charges.find(
+    c => c.target_link_id === 'D3' && c.verified_source_lines.some(v => v.round === 'CR4'),
+  );
+  assert.ok(ts75D3WithCr4, 'R3(b): embedded [CR3] tag inside [CR4] quoted text must not truncate quote extraction');
+  assert.ok(ts75D3WithCr4.verified_source_lines.some(v => v.round === 'CR1'));
+  assert.ok(ts75D3WithCr4.verified_source_lines.some(v => v.round === 'CR4'));
+
+  // R4(a) + W4 range rule: Oxford comma clears all 4; ranges (`23-26`, `23 to 26`) remain unread!
+  for (const n of [23, 24, 25, 26]) {
+    assert.equal(isNumberedItemNamedInText('CHARGES 23, 24, 25, and 26', n, 'charge'), true);
+    assert.equal(isNumberedItemNamedInText('lines 23, 24, 25, and 26', n, 'line'), true);
+  }
+  assert.equal(isNumberedItemNamedInText('CHARGES 23-26', 24, 'charge'), false, 'Ranges must remain unread');
+  assert.equal(isNumberedItemNamedInText('CHARGES 23-26', 26, 'charge'), false, 'Ranges must remain unread');
+  assert.equal(isNumberedItemNamedInText('CHARGES 23 to 26', 24, 'charge'), false, 'Word ranges must remain unread');
+  assert.equal(isNumberedItemNamedInText('CHARGES 23 to 26', 26, 'charge'), false, 'Word ranges must remain unread');
+
+  // R4(b) + W4 Add 2: Book of Numbers and chapter:verse refs (`1:18`, `17:2`, `18:1`) count 0 lines/charges as named!
+  const numbersText = 'See Numbers 1:18, Numbers 17:2, Numbers 18:1, Numbers 1, 2, no. 5, and line 17:2.';
+  for (const n of [1, 2, 5, 17, 18]) {
+    assert.equal(isNumberedItemNamedInText(numbersText, n, 'charge'), false, `Book of Numbers / chapter:verse must not clear charge ${n}`);
+    assert.equal(isNumberedItemNamedInText(numbersText, n, 'line'), false, `Book of Numbers / chapter:verse must not clear line ${n}`);
+  }
+
+  // R5: Sign-off status goes strictly by keystone charges (naming all 4 CHARGEs + 1 nearest line -> SIGNED_OFF!)
+  const ts76 = loadRun('ts76');
+  const entries76 = buildKeystoneVsGrantsEntries(ts76.rounds, ts76.canonical_checklist);
+  const state76: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'PART_A_ONLY',
+    config: resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, partBEnabled: false }),
+    keystone_grants_entries: entries76,
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings: [],
+    sign_offs: [],
+    completed_at: new Date().toISOString(),
+  };
+  const r5Reply = JSON.stringify({
+    links: [
+      {
+        id: 'D6',
+        side: 'DEFENDER',
+        status: 'STANDS',
+        reason: 'Addressed CHARGES 23, 24, 25, and 26; nearest line is Line 3, which does not speak against D6.',
+      },
+    ],
+  });
+  const soR5 = extractDashboardSignOffFromReply(r5Reply, 'spark', 'blind_judge', 'meta/muse-spark-1.3', 'PANEL_JUDGING', state76, false, 'PART_A');
+  assert.equal(soR5.status, 'SIGNED_OFF', 'R5: naming all keystone charges + nearest line must be SIGNED_OFF');
+  assert.equal(soR5.reviewed, true);
+  assert.deepEqual(soR5.missing_entry_ids, []);
+  assert.ok(soR5.passed_over_lines.length > 0, 'R5: unnamed non-charge lines stay listed for information only');
+
+  // R6: Quoting "I narrow none and concede none" inside reason MUST NOT false-trigger SPARED_ON_KEPT_WORDS!
+  const p1QuotedClean = evaluatePhase1DashboardOutcome(state76, [
+    {
+      seat: 'spark',
+      verdict_ledger: {
+        links: [
+          {
+            id: 'D6',
+            side: 'DEFENDER',
+            is_keystone: true,
+            status: 'STANDS',
+            reason:
+              'Addressed CHARGES 23, 24, 25, and 26. Defender wrote "I narrow none and concede none" in CR4, and on the textual rows the two readings stay distinct.',
+          },
+        ],
+      },
+    },
+  ]);
+  assert.equal(p1QuotedClean.phase1_failed, false, 'R6: quoted kept-words phrase inside quotation marks must not trigger SPARED_ON_KEPT_WORDS');
+
+  // W4 Add 3 + WALL-16752 + WALL-16753 Point 3:
+  // (a) Stored ts71 & ts72 checklists lacking `CK` MUST re-read DR1 cleanly (never printing a DR3/D6 line as DR1!)
+  const ts71 = loadRun('ts71');
+  const chal71 = buildKeystoneVsGrantsEntries(ts71.rounds, ts71.canonical_checklist).find(e => e.side === 'CHALLENGER')!;
+  const chal72 = buildKeystoneVsGrantsEntries(ts72.rounds, ts72.canonical_checklist).find(e => e.side === 'CHALLENGER')!;
+  assert.ok(String(ts71.rounds.DR1 || '').includes(chal71.keystone_line), 'W4 Add 3: ts71 Challenger keystone must come verbatim from DR1');
+  assert.ok(String(ts72.rounds.DR1 || '').includes(chal72.keystone_line), 'W4 Add 3: ts72 Challenger keystone must come verbatim from DR1');
+  assert.equal(chal71.keystone_id, 'CK');
+  assert.equal(chal72.keystone_id, 'CK');
+
+  // (b) When Round 1 conclusion genuinely cannot be found (e.g., empty DR1 + stored ts71/ts72 checklist lacking CK),
+  // prints exact `NOT FOUND IN ROUND 1` under CHALLENGER KEYSTONE, and Phase I + Sign-Off record `NOT_TESTED` (NEVER passed!)
+  const missingR1Entries = buildKeystoneVsGrantsEntries(
+    { ...ts72.rounds, DR1: '' },
+    ts72.canonical_checklist,
+  );
+  const missingChal = missingR1Entries.find(e => e.side === 'CHALLENGER')!;
+  assert.equal(missingChal.keystone_line, PART_A_KEYSTONE_NOT_FOUND_LABEL);
+  assert.equal(missingChal.keystone_num, 0);
+  const missingState: BadTestimonyDashboardState = {
+    ...state76,
+    keystone_grants_entries: missingR1Entries,
+  };
+  const missingPage = formatDashboardPartABlock(missingState);
+  assert.ok(missingPage.includes(`CHALLENGER KEYSTONE\n${PART_A_KEYSTONE_NOT_FOUND_LABEL}`));
+  const p1NotTested = evaluatePhase1DashboardOutcome(missingState, [
+    {
+      seat: 'spark',
+      verdict_ledger: {
+        links: [{ id: 'D5', side: 'DEFENDER', is_keystone: true, status: 'CONCEDED', reason: 'Conceded.' }],
+      },
+    },
+  ]);
+  assert.equal(p1NotTested.not_tested_sides.length, 1);
+  assert.equal(p1NotTested.not_tested_sides[0].side, 'CHALLENGER');
+  assert.ok(p1NotTested.findings.some(f => f.side === 'CHALLENGER' && f.trigger === 'NOT_TESTED'));
+  const soNotTested = extractDashboardSignOffFromReply(
+    'Reviewed.',
+    'spark',
+    'blind_judge',
+    'meta/muse-spark-1.3',
+    'PANEL_JUDGING',
+    missingState,
+    false,
+    'PART_A',
+  );
+  assert.equal(soNotTested.status, 'NOT_TESTED', 'WALL-16753 Point 3: missing Round 1 keystone must record NOT_TESTED, never SIGNED_OFF');
+  assert.equal(soNotTested.reviewed, false);
+  const mdNotTested = renderBadTestimonyDashboardTranscriptSection(missingState, [
+    { seat: 'spark', verdict_ledger: { links: [{ id: 'D5', side: 'DEFENDER', is_keystone: true, status: 'CONCEDED', reason: 'Conceded.' }] } },
+  ]);
+  assert.ok(mdNotTested.includes('NOT TESTED'), 'Transcript diagnostic must display NOT TESTED');
 });
