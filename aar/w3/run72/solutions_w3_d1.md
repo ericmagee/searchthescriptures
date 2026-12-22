@@ -55,3 +55,12 @@ A separate checklist item for each ASSUMES charge (F5) would be a code change. S
 ## 6. CORRECTION TO S1 (W1's check)
 
 MY ERROR: S1 as drafted dropped the older text's own limit, which F4 quotes: "A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact. ... UNEXHIBITED applies only when no [L4] with its stated lower layers supplies the fact." The defender marked Mary's descent as an [L4] with rows, so the ASSUMED-FACT half does not reach D5; the BORROWED-STEP half does. Without the limit the assumed-fact half would also turn the Oracle's own marked inferences. S1 must carry the limit sentence. W1 holds the wording from here; W4 replays both forms.
+
+## 7. W4's CHECK (file aar/w4/run72/w3_solutions_check_w4.md), result per item
+
+- F4, F5: CONFIRMED (Central Enforcer and Oversight by code only; their prompts are not stored).
+- F2: IN PART. MY ERROR: I wrote the circle as inside the [CR3] D5 block; that block lays Matthew 1:20 as its own [L3]. The circle is between two witness answers (premise 2 and premise 3), not in the block.
+- S1 as first drafted: NOT a restoration. It drops the older limits, contradicts the live "UNFOOTED_L4 ONLY when" sentence and the Oversight VETO sentence, and would turn the Oracle's own C2 in Run 72. W4 reads the borrowed-step half as most likely not reaching D5 either. S1 is WITHDRAWN in this form; judge-side wording is W1's to carry.
+- S2: gives no result where there is no row to quote; reason field MAX is 160 characters. Weak as drafted.
+- S3: supported by the record; its form against intake line 741 is still to be settled (the operator's call if the forms conflict).
+- X3: YES, a defender grant quoted by the Oracle was filed as the Oracle's own closing statement (bug). X4: NO. All four rows read NOT A CONTRADICTION; neither touched the result.
