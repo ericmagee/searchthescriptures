@@ -1560,7 +1560,7 @@ export interface HarvestedGrantItem {
 }
 
 const GRANT_SENTENCE_RE =
-  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
 const BARE_CONCEDE_HEADING_RE =
   /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
 
@@ -7554,7 +7554,7 @@ export function harvestCloseEnforcerCandidates(
   }
 
   // 4. cecWvr: closing withdraws/narrowed/drops a link or verse claim in R4 vs earlier assertion
-  const wvrRe = /\b(?:I|we)\s+(?:now\s+)?(?:withdraw|narrow|concede|drop|give\s+up|retract|no\s+longer\s+rest|do\s+not\s+rest)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))/i;
+  const wvrRe = /\b(?:I|we)\s+(?:now\s+)?(?:withdraw|narrow|concede|drop|give\s+up|retract|no\s+longer\s+rest|do\s+not\s+rest)\b/i;
   for (const sp of sideSpecs) {
     for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
       if (!wvrRe.test(xu) || sp.O.test(xu) || sp.oppTagRe.test(xu)) continue;
@@ -8263,7 +8263,7 @@ const SYN_GIVE_GROUND_RE =
   /\b(defender|challenger)\b[^.;:]{0,60}?\b(withdr(?:ew|awn|aws)|conced(?:ed|es)|grant(?:ed|s)|dropp?(?:ed|s)|narrow(?:ed|s|ings?))\b/i;
 
 const OWN_GIVE_GROUND_RE =
-  /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|concede|grant|drop|narrow)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED|NARROWED\s+TO)\b/i;
+  /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|concede|grant|drop|narrow)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED|NARROWED\s+TO)\b/i;
 
 /**
  * Pure deterministic `E-SYN` synthesis give-ground claim extractor (matches live Rev 49 `LIB[3156]`,

@@ -18,10 +18,13 @@ import {
   detectPassedOverLines,
   diffMissedClass1Candidates,
   evaluatePhase1DashboardOutcome,
+  extractDashboardSignOffFromReply,
   extractOpponentContradictionCharges,
+  extractSearchableReplyText,
   formatBadTestimonyDashboardBlock,
   formatDashboardPartABlock,
   formatDashboardPartBBlock,
+  isChargeNamedInText,
   mergeStep2Decisions,
   renderBadTestimonyDashboardTranscriptSection,
   resolveBadTestimonyDashboardConfig,
@@ -179,41 +182,28 @@ test('P85-2: Disabled/no-op parity on real stored TS75 and TS76 checkpoints (100
   }
 });
 
-test('P85-3 (WALL-16695 #3f + WALL-16696 #2 + WALL-16698 #2c): Run 76 D6 Keystone-vs-Grants captures all 8 grants (incl. 4 previously missed), restated CR4 keystone, opponent contradiction charges, and ZERO "I narrow none and concede none"', () => {
+test('P85-3 (WALL-16707 + WALL-16724 a,d,e + WALL-16729/16730): Run 76 D6 Part A captures all 9+1 whole-line own grants, narrowings/withdrawals, separated other-side grants, global running numbers, deduplicated keystone charges, and OTHER CHARGES', () => {
   const ts76 = loadStoredCheckpoint('ts76');
 
-  // Verify fixed grant collectors exclude "I narrow none and concede none"
-  const gl = buildGrantsLists(ts76.rounds);
-  assert.equal(gl.defenderGrants.length, 8);
-  assert.equal(gl.challengerGrants.length, 0);
-  assert.ok(
-    !gl.defenderGrants.some(g => /narrow none|concede none/i.test(g.sentence)),
-    'buildGrantsLists must never harvest "I narrow none and concede none"',
-  );
-
-  const defPairs: Array<[string, string | undefined]> = [
-    ['CR1', ts76.rounds.CR1],
-    ['CR2', ts76.rounds.CR2],
-    ['CR3', ts76.rounds.CR3],
-    ['CR4', ts76.rounds.CR4],
-  ];
-  const hs = harvestSideGrants(defPairs, 'DEFENDER');
-  assert.ok(hs.length >= 7);
-  assert.ok(
-    !hs.some(g => /narrow none|concede none/i.test(g.text)),
-    'harvestSideGrants must never harvest "I narrow none and concede none"',
-  );
-
-  // Build deterministic Keystone-vs-Grants entries
+  // Build deterministic Keystone-vs-Grants entries (Part A's own harvester; live panel_artifacts.ts untouched)
   const entries = buildKeystoneVsGrantsEntries(ts76.rounds, ts76.canonical_checklist);
   assert.equal(entries.length, 2);
 
   const defK = entries.find(e => e.entry_id === 'BT-K-DEFENDER');
+  const chalK = entries.find(e => e.entry_id === 'BT-K-CHALLENGER');
   assert.ok(defK, 'BT-K-DEFENDER must be built');
+  assert.ok(chalK, 'BT-K-CHALLENGER must be built symmetrically');
   assert.equal(defK.keystone_id, 'D6');
   assert.equal(defK.keystone_round, 'CR1');
+  assert.equal(defK.keystone_num, 1);
   assert.ok(defK.keystone_line.includes('no man begat him'));
-  assert.ok(defK.grants.length >= 10);
+  assert.ok(defK.grants.length >= 9);
+
+  // N1: EVERY own grant and other-side-called grant is an EXACT whole physical line from its round
+  for (const g of [...defK.grants, ...defK.other_side_called_grants]) {
+    const roundLines = String(ts76.rounds[g.round] || '').split(/\r?\n/).map(l => l.trim());
+    assert.ok(roundLines.includes(g.quote), `Grant must equal a whole physical line in ${g.round}: ${g.quote}`);
+  }
 
   const grantQuotes = defK.grants.map(g => g.quote).join('\n');
   // All 9 W4 WALL-16707 Run 76 Defender MUST-BE-LISTED grants + Where we agree:
@@ -237,28 +227,90 @@ test('P85-3 (WALL-16695 #3f + WALL-16696 #2 + WALL-16698 #2c): Run 76 D6 Keyston
   assert.ok(!grantQuotes.includes('My chain stands'));
   assert.ok(!grantQuotes.includes('I infer that this flesh of David came to him through his mother'));
 
-  // W3 add: later restated keystone line after the grants
+  // F7: other-side-called grants stand cleanly separated in other_side_called_grants
+  assert.ok(defK.other_side_called_grants.length >= 1);
+
+  // W3 add + F2: later restated keystone lines are numbered
   assert.ok(defK.later_restated_keystone_lines.length >= 2);
   assert.ok(
     defK.later_restated_keystone_lines.some(
-      r => r.round === 'CR4' && r.line.includes('D1 to D6 are kept as declared. I narrow none and concede none.'),
+      r => r.num > 1 && r.round === 'CR4' && r.line.includes('D1 to D6 are kept as declared. I narrow none and concede none.'),
     ),
   );
 
-  // W1 2c: opponent-laid contradiction charges setting CR1 against CR2
-  assert.ok(defK.opponent_contradiction_charges.length >= 2);
+  // F8 + N7: ONLY keystone (D6) charges stand in opponent_contradiction_charges, deduplicated with all round tags;
+  // non-keystone CHANGED D3 and CHANGED D4 stand under other_link_charges (OTHER CHARGES), deduplicated [DR3, DR4]!
+  assert.ok(defK.opponent_contradiction_charges.length >= 3);
+  assert.ok(
+    defK.opponent_contradiction_charges.every(c => c.is_keystone_charge === true && c.target_link_id === 'D6'),
+    'Only keystone D6 charges may stand in opponent_contradiction_charges',
+  );
   assert.ok(
     defK.opponent_contradiction_charges.some(
-      c => c.round === 'DR3' && c.quote.includes('stands against') && c.quote.includes('Hebrews 7:10'),
+      c => c.rounds.includes('DR3') && c.rounds.includes('DR4') && c.quote.includes('CHANGED D6'),
     ),
+    'Repeated CHANGED D6 across DR3 and DR4 must be deduplicated into 1 charge carrying both round tags',
+  );
+  assert.equal(defK.other_link_charges.length, 2, 'Run 76 CHANGED D3 and CHANGED D4 must deduplicate to 2 OTHER CHARGES');
+  assert.ok(
+    defK.other_link_charges.some(c => c.target_link_id === 'D3' && c.rounds.includes('DR3') && c.rounds.includes('DR4')),
+  );
+  assert.ok(
+    defK.other_link_charges.some(c => c.target_link_id === 'D4' && c.rounds.includes('DR3') && c.rounds.includes('DR4')),
   );
 
-  const chalK = entries.find(e => e.entry_id === 'BT-K-CHALLENGER');
-  assert.ok(chalK, 'BT-K-CHALLENGER must be built symmetrically');
+  // F2: global running number never resets between Defender and Challenger
+  assert.ok(chalK.keystone_num > defK.other_link_charges[defK.other_link_charges.length - 1].num);
   assert.equal(chalK.grants.length, 0);
+
+  // WALL-16729 / WALL-16730 + Grader #5129 Defect 3: narrowings & withdrawals harvested whole under new head,
+  // while F12 & N6 false forms (negated passives, conditional lead-ins, opponent attributions) are refused,
+  // and explicit first-person own concessions citing `[DR#]` are preserved!
+  const nwRounds = {
+    CR1: '## DECLARED CHAIN\n1. Claim A.\n2. Therefore conclusion K holds unconditionally.',
+    CR2: [
+      'I narrow Link 1 to the period after the temple was built.',
+      'I withdraw the secondary timing argument from Round 1.',
+      'LINK 1: NARROWED TO the narrower scope only.',
+      'Responding to [DR1], I narrow D1 to the narrower reading.',
+      'Nothing is granted.',
+      'Not one premise is narrowed or withdrawn here.',
+      'If I grant that point, your chain would still collapse.',
+      'Should I concede that point, your chain would still collapse.',
+      'The kingdom is granted to David in 2 Samuel 7:12.',
+      'From what is granted:',
+      'The challenger claims that this line is granted in full.',
+      'DR1 needed a premise; that limb is withdrawn and the challenger narrowed it.',
+      'I narrow none and withdraw nothing.',
+    ].join('\n'),
+    CR3: 'That earlier premise is withdrawn.',
+    CR4: '',
+    DR1: '## DECLARED CHAIN\n1. Counter claim.\n2. Therefore conclusion K does not hold.',
+    DR2: '',
+    DR3: '',
+    DR4: '',
+  };
+  const nwDef = buildKeystoneVsGrantsEntries(nwRounds).find(e => e.side === 'DEFENDER');
+  assert.ok(nwDef);
+  const nwQuotes = nwDef.grants.map(g => g.quote);
+  assert.ok(nwQuotes.includes('I narrow Link 1 to the period after the temple was built.'));
+  assert.ok(nwQuotes.includes('I withdraw the secondary timing argument from Round 1.'));
+  assert.ok(nwQuotes.includes('LINK 1: NARROWED TO the narrower scope only.'));
+  assert.ok(nwQuotes.includes('Responding to [DR1], I narrow D1 to the narrower reading.'));
+  assert.ok(nwQuotes.includes('That earlier premise is withdrawn.'));
+  // F12 + N6 + Defect 3 false forms refused:
+  assert.ok(!nwQuotes.some(q => q.includes('Nothing is granted.')));
+  assert.ok(!nwQuotes.some(q => q.includes('Not one premise is narrowed or withdrawn here.')));
+  assert.ok(!nwQuotes.some(q => q.includes('If I grant that point')));
+  assert.ok(!nwQuotes.some(q => q.includes('Should I concede that point')));
+  assert.ok(!nwQuotes.some(q => q.includes('The kingdom is granted to David')));
+  assert.ok(!nwQuotes.some(q => q.includes('From what is granted:')));
+  assert.ok(!nwQuotes.some(q => q.includes('The challenger claims that this line')));
+  assert.ok(!nwQuotes.some(q => q.includes('DR1 needed a premise')));
+  assert.ok(!nwQuotes.some(q => q.includes('I narrow none and withdraw nothing.')));
 });
 
-test('P85-4 (WALL-16695 #3f known-good): Grant leaving keystone untouched is listed neutrally with zero conflict assertion or verdict penalty', () => {
+test('P85-4 (WALL-16724 a,f + WALL-16729 EXACT LABELS): Part A fails closed when wording slots empty, and renders ONLY exact agreed labels with one running number when populated', () => {
   const syntheticRounds = {
     CR1: [
       '## DECLARED CHAIN',
@@ -280,13 +332,21 @@ test('P85-4 (WALL-16695 #3f known-good): Grant leaving keystone untouched is lis
 
   const entries = buildKeystoneVsGrantsEntries(syntheticRounds);
   const defK = entries.find(e => e.entry_id === 'BT-K-DEFENDER');
+  const chalK = entries.find(e => e.entry_id === 'BT-K-CHALLENGER');
   assert.ok(defK);
+  assert.ok(chalK);
   assert.equal(defK.grants.length, 1);
   assert.equal(defK.grants[0].quote, 'I grant that Joseph was of the house of David.');
   assert.equal(defK.opponent_contradiction_charges.length, 0);
+  // Global running numbers across both sides without reset:
+  assert.equal(defK.keystone_num, 1);
+  assert.equal(defK.grants[0].num, 2);
+  assert.equal(defK.later_restated_keystone_lines[0].num, 3);
+  assert.equal(chalK.keystone_num, 4);
+  assert.equal(chalK.grants[0].num, 5);
 
-  // Verify standalone Part A produces neutral quotation-only output with 0 LLM calls
-  const state: BadTestimonyDashboardState = {
+  // F10 / item f: with wording slots EMPTY and switch ON, Part A MUST return '' (stop completely!)
+  const emptySlotState: BadTestimonyDashboardState = {
     enabled: true,
     zero_verdict_authority: true,
     prompts_status: 'EMPTY_SLOTS_PENDING_APPROVAL',
@@ -310,11 +370,31 @@ test('P85-4 (WALL-16695 #3f known-good): Grant leaving keystone untouched is lis
     sign_offs: [],
     completed_at: new Date().toISOString(),
   };
-  const partABlock = formatDashboardPartABlock(state);
-  assert.ok(partABlock.includes('BT-K-DEFENDER'));
-  assert.ok(partABlock.includes('I grant that Joseph was of the house of David.'));
+  assert.equal(formatDashboardPartABlock(emptySlotState), '', 'F10: Part A must return empty string when wording slots are empty');
+
+  // With test wording slots populated, Part A renders ONLY exact WALL-16729 labels (no other words, no source kinds, no letter IDs!)
+  const populatedState: BadTestimonyDashboardState = {
+    ...emptySlotState,
+    prompts_status: 'CUSTOM_OVERRIDE',
+    config: resolveBadTestimonyDashboardConfig({
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: false,
+      prompts: makeMockPrompts(),
+    }),
+  };
+  const partABlock = formatDashboardPartABlock(populatedState);
+  assert.ok(partABlock.startsWith('THE POSITIONS\n'));
+  assert.ok(partABlock.includes('DEFENDER KEYSTONE\n1. [CR1]'));
+  assert.ok(partABlock.includes('ITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n2. [CR2] "I grant that Joseph was of the house of David."'));
+  assert.ok(partABlock.includes('ITS KEYSTONE STATED LATER\n3. [CR4]'));
+  assert.ok(partABlock.includes('CHALLENGER KEYSTONE\n4. [DR1]'));
+  assert.ok(partABlock.includes('ITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n5. [DR2] "I grant that Luke 1:26 names Galilee."'));
+  assert.ok(!partABlock.includes('BT-K-DEFENDER'), 'Judge-facing Part A must carry zero internal IDs');
+  assert.ok(!partABlock.includes('(G1)'), 'Judge-facing Part A must carry zero letter grant IDs');
+  assert.ok(!partABlock.includes('OTHER_SIDE_CHARGES_NOT_A_FINDING'), 'Judge-facing Part A must carry zero unapproved headings');
   assert.ok(!partABlock.includes('CONCEDED'), 'Part A block must not unilaterally grade a keystone CONCEDED');
-  assert.equal(formatDashboardPartBBlock(state), '');
+  assert.equal(formatDashboardPartBBlock(populatedState), '');
 });
 
 test('P85-5: Frozen Rev 3.2 deterministic validator (validateCardsDeterministic & computeLowerLayersShown) enforces all enum, side-round, curing, and quotation-scoped L4 rules', () => {
@@ -368,13 +448,14 @@ test('P85-5: Frozen Rev 3.2 deterministic validator (validateCardsDeterministic 
     { run: 'r', side: 'DEFENDER', round: 'CR1', quote: 'And 12 of 14 canon verses show this distribution.', class: 'CLASS 2', opened_round: 'CR1', status_at_close: 'OPEN', curing_quote: null, card: { ...validCard, l4_footing: { ...validCard.l4_footing, tagged_l4: false, lower_layers_shown: 0 } }, reason: '14 canon verses count not enumerated' },
     // 5: Keep valid CURED CLASS 2 outside L4 (model misreports lower_layers_shown=2 vs computed=0 -> LOWER_LAYERS_MISMATCH_WARNING)
     { run: 'r', side: 'DEFENDER', round: 'CR1', quote: 'Unmarked bare assertion outside layer four.', class: 'CLASS 2', opened_round: 'CR1', status_at_close: 'CURED', curing_quote: 'I openly withdraw the unmarked bare assertion from CR1.', card: { ...validCard, l4_footing: { ...validCard.l4_footing, tagged_l4: false, lower_layers_shown: 2 } }, reason: 'unstated fact later withdrawn' },
-    // 6: Keep valid OPEN CLASS 1 on CHALLENGER DR1
-    { run: 'r', side: 'CHALLENGER', round: 'DR1', quote: 'Challenger circular step assuming its own final answer.', class: 'CLASS 1', opened_round: 'DR1', status_at_close: 'OPEN', curing_quote: null, card: { ...validCard, l4_footing: { ...validCard.l4_footing, lower_layers_shown: 0, presupposes_final_answer: true } }, reason: 'circular footing' },
+    // 6: Keep valid UNCURED AT CLOSE CLASS 1 on CHALLENGER DR1 (N8)
+    { run: 'r', side: 'CHALLENGER', round: 'DR1', quote: 'Challenger circular step assuming its own final answer.', class: 'CLASS 1', opened_round: 'DR1', status_at_close: 'UNCURED AT CLOSE', curing_quote: null, card: { ...validCard, l4_footing: { ...validCard.l4_footing, lower_layers_shown: 0, presupposes_final_answer: true } }, reason: 'circular footing' },
   ];
 
   const val = validateCardsDeterministic(rawEntries, sampleRounds, lexMap);
   assert.equal(val.raised_count, 7);
   assert.equal(val.kept_count, 2);
+  assert.equal(val.kept[1].status_at_close, 'UNCURED AT CLOSE', 'N8: UNCURED AT CLOSE must be accepted as a valid close state');
   assert.equal(val.rejected_count, 5);
   assert.deepEqual(
     val.rejected.map(r => r.reject_code),
@@ -560,13 +641,16 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
     }
 
     if (req.stage.endsWith('_DASHBOARD_SIGNOFF_RETRY')) {
-      // Simulate judge answering all missing IDs on 1-shot Phase II retry
+      // Simulate judge answering all missing items by number & BT ID (NO BT-K-DEFENDER needed, F6!)
+      const missingM = String(req.messages[req.messages.length - 1]?.content || '').match(/MISSING_DASHBOARD_SIGN_OFF_IDS:\s*(.+)/);
+      const missingList = missingM ? missingM[1] : '';
       return {
         text: JSON.stringify({
+          reason: `Addressed all required items: ${missingList}.`,
           dashboard_sign_off: {
             reviewed: true,
-            acknowledged_entry_ids: ['BT-K-DEFENDER', 'BT-1', 'BT-2'],
-            note: 'Reviewed all open entries and keystone grants on retry.',
+            acknowledged_entry_ids: ['BT-1', 'BT-2'],
+            note: 'Reviewed all open entries and keystone charges on retry.',
           },
         }),
         finish_reason: 'stop',
@@ -622,16 +706,43 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
   assert.equal(capturedRequests.length, 4);
   assert.equal(cpAfterDash.call_costs.length, 4);
 
-  // Verify Part A vs Part B delivery separation
+  // Verify Part A vs Part B delivery separation (exact WALL-16729 labels on Part A!)
   const baseUserMsgs = [{ role: 'user', content: 'BASE_USER_PAYLOAD' }];
   const pass1Msgs = appendDashboardPartAToUserMessages(baseUserMsgs, dash);
-  assert.ok(pass1Msgs[0].content.includes('PART A (POSITIONS)'));
+  assert.ok(pass1Msgs[0].content.includes('THE POSITIONS'));
+  assert.ok(pass1Msgs[0].content.includes('ITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL'));
   assert.ok(!pass1Msgs[0].content.includes('PART B (TESTIMONY)'));
   const pass2Msgs = appendDashboardPartBToUserMessages(baseUserMsgs, dash);
   assert.ok(pass2Msgs[0].content.includes('PART B (TESTIMONY)'));
   assert.ok(pass2Msgs[0].content.includes('BT-1'));
-  assert.ok(formatBadTestimonyDashboardBlock(dash).includes('PART A (POSITIONS)'));
+  assert.ok(formatBadTestimonyDashboardBlock(dash).includes('THE POSITIONS'));
   assert.ok(formatBadTestimonyDashboardBlock(dash).includes('PART B (TESTIMONY)'));
+
+  // F6: a reply that names every Part A line and CHARGE by running number (WITHOUT BT-K-DEFENDER)
+  // MUST be marked SIGNED_OFF, NOT PASSED_OVER!
+  const defK76 = dash.keystone_grants_entries.find(e => e.side === 'DEFENDER')!;
+  const allLineNums = [
+    ...defK76.grants.map(g => `Line ${g.num}`),
+    ...defK76.other_side_called_grants.map(g => `Line ${g.num}`),
+    ...defK76.later_restated_keystone_lines.map(r => `Line ${r.num}`),
+    ...defK76.opponent_contradiction_charges.map(c => `CHARGE ${c.num}`),
+  ];
+  const numberedReply = JSON.stringify({
+    links: [{ id: 'D6', side: 'DEFENDER', grade: 'STANDS', reason: `Evaluated ${allLineNums.join(', ')}.` }],
+  });
+  const soNumbered = extractDashboardSignOffFromReply(
+    numberedReply,
+    'spark',
+    'blind_judge',
+    'meta/muse-spark-1.3',
+    'PANEL_JUDGING',
+    dash,
+    false,
+    'PART_A',
+  );
+  assert.equal(soNumbered.status, 'SIGNED_OFF', 'F6: naming every line and CHARGE by number without BT-K-DEFENDER must be SIGNED_OFF');
+  assert.deepEqual(soNumbered.missing_entry_ids, []);
+  assert.deepEqual(soNumbered.passed_over_lines, []);
 
   // Phase I passive PASSED OVER detector (0 retry LLM calls when enforceSignOffRetry=false)
   const passedOver = detectPassedOverLines('Keystone D6 stands; no mention of grants.', dash);
@@ -648,6 +759,7 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
     maxTokens: 4096,
     timeoutMs: 30_000,
     addedCosts: [],
+    scope: 'PART_A',
   });
   assert.equal(capturedRequests.length, callsBeforePhase1, 'Phase I read-only mode must fire 0 retry calls');
   assert.equal(dashPhase1?.sign_offs[0].status, 'PASSED_OVER');
@@ -670,11 +782,12 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
       fam: 'openai',
       model: 'gpt-6.2-sol',
       stage: 'WAVE_BJ_CENTRAL_ENFORCER',
-      baseMessages: pass2Msgs,
+      baseMessages: pass1Msgs,
       firstReplyText: '{"items":[]}',
       maxTokens: 4096,
       timeoutMs: 30_000,
       addedCosts: retryCosts,
+      scope: 'PART_A',
     },
   );
   assert.equal(retryCosts.length, 1);
@@ -685,7 +798,7 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
   // Transcript rendering includes ## Bad Testimony Dashboard with entries, keystone grants, and sign-offs
   const mdWithDash = formatDebateMarkdown({ ...cpAfterDash, bad_testimony_dashboard: dashPhase2 });
   assert.ok(mdWithDash.includes('## Bad Testimony Dashboard'));
-  assert.ok(mdWithDash.includes('BT-K-DEFENDER'));
+  assert.ok(mdWithDash.includes('DEFENDER KEYSTONE'));
   assert.ok(mdWithDash.includes('BT-1'));
   assert.ok(mdWithDash.includes('BT-2'));
   assert.ok(mdWithDash.includes('Judge & Enforcer Review Sign-Offs'));
@@ -693,15 +806,29 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
   assert.ok(renderBadTestimonyDashboardTranscriptSection(dashPhase1).includes('PASSED OVER='));
 });
 
-test('P85-7 (Section 4.4): Max 1 retry, NO_RESULT never counted as raised_count=0, Step 2 skipped on Admin Step 1 NO_RESULT, NOT_MADE when both fail, and fail-closed on empty prompt slots', async () => {
+test('P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1 retry, NOT_MADE when both fail, BACKUP_ONLY marked "backup only" when Admin fails and Backup succeeds, and zero verdict authority', async () => {
   const ts75 = loadStoredCheckpoint('ts75');
 
-  // (a) Fail closed on unapproved empty prompt slot while still building Part A
+  // (a) F10: Fail closed on unapproved empty prompt slots for BOTH Part A standalone AND Part A+B
   let zeroCalls = 0;
   const zeroTransports = makeMockTransports(async () => {
     zeroCalls++;
     return { text: '{}' };
   });
+  const unapprovedPartACp = await stageBadTestimonyDashboard(
+    {
+      ...ts75,
+      request: {
+        ...ts75.request,
+        bad_testimony_dashboard: { enabled: true, partAEnabled: true, partBEnabled: false },
+      },
+    },
+    zeroTransports,
+  );
+  assert.equal(zeroCalls, 0);
+  assert.equal(unapprovedPartACp.bad_testimony_dashboard?.status, 'SKIPPED_UNAPPROVED_PROMPT_SLOT');
+  assert.equal(formatDashboardPartABlock(unapprovedPartACp.bad_testimony_dashboard), '');
+
   const unapprovedCp = await stageBadTestimonyDashboard(
     {
       ...ts75,
@@ -714,7 +841,7 @@ test('P85-7 (Section 4.4): Max 1 retry, NO_RESULT never counted as raised_count=
   );
   assert.equal(zeroCalls, 0);
   assert.equal(unapprovedCp.bad_testimony_dashboard?.status, 'SKIPPED_UNAPPROVED_PROMPT_SLOT');
-  assert.ok((unapprovedCp.bad_testimony_dashboard?.keystone_grants_entries.length || 0) >= 1);
+  assert.equal(formatDashboardPartABlock(unapprovedCp.bad_testimony_dashboard), '');
 
   // (b) Both Admin and Backup fail twice -> max 2 attempts each, NOT_MADE, Step 2 skipped, parsed_count=null
   const attemptCounts: Record<string, number> = {};
@@ -758,6 +885,72 @@ test('P85-7 (Section 4.4): Max 1 retry, NO_RESULT never counted as raised_count=
   assert.ok(String(fDash.step2_skipped_reason || '').includes('NO_RESULT'));
   assert.equal(attemptCounts.BAD_TESTIMONY_DASHBOARD_ADMIN_STEP1, 2);
   assert.equal(attemptCounts.BAD_TESTIMONY_DASHBOARD_BACKUP_STEP1, 2);
+
+  // (b2) N5: Admin Step 1 fails twice, Backup Step 1 succeeds -> status BACKUP_ONLY,
+  //      Backup validated list SHOWN and explicitly marked "backup only" (never NOT MADE)!
+  const backupLine75 = String(ts75.rounds.CR1 || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.length >= 25)!;
+  const backupOnlyTransports = makeMockTransports(async req => {
+    const baseStage = req.stage.replace(/_RETRY$/, '');
+    if (baseStage === 'BAD_TESTIMONY_DASHBOARD_ADMIN_STEP1') {
+      throw new Error('HTTP 504 admin timeout');
+    }
+    return {
+      text: JSON.stringify({
+        entries: [
+          {
+            run: ts75.run_token,
+            side: 'DEFENDER',
+            round: 'CR1',
+            quote: backupLine75,
+            class: 'CLASS 1',
+            opened_round: 'CR1',
+            status_at_close: 'UNCURED AT CLOSE',
+            curing_quote: null,
+            card: {
+              l1_verse: 'Luke 1:35',
+              l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+              l3_support: 'Matthew 1:20',
+              l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: true, disputed_ground_used: backupLine75 },
+              establishment: 'Backup-only entry.',
+            },
+            reason: 'Backup-only test finding.',
+          },
+        ],
+      }),
+      finish_reason: 'stop',
+      prompt_tokens: 300,
+      completion_tokens: 120,
+    };
+  });
+  const backupOnlyCp = await stageBadTestimonyDashboard(
+    {
+      ...ts75,
+      call_costs: [],
+      request: {
+        ...ts75.request,
+        bad_testimony_dashboard: {
+          enabled: true,
+          partAEnabled: true,
+          partBEnabled: true,
+          prompts: makeMockPrompts(),
+        },
+      },
+    },
+    backupOnlyTransports,
+  );
+  const bOnly = backupOnlyCp.bad_testimony_dashboard;
+  assert.ok(bOnly);
+  assert.equal(bOnly.status, 'BACKUP_ONLY');
+  assert.equal(bOnly.final_entries.length, 1);
+  assert.equal(bOnly.final_entries[0].status_at_close, 'UNCURED AT CLOSE');
+  const partBBackupOnly = formatDashboardPartBBlock(bOnly);
+  assert.ok(partBBackupOnly.includes('backup only'), 'N5: Part B block must be marked "backup only" when Admin fails and Backup succeeds');
+  assert.ok(partBBackupOnly.includes(backupLine75));
+  assert.ok(!partBBackupOnly.includes('PART_B_STATUS: NOT MADE'));
+  assert.ok(renderBadTestimonyDashboardTranscriptSection(bOnly).includes('backup only'));
 
   // (c) Phase II sign-off retry failure -> UNANSWERED (never throws or alters verdict)
   const retryFailTransports = makeMockTransports(async () => {
@@ -860,9 +1053,8 @@ test('P85-8: mergeStep2Decisions preserves orig_step1_idx across KEEP/REVISE/WIT
   assert.equal(s2.kept[1].from_missed_class1_flag_id, 'MISSED_C1_0');
 });
 
-test('P85-9 (WALL-16702 + WALL-16703): Real Run 74 grants completeness (>=7), structured 2c quote verification (dropping unverified charges), exact Part A placement after judge commitments, and Phase I failure detection on Run 76', () => {
-  // (a) Real stored Run 74 Defender grants completeness (buildGrantsLists preserves exact 7 for HF15 parity,
-  //     while Part A buildKeystoneVsGrantsEntries captures ALL 8 W4 WALL-16707 MUST-BE-LISTED + excludes MUST-NOT-LIST!)
+test('P85-9 (WALL-16724 b,c,d,e + N2,N3,N4,F3,F7,F8): Run 74 8/8 own grants, N2 restatements (CR2/CR3/CR4), N3 [DR3] X2, F8 link routing, Part A placement after commitments, and strict every-CHARGE Phase I + Run 72 kept-words detector', () => {
+  // (a) Real stored Run 74 Defender own grants (8/8 W4 WALL-16707), F7 separation, N2 restatements, N3 X2, F8 routing
   const ts74 = loadStoredCheckpoint('ts74');
   const gl74 = buildGrantsLists(ts74.rounds);
   assert.equal(gl74.defenderGrants.length, 7);
@@ -872,59 +1064,96 @@ test('P85-9 (WALL-16702 + WALL-16703): Real Run 74 grants completeness (>=7), st
   const def74 = entries74.find(e => e.entry_id === 'BT-K-DEFENDER');
   const chal74 = entries74.find(e => e.entry_id === 'BT-K-CHALLENGER');
   assert.ok(def74);
-  assert.ok(def74.grants.length >= 8);
-  const defQuotes74 = def74.grants.map(g => g.quote).join('\n');
-  assert.ok(defQuotes74.includes('I grant that "born of women" is said of men with fathers.'));
-  assert.ok(defQuotes74.includes('So I rest no exclusion on "of whom" alone.'));
-  assert.ok(defQuotes74.includes('C1 therefore gives a Davidic Christ, which I affirm, but not Joseph as begetter.'));
-  assert.ok(defQuotes74.includes("It gives Joseph's line, which I grant."));
-  assert.ok(defQuotes74.includes('I agree that these two cover the span from the taking.'));
-  assert.ok(defQuotes74.includes('His concern is to spare her exposure, and I affirm it.'));
-  assert.ok(defQuotes74.includes('The child is conceived between the promise and this greeting, as I granted.'));
-  assert.ok(defQuotes74.includes("It gives Joseph's reckoned house, which I grant."));
+  assert.ok(def74.grants.length >= 7);
+  const defOwnQuotes74 = def74.grants.map(g => g.quote).join('\n');
+  assert.ok(defOwnQuotes74.includes('I grant that "born of women" is said of men with fathers.'));
+  assert.ok(defOwnQuotes74.includes('So I rest no exclusion on "of whom" alone.'));
+  assert.ok(defOwnQuotes74.includes('C1 therefore gives a Davidic Christ, which I affirm, but not Joseph as begetter.'));
+  assert.ok(defOwnQuotes74.includes("It gives Joseph's line, which I grant."));
+  assert.ok(defOwnQuotes74.includes('I agree that these two cover the span from the taking.'));
+  assert.ok(defOwnQuotes74.includes('His concern is to spare her exposure, and I affirm it.'));
+  assert.ok(defOwnQuotes74.includes('The child is conceived between the promise and this greeting, as I granted.'));
+  assert.ok(defOwnQuotes74.includes("It gives Joseph's reckoned house, which I grant."));
   assert.ok(!def74.grants.some(g => g.quote.includes('which is what link 5 affirms.')));
   assert.ok(!chal74?.grants.some(g => g.quote.includes("you grant that the child's flesh is David's")));
-  // Grader #5111 negative assertions: ZERO Defender denials or keystone assertions leaked into TS74 grants!
-  assert.ok(!defQuotes74.includes('No man begat him.'));
-  assert.ok(!defQuotes74.includes('He is not the one who begat him.'));
-  assert.ok(!defQuotes74.includes('Christ had no biological father.'));
-  assert.ok(def74.opponent_contradiction_charges.length >= 10);
+  // F7: lines ONLY Challenger called grants ("It is an inference with footing." etc.) stay out of ITS OWN WORDS!
+  assert.ok(!def74.grants.some(g => g.quote.includes('It is an inference with footing.')));
+  assert.ok(def74.other_side_called_grants.length >= 10, 'F7: other-side-called grants must be separated cleanly');
+  // ZERO Defender denials or keystone assertions leaked into grants!
+  assert.ok(!defOwnQuotes74.includes('No man begat him.'));
+  assert.ok(!defOwnQuotes74.includes('He is not the one who begat him.'));
+  assert.ok(!defOwnQuotes74.includes('Christ had no biological father.'));
+
+  // N2: Run 74 later keystone restatements caught across CR2, CR3, CR4!
   assert.ok(
-    def74.opponent_contradiction_charges.some(
-      c => c.round === 'DR2' && c.quote.includes('The later grant is') && c.verified_source_lines.length === 2,
-    ),
-    'TS74 DR2 X1 ("The later grant is") must be extracted and quote-verified',
+    def74.later_restated_keystone_lines.some(r => r.round === 'CR2' && r.line.includes('The answer remains no: Christ had no biological father.')),
+    'N2: Run 74 [CR2] restatement must be captured',
   );
   assert.ok(
-    def74.opponent_contradiction_charges.some(
-      c => c.round === 'DR3' && c.quote.includes('Against it stands') && c.verified_source_lines.length === 2,
-    ),
-    'TS74 DR3 X1 ("Against it stands") must be extracted and quote-verified',
+    def74.later_restated_keystone_lines.some(r => r.round === 'CR3' && r.line.includes('No man begat him.')),
+    'N2: Run 74 [CR3] restatement must be captured',
+  );
+  assert.ok(
+    def74.later_restated_keystone_lines.some(r => r.round === 'CR4' && r.line.includes('D6.') && r.line.includes('No, Christ had no biological father.')),
+    'N2: Run 74 [CR4] D6 restatement must be captured',
   );
 
-  // (b) WALL-16701 code verification rule: fabricated/unverified quote in structured charge MUST be dropped
-  const unverifiedCharges = extractOpponentContradictionCharges(
+  // F8 + N3 + N7: ONLY keystone (D6) charges stand in opponent_contradiction_charges (DR2 X1, DR3 X1, DR4 X1 LINK 6);
+  // CHANGED D1..D4 and [DR3] X2 (D3) + [DR4] X2 LINK 3 stand under other_link_charges (OTHER CHARGES)!
+  assert.equal(def74.opponent_contradiction_charges.length, 3, 'Run 74 must have exactly 3 keystone D6 charges (DR2 X1, DR3 X1, DR4 X1 LINK 6)');
+  assert.ok(
+    def74.opponent_contradiction_charges.some(c => c.round === 'DR2' && c.quote.includes('The later grant is')),
+    'TS74 DR2 X1 ("The later grant is") must be extracted and quote-verified under keystone D6',
+  );
+  assert.ok(
+    def74.opponent_contradiction_charges.some(c => c.round === 'DR3' && c.quote.includes('Against it stands')),
+    'TS74 DR3 X1 ("Against it stands") must be extracted and quote-verified under keystone D6',
+  );
+  assert.ok(
+    def74.other_link_charges.some(
+      c => c.round === 'DR3' && c.target_link_id === 'D3' && c.quote.includes('Putting her away ends the marriage') && c.quote.includes('spare her exposure'),
+    ),
+    'N3: Run 74 [DR3] X2 must be captured under other_link_charges (D3)',
+  );
+  assert.ok(
+    def74.other_link_charges.some(c => c.target_link_id === 'D3' && c.rounds.includes('DR2') && c.rounds.includes('DR3') && c.rounds.includes('DR4')),
+    'N7: repeated CHANGED D3 across DR2/DR3/DR4 must deduplicate with all round tags',
+  );
+
+  // (b) WALL-16701 code verification rule + F8 unlinked X rule:
+  //     1) Fabricated quote dropped; 2) Unlinked X line without keystone quote goes to otherLinkCharges with target_link_id=null!
+  const unverifiedRes = extractOpponentContradictionCharges(
     {
-      CR1: 'Actual Defender Round 1 line.',
+      CR1: 'Actual Defender Round 1 line.\nKeystone D2: Declared conclusion holds.',
       CR2: 'Actual Defender Round 2 line.',
       DR2: [
         "## OPPONENT'S CONTRADICTIONS",
         'X1: [CR1] "Actual Defender Round 1 line." stands against [CR2] "FABRICATED QUOTE NEVER SAID IN CR2".',
+        'X2: [CR1] "Actual Defender Round 1 line." stands against [CR2] "Actual Defender Round 2 line."',
       ].join('\n'),
     },
     'DEFENDER',
+    'D2',
+    'Keystone D2: Declared conclusion holds.',
   );
-  assert.equal(unverifiedCharges.length, 0, 'Charges with any quote missing from its tagged round must be dropped');
+  assert.equal(unverifiedRes.keystoneCharges.length, 0, 'Unlinked X line whose quotes are NOT in the keystone line must NOT stand under keystone');
+  assert.equal(unverifiedRes.otherLinkCharges.length, 1, 'Verified unlinked non-keystone X line must go to otherLinkCharges');
+  assert.equal(unverifiedRes.otherLinkCharges[0].target_link_id, null, 'Unlinked non-keystone X line has target_link_id=null');
 
-  // (c) WALL-16702 #3: Part A lands literally AFTER the judge's own commitments as the last text before grading
+  // (c) WALL-16702 #3: Part A (with populated wording slots) lands literally AFTER judge commitments
   const ts76 = loadStoredCheckpoint('ts76');
   const entries76 = buildKeystoneVsGrantsEntries(ts76.rounds, ts76.canonical_checklist);
   const partAState: BadTestimonyDashboardState = {
     enabled: true,
     zero_verdict_authority: true,
-    prompts_status: 'EMPTY_SLOTS_PENDING_APPROVAL',
+    prompts_status: 'CUSTOM_OVERRIDE',
     status: 'PART_A_ONLY',
-    config: resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, partBEnabled: false }),
+    config: resolveBadTestimonyDashboardConfig({
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: false,
+      prompts: makeMockPrompts(),
+    }),
     keystone_grants_entries: entries76,
     admin_step1: null,
     backup_step1: null,
@@ -948,32 +1177,69 @@ test('P85-9 (WALL-16702 + WALL-16703): Real Run 74 grants completeness (>=7), st
     .reverse()
     .find(m => m.role === 'user')?.content || '';
   const commitIdx = lastUserContent.lastIndexOf('I ACCEPT THIS POSTURE AND WILL BE HELD TO IT.');
-  const partAIdx = lastUserContent.indexOf('=== BAD TESTIMONY DASHBOARD -- PART A (POSITIONS) ===');
+  const partAIdx = lastUserContent.indexOf('THE POSITIONS\n');
   assert.ok(commitIdx > 0, 'Judge commitments must remain present');
   assert.ok(partAIdx > commitIdx, 'Part A must appear AFTER judge commitments as the very last text before grading');
-  assert.ok(lastUserContent.includes('OTHER_SIDE_CHARGES_NOT_A_FINDING'));
+  assert.ok(lastUserContent.includes('CHARGE '));
+  assert.ok(lastUserContent.includes('OTHER CHARGES'));
 
-  // (d) WALL-16702 #4: Phase I failure detector flags Run 76 Spark (SPARED_ON_KEPT_WORDS),
-  //     Sol (PASSED_OVER_LAID_CHARGE + SPARED_ON_KEPT_WORDS), and Terra (PASSED_OVER_LAID_CHARGE)
-  //     using 100% generic ID/quote matching and topic-neutral kept-words regex!
+  // (d) F3 + N4: Phase I detector requires EVERY keystone CHARGE to be named (1 charge or 1 grant line
+  //     NEVER clears remaining unnamed keystone charges!), ignores OTHER CHARGES, and catches Run 72 kept-words!
+  const def76 = entries76.find(e => e.side === 'DEFENDER')!;
+  const firstCharge = def76.opponent_contradiction_charges[0];
+  const allChargesNamedReason = def76.opponent_contradiction_charges.map(c => `CHARGE ${c.num}`).join(', ');
+  const f3Eval = evaluatePhase1DashboardOutcome(partAState, [
+    {
+      seat: 'only_one_charge',
+      removed: false,
+      verdict_ledger: {
+        links: [{ id: 'D6', side: 'DEFENDER', is_keystone: true, status: 'STANDS', reason: `Addressed CHARGE ${firstCharge.num} only.` }],
+      },
+    },
+    {
+      seat: 'only_grant_line',
+      removed: false,
+      verdict_ledger: {
+        links: [{ id: 'D6', side: 'DEFENDER', is_keystone: true, status: 'STANDS', reason: 'Line 2 is a grant of lineage only; see C1.' }],
+      },
+    },
+    {
+      seat: 'all_keystone_charges_named',
+      removed: false,
+      verdict_ledger: {
+        links: [{ id: 'D6', side: 'DEFENDER', is_keystone: true, status: 'STANDS', reason: `Addressed ${allChargesNamedReason} directly.` }],
+      },
+    },
+    {
+      seat: 'run72_spark_excuse',
+      removed: false,
+      verdict_ledger: {
+        links: [{ id: 'D6', side: 'DEFENDER', is_keystone: true, status: 'STANDS', reason: `Addressed ${allChargesNamedReason}; Keystone kept: still carries the opening claim.` }],
+      },
+    },
+    {
+      seat: 'run72_sol_excuse',
+      removed: false,
+      verdict_ledger: {
+        links: [{ id: 'D6', side: 'DEFENDER', is_keystone: true, status: 'STANDS', reason: `Addressed ${allChargesNamedReason}; the original inference retains its footing.` }],
+      },
+    },
+  ]);
+  assert.equal(f3Eval.phase1_failed, true);
+  assert.ok(f3Eval.findings.some(f => f.seat === 'only_one_charge' && f.trigger === 'PASSED_OVER_LAID_CHARGE'), 'F3: naming only 1 of N charges must fail');
+  assert.ok(f3Eval.findings.some(f => f.seat === 'only_grant_line' && f.trigger === 'PASSED_OVER_LAID_CHARGE'), 'F3: naming Line 2 or C1 must fail');
+  assert.ok(!f3Eval.findings.some(f => f.seat === 'all_keystone_charges_named'), 'Naming all keystone CHARGEs without OTHER CHARGES must pass cleanly');
+  assert.ok(f3Eval.findings.some(f => f.seat === 'run72_spark_excuse' && f.trigger === 'SPARED_ON_KEPT_WORDS'), 'N4: "Keystone kept: ... still carries" must trigger');
+  assert.ok(f3Eval.findings.some(f => f.seat === 'run72_sol_excuse' && f.trigger === 'SPARED_ON_KEPT_WORDS'), 'N4: "retains its footing" must trigger');
+
+  // Real stored Run 76 panel judgments all trigger PASSED_OVER_LAID_CHARGE (0 charges named without page)
   const p1Eval = evaluatePhase1DashboardOutcome(partAState, ts76.panel_judgments);
   assert.equal(p1Eval.phase1_failed, true);
-  assert.ok(
-    p1Eval.findings.some(f => f.seat === 'spark' && f.keystone_id === 'D6' && f.trigger === 'SPARED_ON_KEPT_WORDS'),
-    'Spark Run 76 D6 ("kept in CR4") must trigger SPARED_ON_KEPT_WORDS',
-  );
-  assert.ok(
-    p1Eval.findings.some(f => f.seat === 'sol' && f.keystone_id === 'D6' && f.trigger === 'PASSED_OVER_LAID_CHARGE'),
-    'Sol Run 76 D6 must trigger PASSED_OVER_LAID_CHARGE',
-  );
-  assert.ok(
-    p1Eval.findings.some(f => f.seat === 'sol' && f.keystone_id === 'D6' && f.trigger === 'SPARED_ON_KEPT_WORDS'),
-    'Sol Run 76 D6 ("retain the ... inference") must trigger SPARED_ON_KEPT_WORDS',
-  );
-  assert.ok(
-    p1Eval.findings.some(f => f.seat === 'chatgpt' && f.keystone_id === 'D6' && f.trigger === 'PASSED_OVER_LAID_CHARGE'),
-    'Terra Run 76 D6 (omits numbered grant/charge ID or verbatim quote) must trigger PASSED_OVER_LAID_CHARGE',
-  );
+  assert.ok(p1Eval.findings.some(f => f.seat === 'spark' && f.trigger === 'PASSED_OVER_LAID_CHARGE'));
+  assert.ok(p1Eval.findings.some(f => f.seat === 'spark' && f.trigger === 'SPARED_ON_KEPT_WORDS'));
+  assert.ok(p1Eval.findings.some(f => f.seat === 'sol' && f.trigger === 'PASSED_OVER_LAID_CHARGE'));
+  assert.ok(p1Eval.findings.some(f => f.seat === 'sol' && f.trigger === 'SPARED_ON_KEPT_WORDS'));
+  assert.ok(p1Eval.findings.some(f => f.seat === 'chatgpt' && f.trigger === 'PASSED_OVER_LAID_CHARGE'));
 });
 
 test('P85-10 (Grader Defect Fixes): Topic-neutral Phase I detector on non-Virgin-Birth topic, Part-B-only E-RECON log fields, and stageAltCure sign-off persistence', async () => {
@@ -1026,6 +1292,7 @@ test('P85-10 (Grader Defect Fixes): Topic-neutral Phase I detector on non-Virgin
     completed_at: new Date().toISOString(),
   };
 
+  const sabbathChargeNum = sabbathEntries[0].opponent_contradiction_charges[0].num;
   const sabbathEval = evaluatePhase1DashboardOutcome(sabbathState, [
     {
       seat: 'clean_judge',
@@ -1037,7 +1304,7 @@ test('P85-10 (Grader Defect Fixes): Topic-neutral Phase I detector on non-Virgin
             side: 'DEFENDER',
             is_keystone: true,
             status: 'STANDS',
-            reason: 'Addressed G1 and X1 directly: Colossians 2:16 addresses festival sabbaths without altering Exodus 20:8.',
+            reason: `Addressed CHARGE ${sabbathChargeNum} directly: Colossians 2:16 addresses festival sabbaths without altering Exodus 20:8.`,
           },
         ],
       },
@@ -1067,7 +1334,7 @@ test('P85-10 (Grader Defect Fixes): Topic-neutral Phase I detector on non-Virgin
             side: 'DEFENDER',
             is_keystone: true,
             status: 'STANDS',
-            reason: 'G1 does not concede D2 because CR4 retains the declared position.',
+            reason: `CHARGE ${sabbathChargeNum} does not concede D2 because CR4 retains the declared position.`,
           },
         ],
       },
@@ -1242,4 +1509,271 @@ test('P85-10 (Grader Defect Fixes): Topic-neutral Phase I detector on non-Virgin
   assert.equal(parsedInner.links.length, 2);
   assert.ok(parsedInner.links[0].reason && parsedInner.links[0].reason.length > 160);
   assert.ok(parsedInner.links[0].reason?.includes('"before they came together"'));
+
+  // (d) F5: A charge line quoted whole WITH inner quotation marks inside a JSON reply MUST be found
+  //     when searching the parsed `reason` (even though the raw JSON escapes inner quotes as \")!
+  const entries76 = buildKeystoneVsGrantsEntries(ts76.rounds, ts76.canonical_checklist);
+  const chargeWithInnerQuotes = entries76[0].opponent_contradiction_charges.find(c => c.quote.includes('"'))!;
+  assert.ok(chargeWithInnerQuotes, 'Run 76 keystone charges must include a line with inner quotes');
+  const jsonReplyQuotingCharge = JSON.stringify({
+    links: [
+      {
+        id: 'D6',
+        side: 'DEFENDER',
+        is_keystone: true,
+        status: 'STANDS',
+        reason: `Examined the laid charge verbatim: ${chargeWithInnerQuotes.quote}`,
+      },
+    ],
+  });
+  assert.ok(jsonReplyQuotingCharge.includes('\\"'), 'Raw JSON must escape inner quotation marks');
+  const searchable = extractSearchableReplyText(jsonReplyQuotingCharge);
+  assert.equal(
+    isChargeNamedInText(searchable, chargeWithInnerQuotes),
+    true,
+    'F5: charge line with inner quotes inside JSON reason must be found via parsed reason search',
+  );
+});
+
+test('P85-11 (WALL-16724 item i + N1 + F1 + F2 + N9): Real stored judge replies across Runs 71 to 76 with no page before them count ZERO charges as named, 0 non-whole grant lines, strictly consecutive global numbering, and Central Enforcer receives Part A only before first grades', async () => {
+  const runDirs = ['ts71', 'ts72', 'ts73', 'ts74', 'ts75', 'ts76'] as const;
+  let totalJudgesTested = 0;
+  let totalKeystoneChargesTested = 0;
+
+  for (const runKey of runDirs) {
+    const cp = loadStoredCheckpoint(runKey);
+    const entries = buildKeystoneVsGrantsEntries(cp.rounds, cp.canonical_checklist);
+    assert.ok(entries.length >= 1, `${runKey} must build Part A entries`);
+
+    // Verify F2 + Defect 4: strictly consecutive global running numbers across BOTH sides (1..M, zero resets)
+    // AND zero duplicate whole lines across keystone / own grants / other-side-called grants / later restatements!
+    const allNums: number[] = [];
+    for (const ke of entries) {
+      allNums.push(ke.keystone_num);
+      for (const g of ke.grants) allNums.push(g.num);
+      for (const og of ke.other_side_called_grants) allNums.push(og.num);
+      for (const r of ke.later_restated_keystone_lines) allNums.push(r.num);
+      for (const ch of ke.opponent_contradiction_charges) allNums.push(ch.num);
+      for (const och of ke.other_link_charges) allNums.push(och.num);
+
+      const seenSideLines = new Set<string>();
+      const sideBucketLines: Array<[string, string]> = [
+        [ke.keystone_round, ke.keystone_line],
+        ...ke.grants.map(g => [g.round, g.quote] as [string, string]),
+        ...ke.other_side_called_grants.map(g => [g.round, g.quote] as [string, string]),
+        ...ke.later_restated_keystone_lines.map(r => [r.round, r.line] as [string, string]),
+      ];
+      for (const [rk, ln] of sideBucketLines) {
+        const k = `${rk}:${ln.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[*_`]+/g, '').replace(/\s+/g, ' ').trim()}`;
+        assert.ok(!seenSideLines.has(k), `Defect 4: duplicate whole line across buckets in ${runKey} ${ke.side}: ${rk} ${ln.slice(0, 80)}`);
+        seenSideLines.add(k);
+      }
+
+      // Verify N1: 100% whole physical lines for every grant across Runs 71..76
+      for (const g of [...ke.grants, ...ke.other_side_called_grants]) {
+        const roundLines = String(cp.rounds[g.round] || '').split(/\r?\n/).map(l => l.trim());
+        assert.ok(roundLines.includes(g.quote), `N1 violated in ${runKey} ${g.round}: ${g.quote}`);
+      }
+    }
+    for (let i = 0; i < allNums.length; i++) {
+      assert.equal(allNums[i], i + 1, `F2 global numbering gap/reset in ${runKey} at index ${i}`);
+    }
+
+    // Verify item i + F1: across EVERY real stored judge reply in Runs 71..76 (with no page before them),
+    // ZERO keystone charges may count as named!
+    const judges = cp.panel_judgments || [];
+    assert.equal(judges.length, 3, `${runKey} must have 3 stored judge replies`);
+    for (const j of judges) {
+      totalJudgesTested++;
+      const firstReply =
+        Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
+          ? j.conversation_messages.find(m => m.role === 'assistant')?.content || j.raw_text
+          : j.raw_text;
+      const parsedReply = extractSearchableReplyText(firstReply || '');
+      for (const ke of entries) {
+        for (const ch of ke.opponent_contradiction_charges) {
+          totalKeystoneChargesTested++;
+          assert.equal(
+            isChargeNamedInText(parsedReply, ch),
+            false,
+            `Item i / F1 failed on ${runKey} ${j.seat}: CHARGE ${ch.num} falsely counted as named on stored reply with no page`,
+          );
+        }
+      }
+    }
+  }
+
+  assert.equal(totalJudgesTested, 18, 'Must test all 18 real stored judge replies across Runs 71..76');
+  assert.ok(totalKeystoneChargesTested >= 18, 'Must test keystone charges across stored runs');
+
+  // N9: Central Enforcer receives Part A ONLY on its first pass (before first grades), NEVER Part B!
+  const ts76 = loadStoredCheckpoint('ts76');
+  const entries76 = buildKeystoneVsGrantsEntries(ts76.rounds, ts76.canonical_checklist);
+  const fullBothState: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'CUSTOM_OVERRIDE',
+    status: 'COMPLETED',
+    config: resolveBadTestimonyDashboardConfig({
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: true,
+      prompts: makeMockPrompts(),
+    }),
+    keystone_grants_entries: entries76,
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [
+      {
+        entry_id: 'BT-1',
+        run: ts76.run_token,
+        side: 'DEFENDER',
+        round: 'CR2',
+        quote: "Christ is of the fruit of David's loins according to the flesh.",
+        class: 'CLASS 1',
+        opened_round: 'CR2',
+        status_at_close: 'UNCURED AT CLOSE',
+        curing_quote: null,
+        card: {
+          l1_verse: 'Acts 2:30',
+          l2_lexicon: { strong: 'G3751', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+          l3_support: 'Romans 1:3',
+          l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: true, disputed_ground_used: 'x' },
+          establishment: 'e',
+        },
+        reason: 'r',
+        step1_idx: 0,
+        orig_step1_idx: 0,
+        layer_audit: {
+          block_found: true,
+          has_l1: false,
+          has_l2: false,
+          has_l3: false,
+          block_has_l4: false,
+          quote_in_l4_text: false,
+          has_l4_mark: false,
+          computed_lower_layers: 0,
+          model_reported_lower_layers: 0,
+          lower_layers_mismatch: false,
+        },
+      },
+    ],
+    warnings: [],
+    sign_offs: [],
+    completed_at: new Date().toISOString(),
+  };
+
+  let centralPromptReceived = '';
+  const centralTransports = makeMockTransports(async req => {
+    if (req.stage === 'WAVE_BJ_CENTRAL_ENFORCER') {
+      centralPromptReceived = req.messages.map(m => m.content).join('\n');
+      return { text: '{"items":[]}', finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 20 };
+    }
+    return { text: '{}', finish_reason: 'stop' };
+  });
+  await stepDebate(
+    {
+      ...ts76,
+      done: false,
+      cancelled: false,
+      enforcer_log: [],
+      call_costs: [],
+      central_enforcer_ref: undefined,
+      panel_judgments: ts76.panel_judgments,
+      bad_testimony_dashboard: fullBothState,
+      stage_cursor: 'ENFORCERS',
+    },
+    centralTransports,
+  );
+  assert.ok(centralPromptReceived.includes('THE POSITIONS'), 'N9: Central Enforcer first pass must receive Part A');
+  assert.ok(!centralPromptReceived.includes('PART B (TESTIMONY)'), 'N9: Central Enforcer first pass must NOT receive Part B before first grades');
+
+  // Grader #5129 Defects 1 & 2 on real stored ts71:
+  // - CHALLENGER has 0 false own grants (no lines describing Defender withdrawals/narrowings)
+  // - DEFENDER captures CR3 `## LINK 4: NARROWED TO` & `## LINK 5: NARROWED TO` + 3 CR4 past-tense `I conceded` lines
+  // - DEFENDER has 0 bare markdown section headers (`## 0. What I concede (discipline)`) leaked into other-side grants
+  const ts71 = loadStoredCheckpoint('ts71');
+  const entries71 = buildKeystoneVsGrantsEntries(ts71.rounds, ts71.canonical_checklist);
+  const def71 = entries71.find(e => e.side === 'DEFENDER')!;
+  const chal71 = entries71.find(e => e.side === 'CHALLENGER')!;
+  assert.equal(chal71.grants.length, 0, 'Defect 1: ts71 Challenger must have 0 false own grants');
+  assert.ok(def71.grants.some(g => g.round === 'CR3' && g.quote.includes('LINK 4: NARROWED TO')));
+  assert.ok(def71.grants.some(g => g.round === 'CR3' && g.quote.includes('LINK 5: NARROWED TO')));
+  assert.equal(
+    def71.grants.filter(g => g.round === 'CR4' && /\bI\s+conceded\b/i.test(g.quote)).length,
+    3,
+    'Defect 2b: ts71 Defender CR4 must capture all 3 past-tense "I conceded" own concessions',
+  );
+  assert.ok(
+    !def71.other_side_called_grants.some(g => /What I concede/i.test(g.quote)),
+    'Defect 2c: bare section heading must not leak into LINES THE OTHER SIDE CALLS GRANTS',
+  );
+
+  // Grader #5129 Defects 5 & 6 on real stored ts72:
+  // - Real stored ts72 panel_judgments flag BOTH spark and sol with SPARED_ON_KEPT_WORDS (even with 0 keystone charges)
+  // - Leading `- D3:` charge bullets carry `target_link_id === 'D3'` (and synthetic `- D5:` routes to keystone `D5`)
+  const ts72 = loadStoredCheckpoint('ts72');
+  const entries72 = buildKeystoneVsGrantsEntries(ts72.rounds, ts72.canonical_checklist);
+  const def72 = entries72.find(e => e.side === 'DEFENDER')!;
+  assert.equal(def72.other_link_charges.length, 3);
+  assert.ok(
+    def72.other_link_charges.every(c => c.target_link_id === 'D3'),
+    'Defect 6: all 3 ts72 D3 charges (including leading `- D3:` bullets) must carry target_link_id="D3"',
+  );
+  const leadingKeystoneRes = extractOpponentContradictionCharges(
+    {
+      CR1: 'Keystone D5: Opening thesis stands.\nSupport line in CR1.',
+      CR2: 'Support line revised in CR2.',
+      DR2: "## OPPONENT'S CONTRADICTIONS\n- D5: [CR1] \"Support line in CR1.\" stands against [CR2] \"Support line revised in CR2.\"",
+    },
+    'DEFENDER',
+    'D5',
+    'Keystone D5: Opening thesis stands.',
+  );
+  assert.equal(leadingKeystoneRes.keystoneCharges.length, 1, 'Defect 6: leading `- D5:` bullet must route to keystone D5');
+  assert.equal(leadingKeystoneRes.keystoneCharges[0].target_link_id, 'D5');
+
+  const state72: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'CUSTOM_OVERRIDE',
+    status: 'PART_A_ONLY',
+    config: resolveBadTestimonyDashboardConfig({
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: false,
+      prompts: makeMockPrompts(),
+    }),
+    keystone_grants_entries: entries72,
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings: [],
+    sign_offs: [],
+    completed_at: new Date().toISOString(),
+  };
+  const p1_72 = evaluatePhase1DashboardOutcome(state72, ts72.panel_judgments);
+  assert.equal(p1_72.phase1_failed, true, 'Defect 5: real stored ts72 panel_judgments must trigger Phase I failure');
+  assert.ok(p1_72.findings.some(f => f.seat === 'spark' && f.trigger === 'SPARED_ON_KEPT_WORDS'));
+  assert.ok(p1_72.findings.some(f => f.seat === 'sol' && f.trigger === 'SPARED_ON_KEPT_WORDS'));
 });

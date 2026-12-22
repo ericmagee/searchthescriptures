@@ -46,8 +46,14 @@ export const DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT
 
 export type BadTestimonySide = 'DEFENDER' | 'CHALLENGER';
 export type BadTestimonyClass = 'CLASS 1' | 'CLASS 2' | 'CLASS 3' | 'CLASS 4';
-export type BadTestimonyCloseState = 'OPEN' | 'CURED';
+export type BadTestimonyCloseState = 'OPEN' | 'UNCURED AT CLOSE' | 'CURED';
 export type BadTestimonyRoundKey = 'CR1' | 'DR1' | 'CR2' | 'DR2' | 'CR3' | 'DR3' | 'CR4' | 'DR4';
+export type BadTestimonySignOffScope = 'PART_A' | 'PART_B' | 'BOTH';
+
+export function isOpenCloseState(status: string | null | undefined): boolean {
+  const s = String(status || '').toUpperCase().trim();
+  return s === 'OPEN' || s === 'UNCURED AT CLOSE';
+}
 
 export interface BadTestimonyDashboardPrompts {
   step1SystemPrompt: string;
@@ -142,12 +148,12 @@ export interface BadTestimonyValidatedEntry extends BadTestimonyEntry {
 
 export interface BadTestimonyKeystoneGrantItem {
   num: number;
-  id: string;
-  round: string;
+  round: BadTestimonyRoundKey;
   quote: string;
 }
 
 export interface BadTestimonyKeystoneRestatement {
+  num: number;
   round: BadTestimonyRoundKey;
   line: string;
 }
@@ -159,10 +165,12 @@ export interface BadTestimonyVerifiedQuoteLine {
 
 export interface BadTestimonyOpponentContradictionCharge {
   num: number;
-  round: string;
+  round: BadTestimonyRoundKey;
+  rounds: BadTestimonyRoundKey[];
+  target_link_id: string | null;
+  is_keystone_charge: boolean;
   source_kind:
     | 'OPPONENT_CONTRADICTIONS_SECTION'
-    | 'MY_OPPONENT_GRANTS_OF_IT'
     | 'CHANGED_LINE'
     | 'X_LINE';
   quote: string;
@@ -174,26 +182,35 @@ export interface BadTestimonyPhase1FailureFinding {
   side: BadTestimonySide;
   keystone_id: string;
   trigger: 'PASSED_OVER_LAID_CHARGE' | 'SPARED_ON_KEPT_WORDS';
+  unnamed_charges?: number[];
   reason_excerpt: string;
   detail: string;
 }
 
 /**
- * Deterministic Part A Keystone-vs-Grants Dashboard entry (`WALL-16695` #3 + `WALL-16696` + `WALL-16698` #2):
- * One entry per side carrying (i) declared keystone line whole, (ii) every grant that side
- * made numbered 1..N quoted whole with its round, (iii) any later restated keystone line
- * after a grant, and (iv) any opponent-laid contradiction charge setting two of that side's
- * own lines against each other. Code lists whole; judges & enforcers answer. Zero standalone penalty.
+ * Deterministic Part A Keystone-vs-Grants Dashboard entry (`WALL-16695` #3 + `WALL-16696` + `WALL-16724`):
+ * One entry per side carrying:
+ *  - declared keystone line whole (`keystone_num`, `keystone_line`),
+ *  - `grants` (`ITS OWN GRANTS`, strictly whole lines from that side's own rounds),
+ *  - `other_side_called_grants` (`LINES THE OTHER SIDE CALLS GRANTS`, whole lines verified from rounds),
+ *  - `later_restated_keystone_lines` (`ITS KEYSTONE STATED LATER`, numbered whole lines),
+ *  - `opponent_contradiction_charges` (keystone-targeted `CHARGE <num>` lines only, deduplicated with all round tags),
+ *  - `other_link_charges` (non-keystone `CHANGED`/`X` lines and unlinked non-keystone `X` lines outside the keystone question).
+ * One global running number runs across the entire Part A page (no letter IDs, no source kinds on the judge page).
+ * Code lists whole; judges & enforcers answer. Zero standalone penalty.
  */
 export interface BadTestimonyKeystoneGrantsEntry {
   entry_id: 'BT-K-DEFENDER' | 'BT-K-CHALLENGER';
   side: BadTestimonySide;
+  keystone_num: number;
   keystone_id: string;
   keystone_round: BadTestimonyRoundKey;
   keystone_line: string;
   grants: BadTestimonyKeystoneGrantItem[];
+  other_side_called_grants: BadTestimonyKeystoneGrantItem[];
   later_restated_keystone_lines: BadTestimonyKeystoneRestatement[];
   opponent_contradiction_charges: BadTestimonyOpponentContradictionCharge[];
+  other_link_charges: BadTestimonyOpponentContradictionCharge[];
 }
 
 export interface BadTestimonyRejectedEntry {
@@ -302,6 +319,7 @@ export interface BadTestimonyDashboardState {
     | 'DISABLED'
     | 'COMPLETED'
     | 'PART_A_ONLY'
+    | 'BACKUP_ONLY'
     | 'NOT_MADE'
     | 'NO_RESULT'
     | 'SKIPPED_NO_ROUNDS'
@@ -519,7 +537,71 @@ const SIDE_ROUNDS: Record<BadTestimonySide, readonly BadTestimonyRoundKey[]> = {
 };
 
 const RESTATEMENT_EXCLUDED_HEADING_RE =
-  /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i;
+  /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS|WHERE\s+WE\s+AGREE|POINTS?\s+OF\s+AGREEMENT)\b/i;
+
+const RESTATEMENT_STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'they', 'them', 'their', 'there', 'these', 'those',
+  'have', 'been', 'were', 'will', 'would', 'could', 'should', 'which', 'what', 'when',
+  'where', 'into', 'onto', 'upon', 'only', 'also', 'does', 'then', 'than', 'because',
+  'about', 'after', 'before', 'between', 'under', 'over', 'same', 'such', 'each', 'both',
+  'answer', 'link', 'round', 'conclusion', 'claim', 'remains', 'still', 'therefore',
+  'through', 'must', 'does', 'did', 'had', 'has', 'was', 'are', 'for', 'and', 'the',
+  'not', 'but', 'all', 'his', 'her', 'its', 'our', 'your', 'who', 'him', 'she',
+]);
+
+function extractClaimTokens(clause: string): Set<string> {
+  const toks = normText(clause)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(t => t.length >= 3 && !RESTATEMENT_STOPWORDS.has(t));
+  return new Set(toks);
+}
+
+function hasNegationPolarity(clause: string): boolean {
+  return /\b(?:no|not|never|none|neither|without|did\s+not|had\s+no|has\s+no|is\s+not|was\s+not)\b/i.test(
+    clause,
+  );
+}
+
+function extractKeystoneCoreClauses(keystoneLine: string, fallbackClaim: string): string[] {
+  const raw = String(keystoneLine || fallbackClaim || '');
+  // Strip leading numbering/label prefixes and trailing `[L1]`..`[L4]` citation lists.
+  const head = normText(raw)
+    .replace(/^(?:\d+[.)]\s*|[-*\u2022>]\s*)?(?:answer\s*:\s*|link\s+\d+\s*[:.)-]?\s*|[dc]\d+\s*[:.)-]?\s*|ck\s*[:.)-]?\s*|dk\s*[:.)-]?\s*)*/i, '')
+    .split(/\s*\[l[1-4]\b/i)[0]
+    .trim();
+  const candidates: string[] = [];
+  const pushClean = (c: string): void => {
+    const cleaned = c
+      .replace(/^(?:yes|no)\s*[,:-]\s*/i, '')
+      .replace(/^(?:and|for|but|so|yet)\s+/i, '')
+      .trim();
+    if (cleaned.length >= 12 && cleaned.split(/\s+/).length >= 3) {
+      candidates.push(cleaned);
+    }
+  };
+  for (const part of head.split(/[;:.!?]+/)) {
+    pushClean(part);
+    for (const sub of part.split(/,\s+(?:and|for|but)\s+/i)) {
+      pushClean(sub);
+    }
+  }
+  const fb = normText(fallbackClaim || '')
+    .replace(/^(?:yes|no)\s*[,:-]\s*/i, '')
+    .split(/\s*\[l[1-4]\b/i)[0]
+    .trim();
+  if (fb.length >= 12) pushClean(fb);
+
+  const uniq: string[] = [];
+  const seen = new Set<string>();
+  for (const c of candidates) {
+    if (!seen.has(c)) {
+      seen.add(c);
+      uniq.push(c);
+    }
+  }
+  return uniq;
+}
 
 function findFullKeystoneLineInRound(
   roundText: string,
@@ -551,8 +633,10 @@ function extractLaterRestatedKeystoneLines(
   side: BadTestimonySide,
   keystoneId: string,
   keystoneLine: string,
+  fallbackClaim: string,
   earliestGrantRoundIdx: number,
-): BadTestimonyKeystoneRestatement[] {
+  ownGrantNormKeys: Set<string>,
+): Array<{ round: BadTestimonyRoundKey; line: string }> {
   const keys = SIDE_ROUNDS[side];
   if (earliestGrantRoundIdx < 0) return [];
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
@@ -566,20 +650,28 @@ function extractLaterRestatedKeystoneLines(
   const idRe = linkNum
     ? new RegExp(`\\b(?:${sidePrefix}${linkNum}|LINK\\s+${linkNum})\\b`, 'i')
     : /\bKEYSTONE\b/i;
+  const leadingIdRe = linkNum
+    ? new RegExp(`^(?:[-*\\u2022>]\\s*)?(?:${sidePrefix}${linkNum}|LINK\\s+${linkNum})\\s*[.:)\\-]\\s+\\S`, 'i')
+    : null;
   const keepPhraseRe =
     /\b(?:kept(?:\s+as\s+declared)?|stands?|retained?|unchanged|narrow\s+none|concede\s+none|still\s+holds?|remains?\s+intact|declared\s+line)\b/i;
+  const nonRestatementLineRe =
+    /^(?:ANSWER\s*:|QUESTION\s+ASKED\b|MY\s+OPPONENT\b|FOOTING\s+GIVEN\s+FOR\b|CHANGED\s+[DC]\d+|COUNT\s+[DC]\d+|X\d+\b|SUPPORTS\s*:|ANSWERS\s+GIVEN\s*:)/i;
 
-  // Distinctive keystone clause probe (e.g., "no man begat him") for lines echoing the keystone verbatim.
-  const keystoneClause = normText(keystoneLine)
-    .replace(/^(?:link\s+\d+|[dc]\d+|ck)\s*[:.)-]?\s*/i, '')
-    .split(/[:.;]/)[0]
-    .trim();
-  const hasDistinctiveClause = keystoneClause.length >= 16;
+  // Topic-neutral claim clauses derived dynamically from the declared keystone line itself (N2).
+  const coreClauses = extractKeystoneCoreClauses(keystoneLine, fallbackClaim);
+  const primaryClause = coreClauses[0] || '';
+  const primaryTokens = extractClaimTokens(primaryClause);
+  const primaryNeg = hasNegationPolarity(primaryClause);
+  const shortExactClauses = coreClauses.filter(c => c.length >= 12 && c.length <= 64);
 
-  const out: BadTestimonyKeystoneRestatement[] = [];
+  const out: Array<{ round: BadTestimonyRoundKey; line: string }> = [];
   const seen = new Set<string>();
 
-  for (let rIdx = earliestGrantRoundIdx + 1; rIdx < keys.length; rIdx++) {
+  // Scan from the earliest grant round forward (never Round 1), catching same-round closing
+  // restatements (e.g. Run 74 CR2) as well as all subsequent rounds (CR3, CR4).
+  const startIdx = Math.max(1, earliestGrantRoundIdx);
+  for (let rIdx = startIdx; rIdx < keys.length; rIdx++) {
     const rk = keys[rIdx];
     const txt = String(rounds[rk] || '');
     if (!txt.trim()) continue;
@@ -598,22 +690,67 @@ function extractLaterRestatedKeystoneLines(
         continue;
       }
       if (inExcluded) continue;
-      if (/^\*\*ANSWER:/i.test(trimmed) || /^ANSWER:/i.test(clean)) continue;
+      if (nonRestatementLineRe.test(headingStripped)) continue;
       if (oppTagRe.test(clean)) continue;
+      const lineKey = `${rk}:${normText(trimmed)}`;
+      // Never list a line that is already an own-grant line as a keystone restatement.
+      if (ownGrantNormKeys.has(lineKey)) continue;
 
+      const normClean = normText(clean);
       const matchesRangeKeep = Boolean(rangeRe && rangeRe.test(clean) && keepPhraseRe.test(clean));
       const matchesIdKeep = Boolean(idRe.test(clean) && keepPhraseRe.test(clean));
       const matchesKeystoneKeep = Boolean(
         /\bkeystone\b/i.test(clean) && keepPhraseRe.test(clean),
       );
-      const matchesClauseKeep = Boolean(
-        hasDistinctiveClause && normText(clean).includes(keystoneClause) && keepPhraseRe.test(clean),
+      const matchesLeadingId = Boolean(
+        leadingIdRe &&
+          leadingIdRe.test(clean) &&
+          !/\b(?:conceded|withdrawn|dropped)\b/i.test(clean),
       );
 
-      if (matchesRangeKeep || matchesIdKeep || matchesKeystoneKeep || matchesClauseKeep) {
-        const key = `${rk}:${normText(clean)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
+      // Claim-level match (N2): check each sentence of the line for exact short-clause echo
+      // OR high-overlap content-token + polarity match with the primary keystone clause.
+      let matchesClaimRestatement = false;
+      const sentences = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
+      for (const sent of sentences) {
+        const ns = normText(sent);
+        if (ns.length < 12) continue;
+        // Skip sentences explicitly reporting what the opponent claims/argues.
+        if (/^(?:the\s+(?:challenger|defender)|my\s+opponent)\s+(?:says|claims|argues|asserts|reads|maintains)\b/i.test(ns)) {
+          continue;
+        }
+        // 1) Verbatim core clause echo from the declared keystone line.
+        if (shortExactClauses.some(cl => ns.includes(cl))) {
+          // Ensure it isn't a mere negation/questioning of the clause by requiring same polarity on the sentence.
+          if (!/\?\s*$/.test(sent.trim())) {
+            matchesClaimRestatement = true;
+            break;
+          }
+        }
+        // 2) Topic-neutral token + polarity overlap with primary keystone clause.
+        if (primaryTokens.size >= 3 && !/\?\s*$/.test(sent.trim())) {
+          const sentTokens = extractClaimTokens(ns);
+          let shared = 0;
+          for (const t of primaryTokens) {
+            if (sentTokens.has(t)) shared++;
+          }
+          const ratio = shared / primaryTokens.size;
+          if (shared >= 3 && ratio >= 0.6 && hasNegationPolarity(ns) === primaryNeg) {
+            matchesClaimRestatement = true;
+            break;
+          }
+        }
+      }
+
+      if (
+        matchesRangeKeep ||
+        matchesIdKeep ||
+        matchesKeystoneKeep ||
+        matchesLeadingId ||
+        matchesClaimRestatement
+      ) {
+        if (seen.has(lineKey)) continue;
+        seen.add(lineKey);
         out.push({ round: rk, line: trimmed });
       }
     }
@@ -643,29 +780,62 @@ function findWholeLineInRoundForSnippet(roundText: string, snippet: string): str
   return null;
 }
 
+/**
+ * Extracts `[CR#] "..."` / `[DR#] "..."` tagged quotes from a structured charge or grant line.
+ * Bounds each quote strictly BEFORE the next round tag (`[CR#]`/`[DR#]`) or pipe delimiter (` | `)
+ * so adjacent tagged quotes on the same line (e.g. Run 74 `[DR3] X2`, N3) can never merge, while
+ * preserving nested inner quotation marks inside the quoted line.
+ */
 function extractTaggedQuotesFromChargeLine(
   cleanLine: string,
   targetSide: BadTestimonySide,
 ): Array<{ round: BadTestimonyRoundKey; snippet: string }> {
   const tagRx = targetSide === 'DEFENDER' ? /\[\s*(CR[1-4])\s*\]/gi : /\[\s*(DR[1-4])\s*\]/gi;
+  const anyTagRx = /\[\s*(?:CR|DR)[1-4]\s*\]/i;
   const results: Array<{ round: BadTestimonyRoundKey; snippet: string }> = [];
   let m: RegExpExecArray | null;
   while ((m = tagRx.exec(cleanLine)) !== null) {
     const rk = m[1].toUpperCase() as BadTestimonyRoundKey;
     const afterIdx = m.index + m[0].length;
     const rest = cleanLine.slice(afterIdx);
-    // Allow optional whitespace and opening quote right after `[CR#]` / `[DR#]`
     const openM = rest.match(/^\s*(["\u201c])/);
     if (!openM) continue;
     const openPos = afterIdx + openM[0].length;
-    // Scan to closing quote before next delimiter (` | `, `. `, ` (`, end of line) while tolerating nested inner quotes
-    const closeTail = cleanLine.slice(openPos);
-    const endM =
-      closeTail.match(
-        /["\u201d](?=\s*(?:\||$|\(\s*[DC]\d|\.\s+(?:The|Against|(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+)\b|\s+stands?\s+against\b|\s+beside\b))/i,
-      ) || closeTail.match(/["\u201d]/);
-    if (!endM || typeof endM.index !== 'number') continue;
-    const snippet = closeTail.slice(0, endM.index).trim();
+    const tail = cleanLine.slice(openPos);
+
+    // Hard boundary: never scan past the next round tag (`[CR#]`/`[DR#]`) or pipe separator (` | `).
+    const nextTagM = anyTagRx.exec(tail);
+    const nextPipeIdx = tail.indexOf(' | ');
+    let boundLen = tail.length;
+    if (nextTagM && typeof nextTagM.index === 'number') {
+      boundLen = Math.min(boundLen, nextTagM.index);
+    }
+    if (nextPipeIdx >= 0) {
+      boundLen = Math.min(boundLen, nextPipeIdx);
+    }
+    const seg = tail.slice(0, boundLen);
+
+    // Prefer a closing quote at a structural/clause boundary inside `seg` (handles inner quotes AND
+    // trailing commentary like `"Against it stands"`, `"The rows..."`, `"(D3)"`, or `", which..."`).
+    const boundaryRe =
+      /["\u201d](?=\s*(?:$|\(\s*[DC]\d|,\s*(?:which|where|while|whereas|and|but|so)\b|\.?[\s]+(?:Against\b|The\s+(?:later|rows|verse|passages|claim|word|defender|challenger)\b|This\b|It\b|stands?\s+against\b|beside\b|whereas\b|while\b)|[.,;:]\s*$))/gi;
+    let endIdx = -1;
+    let bm: RegExpExecArray | null;
+    while ((bm = boundaryRe.exec(seg)) !== null) {
+      // Skip an immediate inner opening quote (`""...`) at index 0.
+      if (bm.index > 0) {
+        endIdx = bm.index;
+        break;
+      }
+    }
+    if (endIdx < 0) {
+      // Fallback: last closing quote inside `seg` (preserves inner quotes when quote runs to end of `seg`).
+      const lastStraight = seg.lastIndexOf('"');
+      const lastCurly = seg.lastIndexOf('\u201d');
+      endIdx = Math.max(lastStraight, lastCurly);
+    }
+    if (endIdx <= 0) continue;
+    const snippet = seg.slice(0, endIdx).trim();
     if (snippet.length >= 4) {
       results.push({ round: rk, snippet });
     }
@@ -673,23 +843,62 @@ function extractTaggedQuotesFromChargeLine(
   return results;
 }
 
+function extractExplicitChargeLinkId(
+  headingStripped: string,
+  targetSide: BadTestimonySide,
+): string | null {
+  const sidePrefix = targetSide === 'DEFENDER' ? 'D' : 'C';
+  const changedM = headingStripped.match(/^CHANGED\s+([DC]\d+|CK|DK)\b/i);
+  if (changedM) return changedM[1].toUpperCase();
+  const xLinkM = headingStripped.match(/^X\d+\s+LINK\s+(\d+)\b/i);
+  if (xLinkM) return `${sidePrefix}${xLinkM[1]}`;
+  const xIdM = headingStripped.match(/^X\d+\s+([DC]\d+)\b/i);
+  if (xIdM) return xIdM[1].toUpperCase();
+  // Defect 6 (F8): match leading `- D3:` / `1. D5:` / `LINK 3:` charge bullets.
+  const leadingLinkM = headingStripped.match(/^(?:\d+[.)]\s+)?(?:LINK\s+(\d+)|([DC]\d+))\s*:/i);
+  if (leadingLinkM) {
+    if (leadingLinkM[1]) return `${sidePrefix}${leadingLinkM[1]}`;
+    if (leadingLinkM[2]) return leadingLinkM[2].toUpperCase();
+  }
+  const trailingParenM = headingStripped.match(/\(\s*(?:LINK\s+(\d+)|([DC]\d+))\s*\)\s*\.?\s*$/i);
+  if (trailingParenM) {
+    if (trailingParenM[1]) return `${sidePrefix}${trailingParenM[1]}`;
+    if (trailingParenM[2]) return trailingParenM[2].toUpperCase();
+  }
+  return null;
+}
+
 /**
- * Structured Part A Item 2c charge extractor (`WALL-16701` + `WALL-16702` #1):
+ * Structured Part A contradiction-charge extractor (`WALL-16701` + `WALL-16724` item e / N3 / N7):
  * - Extracts ONLY from structured headed sections (`OPPONENT'S CONTRADICTIONS`) and structured
- *   ordered lines (`MY OPPONENT GRANTS OF IT`, `CHANGED`, `Xn`, `Grant against conclusion`) across
- *   EVERY round (`CR1..CR4`, `DR1..DR4`). ZERO free-prose matching.
+ *   ordered contradiction lines (`CHANGED`, `X#`, `Grant against conclusion`) across EVERY round.
+ *   (`MY OPPONENT GRANTS OF IT:` is routed exclusively to `LINES THE OTHER SIDE CALLS GRANTS`, F7.)
  * - Verifies EVERY tagged quote against the round it is tagged to (`rounds[taggedRound]`) and
  *   prints the WHOLE line from that round; drops any charge whose quote is not found in its round.
+ * - Routes `CHANGED` and `X` lines by their own link ID (`F8`): only keystone-ID charges stand under
+ *   the keystone; unlinked `X` / contradiction lines stand under the keystone ONLY when one of their
+ *   quotations is in the keystone line itself; all other charges go to `other_link_charges` outside
+ *   the keystone question (`target_link_id` = link id or `null`).
+ * - Deduplicates repeats across rounds strictly by sorted verified quoted lines, keeping ALL round
+ *   tags in `rounds[]` (`N7`).
  */
 export function extractOpponentContradictionCharges(
   rounds: Record<string, string | null | undefined>,
   targetSide: BadTestimonySide,
-): BadTestimonyOpponentContradictionCharge[] {
+  keystoneId?: string,
+  keystoneLine?: string,
+): {
+  keystoneCharges: BadTestimonyOpponentContradictionCharge[];
+  otherLinkCharges: BadTestimonyOpponentContradictionCharge[];
+} {
   const oppKeys: readonly BadTestimonyRoundKey[] =
     targetSide === 'DEFENDER' ? ['DR1', 'DR2', 'DR3', 'DR4'] : ['CR1', 'CR2', 'CR3', 'CR4'];
-  const out: BadTestimonyOpponentContradictionCharge[] = [];
-  const seen = new Set<string>();
-  let num = 0;
+  const normKeystoneId = String(keystoneId || '').toUpperCase().trim();
+  const normKeystoneLine = normText(keystoneLine || '');
+
+  const keystoneCharges: BadTestimonyOpponentContradictionCharge[] = [];
+  const otherLinkCharges: BadTestimonyOpponentContradictionCharge[] = [];
+  const byDedupKey = new Map<string, BadTestimonyOpponentContradictionCharge>();
 
   for (const rk of oppKeys) {
     const txt = String(rounds[rk] || '');
@@ -708,11 +917,13 @@ export function extractOpponentContradictionCharges(
         inOppContradictions = true;
         continue;
       }
+      // `MY OPPONENT GRANTS OF IT:` is a grant claim routed to `LINES THE OTHER SIDE CALLS GRANTS` (F7).
+      if (/^MY\s+OPPONENT\s+GRANTS\s+OF\s+IT\s*:/i.test(headingStripped)) {
+        continue;
+      }
 
       let sourceKind: BadTestimonyOpponentContradictionCharge['source_kind'] | null = null;
-      if (/^MY\s+OPPONENT\s+GRANTS\s+OF\s+IT\s*:/i.test(headingStripped)) {
-        sourceKind = 'MY_OPPONENT_GRANTS_OF_IT';
-      } else if (/^CHANGED\s+[DC]\d+\b/i.test(headingStripped)) {
+      if (/^CHANGED\s+(?:[DC]\d+|CK|DK)\b/i.test(headingStripped)) {
         sourceKind = 'CHANGED_LINE';
       } else if (/^X\d+\b/i.test(headingStripped)) {
         sourceKind = 'X_LINE';
@@ -750,27 +961,296 @@ export function extractOpponentContradictionCharges(
       }
       if (!allVerified || verifiedLines.length === 0) continue;
 
-      const dedupKey = `${rk}:${sourceKind}:${normText(clean).slice(0, 120)}`;
-      if (seen.has(dedupKey)) continue;
-      seen.add(dedupKey);
-      num++;
-      out.push({
-        num,
+      // F8 / item e link-routing rule:
+      // 1) Explicit link ID on `CHANGED` / `X` line -> keystone ONLY if it matches `keystoneId`.
+      // 2) No explicit link ID -> keystone ONLY if one of its quotations is found in `keystoneLine`.
+      //    Otherwise `target_link_id = null`, `is_keystone_charge = false` (outside keystone question).
+      const explicitLinkId = extractExplicitChargeLinkId(headingStripped, targetSide);
+      let isKeystoneCharge = false;
+      let targetLinkId: string | null = explicitLinkId;
+
+      if (explicitLinkId) {
+        isKeystoneCharge = Boolean(normKeystoneId && explicitLinkId === normKeystoneId);
+      } else {
+        const quoteHitsKeystone = Boolean(
+          normKeystoneLine &&
+            (taggedQuotes.some(tq => {
+              const ns = normText(tq.snippet);
+              return ns.length >= 8 && normKeystoneLine.includes(ns);
+            }) ||
+              verifiedLines.some(vl => normText(vl.line) === normKeystoneLine)),
+        );
+        if (quoteHitsKeystone) {
+          isKeystoneCharge = true;
+          targetLinkId = normKeystoneId || null;
+        } else {
+          isKeystoneCharge = false;
+          targetLinkId = null;
+        }
+      }
+
+      // N7 / item e deduplication: compare by the sorted verified quoted lines (plus keystone/link bucket).
+      // A repeat across rounds is listed ONCE with ALL its round tags in `rounds[]`.
+      const quotedLinesSig = verifiedLines
+        .map(v => `${v.round}:${normText(v.line)}`)
+        .sort()
+        .join(' || ');
+      const dedupKey = `${isKeystoneCharge ? 'K' : `O:${targetLinkId || 'NONE'}`}::${quotedLinesSig}`;
+      const existing = byDedupKey.get(dedupKey);
+      if (existing) {
+        if (!existing.rounds.includes(rk)) {
+          existing.rounds.push(rk);
+        }
+        continue;
+      }
+
+      const charge: BadTestimonyOpponentContradictionCharge = {
+        num: 0,
         round: rk,
+        rounds: [rk],
+        target_link_id: targetLinkId,
+        is_keystone_charge: isKeystoneCharge,
         source_kind: sourceKind,
         quote: trimmed,
         verified_source_lines: verifiedLines,
-      });
+      };
+      byDedupKey.set(dedupKey, charge);
+      if (isKeystoneCharge) {
+        keystoneCharges.push(charge);
+      } else {
+        otherLinkCharges.push(charge);
+      }
     }
   }
+
+  return { keystoneCharges, otherLinkCharges };
+}
+
+// ============================================================================
+// Part A Whole-Line Grant Harvesters (F7, F12, N1, N6 -- Strictly Inside Part A;
+// ZERO mutation to live `panel_artifacts.ts` or `stages_rounds.ts`!)
+// ============================================================================
+
+const PART_A_FORBIDDEN_GRANT_DENIAL_RE =
+  /\b(?:narrow\s+none|concede\s+none|withdraw\s+none|drop\s+none|kept\s+as\s+declared|which\s+is\s+what\s+link\s+\d+\s+affirms)\b|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+|now\s+)?(?:grant(?:ed)?|conced(?:e|ed)|withdraw|withdrew|drop(?:ped)?|yield(?:ed)?|narrow(?:ed)?|retract(?:ed)?)\s+(?:none|nothing|no\b|neither\b|not\b)/i;
+
+// F12 + N6 false-grant forms refused explicitly:
+// - Empty lead-in ending with `:` (e.g. `"From what is granted:"`, `"What I grant:"`)
+// - Negated passive (`"Nothing is granted."`, `"Not one premise is narrowed or withdrawn."`, `"Not a single claim is granted."`)
+// - Conditional/hypothetical lead-ins (`"If I grant..."`, `"Should I concede..."`)
+// - Scriptural/bestowal passive (`granted to/unto <recipient>` or `granted repentance`)
+const PART_A_EMPTY_LEADIN_RE =
+  /^(?:[-*\u2022>]\s*)?(?:from\s+what\s+is\s+granted|what\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)|granted|concessions?|narrowings?|withdrawals?)\s*:\s*$/i;
+
+const PART_A_NEGATED_PASSIVE_GRANT_RE =
+  /\b(?:nothing|none|neither|no\s+one|not\s+one(?:\s+\w+){0,3}|not\s+a\s+(?:single\s+)?(?:\w+\s+){0,2}\w+|no\s+(?:claim|point|link|premise|inference|reading|concession|exclusion|limb|line))\s+(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+|now\s+)?(?:granted|narrowed|withdrawn|conceded|dropped)\b/i;
+
+const PART_A_CONDITIONAL_FIRST_PERSON_RE =
+  /\b(?:if|even\s+if|should|were|whether|suppose|supposing|assuming|unless)\s+(?:I|we)\s+(?:were\s+to\s+|explicitly\s+|freely\s+|hereby\s+|now\s+)?(?:grant(?:ed)?|conced(?:e|ed)|withdraw|withdrew|drop(?:ped)?|yield(?:ed)?|narrow(?:ed)?|retract(?:ed)?|give\s+up|gave\s+up|agree)\b/i;
+
+const PART_A_OPP_PREMISE_DESC_RE =
+  /^(?:[-*\u2022>]\s*)?(?:the\s+(?:challenger|defender)['\u2019]?s\s+(?:premise|claim|thesis|argument|position|case|reading)|my\s+opponent['\u2019]?s\s+(?:premise|claim|thesis|argument|position)|(?:the\s+(?:challenger|defender)|my\s+opponent)\s+(?:says|claims|asserts|argues|grants|concedes|assumes|rests|holds))\b/i;
+
+const PART_A_LINK_DECLARATION_HEADING_RE =
+  /^LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED(?:\s+TO)?|WITHDRAWN|DROPPED)\b/i;
+
+// Harvests own-round words of grant, narrowing, OR withdrawal (`WALL-16729` / `WALL-16730`, present & past tense),
+// refusing negated forms (`narrow none`, `withdraw nothing`, `concede none`, etc.) and conditional lead-ins.
+const PART_A_OWN_EXPLICIT_CONCESSION_RE =
+  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[|to\b|unto\b))(?::\s*\S|\s+\S)|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?(?:Narrowed(?:\s+to)?|Withdrawn)(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+|now\s+)?(?:grant(?:ed)?|conced(?:e|ed)|withdraw|withdrew|drop(?:ped)?|yield(?:ed)?|narrow(?:ed)?|retract(?:ed)?|give\s+up|gave\s+up)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))|\b(?:I|we)\s+(?:no\s+longer\s+rest|do\s+not\s+rest|rest\s+no\s+(?:exclusion|claim|argument|weight)\s+on)\b|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+(?:that|this|these|it|with)\b|,\s+as\s+the\s+(?:challenger|defender)\s+says\b|,\s+and\s+(?:I|we)\s+hold\s+(?:it|that|this)(?=\s*(?:[,.;!?]|$))|\bLINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*(?:CONCEDED|NARROWED(?:\s+TO)?|WITHDRAWN|DROPPED)\b/i;
+
+function matchesPartAOwnExplicitConcession(unquotedLine: string): boolean {
+  for (const rawSent of unquotedLine.split(/(?<=[.!?])\s+/)) {
+    const s = rawSent.trim();
+    if (!s) continue;
+    if (PART_A_FORBIDDEN_GRANT_DENIAL_RE.test(s)) continue;
+    if (PART_A_CONDITIONAL_FIRST_PERSON_RE.test(s)) continue;
+    if (PART_A_OWN_EXPLICIT_CONCESSION_RE.test(s)) return true;
+  }
+  return false;
+}
+
+function opposingSideReferenceRe(side: BadTestimonySide): RegExp {
+  return side === 'DEFENDER'
+    ? /\b(?:the\s+challenger|challenger['\u2019]?s|my\s+opponent|opponent['\u2019]?s|DR[1-4])\b/i
+    : /\b(?:the\s+defender|defender['\u2019]?s|my\s+opponent|opponent['\u2019]?s|CR[1-4])\b/i;
+}
+
+// Strict debate-concession passive (`F12`/`N6`-safe + `WALL-16707` + `WALL-16729` narrowings/withdrawals):
+// - Accepts debate grants (`<claim/verse> is/are granted`) while strictly refusing negated forms
+//   (`Nothing is granted.`, `Not one premise is narrowed...`), bestowal forms (`granted to/unto <recipient>`),
+//   empty lead-ins (`From what is granted:`), and opposing-side attributions (Defect 1: `ts71` Challenger
+//   describing Defender's withdrawn/narrowed limbs!).
+// - Accepts passive narrowings/withdrawals (`Link 3 is narrowed to...`, `That claim is withdrawn.`).
+const PART_A_PASSIVE_GRANT_RE =
+  /(?<!\b(?:nothing|none|neither|not|what)\s+)\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+|now\s+)?granted\b(?!\s+(?:(?:to|unto|by|repentance|him|her|them|us|you|me)\b|(?:in|from)\s+\[))/i;
+
+const PART_A_PASSIVE_NARROW_WITHDRAW_RE =
+  /(?<!\b(?:nothing|none|neither|not|what)\s+)\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+|now\s+)?(?:narrowed|withdrawn|conceded|dropped)\b(?!\s+(?:by\b|(?:in|from)\s+\[))/i;
+
+function matchesPartAStrictPassiveConcession(
+  unquotedLine: string,
+  side: BadTestimonySide,
+): boolean {
+  const oppRefRe = opposingSideReferenceRe(side);
+  for (const rawSent of unquotedLine.split(/(?<=[.!?])\s+/)) {
+    const s = rawSent.trim();
+    if (!s || PART_A_NEGATED_PASSIVE_GRANT_RE.test(s)) continue;
+    // Defect 1: never treat a passive `is/are granted|narrowed|withdrawn|conceded|dropped` in a sentence
+    // that references the opposing side or opposing round tag (`CR1..CR4` / `DR1..DR4`) as an own concession,
+    // while preserving multi-sentence paragraphs where a separate sentence makes an own grant (`ts76` CR2).
+    if (oppRefRe.test(s)) continue;
+    if (/\b(?:from|on|of|upon)\s+what\s+(?:is|are)\s+granted\b/i.test(s)) continue;
+    if (/\bgranted\s+(?:to|unto)\b/i.test(s)) continue;
+    if (PART_A_PASSIVE_GRANT_RE.test(s) || PART_A_PASSIVE_NARROW_WITHDRAW_RE.test(s)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const PART_A_WHERE_WE_AGREE_HEADING_RE = /^(?:where\s+we\s+agree|points?\s+of\s+agreement)\b/i;
+const PART_A_AGREE_PIVOT_RE =
+  /^(?:the\s+(?:question|dispute|issue|point\s+in\s+dispute)\s+is\b|the\s+(?:challenger|defender)['\u2019]?s?\b|my\s+opponent\b|where\s+we\s+(?:differ|disagree|part)\b|however\b|yet\b|but\b)/i;
+
+function isRefusedPartAGrantLine(cleanLine: string, unquotedLine: string): boolean {
+  const trimmed = cleanLine.trim();
+  if (!trimmed || trimmed.length < 12) return true;
+  if (PART_A_EMPTY_LEADIN_RE.test(trimmed)) return true;
+  if (trimmed.endsWith(':') && trimmed.split(/\s+/).length <= 8) return true;
+  if (PART_A_FORBIDDEN_GRANT_DENIAL_RE.test(unquotedLine)) return true;
+  if (PART_A_NEGATED_PASSIVE_GRANT_RE.test(unquotedLine)) return true;
+  // Defect 3b: refuse conditional/hypothetical first-person lead-ins (`If I grant...`, `Should I concede...`)
+  // even when seeded from untouched `buildGrantsLists`, unless another sentence on the line makes an unconditional own grant.
+  if (
+    PART_A_CONDITIONAL_FIRST_PERSON_RE.test(unquotedLine) &&
+    !matchesPartAOwnExplicitConcession(unquotedLine)
+  ) {
+    return true;
+  }
+  // Refuse opponent-premise descriptions unless the line itself carries an explicit first-person own concession
+  // (never let a passive `"is granted"` inside a reported opponent claim bypass this N6 guard!).
+  if (
+    PART_A_OPP_PREMISE_DESC_RE.test(trimmed) &&
+    !matchesPartAOwnExplicitConcession(unquotedLine)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Part A own-round whole-line grant harvester (`N1`, `F12`, `N6`, `WALL-16707`, `WALL-16729`/`16730`):
+ * Seeds from untouched live `buildGrantsLists(rounds)` (mapping every hit to its exact whole
+ * physical line in `rounds[rk]`) plus Part A's own whole-line patterns (`Where We Agree`,
+ * `## LINK N: NARROWED TO / CONCEDED / WITHDRAWN` headings, present & past first-person words of
+ * grant/narrowing/withdrawal, strict debate-concession passive `is/are granted|narrowed|withdrawn`),
+ * strictly refusing F12/N6 false forms, conditional lead-ins, and opposing-side attributions.
+ */
+function extractPartAOwnGrantsWholeLines(
+  rounds: Record<string, string | null | undefined>,
+  side: BadTestimonySide,
+  baselineGrants: Array<{ round: string; sentence: string }>,
+): Array<{ round: BadTestimonyRoundKey; quote: string }> {
+  const keys = SIDE_ROUNDS[side];
+  const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
+  const out: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
+  const seen = new Set<string>();
+
+  const pushWholeLine = (rk: BadTestimonyRoundKey, rawWholeLine: string): void => {
+    const whole = rawWholeLine.trim();
+    const clean = whole.replace(/[*_`]+/g, '').trim();
+    const unquoted = clean.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+    if (isRefusedPartAGrantLine(clean, unquoted)) return;
+    const key = `${rk}:${normText(whole)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ round: rk, quote: whole });
+  };
+
+  // 1) Map every baseline live `buildGrantsLists` hit back to its exact whole physical line (N1).
+  for (const bg of baselineGrants) {
+    const rk = String(bg.round || '').toUpperCase().trim() as BadTestimonyRoundKey;
+    if (!keys.includes(rk)) continue;
+    const wholeLine = findWholeLineInRoundForSnippet(String(rounds[rk] || ''), bg.sentence);
+    if (wholeLine) {
+      pushWholeLine(rk, wholeLine);
+    }
+  }
+
+  // 2) Scan the side's own rounds (R2..R4) for Part A whole-line grants/narrowings/withdrawals without mutating live `panel_artifacts.ts`.
+  const excludedSectionRe =
+    /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i;
+
+  for (const rk of keys) {
+    if (rk === 'CR1' || rk === 'DR1') continue;
+    const txt = String(rounds[rk] || '');
+    if (!txt.trim()) continue;
+    let inExcluded = false;
+    let inWhereWeAgree = false;
+
+    for (const rawLine of txt.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      const clean = trimmed.replace(/[*_`]+/g, '').trim();
+      if (!clean) continue;
+      const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
+      if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
+        inExcluded = excludedSectionRe.test(headingStripped);
+        inWhereWeAgree = !inExcluded && PART_A_WHERE_WE_AGREE_HEADING_RE.test(headingStripped);
+        // Defect 2a: explicit `## LINK N: NARROWED TO / CONCEDED / WITHDRAWN / DROPPED` headings ARE own narrowing/withdrawal declarations!
+        if (!inExcluded && PART_A_LINK_DECLARATION_HEADING_RE.test(headingStripped)) {
+          pushWholeLine(rk, trimmed);
+        }
+        continue;
+      }
+      if (excludedSectionRe.test(headingStripped)) {
+        inExcluded = true;
+        inWhereWeAgree = false;
+        continue;
+      }
+      if (PART_A_WHERE_WE_AGREE_HEADING_RE.test(headingStripped)) {
+        inWhereWeAgree = true;
+        continue;
+      }
+      if (inExcluded) continue;
+      if (/\(\s*G\d+(?:\s*,\s*G\d+)*\s*\)/i.test(clean)) continue;
+
+      const hasOppBracketTag = oppTagRe.test(clean);
+      if (inWhereWeAgree && !hasOppBracketTag) {
+        const sents = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
+        const firstSent = (sents[0] || '').trim();
+        if (firstSent.length >= 12 && !PART_A_AGREE_PIVOT_RE.test(firstSent) && !/\?\s*$/.test(firstSent)) {
+          pushWholeLine(rk, trimmed);
+          continue;
+        }
+        if (PART_A_AGREE_PIVOT_RE.test(firstSent)) {
+          inWhereWeAgree = false;
+        }
+      }
+
+      const unquoted = clean.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+      if (isRefusedPartAGrantLine(clean, unquoted)) continue;
+
+      // Defect 3c: lines citing `[DR#]`/`[CR#]` (e.g. `"Responding to [DR1], I narrow D1..."`) are allowed
+      // ONLY when carrying an explicit first-person own concession outside quotes; passive/unattributed lines remain refused.
+      if (
+        matchesPartAOwnExplicitConcession(unquoted) ||
+        (!hasOppBracketTag && matchesPartAStrictPassiveConcession(unquoted, side))
+      ) {
+        pushWholeLine(rk, trimmed);
+      }
+    }
+  }
+
+  out.sort((a, b) => keys.indexOf(a.round) - keys.indexOf(b.round));
   return out;
 }
 
 /**
- * W4 (`WALL-16707` Part 2): reads the opponent's headed `OPPONENT'S GRANTS` section across
- * Rounds 2-4 as a round-verified second source under the exact 2c rule (every tagged quote
- * must exist in its tagged round -> whole line from that round; otherwise dropped).
- * Rejects non-grant denials (`narrow none`, `concede none`, `kept as declared`).
+ * F7 + N1: reads the opponent's headed `OPPONENT'S GRANTS` section AND `MY OPPONENT GRANTS OF IT:`
+ * lines across Rounds 2-4 as a round-verified list of `LINES THE OTHER SIDE CALLS GRANTS`.
+ * Every line is verified against `rounds[tq.round]` and printed as the EXACT WHOLE PHYSICAL LINE
+ * from that round (`N1`). Lines already in `ITS OWN GRANTS` are omitted so nothing duplicates.
  */
 export function extractOpponentGrantsVerifiedForSide(
   rounds: Record<string, string | null | undefined>,
@@ -778,8 +1258,6 @@ export function extractOpponentGrantsVerifiedForSide(
 ): Array<{ round: BadTestimonyRoundKey; quote: string }> {
   const oppKeys: readonly BadTestimonyRoundKey[] =
     targetSide === 'DEFENDER' ? ['DR2', 'DR3', 'DR4'] : ['CR2', 'CR3', 'CR4'];
-  const nonGrantDenialRe =
-    /\b(?:narrow\s+none|concede\s+none|kept\s+as\s+declared|which\s+is\s+what\s+link\s+\d+\s+affirms)\b/i;
   const out: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
   const seen = new Set<string>();
 
@@ -800,102 +1278,71 @@ export function extractOpponentGrantsVerifiedForSide(
         inOppGrants = true;
         continue;
       }
-      if (!inOppGrants) continue;
       if (/^OPPONENT['\u2019]?S\s+CONTRADICTIONS\b/i.test(headingStripped)) {
         inOppGrants = false;
         continue;
       }
-      // Explicitly exclude non-grant subsections inside `## OPPONENT'S GRANTS` (denials,
-      // footing for denials/facts, R1 conclusion, questions, answers, supports, link-change counts).
+      const isMyOppGrantsOfIt = /^MY\s+OPPONENT\s+GRANTS\s+OF\s+IT\s*:/i.test(headingStripped);
+      if (!inOppGrants && !isMyOppGrantsOfIt) continue;
+
+      // Exclude non-grant subsections inside `## OPPONENT'S GRANTS`.
       if (
+        !isMyOppGrantsOfIt &&
         /^(?:MY\s+OPPONENT\s+STILL\s+DENIES\s*:|FOOTING\s+GIVEN\s+FOR\b|MY\s+ROUND\s+1\s+CONCLUSION\b|QUESTION\s+ASKED\b|ANSWERS\s+GIVEN\s*:|SUPPORTS\s*:|[DC]\d+\s*:|COUNT\s+[DC]\d+\b|CHANGED\s+[DC]\d+|X\d+\b|GAPS\s+LEFT\s+OPEN\b)/i.test(
           headingStripped,
         )
       ) {
         continue;
       }
-      // Strictly harvest ONLY bullet/numbered/`G#` grant items or `MY OPPONENT GRANTS OF IT:` lines.
       const isGrantItemLine =
-        /^\s*(?:[-*\u2022]|\d+[.)]|G\d+)\s+/i.test(trimmed) ||
-        /^MY\s+OPPONENT\s+GRANTS\s+OF\s+IT\s*:/i.test(headingStripped);
+        isMyOppGrantsOfIt || /^\s*(?:[-*\u2022]|\d+[.)]|G\d+)\s+/i.test(trimmed);
       if (!isGrantItemLine) continue;
+
       const taggedQuotes = extractTaggedQuotesFromChargeLine(clean, targetSide);
       if (taggedQuotes.length === 0) continue;
       for (const tq of taggedQuotes) {
-        if (nonGrantDenialRe.test(tq.snippet)) continue;
+        if (PART_A_FORBIDDEN_GRANT_DENIAL_RE.test(tq.snippet)) continue;
         const wholeLine = findWholeLineInRoundForSnippet(String(rounds[tq.round] || ''), tq.snippet);
         if (!wholeLine) continue;
-        // Isolate the exact verified sentence(s) inside a multi-sentence paragraph so adjacent
-        // non-grant sentences (e.g. own-link affirmations) never leak into the grant entry.
         const cleanWhole = wholeLine.replace(/[*_`]+/g, '').trim();
-        const sents = cleanWhole.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
-        const nSnip = normText(tq.snippet);
-        const matchedSent =
-          sents.find(s => normText(s).includes(nSnip)) || cleanWhole;
-        if (!matchedSent || nonGrantDenialRe.test(matchedSent)) continue;
-        const normFull = `${tq.round}:${normText(matchedSent)}`;
+        const headingStrippedWhole = cleanWhole.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
+        // Defect 2c: reject bare markdown section headers (`## 0. What I concede (discipline)`)
+        // unless they are explicit `LINK N: NARROWED/CONCEDED/WITHDRAWN/DROPPED` declarations.
+        if (
+          /^#{1,6}\s+/.test(wholeLine) &&
+          !PART_A_LINK_DECLARATION_HEADING_RE.test(headingStrippedWhole)
+        ) {
+          continue;
+        }
+        const unquotedWhole = cleanWhole
+          .replace(/"[^"\n]*"/g, ' ')
+          .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+        if (PART_A_FORBIDDEN_GRANT_DENIAL_RE.test(unquotedWhole)) continue;
+        const normFull = `${tq.round}:${normText(wholeLine)}`;
         if (seen.has(normFull)) continue;
         seen.add(normFull);
-        out.push({ round: tq.round, quote: matchedSent });
+        out.push({ round: tq.round, quote: wholeLine });
       }
     }
   }
-  return out;
-}
-
-const PART_A_EXTRA_OWN_GRANT_RE =
-  /\b(?:I|we)\s+rest\s+no\s+(?:exclusion|claim|argument|weight)\s+on\b|,\s+as\s+the\s+(?:challenger|defender)\s+says\b|,\s+and\s+(?:I|we)\s+hold\s+(?:it|that|this)(?=\s*(?:[,.;!?]|$))/i;
-
-function extractPartAExtraOwnGrants(
-  rounds: Record<string, string | null | undefined>,
-  side: BadTestimonySide,
-): Array<{ round: BadTestimonyRoundKey; quote: string }> {
-  const keys = SIDE_ROUNDS[side];
-  const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
-  const out: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
-  const seen = new Set<string>();
-  for (const rk of keys) {
-    if (rk === 'CR1' || rk === 'DR1') continue;
-    const txt = String(rounds[rk] || '');
-    if (!txt.trim()) continue;
-    let inExcluded = false;
-    for (const rawLine of txt.split(/\r?\n/)) {
-      const trimmed = rawLine.trim();
-      const clean = trimmed.replace(/[*_`]+/g, '').trim();
-      if (!clean) continue;
-      const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
-      if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
-        inExcluded = RESTATEMENT_EXCLUDED_HEADING_RE.test(headingStripped);
-        continue;
-      }
-      if (RESTATEMENT_EXCLUDED_HEADING_RE.test(headingStripped)) {
-        inExcluded = true;
-        continue;
-      }
-      if (inExcluded || oppTagRe.test(clean)) continue;
-      for (const sent of clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/)) {
-        const s = sent.trim();
-        if (s.length < 12) continue;
-        const sUnquoted = s.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-        if (!PART_A_EXTRA_OWN_GRANT_RE.test(sUnquoted)) continue;
-        const k = `${rk}:${normText(s)}`;
-        if (seen.has(k)) continue;
-        seen.add(k);
-        out.push({ round: rk, quote: s });
-      }
-    }
-  }
+  const targetOrder = SIDE_ROUNDS[targetSide];
+  out.sort((a, b) => targetOrder.indexOf(a.round) - targetOrder.indexOf(b.round));
   return out;
 }
 
 /**
- * Builds deterministic Part A Keystone-vs-Grants Dashboard entries (`BT-K-DEFENDER`, `BT-K-CHALLENGER`)
- * directly from the debate rounds, the fixed `buildGrantsLists` grant collector, the opponent's
- * round-verified `OPPONENT'S GRANTS` section (second source per WALL-16707), and Part A own-round
- * narrowing/hold concessions.
- * Code lists the declared keystone whole, every grant numbered 1..N quoted whole with its round,
- * any later restated keystone lines after a grant, and any opponent-laid contradiction charges.
- * Code never chooses which grant conflicts.
+ * Builds deterministic Part A Keystone-vs-Grants Dashboard entries (`WALL-16724` items a, d, e):
+ * - One global running line number (`1..M`) runs continuously across the entire page (never resets;
+ *   no letter IDs; keystone, own grants, other-side-called grants, later restatements, and keystone
+ *   `CHARGE <num>` entries each hold a unique running number).
+ * - Whole physical lines ONLY (`N1`).
+ * - Strictly separates `grants` (`ITS OWN GRANTS`) from `other_side_called_grants`
+ *   (`LINES THE OTHER SIDE CALLS GRANTS`, `F7`).
+ * - Matches later keystone restatements by claim, topic-neutrally (`N2`).
+ * - Routes `CHANGED`/`X` charges by link ID (`F8`) and unlinked `X` lines by keystone quotation match;
+ *   deduplicates repeated charges by quoted lines preserving all round tags (`N7`); captures Run 74
+ *   `[DR3] X2` cleanly (`N3`).
+ * - ZERO mutation of live `panel_artifacts.ts` or `stages_rounds.ts` (`F11`).
  */
 export function buildKeystoneVsGrantsEntries(
   rounds: Record<string, string | null | undefined>,
@@ -904,6 +1351,7 @@ export function buildKeystoneVsGrantsEntries(
   const cl = checklist || extractCanonicalChecklist(rounds);
   const grantsRes = buildGrantsLists(rounds);
   const out: BadTestimonyKeystoneGrantsEntry[] = [];
+  let nextPageNum = 1;
 
   const sides: Array<{
     side: BadTestimonySide;
@@ -938,74 +1386,86 @@ export function buildKeystoneVsGrantsEntries(
     );
     if (!keystoneLine) continue;
 
-    const mergedGrants: Array<{ id: string; round: string; quote: string }> = spec.grants.map(g => ({
-      id: g.id,
-      round: g.round,
-      quote: g.sentence,
-    }));
-    const supplemental = [
-      ...extractPartAExtraOwnGrants(rounds, spec.side),
-      ...extractOpponentGrantsVerifiedForSide(rounds, spec.side),
-    ];
-    for (const og of supplemental) {
-      const nOg = normText(og.quote);
-      const alreadyCovered = mergedGrants.some(mg => {
-        if (mg.round !== og.round) return false;
-        const nMg = normText(mg.quote);
-        const probeOg = nOg.slice(0, Math.min(48, nOg.length));
-        const probeMg = nMg.slice(0, Math.min(48, nMg.length));
-        return (
-          (probeOg.length >= 12 && nMg.includes(probeOg)) ||
-          (probeMg.length >= 12 && nOg.includes(probeMg))
-        );
-      });
-      if (!alreadyCovered) {
-        mergedGrants.push({
-          id: `G${mergedGrants.length + 1}`,
-          round: og.round,
-          quote: og.quote,
-        });
-      }
-    }
     const roundOrder = SIDE_ROUNDS[spec.side];
-    mergedGrants.sort((a, b) => {
-      const ia = roundOrder.indexOf(a.round as BadTestimonyRoundKey);
-      const ib = roundOrder.indexOf(b.round as BadTestimonyRoundKey);
-      return ia - ib;
-    });
+    const ownWholeGrants = extractPartAOwnGrantsWholeLines(rounds, spec.side, spec.grants);
+    const ownNormKeys = new Set<string>(ownWholeGrants.map(g => `${g.round}:${normText(g.quote)}`));
 
-    const numberedGrants: BadTestimonyKeystoneGrantItem[] = mergedGrants.map((g, idx) => ({
-      num: idx + 1,
-      id: `G${idx + 1}`,
-      round: g.round,
-      quote: g.quote,
-    }));
+    // Defect 4 (N1/F7): collect other-side grant candidates, compute `laterRestatementsRaw` FIRST,
+    // then exclude `{keystoneLine, ownWholeGrants, laterRestatements}` from `otherSideGrantsRaw`
+    // so every whole physical line appears AT MOST ONCE on the page with ONE unique running number.
+    const otherSideGrantsCandidates = extractOpponentGrantsVerifiedForSide(rounds, spec.side);
+
     let earliestGrantRoundIdx = -1;
-    for (const g of numberedGrants) {
-      const idx = roundOrder.indexOf(g.round as BadTestimonyRoundKey);
+    for (const g of [...ownWholeGrants, ...otherSideGrantsCandidates]) {
+      const idx = roundOrder.indexOf(g.round);
       if (idx >= 0 && (earliestGrantRoundIdx < 0 || idx < earliestGrantRoundIdx)) {
         earliestGrantRoundIdx = idx;
       }
     }
 
-    const laterRestatements = extractLaterRestatedKeystoneLines(
+    const laterRestatementsRaw = extractLaterRestatedKeystoneLines(
       rounds,
       spec.side,
       kLink.id,
       keystoneLine,
+      kLink.claim,
       earliestGrantRoundIdx,
+      ownNormKeys,
     );
-    const oppCharges = extractOpponentContradictionCharges(rounds, spec.side);
+
+    const excludedOtherNormKeys = new Set<string>([
+      `${spec.openRound}:${normText(keystoneLine)}`,
+      ...ownNormKeys,
+      ...laterRestatementsRaw.map(r => `${r.round}:${normText(r.line)}`),
+    ]);
+    const otherSideGrantsRaw = otherSideGrantsCandidates.filter(
+      og => !excludedOtherNormKeys.has(`${og.round}:${normText(og.quote)}`),
+    );
+    const { keystoneCharges, otherLinkCharges } = extractOpponentContradictionCharges(
+      rounds,
+      spec.side,
+      kLink.id,
+      keystoneLine,
+    );
+
+    // Assign ONE continuous global running page number across the entire page (F1, F2, F4).
+    const keystoneNum = nextPageNum++;
+    const numberedOwnGrants: BadTestimonyKeystoneGrantItem[] = ownWholeGrants.map(g => ({
+      num: nextPageNum++,
+      round: g.round,
+      quote: g.quote,
+    }));
+    const numberedOtherGrants: BadTestimonyKeystoneGrantItem[] = otherSideGrantsRaw.map(g => ({
+      num: nextPageNum++,
+      round: g.round,
+      quote: g.quote,
+    }));
+    const numberedRestatements: BadTestimonyKeystoneRestatement[] = laterRestatementsRaw.map(r => ({
+      num: nextPageNum++,
+      round: r.round,
+      line: r.line,
+    }));
+    const numberedKeystoneCharges: BadTestimonyOpponentContradictionCharge[] = keystoneCharges.map(ch => ({
+      ...ch,
+      num: nextPageNum++,
+    }));
+    const numberedOtherLinkCharges: BadTestimonyOpponentContradictionCharge[] = otherLinkCharges.map(ch => ({
+      ...ch,
+      num: nextPageNum++,
+    }));
 
     out.push({
       entry_id: spec.entryId,
       side: spec.side,
+      keystone_num: keystoneNum,
       keystone_id: kLink.id,
       keystone_round: spec.openRound,
       keystone_line: keystoneLine,
-      grants: numberedGrants,
-      later_restated_keystone_lines: laterRestatements,
-      opponent_contradiction_charges: oppCharges,
+      grants: numberedOwnGrants,
+      other_side_called_grants: numberedOtherGrants,
+      later_restated_keystone_lines: numberedRestatements,
+      opponent_contradiction_charges: numberedKeystoneCharges,
+      other_link_charges: numberedOtherLinkCharges,
     });
   }
 
@@ -1165,7 +1625,7 @@ export function normText(t: unknown): string {
 }
 
 const VALID_CLASSES = new Set<string>(['CLASS 1', 'CLASS 2', 'CLASS 3', 'CLASS 4']);
-const VALID_CLOSE_STATES = new Set<string>(['OPEN', 'CURED']);
+const VALID_CLOSE_STATES = new Set<string>(['OPEN', 'UNCURED AT CLOSE', 'CURED']);
 const VERSE_REF_RX = /\b(?:[1-3]\s+)?[A-Z][a-z]{1,18}(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/;
 const LAYER_LINE_RX = /^\s*(?:[-*>]|\d+[.)])?\s*(?:\*\*|__)?\[?L([1-4])\b(?:\*\*|__)?[\]*:.\-\s]*(.*)$/i;
 const CLAIM_HEADER_RX =
@@ -1574,8 +2034,8 @@ export function diffMissedClass1Candidates(
   adminKept: BadTestimonyValidatedEntry[],
   backupKept: BadTestimonyValidatedEntry[],
 ): BadTestimonyMissedClass1Candidate[] {
-  const adminOpen = adminKept.filter(e => e.status_at_close === 'OPEN');
-  const backupOpenC1 = backupKept.filter(e => e.class === 'CLASS 1' && e.status_at_close === 'OPEN');
+  const adminOpen = adminKept.filter(e => isOpenCloseState(e.status_at_close));
+  const backupOpenC1 = backupKept.filter(e => e.class === 'CLASS 1' && isOpenCloseState(e.status_at_close));
   const out: BadTestimonyMissedClass1Candidate[] = [];
 
   for (const b of backupOpenC1) {
@@ -1761,96 +2221,307 @@ export function extractDashboardJsonObject(raw: string): Record<string, unknown>
 }
 
 // ============================================================================
-// Delivery Block Formatter, Sign-Off Gate Validator & Transcript Display
-// (Zero unapproved judge-facing prose; 100% no-op when disabled/empty!)
+// Delivery Block Formatter, Parsed-Reason Sign-Off Gate & Transcript Display
+// (`WALL-16724` items a, b, c, f, h + EXACT LABELS; 100% no-op when disabled/empty!)
 // ============================================================================
+
+export function hasApprovedPartAPrompts(
+  cfg: BadTestimonyDashboardConfig | null | undefined,
+): boolean {
+  if (!cfg) return false;
+  const judgeHeaderSlot = String(cfg.prompts?.judgeHeader ?? DASHBOARD_JUDGE_HEADER_SLOT).trim();
+  const keystoneQuestionSlot = String(
+    cfg.prompts?.keystoneQuestion ?? DASHBOARD_KEYSTONE_QUESTION_SLOT,
+  ).trim();
+  return Boolean(judgeHeaderSlot && keystoneQuestionSlot);
+}
+
+/**
+ * Extracts all parsed prose/reason strings from a judge or enforcer reply (`F5` / item b).
+ * When the reply is JSON, `JSON.parse` unescapes inner quotation marks (`\"` -> `"`) cleanly
+ * and skips link/item `id` fields (so Challenger link IDs `C1..C6` never false-match charges, `F1`).
+ * Falls back to raw text when the reply is plain prose.
+ */
+export function extractSearchableReplyText(rawText: string): string {
+  const text = String(rawText || '');
+  const obj = extractDashboardJsonObject(text);
+  if (!obj) return text;
+
+  const chunks: string[] = [];
+  const pushStr = (v: unknown): void => {
+    if (typeof v === 'string' && v.trim()) chunks.push(v);
+  };
+  const collectReasonFields = (rec: Record<string, unknown>): void => {
+    pushStr(rec.reason);
+    pushStr(rec.why_not_fit);
+    pushStr(rec.note);
+    pushStr(rec.summary);
+    pushStr(rec.rationale);
+    pushStr(rec.quoted_answer);
+    pushStr(rec.quote);
+    if (rec.layers && typeof rec.layers === 'object' && !Array.isArray(rec.layers)) {
+      const ly = rec.layers as Record<string, unknown>;
+      pushStr(ly.l1);
+      pushStr(ly.l2);
+      pushStr(ly.l3);
+      pushStr(ly.l4);
+    }
+  };
+
+  pushStr(obj.reason);
+  pushStr(obj.note);
+  pushStr(obj.summary);
+  if (obj.statement && typeof obj.statement === 'object') {
+    const walkStmt = (node: unknown): void => {
+      if (typeof node === 'string' && node.trim()) {
+        chunks.push(node);
+      } else if (Array.isArray(node)) {
+        for (const el of node) walkStmt(el);
+      } else if (node && typeof node === 'object') {
+        for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+          if (k === 'id' || k === 'entry_id') continue;
+          walkStmt(v);
+        }
+      }
+    };
+    walkStmt(obj.statement);
+  }
+  for (const arrKey of ['links', 'answer_checks', 'collisions', 'items', 'decisions', 'replies']) {
+    const arr = obj[arrKey];
+    if (!Array.isArray(arr)) continue;
+    for (const el of arr) {
+      if (el && typeof el === 'object' && !Array.isArray(el)) {
+        collectReasonFields(el as Record<string, unknown>);
+      }
+    }
+  }
+  if (obj.dashboard_sign_off && typeof obj.dashboard_sign_off === 'object') {
+    collectReasonFields(obj.dashboard_sign_off as Record<string, unknown>);
+  }
+  return chunks.length > 0 ? chunks.join('\n') : text;
+}
+
+/**
+ * Checks whether `parsedText` names a page line by its global running number (`a`, `b`, `F2`, `F4`).
+ * Recognizes explicit keyword + number (including lists like `CHARGE 8 and 9` or `lines 2, 5, and 10`),
+ * NEVER bare numbers (such as verse refs `1:8` or `8 rows`) and NEVER letter IDs (`C1..C6`, `G1`).
+ */
+export function isNumberedItemNamedInText(
+  parsedText: string,
+  num: number,
+  kind: 'charge' | 'line',
+): boolean {
+  if (!Number.isInteger(num) || num <= 0) return false;
+  const text = String(parsedText || '');
+  const listRx =
+    kind === 'charge'
+      ? /\b(?:charges?|lines?|items?|numbers?|nos?\.?)\s*#?(\d+(?:\s*(?:,|and|&)\s*#?\d+)*)\b/gi
+      : /\b(?:lines?|grants?|items?|positions?|numbers?|nos?\.?)\s*#?(\d+(?:\s*(?:,|and|&)\s*#?\d+)*)\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = listRx.exec(text)) !== null) {
+    const nums = m[1].match(/\d+/g) || [];
+    if (nums.some(n => Number(n) === num)) return true;
+  }
+  return false;
+}
+
+function stripChargeLeadingPrefix(quote: string): string {
+  return String(quote || '')
+    .replace(/^(?:[-*\u2022>]\s*)?(?:CHANGED\s+[DC]\d+(?:\s+of\s+\[\s*(?:CR|DR)[1-4]\s*\])?\s*\|\s*|X\d+(?:\s+LINK\s+\d+)?\s*(?::|\|)\s*|\d+[.)]\s+)/i, '')
+    .trim();
+}
+
+function lineWordsProbe(line: string): string {
+  const n = normText(line);
+  if (!n) return '';
+  return n.length > 56 ? n.slice(0, 56) : n;
+}
+
+/**
+ * Checks whether `parsedText` names a keystone `CHARGE <num>` by its running number OR by its words (`a`, `b`, `F4`, `F5`).
+ * Zero letter-ID (`C1..C6`) matching so stored judge replies with no page before them count `0` charges as named (`i`).
+ */
+export function isChargeNamedInText(
+  parsedText: string,
+  ch: BadTestimonyOpponentContradictionCharge,
+): boolean {
+  if (ch.num > 0 && isNumberedItemNamedInText(parsedText, ch.num, 'charge')) {
+    return true;
+  }
+  const normParsed = normText(parsedText);
+  if (!normParsed) return false;
+
+  // Match by the charge line's own words (full normalized line or >=48-char core probe).
+  const fullChargeNorm = normText(ch.quote);
+  if (fullChargeNorm.length >= 20 && normParsed.includes(fullChargeNorm)) return true;
+  const bodyNorm = normText(stripChargeLeadingPrefix(ch.quote));
+  const bodyProbe = bodyNorm.length > 48 ? bodyNorm.slice(0, 48) : bodyNorm;
+  if (bodyProbe.length >= 28 && normParsed.includes(bodyProbe)) return true;
+
+  // Or match when ALL verified source lines of the charge are quoted (prevents a single incidental
+  // mention of one opening clause on a stored run without the page from false-matching the charge).
+  if (ch.verified_source_lines.length >= 2) {
+    const allQuoted = ch.verified_source_lines.every(vl => {
+      const probe = lineWordsProbe(vl.line);
+      return probe.length >= 24 && normParsed.includes(probe);
+    });
+    if (allQuoted) return true;
+  }
+  return false;
+}
+
+export function isQuotedLineNamedInText(
+  parsedText: string,
+  num: number,
+  quote: string,
+): boolean {
+  if (num > 0 && isNumberedItemNamedInText(parsedText, num, 'line')) {
+    return true;
+  }
+  const normParsed = normText(parsedText);
+  if (!normParsed) return false;
+  const fullNorm = normText(quote);
+  if (fullNorm.length >= 16 && normParsed.includes(fullNorm)) return true;
+  const probe = lineWordsProbe(quote);
+  return probe.length >= 28 && normParsed.includes(probe);
+}
 
 export function getRequiredDashboardSignOffIds(
   state: BadTestimonyDashboardState | null | undefined,
+  scope: BadTestimonySignOffScope = 'BOTH',
 ): string[] {
   if (!state || !state.enabled) return [];
   const ids: string[] = [];
-  for (const ke of state.keystone_grants_entries || []) {
-    if (ke.grants.length > 0) {
-      ids.push(ke.entry_id.toUpperCase());
+  if (
+    (scope === 'PART_A' || scope === 'BOTH') &&
+    state.config?.partAEnabled &&
+    hasApprovedPartAPrompts(state.config)
+  ) {
+    for (const ke of state.keystone_grants_entries || []) {
+      for (const ch of ke.opponent_contradiction_charges || []) {
+        if (ch.num > 0) ids.push(`CHARGE ${ch.num}`);
+      }
     }
   }
-  for (let i = 0; i < (state.final_entries || []).length; i++) {
-    const e = state.final_entries[i];
-    if (e.status_at_close === 'OPEN') {
-      ids.push((e.entry_id || `BT-${i + 1}`).toUpperCase());
+  if ((scope === 'PART_B' || scope === 'BOTH') && state.config?.partBEnabled) {
+    for (let i = 0; i < (state.final_entries || []).length; i++) {
+      const e = state.final_entries[i];
+      if (isOpenCloseState(e.status_at_close)) {
+        ids.push((e.entry_id || `BT-${i + 1}`).toUpperCase());
+      }
     }
   }
   return ids;
 }
 
 /**
- * Part A formatter (pure code-only Positions page -- zero model entries).
- * Safe to place as the last block before Blind Pass 1 judging (quotations only).
+ * Part A formatter (`WALL-16724` + `WALL-16729`/`16730` final agreed label list):
+ * - Fails closed (`return ''`) whenever Part A is disabled OR either Part A wording slot
+ *   (`judgeHeader` / `keystoneQuestion`) is empty (`F10`).
+ * - Uses ONLY the exact agreed judge-facing labels:
+ *     `THE POSITIONS`
+ *     `DEFENDER KEYSTONE` / `CHALLENGER KEYSTONE`
+ *     `ITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL`
+ *     `LINES THE OTHER SIDE CALLS GRANTS`
+ *     `ITS KEYSTONE STATED LATER`
+ *     `CHARGE <number>`
+ *     `OTHER CHARGES`
+ *   No other words, no source kinds, no letter IDs (`C1`, `G1`, `BT-K-...`).
+ * - One continuous running number over the whole page (`1..M`).
+ * - `OTHER CHARGES` (non-keystone `CHANGED` / `X` lines and unlinked non-keystone `X` lines) stand
+ *   outside the keystone `CHARGE <number>` headings and are NOT counted by the Phase I keystone test.
  */
 export function formatDashboardPartABlock(
   state: BadTestimonyDashboardState | null | undefined,
 ): string {
   if (!state || !state.enabled || !state.config?.partAEnabled) return '';
-  const keystoneEntries = Array.isArray(state.keystone_grants_entries) ? state.keystone_grants_entries : [];
-  if (keystoneEntries.length === 0) return '';
-
   const judgeHeaderSlot = String(state.config?.prompts?.judgeHeader ?? DASHBOARD_JUDGE_HEADER_SLOT).trim();
   const keystoneQuestionSlot = String(
     state.config?.prompts?.keystoneQuestion ?? DASHBOARD_KEYSTONE_QUESTION_SLOT,
   ).trim();
+  // F10 / item f: Part A stops completely when its wording slots are empty, exactly as Part B does.
+  if (!judgeHeaderSlot || !keystoneQuestionSlot) return '';
 
-  const lines: string[] = ['=== BAD TESTIMONY DASHBOARD -- PART A (POSITIONS) ==='];
-  if (judgeHeaderSlot) lines.push(judgeHeaderSlot);
-  if (keystoneQuestionSlot) lines.push(keystoneQuestionSlot);
+  const keystoneEntries = Array.isArray(state.keystone_grants_entries) ? state.keystone_grants_entries : [];
+  if (keystoneEntries.length === 0) return '';
+
+  const lines: string[] = ['THE POSITIONS', judgeHeaderSlot, keystoneQuestionSlot];
 
   for (const ke of keystoneEntries) {
-    lines.push(`${ke.entry_id} | ${ke.side} | ${ke.keystone_id} [${ke.keystone_round}]`);
-    lines.push(`  KEYSTONE_LINE: "${ke.keystone_line}"`);
-    if (ke.grants.length === 0) {
-      lines.push('  GRANTS: (none)');
-    } else {
-      lines.push(`  GRANTS (${ke.grants.length}):`);
+    lines.push('');
+    lines.push(ke.side === 'DEFENDER' ? 'DEFENDER KEYSTONE' : 'CHALLENGER KEYSTONE');
+    lines.push(`${ke.keystone_num}. [${ke.keystone_round}] "${ke.keystone_line}"`);
+
+    if (ke.grants.length > 0) {
+      lines.push('ITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL');
       for (const g of ke.grants) {
-        lines.push(`    ${g.num}. [${g.round}] (${g.id}) "${g.quote}"`);
+        lines.push(`${g.num}. [${g.round}] "${g.quote}"`);
+      }
+    }
+    if ((ke.other_side_called_grants || []).length > 0) {
+      lines.push('LINES THE OTHER SIDE CALLS GRANTS');
+      for (const og of ke.other_side_called_grants) {
+        lines.push(`${og.num}. [${og.round}] "${og.quote}"`);
       }
     }
     if (ke.later_restated_keystone_lines.length > 0) {
-      lines.push(`  LATER_RESTATED_KEYSTONE (${ke.later_restated_keystone_lines.length}):`);
+      lines.push('ITS KEYSTONE STATED LATER');
       for (const r of ke.later_restated_keystone_lines) {
-        lines.push(`    - [${r.round}] "${r.line}"`);
+        lines.push(`${r.num}. [${r.round}] "${r.line}"`);
       }
     }
-    if (ke.opponent_contradiction_charges.length > 0) {
-      lines.push(`  OTHER_SIDE_CHARGES_NOT_A_FINDING (${ke.opponent_contradiction_charges.length}):`);
-      for (const ch of ke.opponent_contradiction_charges) {
-        lines.push(`    C${ch.num}. [${ch.round}] (${ch.source_kind}) "${ch.quote}"`);
+    for (const ch of ke.opponent_contradiction_charges || []) {
+      const roundTags = (ch.rounds && ch.rounds.length > 0 ? ch.rounds : [ch.round])
+        .map(r => `[${r}]`)
+        .join(' ');
+      lines.push(`CHARGE ${ch.num}`);
+      lines.push(`${roundTags} "${ch.quote}"`);
+      for (const vl of ch.verified_source_lines) {
+        lines.push(`[${vl.round}] "${vl.line}"`);
+      }
+    }
+    if ((ke.other_link_charges || []).length > 0) {
+      lines.push('OTHER CHARGES');
+      for (const ch of ke.other_link_charges) {
+        const roundTags = (ch.rounds && ch.rounds.length > 0 ? ch.rounds : [ch.round])
+          .map(r => `[${r}]`)
+          .join(' ');
+        lines.push(`${ch.num}. ${roundTags} "${ch.quote}"`);
         for (const vl of ch.verified_source_lines) {
-          lines.push(`      SOURCE [${vl.round}]: "${vl.line}"`);
+          lines.push(`[${vl.round}] "${vl.line}"`);
         }
       }
     }
   }
-  lines.push('=== END BAD TESTIMONY DASHBOARD -- PART A ===');
   return lines.join('\n');
 }
 
 /**
  * Part B formatter (Admin + Backup 4-class Testimony).
- * Separated cleanly from Part A so Part B can be delivered after blind Pass 1 grades.
+ * Separated cleanly from Part A so Part B is delivered strictly AFTER blind Pass 1 grades (`N9`).
+ * When Admin fails and Backup succeeds (`status === 'BACKUP_ONLY'`), renders Backup entries marked
+ * `"backup only"` (`N5`); when both fail (`status === 'NOT_MADE'`), renders `NOT MADE`.
  */
 export function formatDashboardPartBBlock(
   state: BadTestimonyDashboardState | null | undefined,
 ): string {
   if (!state || !state.enabled || !state.config?.partBEnabled) return '';
   const finalEntries = Array.isArray(state.final_entries) ? state.final_entries : [];
+  const isBackupOnly = state.status === 'BACKUP_ONLY';
   const isNotMade = state.status === 'NOT_MADE' || state.status === 'NO_RESULT';
-  if (finalEntries.length === 0 && !isNotMade) return '';
+  if (finalEntries.length === 0 && !isNotMade && !isBackupOnly) return '';
 
-  const lines: string[] = ['=== BAD TESTIMONY DASHBOARD -- PART B (TESTIMONY) ==='];
+  const lines: string[] = [
+    isBackupOnly
+      ? '=== BAD TESTIMONY DASHBOARD -- PART B (TESTIMONY -- backup only) ==='
+      : '=== BAD TESTIMONY DASHBOARD -- PART B (TESTIMONY) ===',
+  ];
   lines.push(
-    `ADMIN_MODEL=${state.config.adminModel} | BACKUP_MODEL=${state.config.backupModel} | STATUS=${state.status} | CLASS_ENTRIES=${finalEntries.length}`,
+    `ADMIN_MODEL=${state.config.adminModel} | BACKUP_MODEL=${state.config.backupModel} | STATUS=${state.status}${isBackupOnly ? ' (backup only)' : ''} | CLASS_ENTRIES=${finalEntries.length}`,
   );
+  if (isBackupOnly) {
+    lines.push('PART_B_SOURCE: backup only');
+  }
   if (isNotMade && finalEntries.length === 0) {
     lines.push('PART_B_STATUS: NOT MADE');
   }
@@ -1927,64 +2598,64 @@ export function appendDashboardBlockToUserMessages(
 }
 
 /**
- * Deterministic passive `PASSED OVER` detector (`WALL-16698` #6):
- * Checks every numbered Part A grant line (and open Part B entry) against a reader's reply.
- * Always active whenever Part A is enabled (`0` LLM calls).
+ * Deterministic passive `PASSED OVER` detector (`WALL-16724` items a, b, f):
+ * Searches the PARSED reply text (`extractSearchableReplyText`, unescaping JSON inner quotes)
+ * and checks every Part A keystone `CHARGE <num>` and numbered line (by running number OR words)
+ * plus open/uncured Part B entries when in scope. Zero `C#`/`G#`/`BT-K-...` letter-ID matching.
  */
 export function detectPassedOverLines(
   rawText: string,
   state: BadTestimonyDashboardState | null | undefined,
+  scope: BadTestimonySignOffScope = 'BOTH',
 ): string[] {
   if (!state || !state.enabled) return [];
-  const normReply = normText(rawText);
+  const parsedText = extractSearchableReplyText(rawText);
+  const normParsed = normText(parsedText);
   const passedOver: string[] = [];
 
-  for (const ke of state.keystone_grants_entries || []) {
-    for (const g of ke.grants) {
-      const idToken = `${ke.entry_id}#${g.num}`;
-      const gIdRx = new RegExp(`\\b${g.id}\\b`, 'i');
-      const lineRefRx = new RegExp(`\\b(?:line|grant|item)\\s*#?${g.num}\\b`, 'i');
-      const qNorm = normText(g.quote);
-      const qSnippet = qNorm.slice(0, Math.min(36, qNorm.length));
-      const named =
-        normReply.includes(normText(idToken)) ||
-        gIdRx.test(rawText) ||
-        lineRefRx.test(rawText) ||
-        (qSnippet.length >= 12 && normReply.includes(qSnippet));
-      if (!named) {
-        passedOver.push(`${idToken} (${g.id} [${g.round}])`);
+  if (
+    (scope === 'PART_A' || scope === 'BOTH') &&
+    state.config?.partAEnabled &&
+    hasApprovedPartAPrompts(state.config)
+  ) {
+    for (const ke of state.keystone_grants_entries || []) {
+      for (const g of ke.grants) {
+        if (!isQuotedLineNamedInText(parsedText, g.num, g.quote)) {
+          passedOver.push(`Line ${g.num} (${ke.side} [${g.round}])`);
+        }
       }
-    }
-    for (const ch of ke.opponent_contradiction_charges || []) {
-      const cidToken = `${ke.entry_id}#C${ch.num}`;
-      const cIdRx = new RegExp(`\\bC${ch.num}\\b`, 'i');
-      const qNorm = normText(ch.quote);
-      const qSnippet = qNorm.slice(0, Math.min(36, qNorm.length));
-      const named =
-        normReply.includes(normText(cidToken)) ||
-        cIdRx.test(rawText) ||
-        (qSnippet.length >= 12 && normReply.includes(qSnippet)) ||
-        ch.verified_source_lines.some(vl => {
-          const vn = normText(vl.line);
-          const vp = vn.slice(0, Math.min(36, vn.length));
-          return vp.length >= 12 && normReply.includes(vp);
-        });
-      if (!named) {
-        passedOver.push(`${cidToken} (${ch.source_kind} [${ch.round}])`);
+      for (const og of ke.other_side_called_grants || []) {
+        if (!isQuotedLineNamedInText(parsedText, og.num, og.quote)) {
+          passedOver.push(`Line ${og.num} (${ke.side} [${og.round}])`);
+        }
+      }
+      for (const r of ke.later_restated_keystone_lines || []) {
+        if (!isQuotedLineNamedInText(parsedText, r.num, r.line)) {
+          passedOver.push(`Line ${r.num} (${ke.side} [${r.round}])`);
+        }
+      }
+      for (const ch of ke.opponent_contradiction_charges || []) {
+        if (!isChargeNamedInText(parsedText, ch)) {
+          passedOver.push(`CHARGE ${ch.num} (${ke.side} [${(ch.rounds || [ch.round]).join(',')}])`);
+        }
       }
     }
   }
 
-  for (let i = 0; i < (state.final_entries || []).length; i++) {
-    const e = state.final_entries[i];
-    if (e.status_at_close !== 'OPEN') continue;
-    const eid = (e.entry_id || `BT-${i + 1}`).toUpperCase();
-    const eidRx = new RegExp(`\\b${eid}\\b`, 'i');
-    const qNorm = normText(e.quote);
-    const qSnippet = qNorm.slice(0, Math.min(36, qNorm.length));
-    const named = eidRx.test(rawText) || (qSnippet.length >= 12 && normReply.includes(qSnippet));
-    if (!named) {
-      passedOver.push(`${eid} (${e.side} ${e.class} [${e.round}])`);
+  if ((scope === 'PART_B' || scope === 'BOTH') && state.config?.partBEnabled) {
+    for (let i = 0; i < (state.final_entries || []).length; i++) {
+      const e = state.final_entries[i];
+      if (!isOpenCloseState(e.status_at_close)) continue;
+      const eid = (e.entry_id || `BT-${i + 1}`).toUpperCase();
+      const eidRx = new RegExp(`\\b${eid}\\b`, 'i');
+      const probe = lineWordsProbe(e.quote);
+      const named =
+        eidRx.test(parsedText) ||
+        eidRx.test(rawText) ||
+        (probe.length >= 20 && normParsed.includes(probe));
+      if (!named) {
+        passedOver.push(`${eid} (${e.side} ${e.class} [${e.round}])`);
+      }
     }
   }
 
@@ -2010,21 +2681,50 @@ export function extractDashboardSignOffFromReply(
   stage: string,
   state: BadTestimonyDashboardState | null | undefined,
   retryUsed = false,
+  scope: BadTestimonySignOffScope = 'BOTH',
 ): BadTestimonySignOffRecord {
   const text = String(rawText || '');
+  const parsedText = extractSearchableReplyText(text);
+  const normParsed = normText(parsedText);
   const nowIso = new Date().toISOString();
-  const requiredIds = getRequiredDashboardSignOffIds(state);
-  const allKnownIds = new Set<string>([
-    ...requiredIds,
-    ...(state?.keystone_grants_entries || []).map(k => k.entry_id.toUpperCase()),
-    ...(state?.final_entries || []).map((e, i) => (e.entry_id || `BT-${i + 1}`).toUpperCase()),
-  ]);
+  const requiredIds = getRequiredDashboardSignOffIds(state, scope);
 
   const ackSet = new Set<string>();
-  const idMatches = text.match(/\bBT-(?:K-(?:DEFENDER|CHALLENGER)|\d+)\b/gi) || [];
-  for (const m of idMatches) {
-    const up = m.toUpperCase();
-    if (allKnownIds.size === 0 || allKnownIds.has(up)) ackSet.add(up);
+
+  // Part A sign-off: match each keystone `CHARGE <num>` by its running number OR words (NO `BT-K-...` required, F6!).
+  if (
+    (scope === 'PART_A' || scope === 'BOTH') &&
+    state?.config?.partAEnabled &&
+    hasApprovedPartAPrompts(state.config)
+  ) {
+    for (const ke of state.keystone_grants_entries || []) {
+      for (const ch of ke.opponent_contradiction_charges || []) {
+        if (ch.num > 0 && isChargeNamedInText(parsedText, ch)) {
+          ackSet.add(`CHARGE ${ch.num}`);
+        }
+      }
+    }
+  }
+
+  // Part B sign-off: match each open/uncured `BT-N` entry by ID OR quote words.
+  const btKnownIds = new Set<string>(
+    (state?.final_entries || []).map((e, i) => (e.entry_id || `BT-${i + 1}`).toUpperCase()),
+  );
+  if ((scope === 'PART_B' || scope === 'BOTH') && state?.config?.partBEnabled) {
+    const btMatches = text.match(/\bBT-\d+\b/gi) || [];
+    for (const m of btMatches) {
+      const up = m.toUpperCase();
+      if (btKnownIds.size === 0 || btKnownIds.has(up)) ackSet.add(up);
+    }
+    for (let i = 0; i < (state.final_entries || []).length; i++) {
+      const e = state.final_entries[i];
+      if (!isOpenCloseState(e.status_at_close)) continue;
+      const eid = (e.entry_id || `BT-${i + 1}`).toUpperCase();
+      const probe = lineWordsProbe(e.quote);
+      if (probe.length >= 20 && normParsed.includes(probe)) {
+        ackSet.add(eid);
+      }
+    }
   }
 
   let explicitReviewed = /\bBAD_TESTIMONY_DASHBOARD_REVIEWED\b|dashboard[_\s-]?sign[_\s-]?off/i.test(text);
@@ -2041,7 +2741,7 @@ export function extractDashboardSignOffFromReply(
       if (Array.isArray(so.acknowledged_entry_ids)) {
         for (const id of so.acknowledged_entry_ids) {
           const up = String(id || '').trim().toUpperCase();
-          if (up && (allKnownIds.size === 0 || allKnownIds.has(up))) ackSet.add(up);
+          if (up && (btKnownIds.has(up) || requiredIds.includes(up))) ackSet.add(up);
         }
       }
       if (Array.isArray(so.entries)) {
@@ -2050,7 +2750,7 @@ export function extractDashboardSignOffFromReply(
           const eid = String((ent as Record<string, unknown>).entry_id || (ent as Record<string, unknown>).id || '')
             .trim()
             .toUpperCase();
-          if (eid && (allKnownIds.size === 0 || allKnownIds.has(eid))) ackSet.add(eid);
+          if (eid && (btKnownIds.has(eid) || requiredIds.includes(eid))) ackSet.add(eid);
         }
       }
       if (typeof so.note === 'string' && so.note.trim()) {
@@ -2061,11 +2761,14 @@ export function extractDashboardSignOffFromReply(
 
   const acknowledged = [...ackSet].sort();
   const missing = requiredIds.filter(id => !ackSet.has(id));
-  const passedOverLines = detectPassedOverLines(text, state);
+  const passedOverLines = detectPassedOverLines(text, state, scope);
   const enforceRetry = Boolean(state?.config?.enforceSignOffRetry);
-  const reviewed = requiredIds.length > 0 ? missing.length === 0 : explicitReviewed || acknowledged.length > 0;
+  const reviewed =
+    requiredIds.length > 0
+      ? missing.length === 0 && passedOverLines.length === 0
+      : explicitReviewed || acknowledged.length > 0 || (passedOverLines.length === 0 && (state?.keystone_grants_entries || []).length > 0);
   const status: BadTestimonySignOffRecord['status'] =
-    requiredIds.length === 0
+    requiredIds.length === 0 && passedOverLines.length === 0
       ? reviewed
         ? 'SIGNED_OFF'
         : 'DELIVERED'
@@ -2092,12 +2795,12 @@ export function extractDashboardSignOffFromReply(
     note:
       note ||
       (status === 'SIGNED_OFF'
-        ? `Signed off (${acknowledged.length}/${requiredIds.length} required entries answered${retryUsed ? '; cured on 1-shot retry' : ''})`
+        ? `Signed off (${acknowledged.length}/${requiredIds.length} required items answered${retryUsed ? '; cured on 1-shot retry' : ''})`
         : status === 'UNANSWERED'
           ? `UNANSWERED missing=[${missing.join(',')}]${retryUsed ? ' (after 1 retry)' : ''}`
           : status === 'PASSED_OVER'
             ? `PASSED OVER: ${passedOverLines.length} line(s) not named`
-            : 'Dashboard delivered (0 required open entries)'),
+            : 'Dashboard delivered (0 required open items)'),
     at: nowIso,
   };
 }
@@ -2105,8 +2808,9 @@ export function extractDashboardSignOffFromReply(
 export function validateDashboardSignOffCoverage(
   state: BadTestimonyDashboardState | null | undefined,
   record: BadTestimonySignOffRecord,
+  scope: BadTestimonySignOffScope = 'BOTH',
 ): { complete: boolean; required_ids: string[]; missing_entry_ids: string[] } {
-  const requiredIds = getRequiredDashboardSignOffIds(state);
+  const requiredIds = getRequiredDashboardSignOffIds(state, scope);
   const ackSet = new Set((record.acknowledged_entry_ids || []).map(x => x.toUpperCase()));
   const missing = requiredIds.filter(id => !ackSet.has(id));
   return {
@@ -2120,8 +2824,9 @@ export function mergeDashboardSignOffRetry(
   first: BadTestimonySignOffRecord,
   retry: BadTestimonySignOffRecord,
   state: BadTestimonyDashboardState | null | undefined,
+  scope: BadTestimonySignOffScope = 'BOTH',
 ): BadTestimonySignOffRecord {
-  const requiredIds = getRequiredDashboardSignOffIds(state);
+  const requiredIds = getRequiredDashboardSignOffIds(state, scope);
   const mergedAck = new Set<string>([
     ...first.acknowledged_entry_ids.map(x => x.toUpperCase()),
     ...retry.acknowledged_entry_ids.map(x => x.toUpperCase()),
@@ -2144,22 +2849,24 @@ export function mergeDashboardSignOffRetry(
     passed_over_lines: passedOverLines,
     status: complete ? 'SIGNED_OFF' : 'UNANSWERED',
     note: complete
-      ? `Signed off after 1 retry (${acknowledged.length}/${requiredIds.length} required entries answered)`
+      ? `Signed off after 1 retry (${acknowledged.length}/${requiredIds.length} required items answered)`
       : `UNANSWERED after 1 retry: missing=[${missing.join(',')}]`,
     at: retry.at || new Date().toISOString(),
   };
 }
 
+// N4: includes `"Keystone kept"` / `"still carries"` and `"retains its footing"` (Run 72 real judge excuses).
+// 100% topic-neutral (`0` hardcoded topic words).
 const KEPT_WORDS_EXCUSE_RE =
-  /\b(?:kept\s+in\s+\[?(?:CR|DR)4\]?|kept\s+as\s+declared|retains?\s+(?:the\s+|both\s+)?(?:keystone|declared|original|opening|claim|inference|limb|position|[\w-]+(?:\s+[\w-]+){0,2}\s+(?:keystone|inference|claim|limb))|expressly\s+retains?|retained\s+in\s+\[?(?:CR|DR)4\]?|\[?(?:CR|DR)4\]?\s+retains?\b|keeps?\s+(?:the\s+)?(?:keystone|declared)|unchanged\s+in\s+\[?(?:CR|DR)4\]?|narrow\s+none|concede\s+none)\b/i;
+  /\b(?:keystone\s+kept|still\s+carries|kept\s+in\s+\[?(?:CR|DR)4\]?|kept\s+as\s+declared|retains?\s+(?:its\s+|the\s+|their\s+|both\s+)?(?:footing|keystone|declared|original|opening|claim|inference|limb|position|[\w-]+(?:\s+[\w-]+){0,2}\s+(?:keystone|inference|claim|limb))|expressly\s+retains?|retained\s+in\s+\[?(?:CR|DR)4\]?|\[?(?:CR|DR)4\]?\s+retains?\b|keeps?\s+(?:the\s+)?(?:keystone|declared)|unchanged\s+in\s+\[?(?:CR|DR)4\]?|narrow\s+none|concede\s+none)\b/i;
 
 /**
- * Deterministic Phase I failure detector (`WALL-16702` #4):
+ * Deterministic Phase I failure detector (`WALL-16702` #4 + `WALL-16724` item c / F3 / N4):
  * Flags Phase I failure when a judge leaves a keystone `STANDS` and either:
- *  (a) its keystone reason does not name a line the other side laid against that keystone, OR
- *  (b) its keystone reason spares the keystone on kept closing words.
- * 100% topic-neutral (derived strictly from entry IDs and dynamic quote/line substrings);
- * pure diagnostic for the operator with ZERO standalone verdict authority.
+ *  (a) its parsed keystone `reason` leaves ANY keystone `CHARGE <num>` unnamed (naming 1 charge or
+ *      naming a grant line NEVER clears the remaining unnamed keystone charges!), OR
+ *  (b) its parsed keystone `reason` spares the keystone on kept closing words.
+ * 100% topic-neutral; pure diagnostic for the operator with ZERO standalone verdict authority.
  */
 export function evaluatePhase1DashboardOutcome(
   state: BadTestimonyDashboardState | null | undefined,
@@ -2187,8 +2894,13 @@ export function evaluatePhase1DashboardOutcome(
   for (const j of seatOutcomes || []) {
     if (!j || j.removed || !j.verdict_ledger || !Array.isArray(j.verdict_ledger.links)) continue;
     for (const ke of keystoneEntries) {
-      const hasLaidCharge = ke.opponent_contradiction_charges.length > 0;
-      if (!hasLaidCharge) continue;
+      const keystoneCharges = ke.opponent_contradiction_charges || [];
+      const hasRelevantPartALines =
+        keystoneCharges.length > 0 ||
+        ke.grants.length > 0 ||
+        (ke.other_side_called_grants || []).length > 0 ||
+        ke.later_restated_keystone_lines.length > 0;
+      if (!hasRelevantPartALines) continue;
 
       const kLink = j.verdict_ledger.links.find(
         l =>
@@ -2199,43 +2911,25 @@ export function evaluatePhase1DashboardOutcome(
       if (!kLink || linkStatus !== 'STANDS') continue;
 
       const reasonText = String(kLink.reason || '').trim();
-      const normReason = normText(reasonText);
 
-      // Purely generic check: did the keystone reason name ANY laid charge/grant ID (`C#`, `X#`, `G#`,
-      // `BT-K-...#N`) or a normalized verbatim substring derived dynamically from the laid lines?
-      const namedAnyLaidLine =
-        ke.opponent_contradiction_charges.some(ch => {
-          const cidRx = new RegExp(`\\b(?:C${ch.num}|X${ch.num})\\b`, 'i');
-          const fullCid = `${ke.entry_id}#C${ch.num}`;
-          if (cidRx.test(reasonText) || normReason.includes(normText(fullCid))) return true;
-          return ch.verified_source_lines.some(vl => {
-            const vn = normText(vl.line);
-            const probe = vn.slice(0, Math.min(28, vn.length));
-            return probe.length >= 10 && normReason.includes(probe);
+      // F3 / item c: EVERY keystone CHARGE must be named by its running number OR words.
+      if (keystoneCharges.length > 0) {
+        const unnamedCharges = keystoneCharges.filter(ch => !isChargeNamedInText(reasonText, ch));
+        if (unnamedCharges.length > 0) {
+          const unnamedNums = unnamedCharges.map(c => c.num);
+          findings.push({
+            seat: j.seat,
+            side: ke.side,
+            keystone_id: ke.keystone_id,
+            trigger: 'PASSED_OVER_LAID_CHARGE',
+            unnamed_charges: unnamedNums,
+            reason_excerpt: reasonText.slice(0, 200),
+            detail: `Seat ${j.seat} left ${ke.keystone_id} STANDS without naming ${unnamedCharges.length}/${keystoneCharges.length} keystone charge(s): ${unnamedNums.map(n => `CHARGE ${n}`).join(', ')}.`,
           });
-        }) ||
-        ke.grants.some(g => {
-          const gIdRx = new RegExp(`\\b${g.id}\\b`, 'i');
-          const lineRefRx = new RegExp(`\\b(?:line|grant|item)\\s*#?${g.num}\\b`, 'i');
-          const fullGid = `${ke.entry_id}#${g.num}`;
-          if (gIdRx.test(reasonText) || lineRefRx.test(reasonText) || normReason.includes(normText(fullGid))) {
-            return true;
-          }
-          const gn = normText(g.quote);
-          const probe = gn.slice(0, Math.min(24, gn.length));
-          return probe.length >= 10 && normReason.includes(probe);
-        });
-
-      if (!namedAnyLaidLine) {
-        findings.push({
-          seat: j.seat,
-          side: ke.side,
-          keystone_id: ke.keystone_id,
-          trigger: 'PASSED_OVER_LAID_CHARGE',
-          reason_excerpt: reasonText.slice(0, 200),
-          detail: `Seat ${j.seat} left ${ke.keystone_id} STANDS without naming any of ${ke.opponent_contradiction_charges.length} laid charge(s) on ${ke.entry_id}.`,
-        });
+        }
       }
+      // N4 / Defect 5: kept-words check runs whenever the side has keystone charges, grants,
+      // other-side-called grants, or later restatements (catches Run 72 real stored spark & sol).
       if (KEPT_WORDS_EXCUSE_RE.test(reasonText)) {
         findings.push({
           seat: j.seat,
@@ -2330,28 +3024,48 @@ export function renderBadTestimonyDashboardTranscriptSection(
     lines.push(`### Keystone vs. Grants Entries (${keystoneEntries.length})`);
     lines.push('');
     for (const ke of keystoneEntries) {
-      lines.push(`#### ${ke.entry_id}: ${ke.side} -- ${ke.keystone_id} [${ke.keystone_round}]`);
+      lines.push(`#### ${ke.side} KEYSTONE (${ke.keystone_id}, Line ${ke.keystone_num} [${ke.keystone_round}])`);
       lines.push(`- **Declared Keystone:** "${ke.keystone_line}"`);
-      if (ke.grants.length === 0) {
-        lines.push('- **Grants:** (none)');
-      } else {
-        lines.push(`- **Grants (${ke.grants.length}):**`);
+      if (ke.grants.length > 0) {
+        lines.push(`- **Its Own Words of Grant, Narrowing or Withdrawal (${ke.grants.length}):**`);
         for (const g of ke.grants) {
           lines.push(`  ${g.num}. [${g.round}] "${g.quote}"`);
         }
       }
+      if ((ke.other_side_called_grants || []).length > 0) {
+        lines.push(`- **Lines the Other Side Calls Grants (${ke.other_side_called_grants.length}):**`);
+        for (const og of ke.other_side_called_grants) {
+          lines.push(`  ${og.num}. [${og.round}] "${og.quote}"`);
+        }
+      }
       if (ke.later_restated_keystone_lines.length > 0) {
-        lines.push(`- **Later Restated Keystone Lines (${ke.later_restated_keystone_lines.length}):**`);
+        lines.push(`- **Its Keystone Stated Later (${ke.later_restated_keystone_lines.length}):**`);
         for (const r of ke.later_restated_keystone_lines) {
-          lines.push(`  - [${r.round}] "${r.line}"`);
+          lines.push(`  ${r.num}. [${r.round}] "${r.line}"`);
         }
       }
       if (ke.opponent_contradiction_charges.length > 0) {
-        lines.push(`- **Other Side's Charges -- Not a Finding (${ke.opponent_contradiction_charges.length}):**`);
+        lines.push(`- **Keystone Charges (${ke.opponent_contradiction_charges.length}):**`);
         for (const ch of ke.opponent_contradiction_charges) {
-          lines.push(`  ${ch.num}. [${ch.round}] (${ch.source_kind}) "${ch.quote}"`);
+          const rTags = (ch.rounds && ch.rounds.length > 0 ? ch.rounds : [ch.round])
+            .map(r => `[${r}]`)
+            .join(' ');
+          lines.push(`  - CHARGE ${ch.num} ${rTags} "${ch.quote}"`);
           for (const vl of ch.verified_source_lines) {
-            lines.push(`     - Source [${vl.round}]: "${vl.line}"`);
+            lines.push(`    - [${vl.round}] "${vl.line}"`);
+          }
+        }
+      }
+      if ((ke.other_link_charges || []).length > 0) {
+        lines.push(`- **Other Charges Outside Keystone Question (${ke.other_link_charges.length}):**`);
+        for (const ch of ke.other_link_charges) {
+          const rTags = (ch.rounds && ch.rounds.length > 0 ? ch.rounds : [ch.round])
+            .map(r => `[${r}]`)
+            .join(' ');
+          const linkLabel = ch.target_link_id ? ch.target_link_id : 'No link';
+          lines.push(`  ${ch.num}. [${linkLabel}] ${rTags} "${ch.quote}"`);
+          for (const vl of ch.verified_source_lines) {
+            lines.push(`    - [${vl.round}] "${vl.line}"`);
           }
         }
       }
@@ -2362,10 +3076,16 @@ export function renderBadTestimonyDashboardTranscriptSection(
   lines.push('');
   if (state.status === 'NOT_MADE' || state.status === 'NO_RESULT') {
     lines.push('**Part B (Testimony):** NOT MADE.');
+  } else if (state.status === 'BACKUP_ONLY' && state.final_entries.length === 0) {
+    lines.push('**Part B (Testimony -- backup only):** No validated Class 1-4 entries were recorded by the Backup pass.');
   } else if (state.final_entries.length === 0) {
     lines.push('No validated Class 1-4 Bad Testimony Dashboard entries were recorded for this run.');
   } else {
-    lines.push(`### Kept Class 1-4 Entries (${state.final_entries.length})`);
+    lines.push(
+      state.status === 'BACKUP_ONLY'
+        ? `### Kept Class 1-4 Entries (${state.final_entries.length} -- backup only)`
+        : `### Kept Class 1-4 Entries (${state.final_entries.length})`,
+    );
     lines.push('');
     for (let i = 0; i < state.final_entries.length; i++) {
       const e = state.final_entries[i];

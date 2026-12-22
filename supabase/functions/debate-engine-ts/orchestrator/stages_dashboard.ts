@@ -9,6 +9,8 @@ import {
   diffMissedClass1Candidates,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
+  hasApprovedPartAPrompts,
+  isOpenCloseState,
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
   recordDashboardSignOff,
@@ -25,6 +27,7 @@ import {
   type BadTestimonyMissedClass1Decision,
   type BadTestimonySendBackDecision,
   type BadTestimonySignOffRole,
+  type BadTestimonySignOffScope,
   type BadTestimonyValidationResult,
 } from '../core/bad_testimony_dashboard.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
@@ -399,9 +402,11 @@ export async function evaluateDashboardSignOffWithOptionalRetry(
     timeoutMs: number;
     stepDeadlineMs?: number;
     addedCosts: CallCostEntry[];
+    scope?: BadTestimonySignOffScope;
   },
 ): Promise<BadTestimonyDashboardState | null> {
   if (!state || !state.enabled) return state ?? null;
+  const scope: BadTestimonySignOffScope = params.scope || 'BOTH';
   const firstRecord = extractDashboardSignOffFromReply(
     params.firstReplyText,
     params.seat,
@@ -410,8 +415,9 @@ export async function evaluateDashboardSignOffWithOptionalRetry(
     params.stage,
     state,
     false,
+    scope,
   );
-  const cov = validateDashboardSignOffCoverage(state, firstRecord);
+  const cov = validateDashboardSignOffCoverage(state, firstRecord, scope);
   const allowRetry =
     state.config.enforceSignOffRetry &&
     state.config.maxSignOffRetries >= 1 &&
@@ -452,8 +458,9 @@ export async function evaluateDashboardSignOffWithOptionalRetry(
       params.stage,
       state,
       true,
+      scope,
     );
-    const merged = mergeDashboardSignOffRetry(firstRecord, retryRec, state);
+    const merged = mergeDashboardSignOffRetry(firstRecord, retryRec, state, scope);
     return recordDashboardSignOff(state, merged);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -527,11 +534,47 @@ export async function stageBadTestimonyDashboard(
   }
 
   // Part A: pure deterministic code-only Positions page (0 LLM calls).
-  const keystoneGrantsEntries = cfg.partAEnabled
-    ? buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist)
-    : [];
+  // F10 / item f: stops completely when Part A wording slots are empty, just as Part B does.
+  const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
+  const keystoneGrantsEntries =
+    cfg.partAEnabled && partASlotsPopulated
+      ? buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist)
+      : [];
 
   if (!cfg.partBEnabled) {
+    if (cfg.partAEnabled && !partASlotsPopulated) {
+      const reason =
+        'Part A skipped: DASHBOARD_JUDGE_HEADER_SLOT / DASHBOARD_KEYSTONE_QUESTION_SLOT are empty pending operator approval (Ruling 77 / F10).';
+      const skippedPartAState: BadTestimonyDashboardState = {
+        enabled: true,
+        zero_verdict_authority: true,
+        prompts_status: promptsStatus,
+        status: 'SKIPPED_UNAPPROVED_PROMPT_SLOT',
+        config: cfg,
+        keystone_grants_entries: [],
+        admin_step1: null,
+        backup_step1: null,
+        admin_step1_validation: null,
+        backup_step1_validation: null,
+        missed_class1_candidates: [],
+        step2_skipped_reason: reason,
+        backup_audit_step2: null,
+        backup_audit_flags: [],
+        admin_sendback_step2: null,
+        admin_sendback_decisions: [],
+        admin_sendback_missed_class1_decisions: [],
+        admin_step2_validation: null,
+        final_entries: [],
+        warnings: [reason],
+        sign_offs: [],
+        completed_at: new Date().toISOString(),
+      };
+      return {
+        ...cp,
+        bad_testimony_dashboard: skippedPartAState,
+        stage_cursor: 'PANEL_BUILD',
+      };
+    }
     const partAOnlyState: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
@@ -661,18 +704,31 @@ export async function stageBadTestimonyDashboard(
     );
   }
 
-  // Section 4.4 rule: if Admin Step 1 ends NO_RESULT, NEVER count as raised_count=0 and SKIP Step 2.
-  // If BOTH Admin and Backup fail, mark status NOT_MADE (never blank per WALL-16698 #3).
+  // Section 4.4 + N5 rule: if Admin Step 1 ends NO_RESULT, NEVER count as raised_count=0 and SKIP Step 2.
+  // - If Backup Step 1 succeeded (`backupStep1Validation !== null`), show Backup's validated list
+  //   marked `BACKUP_ONLY` ("backup only", N5).
+  // - If BOTH Admin and Backup fail, mark status `NOT_MADE` (never blank per WALL-16698 #3).
   if (adminStep1Res.record.attempt_status === 'NO_RESULT' || !adminStep1Res.parsedObj) {
     warnings.push(
       `Admin Step 1 (${cfg.adminModel}) ended NO_RESULT after ${adminStep1Res.record.attempts.length} attempts: ${adminStep1Res.record.error || 'unknown error'}`,
     );
-    const bothFailed = backupStep1Res.record.attempt_status === 'NO_RESULT';
-    const noResultState: BadTestimonyDashboardState = {
+    const hasBackupList = Boolean(
+      backupStep1Res.record.attempt_status === 'OK' && backupStep1Validation !== null,
+    );
+    const backupOnlyEntries =
+      hasBackupList && backupStep1Validation
+        ? attachDashboardDisplayMetadata(backupStep1Validation.kept, false, [], [], [])
+        : [];
+    if (hasBackupList) {
+      warnings.push(
+        `Admin Step 1 failed; showing Backup Step 1 (${cfg.backupModel}) validated entries marked "backup only" (N5).`,
+      );
+    }
+    const fallbackState: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
       prompts_status: promptsStatus,
-      status: bothFailed ? 'NOT_MADE' : 'NO_RESULT',
+      status: hasBackupList ? 'BACKUP_ONLY' : 'NOT_MADE',
       config: cfg,
       keystone_grants_entries: keystoneGrantsEntries,
       admin_step1: adminStep1Res.record,
@@ -680,21 +736,23 @@ export async function stageBadTestimonyDashboard(
       admin_step1_validation: null,
       backup_step1_validation: backupStep1Validation,
       missed_class1_candidates: [],
-      step2_skipped_reason: 'Admin Step 1 ended NO_RESULT (Section 4.4); Step 2 Backup Audit and Admin Send-Back skipped.',
+      step2_skipped_reason: hasBackupList
+        ? 'Admin Step 1 ended NO_RESULT (Section 4.4); showing Backup Step 1 list marked "backup only" and skipping Step 2.'
+        : 'Admin Step 1 and Backup Step 1 both ended NO_RESULT (Section 4.4); Part B marked NOT MADE.',
       backup_audit_step2: null,
       backup_audit_flags: [],
       admin_sendback_step2: null,
       admin_sendback_decisions: [],
       admin_sendback_missed_class1_decisions: [],
       admin_step2_validation: null,
-      final_entries: [],
+      final_entries: backupOnlyEntries,
       warnings,
       sign_offs: [],
       completed_at: new Date().toISOString(),
     };
     return {
       ...cp,
-      bad_testimony_dashboard: noResultState,
+      bad_testimony_dashboard: fallbackState,
       call_costs: [...cp.call_costs, ...addedCosts],
       stage_cursor: 'PANEL_BUILD',
     };
@@ -708,7 +766,7 @@ export async function stageBadTestimonyDashboard(
   const missedClass1Candidates = backupStep1Validation
     ? diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept)
     : [];
-  const adminOpenEntries = adminStep1Validation.kept.filter(e => e.status_at_close === 'OPEN');
+  const adminOpenEntries = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
 
   // Step 2a: Conditional Backup Audit Pass (fires ONLY if Admin Step 1 has >= 1 validated OPEN entry and slot populated).
   let backupAuditStep2: BadTestimonyCallRecord | null = null;

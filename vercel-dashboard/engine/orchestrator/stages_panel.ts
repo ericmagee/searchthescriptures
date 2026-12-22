@@ -1563,7 +1563,8 @@ async function runWaveBjCentralEnforcer(
     const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
     const baseMsgs = buildCentralEnforcerMessages(cp.rounds, checklist, grantsListsBlock);
     const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
-    const msgs = appendDashboardBlockToUserMessages(postureMsgs, updatedDashboard);
+    // N9: Central Enforcer receives Part A ONLY on its first pass; Part B is held until after first grades.
+    const msgs = appendDashboardPartAToUserMessages(postureMsgs, updatedDashboard);
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
     const t0 = Date.now();
     try {
@@ -1597,6 +1598,7 @@ async function runWaveBjCentralEnforcer(
             timeoutMs: PANEL_CALL_TIMEOUT_MS,
             stepDeadlineMs,
             addedCosts: newCosts,
+            scope: 'PART_A',
           },
         );
       }
@@ -2184,6 +2186,7 @@ async function runWaveBjReconPhaseForOutcomes(
           timeoutMs: PANEL_CALL_TIMEOUT_MS,
           stepDeadlineMs,
           addedCosts,
+          scope: 'PART_B',
         },
       );
     }
@@ -2555,6 +2558,7 @@ async function runWaveBjOversightPhaseForOutcomes(
             timeoutMs: PANEL_CALL_TIMEOUT_MS,
             stepDeadlineMs,
             addedCosts,
+            scope: 'BOTH',
           },
         );
       }
@@ -5142,6 +5146,7 @@ export async function stagePanelJudging(
           timeoutMs: PANEL_CALL_TIMEOUT_MS,
           stepDeadlineMs: stageDeadlineMs,
           addedCosts: newCosts,
+          scope: 'PART_A',
         },
       );
     }

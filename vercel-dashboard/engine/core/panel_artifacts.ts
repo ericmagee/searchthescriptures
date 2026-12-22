@@ -576,7 +576,7 @@ export function matchMeansHoldGrant(
 }
 
 const EXPANDED_GRANT_RE =
-  /\bwhich\s+(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\b|(?:^|[,;]\s*|\band\s+|\[L[1-4]\]\s+)(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\s+(?:(?:it|that|this)(?=\s*(?:[,.;!?]|$))|that\b|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}|[CD]\d+\b)|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+(?:that|this|these|it|with)\b|\bas\s+(?:I|we)\s+(?:already\s+|previously\s+|earlier\s+|have\s+)?granted\b|\b([CD]\d+)\s+is\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirmed\b|\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?granted\b(?!\s+(?:by\b|(?:in|from)\s+\[))/gi;
+  /\bwhich\s+(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\b|(?:^|[,;]\s*|\band\s+|\[L[1-4]\]\s+)(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirm\s+(?:(?:it|that|this)(?=\s*(?:[,.;!?]|$))|that\b|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}|[CD]\d+\b)|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+that\b|\bas\s+(?:I|we)\s+(?:already\s+|previously\s+|earlier\s+|have\s+)?granted\b|\b([CD]\d+)\s+is\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?affirmed\b/gi;
 
 const EXPANDED_GRANT_OWN_LINK_RE =
   /\b(?:my|our)\s+(?:link|chain|claim|position|premise|thesis|keystone)\b|\bLINK\s+\d+\b/i;
@@ -629,15 +629,6 @@ export function matchExpandedGrantPhrase(
     // Reject `"as I granted no/nothing/not/none/neither/never ..."`
     if (/^as\s+/i.test(matched) && /^\s+(?:no|not|nothing|none|neither|never)\b/i.test(afterAll)) {
       continue;
-    }
-    // Reject passive `"is/are granted"` when sentence cites an opponent round tag (`[CR#]`/`[DR#]`)
-    // or opponent grant-ID parentheticals (`(G5, G6)` / `(G20, G25)`), which report the opponent's grants.
-    if (/^(?:is|are)\s+/i.test(matched) && /\bgranted\b/i.test(matched)) {
-      const fullSent = text.slice(sentStart, nextEndRel >= 0 ? idx + matched.length + nextEndRel + 1 : text.length);
-      const oppRefRe = side === 'CHALLENGER' ? /\[\s*CR[1-4]\s*\]/i : side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : null;
-      if ((oppRefRe && oppRefRe.test(fullSent)) || /\(\s*G\d+(?:\s*,\s*G\d+)*\s*\)/i.test(fullSent)) {
-        continue;
-      }
     }
     // Hotfix 16 (`BUG-TS75-5` Rev 2): in opening Round 1 (`CR1`), Challenger has not spoken yet, so
     // NO `"I affirm ..."` / `"<id> is affirmed"` opening thesis can be a grant; in `DR1`, block
@@ -700,12 +691,9 @@ export function buildGrantsLists(
   rounds: Record<string, string | null | undefined>,
 ): GrantsListsResult {
   const grantRe =
-    /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
+    /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
   const bareConcedeHeadingRe =
     /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
-  const whereWeAgreeHeadingRe = /^(?:where\s+we\s+agree|points?\s+of\s+agreement)\b/i;
-  const agreeSectionPivotRe =
-    /^(?:the\s+(?:question|dispute|issue|point\s+in\s+dispute)\s+is\b|the\s+(?:challenger|defender)['\u2019]?s?\b|my\s+opponent\b|where\s+we\s+(?:differ|disagree|part)\b|however\b|yet\b|but\b)/i;
 
   const scanSide = (
     side: 'DEFENDER' | 'CHALLENGER',
@@ -719,7 +707,6 @@ export function buildGrantsLists(
       if (!txt.trim()) continue;
       const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
       let inExcludedSection = false;
-      let inWhereWeAgreeSection = false;
       let activeMeansQuote: string | null = null;
       let meansHadOwnSentence = false;
       for (const rawLine of txt.split(/\r?\n/)) {
@@ -747,43 +734,16 @@ export function buildGrantsLists(
           activeMeansQuote = null;
           meansHadOwnSentence = false;
           inExcludedSection = isExcludedHeading;
-          inWhereWeAgreeSection = !isExcludedHeading && whereWeAgreeHeadingRe.test(headingStripped);
-          if (inExcludedSection || inWhereWeAgreeSection) continue;
+          if (inExcludedSection) continue;
         } else if (isExcludedHeading) {
           activeMeansQuote = null;
           meansHadOwnSentence = false;
           inExcludedSection = true;
-          inWhereWeAgreeSection = false;
           continue;
         } else if (inExcludedSection && isOwnStructuralHeading) {
           inExcludedSection = false;
         }
         if (inExcludedSection) continue;
-        if (inWhereWeAgreeSection && !oppTagRe.test(clean)) {
-          const agreeSents = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
-          const keptAgree: string[] = [];
-          for (const rawS of agreeSents) {
-            const s = rawS.trim();
-            if (s.length < 12) continue;
-            if (agreeSectionPivotRe.test(s) || /\?\s*$/.test(s)) break;
-            keptAgree.push(s);
-          }
-          if (keptAgree.length > 0) {
-            const combined = keptAgree.join(' ');
-            const norm = `${rk}:${combined.toLowerCase().replace(/\s+/g, ' ')}`;
-            if (!seen.has(norm)) {
-              seen.add(norm);
-              n++;
-              out.push({
-                id: `G${n}`,
-                side,
-                round: rk,
-                sentence: combined.slice(0, 360),
-              });
-            }
-          }
-          continue;
-        }
         if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(headingStripped)) {
           activeMeansQuote = null;
           meansHadOwnSentence = false;
