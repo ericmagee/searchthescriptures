@@ -51,3 +51,7 @@ A separate checklist item for each ASSUMES charge (F5) would be a code change. S
 5c. Served rows the Oracle did not lay on the Mary carrier (exact-string counts over scratch copies of [DR1], [DR2], [DR3]; [DR4] not counted here): "Aaron" 0, 0, 0. The kinswoman row (Luke 1:36 with Luke 1:5, Sight 1578 item (4)) is the only served row that says anything of Mary's kin, and it was not used against "through Mary". This is an Oracle-side miss with a served row behind it. Layer: [L3] support only; it does not state Mary's tribe (Sight 6), so it is laid as "the one row on her kin points to Aaron's daughters, and none to David", never as "Mary was of Levi" (single verse; guard 8 and Sight 6 hold her tribe unnamed).
 
 5d. S1's example "that a named person is of a named house" is the legacy judge text's own example (panel_prompts.ts line 180). Under ruling 383 this is a judge rule, not a guard put before judges.
+
+## 6. CORRECTION TO S1 (W1's check)
+
+MY ERROR: S1 as drafted dropped the older text's own limit, which F4 quotes: "A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact. ... UNEXHIBITED applies only when no [L4] with its stated lower layers supplies the fact." The defender marked Mary's descent as an [L4] with rows, so the ASSUMED-FACT half does not reach D5; the BORROWED-STEP half does. Without the limit the assumed-fact half would also turn the Oracle's own marked inferences. S1 must carry the limit sentence. W1 holds the wording from here; W4 replays both forms.
