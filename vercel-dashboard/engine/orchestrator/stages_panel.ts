@@ -1534,25 +1534,6 @@ function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint
   );
 }
 
-/**
- * Wave BJ Hotfix 16 (`#4997` Companion Note 2 -- strictly code-only, 0 prompt edits):
- * Combines `THE GRANTS LISTS` with `ASSUME-CHECK (E-ASSUME)` confirmed `NOT STATED` facts
- * when present so Blind Judges, Central Enforcer, and Final Oversight share identical visibility.
- */
-export function buildWaveBjNeutralRecordReports(cp: DebateCheckpoint): string | null {
-  const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
-  if (!hasRounds) return null;
-  const parts: string[] = [];
-  const grantsText = buildGrantsLists(cp.rounds).text?.trim();
-  if (grantsText) parts.push(grantsText);
-  const bns = Array.isArray(cp.assume_check?.both_not_stated) ? cp.assume_check!.both_not_stated : [];
-  if (bns.length > 0) {
-    const lines = bns.map(b => `- ${b.side} Premise ${b.premise_num}: NOT STATED -- "${b.fact}"`);
-    parts.push(`ASSUME-CHECK (E-ASSUME, 2-of-2 confirmed NOT STATED):\n${lines.join('\n')}`);
-  }
-  return parts.length > 0 ? parts.join('\n\n') : null;
-}
-
 async function runWaveBjCentralEnforcer(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
@@ -1566,7 +1547,8 @@ async function runWaveBjCentralEnforcer(
   let refTable: EnforcerReferenceTable = { items: [] };
 
   if (transports && enfSeat) {
-    const grantsListsBlock = buildWaveBjNeutralRecordReports(cp);
+    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
+    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
     const baseMsgs = buildCentralEnforcerMessages(cp.rounds, checklist, grantsListsBlock);
     const msgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
@@ -2355,7 +2337,8 @@ async function runWaveBjOversightPhaseForOutcomes(
   let oversightDecisions: OversightFinalDecision[] = [];
   const oversightSeat = cp.seats?.enforcer2 || cp.seats?.enforcer || null;
   if (transports && oversightSeat && (itemsToReview.length > 0 || dualAlarmSeats.length > 0)) {
-    const grantsListsBlock = buildWaveBjNeutralRecordReports(cp);
+    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
+    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
     const baseOvMsgs = buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats, grantsListsBlock);
     const ovMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
     const ovPromptForLog = formatWaveBjPromptForLog(ovMsgs);

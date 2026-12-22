@@ -7613,11 +7613,13 @@ export function harvestCloseEnforcerCandidates(
   for (const sp of sideSpecs) {
     for (const { raw: x, unquoted: xu } of ownClosingSentences(sp)) {
       if (!nrhRe.test(xu) || sp.O.test(xu) || sp.oppTagRe.test(xu)) continue;
-      // Wave BJ Hotfix 16 (`BUG-TS75-3` / W4 Bug 4): exclude courtroom reminders asking the panel/judges
-      // to set aside outside training, doctrine, or prior assumptions (not a link retraction).
+      // Wave BJ Hotfix 16 (`BUG-TS75-3` / W4 Bug 4 + `WALL-16595 L-b`): exclude courtroom reminders
+      // asking the panel/judges to set aside outside training, doctrine, or prior assumptions
+      // UNLESS the sentence explicitly names a `LINK <n>`, `D<n>`, or `C<n>` link identifier.
       const isCourtroomSetAside =
         /\bset\s+aside\b/i.test(xu) &&
         !/\b(?:not\s+resting\s+on|no\s+longer\s+rest(?:s|ing)?\s+on)\b/i.test(xu) &&
+        !/\b(?:LINK\s+\d+|[DC]\d+)\b/i.test(xu) &&
         (/\b(?:panel|judges?)\b/i.test(xu) ||
           /\bset\s+aside\s+(?:any\s+)?(?:outside\s+|prior\s+|inherited\s+)?(?:training|doctrine|tradition|assumptions?|preconceptions?)\b/i.test(xu));
       if (isCourtroomSetAside) continue;
@@ -7744,6 +7746,18 @@ export function harvestCloseEnforcerCandidates(
     const raw = String(l || '').trim();
     const c = raw.replace(/[*_`]+/g, '').trim();
     if (!c) return false;
+    // Wave BJ Hotfix 16 Rev 3 (`WALL-16597 F2` / `WALL-16599`): never drop a heading that
+    // carries substantive narrowing, drop, concession, grant, retraction, or status prose
+    // (e.g., `ODV1-mxsnojre`, `ODV1-32613`), while still skipping bare section/short labels (`X12`).
+    const shortLabel = /^(?:#{1,6}\s+)?(?:ANSWER|LINK\s+\d+)\s*:/i.test(c) && c.length <= 180;
+    if (
+      !shortLabel &&
+      (/\bNARROWED\s+TO\b\s*:?\s*\S+(?:\s+\S+){4,}/i.test(c) ||
+        /\b(?:I|we)\s+(?:drop|withdraw|concede|grant|narrow|retract)\b/i.test(c) ||
+        (/^#{1,6}\s/.test(raw) && /\b(?:SUPPORTED|DEFENDED|CONCEDED)\b\s*:\s*\S+(?:\s+\S+){4,}/.test(c)))
+    ) {
+      return false;
+    }
     // Wave BJ Hotfix 16 (`BUG-TS75-3` / W4 Bug 4): treat any bare Markdown heading (`## ...`)
     // alongside `ANSWER:` / `LINK N:` headers as non-substantive heading lines so `cecRev`
     // anchors on actual verse-bearing prose rather than pairing two bare `## ` headings (`X12`).
@@ -7864,7 +7878,11 @@ export function harvestCloseEnforcerCandidates(
       // Wave BJ Hotfix 15 (`BUG-TS74-1` / `WALL-16495` Points 3-5): when a debater separates
       // `**[L1]**`/`**[L3]**` (or a bare `ANSWER:` heading) from `**[L4]**` by blank line(s),
       // inspect immediately following sibling blocks until a new section/answer/opponent boundary.
-      const startedOnHeading = hitIdx >= 0 && isBareHeadingLine(lines[hitIdx]);
+      const startedOnHeading =
+        hitIdx >= 0 &&
+        (isBareHeadingLine(lines[hitIdx]) ||
+          /^#{1,6}\s+/.test(lines[hitIdx].trim()) ||
+          /^(?:ANSWER|LINK\s+\d+)\s*:/i.test(lines[hitIdx].replace(/[*_`]+/g, '').trim()));
       const maxLookahead = startedOnHeading ? 8 : 5;
       for (let j = blockIdx + 1; j < Math.min(blocks.length, blockIdx + maxLookahead); j++) {
         const nb = blocks[j];

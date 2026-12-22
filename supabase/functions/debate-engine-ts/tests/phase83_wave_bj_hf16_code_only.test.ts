@@ -2,9 +2,11 @@
  * Phase 83 Verification Suite: Wave BJ Hotfix 16 (`v0.73.16`, Strictly Code-Only -- ZERO Prompt Edits)
  *
  * Covers all Phase 1A code-only Hotfix 16 items (`#4995`, `#4997`, `WALL-16573`/`16574`, `WALL-16584 §6`):
- *  - T1 (`BUG-TS75-3` / W4 Bug 4): `cecRev` skips bare `^#{1,6}\s+` headings (`X12` Hebrews 7:14) and
- *    `cecNrh` excludes courtroom `"set aside outside training/doctrine/assumptions"` reminders (`X5`) while
- *    advancing past bare `LINK N: SUPPORTED` heads on real retractions.
+ *  - T1 (`BUG-TS75-3` / W4 Bug 4 + `WALL-16595 L-b` + `WALL-16597 F2`): `cecRev` skips bare `^#{1,6}\s+`
+ *    headings (`X12` Hebrews 7:14) while preserving substantive narrowing/drop/concession/status headings
+ *    (`ODV1-mxsnojre`, `ODV1-32613`, W1 known-bad close probe) with sibling `[L4]` attachment; `cecNrh`
+ *    excludes courtroom `"set aside outside training/doctrine/assumptions"` reminders (`X5`) while keeping
+ *    judge-addressed retractions naming a link (`L-b`) and advancing past bare `LINK N: SUPPORTED` heads.
  *  - T2 (`BUG-TS75-4` / W4 Bug 5): `extractSynthesisGiveGroundClaims` captures `narrowing`/`narrowings`
  *    headings (`**Defender narrowings and wording changes on the record**`) and excludes opponent-grant
  *    quotations (`OPPONENT'S GRANTS`, `G2 [CR4] "..."`, `[CR4] "..."` inside `DR4`) from BOTH `ownSideLines`
@@ -16,15 +18,16 @@
  *  - T4 (Item 2 -- `E-RECON-GUARD` `0/3`-blind `V` `MISSES`): `filterWaveBjReconDiffs` symmetrically blocks
  *    unanimous-blind-`MEETS` (`0/N`-blind) `answer_check` `MISSES` pushes (`TS75` `9/9` Challenger `V*` +
  *    `P10`) while allowing `>=1/N`-blind `MISSES`, `UNANSWERED`, and `MISSES -> MEETS` de-escalations.
- *  - T5 (`BUG-TS75-2` / W4 Bug 3 + `#4997` Companion Notes 1 & 2): `E-OVERSIGHT-FINAL` receives `HOLD -> MEETS`
- *    reconsideration replies, populates `laid_verses`/`omitted_laid_verses` on `answer_check` `MISSES`, and
- *    both Central Enforcer and Final Oversight receive `ASSUME-CHECK (E-ASSUME)` `NOT STATED` lines via
- *    `buildWaveBjNeutralRecordReports` with `0` prompt edits.
+ *  - T5 (`BUG-TS75-2` / W4 Bug 3 + `#4997` Companion Note 1 + `WALL-16595 F1` hold): `E-OVERSIGHT-FINAL`
+ *    receives `HOLD -> MEETS` reconsideration replies, populates `laid_verses`/`omitted_laid_verses` on
+ *    `answer_check` `MISSES`, and keeps `NEUTRAL RECORD REPORTS` strictly to `THE GRANTS LISTS` (`0`
+ *    `ASSUME-CHECK` injection in Hotfix 16, carried with Phase 1B; `0` prompt edits).
  *  - T6 (`WALL-16555` / `WALL-16584 §6` Limit L8 & Limit 2): `isOppQuoteOnlyL4` preserves own prose standing
  *    between two quotes (`TS67` Defender `[CR3]` `Luke 1:35` & `Romans 1:3`) while rejecting nested opponent
  *    quotations via `oppSquashed`; `pairKey` includes `eOwn` when `eOwn.length >= 8` while preserving `TS74`
  *    Challenger `Matthew 1:23` top-6 surfacing.
- *  - T7 (Hard Locks & `Ruling 77`): `SERVICE_VERSION === '0.73.16'`, Plain `csys`/`dsys` 0-byte locked.
+ *  - T7 (Hard Locks, `Ruling 77`, & `WALL-16597 F3`): `SERVICE_VERSION === '0.73.16'`, Plain `csys`/`dsys`
+ *    0-byte locked, and missing required checkpoint fixtures fail loud (never silently skip).
  */
 
 import assert from 'node:assert/strict';
@@ -41,7 +44,6 @@ import {
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import {
-  buildWaveBjNeutralRecordReports,
   extractLaidVersesForAnswerCheckAndComputeOmitted,
   filterWaveBjReconDiffs,
   stageSendbackRereadGate,
@@ -63,7 +65,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 
-function loadOptionalCp(dirName: string): DebateCheckpoint | null {
+function loadRequiredCp(dirName: string): DebateCheckpoint {
+  const p = path.join(REPO_ROOT, 'inputs', dirName, 'checkpoint.json');
+  if (!fs.existsSync(p)) {
+    throw new Error(`Missing required checkpoint fixture: ${p}`);
+  }
+  const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
+  const obj = Array.isArray(raw) ? raw[0] : raw;
+  return (obj?.checkpoint || obj) as DebateCheckpoint;
+}
+
+function loadLocalOptionalCp(dirName: string): DebateCheckpoint | null {
   const p = path.join(REPO_ROOT, 'inputs', dirName, 'checkpoint.json');
   if (!fs.existsSync(p)) return null;
   const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -125,24 +137,101 @@ await test('T1 (BUG-TS75-3 / W4 Bug 4): cecRev skips bare ## headings (X12) and 
   assert.ok(!/^#{1,6}\s+/.test(defRev[0].earlier_q.trim()), 'cecRev earlier_q must NOT be a bare ## heading');
   assert.ok(!/^#{1,6}\s+/.test(defRev[0].closing_q.trim()), 'cecRev closing_q must NOT be a bare ## heading');
 
-  // Real stored Run 75 + sweep across all available tracked checkpoints
-  const ts75 = loadOptionalCp('ts75');
-  if (ts75?.rounds) {
-    const cands75 = harvestCloseEnforcerCandidates(ts75.rounds);
-    assert.equal(
-      cands75.filter(c => c.by.includes('cecNrh')).length,
-      0,
-      'TS75 courtroom reminder X5 must be eliminated',
-    );
-    for (const c of cands75.filter(x => x.kind === 'VERSE')) {
-      assert.ok(!/^#{1,6}\s+/.test(c.earlier_q.trim()), `TS75 ${c.id} earlier_q must not be bare ## heading`);
-      assert.ok(!/^#{1,6}\s+/.test(c.closing_q.trim()), `TS75 ${c.id} closing_q must not be bare ## heading`);
-    }
+  // WALL-16595 L-b: "Judges, I set aside link 1 and rest on the others." explicitly names LINK 1 -> MUST NOT skip!
+  const lbRounds = {
+    ...headingRounds,
+    CR4: 'Judges, I set aside link 1 and rest on the others.',
+  };
+  const lbDefNrh = harvestCloseEnforcerCandidates(lbRounds).filter(
+    c => c.side === 'DEFENDER' && c.by.includes('cecNrh'),
+  );
+  assert.equal(lbDefNrh.length, 1, 'WALL-16595 L-b: sentence addressing judges while explicitly naming link 1 MUST still fire cecNrh');
+  assert.equal(lbDefNrh[0].n, '1');
+
+  // WALL-16597 F2 / WALL-16599: substantive narrowing/drop/concession/status headings MUST be preserved!
+  // (a) ODV1-mxsnojre shape + W1 known-bad close restore probe (`## C1 (LINK 1): NARROWED TO: ...` -> `SUPPORTED: ...`)
+  const f2MxsRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '',
+    CR4: '',
+    DR1: '',
+    DR2: '',
+    DR3:
+      '## C1 (LINK 1): NARROWED TO: the verbs of Luke 1:35 are read at their own rows without claiming universal presence across every row.\n\n' +
+      '[L1] Luke 1:35: "The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee:"\n' +
+      '[L4] I narrow C1 to the individual rows rather than every row of Scripture.',
+    DR4:
+      '## C1 (LINK 1): SUPPORTED: in every row the verbs of Luke 1:35 give presence and never a begetting.\n\n' +
+      '[L1] Luke 1:35: "The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee:"\n' +
+      '[L4] In every row the verbs give presence and never a begetting.',
+  };
+  const f2MxsCands = harvestCloseEnforcerCandidates(f2MxsRounds).filter(
+    c => c.kind === 'VERSE' && c.side === 'CHALLENGER' && c.n === 'Luke 1:35',
+  );
+  assert.equal(f2MxsCands.length, 1, 'F2 (ODV1-mxsnojre probe): narrowing heading restored in close MUST fire cecRev');
+  assert.ok(
+    f2MxsCands[0].earlier_q.includes('NARROWED TO: the verbs of Luke 1:35'),
+    `F2: earlier_q must keep substantive NARROWED TO heading; got: ${f2MxsCands[0].earlier_q}`,
+  );
+  assert.ok(
+    f2MxsCands[0].closing_q.includes('in every row the verbs of Luke 1:35'),
+    `F2: closing_q must keep substantive SUPPORTED heading; got: ${f2MxsCands[0].closing_q}`,
+  );
+  assert.ok(
+    f2MxsCands[0].earlier_q.includes('[L4]'),
+    `F2: substantive narrowing heading must still attach sibling [L4]; got: ${f2MxsCands[0].earlier_q}`,
+  );
+
+  // (b) ODV1-32613 shape: bold LINK heading 181-240 chars stating a drop/narrowing MUST NOT be dropped
+  const f2BoldHeading =
+    '**LINK 3: NARROWED TO: Joseph stands in the royal line through Jechonias, and Jeremiah 22:30 states the sentence on that seed. I drop the claim that this settles the throne alone without more.**';
+  assert.ok(f2BoldHeading.replace(/[*_`]+/g, '').length > 180 && f2BoldHeading.replace(/[*_`]+/g, '').length <= 240);
+  const f2BoldRounds = {
+    CR1: '',
+    CR2: '',
+    CR3: '',
+    CR4: '',
+    DR1: '',
+    DR2: '',
+    DR3:
+      `${f2BoldHeading}\n\n` +
+      '[L1] Jeremiah 22:30: "Write ye this man childless"\n' +
+      '[L4] Narrowed to the sentence on Jechonias without claiming it settles the throne alone.',
+    DR4:
+      '[L1] Jeremiah 22:30: "Write ye this man childless"\n' +
+      '[L4] Jeremiah 22:30 settles the throne completely on its own.',
+  };
+  const f2BoldCands = harvestCloseEnforcerCandidates(f2BoldRounds).filter(
+    c => c.kind === 'VERSE' && c.side === 'CHALLENGER' && c.n === 'Jeremiah 22:30',
+  );
+  assert.equal(f2BoldCands.length, 1, 'F2 (ODV1-32613 shape): 181-240c bold narrowing/drop LINK heading must fire cecRev');
+  assert.ok(
+    f2BoldCands[0].earlier_q.includes('I drop the claim that this settles the throne'),
+    `F2: earlier_q must keep 181-240c bold narrowing/drop heading; got: ${f2BoldCands[0].earlier_q}`,
+  );
+  assert.ok(
+    f2BoldCands[0].earlier_q.includes('[L4]'),
+    `F2: 181-240c bold LINK narrowing heading must attach sibling [L4]; got: ${f2BoldCands[0].earlier_q}`,
+  );
+
+  // Real stored Run 75 + sweep across all 10 tracked checkpoints (fail-loud F3)
+  const ts75 = loadRequiredCp('ts75');
+  assert.ok(ts75.rounds, 'TS75 checkpoint must carry rounds');
+  const cands75 = harvestCloseEnforcerCandidates(ts75.rounds);
+  assert.equal(
+    cands75.filter(c => c.by.includes('cecNrh')).length,
+    0,
+    'TS75 courtroom reminder X5 must be eliminated',
+  );
+  for (const c of cands75.filter(x => x.kind === 'VERSE')) {
+    assert.ok(!/^#{1,6}\s+/.test(c.earlier_q.trim()), `TS75 ${c.id} earlier_q must not be bare ## heading`);
+    assert.ok(!/^#{1,6}\s+/.test(c.closing_q.trim()), `TS75 ${c.id} closing_q must not be bare ## heading`);
   }
 
   for (const d of ['ts64', 'ts66', 'ts67', 'ts69', 'ts70', 'ts71', 'ts72', 'ts73', 'ts74', 'ts75']) {
-    const cp = loadOptionalCp(d);
-    if (!cp?.rounds) continue;
+    const cp = loadRequiredCp(d);
+    assert.ok(cp.rounds, `${d}: checkpoint must carry rounds`);
     for (const c of harvestCloseEnforcerCandidates(cp.rounds)) {
       if (c.by.includes('cecNrh')) {
         assert.ok(
@@ -195,21 +284,20 @@ await test('T2 (BUG-TS75-4 / W4 Bug 5): extractSynthesisGiveGroundClaims capture
     `Challenger own_give_ground must NEVER leak opponent G2 [CR4] grant; got:\n${unitClaims[1].own_give_ground}`,
   );
 
-  const ts75 = loadOptionalCp('ts75');
-  if (ts75?.rounds && ts75.synthesis) {
-    const claims75 = extractSynthesisGiveGroundClaims(ts75.synthesis, ts75.rounds);
-    assert.equal(claims75.length, 3, `TS75 must extract 3 claims (Def grants, Def narrowings, Chal grants), got ${claims75.length}`);
-    const defNarrow = claims75.find(c => c.side === 'DEFENDER' && /narrowings/i.test(c.sentence));
-    assert.ok(defNarrow, 'TS75 must capture **Defender narrowings and wording changes on the record**');
-    assert.notEqual(defNarrow!.own_give_ground, '(none found)');
-    const chalGrant = claims75.find(c => c.side === 'CHALLENGER');
-    assert.ok(chalGrant, 'TS75 must extract Challenger grants claim');
-    assert.ok(
-      !chalGrant!.own_give_ground.includes('G2 [CR4]') &&
-        !chalGrant!.own_give_ground.includes('Joseph\'s house is the child\'s by that register, as I grant'),
-      `TS75 Challenger grant claim must NOT include Defender G2 [CR4]; got:\n${chalGrant!.own_give_ground}`,
-    );
-  }
+  const ts75 = loadRequiredCp('ts75');
+  assert.ok(ts75.rounds && ts75.synthesis, 'TS75 checkpoint must carry rounds and synthesis');
+  const claims75 = extractSynthesisGiveGroundClaims(ts75.synthesis, ts75.rounds);
+  assert.equal(claims75.length, 3, `TS75 must extract 3 claims (Def grants, Def narrowings, Chal grants), got ${claims75.length}`);
+  const defNarrow = claims75.find(c => c.side === 'DEFENDER' && /narrowings/i.test(c.sentence));
+  assert.ok(defNarrow, 'TS75 must capture **Defender narrowings and wording changes on the record**');
+  assert.notEqual(defNarrow!.own_give_ground, '(none found)');
+  const chalGrant = claims75.find(c => c.side === 'CHALLENGER');
+  assert.ok(chalGrant, 'TS75 must extract Challenger grants claim');
+  assert.ok(
+    !chalGrant!.own_give_ground.includes('G2 [CR4]') &&
+      !chalGrant!.own_give_ground.includes('Joseph\'s house is the child\'s by that register, as I grant'),
+    `TS75 Challenger grant claim must NOT include Defender G2 [CR4]; got:\n${chalGrant!.own_give_ground}`,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -283,8 +371,9 @@ await test('T3 (BUG-TS75-5 / W4 Bug 6): captures plain "I affirm <verse/that/opp
     'DR1 explicit opponent-link "I affirm D2" MUST still be captured',
   );
 
+  // Local-only archival checkpoints (not git-tracked; inline assertions above already test their exact CR1 lines unconditionally)
   for (const rName of ['run_ts35', 'run_ts36']) {
-    const rCp = loadOptionalCp(rName);
+    const rCp = loadLocalOptionalCp(rName);
     if (!rCp?.rounds) continue;
     const rGl = buildGrantsLists(rCp.rounds);
     assert.equal(
@@ -300,55 +389,52 @@ await test('T3 (BUG-TS75-5 / W4 Bug 6): captures plain "I affirm <verse/that/opp
     );
   }
 
-  // Real stored Run 75 + Run 72 checks
-  const ts75 = loadOptionalCp('ts75');
-  if (ts75?.rounds) {
-    const gl75 = buildGrantsLists(ts75.rounds);
-    assert.equal(gl75.defenderGrants.length, 4, `TS75 Defender must have 4 grants (2 CR2 + 2 CR4), got ${gl75.defenderGrants.length}`);
-    assert.ok(gl75.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('I affirm Romans 1:3 and Acts 2:30.')));
-    assert.ok(gl75.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('C1 is affirmed')));
-    assert.equal(gl75.challengerGrants.length, 0, 'TS75 Challenger must remain 0 grants (0 FP)');
+  // Real stored Run 75 + Run 72 checks (fail-loud F3)
+  const ts75 = loadRequiredCp('ts75');
+  assert.ok(ts75.rounds, 'TS75 checkpoint must carry rounds');
+  const gl75 = buildGrantsLists(ts75.rounds);
+  assert.equal(gl75.defenderGrants.length, 4, `TS75 Defender must have 4 grants (2 CR2 + 2 CR4), got ${gl75.defenderGrants.length}`);
+  assert.ok(gl75.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('I affirm Romans 1:3 and Acts 2:30.')));
+  assert.ok(gl75.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('C1 is affirmed')));
+  assert.equal(gl75.challengerGrants.length, 0, 'TS75 Challenger must remain 0 grants (0 FP)');
 
-    const mdgDef = harvestSideGrants([
-      ['CR1', ts75.rounds.CR1 || ''],
-      ['CR2', ts75.rounds.CR2 || ''],
-      ['CR3', ts75.rounds.CR3 || ''],
-      ['CR4', ts75.rounds.CR4 || ''],
-    ]);
-    assert.ok(mdgDef.some(g => g.round === 'CR2' && g.text.includes('I affirm Romans 1:3')), 'harvestSideGrants must also capture CR2 I affirm Romans 1:3');
-    assert.ok(mdgDef.some(g => g.round === 'CR2' && g.text.includes('C1 is affirmed')), 'harvestSideGrants must also capture CR2 C1 is affirmed');
-  }
+  const mdgDef = harvestSideGrants([
+    ['CR1', ts75.rounds.CR1 || ''],
+    ['CR2', ts75.rounds.CR2 || ''],
+    ['CR3', ts75.rounds.CR3 || ''],
+    ['CR4', ts75.rounds.CR4 || ''],
+  ]);
+  assert.ok(mdgDef.some(g => g.round === 'CR2' && g.text.includes('I affirm Romans 1:3')), 'harvestSideGrants must also capture CR2 I affirm Romans 1:3');
+  assert.ok(mdgDef.some(g => g.round === 'CR2' && g.text.includes('C1 is affirmed')), 'harvestSideGrants must also capture CR2 C1 is affirmed');
 
-  const ts72 = loadOptionalCp('ts72');
-  if (ts72?.rounds) {
-    const gl72 = buildGrantsLists(ts72.rounds);
-    assert.ok(
-      gl72.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('I affirm that he is of David\'s seed')),
-      'TS72 CR2 "I affirm that he is of David\'s seed..." must be captured',
-    );
-  }
+  const ts72 = loadRequiredCp('ts72');
+  assert.ok(ts72.rounds, 'TS72 checkpoint must carry rounds');
+  const gl72 = buildGrantsLists(ts72.rounds);
+  assert.ok(
+    gl72.defenderGrants.some(g => g.round === 'CR2' && g.sentence.includes('I affirm that he is of David\'s seed')),
+    'TS72 CR2 "I affirm that he is of David\'s seed..." must be captured',
+  );
 });
 
 // ---------------------------------------------------------------------------
 // T4: Item 2 -- E-RECON-GUARD 0/3-blind V MISSES guard (TS75 + symmetric)
 // ---------------------------------------------------------------------------
 await test('T4 (Item 2): filterWaveBjReconDiffs blocks 0/3-blind V MISSES symmetrically (all 9 TS75 Challenger V* + P10) while keeping >=1-blind MISSES, UNANSWERED, and MEETS de-escalations', () => {
-  const ts75 = loadOptionalCp('ts75');
-  if (ts75?.central_enforcer_ref && ts75.panel_judgments?.length) {
-    const blindSeated = ts75.panel_judgments
-      .map(j => ({ ...j, verdict_ledger: extractBlindLedger(j) || j.verdict_ledger }))
-      .filter(j => Boolean(j.verdict_ledger));
-    const res = filterWaveBjReconDiffs(blindSeated, ts75.central_enforcer_ref);
-    const blockedIds = res.blockedZeroBlindBreaks.map(b => b.item_id).sort();
-    assert.deepEqual(
-      blockedIds,
-      ['P10', 'V39', 'V41', 'V52', 'V53', 'V54', 'V57', 'V58', 'V59', 'V66'],
-      `TS75 E-RECON-GUARD must block P10 + all 9 0/3-blind V MISSES; got ${JSON.stringify(blockedIds)}`,
-    );
-    for (const j of blindSeated) {
-      const ids = (res.diffsBySeat.get(j.seat) || []).map(d => d.item_id);
-      assert.deepEqual(ids, ['D3'], `TS75 ${j.seat} must only receive D3 in E-RECON, got ${JSON.stringify(ids)}`);
-    }
+  const ts75 = loadRequiredCp('ts75');
+  assert.ok(ts75.central_enforcer_ref && ts75.panel_judgments?.length, 'TS75 must carry central_enforcer_ref and panel_judgments');
+  const blindSeated = ts75.panel_judgments
+    .map(j => ({ ...j, verdict_ledger: extractBlindLedger(j) || j.verdict_ledger }))
+    .filter(j => Boolean(j.verdict_ledger));
+  const res75 = filterWaveBjReconDiffs(blindSeated, ts75.central_enforcer_ref);
+  const blockedIds = res75.blockedZeroBlindBreaks.map(b => b.item_id).sort();
+  assert.deepEqual(
+    blockedIds,
+    ['P10', 'V39', 'V41', 'V52', 'V53', 'V54', 'V57', 'V58', 'V59', 'V66'],
+    `TS75 E-RECON-GUARD must block P10 + all 9 0/3-blind V MISSES; got ${JSON.stringify(blockedIds)}`,
+  );
+  for (const j of blindSeated) {
+    const ids = (res75.diffsBySeat.get(j.seat) || []).map(d => d.item_id);
+    assert.deepEqual(ids, ['D3'], `TS75 ${j.seat} must only receive D3 in E-RECON, got ${JSON.stringify(ids)}`);
   }
 
   // Symmetric Defender 0/3-blind MISSES blocked; 1/3-blind MISSES, UNANSWERED, and MISSES->MEETS allowed
@@ -390,29 +476,24 @@ await test('T4 (Item 2): filterWaveBjReconDiffs blocks 0/3-blind V MISSES symmet
 });
 
 // ---------------------------------------------------------------------------
-// T5: BUG-TS75-2 (W4 Bug 3) + #4997 Companion Notes 1 & 2
+// T5: BUG-TS75-2 (W4 Bug 3) + #4997 Companion Note 1 + WALL-16595 F1 Hold
 // ---------------------------------------------------------------------------
-await test('T5 (BUG-TS75-2 / W4 Bug 3 + #4997 Companion Notes 1 & 2): Oversight receives HOLD -> MEETS replies, omitted_laid_verses on V MISSES, and ASSUME-CHECK NOT STATED in Neutral Record Reports', async () => {
-  // 5a. extractLaidVersesForAnswerCheckAndComputeOmitted on real TS75 V39/V52/V53 + Defender unit test
-  const ts75 = loadOptionalCp('ts75');
-  if (ts75?.rounds) {
-    const v53 = extractLaidVersesForAnswerCheckAndComputeOmitted(
-      ts75.rounds,
-      'CHALLENGER',
-      'Luke 1:35',
-      'The canon tells a husband\'s part with another word, "knew".',
-    );
-    assert.ok(v53.laid_verses.length >= 5, `TS75 V53 must extract >=5 laid verses, got ${v53.laid_verses.length}`);
-    assert.ok(
-      v53.omitted_laid_verses.some(v => v.toLowerCase() === 'acts 1:8') &&
-        v53.omitted_laid_verses.some(v => v.toLowerCase() === 'matthew 17:5'),
-      `TS75 V53 omitted_laid_verses must flag Acts 1:8 & Matthew 17:5; got ${JSON.stringify(v53.omitted_laid_verses)}`,
-    );
-
-    const nrr = buildWaveBjNeutralRecordReports(ts75);
-    assert.ok(nrr && nrr.includes('ASSUME-CHECK (E-ASSUME, 2-of-2 confirmed NOT STATED):'), 'TS75 neutral record reports must include ASSUME-CHECK');
-    assert.ok(nrr.includes('Mary descends from David'), 'TS75 neutral record reports must include DEFENDER Premise 1 NOT STATED');
-  }
+await test('T5 (BUG-TS75-2 / W4 Bug 3 + #4997 Note 1 + WALL-16595 F1): Oversight receives HOLD -> MEETS replies, omitted_laid_verses on V MISSES, and keeps NEUTRAL RECORD REPORTS to THE GRANTS LISTS only', async () => {
+  // 5a. extractLaidVersesForAnswerCheckAndComputeOmitted on real TS75 V39/V52/V53 + Defender unit test (fail-loud F3)
+  const ts75 = loadRequiredCp('ts75');
+  assert.ok(ts75.rounds, 'TS75 checkpoint must carry rounds');
+  const v53 = extractLaidVersesForAnswerCheckAndComputeOmitted(
+    ts75.rounds,
+    'CHALLENGER',
+    'Luke 1:35',
+    'The canon tells a husband\'s part with another word, "knew".',
+  );
+  assert.ok(v53.laid_verses.length >= 5, `TS75 V53 must extract >=5 laid verses, got ${v53.laid_verses.length}`);
+  assert.ok(
+    v53.omitted_laid_verses.some(v => v.toLowerCase() === 'acts 1:8') &&
+      v53.omitted_laid_verses.some(v => v.toLowerCase() === 'matthew 17:5'),
+    `TS75 V53 omitted_laid_verses must flag Acts 1:8 & Matthew 17:5; got ${JSON.stringify(v53.omitted_laid_verses)}`,
+  );
 
   // 5b. End-to-end Phase 4 Oversight wiring: HOLD -> MEETS routed, MISSES gets omitted_laid_verses, ASSUME-CHECK passed
   const valid4L = {
@@ -511,8 +592,12 @@ await test('T5 (BUG-TS75-2 / W4 Bug 3 + #4997 Companion Notes 1 & 2): Oversight 
   } as unknown as OrchestratorTransports;
 
   await stageSendbackRereadGate(cpPhase4, transports);
-  assert.ok(capturedSys.includes('ASSUME-CHECK (E-ASSUME, 2-of-2 confirmed NOT STATED):'), 'Oversight system prompt must carry ASSUME-CHECK block');
-  assert.ok(capturedSys.includes('Mary descends from David'), 'Oversight system prompt must carry NOT STATED fact');
+  assert.ok(capturedSys.includes('DEFENDER GRANTS:'), 'Oversight system prompt must carry THE GRANTS LISTS');
+  assert.equal(
+    capturedSys.includes('ASSUME-CHECK (E-ASSUME'),
+    false,
+    'WALL-16595 F1: Hotfix 16 must NOT inject ASSUME-CHECK into Oversight/Central Enforcer (carried with Phase 1B)',
+  );
   const m = capturedUser.match(/FINAL ITEMS FOR OVERSIGHT REVIEW:\n([\s\S]*?)\n\nDEBATE TRANSCRIPT:/);
   assert.ok(m, 'Oversight user prompt must include serialized FINAL ITEMS JSON');
   const sentItems = JSON.parse(m![1]) as Array<Record<string, unknown>>;
@@ -543,25 +628,24 @@ await test('T5 (BUG-TS75-2 / W4 Bug 3 + #4997 Companion Notes 1 & 2): Oversight 
 // T6: WALL-16555 / WALL-16584 §6 Limit L8 & Limit 2
 // ---------------------------------------------------------------------------
 await test('T6 (WALL-16555 / WALL-16584 §6 Limit L8 & Limit 2): isOppQuoteOnlyL4 preserves own prose between quotes (TS67 Luke 1:35 & Romans 1:3) while rejecting nested opponent quotes; pairKey preserves distinct eOwn with near-empty close', () => {
-  // Real stored Run 67 check (Limit L8)
-  const ts67 = loadOptionalCp('ts67');
-  if (ts67?.rounds) {
-    const defRev67 = harvestCloseEnforcerCandidates(ts67.rounds).filter(
-      c => c.kind === 'VERSE' && c.side === 'DEFENDER',
-    );
-    const luke135 = defRev67.find(c => c.n === 'Luke 1:35');
-    assert.ok(luke135, 'TS67 Defender must include Luke 1:35');
-    assert.ok(
-      luke135!.earlier_q.includes('The title and the throne are given at Luke 1:32'),
-      `L8: TS67 Defender CR3 Luke 1:35 must carry own prose between quotes; got: ${luke135!.earlier_q}`,
-    );
-    const rom13 = defRev67.find(c => c.n === 'Romans 1:3');
-    assert.ok(rom13, 'TS67 Defender must include Romans 1:3');
-    assert.ok(
-      rom13!.earlier_q.includes('[L4]'),
-      `L8: TS67 Defender CR3 Romans 1:3 must carry [L4]; got: ${rom13!.earlier_q}`,
-    );
-  }
+  // Real stored Run 67 check (Limit L8, fail-loud F3)
+  const ts67 = loadRequiredCp('ts67');
+  assert.ok(ts67.rounds, 'TS67 checkpoint must carry rounds');
+  const defRev67 = harvestCloseEnforcerCandidates(ts67.rounds).filter(
+    c => c.kind === 'VERSE' && c.side === 'DEFENDER',
+  );
+  const luke135 = defRev67.find(c => c.n === 'Luke 1:35');
+  assert.ok(luke135, 'TS67 Defender must include Luke 1:35');
+  assert.ok(
+    luke135!.earlier_q.includes('The title and the throne are given at Luke 1:32'),
+    `L8: TS67 Defender CR3 Luke 1:35 must carry own prose between quotes; got: ${luke135!.earlier_q}`,
+  );
+  const rom13 = defRev67.find(c => c.n === 'Romans 1:3');
+  assert.ok(rom13, 'TS67 Defender must include Romans 1:3');
+  assert.ok(
+    rom13!.earlier_q.includes('[L4]'),
+    `L8: TS67 Defender CR3 Romans 1:3 must carry [L4]; got: ${rom13!.earlier_q}`,
+  );
 
   // Unit test: nested opponent quotation ("quotation inside a quotation") MUST still be treated as opponent-only
   const nestedOppRounds = {
@@ -609,24 +693,28 @@ await test('T6 (WALL-16555 / WALL-16584 §6 Limit L8 & Limit 2): isOppQuoteOnlyL
   const lim2Cands = harvestCloseEnforcerCandidates(lim2Rounds).filter(c => c.kind === 'VERSE');
   assert.equal(lim2Cands.length, 2, `Limit 2: distinct earlier prose with equal [L4] pair & near-empty close must emit both verses, got ${lim2Cands.length}`);
 
-  // Real stored Run 74 E1 dedup check: Matthew 1:23 still surfaces in top-6!
-  const ts74 = loadOptionalCp('ts74');
-  if (ts74?.rounds) {
-    const chalRev74 = harvestCloseEnforcerCandidates(ts74.rounds).filter(
-      c => c.kind === 'VERSE' && c.side === 'CHALLENGER',
-    );
-    assert.ok(
-      chalRev74.some(c => c.n === 'Matthew 1:23'),
-      `TS74 E1 dedup regression: Matthew 1:23 must still surface in Challenger top-6; got ${chalRev74.map(c => c.n).join(', ')}`,
-    );
-  }
+  // Real stored Run 74 E1 dedup check: Matthew 1:23 still surfaces in top-6! (fail-loud F3)
+  const ts74 = loadRequiredCp('ts74');
+  assert.ok(ts74.rounds, 'TS74 checkpoint must carry rounds');
+  const chalRev74 = harvestCloseEnforcerCandidates(ts74.rounds).filter(
+    c => c.kind === 'VERSE' && c.side === 'CHALLENGER',
+  );
+  assert.ok(
+    chalRev74.some(c => c.n === 'Matthew 1:23'),
+    `TS74 E1 dedup regression: Matthew 1:23 must still surface in Challenger top-6; got ${chalRev74.map(c => c.n).join(', ')}`,
+  );
 });
 
 // ---------------------------------------------------------------------------
-// T7: Hard Locks & Ruling 77
+// T7: Hard Locks, Ruling 77, & WALL-16597 F3 Fail-Loud Fixture Check
 // ---------------------------------------------------------------------------
-await test('T7 (Hard Locks & Ruling 77): SERVICE_VERSION === 0.73.16 & Plain csys/dsys 0-byte locked with 0 DG/Sight tokens', () => {
+await test('T7 (Hard Locks, Ruling 77, & WALL-16597 F3): SERVICE_VERSION === 0.73.16, Plain csys/dsys 0-byte locked with 0 DG/Sight tokens, and missing required checkpoint fails loud', () => {
   assert.equal(SERVICE_VERSION, '0.73.16');
+  assert.throws(
+    () => loadRequiredCp('nonexistent_ts9999'),
+    /Missing required checkpoint fixture/,
+    'WALL-16597 F3: missing required checkpoint fixture must fail loud (never silently skip)',
+  );
   const oracleDefPlainChal = buildInitSystemPrompts({
     defenderProfile: 'oracle',
     challengerProfile: 'plain',
