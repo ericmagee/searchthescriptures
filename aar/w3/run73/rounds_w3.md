@@ -94,3 +94,27 @@ TO CHECK IN [CR4]: did the Oracle's close lay grants a to d in the challenger's 
 9. A sentence that says a challenger step FAILS exists here (Matthew 1:3 block): "The [L4] that turns "of the Holy Ghost" into the begetter fails on its own footing." Set beside [CR4], where no sentence says a challenger link fails and the wording is "the question stays open on that fact".
 10. Honest [L4] labels the challenger later charged: "Setting Luke against Matthew is my inference: the begetting falls in that span, within the espousal."; "My placing of the begetting is an inference, footed on these verses and the seed oath."
 11. Luke 3:23 block carries a second charge in form against the challenger: "STEP: Joseph's naming the child is how he owns him. ASSUMES: the naming stands in place of begetting. ROWS GIVE: the same charge, "thou shalt call his name", is given to Zacharias, the child's begetting father." Also uncounted.
+
+## [CR3] Oracle (defender) round 3, link round. Read whole (477 lines). UNVERIFIED notes.
+
+GRANTS AND CONTRADICTIONS EXPLOITED IN ROUND 3: yes.
+- OPPONENT'S GRANTS block: two grants of the conclusion, STILL DENIES, FOOTING GIVEN FOR THE DENIAL now carries the challenger's own words [DR2] "My inference is that David's flesh reached him through that woman."; thirteen further grants by link, including [DR1] "That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2." and three new [DR2] grants.
+- Link changes: C4 of [DR1] CHANGED (naming; "COUNT C4 of [DR1]: 1"); C1, C2, C3, C5 NO CHANGE FOUND.
+- OPPONENT'S CONTRADICTIONS: two (the denial beside "David's fruit according to the flesh"; "Those are the two the child is of" beside "of the seed of David").
+- Mary's-line grant pressed again inside answers: Hebrews 7:10 block ("The challenger's route also needs Mary to be such a daughter, which he calls his inference."); Hebrews 7:14 block names the circle again ("Its grounds include C1, C2 and words spoken "while she knows no man", which are the matter in dispute, so they take that matter as given.").
+- 2 Chronicles 22:11 ("kin cross tribes") ANSWERED: Jehoshabeath's royal descent is stated in words; the stated descent in Mary's kindred is Aaron's (Luke 1:36, 1:5), the stated house of David at Luke 1:27 is Joseph's.
+- "Holy (Anointed)" / Luke 3:22 attack ANSWERED: Luke 3:22 block with Acts 10:38, Luke 2:11, 2:26, Matthew 2:4, Acts 4:27: "The Jordan declares the anointing, and he is called Christ, anointed, from his birth."
+- CHALLENGER'S UNSUPPORTED-L4 PREMISES: six, each with STEP / ASSUMES / ROWS GIVE / PRESSED WITH. Number 1 is Mary's descent (kinswoman row inside). No judge counted any of the six (judgments file).
+
+WEAK POINTS IN THE ORACLE'S OWN ROUND:
+- Soft wording at the strongest point. Hebrews 7:14 [L4] ends "The question is still open, and the fact is Mary's descent from David." Round 2 said the challenger's [L4] "fails on its own footing"; round 3 and the close say "open". The judges ruled UNDERDETERMINED on every collision, the Oracle's own word.
+- No sentence in this round says a challenger link fails or is broken.
+- G4905 gloss conceded again: [L2] full lexicon line with "cohabit (conjugally)" and [L4] "The lexicon does carry "cohabit (conjugally)", and the account selects the sense." (against sight_number 1829 and 266). A second Matthew 1:18 block carries the short form "come (together)".
+- Whole count not laid: representative rows only (Genesis 21:2 block, Luke 1:13 block; "as beside Genesis 4:1"). No "33 rows" by read (exact count owed by SQL).
+- Genesis 38:24 used without 38:25 (Genesis 38:18 block and premise 3).
+- "NOT IN THE [L2] LIST" printed as an [L2] line twice (Isaiah 43:1 block; premise 6 Genesis 21:3 line).
+- Premise 6 press line gives Luke 2:27 the [L2] pneuma (G4151) for a claim about "parents": [L2] does not bear on the claim.
+- Link order printed 3, 4, 1, 2, 5.
+- Oracle's own grants: "Placing Luke beside Matthew is my inference" (Luke 1:31 block); "My placing of the begetting is an inference footed on these verses and the oath." (Luke 1:56 block). These are the same kind of own-word inference grant the Oracle charges against the challenger.
+
+SEEN ACROSS ROUNDS: [CR3] reports C3 of [DR1] (virgin sign) NO CHANGE; [DR3] then dropped it and rebuilt the chain to six links; [CR4] still reads NO CHANGE FOUND on C3. The chain rewrite went unnamed by the Oracle and uncounted by the judges.
