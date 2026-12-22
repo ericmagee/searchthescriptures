@@ -306,30 +306,131 @@ export function extractCanonicalChecklist(
   const cr3 = String(rounds.CR3 || '');
   const dr3 = String(rounds.DR3 || '');
 
-  const parseDeclaredChain = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] => {
-    const idx = text.search(/DECLARED\s+CHAIN/i);
-    if (idx < 0) return [];
-    const lines = text.slice(idx).split(/\r?\n/);
-    const found: CanonicalLink[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i];
-      // Stop cleanly at the next markdown section heading so later numbered lists never hijack is_keystone
-      if (/^\s*#{1,4}\s+/.test(line)) break;
-      const m = line.match(/^\s*(?:[*_`>\-\u2022]*\s*)?(?:LINK\s+|D|C)?(\d+)\s*[.):\-]\s*(.+)$/i);
-      if (!m) continue;
-      const num = Number(m[1]);
-      if (!Number.isInteger(num) || num < 1 || num > 12) continue;
-      if (found.some(x => x.num === num)) continue;
-      found.push({
-        id: `${prefix}${num}`,
-        side,
-        num,
-        claim: m[2].trim(),
-        is_keystone: false,
-      });
-    }
-    return found.sort((a, b) => a.num - b.num);
+  const isBareConclusionLabel = (line: string): boolean =>
+    /^[*_`>\-\u2022\s]*(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|MY\s+POSITION|THESIS|KEYSTONE|SUMMARY(?:\s+OF\s+(?:POSITION|CASE))?)\s*[:.\-\u2014\u2013]*[*_`\s]*$/i.test(
+      line.trim(),
+    );
+
+  const isNonHashSectionBreak = (line: string): boolean => {
+    const plain = line.replace(/[*_`]+/g, '').trim();
+    if (!plain || plain.length > 80) return false;
+    if (/[a-z]/.test(plain)) return false;
+    if (!/^[A-Z]/.test(plain) || !/[A-Z]{4,}/.test(plain)) return false;
+    if (/^(?:LINK\s+\d+|D\d+|C\d+|\[L[1-4]\])/i.test(plain)) return false;
+    if (/^(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC)\s*:/i.test(plain)) return false;
+    return true;
   };
+
+  const parseDeclaredChainSection = (
+    text: string,
+    prefix: 'D' | 'C',
+    side: LedgerSide,
+  ): { links: CanonicalLink[]; trailingConclusion: string | null } => {
+    const ownOwner =
+      side === 'DEFENDER'
+        ? "MY|OUR|DEFENDER(?:'|\u2019)?S?"
+        : "MY|OUR|CHALLENGER(?:'|\u2019)?S?";
+    const ownChainHeadingRe = new RegExp(
+      `^\\s*(?:#{1,6}\\s*)?[*_\`]*\\s*(?:(?:${ownOwner})\\s+)?DECLARED\\s+CHAIN(?:\\s+RESTATED)?(?:[*_\`]*\\s*[:\\-\u2014\u2013(]|[*_\`]*\\s*$)`,
+      'i',
+    );
+    const lines = text.split(/\r?\n/);
+    const headingIndices: number[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (ownChainHeadingRe.test(lines[i])) headingIndices.push(i);
+    }
+    if (headingIndices.length === 0) return { links: [], trailingConclusion: null };
+
+    const parseFromHeading = (
+      startIdx: number,
+    ): { links: CanonicalLink[]; trailingConclusion: string | null } => {
+      const found: CanonicalLink[] = [];
+      let lastLinkLineIdx = startIdx;
+      let endIdx = lines.length;
+      for (let i = startIdx + 1; i < lines.length; i++) {
+        const line = lines[i];
+        // Stop cleanly at the next markdown section heading, horizontal rule, or all-caps section header
+        if (/^\s*#{1,6}\s+/.test(line)) {
+          endIdx = i;
+          break;
+        }
+        if (found.length > 0 && /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+          endIdx = i;
+          break;
+        }
+        if (found.length > 0 && isNonHashSectionBreak(line)) {
+          endIdx = i;
+          break;
+        }
+        const m = line.match(
+          /^\s*(?:[>\-\u2022]+\s*)?([*_`]*)?(?:LINK\s+|D|C)?(\d+)\s*[*_`]*\s*([.):]|--|[\u2014\u2013-])\s*(.+)$/i,
+        );
+        if (!m) continue;
+        const openMd = m[1] || '';
+        const num = Number(m[2]);
+        const delim = m[3];
+        let claim = m[4].trim();
+        if (delim === ':' && /^\d/.test(claim)) continue;
+        if (openMd) {
+          if (claim.startsWith(openMd)) {
+            claim = claim.slice(openMd.length).trim();
+          } else if (
+            claim.endsWith(openMd) &&
+            claim.indexOf(openMd) === claim.length - openMd.length
+          ) {
+            claim = claim.slice(0, -openMd.length).trim();
+          }
+        }
+        if (!Number.isInteger(num) || num < 1 || num > 12 || !claim) continue;
+        if (found.some(x => x.num === num)) continue;
+        found.push({
+          id: `${prefix}${num}`,
+          side,
+          num,
+          claim,
+          is_keystone: false,
+        });
+        lastLinkLineIdx = i;
+      }
+
+      let trailingConclusion: string | null = null;
+      if (found.length > 0) {
+        const trailingLines: string[] = [];
+        for (let i = lastLinkLineIdx + 1; i < endIdx; i++) {
+          const t = lines[i].trim();
+          if (!t || /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(t) || isBareConclusionLabel(t)) continue;
+          trailingLines.push(t);
+        }
+        const explicitTrailing = [...trailingLines]
+          .reverse()
+          .find(l =>
+            /^(?:[*_`>\-\u2022\s]*)(?:\[L4\]|(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|MY\s+POSITION|THESIS|THEREFORE)\b)/i.test(
+              l,
+            ),
+          );
+        if (explicitTrailing) {
+          trailingConclusion = explicitTrailing;
+        }
+      }
+
+      return { links: found.sort((a, b) => a.num - b.num), trailingConclusion };
+    };
+
+    // If a speech repeats its own DECLARED CHAIN (e.g. `### DECLARED CHAIN` followed later by
+    // `### DECLARED CHAIN RESTATED`), prefer the LAST non-empty own declared chain section.
+    let best: { links: CanonicalLink[]; trailingConclusion: string | null } = {
+      links: [],
+      trailingConclusion: null,
+    };
+    for (const hIdx of headingIndices) {
+      const parsed = parseFromHeading(hIdx);
+      if (parsed.links.length > 0) best = parsed;
+    }
+    return best;
+  };
+
+  const parseDeclaredChain = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] =>
+    parseDeclaredChainSection(text, prefix, side).links;
 
   const extractSubstantiveClaim = (headerTail: string, bodyLines: string[]): string => {
     const stripStatus = (s: string): string =>
@@ -449,21 +550,40 @@ export function extractCanonicalChecklist(
   // conclusion sentence when `[DR1]` has no DECLARED CHAIN) so `CK` never collides with `C1..Cm`.
   const chalLinks = parseLinkRoundBlocks(dr3, 'C', 'CHALLENGER');
   if (dr1.trim().length > 0) {
-    const dr1Declared = parseDeclaredChain(dr1, 'C', 'CHALLENGER');
+    const dr1Chain = parseDeclaredChainSection(dr1, 'C', 'CHALLENGER');
     let ckClaim = '';
-    if (dr1Declared.length > 0) {
-      ckClaim = dr1Declared[dr1Declared.length - 1].claim;
+    if (dr1Chain.links.length > 0) {
+      ckClaim = dr1Chain.trailingConclusion || dr1Chain.links[dr1Chain.links.length - 1].claim;
     } else {
-      const dr1Lines = dr1
-        .split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(l => l && !/^---+$/.test(l) && !/^#{1,6}\s+/.test(l));
-      const conclusionLine = [...dr1Lines]
+      const dr1RawLines = dr1.split(/\r?\n/);
+      // Scope fallback to the final section (after the last markdown heading) when non-empty,
+      // skipping bare label-only headers (`CONCLUSION:`, `ANSWER TO THE TOPIC:`) and never
+      // pulling an earlier body `[L4]` line from a preceding `## POINT` section.
+      let lastHeadingIdx = -1;
+      for (let i = 0; i < dr1RawLines.length; i++) {
+        if (/^\s*#{1,6}\s+/.test(dr1RawLines[i])) lastHeadingIdx = i;
+      }
+      const filterSubstantive = (slice: string[]): string[] =>
+        slice
+          .map(l => l.trim())
+          .filter(
+            l =>
+              l &&
+              !/^(?:---+|\*\*\*+|___+)$/.test(l) &&
+              !/^#{1,6}\s+/.test(l) &&
+              !isBareConclusionLabel(l),
+          );
+      const tailLines = filterSubstantive(lastHeadingIdx >= 0 ? dr1RawLines.slice(lastHeadingIdx + 1) : dr1RawLines);
+      const allLines = tailLines.length > 0 ? tailLines : filterSubstantive(dr1RawLines);
+      const explicitConclusionLine = [...allLines]
         .reverse()
         .find(l =>
-          /(?:^[*_`]*\[L4\]|\b(?:CONCLUSION|MY\s+POSITION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC)\b)/i.test(l),
+          /^(?:[*_`>\-\u2022\s]*)(?:CONCLUSION|MY\s+POSITION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|KEYSTONE)\b/i.test(
+            l,
+          ),
         );
-      ckClaim = (conclusionLine || dr1Lines[dr1Lines.length - 1] || '(Challenger Round 1 conclusion)').trim();
+      const rawCk = (explicitConclusionLine || allLines[allLines.length - 1] || '(Challenger Round 1 conclusion)').trim();
+      ckClaim = rawCk.replace(/^\s*[-*\u2022]\s+/, '').trim() || rawCk;
     }
     if (ckClaim) {
       chalLinks.push({
@@ -780,17 +900,21 @@ export function extractAnswerBlocksForVerse(
 }
 
 /**
- * Hotfix 13 (`WALL-16338 B8` / `A6`): deterministically extracts link IDs (`D<k>` or `C<k>`)
- * that a side explicitly headed `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` / `C<k>: NARROWED TO:`
- * in its own rounds (`CR2..CR4` or `DR2..DR4`), skipping excluded opponent sections (`OPPONENT'S GRANTS`,
- * `OPPONENT'S CONTRADICTIONS`, `GAPS LEFT OPEN`) and quoted opponent lines.
+ * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`): deterministically extracts link IDs
+ * (`D<k>` or `C<k>`) that a side explicitly headed `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` /
+ * `C<k>: NARROWED TO:` in its own rounds (`CR2..CR4` for Defender; `DR3..DR4` ONLY for Challenger,
+ * leaving `DR2` out because `DR2` numbers Challenger's own chain rather than the `DR3` checklist).
+ * For Challenger, keys on explicit `[premise m]` / `(premise m)` first (matching `parseLinkRoundBlocks`),
+ * supports multiple parenthetical/bracket annotations and `: | -- | \u2014 | \u2013` delimiters, and skips
+ * excluded opponent sections (`OPPONENT'S GRANTS`, `OPPONENT'S CONTRADICTIONS`, `GAPS LEFT OPEN`)
+ * and quoted opponent lines.
  */
 export function extractDeclaredNarrowedLinkIds(
   rounds: Record<string, string | null | undefined>,
   side: LedgerSide,
 ): Set<string> {
   const out = new Set<string>();
-  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : ['DR2', 'DR3', 'DR4'];
+  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : ['DR3', 'DR4'];
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
   const skipHeadingRe =
@@ -798,7 +922,7 @@ export function extractDeclaredNarrowedLinkIds(
   const ownStructuralHeadingRe =
     /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
   const narrowedHeadRe = new RegExp(
-    `^(?:LINK\\s+(\\d+)|${sidePrefix}(\\d+))(?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))?\\s*:\\s*NARROWED\\s+TO\\b`,
+    `^(?:LINK\\s+(\\d+)|${sidePrefix}(\\d+))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b`,
     'i',
   );
 
@@ -833,8 +957,17 @@ export function extractDeclaredNarrowedLinkIds(
       if (!m) continue;
       const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
       if (oppTagRe.test(beforeMatch)) continue;
-      const num = m[1] || m[2];
-      if (num) out.add(`${sidePrefix}${num}`);
+      const linkNum = Number(m[1] || m[2]);
+      const annot = (m[3] || '').trim();
+      const pm = side === 'CHALLENGER' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
+      const premiseNum = pm ? Number(pm[1]) : NaN;
+      const keyNum =
+        Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
+          ? premiseNum
+          : linkNum;
+      if (Number.isInteger(keyNum) && keyNum >= 1 && keyNum <= 12) {
+        out.add(`${sidePrefix}${keyNum}`);
+      }
     }
   }
   return out;

@@ -637,7 +637,7 @@ await test('TRANSCRIPT-GUIDE: formatDebateMarkdown restores full updated "How to
     '**VOID PREMISE.**',
     '**KEYSTONE (both sides).**',
     'contradicted or agreed against by that side\'s own words in any round (automatic concede)',
-    'conceded keystone is printed as KEYSTONE: BROKEN',
+    'prints the Defender\'s keystone status only (KEYSTONE: STANDS or KEYSTONE: BROKEN; a conceded Defender keystone is printed as KEYSTONE: BROKEN)',
     '**What the standings mean.**',
     '**SELF-SUPPORTED:**',
     '**PROP-DEPENDENT:**',
