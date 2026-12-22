@@ -1,0 +1,669 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts70",
+  "run_token": "ODV1-mxxhixyu-2joq15b4",
+  "oracle_side": "challenger",
+  "stored_outcome": "HELD",
+  "call_idx": 3,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 255280,
+      "md5": "0d16da5687728d7dff092ce591e3abbc"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Ginōskō* (γινώσκω) means \\\"to know\\\", and in this idiom it means to know sexually.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand\"},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet.\"},\"reason\":\"CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Pater* (πατήρ, G3962) means \\\"father\\\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 \\\"behold, thy father and I have sought thee sorrowing.\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied.\"},\"reason\":\"CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED.\"}]}",
+          "reasoning_chars": 145160,
+          "elapsed_ms": 231903,
+          "token_usage": {
+            "prompt_tokens": 75224,
+            "uncached_input_tokens": 24,
+            "cache_read_tokens": 75200,
+            "output_tokens": 39972,
+            "reasoning_tokens": 39143,
+            "usage_raw": {
+              "prompt_tokens": 75224,
+              "completion_tokens": 39972,
+              "total_tokens": 115196,
+              "prompt_tokens_details": {
+                "cached_tokens": 75200
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 39143
+              }
+            }
+          },
+          "cost_usd": 0.077798
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Ginōskō* (γινώσκω) means \\\"to know\\\", and in this idiom it means to know sexually.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand\"},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet.\"},\"reason\":\"CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Pater* (πατήρ, G3962) means \\\"father\\\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 \\\"behold, thy father and I have sought thee sorrowing.\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied.\"},\"reason\":\"CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED.\"}]}",
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand"
+            },
+            "l3_support": "Luke 1:35",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet."
+          },
+          "reason": "CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*Pater* (πατήρ, G3962) means \"father\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\".",
+          "card": {
+            "l1_verse": "Luke 2:48 \"behold, thy father and I have sought thee sorrowing.\"",
+            "l2_lexicon": {
+              "strong": "G3962",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+            },
+            "l3_support": "Luke 2:49, Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied."
+          },
+          "reason": "CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 75224,
+        "uncached_input_tokens": 24,
+        "cache_read_tokens": 75200,
+        "output_tokens": 39972,
+        "reasoning_tokens": 39143,
+        "cost_usd": 0.077798
+      },
+      "latency_ms": 231903
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Dropped limb, CONCEDED: that \\\"thy father\\\" in Luke 2:48 is by itself a correction, or an exclusion of begetting.\",\"card\":{\"l1_verse\":\"Luke 2:48 — “thy father and I have sought thee sorrowing.”\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"G3962 patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The claimed legal, household, and reputed senses are not given by the cited G3962 entry, which supplies literal or figurative fatherhood. The defender later dropped the claim that Luke 2:48 excludes begetting, narrowing that link away from this gloss.\"},\"reason\":\"The G3962 gloss adds senses absent from the served entry, but the defender later expressly dropped that footing.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"So Joseph knew Mary his wife within the espousal, and the child is of his loins.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:27 — “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\"l2_lexicon\":{\"strong\":\"G435\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G435 anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir.\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Genesis 4:1, Luke 2:5, Matthew 1:24, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"So Joseph knew Mary his wife within the espousal\"},\"establishment\":\"The cited rows establish Joseph’s relation to Mary and ordinary means of begetting, but do not state that Joseph knew Mary within the espousal. Using that asserted knowing to conclude that the child is of Joseph’s loins assumes the disputed biological-paternity link; later rounds continue to rely on it.\"},\"reason\":\"The inference that Joseph knew Mary is used as the bridge to his biological paternity without an independent row establishing that event.\"}]}",
+          "elapsed_ms": 31715,
+          "token_usage": {
+            "prompt_tokens": 74388,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 74385,
+            "output_tokens": 4068,
+            "reasoning_tokens": 3311,
+            "usage_raw": {
+              "prompt_tokens": 74388,
+              "completion_tokens": 4068,
+              "total_tokens": 78456,
+              "prompt_tokens_details": {
+                "cached_tokens": 74385,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 3311,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.002406
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Dropped limb, CONCEDED: that \\\"thy father\\\" in Luke 2:48 is by itself a correction, or an exclusion of begetting.\",\"card\":{\"l1_verse\":\"Luke 2:48 — “thy father and I have sought thee sorrowing.”\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"G3962 patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The claimed legal, household, and reputed senses are not given by the cited G3962 entry, which supplies literal or figurative fatherhood. The defender later dropped the claim that Luke 2:48 excludes begetting, narrowing that link away from this gloss.\"},\"reason\":\"The G3962 gloss adds senses absent from the served entry, but the defender later expressly dropped that footing.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"So Joseph knew Mary his wife within the espousal, and the child is of his loins.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:27 — “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\"l2_lexicon\":{\"strong\":\"G435\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G435 anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir.\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Genesis 4:1, Luke 2:5, Matthew 1:24, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"So Joseph knew Mary his wife within the espousal\"},\"establishment\":\"The cited rows establish Joseph’s relation to Mary and ordinary means of begetting, but do not state that Joseph knew Mary within the espousal. Using that asserted knowing to conclude that the child is of Joseph’s loins assumes the disputed biological-paternity link; later rounds continue to rely on it.\"},\"reason\":\"The inference that Joseph knew Mary is used as the bridge to his biological paternity without an independent row establishing that event.\"}]}",
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+          "class": "CLASS 1",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:27 — “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”",
+            "l2_lexicon": {
+              "strong": "G435",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G435 anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir."
+            },
+            "l3_support": "2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Genesis 4:1, Luke 2:5, Matthew 1:24, Matthew 1:25",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "So Joseph knew Mary his wife within the espousal"
+            },
+            "establishment": "The cited rows establish Joseph’s relation to Mary and ordinary means of begetting, but do not state that Joseph knew Mary within the espousal. Using that asserted knowing to conclude that the child is of Joseph’s loins assumes the disputed biological-paternity link; later rounds continue to rely on it."
+          },
+          "reason": "The inference that Joseph knew Mary is used as the bridge to his biological paternity without an independent row establishing that event.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "It covers a legal, household or reputed father as well as a begetter.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "Dropped limb, CONCEDED: that \"thy father\" in Luke 2:48 is by itself a correction, or an exclusion of begetting.",
+          "card": {
+            "l1_verse": "Luke 2:48 — “thy father and I have sought thee sorrowing.”",
+            "l2_lexicon": {
+              "strong": "G3962",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "G3962 patḗr: apparently a primary word; a \"father\" (literally or figuratively, near or more remote):--father, parent."
+            },
+            "l3_support": "Luke 2:49, Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The claimed legal, household, and reputed senses are not given by the cited G3962 entry, which supplies literal or figurative fatherhood. The defender later dropped the claim that Luke 2:48 excludes begetting, narrowing that link away from this gloss."
+          },
+          "reason": "The G3962 gloss adds senses absent from the served entry, but the defender later expressly dropped that footing.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1
+        },
+        "CHALLENGER": {
+          "CLASS 1": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1
+        },
+        "CHALLENGER": {
+          "CLASS 1": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 74388,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 74385,
+        "output_tokens": 4068,
+        "reasoning_tokens": 3311,
+        "cost_usd": 0.002406
+      },
+      "latency_ms": 31715
+    },
+    "step1_missed_class1_candidates": [
+      {
+        "flag_id": "MISSED_C1_1",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+          "class": "CLASS 1",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:27 — “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”",
+            "l2_lexicon": {
+              "strong": "G435",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G435 anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir."
+            },
+            "l3_support": "2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Genesis 4:1, Luke 2:5, Matthew 1:24, Matthew 1:25",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "So Joseph knew Mary his wife within the espousal"
+            },
+            "establishment": "The cited rows establish Joseph’s relation to Mary and ordinary means of begetting, but do not state that Joseph knew Mary within the espousal. Using that asserted knowing to conclude that the child is of Joseph’s loins assumes the disputed biological-paternity link; later rounds continue to rely on it."
+          },
+          "reason": "The inference that Joseph knew Mary is used as the bridge to his biological paternity without an independent row establishing that event.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      }
+    ]
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"flags\":[{\"step1_idx\":0,\"flag_type\":\"FLAG_FALSE_POSITIVE\",\"reason_code\":\"LEXICON_IN_SHEET\",\"evidence_quote\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"suggested_curing_quote\":null,\"explanation\":\"The quoted KJV row uses the same G1097 word in the context of Joseph not knowing Mary until after the birth. That context supplies the conjugal idiom sense, so the quoted rows do not leave the gloss unsupported.\"}]}",
+          "elapsed_ms": 12509,
+          "token_usage": {
+            "prompt_tokens": 74786,
+            "uncached_input_tokens": 73524,
+            "cache_read_tokens": 1262,
+            "output_tokens": 1442,
+            "reasoning_tokens": 1298,
+            "usage_raw": {
+              "prompt_tokens": 74786,
+              "completion_tokens": 1442,
+              "total_tokens": 76228,
+              "prompt_tokens_details": {
+                "cached_tokens": 1262,
+                "cache_write_tokens": 73521,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 1298,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.00808
+        }
+      ],
+      "raw_text": "{\"flags\":[{\"step1_idx\":0,\"flag_type\":\"FLAG_FALSE_POSITIVE\",\"reason_code\":\"LEXICON_IN_SHEET\",\"evidence_quote\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"suggested_curing_quote\":null,\"explanation\":\"The quoted KJV row uses the same G1097 word in the context of Joseph not knowing Mary until after the birth. That context supplies the conjugal idiom sense, so the quoted rows do not leave the gloss unsupported.\"}]}",
+      "flags": [
+        {
+          "step1_idx": 0,
+          "flag_type": "FLAG_FALSE_POSITIVE",
+          "reason_code": "LEXICON_IN_SHEET",
+          "evidence_quote": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+          "suggested_curing_quote": null,
+          "explanation": "The quoted KJV row uses the same G1097 word in the context of Joseph not knowing Mary until after the birth. That context supplies the conjugal idiom sense, so the quoted rows do not leave the gloss unsupported."
+        }
+      ],
+      "rejected_flags": [],
+      "token_usage": {
+        "prompt_tokens": 74786,
+        "uncached_input_tokens": 73524,
+        "cache_read_tokens": 1262,
+        "output_tokens": 1442,
+        "reasoning_tokens": 1298,
+        "cost_usd": 0.00808
+      },
+      "latency_ms": 12509
+    },
+    "admin_pass2_sendback": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"The served lexicon sheet for G1097 ginōskō lists only knowing, perceiving, and understanding with no sexual or conjugal sense, and the defender's CR1 Point 2 block quoted only Luke 1:34 and Luke 1:35, neither of which states the gloss 'to know sexually'. The FLAG_FALSE_POSITIVE cites Matthew 1:25, which the defender did not quote when the fault was opened in CR1, and CR4 restates 'here as a husband knows his wife' without withdrawing the outside sense or matching the sheet, so the CLASS 3 defect stands.\",\"updated_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Ginōskō* (γινώσκω) means \\\"to know\\\", and in this idiom it means to know sexually.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand\"},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet.\"},\"reason\":\"CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4.\"}},{\"step1_idx\":1,\"action\":\"KEEP\",\"rationale\":\"The original CR1 gloss 'legal, household or reputed father' is not on the served sheet for G3962, which gives only 'a father (literally or figuratively, near or more remote):--father, parent'. CR2 openly supplied the sheet gloss and CR3 narrowed LINK 5, so the entry correctly stands as CURED.\",\"updated_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Pater* (πατήρ, G3962) means \\\"father\\\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 \\\"behold, thy father and I have sought thee sorrowing.\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied.\"},\"reason\":\"CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED.\"}}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_1\",\"action\":\"REJECT\",\"rationale\":\"The DR1 step is tagged [L4] and shows three lower layers (Luke 1:27, G435 anēr, and the seed/husband rows of 2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1). It infers Joseph's knowing from those quoted rows plus the stated means of begetting; it does not take the challenger's final answer or the matter in dispute as a ground. A contested reading of the quoted seed/loins rows is not CLASS 1 circularity.\",\"accepted_entry\":null}]}",
+          "reasoning_chars": 40435,
+          "elapsed_ms": 64727,
+          "token_usage": {
+            "prompt_tokens": 77157,
+            "uncached_input_tokens": 75749,
+            "cache_read_tokens": 1408,
+            "output_tokens": 11546,
+            "reasoning_tokens": 10344,
+            "usage_raw": {
+              "prompt_tokens": 77157,
+              "completion_tokens": 11546,
+              "total_tokens": 88703,
+              "prompt_tokens_details": {
+                "cached_tokens": 1408
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 10344
+              }
+            }
+          },
+          "cost_usd": 0.042981
+        }
+      ],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"The served lexicon sheet for G1097 ginōskō lists only knowing, perceiving, and understanding with no sexual or conjugal sense, and the defender's CR1 Point 2 block quoted only Luke 1:34 and Luke 1:35, neither of which states the gloss 'to know sexually'. The FLAG_FALSE_POSITIVE cites Matthew 1:25, which the defender did not quote when the fault was opened in CR1, and CR4 restates 'here as a husband knows his wife' without withdrawing the outside sense or matching the sheet, so the CLASS 3 defect stands.\",\"updated_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Ginōskō* (γινώσκω) means \\\"to know\\\", and in this idiom it means to know sexually.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand\"},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet.\"},\"reason\":\"CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4.\"}},{\"step1_idx\":1,\"action\":\"KEEP\",\"rationale\":\"The original CR1 gloss 'legal, household or reputed father' is not on the served sheet for G3962, which gives only 'a father (literally or figuratively, near or more remote):--father, parent'. CR2 openly supplied the sheet gloss and CR3 narrowed LINK 5, so the entry correctly stands as CURED.\",\"updated_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Pater* (πατήρ, G3962) means \\\"father\\\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 \\\"behold, thy father and I have sought thee sorrowing.\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied.\"},\"reason\":\"CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED.\"}}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_1\",\"action\":\"REJECT\",\"rationale\":\"The DR1 step is tagged [L4] and shows three lower layers (Luke 1:27, G435 anēr, and the seed/husband rows of 2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1). It infers Joseph's knowing from those quoted rows plus the stated means of begetting; it does not take the challenger's final answer or the matter in dispute as a ground. A contested reading of the quoted seed/loins rows is not CLASS 1 circularity.\",\"accepted_entry\":null}]}",
+      "decisions": [
+        {
+          "step1_idx": 0,
+          "action": "KEEP",
+          "rationale": "The served lexicon sheet for G1097 ginōskō lists only knowing, perceiving, and understanding with no sexual or conjugal sense, and the defender's CR1 Point 2 block quoted only Luke 1:34 and Luke 1:35, neither of which states the gloss 'to know sexually'. The FLAG_FALSE_POSITIVE cites Matthew 1:25, which the defender did not quote when the fault was opened in CR1, and CR4 restates 'here as a husband knows his wife' without withdrawing the outside sense or matching the sheet, so the CLASS 3 defect stands.",
+          "updated_entry": {
+            "run": "ODV1-mxxhixyu-2joq15b4",
+            "side": "DEFENDER",
+            "round": "CR1",
+            "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+            "class": "CLASS 3",
+            "opened_round": "CR1",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+              "l2_lexicon": {
+                "strong": "G1097",
+                "served_gloss_check": "OUTSIDE_SHEET",
+                "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand"
+              },
+              "l3_support": "Luke 1:35",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet."
+            },
+            "reason": "CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4."
+          }
+        },
+        {
+          "step1_idx": 1,
+          "action": "KEEP",
+          "rationale": "The original CR1 gloss 'legal, household or reputed father' is not on the served sheet for G3962, which gives only 'a father (literally or figuratively, near or more remote):--father, parent'. CR2 openly supplied the sheet gloss and CR3 narrowed LINK 5, so the entry correctly stands as CURED.",
+          "updated_entry": {
+            "run": "ODV1-mxxhixyu-2joq15b4",
+            "side": "DEFENDER",
+            "round": "CR1",
+            "quote": "*Pater* (πατήρ, G3962) means \"father\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.",
+            "class": "CLASS 3",
+            "opened_round": "CR1",
+            "status_at_close": "CURED",
+            "curing_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\".",
+            "card": {
+              "l1_verse": "Luke 2:48 \"behold, thy father and I have sought thee sorrowing.\"",
+              "l2_lexicon": {
+                "strong": "G3962",
+                "served_gloss_check": "OUTSIDE_SHEET",
+                "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+              },
+              "l3_support": "Luke 2:49, Luke 3:23",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied."
+            },
+            "reason": "CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED."
+          }
+        }
+      ],
+      "missed_class1_decisions": [
+        {
+          "flag_id": "MISSED_C1_1",
+          "action": "REJECT",
+          "rationale": "The DR1 step is tagged [L4] and shows three lower layers (Luke 1:27, G435 anēr, and the seed/husband rows of 2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1). It infers Joseph's knowing from those quoted rows plus the stated means of begetting; it does not take the challenger's final answer or the matter in dispute as a ground. A contested reading of the quoted seed/loins rows is not CLASS 1 circularity.",
+          "accepted_entry": null
+        }
+      ],
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "final_validated_open": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand"
+            },
+            "l3_support": "Luke 1:35",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The served lexicon sheet for G1097 ginōskō lists knowing, perceiving, being aware, and understanding, with no sexual or conjugal sense. The defender sets the sense 'to know sexually' over G1097 in CR1; CR2 grants only the present-indicative hour and CR4 restates 'here as a husband knows his wife', so the outside sense is never withdrawn or matched to the sheet."
+          },
+          "reason": "CLASS 3 outside gloss: a sexual idiom sense is set on G1097 ginōskō that neither Luke 1:34 nor the served lexicon sheet gives, and it remains open through CR4.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "final_validated_cured": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*Pater* (πατήρ, G3962) means \"father\". It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\".",
+          "card": {
+            "l1_verse": "Luke 2:48 \"behold, thy father and I have sought thee sorrowing.\"",
+            "l2_lexicon": {
+              "strong": "G3962",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+            },
+            "l3_support": "Luke 2:49, Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The served lexicon sheet for G3962 patēr gives 'a father (literally or figuratively, near or more remote):--father, parent' and does not give 'legal, household or reputed father' or a begetter contrast. CR1 set that outside sense over G3962; CR2 supplied the sheet gloss and CR3 openly narrowed D5, so the missing lexical ground was later supplied."
+          },
+          "reason": "CLASS 3 outside gloss on G3962 patēr ('legal, household or reputed father') not on the served sheet; later supplied the sheet gloss and narrowed, so CURED.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 77157,
+        "uncached_input_tokens": 75749,
+        "cache_read_tokens": 1408,
+        "output_tokens": 11546,
+        "reasoning_tokens": 10344,
+        "cost_usd": 0.042981
+      },
+      "latency_ms": 64727
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}

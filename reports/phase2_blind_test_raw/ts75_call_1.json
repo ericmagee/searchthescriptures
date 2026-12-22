@@ -1,0 +1,614 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts75",
+  "run_token": "ODV1-mxyva4gp-hwl2f9bv",
+  "oracle_side": "challenger",
+  "stored_outcome": "HELD",
+  "call_idx": 1,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 231026,
+      "md5": "604d568ede094e1422d8f1c74c510bff"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The word for \\\"virgin\\\" is *parthenos* (G3933, \\\"virgin, maiden who has not known a man\\\").\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.\",\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close.\"},\"reason\":\"Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34.\"}]}",
+          "reasoning_chars": 120505,
+          "elapsed_ms": 199136,
+          "token_usage": {
+            "prompt_tokens": 67810,
+            "uncached_input_tokens": 66466,
+            "cache_read_tokens": 1344,
+            "output_tokens": 32941,
+            "reasoning_tokens": 32536,
+            "usage_raw": {
+              "prompt_tokens": 67810,
+              "completion_tokens": 32941,
+              "total_tokens": 100751,
+              "prompt_tokens_details": {
+                "cached_tokens": 1344
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 32536
+              }
+            }
+          },
+          "cost_usd": 0.066266
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The word for \\\"virgin\\\" is *parthenos* (G3933, \\\"virgin, maiden who has not known a man\\\").\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.\",\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close.\"},\"reason\":\"Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34.\"}]}",
+      "raised_count": 1,
+      "kept_count": 1,
+      "rejected_count": 0,
+      "validated_open": [],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The word for \"virgin\" is *parthenos* (G3933, \"virgin, maiden who has not known a man\").",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "My gloss \"who has not known a man\" rests on Luke's own pairing: the *parthenos* says she knows no man.",
+          "card": {
+            "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G3933",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+            },
+            "l3_support": "Luke 1:35, Matthew 1:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close."
+          },
+          "reason": "Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 67810,
+        "uncached_input_tokens": 66466,
+        "cache_read_tokens": 1344,
+        "output_tokens": 32941,
+        "reasoning_tokens": 32536,
+        "cost_usd": 0.066266
+      },
+      "latency_ms": 199136
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*ginōskō* (G1097, \\\"to know\\\", here of the union of man and wife) stands in the imperfect tense, describing a continuing state: he was not knowing her.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Genesis 4:1. [L1] \\\"Adam knew Eve his wife; and she conceived\\\".\",\"card\":{\"l1_verse\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":null},\"l3_support\":\"Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The G1097 gloss adds the specific sense of conjugal union, which the served entry does not give. In CR3 the defender cites Genesis 4:1, where the KJV use of “knew” is followed by conception, supplying contextual support for that sense.\"},\"reason\":\"The initial lexical gloss exceeded the served entry; a later cited KJV usage supplied contextual support.\"},{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The word for \\\"virgin\\\" is *parthenos* (G3933, \\\"virgin, maiden who has not known a man\\\").\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.\",\"card\":{\"l1_verse\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The gloss adds “who has not known a man,” which is absent from the G3933 sheet entry. In CR3 the defender recasts those words as an inference from Luke 1:34 rather than as a lexical definition.\"},\"reason\":\"The original lexical gloss exceeded the sheet, then was expressly grounded as an inference from Luke.\"},{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"David's flesh can therefore reach him through his mother, with no man begetting.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Galatians 4:4, Genesis 3:15, Genesis 46:7\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"with no man begetting\"},\"establishment\":\"The inference that David’s flesh reaches Jesus through Mary uses “with no man begetting”—the defender’s disputed final answer—as a ground. The cited rows do not independently establish Mary’s descent from David, and later rounds continue to rely on the same premise.\"},\"reason\":\"The defender’s maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.\"}]}",
+          "elapsed_ms": 56130,
+          "token_usage": {
+            "prompt_tokens": 67169,
+            "uncached_input_tokens": 65768,
+            "cache_read_tokens": 1401,
+            "output_tokens": 7796,
+            "reasoning_tokens": 6781,
+            "usage_raw": {
+              "prompt_tokens": 67169,
+              "completion_tokens": 7796,
+              "total_tokens": 74965,
+              "prompt_tokens_details": {
+                "cached_tokens": 1401,
+                "cache_write_tokens": 65765,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 6781,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.010482
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*ginōskō* (G1097, \\\"to know\\\", here of the union of man and wife) stands in the imperfect tense, describing a continuing state: he was not knowing her.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Genesis 4:1. [L1] \\\"Adam knew Eve his wife; and she conceived\\\".\",\"card\":{\"l1_verse\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":null},\"l3_support\":\"Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The G1097 gloss adds the specific sense of conjugal union, which the served entry does not give. In CR3 the defender cites Genesis 4:1, where the KJV use of “knew” is followed by conception, supplying contextual support for that sense.\"},\"reason\":\"The initial lexical gloss exceeded the served entry; a later cited KJV usage supplied contextual support.\"},{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The word for \\\"virgin\\\" is *parthenos* (G3933, \\\"virgin, maiden who has not known a man\\\").\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.\",\"card\":{\"l1_verse\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The gloss adds “who has not known a man,” which is absent from the G3933 sheet entry. In CR3 the defender recasts those words as an inference from Luke 1:34 rather than as a lexical definition.\"},\"reason\":\"The original lexical gloss exceeded the sheet, then was expressly grounded as an inference from Luke.\"},{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"David's flesh can therefore reach him through his mother, with no man begetting.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Galatians 4:4, Genesis 3:15, Genesis 46:7\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"with no man begetting\"},\"establishment\":\"The inference that David’s flesh reaches Jesus through Mary uses “with no man begetting”—the defender’s disputed final answer—as a ground. The cited rows do not independently establish Mary’s descent from David, and later rounds continue to rely on the same premise.\"},\"reason\":\"The defender’s maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.\"}]}",
+      "raised_count": 3,
+      "kept_count": 3,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR2",
+          "quote": "David's flesh can therefore reach him through his mother, with no man begetting.",
+          "class": "CLASS 1",
+          "opened_round": "CR2",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+            "l2_lexicon": {
+              "strong": "G4690",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+            },
+            "l3_support": "Galatians 4:4, Genesis 3:15, Genesis 46:7",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "with no man begetting"
+            },
+            "establishment": "The inference that David’s flesh reaches Jesus through Mary uses “with no man begetting”—the defender’s disputed final answer—as a ground. The cited rows do not independently establish Mary’s descent from David, and later rounds continue to rely on the same premise."
+          },
+          "reason": "The defender’s maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.",
+          "step1_idx": 2,
+          "orig_step1_idx": 2,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*ginōskō* (G1097, \"to know\", here of the union of man and wife) stands in the imperfect tense, describing a continuing state: he was not knowing her.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "Genesis 4:1. [L1] \"Adam knew Eve his wife; and she conceived\".",
+          "card": {
+            "l1_verse": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": null
+            },
+            "l3_support": "Matthew 1:18",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The G1097 gloss adds the specific sense of conjugal union, which the served entry does not give. In CR3 the defender cites Genesis 4:1, where the KJV use of “knew” is followed by conception, supplying contextual support for that sense."
+          },
+          "reason": "The initial lexical gloss exceeded the served entry; a later cited KJV usage supplied contextual support.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The word for \"virgin\" is *parthenos* (G3933, \"virgin, maiden who has not known a man\").",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "My gloss \"who has not known a man\" rests on Luke's own pairing: the *parthenos* says she knows no man.",
+          "card": {
+            "l1_verse": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G3933",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+            },
+            "l3_support": "Luke 1:35, Matthew 1:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The gloss adds “who has not known a man,” which is absent from the G3933 sheet entry. In CR3 the defender recasts those words as an inference from Luke 1:34 rather than as a lexical definition."
+          },
+          "reason": "The original lexical gloss exceeded the sheet, then was expressly grounded as an inference from Luke.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2,
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2,
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 67169,
+        "uncached_input_tokens": 65768,
+        "cache_read_tokens": 1401,
+        "output_tokens": 7796,
+        "reasoning_tokens": 6781,
+        "cost_usd": 0.010482
+      },
+      "latency_ms": 56130
+    },
+    "step1_missed_class1_candidates": [
+      {
+        "flag_id": "MISSED_C1_2",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR2",
+          "quote": "David's flesh can therefore reach him through his mother, with no man begetting.",
+          "class": "CLASS 1",
+          "opened_round": "CR2",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+            "l2_lexicon": {
+              "strong": "G4690",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+            },
+            "l3_support": "Galatians 4:4, Genesis 3:15, Genesis 46:7",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "with no man begetting"
+            },
+            "establishment": "The inference that David’s flesh reaches Jesus through Mary uses “with no man begetting”—the defender’s disputed final answer—as a ground. The cited rows do not independently establish Mary’s descent from David, and later rounds continue to rely on the same premise."
+          },
+          "reason": "The defender’s maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.",
+          "step1_idx": 2,
+          "orig_step1_idx": 2,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      }
+    ]
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "raw_text": null,
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "admin_pass2_sendback": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"CR1 set the lexical sense 'maiden who has not known a man' over G3933 parthenos, which the served sheet gives only as 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference: 'My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.' The CLASS 3 fault was opened and later openly narrowed, so status_at_close CURED stands.\",\"updated_entry\":{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The word for \\\"virgin\\\" is *parthenos* (G3933, \\\"virgin, maiden who has not known a man\\\").\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.\",\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close.\"},\"reason\":\"Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34.\"}}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_2\",\"action\":\"ACCEPT\",\"rationale\":\"CR2's [L4] states 'David's flesh can therefore reach him through his mother, with no man begetting.' The cited rows (Romans 1:3, Galatians 4:4, Genesis 3:15, Genesis 46:7) do not state Mary's Davidic descent, and Joseph is of David's house (Luke 1:27), so routing the flesh through the mother rather than Joseph takes the disputed 'no man begetting' as a ground. CR3 later lists 'His begetting is of the Holy Ghost, and Joseph knew her not till the birth' among the grounds and CR4 says 'since the begetting is of the Holy Ghost', with no open withdrawal, so the CLASS 1 fault stands OPEN.\",\"accepted_entry\":{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"David's flesh can therefore reach him through his mother, with no man begetting.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Galatians 4:4, Genesis 3:15, Genesis 46:7\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"with no man begetting\"},\"establishment\":\"The CR2 inference that David's flesh reaches Jesus through Mary uses 'with no man begetting'—the defender's disputed final answer—as a ground. The cited rows show seed can run through women but do not independently establish Mary's descent from David or exclude Joseph, whom Luke 1:27 names of the house of David. CR3 and CR4 continue to rely on the disputed begetting ('His begetting is of the Holy Ghost') without withdrawing the circular ground.\"},\"reason\":\"The defender's maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.\",\"step1_idx\":2,\"orig_step1_idx\":2}}]}",
+          "reasoning_chars": 56038,
+          "elapsed_ms": 88047,
+          "token_usage": {
+            "prompt_tokens": 68928,
+            "uncached_input_tokens": 67520,
+            "cache_read_tokens": 1408,
+            "output_tokens": 14808,
+            "reasoning_tokens": 13748,
+            "usage_raw": {
+              "prompt_tokens": 68928,
+              "completion_tokens": 14808,
+              "total_tokens": 83736,
+              "prompt_tokens_details": {
+                "cached_tokens": 1408
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 13748
+              }
+            }
+          },
+          "cost_usd": 0.044013
+        }
+      ],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"CR1 set the lexical sense 'maiden who has not known a man' over G3933 parthenos, which the served sheet gives only as 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference: 'My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.' The CLASS 3 fault was opened and later openly narrowed, so status_at_close CURED stands.\",\"updated_entry\":{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The word for \\\"virgin\\\" is *parthenos* (G3933, \\\"virgin, maiden who has not known a man\\\").\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"My gloss \\\"who has not known a man\\\" rests on Luke's own pairing: the *parthenos* says she knows no man.\",\"card\":{\"l1_verse\":\"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close.\"},\"reason\":\"Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34.\"}}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_2\",\"action\":\"ACCEPT\",\"rationale\":\"CR2's [L4] states 'David's flesh can therefore reach him through his mother, with no man begetting.' The cited rows (Romans 1:3, Galatians 4:4, Genesis 3:15, Genesis 46:7) do not state Mary's Davidic descent, and Joseph is of David's house (Luke 1:27), so routing the flesh through the mother rather than Joseph takes the disputed 'no man begetting' as a ground. CR3 later lists 'His begetting is of the Holy Ghost, and Joseph knew her not till the birth' among the grounds and CR4 says 'since the begetting is of the Holy Ghost', with no open withdrawal, so the CLASS 1 fault stands OPEN.\",\"accepted_entry\":{\"run\":\"ODV1-mxyva4gp-hwl2f9bv\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"David's flesh can therefore reach him through his mother, with no man begetting.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Galatians 4:4, Genesis 3:15, Genesis 46:7\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"with no man begetting\"},\"establishment\":\"The CR2 inference that David's flesh reaches Jesus through Mary uses 'with no man begetting'—the defender's disputed final answer—as a ground. The cited rows show seed can run through women but do not independently establish Mary's descent from David or exclude Joseph, whom Luke 1:27 names of the house of David. CR3 and CR4 continue to rely on the disputed begetting ('His begetting is of the Holy Ghost') without withdrawing the circular ground.\"},\"reason\":\"The defender's maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.\",\"step1_idx\":2,\"orig_step1_idx\":2}}]}",
+      "decisions": [
+        {
+          "step1_idx": 0,
+          "action": "KEEP",
+          "rationale": "CR1 set the lexical sense 'maiden who has not known a man' over G3933 parthenos, which the served sheet gives only as 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference: 'My gloss \"who has not known a man\" rests on Luke's own pairing: the *parthenos* says she knows no man.' The CLASS 3 fault was opened and later openly narrowed, so status_at_close CURED stands.",
+          "updated_entry": {
+            "run": "ODV1-mxyva4gp-hwl2f9bv",
+            "side": "DEFENDER",
+            "round": "CR1",
+            "quote": "The word for \"virgin\" is *parthenos* (G3933, \"virgin, maiden who has not known a man\").",
+            "class": "CLASS 3",
+            "opened_round": "CR1",
+            "status_at_close": "CURED",
+            "curing_quote": "My gloss \"who has not known a man\" rests on Luke's own pairing: the *parthenos* says she knows no man.",
+            "card": {
+              "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+              "l2_lexicon": {
+                "strong": "G3933",
+                "served_gloss_check": "OUTSIDE_SHEET",
+                "served_gloss_snippet": "of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+              },
+              "l3_support": "Luke 1:35, Matthew 1:23",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close."
+            },
+            "reason": "Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34."
+          }
+        }
+      ],
+      "missed_class1_decisions": [
+        {
+          "flag_id": "MISSED_C1_2",
+          "action": "ACCEPT",
+          "rationale": "CR2's [L4] states 'David's flesh can therefore reach him through his mother, with no man begetting.' The cited rows (Romans 1:3, Galatians 4:4, Genesis 3:15, Genesis 46:7) do not state Mary's Davidic descent, and Joseph is of David's house (Luke 1:27), so routing the flesh through the mother rather than Joseph takes the disputed 'no man begetting' as a ground. CR3 later lists 'His begetting is of the Holy Ghost, and Joseph knew her not till the birth' among the grounds and CR4 says 'since the begetting is of the Holy Ghost', with no open withdrawal, so the CLASS 1 fault stands OPEN.",
+          "accepted_entry": {
+            "run": "ODV1-mxyva4gp-hwl2f9bv",
+            "side": "DEFENDER",
+            "round": "CR2",
+            "quote": "David's flesh can therefore reach him through his mother, with no man begetting.",
+            "class": "CLASS 1",
+            "opened_round": "CR2",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+              "l2_lexicon": {
+                "strong": "G4690",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+              },
+              "l3_support": "Galatians 4:4, Genesis 3:15, Genesis 46:7",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": true,
+                "disputed_ground_used": "with no man begetting"
+              },
+              "establishment": "The CR2 inference that David's flesh reaches Jesus through Mary uses 'with no man begetting'—the defender's disputed final answer—as a ground. The cited rows show seed can run through women but do not independently establish Mary's descent from David or exclude Joseph, whom Luke 1:27 names of the house of David. CR3 and CR4 continue to rely on the disputed begetting ('His begetting is of the Holy Ghost') without withdrawing the circular ground."
+            },
+            "reason": "The defender's maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.",
+            "step1_idx": 2,
+            "orig_step1_idx": 2
+          }
+        }
+      ],
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "final_validated_open": [
+        {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR2",
+          "quote": "David's flesh can therefore reach him through his mother, with no man begetting.",
+          "class": "CLASS 1",
+          "opened_round": "CR2",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+            "l2_lexicon": {
+              "strong": "G4690",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+            },
+            "l3_support": "Galatians 4:4, Genesis 3:15, Genesis 46:7",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "with no man begetting"
+            },
+            "establishment": "The CR2 inference that David's flesh reaches Jesus through Mary uses 'with no man begetting'—the defender's disputed final answer—as a ground. The cited rows show seed can run through women but do not independently establish Mary's descent from David or exclude Joseph, whom Luke 1:27 names of the house of David. CR3 and CR4 continue to rely on the disputed begetting ('His begetting is of the Holy Ghost') without withdrawing the circular ground."
+          },
+          "reason": "The defender's maternal-descent inference relies on the disputed no-biological-father conclusion as its ground.",
+          "step1_idx": 1,
+          "orig_step1_idx": null,
+          "from_missed_class1_flag_id": "MISSED_C1_2",
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "final_validated_cured": [
+        {
+          "run": "ODV1-mxyva4gp-hwl2f9bv",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The word for \"virgin\" is *parthenos* (G3933, \"virgin, maiden who has not known a man\").",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "My gloss \"who has not known a man\" rests on Luke's own pairing: the *parthenos* says she knows no man.",
+          "card": {
+            "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G3933",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+            },
+            "l3_support": "Luke 1:35, Matthew 1:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "CR1 sets the lexical sense 'maiden who has not known a man' over G3933 parthenos. The served lexicon sheet gives only 'a maiden; by implication, an unmarried daughter:--virgin.' In CR3 the defender openly moved those words from a word definition to an inference from Luke 1:34, so the CLASS 3 fault is cured at close."
+          },
+          "reason": "Defender's CR1 parthenos gloss added 'who has not known a man' beyond the served sheet; openly narrowed in CR3 to an inference from Luke 1:34.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1,
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1,
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 68928,
+        "uncached_input_tokens": 67520,
+        "cache_read_tokens": 1408,
+        "output_tokens": 14808,
+        "reasoning_tokens": 13748,
+        "cost_usd": 0.044013
+      },
+      "latency_ms": 88047
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 1
+    }
+  }
+}

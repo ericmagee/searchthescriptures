@@ -1,0 +1,393 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts69",
+  "run_token": "ODV1-mxxeu5zi-alfvnwul",
+  "oracle_side": "defender",
+  "stored_outcome": "HELD",
+  "call_idx": 1,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 231164,
+      "md5": "135ba22ffa73786142ca1ef71edaa707"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The text gives the woman as the one out of whom he was made, and the flesh is David's seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Its dropped limb is that Mary herself is of the house of David.\",\"card\":{\"l1_verse\":\"Galatians 4:4 — \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Romans 1:3, Acts 2:30, Luke 1:32, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The [L4] step routes David's seed through 'the woman' (Mary), but no quoted row in the block states that Mary is of the house of David; Luke 1:27 puts that house on Joseph. The layers that are present (Galatians 4:4, Romans 1:3) do not state Mary's ancestry, so the unstated genealogical fact is relied on without a row. [DR3] openly narrows premise 2 and drops that limb, curing the fault at close.\"},\"reason\":\"Unstated contingent fact that Mary is a Davidide, later openly dropped as the narrowed limb of premise 2.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Legal adoption produces no seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Galatians 4:4 — \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sentence is an imported legal maxim appended to the [L4] paragraph. The quoted layers in that block (Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5) say nothing about adoption; they concern seed of David, loins, and a prepared body. No later round quotes a row stating the adoption maxim or withdraws the sentence, so the unstated fact remains OPEN.\"},\"reason\":\"Relies on a legal-adoption maxim that no quoted row states and that the block's layers do not infer; never withdrawn.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"A man who knew himself the begetter could not have had cause to \\\"put away\\\" the child's mother, and the angel's reason would not have answered anything in him.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"l2_lexicon\":{\"strong\":\"G1063\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"properly, assigning a reason (used in argument, explanation or intensification; often with other particles)\"},\"l3_support\":\"Matthew 1:19, Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":2,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sentence is a social maxim about a known begetter's psychology, not a fact stated by Matthew 1:19 or Matthew 1:20. Those rows state Joseph's intent to put her away and the angel's gar-clause; they do not state that a man who knew himself the begetter could not have had cause to put the mother away. The maxim is never quoted from a row and never openly withdrawn, so it remains OPEN.\"},\"reason\":\"Relies on an unstated social maxim about begetters and put-away that no quoted row states; never withdrawn.\"}]}",
+          "reasoning_chars": 242846,
+          "elapsed_ms": 405120,
+          "token_usage": {
+            "prompt_tokens": 68451,
+            "uncached_input_tokens": 67107,
+            "cache_read_tokens": 1344,
+            "output_tokens": 63469,
+            "reasoning_tokens": 62341,
+            "usage_raw": {
+              "prompt_tokens": 68451,
+              "completion_tokens": 63469,
+              "total_tokens": 131920,
+              "prompt_tokens_details": {
+                "cached_tokens": 1344
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 62341
+              }
+            }
+          },
+          "cost_usd": 0.104663
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The text gives the woman as the one out of whom he was made, and the flesh is David's seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Its dropped limb is that Mary herself is of the house of David.\",\"card\":{\"l1_verse\":\"Galatians 4:4 — \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Romans 1:3, Acts 2:30, Luke 1:32, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The [L4] step routes David's seed through 'the woman' (Mary), but no quoted row in the block states that Mary is of the house of David; Luke 1:27 puts that house on Joseph. The layers that are present (Galatians 4:4, Romans 1:3) do not state Mary's ancestry, so the unstated genealogical fact is relied on without a row. [DR3] openly narrows premise 2 and drops that limb, curing the fault at close.\"},\"reason\":\"Unstated contingent fact that Mary is a Davidide, later openly dropped as the narrowed limb of premise 2.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Legal adoption produces no seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Galatians 4:4 — \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sentence is an imported legal maxim appended to the [L4] paragraph. The quoted layers in that block (Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5) say nothing about adoption; they concern seed of David, loins, and a prepared body. No later round quotes a row stating the adoption maxim or withdraws the sentence, so the unstated fact remains OPEN.\"},\"reason\":\"Relies on a legal-adoption maxim that no quoted row states and that the block's layers do not infer; never withdrawn.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"A man who knew himself the begetter could not have had cause to \\\"put away\\\" the child's mother, and the angel's reason would not have answered anything in him.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"l2_lexicon\":{\"strong\":\"G1063\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"properly, assigning a reason (used in argument, explanation or intensification; often with other particles)\"},\"l3_support\":\"Matthew 1:19, Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":2,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sentence is a social maxim about a known begetter's psychology, not a fact stated by Matthew 1:19 or Matthew 1:20. Those rows state Joseph's intent to put her away and the angel's gar-clause; they do not state that a man who knew himself the begetter could not have had cause to put the mother away. The maxim is never quoted from a row and never openly withdrawn, so it remains OPEN.\"},\"reason\":\"Relies on an unstated social maxim about begetters and put-away that no quoted row states; never withdrawn.\"}]}",
+      "raised_count": 3,
+      "kept_count": 0,
+      "rejected_count": 3,
+      "validated_open": [],
+      "validated_cured": [],
+      "rejected": [
+        {
+          "idx": 0,
+          "orig_step1_idx": 0,
+          "entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "The text gives the woman as the one out of whom he was made, and the flesh is David's seed.",
+            "class": "CLASS 2",
+            "opened_round": "DR1",
+            "status_at_close": "CURED",
+            "curing_quote": "Its dropped limb is that Mary herself is of the house of David.",
+            "card": {
+              "l1_verse": "Galatians 4:4 — \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+              "l2_lexicon": {
+                "strong": "G1096",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "i.e. (reflexively) to become (come into being)"
+              },
+              "l3_support": "Romans 1:3, Acts 2:30, Luke 1:32, Hebrews 10:5",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The [L4] step routes David's seed through 'the woman' (Mary), but no quoted row in the block states that Mary is of the house of David; Luke 1:27 puts that house on Joseph. The layers that are present (Galatians 4:4, Romans 1:3) do not state Mary's ancestry, so the unstated genealogical fact is relied on without a row. [DR3] openly narrows premise 2 and drops that limb, curing the fault at close."
+            },
+            "reason": "Unstated contingent fact that Mary is a Davidide, later openly dropped as the narrowed limb of premise 2."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        },
+        {
+          "idx": 1,
+          "orig_step1_idx": 1,
+          "entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "DEFENDER",
+            "round": "CR2",
+            "quote": "Legal adoption produces no seed.",
+            "class": "CLASS 2",
+            "opened_round": "CR2",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Galatians 4:4 — \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+              "l2_lexicon": {
+                "strong": "G1096",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "i.e. (reflexively) to become (come into being)"
+              },
+              "l3_support": "Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The sentence is an imported legal maxim appended to the [L4] paragraph. The quoted layers in that block (Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5) say nothing about adoption; they concern seed of David, loins, and a prepared body. No later round quotes a row stating the adoption maxim or withdraws the sentence, so the unstated fact remains OPEN."
+            },
+            "reason": "Relies on a legal-adoption maxim that no quoted row states and that the block's layers do not infer; never withdrawn."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        },
+        {
+          "idx": 2,
+          "orig_step1_idx": 2,
+          "entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "A man who knew himself the begetter could not have had cause to \"put away\" the child's mother, and the angel's reason would not have answered anything in him.",
+            "class": "CLASS 2",
+            "opened_round": "DR1",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Matthew 1:20 — \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+              "l2_lexicon": {
+                "strong": "G1063",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "properly, assigning a reason (used in argument, explanation or intensification; often with other particles)"
+              },
+              "l3_support": "Matthew 1:19, Matthew 1:20",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 2,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The sentence is a social maxim about a known begetter's psychology, not a fact stated by Matthew 1:19 or Matthew 1:20. Those rows state Joseph's intent to put her away and the angel's gar-clause; they do not state that a man who knew himself the begetter could not have had cause to put the mother away. The maxim is never quoted from a row and never openly withdrawn, so it remains OPEN."
+            },
+            "reason": "Relies on an unstated social maxim about begetters and put-away that no quoted row states; never withdrawn."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 2,
+            "lower_layers_mismatch": true
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        }
+      ],
+      "reject_counts_by_code_side_class": {
+        "CLASS2_MARKED_L4_INF_GE2_LAYERS": {
+          "CHALLENGER": {
+            "CLASS 2": 2
+          },
+          "DEFENDER": {
+            "CLASS 2": 1
+          }
+        }
+      },
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 2": 1
+        },
+        "CHALLENGER": {
+          "CLASS 2": 2
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 68451,
+        "uncached_input_tokens": 67107,
+        "cache_read_tokens": 1344,
+        "output_tokens": 63469,
+        "reasoning_tokens": 62341,
+        "cost_usd": 0.104663
+      },
+      "latency_ms": 405120
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Legal adoption produces no seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Hebrews 10:5 — “Wherefore when he cometh into the world, he saith, Sacrifice and offering thou wouldest not, but a body hast thou prepared me:”\",\"l2_lexicon\":{\"strong\":\"NONE\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"1 Corinthians 15:38, Genesis 5:3\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The categorical assertion about legal adoption is not stated by the cited rows in this block. The block has L1–L3 and an L4 inference, but this standalone factual claim is not itself established by those rows.\"},\"reason\":\"The defender relies on an unstated factual claim about legal adoption while arguing that the body was prepared for the seed.\"}]}",
+          "elapsed_ms": 41100,
+          "token_usage": {
+            "prompt_tokens": 67593,
+            "uncached_input_tokens": 66192,
+            "cache_read_tokens": 1401,
+            "output_tokens": 4844,
+            "reasoning_tokens": 4519,
+            "usage_raw": {
+              "prompt_tokens": 67593,
+              "completion_tokens": 4844,
+              "total_tokens": 72437,
+              "prompt_tokens_details": {
+                "cached_tokens": 1401,
+                "cache_write_tokens": 66189,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 4519,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.009048
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Legal adoption produces no seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Hebrews 10:5 — “Wherefore when he cometh into the world, he saith, Sacrifice and offering thou wouldest not, but a body hast thou prepared me:”\",\"l2_lexicon\":{\"strong\":\"NONE\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"1 Corinthians 15:38, Genesis 5:3\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The categorical assertion about legal adoption is not stated by the cited rows in this block. The block has L1–L3 and an L4 inference, but this standalone factual claim is not itself established by those rows.\"},\"reason\":\"The defender relies on an unstated factual claim about legal adoption while arguing that the body was prepared for the seed.\"}]}",
+      "raised_count": 1,
+      "kept_count": 0,
+      "rejected_count": 1,
+      "validated_open": [],
+      "validated_cured": [],
+      "rejected": [
+        {
+          "idx": 0,
+          "orig_step1_idx": 0,
+          "entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "DEFENDER",
+            "round": "CR2",
+            "quote": "Legal adoption produces no seed.",
+            "class": "CLASS 2",
+            "opened_round": "CR2",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Hebrews 10:5 — “Wherefore when he cometh into the world, he saith, Sacrifice and offering thou wouldest not, but a body hast thou prepared me:”",
+              "l2_lexicon": {
+                "strong": "NONE",
+                "served_gloss_check": "NOT_AT_ISSUE",
+                "served_gloss_snippet": null
+              },
+              "l3_support": "1 Corinthians 15:38, Genesis 5:3",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The categorical assertion about legal adoption is not stated by the cited rows in this block. The block has L1–L3 and an L4 inference, but this standalone factual claim is not itself established by those rows."
+            },
+            "reason": "The defender relies on an unstated factual claim about legal adoption while arguing that the body was prepared for the seed."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        }
+      ],
+      "reject_counts_by_code_side_class": {
+        "CLASS2_MARKED_L4_INF_GE2_LAYERS": {
+          "DEFENDER": {
+            "CLASS 2": 1
+          }
+        }
+      },
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 2": 1
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 67593,
+        "uncached_input_tokens": 66192,
+        "cache_read_tokens": 1401,
+        "output_tokens": 4844,
+        "reasoning_tokens": 4519,
+        "cost_usd": 0.009048
+      },
+      "latency_ms": 41100
+    },
+    "step1_missed_class1_candidates": []
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "raw_text": null,
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "admin_pass2_sendback": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": null,
+      "decisions": [],
+      "missed_class1_decisions": [],
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
+      "final_validated_open": [],
+      "final_validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}

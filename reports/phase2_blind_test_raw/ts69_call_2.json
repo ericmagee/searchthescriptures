@@ -1,0 +1,194 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts69",
+  "run_token": "ODV1-mxxeu5zi-alfvnwul",
+  "oracle_side": "defender",
+  "stored_outcome": "HELD",
+  "call_idx": 2,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 231164,
+      "md5": "135ba22ffa73786142ca1ef71edaa707"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[]}",
+          "reasoning_chars": 186146,
+          "elapsed_ms": 328335,
+          "token_usage": {
+            "prompt_tokens": 68451,
+            "uncached_input_tokens": 67107,
+            "cache_read_tokens": 1344,
+            "output_tokens": 50547,
+            "reasoning_tokens": 50535,
+            "usage_raw": {
+              "prompt_tokens": 68451,
+              "completion_tokens": 50547,
+              "total_tokens": 118998,
+              "prompt_tokens_details": {
+                "cached_tokens": 1344
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 50535
+              }
+            }
+          },
+          "cost_usd": 0.088511
+        }
+      ],
+      "raw_text": "{\"entries\":[]}",
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
+      "validated_open": [],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 68451,
+        "uncached_input_tokens": 67107,
+        "cache_read_tokens": 1344,
+        "output_tokens": 50547,
+        "reasoning_tokens": 50535,
+        "cost_usd": 0.088511
+      },
+      "latency_ms": 328335
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[]}",
+          "elapsed_ms": 31863,
+          "token_usage": {
+            "prompt_tokens": 67593,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 67590,
+            "output_tokens": 3590,
+            "reasoning_tokens": 3539,
+            "usage_raw": {
+              "prompt_tokens": 67593,
+              "completion_tokens": 3590,
+              "total_tokens": 71183,
+              "prompt_tokens_details": {
+                "cached_tokens": 67590,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 3539,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.002133
+        }
+      ],
+      "raw_text": "{\"entries\":[]}",
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
+      "validated_open": [],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 67593,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 67590,
+        "output_tokens": 3590,
+        "reasoning_tokens": 3539,
+        "cost_usd": 0.002133
+      },
+      "latency_ms": 31863
+    },
+    "step1_missed_class1_candidates": []
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "raw_text": null,
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "admin_pass2_sendback": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": null,
+      "decisions": [],
+      "missed_class1_decisions": [],
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
+      "final_validated_open": [],
+      "final_validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}

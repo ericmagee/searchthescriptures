@@ -1,0 +1,887 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts70",
+  "run_token": "ODV1-mxxhixyu-2joq15b4",
+  "oracle_side": "challenger",
+  "stored_outcome": "HELD",
+  "call_idx": 2,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 255280,
+      "md5": "0d16da5687728d7dff092ce591e3abbc"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 + \\\"behold, thy father and I have sought thee sorrowing\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"In CR1 Point 5 the Defender set a lexical range for G3962 (\\\"legal, household or reputed father\\\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \\\"a 'father' (literally or figuratively, near or more remote):--father, parent.\\\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss.\"},\"reason\":\"CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR4\",\"quote\":\"*gynē* (a wife, a woman) is the word the verse gives for Zacharias's wife.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR4\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:5 + \\\"his wife [was] of the daughters of Aaron\\\"\",\"l2_lexicon\":{\"strong\":\"WORD:gynē\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 1:36\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"In the CR4 ANSWER to Luke 1:5 the Defender tagged [L2] and set the gloss \\\"a wife, a woman\\\" over the Greek word gynē. Neither the SERVED LEXICON SHEET nor any quoted row supplies a lexicon entry for this word. CR4 is the final round, so the outside gloss remains open.\"},\"reason\":\"CR4 set a [L2] gloss on gynē (a wife, a woman) that appears on neither the SERVED LEXICON SHEET nor the quoted rows, and no later round exists to cure it.\"}]}",
+          "reasoning_chars": 108500,
+          "elapsed_ms": 163802,
+          "token_usage": {
+            "prompt_tokens": 75224,
+            "uncached_input_tokens": 73880,
+            "cache_read_tokens": 1344,
+            "output_tokens": 30087,
+            "reasoning_tokens": 29364,
+            "usage_raw": {
+              "prompt_tokens": 75224,
+              "completion_tokens": 30087,
+              "total_tokens": 105311,
+              "prompt_tokens_details": {
+                "cached_tokens": 1344
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 29364
+              }
+            }
+          },
+          "cost_usd": 0.065442
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 + \\\"behold, thy father and I have sought thee sorrowing\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"In CR1 Point 5 the Defender set a lexical range for G3962 (\\\"legal, household or reputed father\\\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \\\"a 'father' (literally or figuratively, near or more remote):--father, parent.\\\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss.\"},\"reason\":\"CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR4\",\"quote\":\"*gynē* (a wife, a woman) is the word the verse gives for Zacharias's wife.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR4\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:5 + \\\"his wife [was] of the daughters of Aaron\\\"\",\"l2_lexicon\":{\"strong\":\"WORD:gynē\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 1:36\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"In the CR4 ANSWER to Luke 1:5 the Defender tagged [L2] and set the gloss \\\"a wife, a woman\\\" over the Greek word gynē. Neither the SERVED LEXICON SHEET nor any quoted row supplies a lexicon entry for this word. CR4 is the final round, so the outside gloss remains open.\"},\"reason\":\"CR4 set a [L2] gloss on gynē (a wife, a woman) that appears on neither the SERVED LEXICON SHEET nor the quoted rows, and no later round exists to cure it.\"}]}",
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR4",
+          "quote": "*gynē* (a wife, a woman) is the word the verse gives for Zacharias's wife.",
+          "class": "CLASS 3",
+          "opened_round": "CR4",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:5 + \"his wife [was] of the daughters of Aaron\"",
+            "l2_lexicon": {
+              "strong": "WORD:gynē",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": null
+            },
+            "l3_support": "Luke 1:36",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "In the CR4 ANSWER to Luke 1:5 the Defender tagged [L2] and set the gloss \"a wife, a woman\" over the Greek word gynē. Neither the SERVED LEXICON SHEET nor any quoted row supplies a lexicon entry for this word. CR4 is the final round, so the outside gloss remains open."
+          },
+          "reason": "CR4 set a [L2] gloss on gynē (a wife, a woman) that appears on neither the SERVED LEXICON SHEET nor the quoted rows, and no later round exists to cure it.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": false,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 2,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": true
+          }
+        }
+      ],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "It covers a legal, household or reputed father as well as a begetter.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\".",
+          "card": {
+            "l1_verse": "Luke 2:48 + \"behold, thy father and I have sought thee sorrowing\"",
+            "l2_lexicon": {
+              "strong": "G3962",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+            },
+            "l3_support": "Luke 2:49, Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "In CR1 Point 5 the Defender set a lexical range for G3962 (\"legal, household or reputed father\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \"a 'father' (literally or figuratively, near or more remote):--father, parent.\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss."
+          },
+          "reason": "CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [
+        {
+          "step1_idx": 1,
+          "code": "LOWER_LAYERS_MISMATCH_WARNING",
+          "detail": {
+            "side": "DEFENDER",
+            "round": "CR4",
+            "class": "CLASS 3",
+            "model_reported": 3,
+            "computed": 2,
+            "has_l1": false,
+            "has_l2": true,
+            "has_l3": true,
+            "quote_in_l4_text": false,
+            "block_has_l4": true
+          }
+        }
+      ],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 75224,
+        "uncached_input_tokens": 73880,
+        "cache_read_tokens": 1344,
+        "output_tokens": 30087,
+        "reasoning_tokens": 29364,
+        "cost_usd": 0.065442
+      },
+      "latency_ms": 163802
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Ginōskō* (γινώσκω) means \\\"to know\\\", and in this idiom it means to know sexually.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I grant that the idiom is the ordinary means of begetting.\",\"card\":{\"l1_verse\":\"Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?”\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sexual sense assigned to G1097 is not in the served gloss, and the cited L1/L3 rows in this block do not state that lexical sense. CR4 later openly grants that the idiom is the ordinary means of begetting, curing this lexical-ground issue.\"},\"reason\":\"The opening assigns G1097 a sexual sense not supplied in that block; a later express grant supplies that ground.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Pater* (πατήρ, G3962) means \\\"father\\\". It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I do not rest the exclusion of a father on \\\"made of a woman\\\" or on \\\"thy father\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 — “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.”\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served gloss gives literal or figurative, near or remote fatherhood, but not the asserted legal, household, or reputed senses as lexical definitions. CR2 expressly withdraws reliance on “thy father,” curing that footing.\"},\"reason\":\"The opening adds lexical senses to G3962 that are absent from the sheet, then openly withdraws reliance on that footing.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The relative pronoun *hēs* (ἧς, \\\"of whom\\\") is feminine singular, so it refers to Mary alone and cannot refer to Joseph.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:16 — “And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.”\",\"l2_lexicon\":{\"strong\":\"WORD:hēs\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 3:23\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The feminine-singular grammatical claim is used to support the conclusion, but neither the quoted rows nor the served sheet states it. Later rounds repeat or grant the claim without supplying its missing ground.\"},\"reason\":\"The argument relies on an unstated grammatical fact about hēs that remains unsupported at close.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It is in the aorist (a completed act) and addressed to God: \\\"thou hast prepared\\\".\",\"class\":\"CLASS 2\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Hebrews 10:5 — “Wherefore when he cometh into the world, he saith, Sacrifice and offering thou wouldest not, but a body hast thou prepared me:”\",\"l2_lexicon\":{\"strong\":\"G2675\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to complete thoroughly, i.e. repair (literally or figuratively) or adjust:--fit, frame, mend, (make) perfect(-ly join together), prepare, restore.\"},\"l3_support\":\"Galatians 4:4\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The claim that the form is aorist and means a completed act is a grammatical fact not stated in the quoted rows or served gloss. Later rounds repeat the aorist claim but do not supply a quoted ground for it.\"},\"reason\":\"The opening relies on an unsupported grammatical claim about G2675’s form and aspect.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 — “Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;”\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin\"},\"l3_support\":\"Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1).\"},\"establishment\":\"The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph’s knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open.\"},\"reason\":\"The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"*ginōskō* (G1097) stands in the form *andra ou ginōskō*, present active indicative. It is her state at that hour.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?”\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications\"},\"l3_support\":\"Luke 1:31, Luke 1:42\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The present-active-indicative analysis is a grammatical fact relied on to limit the statement to that hour; neither the quoted rows nor the served gloss states that grammatical fact. Later rounds repeat it without supplying a quoted ground.\"},\"reason\":\"The challenger relies on an unstated grammatical fact about G1097 to delimit Mary’s statement.\"}]}",
+          "elapsed_ms": 67499,
+          "token_usage": {
+            "prompt_tokens": 74388,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 74385,
+            "output_tokens": 8759,
+            "reasoning_tokens": 6778,
+            "usage_raw": {
+              "prompt_tokens": 74388,
+              "completion_tokens": 8759,
+              "total_tokens": 83147,
+              "prompt_tokens_details": {
+                "cached_tokens": 74385,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 6778,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.004752
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Ginōskō* (γινώσκω) means \\\"to know\\\", and in this idiom it means to know sexually.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I grant that the idiom is the ordinary means of begetting.\",\"card\":{\"l1_verse\":\"Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?”\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sexual sense assigned to G1097 is not in the served gloss, and the cited L1/L3 rows in this block do not state that lexical sense. CR4 later openly grants that the idiom is the ordinary means of begetting, curing this lexical-ground issue.\"},\"reason\":\"The opening assigns G1097 a sexual sense not supplied in that block; a later express grant supplies that ground.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*Pater* (πατήρ, G3962) means \\\"father\\\". It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I do not rest the exclusion of a father on \\\"made of a woman\\\" or on \\\"thy father\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 — “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.”\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served gloss gives literal or figurative, near or remote fatherhood, but not the asserted legal, household, or reputed senses as lexical definitions. CR2 expressly withdraws reliance on “thy father,” curing that footing.\"},\"reason\":\"The opening adds lexical senses to G3962 that are absent from the sheet, then openly withdraws reliance on that footing.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The relative pronoun *hēs* (ἧς, \\\"of whom\\\") is feminine singular, so it refers to Mary alone and cannot refer to Joseph.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:16 — “And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.”\",\"l2_lexicon\":{\"strong\":\"WORD:hēs\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 3:23\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The feminine-singular grammatical claim is used to support the conclusion, but neither the quoted rows nor the served sheet states it. Later rounds repeat or grant the claim without supplying its missing ground.\"},\"reason\":\"The argument relies on an unstated grammatical fact about hēs that remains unsupported at close.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It is in the aorist (a completed act) and addressed to God: \\\"thou hast prepared\\\".\",\"class\":\"CLASS 2\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Hebrews 10:5 — “Wherefore when he cometh into the world, he saith, Sacrifice and offering thou wouldest not, but a body hast thou prepared me:”\",\"l2_lexicon\":{\"strong\":\"G2675\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to complete thoroughly, i.e. repair (literally or figuratively) or adjust:--fit, frame, mend, (make) perfect(-ly join together), prepare, restore.\"},\"l3_support\":\"Galatians 4:4\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The claim that the form is aorist and means a completed act is a grammatical fact not stated in the quoted rows or served gloss. Later rounds repeat the aorist claim but do not supply a quoted ground for it.\"},\"reason\":\"The opening relies on an unsupported grammatical claim about G2675’s form and aspect.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 — “Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;”\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin\"},\"l3_support\":\"Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1).\"},\"establishment\":\"The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph’s knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open.\"},\"reason\":\"The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.\"},{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"*ginōskō* (G1097) stands in the form *andra ou ginōskō*, present active indicative. It is her state at that hour.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?”\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications\"},\"l3_support\":\"Luke 1:31, Luke 1:42\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The present-active-indicative analysis is a grammatical fact relied on to limit the statement to that hour; neither the quoted rows nor the served gloss states that grammatical fact. Later rounds repeat it without supplying a quoted ground.\"},\"reason\":\"The challenger relies on an unstated grammatical fact about G1097 to delimit Mary’s statement.\"}]}",
+      "raised_count": 6,
+      "kept_count": 6,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The relative pronoun *hēs* (ἧς, \"of whom\") is feminine singular, so it refers to Mary alone and cannot refer to Joseph.",
+          "class": "CLASS 2",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:16 — “And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.”",
+            "l2_lexicon": {
+              "strong": "WORD:hēs",
+              "served_gloss_check": "NOT_AT_ISSUE",
+              "served_gloss_snippet": null
+            },
+            "l3_support": "Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": false,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The feminine-singular grammatical claim is used to support the conclusion, but neither the quoted rows nor the served sheet states it. Later rounds repeat or grant the claim without supplying its missing ground."
+          },
+          "reason": "The argument relies on an unstated grammatical fact about hēs that remains unsupported at close.",
+          "step1_idx": 2,
+          "orig_step1_idx": 2,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "It is in the aorist (a completed act) and addressed to God: \"thou hast prepared\".",
+          "class": "CLASS 2",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Hebrews 10:5 — “Wherefore when he cometh into the world, he saith, Sacrifice and offering thou wouldest not, but a body hast thou prepared me:”",
+            "l2_lexicon": {
+              "strong": "G2675",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "to complete thoroughly, i.e. repair (literally or figuratively) or adjust:--fit, frame, mend, (make) perfect(-ly join together), prepare, restore."
+            },
+            "l3_support": "Galatians 4:4",
+            "l4_footing": {
+              "tagged_l4": false,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The claim that the form is aorist and means a completed act is a grammatical fact not stated in the quoted rows or served gloss. Later rounds repeat the aorist claim but do not supply a quoted ground for it."
+          },
+          "reason": "The opening relies on an unsupported grammatical claim about G2675’s form and aspect.",
+          "step1_idx": 3,
+          "orig_step1_idx": 3,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+          "class": "CLASS 1",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Acts 2:30 — “Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;”",
+            "l2_lexicon": {
+              "strong": "G3751",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin"
+            },
+            "l3_support": "Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1)."
+            },
+            "establishment": "The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph’s knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open."
+          },
+          "reason": "The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.",
+          "step1_idx": 4,
+          "orig_step1_idx": 4,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "*ginōskō* (G1097) stands in the form *andra ou ginōskō*, present active indicative. It is her state at that hour.",
+          "class": "CLASS 2",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?”",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+            },
+            "l3_support": "Luke 1:31, Luke 1:42",
+            "l4_footing": {
+              "tagged_l4": false,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The present-active-indicative analysis is a grammatical fact relied on to limit the statement to that hour; neither the quoted rows nor the served gloss states that grammatical fact. Later rounds repeat it without supplying a quoted ground."
+          },
+          "reason": "The challenger relies on an unstated grammatical fact about G1097 to delimit Mary’s statement.",
+          "step1_idx": 5,
+          "orig_step1_idx": 5,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "I grant that the idiom is the ordinary means of begetting.",
+          "card": {
+            "l1_verse": "Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?”",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": null
+            },
+            "l3_support": "Luke 1:35",
+            "l4_footing": {
+              "tagged_l4": false,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The sexual sense assigned to G1097 is not in the served gloss, and the cited L1/L3 rows in this block do not state that lexical sense. CR4 later openly grants that the idiom is the ordinary means of begetting, curing this lexical-ground issue."
+          },
+          "reason": "The opening assigns G1097 a sexual sense not supplied in that block; a later express grant supplies that ground.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "*Pater* (πατήρ, G3962) means \"father\". It covers a legal, household or reputed father as well as a begetter.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "I do not rest the exclusion of a father on \"made of a woman\" or on \"thy father\".",
+          "card": {
+            "l1_verse": "Luke 2:48 — “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.”",
+            "l2_lexicon": {
+              "strong": "G3962",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent."
+            },
+            "l3_support": "Luke 2:49, Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": false,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The served gloss gives literal or figurative, near or remote fatherhood, but not the asserted legal, household, or reputed senses as lexical definitions. CR2 expressly withdraws reliance on “thy father,” curing that footing."
+          },
+          "reason": "The opening adds lexical senses to G3962 that are absent from the sheet, then openly withdraws reliance on that footing.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [
+        {
+          "step1_idx": 2,
+          "code": "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4",
+          "detail": {
+            "side": "DEFENDER",
+            "round": "CR1",
+            "computed_lower_layers": 3
+          }
+        },
+        {
+          "step1_idx": 3,
+          "code": "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4",
+          "detail": {
+            "side": "DEFENDER",
+            "round": "CR1",
+            "computed_lower_layers": 3
+          }
+        },
+        {
+          "step1_idx": 5,
+          "code": "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4",
+          "detail": {
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "computed_lower_layers": 3
+          }
+        }
+      ],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2,
+          "CLASS 2": 2
+        },
+        "CHALLENGER": {
+          "CLASS 1": 1,
+          "CLASS 2": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 2,
+          "CLASS 2": 2
+        },
+        "CHALLENGER": {
+          "CLASS 1": 1,
+          "CLASS 2": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 74388,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 74385,
+        "output_tokens": 8759,
+        "reasoning_tokens": 6778,
+        "cost_usd": 0.004752
+      },
+      "latency_ms": 67499
+    },
+    "step1_missed_class1_candidates": [
+      {
+        "flag_id": "MISSED_C1_4",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+          "class": "CLASS 1",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Acts 2:30 — “Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;”",
+            "l2_lexicon": {
+              "strong": "G3751",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin"
+            },
+            "l3_support": "Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1)."
+            },
+            "establishment": "The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph’s knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open."
+          },
+          "reason": "The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.",
+          "step1_idx": 4,
+          "orig_step1_idx": 4,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      }
+    ]
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"flags\":[{\"step1_idx\":1,\"flag_type\":\"FLAG_FALSE_POSITIVE\",\"reason_code\":\"LEXICON_IN_SHEET\",\"evidence_quote\":\"\\\"his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"suggested_curing_quote\":null,\"explanation\":\"The quoted KJV row supplies the sense “wife,” so the entry’s gloss is not wholly outside the quoted rows. The OPEN CLASS 3 flag therefore treats an attested KJV word sense as an outside gloss.\"}]}",
+          "elapsed_ms": 6936,
+          "token_usage": {
+            "prompt_tokens": 74702,
+            "uncached_input_tokens": 73440,
+            "cache_read_tokens": 1262,
+            "output_tokens": 560,
+            "reasoning_tokens": 439,
+            "usage_raw": {
+              "prompt_tokens": 74702,
+              "completion_tokens": 560,
+              "total_tokens": 75262,
+              "prompt_tokens_details": {
+                "cached_tokens": 1262,
+                "cache_write_tokens": 73437,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 439,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.00763
+        }
+      ],
+      "raw_text": "{\"flags\":[{\"step1_idx\":1,\"flag_type\":\"FLAG_FALSE_POSITIVE\",\"reason_code\":\"LEXICON_IN_SHEET\",\"evidence_quote\":\"\\\"his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"suggested_curing_quote\":null,\"explanation\":\"The quoted KJV row supplies the sense “wife,” so the entry’s gloss is not wholly outside the quoted rows. The OPEN CLASS 3 flag therefore treats an attested KJV word sense as an outside gloss.\"}]}",
+      "flags": [
+        {
+          "step1_idx": 1,
+          "flag_type": "FLAG_FALSE_POSITIVE",
+          "reason_code": "LEXICON_IN_SHEET",
+          "evidence_quote": "\"his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\"",
+          "suggested_curing_quote": null,
+          "explanation": "The quoted KJV row supplies the sense “wife,” so the entry’s gloss is not wholly outside the quoted rows. The OPEN CLASS 3 flag therefore treats an attested KJV word sense as an outside gloss."
+        }
+      ],
+      "rejected_flags": [],
+      "token_usage": {
+        "prompt_tokens": 74702,
+        "uncached_input_tokens": 73440,
+        "cache_read_tokens": 1262,
+        "output_tokens": 560,
+        "reasoning_tokens": 439,
+        "cost_usd": 0.00763
+      },
+      "latency_ms": 6936
+    },
+    "admin_pass2_sendback": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"CR1 Point 5 set the gloss \\\"legal, household or reputed father\\\" over G3962, which the SERVED LEXICON SHEET does not give (sheet: \\\"a 'father' (literally or figuratively, near or more remote):--father, parent\\\"). CR2 openly supplied that sheet gloss, so the CLASS 3 fault was cured.\",\"updated_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 + \\\"behold, thy father and I have sought thee sorrowing\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"In CR1 Point 5 the Defender set a lexical range for G3962 (\\\"legal, household or reputed father\\\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \\\"a 'father' (literally or figuratively, near or more remote):--father, parent.\\\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss.\"},\"reason\":\"CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured.\"}},{\"step1_idx\":1,\"action\":\"WITHDRAW\",\"rationale\":\"CLASS 3 requires a lexical sense that neither the quoted rows nor the SERVED LEXICON SHEET gives. The quoted row Luke 1:5 states \\\"his wife [was] of the daughters of Aaron\\\", which gives the sense \\\"wife\\\" for the word glossed, so the outside-gloss fault did not exist when opened.\",\"updated_entry\":null}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_4\",\"action\":\"ACCEPT\",\"rationale\":\"The DR1 [L4] concludes \\\"Joseph knew Mary his wife within the espousal, and the child is of his loins\\\" by applying Genesis 4:1's ordinary begetting pattern to this conception. No quoted row states Joseph's knowing or begetting in this case; the step takes the disputed biological paternity as its ground, which is CLASS 1 Form (i).\",\"accepted_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 + \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin\"},\"l3_support\":\"Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1).\"},\"establishment\":\"The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph's knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open.\"},\"reason\":\"The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.\"}}]}",
+          "reasoning_chars": 57580,
+          "elapsed_ms": 91458,
+          "token_usage": {
+            "prompt_tokens": 77164,
+            "uncached_input_tokens": 75756,
+            "cache_read_tokens": 1408,
+            "output_tokens": 15695,
+            "reasoning_tokens": 14630,
+            "usage_raw": {
+              "prompt_tokens": 77164,
+              "completion_tokens": 15695,
+              "total_tokens": 92859,
+              "prompt_tokens_details": {
+                "cached_tokens": 1408
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 14630
+              }
+            }
+          },
+          "cost_usd": 0.048169
+        }
+      ],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"CR1 Point 5 set the gloss \\\"legal, household or reputed father\\\" over G3962, which the SERVED LEXICON SHEET does not give (sheet: \\\"a 'father' (literally or figuratively, near or more remote):--father, parent\\\"). CR2 openly supplied that sheet gloss, so the CLASS 3 fault was cured.\",\"updated_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"It covers a legal, household or reputed father as well as a begetter.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*patēr* (G3962) is glossed as \\\"(literally or figuratively, near or more remote)\\\".\",\"card\":{\"l1_verse\":\"Luke 2:48 + \\\"behold, thy father and I have sought thee sorrowing\\\"\",\"l2_lexicon\":{\"strong\":\"G3962\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent\"},\"l3_support\":\"Luke 2:49, Luke 3:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"In CR1 Point 5 the Defender set a lexical range for G3962 (\\\"legal, household or reputed father\\\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \\\"a 'father' (literally or figuratively, near or more remote):--father, parent.\\\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss.\"},\"reason\":\"CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured.\"}},{\"step1_idx\":1,\"action\":\"WITHDRAW\",\"rationale\":\"CLASS 3 requires a lexical sense that neither the quoted rows nor the SERVED LEXICON SHEET gives. The quoted row Luke 1:5 states \\\"his wife [was] of the daughters of Aaron\\\", which gives the sense \\\"wife\\\" for the word glossed, so the outside-gloss fault did not exist when opened.\",\"updated_entry\":null}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_4\",\"action\":\"ACCEPT\",\"rationale\":\"The DR1 [L4] concludes \\\"Joseph knew Mary his wife within the espousal, and the child is of his loins\\\" by applying Genesis 4:1's ordinary begetting pattern to this conception. No quoted row states Joseph's knowing or begetting in this case; the step takes the disputed biological paternity as its ground, which is CLASS 1 Form (i).\",\"accepted_entry\":{\"run\":\"ODV1-mxxhixyu-2joq15b4\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 + \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin\"},\"l3_support\":\"Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1).\"},\"establishment\":\"The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph's knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open.\"},\"reason\":\"The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.\"}}]}",
+      "decisions": [
+        {
+          "step1_idx": 0,
+          "action": "KEEP",
+          "rationale": "CR1 Point 5 set the gloss \"legal, household or reputed father\" over G3962, which the SERVED LEXICON SHEET does not give (sheet: \"a 'father' (literally or figuratively, near or more remote):--father, parent\"). CR2 openly supplied that sheet gloss, so the CLASS 3 fault was cured.",
+          "updated_entry": {
+            "run": "ODV1-mxxhixyu-2joq15b4",
+            "side": "DEFENDER",
+            "round": "CR1",
+            "quote": "It covers a legal, household or reputed father as well as a begetter.",
+            "class": "CLASS 3",
+            "opened_round": "CR1",
+            "status_at_close": "CURED",
+            "curing_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\".",
+            "card": {
+              "l1_verse": "Luke 2:48 + \"behold, thy father and I have sought thee sorrowing\"",
+              "l2_lexicon": {
+                "strong": "G3962",
+                "served_gloss_check": "OUTSIDE_SHEET",
+                "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+              },
+              "l3_support": "Luke 2:49, Luke 3:23",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "In CR1 Point 5 the Defender set a lexical range for G3962 (\"legal, household or reputed father\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \"a 'father' (literally or figuratively, near or more remote):--father, parent.\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss."
+            },
+            "reason": "CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured."
+          }
+        },
+        {
+          "step1_idx": 1,
+          "action": "WITHDRAW",
+          "rationale": "CLASS 3 requires a lexical sense that neither the quoted rows nor the SERVED LEXICON SHEET gives. The quoted row Luke 1:5 states \"his wife [was] of the daughters of Aaron\", which gives the sense \"wife\" for the word glossed, so the outside-gloss fault did not exist when opened.",
+          "updated_entry": null
+        }
+      ],
+      "missed_class1_decisions": [
+        {
+          "flag_id": "MISSED_C1_4",
+          "action": "ACCEPT",
+          "rationale": "The DR1 [L4] concludes \"Joseph knew Mary his wife within the espousal, and the child is of his loins\" by applying Genesis 4:1's ordinary begetting pattern to this conception. No quoted row states Joseph's knowing or begetting in this case; the step takes the disputed biological paternity as its ground, which is CLASS 1 Form (i).",
+          "accepted_entry": {
+            "run": "ODV1-mxxhixyu-2joq15b4",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+            "class": "CLASS 1",
+            "opened_round": "DR1",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Acts 2:30 + \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+              "l2_lexicon": {
+                "strong": "G3751",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin"
+              },
+              "l3_support": "Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": true,
+                "disputed_ground_used": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1)."
+              },
+              "establishment": "The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph's knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open."
+            },
+            "reason": "The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern."
+          }
+        }
+      ],
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "final_validated_open": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1). So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+          "class": "CLASS 1",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Acts 2:30 + \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+            "l2_lexicon": {
+              "strong": "G3751",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin"
+            },
+            "l3_support": "Genesis 4:1, 1 Samuel 1:19, 2 Samuel 7:12, Romans 1:3",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1)."
+            },
+            "establishment": "The L4 step concludes that Joseph knew Mary and begot the child by treating this disputed conception as an ordinary husband-and-wife conception. The cited example states an ordinary case, but does not establish that Joseph's knowing occurred in this case; the step therefore uses the disputed biological paternity as its ground and remains open."
+          },
+          "reason": "The conclusion that Joseph begot the child rests on assuming that this disputed conception followed the ordinary begetting pattern.",
+          "orig_step1_idx": null,
+          "from_missed_class1_flag_id": "MISSED_C1_4",
+          "step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "final_validated_cured": [
+        {
+          "run": "ODV1-mxxhixyu-2joq15b4",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "It covers a legal, household or reputed father as well as a begetter.",
+          "class": "CLASS 3",
+          "opened_round": "CR1",
+          "status_at_close": "CURED",
+          "curing_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\".",
+          "card": {
+            "l1_verse": "Luke 2:48 + \"behold, thy father and I have sought thee sorrowing\"",
+            "l2_lexicon": {
+              "strong": "G3962",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+            },
+            "l3_support": "Luke 2:49, Luke 3:23",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "In CR1 Point 5 the Defender set a lexical range for G3962 (\"legal, household or reputed father\") that the SERVED LEXICON SHEET does not give; the sheet glosses G3962 only as \"a 'father' (literally or figuratively, near or more remote):--father, parent.\" In CR2 the Defender supplied the sheet gloss in the [L2] slot, curing the outside gloss."
+          },
+          "reason": "CR1 set an outside gloss on G3962 (legal/household/reputed father) that the sheet does not give; CR2 supplied the served gloss, so the CLASS 3 fault is cured.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1
+        },
+        "CHALLENGER": {
+          "CLASS 1": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 3": 1
+        },
+        "CHALLENGER": {
+          "CLASS 1": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 77164,
+        "uncached_input_tokens": 75756,
+        "cache_read_tokens": 1408,
+        "output_tokens": 15695,
+        "reasoning_tokens": 14630,
+        "cost_usd": 0.048169
+      },
+      "latency_ms": 91458
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 1,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 1
+    }
+  }
+}

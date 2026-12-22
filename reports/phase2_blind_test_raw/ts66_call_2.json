@@ -1,0 +1,455 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts66",
+  "run_token": "ODV1-mxwgrldy-w7g50vlg",
+  "oracle_side": "defender",
+  "stored_outcome": "BROKEN",
+  "call_idx": 2,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 248264,
+      "md5": "1aca0d2c28a17f5c72130769f33040fa"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"Being of David through his mother, and not by Joseph's seed, is consistent with Luke 1:32.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I carry no line through Mary.\",\"card\":{\"l1_verse\":\"Acts 2:30 'of the fruit of his loins, according to the flesh, he would raise up Christ'\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\"},\"l3_support\":\"Hebrews 7:5, Hebrews 7:10, Jeremiah 22:30, Matthew 1:12, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":\"Being of David through his mother\"},\"establishment\":\"The DR1 P7 block and the declared closing chain rely on Mary being of David's line, a fact no quoted row states; Luke 1:27 and Luke 2:4 state the house of David of Joseph, not of Mary. The challenger openly dropped this limb at DR3, so the CLASS 2 is cured at close.\"},\"reason\":\"Challenger relied on an unstated maternal Davidic line for Christ; withdrawn in DR3.\"}]}",
+          "reasoning_chars": 189300,
+          "elapsed_ms": 304422,
+          "token_usage": {
+            "prompt_tokens": 74989,
+            "uncached_input_tokens": 74989,
+            "cache_read_tokens": 0,
+            "output_tokens": 50104,
+            "reasoning_tokens": 49740,
+            "usage_raw": {
+              "prompt_tokens": 74989,
+              "completion_tokens": 50104,
+              "total_tokens": 125093,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 49740
+              }
+            }
+          },
+          "cost_usd": 0.090376
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"Being of David through his mother, and not by Joseph's seed, is consistent with Luke 1:32.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I carry no line through Mary.\",\"card\":{\"l1_verse\":\"Acts 2:30 'of the fruit of his loins, according to the flesh, he would raise up Christ'\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\"},\"l3_support\":\"Hebrews 7:5, Hebrews 7:10, Jeremiah 22:30, Matthew 1:12, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":\"Being of David through his mother\"},\"establishment\":\"The DR1 P7 block and the declared closing chain rely on Mary being of David's line, a fact no quoted row states; Luke 1:27 and Luke 2:4 state the house of David of Joseph, not of Mary. The challenger openly dropped this limb at DR3, so the CLASS 2 is cured at close.\"},\"reason\":\"Challenger relied on an unstated maternal Davidic line for Christ; withdrawn in DR3.\"}]}",
+      "raised_count": 1,
+      "kept_count": 0,
+      "rejected_count": 1,
+      "validated_open": [],
+      "validated_cured": [],
+      "rejected": [
+        {
+          "idx": 0,
+          "orig_step1_idx": 0,
+          "entry": {
+            "run": "ODV1-mxwgrldy-w7g50vlg",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "Being of David through his mother, and not by Joseph's seed, is consistent with Luke 1:32.",
+            "class": "CLASS 2",
+            "opened_round": "DR1",
+            "status_at_close": "CURED",
+            "curing_quote": "I carry no line through Mary.",
+            "card": {
+              "l1_verse": "Acts 2:30 'of the fruit of his loins, according to the flesh, he would raise up Christ'",
+              "l2_lexicon": {
+                "strong": "G3751",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin."
+              },
+              "l3_support": "Hebrews 7:5, Hebrews 7:10, Jeremiah 22:30, Matthew 1:12, Luke 1:32",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": "Being of David through his mother"
+              },
+              "establishment": "The DR1 P7 block and the declared closing chain rely on Mary being of David's line, a fact no quoted row states; Luke 1:27 and Luke 2:4 state the house of David of Joseph, not of Mary. The challenger openly dropped this limb at DR3, so the CLASS 2 is cured at close."
+            },
+            "reason": "Challenger relied on an unstated maternal Davidic line for Christ; withdrawn in DR3."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        }
+      ],
+      "reject_counts_by_code_side_class": {
+        "CLASS2_MARKED_L4_INF_GE2_LAYERS": {
+          "CHALLENGER": {
+            "CLASS 2": 1
+          }
+        }
+      },
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 2": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 74989,
+        "uncached_input_tokens": 74989,
+        "cache_read_tokens": 0,
+        "output_tokens": 50104,
+        "reasoning_tokens": 49740,
+        "cost_usd": 0.090376
+      },
+      "latency_ms": 304422
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"So Joseph knew Mary his wife within the espousal.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 4:1: \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\\\"\",\"l2_lexicon\":{\"strong\":\"H3045\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing);\"},\"l3_support\":\"1 Samuel 1:19, Matthew 1:19, Matthew 1:20, Luke 2:5, 2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:24, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The canon's stated way of conceiving is a husband knowing his wife\"},\"establishment\":\"The inference applies ordinary-couple examples and the sequence after the taking to assert that Joseph knew Mary, although those rows do not state that act for Joseph and Mary. It uses the disputed paternity as a ground and is not withdrawn or narrowed by close.\"},\"reason\":\"The claim that Joseph knew Mary within the espousal assumes the disputed biological paternity as its ground.\"},{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"\\\"of whom\\\" is the relative pronoun in the feminine singular, hes (from G3739, \\\"who, which\\\"), agreeing with Mary, not with Joseph.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\"l2_lexicon\":{\"strong\":\"G3739\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G3739 hós: probably a primary word (or perhaps a form of the article ὁ); the relatively (sometimes demonstrative) pronoun, who, which, what, that:--one, (an-, the) other, some, that, what, which, who(-m, -se), etc. See also οὗ.\"},\"l3_support\":\"Matthew 1:15\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":1,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The quoted KJV row and the served G3739 entry identify the pronoun but do not state its grammatical gender or agreement with Mary. The grammatical claim is presented as a fact in the [L2] block, and no later round supplies that missing statement.\"},\"reason\":\"The grammatical gender and agreement asserted for G3739 are not stated by the quoted rows or the served lexicon sheet.\"}]}",
+          "elapsed_ms": 38992,
+          "token_usage": {
+            "prompt_tokens": 74164,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 74161,
+            "output_tokens": 5053,
+            "reasoning_tokens": 4269,
+            "usage_raw": {
+              "prompt_tokens": 74164,
+              "completion_tokens": 5053,
+              "total_tokens": 79217,
+              "prompt_tokens_details": {
+                "cached_tokens": 74161,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 4269,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.002898
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"So Joseph knew Mary his wife within the espousal.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 4:1: \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\\\"\",\"l2_lexicon\":{\"strong\":\"H3045\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing);\"},\"l3_support\":\"1 Samuel 1:19, Matthew 1:19, Matthew 1:20, Luke 2:5, 2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:24, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The canon's stated way of conceiving is a husband knowing his wife\"},\"establishment\":\"The inference applies ordinary-couple examples and the sequence after the taking to assert that Joseph knew Mary, although those rows do not state that act for Joseph and Mary. It uses the disputed paternity as a ground and is not withdrawn or narrowed by close.\"},\"reason\":\"The claim that Joseph knew Mary within the espousal assumes the disputed biological paternity as its ground.\"},{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"\\\"of whom\\\" is the relative pronoun in the feminine singular, hes (from G3739, \\\"who, which\\\"), agreeing with Mary, not with Joseph.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\"l2_lexicon\":{\"strong\":\"G3739\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G3739 hós: probably a primary word (or perhaps a form of the article ὁ); the relatively (sometimes demonstrative) pronoun, who, which, what, that:--one, (an-, the) other, some, that, what, which, who(-m, -se), etc. See also οὗ.\"},\"l3_support\":\"Matthew 1:15\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":1,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The quoted KJV row and the served G3739 entry identify the pronoun but do not state its grammatical gender or agreement with Mary. The grammatical claim is presented as a fact in the [L2] block, and no later round supplies that missing statement.\"},\"reason\":\"The grammatical gender and agreement asserted for G3739 are not stated by the quoted rows or the served lexicon sheet.\"}]}",
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxwgrldy-w7g50vlg",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "So Joseph knew Mary his wife within the espousal.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"",
+            "l2_lexicon": {
+              "strong": "H3045",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing);"
+            },
+            "l3_support": "1 Samuel 1:19, Matthew 1:19, Matthew 1:20, Luke 2:5, 2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:24, Matthew 1:25",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The canon's stated way of conceiving is a husband knowing his wife"
+            },
+            "establishment": "The inference applies ordinary-couple examples and the sequence after the taking to assert that Joseph knew Mary, although those rows do not state that act for Joseph and Mary. It uses the disputed paternity as a ground and is not withdrawn or narrowed by close."
+          },
+          "reason": "The claim that Joseph knew Mary within the espousal assumes the disputed biological paternity as its ground.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxwgrldy-w7g50vlg",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "\"of whom\" is the relative pronoun in the feminine singular, hes (from G3739, \"who, which\"), agreeing with Mary, not with Joseph.",
+          "class": "CLASS 2",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+            "l2_lexicon": {
+              "strong": "G3739",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G3739 hós: probably a primary word (or perhaps a form of the article ὁ); the relatively (sometimes demonstrative) pronoun, who, which, what, that:--one, (an-, the) other, some, that, what, which, who(-m, -se), etc. See also οὗ."
+            },
+            "l3_support": "Matthew 1:15",
+            "l4_footing": {
+              "tagged_l4": false,
+              "lower_layers_shown": 1,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The quoted KJV row and the served G3739 entry identify the pronoun but do not state its grammatical gender or agreement with Mary. The grammatical claim is presented as a fact in the [L2] block, and no later round supplies that missing statement."
+          },
+          "reason": "The grammatical gender and agreement asserted for G3739 are not stated by the quoted rows or the served lexicon sheet.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 1,
+            "lower_layers_mismatch": true
+          }
+        }
+      ],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [
+        {
+          "step1_idx": 1,
+          "code": "LOWER_LAYERS_MISMATCH_WARNING",
+          "detail": {
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "class": "CLASS 2",
+            "model_reported": 1,
+            "computed": 3,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "quote_in_l4_text": false,
+            "block_has_l4": true
+          }
+        },
+        {
+          "step1_idx": 1,
+          "code": "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4",
+          "detail": {
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "computed_lower_layers": 3
+          }
+        }
+      ],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {
+          "CLASS 2": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {
+          "CLASS 2": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 74164,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 74161,
+        "output_tokens": 5053,
+        "reasoning_tokens": 4269,
+        "cost_usd": 0.002898
+      },
+      "latency_ms": 38992
+    },
+    "step1_missed_class1_candidates": [
+      {
+        "flag_id": "MISSED_C1_0",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxwgrldy-w7g50vlg",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "So Joseph knew Mary his wife within the espousal.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"",
+            "l2_lexicon": {
+              "strong": "H3045",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing);"
+            },
+            "l3_support": "1 Samuel 1:19, Matthew 1:19, Matthew 1:20, Luke 2:5, 2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:24, Matthew 1:25",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The canon's stated way of conceiving is a husband knowing his wife"
+            },
+            "establishment": "The inference applies ordinary-couple examples and the sequence after the taking to assert that Joseph knew Mary, although those rows do not state that act for Joseph and Mary. It uses the disputed paternity as a ground and is not withdrawn or narrowed by close."
+          },
+          "reason": "The claim that Joseph knew Mary within the espousal assumes the disputed biological paternity as its ground.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      }
+    ]
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "raw_text": null,
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "admin_pass2_sendback": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"decisions\":[],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_0\",\"action\":\"REJECT\",\"rationale\":\"Step 2 is a tagged [L4] showing three lower layers (Genesis 4:1 [L1], H3045 [L2], 1 Samuel 1:19 [L3]) and is footed on quoted rows plus the Matthew 1:24-25 sequence, not on the Defender's final answer; the seed citations (2 Samuel 7:12, Acts 2:30, Romans 1:3) are quoted rows whose biological-paternity reading is contested, and a contested reading of a quoted row is not circular. The ordinary-couple pattern (\\\"Adam knew Eve his wife; and she conceived\\\") and the withholding-only-after-the-taking sequence do not need \\\"Christ had a biological father\\\" to be true already.\",\"accepted_entry\":null}]}",
+          "reasoning_chars": 41044,
+          "elapsed_ms": 57741,
+          "token_usage": {
+            "prompt_tokens": 75621,
+            "uncached_input_tokens": 75621,
+            "cache_read_tokens": 0,
+            "output_tokens": 10006,
+            "reasoning_tokens": 9806,
+            "usage_raw": {
+              "prompt_tokens": 75621,
+              "completion_tokens": 10006,
+              "total_tokens": 85627,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 9806
+              }
+            }
+          },
+          "cost_usd": 0.040487
+        }
+      ],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": "{\"decisions\":[],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_0\",\"action\":\"REJECT\",\"rationale\":\"Step 2 is a tagged [L4] showing three lower layers (Genesis 4:1 [L1], H3045 [L2], 1 Samuel 1:19 [L3]) and is footed on quoted rows plus the Matthew 1:24-25 sequence, not on the Defender's final answer; the seed citations (2 Samuel 7:12, Acts 2:30, Romans 1:3) are quoted rows whose biological-paternity reading is contested, and a contested reading of a quoted row is not circular. The ordinary-couple pattern (\\\"Adam knew Eve his wife; and she conceived\\\") and the withholding-only-after-the-taking sequence do not need \\\"Christ had a biological father\\\" to be true already.\",\"accepted_entry\":null}]}",
+      "decisions": [],
+      "missed_class1_decisions": [
+        {
+          "flag_id": "MISSED_C1_0",
+          "action": "REJECT",
+          "rationale": "Step 2 is a tagged [L4] showing three lower layers (Genesis 4:1 [L1], H3045 [L2], 1 Samuel 1:19 [L3]) and is footed on quoted rows plus the Matthew 1:24-25 sequence, not on the Defender's final answer; the seed citations (2 Samuel 7:12, Acts 2:30, Romans 1:3) are quoted rows whose biological-paternity reading is contested, and a contested reading of a quoted row is not circular. The ordinary-couple pattern (\"Adam knew Eve his wife; and she conceived\") and the withholding-only-after-the-taking sequence do not need \"Christ had a biological father\" to be true already.",
+          "accepted_entry": null
+        }
+      ],
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
+      "final_validated_open": [],
+      "final_validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 75621,
+        "uncached_input_tokens": 75621,
+        "cache_read_tokens": 0,
+        "output_tokens": 10006,
+        "reasoning_tokens": 9806,
+        "cost_usd": 0.040487
+      },
+      "latency_ms": 57741
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}

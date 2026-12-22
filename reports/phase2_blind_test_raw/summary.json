@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-12-22T23:08:27.179Z",
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "total_calls_executed": 15,
+  "total_cost_usd": 1.71421,
+  "rate_table_per_1m": {
+    "gpt-6-luna": {
+      "input": 0.1,
+      "cache_read": 0.005,
+      "output": 0.5,
+      "source": "live public.model_prices (per coordinator #5101)"
+    },
+    "glm-5.3-flashx-legal": {
+      "input": 0.37,
+      "cache_read": null,
+      "output": 1.25,
+      "source": "operator-confirmed $0.37/$1.25 per 1M (#5101, Ruling 195)"
+    }
+  },
+  "by_model": {
+    "glm-5.3-flashx-legal": {
+      "calls": 24,
+      "attempts": 24,
+      "no_result_slots": 0,
+      "prompt_tokens": 1771941,
+      "uncached_input_tokens": 1318437,
+      "cache_read_tokens": 453504,
+      "output_tokens": 745801,
+      "reasoning_tokens": 726304,
+      "cost_usd": 1.587871
+    },
+    "gpt-6-luna": {
+      "calls": 22,
+      "attempts": 22,
+      "no_result_slots": 0,
+      "prompt_tokens": 1604786,
+      "uncached_input_tokens": 795329,
+      "cache_read_tokens": 809457,
+      "output_tokens": 85518,
+      "reasoning_tokens": 73528,
+      "cost_usd": 0.126339
+    }
+  },
+  "no_result_slots": []
+}

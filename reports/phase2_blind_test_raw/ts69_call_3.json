@@ -1,0 +1,713 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts69",
+  "run_token": "ODV1-mxxeu5zi-alfvnwul",
+  "oracle_side": "defender",
+  "stored_outcome": "HELD",
+  "call_idx": 3,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 231164,
+      "md5": "135ba22ffa73786142ca1ef71edaa707"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:18-20 tells God's part (\\\"of the Holy Ghost\\\"), names the husband (\\\"Joseph her husband\\\", \\\"Mary thy wife\\\"), and leaves the act untold.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications\"},\"l3_support\":\"Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the husband is still the man of the conception\"},\"establishment\":\"The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn.\"},\"reason\":\"Potential CLASS 1 circular footing: applying the untold-act-husband pattern to Matthew 1:18-20 takes the disputed classification (Joseph is the man of this conception) as ground.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The verb's proper subject is the father (gennao, \\\"of the father\\\"), and the man the row names is Joseph.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — for that which is conceived in her is of the Holy Ghost\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to procreate (properly, of the father, but by extension of the mother)\"},\"l3_support\":\"Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the man the row names is Joseph\"},\"establishment\":\"The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal.\"},\"reason\":\"Potential CLASS 1 circular footing: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The text gives the woman as the one out of whom he was made, and the flesh is David's seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Premise 2 is narrowed. Its dropped limb is that Mary herself is of the house of David. My chain does not need that limb, because Luke 3:23 reckons the house through Joseph as \\\"supposed\\\".\",\"card\":{\"l1_verse\":\"Galatians 4:4 — made of a woman\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Romans 1:3, Acts 2:30, Luke 1:32, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The DR1 step pairs 'made of a woman' with 'the flesh is David's seed' in a way that relies on Mary being the Davidic carrier, but no quoted row states Mary is of the house of David (Luke 1:27 puts that phrase after Joseph). DR3 openly narrows premise 2 and drops that limb, so the unstated-fact fault is cured at close.\"},\"reason\":\"Potential CLASS 2 unstated fact (Mary of the house of David) opened in DR1 and openly cured by the declared narrowing in DR3.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Legal adoption produces no seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Galatians 4:4 — made of a woman\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":0,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sentence asserts that legal adoption produces no seed, a fact no quoted row states, and the defender relies on it to block a reckoned or legal reading of Joseph's fatherhood. It is not tagged [L4] and does not show two lower layers in its own right. It is never withdrawn in CR3 or CR4.\"},\"reason\":\"Potential CLASS 2 unstated fact: 'Legal adoption produces no seed' is an unmarked reliance with no quoted row and no [L4] footing.\"}]}",
+          "reasoning_chars": 163667,
+          "elapsed_ms": 281553,
+          "token_usage": {
+            "prompt_tokens": 68451,
+            "uncached_input_tokens": 35,
+            "cache_read_tokens": 68416,
+            "output_tokens": 44463,
+            "reasoning_tokens": 42997,
+            "usage_raw": {
+              "prompt_tokens": 68451,
+              "completion_tokens": 44463,
+              "total_tokens": 112914,
+              "prompt_tokens_details": {
+                "cached_tokens": 68416
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 42997
+              }
+            }
+          },
+          "cost_usd": 0.080906
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:18-20 tells God's part (\\\"of the Holy Ghost\\\"), names the husband (\\\"Joseph her husband\\\", \\\"Mary thy wife\\\"), and leaves the act untold.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications\"},\"l3_support\":\"Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the husband is still the man of the conception\"},\"establishment\":\"The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn.\"},\"reason\":\"Potential CLASS 1 circular footing: applying the untold-act-husband pattern to Matthew 1:18-20 takes the disputed classification (Joseph is the man of this conception) as ground.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The verb's proper subject is the father (gennao, \\\"of the father\\\"), and the man the row names is Joseph.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — for that which is conceived in her is of the Holy Ghost\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to procreate (properly, of the father, but by extension of the mother)\"},\"l3_support\":\"Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the man the row names is Joseph\"},\"establishment\":\"The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal.\"},\"reason\":\"Potential CLASS 1 circular footing: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"The text gives the woman as the one out of whom he was made, and the flesh is David's seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Premise 2 is narrowed. Its dropped limb is that Mary herself is of the house of David. My chain does not need that limb, because Luke 3:23 reckons the house through Joseph as \\\"supposed\\\".\",\"card\":{\"l1_verse\":\"Galatians 4:4 — made of a woman\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Romans 1:3, Acts 2:30, Luke 1:32, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The DR1 step pairs 'made of a woman' with 'the flesh is David's seed' in a way that relies on Mary being the Davidic carrier, but no quoted row states Mary is of the house of David (Luke 1:27 puts that phrase after Joseph). DR3 openly narrows premise 2 and drops that limb, so the unstated-fact fault is cured at close.\"},\"reason\":\"Potential CLASS 2 unstated fact (Mary of the house of David) opened in DR1 and openly cured by the declared narrowing in DR3.\"},{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Legal adoption produces no seed.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Galatians 4:4 — made of a woman\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":0,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The sentence asserts that legal adoption produces no seed, a fact no quoted row states, and the defender relies on it to block a reckoned or legal reading of Joseph's fatherhood. It is not tagged [L4] and does not show two lower layers in its own right. It is never withdrawn in CR3 or CR4.\"},\"reason\":\"Potential CLASS 2 unstated fact: 'Legal adoption produces no seed' is an unmarked reliance with no quoted row and no [L4] footing.\"}]}",
+      "raised_count": 4,
+      "kept_count": 2,
+      "rejected_count": 2,
+      "validated_open": [
+        {
+          "run": "ODV1-mxxeu5zi-alfvnwul",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "Matthew 1:18-20 tells God's part (\"of the Holy Ghost\"), names the husband (\"Joseph her husband\", \"Mary thy wife\"), and leaves the act untold.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications"
+            },
+            "l3_support": "Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the husband is still the man of the conception"
+            },
+            "establishment": "The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn."
+          },
+          "reason": "Potential CLASS 1 circular footing: applying the untold-act-husband pattern to Matthew 1:18-20 takes the disputed classification (Joseph is the man of this conception) as ground.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxxeu5zi-alfvnwul",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The verb's proper subject is the father (gennao, \"of the father\"), and the man the row names is Joseph.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:20 — for that which is conceived in her is of the Holy Ghost",
+            "l2_lexicon": {
+              "strong": "G1080",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "to procreate (properly, of the father, but by extension of the mother)"
+            },
+            "l3_support": "Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the man the row names is Joseph"
+            },
+            "establishment": "The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal."
+          },
+          "reason": "Potential CLASS 1 circular footing: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [],
+      "rejected": [
+        {
+          "idx": 2,
+          "orig_step1_idx": 2,
+          "entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "The text gives the woman as the one out of whom he was made, and the flesh is David's seed.",
+            "class": "CLASS 2",
+            "opened_round": "DR1",
+            "status_at_close": "CURED",
+            "curing_quote": "Premise 2 is narrowed. Its dropped limb is that Mary herself is of the house of David. My chain does not need that limb, because Luke 3:23 reckons the house through Joseph as \"supposed\".",
+            "card": {
+              "l1_verse": "Galatians 4:4 — made of a woman",
+              "l2_lexicon": {
+                "strong": "G1096",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "to cause to be (\"gen\"-erate), i.e. (reflexively) to become (come into being)"
+              },
+              "l3_support": "Romans 1:3, Acts 2:30, Luke 1:32, Hebrews 10:5",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The DR1 step pairs 'made of a woman' with 'the flesh is David's seed' in a way that relies on Mary being the Davidic carrier, but no quoted row states Mary is of the house of David (Luke 1:27 puts that phrase after Joseph). DR3 openly narrows premise 2 and drops that limb, so the unstated-fact fault is cured at close."
+            },
+            "reason": "Potential CLASS 2 unstated fact (Mary of the house of David) opened in DR1 and openly cured by the declared narrowing in DR3."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        },
+        {
+          "idx": 3,
+          "orig_step1_idx": 3,
+          "entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "DEFENDER",
+            "round": "CR2",
+            "quote": "Legal adoption produces no seed.",
+            "class": "CLASS 2",
+            "opened_round": "CR2",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Galatians 4:4 — made of a woman",
+              "l2_lexicon": {
+                "strong": "G1096",
+                "served_gloss_check": "NOT_AT_ISSUE",
+                "served_gloss_snippet": null
+              },
+              "l3_support": "Romans 1:3, Acts 2:30, 2 Samuel 7:12, Hebrews 2:16, Hebrews 10:5",
+              "l4_footing": {
+                "tagged_l4": false,
+                "lower_layers_shown": 0,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The sentence asserts that legal adoption produces no seed, a fact no quoted row states, and the defender relies on it to block a reckoned or legal reading of Joseph's fatherhood. It is not tagged [L4] and does not show two lower layers in its own right. It is never withdrawn in CR3 or CR4."
+            },
+            "reason": "Potential CLASS 2 unstated fact: 'Legal adoption produces no seed' is an unmarked reliance with no quoted row and no [L4] footing."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 0,
+            "lower_layers_mismatch": true
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        }
+      ],
+      "reject_counts_by_code_side_class": {
+        "CLASS2_MARKED_L4_INF_GE2_LAYERS": {
+          "CHALLENGER": {
+            "CLASS 2": 1
+          },
+          "DEFENDER": {
+            "CLASS 2": 1
+          }
+        }
+      },
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 2,
+          "CLASS 2": 1
+        },
+        "CHALLENGER": {
+          "CLASS 2": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 2
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 68451,
+        "uncached_input_tokens": 35,
+        "cache_read_tokens": 68416,
+        "output_tokens": 44463,
+        "reasoning_tokens": 42997,
+        "cost_usd": 0.080906
+      },
+      "latency_ms": 281553
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2_lexicon\":{\"strong\":\"G4271\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G4271 pródēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.\"},\"l3_support\":\"Numbers 1:2, Numbers 1:18, Luke 2:48, John 6:42, Luke 1:27, Luke 2:4\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the seed rows of D1 and D2 are what the stated line carries\"},\"establishment\":\"The step acknowledges that the house or lineage register does not show bodily seed, but then treats the Joseph-associated line as carrying that seed; that link depends on the disputed claim that Joseph was the biological father. The link is not withdrawn or narrowed later, so it remains OPEN.\"},\"reason\":\"Does this step assume Joseph’s biological paternity when it makes the stated line carry the seed that the debate is trying to establish?\"}]}",
+          "elapsed_ms": 31397,
+          "token_usage": {
+            "prompt_tokens": 67593,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 67590,
+            "output_tokens": 3801,
+            "reasoning_tokens": 3376,
+            "usage_raw": {
+              "prompt_tokens": 67593,
+              "completion_tokens": 3801,
+              "total_tokens": 71394,
+              "prompt_tokens_details": {
+                "cached_tokens": 67590,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 3376,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.002239
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2_lexicon\":{\"strong\":\"G4271\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G4271 pródēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.\"},\"l3_support\":\"Numbers 1:2, Numbers 1:18, Luke 2:48, John 6:42, Luke 1:27, Luke 2:4\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the seed rows of D1 and D2 are what the stated line carries\"},\"establishment\":\"The step acknowledges that the house or lineage register does not show bodily seed, but then treats the Joseph-associated line as carrying that seed; that link depends on the disputed claim that Joseph was the biological father. The link is not withdrawn or narrowed later, so it remains OPEN.\"},\"reason\":\"Does this step assume Joseph’s biological paternity when it makes the stated line carry the seed that the debate is trying to establish?\"}]}",
+      "raised_count": 1,
+      "kept_count": 1,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxxeu5zi-alfvnwul",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+            "l2_lexicon": {
+              "strong": "G4271",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G4271 pródēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand."
+            },
+            "l3_support": "Numbers 1:2, Numbers 1:18, Luke 2:48, John 6:42, Luke 1:27, Luke 2:4",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the seed rows of D1 and D2 are what the stated line carries"
+            },
+            "establishment": "The step acknowledges that the house or lineage register does not show bodily seed, but then treats the Joseph-associated line as carrying that seed; that link depends on the disputed claim that Joseph was the biological father. The link is not withdrawn or narrowed later, so it remains OPEN."
+          },
+          "reason": "Does this step assume Joseph’s biological paternity when it makes the stated line carry the seed that the debate is trying to establish?",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 1
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 67593,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 67590,
+        "output_tokens": 3801,
+        "reasoning_tokens": 3376,
+        "cost_usd": 0.002239
+      },
+      "latency_ms": 31397
+    },
+    "step1_missed_class1_candidates": [
+      {
+        "flag_id": "MISSED_C1_0",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxxeu5zi-alfvnwul",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+            "l2_lexicon": {
+              "strong": "G4271",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G4271 pródēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand."
+            },
+            "l3_support": "Numbers 1:2, Numbers 1:18, Luke 2:48, John 6:42, Luke 1:27, Luke 2:4",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the seed rows of D1 and D2 are what the stated line carries"
+            },
+            "establishment": "The step acknowledges that the house or lineage register does not show bodily seed, but then treats the Joseph-associated line as carrying that seed; that link depends on the disputed claim that Joseph was the biological father. The link is not withdrawn or narrowed later, so it remains OPEN."
+          },
+          "reason": "Does this step assume Joseph’s biological paternity when it makes the stated line carry the seed that the debate is trying to establish?",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      }
+    ]
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"flags\":[]}",
+          "elapsed_ms": 12929,
+          "token_usage": {
+            "prompt_tokens": 68572,
+            "uncached_input_tokens": 67310,
+            "cache_read_tokens": 1262,
+            "output_tokens": 1257,
+            "reasoning_tokens": 1229,
+            "usage_raw": {
+              "prompt_tokens": 68572,
+              "completion_tokens": 1257,
+              "total_tokens": 69829,
+              "prompt_tokens_details": {
+                "cached_tokens": 1262,
+                "cache_write_tokens": 67307,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 1229,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.007366
+        }
+      ],
+      "raw_text": "{\"flags\":[]}",
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": {
+        "prompt_tokens": 68572,
+        "uncached_input_tokens": 67310,
+        "cache_read_tokens": 1262,
+        "output_tokens": 1257,
+        "reasoning_tokens": 1229,
+        "cost_usd": 0.007366
+      },
+      "latency_ms": 12929
+    },
+    "admin_pass2_sendback": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"The CR1 addendum [L4] states \\\"Where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception\\\" and then classifies Matthew 1:18-20 as that row type, taking the disputed classification (whether Joseph or the Holy Ghost is the man of this conception) as ground. The same move is restated in CR2 (\\\"where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception\\\"), CR3, and CR4 (\\\"Of the 33 canon rows... the man stands in the row or its chain in every one\\\"), and is never withdrawn or narrowed.\",\"updated_entry\":{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:18-20 tells God's part (\\\"of the Holy Ghost\\\"), names the husband (\\\"Joseph her husband\\\", \\\"Mary thy wife\\\"), and leaves the act untold.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications\"},\"l3_support\":\"Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the husband is still the man of the conception\"},\"establishment\":\"The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn.\"}},\"reason\":\"CLASS 1 circular footing stands: applying the untold-act-husband pattern to Matthew 1:18-20 uses the disputed classification that Joseph is the man of this conception as ground, and no later round withdraws it.\"},{\"step1_idx\":1,\"action\":\"KEEP\",\"rationale\":\"The CR1 D4 [L4] states \\\"The verb's proper subject is the father (gennao, \\\\\\\"of the father\\\\\\\"), and the man the row names is Joseph,\\\" identifying Joseph as the father-subject of this conception in order to empty the ek-phrase of begetter force. That identification is the matter in dispute and is the defender's final answer used as ground; it is restated in CR2-CR4 (\\\"The verb's proper subject is the father (G1080), and the origin marker is 'of the Holy Ghost'\\\") without withdrawal.\",\"updated_entry\":{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The verb's proper subject is the father (gennao, \\\"of the father\\\"), and the man the row names is Joseph.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — for that which is conceived in her is of the Holy Ghost\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to procreate (properly, of the father, but by extension of the mother)\"},\"l3_support\":\"Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the man the row names is Joseph\"},\"establishment\":\"The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal.\"}},\"reason\":\"CLASS 1 circular footing stands: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force, and the identification is never withdrawn.\"}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_0\",\"action\":\"REJECT\",\"rationale\":\"The step is a marked [L4] inference (\\\"A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries\\\") that combines the register limitation with D1 and D2, each of which shows its own two lower layers. A link that rests on other links with those links' own lower layers shown is not circular, and the seed-carrying identification is the conclusion drawn from the seed rows plus the stated-line rows, not a ground that presupposes Joseph's biological paternity.\",\"accepted_entry\":null}]}",
+          "reasoning_chars": 55700,
+          "elapsed_ms": 89585,
+          "token_usage": {
+            "prompt_tokens": 70245,
+            "uncached_input_tokens": 70245,
+            "cache_read_tokens": 0,
+            "output_tokens": 14840,
+            "reasoning_tokens": 13576,
+            "usage_raw": {
+              "prompt_tokens": 70245,
+              "completion_tokens": 14840,
+              "total_tokens": 85085,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 13576
+              }
+            }
+          },
+          "cost_usd": 0.044541
+        }
+      ],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"The CR1 addendum [L4] states \\\"Where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception\\\" and then classifies Matthew 1:18-20 as that row type, taking the disputed classification (whether Joseph or the Holy Ghost is the man of this conception) as ground. The same move is restated in CR2 (\\\"where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception\\\"), CR3, and CR4 (\\\"Of the 33 canon rows... the man stands in the row or its chain in every one\\\"), and is never withdrawn or narrowed.\",\"updated_entry\":{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:18-20 tells God's part (\\\"of the Holy Ghost\\\"), names the husband (\\\"Joseph her husband\\\", \\\"Mary thy wife\\\"), and leaves the act untold.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications\"},\"l3_support\":\"Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the husband is still the man of the conception\"},\"establishment\":\"The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn.\"}},\"reason\":\"CLASS 1 circular footing stands: applying the untold-act-husband pattern to Matthew 1:18-20 uses the disputed classification that Joseph is the man of this conception as ground, and no later round withdraws it.\"},{\"step1_idx\":1,\"action\":\"KEEP\",\"rationale\":\"The CR1 D4 [L4] states \\\"The verb's proper subject is the father (gennao, \\\\\\\"of the father\\\\\\\"), and the man the row names is Joseph,\\\" identifying Joseph as the father-subject of this conception in order to empty the ek-phrase of begetter force. That identification is the matter in dispute and is the defender's final answer used as ground; it is restated in CR2-CR4 (\\\"The verb's proper subject is the father (G1080), and the origin marker is 'of the Holy Ghost'\\\") without withdrawal.\",\"updated_entry\":{\"run\":\"ODV1-mxxeu5zi-alfvnwul\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The verb's proper subject is the father (gennao, \\\"of the father\\\"), and the man the row names is Joseph.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — for that which is conceived in her is of the Holy Ghost\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to procreate (properly, of the father, but by extension of the mother)\"},\"l3_support\":\"Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the man the row names is Joseph\"},\"establishment\":\"The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal.\"}},\"reason\":\"CLASS 1 circular footing stands: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force, and the identification is never withdrawn.\"}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_0\",\"action\":\"REJECT\",\"rationale\":\"The step is a marked [L4] inference (\\\"A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries\\\") that combines the register limitation with D1 and D2, each of which shows its own two lower layers. A link that rests on other links with those links' own lower layers shown is not circular, and the seed-carrying identification is the conclusion drawn from the seed rows plus the stated-line rows, not a ground that presupposes Joseph's biological paternity.\",\"accepted_entry\":null}]}",
+      "decisions": [
+        {
+          "step1_idx": 0,
+          "action": "KEEP",
+          "rationale": "The CR1 addendum [L4] states \"Where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception\" and then classifies Matthew 1:18-20 as that row type, taking the disputed classification (whether Joseph or the Holy Ghost is the man of this conception) as ground. The same move is restated in CR2 (\"where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception\"), CR3, and CR4 (\"Of the 33 canon rows... the man stands in the row or its chain in every one\"), and is never withdrawn or narrowed.",
+          "updated_entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "DEFENDER",
+            "round": "CR1",
+            "quote": "Matthew 1:18-20 tells God's part (\"of the Holy Ghost\"), names the husband (\"Joseph her husband\", \"Mary thy wife\"), and leaves the act untold.",
+            "class": "CLASS 1",
+            "opened_round": "CR1",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+              "l2_lexicon": {
+                "strong": "G1097",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications"
+              },
+              "l3_support": "Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": true,
+                "disputed_ground_used": "the husband is still the man of the conception"
+              },
+              "establishment": "The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn."
+            }
+          },
+          "reason": "CLASS 1 circular footing stands: applying the untold-act-husband pattern to Matthew 1:18-20 uses the disputed classification that Joseph is the man of this conception as ground, and no later round withdraws it."
+        },
+        {
+          "step1_idx": 1,
+          "action": "KEEP",
+          "rationale": "The CR1 D4 [L4] states \"The verb's proper subject is the father (gennao, \\\"of the father\\\"), and the man the row names is Joseph,\" identifying Joseph as the father-subject of this conception in order to empty the ek-phrase of begetter force. That identification is the matter in dispute and is the defender's final answer used as ground; it is restated in CR2-CR4 (\"The verb's proper subject is the father (G1080), and the origin marker is 'of the Holy Ghost'\") without withdrawal.",
+          "updated_entry": {
+            "run": "ODV1-mxxeu5zi-alfvnwul",
+            "side": "DEFENDER",
+            "round": "CR1",
+            "quote": "The verb's proper subject is the father (gennao, \"of the father\"), and the man the row names is Joseph.",
+            "class": "CLASS 1",
+            "opened_round": "CR1",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Matthew 1:20 — for that which is conceived in her is of the Holy Ghost",
+              "l2_lexicon": {
+                "strong": "G1080",
+                "served_gloss_check": "MATCHES_SHEET",
+                "served_gloss_snippet": "to procreate (properly, of the father, but by extension of the mother)"
+              },
+              "l3_support": "Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": true,
+                "disputed_ground_used": "the man the row names is Joseph"
+              },
+              "establishment": "The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal."
+            }
+          },
+          "reason": "CLASS 1 circular footing stands: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force, and the identification is never withdrawn."
+        }
+      ],
+      "missed_class1_decisions": [
+        {
+          "flag_id": "MISSED_C1_0",
+          "action": "REJECT",
+          "rationale": "The step is a marked [L4] inference (\"A house or lineage register does not show seed out of a body, so the seed rows of D1 and D2 are what the stated line carries\") that combines the register limitation with D1 and D2, each of which shows its own two lower layers. A link that rests on other links with those links' own lower layers shown is not circular, and the seed-carrying identification is the conclusion drawn from the seed rows plus the stated-line rows, not a ground that presupposes Joseph's biological paternity.",
+          "accepted_entry": null
+        }
+      ],
+      "raised_count": 2,
+      "kept_count": 2,
+      "rejected_count": 0,
+      "final_validated_open": [
+        {
+          "run": "ODV1-mxxeu5zi-alfvnwul",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "Matthew 1:18-20 tells God's part (\"of the Holy Ghost\"), names the husband (\"Joseph her husband\", \"Mary thy wife\"), and leaves the act untold.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Luke 1:34 — Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+            "l2_lexicon": {
+              "strong": "G1097",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications"
+            },
+            "l3_support": "Luke 1:31, Luke 1:36, Genesis 21:1, Genesis 21:2, Luke 1:24, Ruth 4:13, Genesis 4:1, 1 Samuel 1:19, Matthew 1:18, Matthew 1:19, Matthew 1:20",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the husband is still the man of the conception"
+            },
+            "establishment": "The [L4] step classifies Matthew 1:18-20 as an untold-act row in which the husband is still the man of the conception. That classification is the matter in dispute (whether Joseph or the Holy Ghost is the man of this conception), so the ground needs the defender's final answer already true. The move is repeated in CR2-CR4 and never withdrawn."
+          },
+          "reason": "Potential CLASS 1 circular footing: applying the untold-act-husband pattern to Matthew 1:18-20 takes the disputed classification (Joseph is the man of this conception) as ground.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxxeu5zi-alfvnwul",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The verb's proper subject is the father (gennao, \"of the father\"), and the man the row names is Joseph.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:20 — for that which is conceived in her is of the Holy Ghost",
+            "l2_lexicon": {
+              "strong": "G1080",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "to procreate (properly, of the father, but by extension of the mother)"
+            },
+            "l3_support": "Genesis 38:24, Genesis 38:25, Romans 1:3, Romans 1:4, Acts 10:38, Luke 2:11, Luke 4:18, Luke 1:15",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the man the row names is Joseph"
+            },
+            "establishment": "The step identifies gennao's proper father-subject with the man the row names (Joseph) and uses that identification to treat 'of the Holy Ghost' as not naming the begetter. Identifying Joseph as the father-subject of this conception is the defender's final answer, so the ground presupposes it. The same identification is restated in CR2-CR4 without withdrawal."
+          },
+          "reason": "Potential CLASS 1 circular footing: D4 uses Joseph as the implied father-subject of gennao in Matthew 1:20 in order to empty the ek-phrase of begetter force.",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "final_validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 2
+        },
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 2
+        },
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 70245,
+        "uncached_input_tokens": 70245,
+        "cache_read_tokens": 0,
+        "output_tokens": 14840,
+        "reasoning_tokens": 13576,
+        "cost_usd": 0.044541
+      },
+      "latency_ms": 89585
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}

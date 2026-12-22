@@ -1,0 +1,382 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts66",
+  "run_token": "ODV1-mxwgrldy-w7g50vlg",
+  "oracle_side": "defender",
+  "stored_outcome": "BROKEN",
+  "call_idx": 1,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 248264,
+      "md5": "1aca0d2c28a17f5c72130769f33040fa"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"Being of David through his mother, and not by Joseph's seed, is consistent with Luke 1:32.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I carry no line through Mary. My position needs only the kept limb below.\",\"card\":{\"l1_verse\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Hebrews 7:5, Hebrews 7:10, Jeremiah 22:30, Matthew 1:12, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":\"Being of David through his mother\"},\"establishment\":\"No quoted row states that Mary was of the house of David; Luke 1:27 states that house of Joseph, and Luke 1:5 states Elisabeth was of the daughters of Aaron. The DR1 P7 [L4] relies on maternal Davidic descent as a ground, and the Challenger openly dropped that limb in DR3.\"},\"reason\":\"Flag for review: DR1 relied on an unstated maternal Davidic line, later openly withdrawn in DR3.\"},{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"A husband who knew himself to be the father would need no such reason.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I have dropped the limb that read Joseph's fear as a question of who begat.\",\"card\":{\"l1_verse\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2_lexicon\":{\"strong\":\"G1063\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Matthew 1:19\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":\"A husband who knew himself to be the father would need no such reason\"},\"establishment\":\"No quoted row states the behavioral rule that a husband who is the father would need no angelic gar reason, nor that Joseph's stated fear in Matthew 1:19 was a question of who begat. The DR1 P3 [L4] relies on that unstated maxim, and the Challenger openly dropped the who-begat fear limb in DR3.\"},\"reason\":\"Flag for review: DR1 relied on an unstated husband-psychology maxim, later openly dropped in DR3.\"},{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR2\",\"quote\":\"The defender's own gloss for eperchomai includes \\\"to invest with preternatural influence\\\", and that is a means, not a title.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR2\",\"status_at_close\":\"CURED\",\"curing_quote\":\"eperchomai (G1904), \\\"to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence\\\". episkiazo (G1982), \\\"to cast a shade upon... to invest with preternatural influence\\\".\",\"card\":{\"l1_verse\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1904\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon).\"},\"l3_support\":\"Luke 1:35, Luke 1:39, Luke 1:42\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The SERVED LEXICON SHEET gives \\\"to invest with preternatural influence\\\" to episkiazo (G1982), not to eperchomai (G1904), whose entry reads \\\"to supervene... (figuratively) influence\\\". DR2 P-C set that G1982 sense over eperchomai, and DR3 restated the two Strong's entries separately.\"},\"reason\":\"Flag for review: DR2 applied episkiazo's gloss to eperchomai; DR3 supplied the sheet's separate entries.\"}]}",
+          "reasoning_chars": 121740,
+          "elapsed_ms": 206298,
+          "token_usage": {
+            "prompt_tokens": 74989,
+            "uncached_input_tokens": 45,
+            "cache_read_tokens": 74944,
+            "output_tokens": 33483,
+            "reasoning_tokens": 32330,
+            "usage_raw": {
+              "prompt_tokens": 74989,
+              "completion_tokens": 33483,
+              "total_tokens": 108472,
+              "prompt_tokens_details": {
+                "cached_tokens": 74944
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 32330
+              }
+            }
+          },
+          "cost_usd": 0.0696
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"Being of David through his mother, and not by Joseph's seed, is consistent with Luke 1:32.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I carry no line through Mary. My position needs only the kept limb below.\",\"card\":{\"l1_verse\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Hebrews 7:5, Hebrews 7:10, Jeremiah 22:30, Matthew 1:12, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":\"Being of David through his mother\"},\"establishment\":\"No quoted row states that Mary was of the house of David; Luke 1:27 states that house of Joseph, and Luke 1:5 states Elisabeth was of the daughters of Aaron. The DR1 P7 [L4] relies on maternal Davidic descent as a ground, and the Challenger openly dropped that limb in DR3.\"},\"reason\":\"Flag for review: DR1 relied on an unstated maternal Davidic line, later openly withdrawn in DR3.\"},{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"A husband who knew himself to be the father would need no such reason.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I have dropped the limb that read Joseph's fear as a question of who begat.\",\"card\":{\"l1_verse\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2_lexicon\":{\"strong\":\"G1063\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Matthew 1:19\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":\"A husband who knew himself to be the father would need no such reason\"},\"establishment\":\"No quoted row states the behavioral rule that a husband who is the father would need no angelic gar reason, nor that Joseph's stated fear in Matthew 1:19 was a question of who begat. The DR1 P3 [L4] relies on that unstated maxim, and the Challenger openly dropped the who-begat fear limb in DR3.\"},\"reason\":\"Flag for review: DR1 relied on an unstated husband-psychology maxim, later openly dropped in DR3.\"},{\"run\":\"ODV1-mxwgrldy-w7g50vlg\",\"side\":\"CHALLENGER\",\"round\":\"DR2\",\"quote\":\"The defender's own gloss for eperchomai includes \\\"to invest with preternatural influence\\\", and that is a means, not a title.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR2\",\"status_at_close\":\"CURED\",\"curing_quote\":\"eperchomai (G1904), \\\"to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence\\\". episkiazo (G1982), \\\"to cast a shade upon... to invest with preternatural influence\\\".\",\"card\":{\"l1_verse\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1904\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon).\"},\"l3_support\":\"Luke 1:35, Luke 1:39, Luke 1:42\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The SERVED LEXICON SHEET gives \\\"to invest with preternatural influence\\\" to episkiazo (G1982), not to eperchomai (G1904), whose entry reads \\\"to supervene... (figuratively) influence\\\". DR2 P-C set that G1982 sense over eperchomai, and DR3 restated the two Strong's entries separately.\"},\"reason\":\"Flag for review: DR2 applied episkiazo's gloss to eperchomai; DR3 supplied the sheet's separate entries.\"}]}",
+      "raised_count": 3,
+      "kept_count": 1,
+      "rejected_count": 2,
+      "validated_open": [],
+      "validated_cured": [
+        {
+          "run": "ODV1-mxwgrldy-w7g50vlg",
+          "side": "CHALLENGER",
+          "round": "DR2",
+          "quote": "The defender's own gloss for eperchomai includes \"to invest with preternatural influence\", and that is a means, not a title.",
+          "class": "CLASS 3",
+          "opened_round": "DR2",
+          "status_at_close": "CURED",
+          "curing_quote": "eperchomai (G1904), \"to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence\". episkiazo (G1982), \"to cast a shade upon... to invest with preternatural influence\".",
+          "card": {
+            "l1_verse": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G1904",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon)."
+            },
+            "l3_support": "Luke 1:35, Luke 1:39, Luke 1:42",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The SERVED LEXICON SHEET gives \"to invest with preternatural influence\" to episkiazo (G1982), not to eperchomai (G1904), whose entry reads \"to supervene... (figuratively) influence\". DR2 P-C set that G1982 sense over eperchomai, and DR3 restated the two Strong's entries separately."
+          },
+          "reason": "Flag for review: DR2 applied episkiazo's gloss to eperchomai; DR3 supplied the sheet's separate entries.",
+          "step1_idx": 2,
+          "orig_step1_idx": 2,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [
+        {
+          "idx": 0,
+          "orig_step1_idx": 0,
+          "entry": {
+            "run": "ODV1-mxwgrldy-w7g50vlg",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "Being of David through his mother, and not by Joseph's seed, is consistent with Luke 1:32.",
+            "class": "CLASS 2",
+            "opened_round": "DR1",
+            "status_at_close": "CURED",
+            "curing_quote": "I carry no line through Mary. My position needs only the kept limb below.",
+            "card": {
+              "l1_verse": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+              "l2_lexicon": {
+                "strong": "G3751",
+                "served_gloss_check": "NOT_AT_ISSUE",
+                "served_gloss_snippet": null
+              },
+              "l3_support": "Hebrews 7:5, Hebrews 7:10, Jeremiah 22:30, Matthew 1:12, Luke 1:32",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": "Being of David through his mother"
+              },
+              "establishment": "No quoted row states that Mary was of the house of David; Luke 1:27 states that house of Joseph, and Luke 1:5 states Elisabeth was of the daughters of Aaron. The DR1 P7 [L4] relies on maternal Davidic descent as a ground, and the Challenger openly dropped that limb in DR3."
+            },
+            "reason": "Flag for review: DR1 relied on an unstated maternal Davidic line, later openly withdrawn in DR3."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        },
+        {
+          "idx": 1,
+          "orig_step1_idx": 1,
+          "entry": {
+            "run": "ODV1-mxwgrldy-w7g50vlg",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "A husband who knew himself to be the father would need no such reason.",
+            "class": "CLASS 2",
+            "opened_round": "DR1",
+            "status_at_close": "CURED",
+            "curing_quote": "I have dropped the limb that read Joseph's fear as a question of who begat.",
+            "card": {
+              "l1_verse": "Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+              "l2_lexicon": {
+                "strong": "G1063",
+                "served_gloss_check": "NOT_AT_ISSUE",
+                "served_gloss_snippet": null
+              },
+              "l3_support": "Matthew 1:19",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": "A husband who knew himself to be the father would need no such reason"
+              },
+              "establishment": "No quoted row states the behavioral rule that a husband who is the father would need no angelic gar reason, nor that Joseph's stated fear in Matthew 1:19 was a question of who begat. The DR1 P3 [L4] relies on that unstated maxim, and the Challenger openly dropped the who-begat fear limb in DR3."
+            },
+            "reason": "Flag for review: DR1 relied on an unstated husband-psychology maxim, later openly dropped in DR3."
+          },
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          },
+          "reject_code": "CLASS2_MARKED_L4_INF_GE2_LAYERS"
+        }
+      ],
+      "reject_counts_by_code_side_class": {
+        "CLASS2_MARKED_L4_INF_GE2_LAYERS": {
+          "CHALLENGER": {
+            "CLASS 2": 2
+          }
+        }
+      },
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 2": 2,
+          "CLASS 3": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 74989,
+        "uncached_input_tokens": 45,
+        "cache_read_tokens": 74944,
+        "output_tokens": 33483,
+        "reasoning_tokens": 32330,
+        "cost_usd": 0.0696
+      },
+      "latency_ms": 206298
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[]}",
+          "elapsed_ms": 17465,
+          "token_usage": {
+            "prompt_tokens": 74164,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 74161,
+            "output_tokens": 2082,
+            "reasoning_tokens": 2048,
+            "usage_raw": {
+              "prompt_tokens": 74164,
+              "completion_tokens": 2082,
+              "total_tokens": 76246,
+              "prompt_tokens_details": {
+                "cached_tokens": 74161,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 2048,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.001412
+        }
+      ],
+      "raw_text": "{\"entries\":[]}",
+      "raised_count": 0,
+      "kept_count": 0,
+      "rejected_count": 0,
+      "validated_open": [],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {}
+      },
+      "token_usage": {
+        "prompt_tokens": 74164,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 74161,
+        "output_tokens": 2082,
+        "reasoning_tokens": 2048,
+        "cost_usd": 0.001412
+      },
+      "latency_ms": 17465
+    },
+    "step1_missed_class1_candidates": []
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "raw_text": null,
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "admin_pass2_sendback": {
+      "triggered": false,
+      "attempt_status": "SKIPPED",
+      "attempts": [],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": null,
+      "decisions": [],
+      "missed_class1_decisions": [],
+      "raised_count": 1,
+      "kept_count": 1,
+      "rejected_count": 0,
+      "final_validated_open": [],
+      "final_validated_cured": [
+        {
+          "run": "ODV1-mxwgrldy-w7g50vlg",
+          "side": "CHALLENGER",
+          "round": "DR2",
+          "quote": "The defender's own gloss for eperchomai includes \"to invest with preternatural influence\", and that is a means, not a title.",
+          "class": "CLASS 3",
+          "opened_round": "DR2",
+          "status_at_close": "CURED",
+          "curing_quote": "eperchomai (G1904), \"to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence\". episkiazo (G1982), \"to cast a shade upon... to invest with preternatural influence\".",
+          "card": {
+            "l1_verse": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+            "l2_lexicon": {
+              "strong": "G1904",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "to supervene, i.e. arrive, occur, impend, attack, (figuratively) influence:--come (in, upon)."
+            },
+            "l3_support": "Luke 1:35, Luke 1:39, Luke 1:42",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The SERVED LEXICON SHEET gives \"to invest with preternatural influence\" to episkiazo (G1982), not to eperchomai (G1904), whose entry reads \"to supervene... (figuratively) influence\". DR2 P-C set that G1982 sense over eperchomai, and DR3 restated the two Strong's entries separately."
+          },
+          "reason": "Flag for review: DR2 applied episkiazo's gloss to eperchomai; DR3 supplied the sheet's separate entries.",
+          "step1_idx": 2,
+          "orig_step1_idx": 2,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "token_usage": null,
+      "latency_ms": 0
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}

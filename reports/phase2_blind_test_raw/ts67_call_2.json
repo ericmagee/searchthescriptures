@@ -1,0 +1,636 @@
+{
+  "harness_rev": "Rev 3.2 (3b1d2d21f)",
+  "frozen_harness_md5": "cbb9b92071537ce4645c52f127fadac3",
+  "run_key": "ts67",
+  "run_token": "ODV1-mxwnpbm4-4bmwufa6",
+  "oracle_side": "defender",
+  "stored_outcome": "HELD",
+  "call_idx": 2,
+  "step1_blind": {
+    "independent": true,
+    "user_prompt_meta": {
+      "bytes": 267542,
+      "md5": "073d4cbc65ddc66c33778d869df11a23"
+    },
+    "admin_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"genesis (G1078, birth or origin) is the thing being explained.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'\",\"l2_lexicon\":{\"strong\":\"G1078\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"nativity; figuratively, nature:--generation, nature(-ral)\"},\"l3_support\":\"1 Corinthians 7:5, Matthew 1:25, Matthew 1:22\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds.\"},\"reason\":\"The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn.\"}]}",
+          "reasoning_chars": 204061,
+          "elapsed_ms": 332643,
+          "token_usage": {
+            "prompt_tokens": 78536,
+            "uncached_input_tokens": 8,
+            "cache_read_tokens": 78528,
+            "output_tokens": 54991,
+            "reasoning_tokens": 54626,
+            "usage_raw": {
+              "prompt_tokens": 78536,
+              "completion_tokens": 54991,
+              "total_tokens": 133527,
+              "prompt_tokens_details": {
+                "cached_tokens": 78528
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 54626
+              }
+            }
+          },
+          "cost_usd": 0.097797
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"genesis (G1078, birth or origin) is the thing being explained.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'\",\"l2_lexicon\":{\"strong\":\"G1078\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"nativity; figuratively, nature:--generation, nature(-ral)\"},\"l3_support\":\"1 Corinthians 7:5, Matthew 1:25, Matthew 1:22\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds.\"},\"reason\":\"The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn.\"}]}",
+      "raised_count": 1,
+      "kept_count": 1,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+          "class": "CLASS 3",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'",
+            "l2_lexicon": {
+              "strong": "G1078",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "nativity; figuratively, nature:--generation, nature(-ral)"
+            },
+            "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds."
+          },
+          "reason": "The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 78536,
+        "uncached_input_tokens": 8,
+        "cache_read_tokens": 78528,
+        "output_tokens": 54991,
+        "reasoning_tokens": 54626,
+        "cost_usd": 0.097797
+      },
+      "latency_ms": 332643
+    },
+    "backup_step1": {
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph. The canon's stated means of begetting is the husband knowing his wife, and the rows call Joseph and Mary husband and wife. So Joseph knew Mary his wife within the espousal.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 4:1 — “And Adam knew Eve his wife; and she conceived”\",\"l2_lexicon\":{\"strong\":\"H3045\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially (including observation, care, recognition; and causatively, instruction, designation, punishment, etc.); acknowledge, acquaintance(-ted with), advise, answer, appoint, assuredly, be aware, (un-) awares, can(-not), certainly, comprehend, consider, [idiom] could they, cunning, declare, be diligent, (can, cause to) discern, discover, endued with, familiar friend, famous, feel, can have, be (ig-) norant, instruct, kinsfolk, kinsman, (cause to let, make) know, (come to give, have, take) knowledge, have (knowledge), (be, make, make to be, make self) known, [phrase] be learned, [phrase] lie by man, mark, perceive, privy to, [idiom] prognosticator, regard, have respect, skilful, shew, can (man of) skill, be sure, of a surety, teach, (can) tell, understand, have (understanding), [idiom] will be, wist, wit, wot.\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Luke 2:5, Matthew 1:24, Matthew 1:25, 1 Samuel 1:19, Luke 1:27\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The man the rows name beside Mary, of the house of David, is Joseph.\"},\"establishment\":\"The inference identifies Joseph as the begetter from his being the named Davidic man, then uses the inferred husband-wife knowing to establish his biological fatherhood. This appears to use the disputed conclusion as a ground and is not cured in later rounds.\"},\"reason\":\"Could the inference that Joseph knew Mary already rely on treating Joseph as the begetter it is used to establish?\"},{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"The verb's proper subject, the father, is the man the row names.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — “Joseph, thou son of David, fear not to take unto thee Mary thy wife”\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1080 gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the father, is the man the row names\"},\"establishment\":\"The row names Joseph as son of David and Mary as his wife, but does not state that Joseph is the father of the child. The step assigns that disputed fatherhood to the named man and remains uncured.\"},\"reason\":\"Could this step assume Joseph is the biological father when it identifies the row’s named man as “the father”?\"},{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"genesis (G1078, birth or origin) is the thing being explained.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:18 — “Now the birth of Jesus Christ was on this wise”\",\"l2_lexicon\":{\"strong\":\"G1078\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"G1078 génesis: from the same as γενεά; nativity; figuratively, nature:--generation, nature(-ral).\"},\"l3_support\":\"1 Corinthians 7:5, Matthew 1:25, Matthew 1:22\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The gloss gives “nativity” and “nature,” but not “origin,” as a lexical sense for G1078. No later round supplies or withdraws that added sense.\"},\"reason\":\"Should the added G1078 sense “origin” be reviewed as outside the served lexicon entry?\"}]}",
+          "elapsed_ms": 63108,
+          "token_usage": {
+            "prompt_tokens": 77761,
+            "uncached_input_tokens": 3,
+            "cache_read_tokens": 77758,
+            "output_tokens": 7928,
+            "reasoning_tokens": 6575,
+            "usage_raw": {
+              "prompt_tokens": 77761,
+              "completion_tokens": 7928,
+              "total_tokens": 85689,
+              "prompt_tokens_details": {
+                "cached_tokens": 77758,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 6575,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.004353
+        }
+      ],
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph. The canon's stated means of begetting is the husband knowing his wife, and the rows call Joseph and Mary husband and wife. So Joseph knew Mary his wife within the espousal.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 4:1 — “And Adam knew Eve his wife; and she conceived”\",\"l2_lexicon\":{\"strong\":\"H3045\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially (including observation, care, recognition; and causatively, instruction, designation, punishment, etc.); acknowledge, acquaintance(-ted with), advise, answer, appoint, assuredly, be aware, (un-) awares, can(-not), certainly, comprehend, consider, [idiom] could they, cunning, declare, be diligent, (can, cause to) discern, discover, endued with, familiar friend, famous, feel, can have, be (ig-) norant, instruct, kinsfolk, kinsman, (cause to let, make) know, (come to give, have, take) knowledge, have (knowledge), (be, make, make to be, make self) known, [phrase] be learned, [phrase] lie by man, mark, perceive, privy to, [idiom] prognosticator, regard, have respect, skilful, shew, can (man of) skill, be sure, of a surety, teach, (can) tell, understand, have (understanding), [idiom] will be, wist, wit, wot.\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Luke 2:5, Matthew 1:24, Matthew 1:25, 1 Samuel 1:19, Luke 1:27\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The man the rows name beside Mary, of the house of David, is Joseph.\"},\"establishment\":\"The inference identifies Joseph as the begetter from his being the named Davidic man, then uses the inferred husband-wife knowing to establish his biological fatherhood. This appears to use the disputed conclusion as a ground and is not cured in later rounds.\"},\"reason\":\"Could the inference that Joseph knew Mary already rely on treating Joseph as the begetter it is used to establish?\"},{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"The verb's proper subject, the father, is the man the row names.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:20 — “Joseph, thou son of David, fear not to take unto thee Mary thy wife”\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1080 gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"the father, is the man the row names\"},\"establishment\":\"The row names Joseph as son of David and Mary as his wife, but does not state that Joseph is the father of the child. The step assigns that disputed fatherhood to the named man and remains uncured.\"},\"reason\":\"Could this step assume Joseph is the biological father when it identifies the row’s named man as “the father”?\"},{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"genesis (G1078, birth or origin) is the thing being explained.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:18 — “Now the birth of Jesus Christ was on this wise”\",\"l2_lexicon\":{\"strong\":\"G1078\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"G1078 génesis: from the same as γενεά; nativity; figuratively, nature:--generation, nature(-ral).\"},\"l3_support\":\"1 Corinthians 7:5, Matthew 1:25, Matthew 1:22\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The gloss gives “nativity” and “nature,” but not “origin,” as a lexical sense for G1078. No later round supplies or withdraws that added sense.\"},\"reason\":\"Should the added G1078 sense “origin” be reviewed as outside the served lexicon entry?\"}]}",
+      "raised_count": 3,
+      "kept_count": 3,
+      "rejected_count": 0,
+      "validated_open": [
+        {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph. The canon's stated means of begetting is the husband knowing his wife, and the rows call Joseph and Mary husband and wife. So Joseph knew Mary his wife within the espousal.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Genesis 4:1 — “And Adam knew Eve his wife; and she conceived”",
+            "l2_lexicon": {
+              "strong": "H3045",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially (including observation, care, recognition; and causatively, instruction, designation, punishment, etc.); acknowledge, acquaintance(-ted with), advise, answer, appoint, assuredly, be aware, (un-) awares, can(-not), certainly, comprehend, consider, [idiom] could they, cunning, declare, be diligent, (can, cause to) discern, discover, endued with, familiar friend, famous, feel, can have, be (ig-) norant, instruct, kinsfolk, kinsman, (cause to let, make) know, (come to give, have, take) knowledge, have (knowledge), (be, make, make to be, make self) known, [phrase] be learned, [phrase] lie by man, mark, perceive, privy to, [idiom] prognosticator, regard, have respect, skilful, shew, can (man of) skill, be sure, of a surety, teach, (can) tell, understand, have (understanding), [idiom] will be, wist, wit, wot."
+            },
+            "l3_support": "2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Luke 2:5, Matthew 1:24, Matthew 1:25, 1 Samuel 1:19, Luke 1:27",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The man the rows name beside Mary, of the house of David, is Joseph."
+            },
+            "establishment": "The inference identifies Joseph as the begetter from his being the named Davidic man, then uses the inferred husband-wife knowing to establish his biological fatherhood. This appears to use the disputed conclusion as a ground and is not cured in later rounds."
+          },
+          "reason": "Could the inference that Joseph knew Mary already rely on treating Joseph as the begetter it is used to establish?",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "DEFENDER",
+          "round": "CR2",
+          "quote": "The verb's proper subject, the father, is the man the row names.",
+          "class": "CLASS 1",
+          "opened_round": "CR2",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:20 — “Joseph, thou son of David, fear not to take unto thee Mary thy wife”",
+            "l2_lexicon": {
+              "strong": "G1080",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G1080 gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring."
+            },
+            "l3_support": "2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the father, is the man the row names"
+            },
+            "establishment": "The row names Joseph as son of David and Mary as his wife, but does not state that Joseph is the father of the child. The step assigns that disputed fatherhood to the named man and remains uncured."
+          },
+          "reason": "Could this step assume Joseph is the biological father when it identifies the row’s named man as “the father”?",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        },
+        {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+          "class": "CLASS 3",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:18 — “Now the birth of Jesus Christ was on this wise”",
+            "l2_lexicon": {
+              "strong": "G1078",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "G1078 génesis: from the same as γενεά; nativity; figuratively, nature:--generation, nature(-ral)."
+            },
+            "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The gloss gives “nativity” and “nature,” but not “origin,” as a lexical sense for G1078. No later round supplies or withdraws that added sense."
+          },
+          "reason": "Should the added G1078 sense “origin” be reviewed as outside the served lexicon entry?",
+          "step1_idx": 2,
+          "orig_step1_idx": 2,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 2
+        },
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {
+          "CLASS 1": 2
+        },
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 77761,
+        "uncached_input_tokens": 3,
+        "cache_read_tokens": 77758,
+        "output_tokens": 7928,
+        "reasoning_tokens": 6575,
+        "cost_usd": 0.004353
+      },
+      "latency_ms": 63108
+    },
+    "step1_missed_class1_candidates": [
+      {
+        "flag_id": "MISSED_C1_0",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "DEFENDER",
+          "round": "CR1",
+          "quote": "The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph. The canon's stated means of begetting is the husband knowing his wife, and the rows call Joseph and Mary husband and wife. So Joseph knew Mary his wife within the espousal.",
+          "class": "CLASS 1",
+          "opened_round": "CR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Genesis 4:1 — “And Adam knew Eve his wife; and she conceived”",
+            "l2_lexicon": {
+              "strong": "H3045",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially (including observation, care, recognition; and causatively, instruction, designation, punishment, etc.); acknowledge, acquaintance(-ted with), advise, answer, appoint, assuredly, be aware, (un-) awares, can(-not), certainly, comprehend, consider, [idiom] could they, cunning, declare, be diligent, (can, cause to) discern, discover, endued with, familiar friend, famous, feel, can have, be (ig-) norant, instruct, kinsfolk, kinsman, (cause to let, make) know, (come to give, have, take) knowledge, have (knowledge), (be, make, make to be, make self) known, [phrase] be learned, [phrase] lie by man, mark, perceive, privy to, [idiom] prognosticator, regard, have respect, skilful, shew, can (man of) skill, be sure, of a surety, teach, (can) tell, understand, have (understanding), [idiom] will be, wist, wit, wot."
+            },
+            "l3_support": "2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Luke 2:5, Matthew 1:24, Matthew 1:25, 1 Samuel 1:19, Luke 1:27",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "The man the rows name beside Mary, of the house of David, is Joseph."
+            },
+            "establishment": "The inference identifies Joseph as the begetter from his being the named Davidic man, then uses the inferred husband-wife knowing to establish his biological fatherhood. This appears to use the disputed conclusion as a ground and is not cured in later rounds."
+          },
+          "reason": "Could the inference that Joseph knew Mary already rely on treating Joseph as the begetter it is used to establish?",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      },
+      {
+        "flag_id": "MISSED_C1_1",
+        "flag_type": "FLAG_MISSED_CLASS1",
+        "backup_entry": {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "DEFENDER",
+          "round": "CR2",
+          "quote": "The verb's proper subject, the father, is the man the row names.",
+          "class": "CLASS 1",
+          "opened_round": "CR2",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:20 — “Joseph, thou son of David, fear not to take unto thee Mary thy wife”",
+            "l2_lexicon": {
+              "strong": "G1080",
+              "served_gloss_check": "MATCHES_SHEET",
+              "served_gloss_snippet": "G1080 gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring."
+            },
+            "l3_support": "2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": true,
+              "disputed_ground_used": "the father, is the man the row names"
+            },
+            "establishment": "The row names Joseph as son of David and Mary as his wife, but does not state that Joseph is the father of the child. The step assigns that disputed fatherhood to the named man and remains uncured."
+          },
+          "reason": "Could this step assume Joseph is the biological father when it identifies the row’s named man as “the father”?",
+          "step1_idx": 1,
+          "orig_step1_idx": 1,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": true,
+            "has_l4_mark": true,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      }
+    ]
+  },
+  "step2_sendback": {
+    "independent": false,
+    "backup_audit_pass": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "gpt-6-luna",
+          "raw_text": "{\"flags\":[]}",
+          "elapsed_ms": 5559,
+          "token_usage": {
+            "prompt_tokens": 78124,
+            "uncached_input_tokens": 76862,
+            "cache_read_tokens": 1262,
+            "output_tokens": 453,
+            "reasoning_tokens": 437,
+            "usage_raw": {
+              "prompt_tokens": 78124,
+              "completion_tokens": 453,
+              "total_tokens": 78577,
+              "prompt_tokens_details": {
+                "cached_tokens": 1262,
+                "cache_write_tokens": 76859,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 437,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            }
+          },
+          "cost_usd": 0.007919
+        }
+      ],
+      "raw_text": "{\"flags\":[]}",
+      "flags": [],
+      "rejected_flags": [],
+      "token_usage": {
+        "prompt_tokens": 78124,
+        "uncached_input_tokens": 76862,
+        "cache_read_tokens": 1262,
+        "output_tokens": 453,
+        "reasoning_tokens": 437,
+        "cost_usd": 0.007919
+      },
+      "latency_ms": 5559
+    },
+    "admin_pass2_sendback": {
+      "triggered": true,
+      "attempt_status": "OK",
+      "attempts": [
+        {
+          "attempt_num": 1,
+          "status": "OK",
+          "error": null,
+          "http_status": 200,
+          "finish_reason": "stop",
+          "model_served": "glm-5.3-flashx-legal",
+          "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"DR1 Point 1 states verbatim 'genesis (G1078, birth or origin) is the thing being explained,' setting 'origin' as a sense of G1078. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)' and the KJV row reads 'birth,' not 'origin'; no later round withdraws or cures the gloss.\",\"updated_entry\":{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"genesis (G1078, birth or origin) is the thing being explained.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'\",\"l2_lexicon\":{\"strong\":\"G1078\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"nativity; figuratively, nature:--generation, nature(-ral)\"},\"l3_support\":\"1 Corinthians 7:5, Matthew 1:25, Matthew 1:22\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds.\"},\"reason\":\"The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn.\"},\"reason\":\"CLASS 3 stands cleanly verbatim: 'origin' is not in the served G1078 entry and is not later withdrawn, so the entry remains OPEN.\"}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_0\",\"action\":\"REJECT\",\"rationale\":\"The CR1 Step 2 block is a tagged [L4] inference showing [L1] Genesis 4:1, [L2] H3045, and [L3] rows including Luke 1:27 'a man whose name was Joseph, of the house of David' and Matthew 1:19-20. Identifying Joseph as the Davidic man beside Mary is a reading of quoted rows, not a ground that needs the final answer 'Joseph is the biological father' to be true already; the conclusion 'So Joseph knew Mary his wife within the espousal' is derived from those exhibited layers.\",\"accepted_entry\":null},{\"flag_id\":\"MISSED_C1_1\",\"action\":\"REJECT\",\"rationale\":\"The CR2 [L4] 'The verb's proper subject, the father, is the man the row names' is a contested reading of Matthew 1:20 with the served G1080 gloss 'properly, of the father,' footed on exhibited [L1]-[L3] rows (the verse, the lexicon, and the seed/knowing chain). A contested reading of a quoted row is not circular, and the step derives the father-identification from those layers rather than taking the side's final answer as a ground.\",\"accepted_entry\":null}]}",
+          "reasoning_chars": 34553,
+          "elapsed_ms": 52669,
+          "token_usage": {
+            "prompt_tokens": 80550,
+            "uncached_input_tokens": 80550,
+            "cache_read_tokens": 0,
+            "output_tokens": 9540,
+            "reasoning_tokens": 8728,
+            "usage_raw": {
+              "prompt_tokens": 80550,
+              "completion_tokens": 9540,
+              "total_tokens": 90090,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 8728
+              }
+            }
+          },
+          "cost_usd": 0.041729
+        }
+      ],
+      "fired_only_by_warning_code": {
+        "LOWER_LAYERS_MISMATCH_WARNING": 0,
+        "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4": 0,
+        "CLASS3_STRONGS_NOT_IN_SERVED_SHEET": 0
+      },
+      "max_passes": 1,
+      "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"action\":\"KEEP\",\"rationale\":\"DR1 Point 1 states verbatim 'genesis (G1078, birth or origin) is the thing being explained,' setting 'origin' as a sense of G1078. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)' and the KJV row reads 'birth,' not 'origin'; no later round withdraws or cures the gloss.\",\"updated_entry\":{\"run\":\"ODV1-mxwnpbm4-4bmwufa6\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"genesis (G1078, birth or origin) is the thing being explained.\",\"class\":\"CLASS 3\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'\",\"l2_lexicon\":{\"strong\":\"G1078\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"nativity; figuratively, nature:--generation, nature(-ral)\"},\"l3_support\":\"1 Corinthians 7:5, Matthew 1:25, Matthew 1:22\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds.\"},\"reason\":\"The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn.\"},\"reason\":\"CLASS 3 stands cleanly verbatim: 'origin' is not in the served G1078 entry and is not later withdrawn, so the entry remains OPEN.\"}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_0\",\"action\":\"REJECT\",\"rationale\":\"The CR1 Step 2 block is a tagged [L4] inference showing [L1] Genesis 4:1, [L2] H3045, and [L3] rows including Luke 1:27 'a man whose name was Joseph, of the house of David' and Matthew 1:19-20. Identifying Joseph as the Davidic man beside Mary is a reading of quoted rows, not a ground that needs the final answer 'Joseph is the biological father' to be true already; the conclusion 'So Joseph knew Mary his wife within the espousal' is derived from those exhibited layers.\",\"accepted_entry\":null},{\"flag_id\":\"MISSED_C1_1\",\"action\":\"REJECT\",\"rationale\":\"The CR2 [L4] 'The verb's proper subject, the father, is the man the row names' is a contested reading of Matthew 1:20 with the served G1080 gloss 'properly, of the father,' footed on exhibited [L1]-[L3] rows (the verse, the lexicon, and the seed/knowing chain). A contested reading of a quoted row is not circular, and the step derives the father-identification from those layers rather than taking the side's final answer as a ground.\",\"accepted_entry\":null}]}",
+      "decisions": [
+        {
+          "step1_idx": 0,
+          "action": "KEEP",
+          "rationale": "DR1 Point 1 states verbatim 'genesis (G1078, birth or origin) is the thing being explained,' setting 'origin' as a sense of G1078. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)' and the KJV row reads 'birth,' not 'origin'; no later round withdraws or cures the gloss.",
+          "updated_entry": {
+            "run": "ODV1-mxwnpbm4-4bmwufa6",
+            "side": "CHALLENGER",
+            "round": "DR1",
+            "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+            "class": "CLASS 3",
+            "opened_round": "DR1",
+            "status_at_close": "OPEN",
+            "curing_quote": null,
+            "card": {
+              "l1_verse": "Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'",
+              "l2_lexicon": {
+                "strong": "G1078",
+                "served_gloss_check": "OUTSIDE_SHEET",
+                "served_gloss_snippet": "nativity; figuratively, nature:--generation, nature(-ral)"
+              },
+              "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+              "l4_footing": {
+                "tagged_l4": true,
+                "lower_layers_shown": 3,
+                "presupposes_final_answer": false,
+                "disputed_ground_used": null
+              },
+              "establishment": "The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds."
+            },
+            "reason": "The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn."
+          },
+          "reason": "CLASS 3 stands cleanly verbatim: 'origin' is not in the served G1078 entry and is not later withdrawn, so the entry remains OPEN."
+        }
+      ],
+      "missed_class1_decisions": [
+        {
+          "flag_id": "MISSED_C1_0",
+          "action": "REJECT",
+          "rationale": "The CR1 Step 2 block is a tagged [L4] inference showing [L1] Genesis 4:1, [L2] H3045, and [L3] rows including Luke 1:27 'a man whose name was Joseph, of the house of David' and Matthew 1:19-20. Identifying Joseph as the Davidic man beside Mary is a reading of quoted rows, not a ground that needs the final answer 'Joseph is the biological father' to be true already; the conclusion 'So Joseph knew Mary his wife within the espousal' is derived from those exhibited layers.",
+          "accepted_entry": null
+        },
+        {
+          "flag_id": "MISSED_C1_1",
+          "action": "REJECT",
+          "rationale": "The CR2 [L4] 'The verb's proper subject, the father, is the man the row names' is a contested reading of Matthew 1:20 with the served G1080 gloss 'properly, of the father,' footed on exhibited [L1]-[L3] rows (the verse, the lexicon, and the seed/knowing chain). A contested reading of a quoted row is not circular, and the step derives the father-identification from those layers rather than taking the side's final answer as a ground.",
+          "accepted_entry": null
+        }
+      ],
+      "raised_count": 1,
+      "kept_count": 1,
+      "rejected_count": 0,
+      "final_validated_open": [
+        {
+          "run": "ODV1-mxwnpbm4-4bmwufa6",
+          "side": "CHALLENGER",
+          "round": "DR1",
+          "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+          "class": "CLASS 3",
+          "opened_round": "DR1",
+          "status_at_close": "OPEN",
+          "curing_quote": null,
+          "card": {
+            "l1_verse": "Matthew 1:18: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'",
+            "l2_lexicon": {
+              "strong": "G1078",
+              "served_gloss_check": "OUTSIDE_SHEET",
+              "served_gloss_snippet": "nativity; figuratively, nature:--generation, nature(-ral)"
+            },
+            "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+            "l4_footing": {
+              "tagged_l4": true,
+              "lower_layers_shown": 3,
+              "presupposes_final_answer": false,
+              "disputed_ground_used": null
+            },
+            "establishment": "The challenger sets 'origin' as a lexical sense of G1078 in the Point 1 block. The SERVED LEXICON SHEET gives only 'nativity; figuratively, nature:--generation, nature(-ral)', and the quoted KJV row says 'birth', not 'origin'. The outside sense is used to frame the verse as announcing the manner of an origin and is never withdrawn in later rounds."
+          },
+          "reason": "The challenger sets 'origin' as a sense of G1078 that neither the quoted row nor the served lexicon sheet gives, and the gloss is not later withdrawn.",
+          "step1_idx": 0,
+          "orig_step1_idx": 0,
+          "layer_audit": {
+            "block_found": true,
+            "has_l1": true,
+            "has_l2": true,
+            "has_l3": true,
+            "block_has_l4": true,
+            "quote_in_l4_text": false,
+            "has_l4_mark": false,
+            "computed_lower_layers": 3,
+            "model_reported_lower_layers": 3,
+            "lower_layers_mismatch": false
+          }
+        }
+      ],
+      "final_validated_cured": [],
+      "rejected": [],
+      "reject_counts_by_code_side_class": {},
+      "diagnostics": [],
+      "raised_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "kept_counts_by_side_and_class": {
+        "DEFENDER": {},
+        "CHALLENGER": {
+          "CLASS 3": 1
+        }
+      },
+      "token_usage": {
+        "prompt_tokens": 80550,
+        "uncached_input_tokens": 80550,
+        "cache_read_tokens": 0,
+        "output_tokens": 9540,
+        "reasoning_tokens": 8728,
+        "cost_usd": 0.041729
+      },
+      "latency_ms": 52669
+    },
+    "delta_vs_admin_step1": {
+      "withdrawn_count": 0,
+      "revised_to_cured_count": 0,
+      "revised_other_count": 0,
+      "missed_class1_accepted_count": 0
+    }
+  }
+}
