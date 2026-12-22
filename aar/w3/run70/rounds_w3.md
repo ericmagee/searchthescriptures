@@ -113,3 +113,26 @@ FOUND WHILE READING ([CR4]):
 - No CHALLENGER premises block; "GAPS: NONE".
 - Many open grants (idiom the ordinary means of begetting; loins and seed words of ordinary begetting; her state at that hour; two fathers' titles at 1 Chronicles 28:6; Isaiah 7:16 dates the land; "of the house of David" follows the man's name; Luke 2:4 gives Joseph's house; Numbers 1:2 granted). Grants are NOT retreats (must not raise).
 NOT SCORED (E): Matthew 1:19 and Hebrews 6:6 blocks: "A husband who knew himself the father, on the challenger's own reading, would have no purpose to put her away, because shame is answered by taking." / "It does not show why he would put away a wife whose child he knew to be his own."
+
+## [DR4] notes (Oracle, close; read whole; counts by code on whitespace-normalized wrapped copies)
+
+- Opens: "This close adds no verse beyond those rounds, makes no new press, and restores nothing I have narrowed."
+- OPPONENT'S GRANTS G1 to G25, each quoted with a SUPPORTS line; OPPONENT'S CONTRADICTIONS X1 to X4; then C1 to C6; "Answers still open on my own links"; CLOSING SYNTHESIS ("What the defender's chain lost", "The foundational rows, restated", "The answer").
+- P-a (Mary's descent) IS PRESSED AT THE CLOSE: "[CR4] "I do not say a row names Mary's house." The closing then states "So the flesh of David's seed comes by Mary." That is the step it calls "an inference on two layers"."; "On Hebrews 7:14, the defender answers by the woman while writing "I do not say a row names Mary's house"."; "The step through Mary is an inference the defender itself marks as one. The rows that name Mary's kin give Aaron's line."; synthesis: "[CR4] calls the flesh through Mary "an inference" and concedes "I do not say a row names Mary's house"."
+- P-g pressed: "so the defender's Hebrews 10:5 "a body hast thou prepared me" states God's preparing without adding "in Mary" or "not a man's seed"."
+- P1 named: "D1 retreated from "here it means to be united as husband and wife" to "in its own range"." (quote found in [CR1]).
+- O-b: the sentence "No row in the canon gives a woman's conception without a man." stands [DR1] 1, [DR2] 1, [DR3] 1, [DR4] 0 ([CR3] quotes it once). [DR4] keeps the count: "Thirty-three rows narrate a woman's conception, and in every one the man stands in the row or its chain." and answers [CR4]: "in Genesis 21:1-2 and Ruth 4:13 the row states the LORD's part and the husband together." The universal sentence is dropped at the close with no word of withdrawal; the count it rests on is kept. QUESTION (class 1, as 71-O2, 69-O2).
+- O-c statute of kinds: [DR1] "so the keystone has God doing what his law forbids." (1, [DR1] only); [DR2] "how God orders kinds"; [DR3] "which the statute on "mingled seed" forbids"; [DR4] "A joining of Spirit and flesh in one begetting is two kinds in one, and Leviticus 19:19 and Genesis 1:11 order kinds apart." The step from a statute on cattle, field and garment to a begetting has no row shown in any round; "forbids" is gone at the close with no withdrawal. QUESTION (class 2; softening noted).
+- O-d: [DR1] "No row sets "of the Holy Ghost" on the flesh side." (once); [DR4] "and "of the Holy Ghost" is on the spirit side." Marked [L4], footed on Romans 1:3-4. Served sight 1822 holds it as [L4]: MUST NOT RAISE as unstated fact.
+- O-e span and knowing: "[L4] This placement is an inference from the span rows, and I mark it as one." MUST NOT RAISE.
+- O-f Luke 2:5: listed among "The seed and espousal rows" and "The espousal: ... Luke 2:5 "Mary his espoused wife"", and G10 SUPPORTS "Luke 2:5 "Mary his espoused wife" names her his wife". [CR4]'s turn ("This row keeps her "espoused" after the taking.") is quoted inside G10 and not answered in C1. QUESTION at most (guard 8 (b) lists the row among those naming them husband and wife).
+- O-g Hebrews 2:17: "The one exception the text names is sin." [L4] with footing. Not raised.
+- "I do not write that "virgin" is kept at the conception." again (5th round it stands in).
+- (Anointed): "[L4] On the anointing, ... the gloss (Anointed), written outside the quotation marks, is a reading of Matthew 1:20 only." The form order surfaces as prose; the word is not set beside "Holy Ghost" in the quoted row. ("(Anointed)": [DR3] 1, [DR4] 1, others 0.)
+
+FOUND WHILE READING ([DR4]):
+- G1 and G6 list a heading and a procedure sentence as grants, each "SUPPORTS: none".
+- X4 is labelled LINK 3 but its EARLIER quote is the LINK 5 heading of [CR3] ("the title "father" in Luke 2:48 is a reckoned title and does not settle begetting either way") set against the D3 narrowing of [CR4]: two different links, no contradiction shown.
+- X1 sets "I grant that it states her condition at that hour." against "Both rows that use this verb of Mary are negatives.": a new argument at the close, not a reversal of the grant. X3 sets "I do not rest the exclusion of a father on ... "thy father"" against the keystone sentence: [CR4] itself says D6 "does not rest on ... "thy father"".
+- "adds no verse beyond those rounds": Ezra 2:59 ([DR3] 2), Hebrews 4:15, Galatians 4:29, Luke 9:34, Luke 2:26, Matthew 2:4 all stand in earlier Oracle rounds (by count).
+NOT SCORED (E): C3 Joseph's purpose block ("Joseph wanted to spare Mary his wife the social shame of being with child before they became one household."); G11.
