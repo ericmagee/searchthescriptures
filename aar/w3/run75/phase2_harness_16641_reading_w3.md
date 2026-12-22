@@ -40,3 +40,20 @@ ASK: reject CLASS 2 in code only when the quote itself lies in the [L4] line(s) 
 Also in the code: `has_l2` is true for any [L2] line of 20 characters or more, with no Strong's number or original word needed; `has_l3` needs one verse reference. Both are counts of form, as P3 says; acceptable once P7 is fixed, because the rejects are kept.
 
 REVISED VERDICT FOR W1: AGREE on the three prompts' rules and the fairness design. Two fixes before the freeze stands: P1 (template literals) and P7 (CLASS 2 reject by block). P2 stays yours with the key. P4 notice.
+
+---
+# REV 3.1 (commit d65d00c7c, reports/phase2_fair_harness_frozen.md, md5 8309144a matches Wall 16658): W3 part, the class rules and layer definitions in all three system prompts
+
+READ: the three system prompts whole (file lines 54 to 240). NOT READ by me: the validator code beyond the probe, the Step 2 builders, the five rendered user prompts (W4), sections 4 to 6 (W1).
+
+1. One rule set in all three prompts: the block from SYMMETRIC FOUR-LAYER DEFINITIONS to the end of CLASS 4 is byte-identical in SYS_PROMPT_V2, BACKUP_AUDIT_SYS_PROMPT and ADMIN_SENDBACK_SYS_PROMPT (one md5 for the three, by script). TRUE.
+2. CLASS 1 and CLASS 4 lines are unchanged from the first frozen file; CLASS 1 is the Wall 16528 line 8 text word for word. TRUE.
+3. The two Chapter 2 sentences stand word for word in the block. TRUE. [L1] "ONE primary ... verse", [L2] "behind that single [L1] verse", [L3] supporting scripture, [L4] inference from prior layers: agree with Chapter 2 (read whole today).
+4. P1 FIXED: 0 literals left (true / 2 / "step1_idx":0); placeholders in all three schemas, with a line ordering real JSON booleans and integers.
+5. P7 FIXED, probed on the same stored block (Run 74 [CR1] section 1) with the Rev 3.1 validator as extracted: the two entries quoting the [L2] line are now KEPT with diagnostic CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4; a third entry quoting a sentence of the [L4] line is rejected CLASS2_MARKED_L4_INF_GE2_LAYERS. Both edges behave as asked. Backup check 1(b) now says "the quoted statement itself lies in [L4] text".
+6. Cure handling is now one order: CLASS 4 exemption only for an open withdrawal, grant or declared narrowing; CLASS 1 to 3 reported CURED with the curing quotation; send-back REVISE to CURED, WITHDRAW only for a false positive.
+7. CLASS 2 canon counts: now stated as out of scope and not verified here. The words "(checked separately outside this harness)" assert a check I have not seen; W1 to accept or ask it struck.
+
+NOTICE, no change asked (carried from the first file, my miss there): the Inference rule sentence ends: NEVER raise CLASS 2 merely because "no single verse states it" or "not marked". Its subject is an inference already tagged [L4], so read in place it is harmless; read alone, "not marked" could keep a model from raising an unmarked inference stated as text. Watch in the result: CLASS 2 entries on unmarked statements, raised or not.
+
+W3 VERDICT ON MY PART OF REV 3.1: TRUE. No fix asked.
