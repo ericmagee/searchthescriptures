@@ -1,3 +1,8 @@
+import {
+  isBadTestimonyDashboardEnabled,
+  renderBadTestimonyDashboardTranscriptSection,
+  resolveBadTestimonyDashboardConfig,
+} from '../core/bad_testimony_dashboard.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { buildRuling176SeatTrail, hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
@@ -1102,6 +1107,7 @@ export function formatDebateMarkdown(
   const namedHowToRead = nameGuards(howToRead, guardsTitleMap);
   const namedRoundsSec = nameGuards(roundsSec, guardsTitleMap);
   const namedSynthSec = nameGuards(synthSec, guardsTitleMap);
+  const dashboardSec = renderBadTestimonyDashboardTranscriptSection(cp.bad_testimony_dashboard, seated);
   const namedJudgesSec = nameGuards(judgesSec, guardsTitleMap);
 
   // P0-21: Place ## Result at the top immediately under # TRUTH App Debate
@@ -1120,6 +1126,7 @@ export function formatDebateMarkdown(
     namedHowToRead,
     namedRoundsSec,
     namedSynthSec,
+    dashboardSec,
     namedJudgesSec,
     removedSec,
     completeStamp,
@@ -1535,6 +1542,9 @@ export function resolveStageErrorEngine(cp: DebateCheckpoint, stage: string): st
   if (s === 'SYNTHESIS') {
     return cp.seats?.synthesis?.seat || cp.seats?.synthesis?.api_model || 'ember11';
   }
+  if (s === 'BAD_TESTIMONY_DASHBOARD') {
+    return resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).adminModel;
+  }
   if (s === 'MID_DEBATE_GRANTS_R2' || s === 'MID_DEBATE_GRANTS_R3') {
     return cp.seats?.enforcer2?.seat || cp.seats?.enforcer?.seat || 'enforcer2';
   }
@@ -1696,6 +1706,9 @@ export async function stageEarlySave(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  const nextStage = isBadTestimonyDashboardEnabled(cp.request?.bad_testimony_dashboard)
+    ? 'BAD_TESTIMONY_DASHBOARD'
+    : 'PANEL_BUILD';
   try {
     const res = await transports.db.recordDebateRow({
       payload: buildRecordDebateRowBody(cp, false),
@@ -1711,14 +1724,14 @@ export async function stageEarlySave(
       debate_id: res.debate_id,
       save_failed: false,
       salvage_written: stillUnreplacedSalvage,
-      stage_cursor: 'PANEL_BUILD',
+      stage_cursor: nextStage,
     };
   } catch (err) {
     console.error('[debate-engine-ts] EARLY_SAVE record_debate_row failed:', err);
     return {
       ...cp,
       save_failed: true,
-      stage_cursor: 'PANEL_BUILD',
+      stage_cursor: nextStage,
     };
   }
 }

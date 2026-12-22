@@ -1,4 +1,12 @@
+import {
+  appendDashboardBlockToUserMessages,
+  appendDashboardPartAToUserMessages,
+  appendDashboardPartBToUserMessages,
+  formatDashboardPartBBlock,
+  type BadTestimonyDashboardState,
+} from '../core/bad_testimony_dashboard.ts';
 import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.ts';
+import { evaluateDashboardSignOffWithOptionalRetry } from './stages_dashboard.ts';
 import {
   buildCureCacheKey,
   extractLineL4Spans,
@@ -828,7 +836,9 @@ function buildSeatJudgeMessages(
 
   // Wave BJ (`v0.73.0`): live debates use the clean atomic Verdict Ledger prompt
   // carrying all neutral record reports and verbatim Ruling 171 anti-drift mantras.
-  return buildVerdictLedgerJudgeMessages(
+  // Bad Testimony Dashboard Part A (code-only Positions page: quotations only) is appended
+  // last ONLY when enabled; 100% untouched when disabled/empty.
+  const baseJudgeMsgs = buildVerdictLedgerJudgeMessages(
     {
       topic: cp.request.topic,
       rounds: cp.rounds,
@@ -846,6 +856,7 @@ function buildSeatJudgeMessages(
     },
     checklist,
   );
+  return appendDashboardPartAToUserMessages(baseJudgeMsgs, cp.bad_testimony_dashboard);
 }
 
 // ============================================================================
@@ -1545,12 +1556,14 @@ async function runWaveBjCentralEnforcer(
   const newLogs = [...cp.enforcer_log];
   const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   let refTable: EnforcerReferenceTable = { items: [] };
+  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
 
   if (transports && enfSeat) {
     const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
     const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
     const baseMsgs = buildCentralEnforcerMessages(cp.rounds, checklist, grantsListsBlock);
-    const msgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
+    const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
+    const msgs = appendDashboardBlockToUserMessages(postureMsgs, updatedDashboard);
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
     const t0 = Date.now();
     try {
@@ -1567,6 +1580,26 @@ async function runWaveBjCentralEnforcer(
         messages: msgs,
       });
       newCosts.push(toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER', enfSeat.seat, enfSeat.api_model, res));
+      if (updatedDashboard?.enabled) {
+        updatedDashboard = await evaluateDashboardSignOffWithOptionalRetry(
+          cp,
+          updatedDashboard,
+          transports,
+          {
+            seat: enfSeat.seat,
+            role: 'central_enforcer',
+            fam: enfSeat.fam,
+            model: enfSeat.api_model,
+            stage: 'WAVE_BJ_CENTRAL_ENFORCER',
+            baseMessages: msgs,
+            firstReplyText: res.text,
+            maxTokens: seatMaxTokens(enfSeat),
+            timeoutMs: PANEL_CALL_TIMEOUT_MS,
+            stepDeadlineMs,
+            addedCosts: newCosts,
+          },
+        );
+      }
       const obj = parseWaveBjJsonObject(res.text);
       const rawItems = Array.isArray(obj?.items) ? obj.items : [];
       const mappedRaw: EnforcerReferenceItem[] = rawItems
@@ -1637,6 +1670,9 @@ async function runWaveBjCentralEnforcer(
     ...cp,
     canonical_checklist: checklist,
     central_enforcer_ref: refTable,
+    ...(updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
+      ? { bad_testimony_dashboard: updatedDashboard }
+      : {}),
     wave_bj_phase: null,
     wave_bj_recon_replies: undefined,
     wave_bj_blind_majority_disagreed: undefined,
@@ -1964,6 +2000,15 @@ async function runWaveBjReconPhaseForOutcomes(
 
   const repliesBySeat: Record<string, ReconsiderationReply[]> = {};
   const threadsBySeat = new Map<string, Array<{ role: string; content: string }>>();
+  const reconRepliesRaw: Array<{
+    seat: string;
+    fam: ModelSeatConfig['fam'];
+    model: string;
+    msgs: Array<{ role: string; content: string }>;
+    text: string;
+    maxTokens: number;
+  }> = [];
+  const partBBlock = formatDashboardPartBBlock(cp.bad_testimony_dashboard);
   let totalItemsSent = 0;
   let madeLlmCalls = false;
 
@@ -1973,7 +2018,7 @@ async function runWaveBjReconPhaseForOutcomes(
       const dualAlarm = Boolean(j.derived_outcome?.dual_self_supported_alarm);
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       threadsBySeat.set(j.seat, baseThread);
-      if (!transports || (diffs.length === 0 && !dualAlarm)) {
+      if (!transports || (diffs.length === 0 && !dualAlarm && !partBBlock)) {
         repliesBySeat[j.seat] = [];
         return;
       }
@@ -1985,7 +2030,10 @@ async function runWaveBjReconPhaseForOutcomes(
         api_model: j.api_model,
       };
       const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm);
-      const msgs = [...baseThread, { role: 'user', content: userPrompt }];
+      const msgs = appendDashboardPartBToUserMessages(
+        [...baseThread, { role: 'user', content: userPrompt }],
+        cp.bad_testimony_dashboard,
+      );
       const t0 = Date.now();
       try {
         const res = await transports.llm.call({
@@ -2002,6 +2050,14 @@ async function runWaveBjReconPhaseForOutcomes(
         });
         addedCosts.push(toCallCostEntry('WAVE_BJ_RECONSIDERATION', j.seat, j.api_model, res));
         threadsBySeat.set(j.seat, [...msgs, { role: 'assistant', content: res.text }]);
+        reconRepliesRaw.push({
+          seat: j.seat,
+          fam: j.fam,
+          model: j.api_model,
+          msgs,
+          text: res.text,
+          maxTokens: seatMaxTokens(seatCfg),
+        });
         const obj = parseWaveBjJsonObject(res.text);
         const diffById = new Map(diffs.map(d => [d.item_id.trim().toUpperCase(), d]));
         let usedWholeLedgerFallback = false;
@@ -2056,6 +2112,16 @@ async function runWaveBjReconPhaseForOutcomes(
           `Parsed ${parsedReplies.length}/${diffs.length} structured reconsideration replies` +
           (usedWholeLedgerFallback ? ' (B3 whole-ledger diff-restricted fallback)' : '') +
           (missingIds.length > 0 ? `; missing=[${missingIds.join(',')}]` : '');
+        const sentReconUserContent = msgs[msgs.length - 1]?.content || userPrompt;
+        const loggedReconPrompt =
+          sentReconUserContent.length <= 4000
+            ? sentReconUserContent
+            : partBBlock && !sentReconUserContent.slice(0, 4000).includes(partBBlock.slice(0, 40))
+              ? `${sentReconUserContent.slice(0, Math.max(0, 4000 - Math.min(partBBlock.length, 2400) - 16))}\n...\n${partBBlock.slice(0, 2400)}`
+              : sentReconUserContent.slice(0, 4000);
+        const reconItemLabel =
+          diffs.map(d => d.item_id).join(',') ||
+          (dualAlarm ? 'RULING-176-ALARM' : 'BAD-TESTIMONY-PART-B');
         addedLogs.push({
           run_token: cp.run_token,
           seat: j.seat,
@@ -2063,10 +2129,10 @@ async function runWaveBjReconPhaseForOutcomes(
           judge_model: j.api_model,
           kind: 'sendback',
           rule: 'E-RECON',
-          item: diffs.map(d => d.item_id).join(',') || 'RULING-176-ALARM',
+          item: reconItemLabel,
           cure_status: reconStatus,
           cure_reason: reconNote,
-          prompt_sent: userPrompt.slice(0, 4000),
+          prompt_sent: loggedReconPrompt,
           full_reply: res.text,
           at: new Date().toISOString(),
         });
@@ -2081,7 +2147,9 @@ async function runWaveBjReconPhaseForOutcomes(
           judge_model: j.api_model,
           kind: 'sendback',
           rule: 'E-RECON',
-          item: diffs.map(d => d.item_id).join(',') || 'RULING-176-ALARM',
+          item:
+            diffs.map(d => d.item_id).join(',') ||
+            (dualAlarm ? 'RULING-176-ALARM' : 'BAD-TESTIMONY-PART-B'),
           cure_status: 'ERROR',
           cure_reason: `Reconsideration error (prior grades stand): ${msg.slice(0, 240)}`,
           reply_error: msg,
@@ -2097,6 +2165,30 @@ async function runWaveBjReconPhaseForOutcomes(
       : j,
   );
 
+  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  if (updatedDashboard?.enabled && reconRepliesRaw.length > 0) {
+    for (const rr of reconRepliesRaw) {
+      updatedDashboard = await evaluateDashboardSignOffWithOptionalRetry(
+        cp,
+        updatedDashboard,
+        transports,
+        {
+          seat: rr.seat,
+          role: 'blind_judge',
+          fam: rr.fam,
+          model: rr.model,
+          stage: 'WAVE_BJ_RECONSIDERATION',
+          baseMessages: rr.msgs,
+          firstReplyText: rr.text,
+          maxTokens: rr.maxTokens,
+          timeoutMs: PANEL_CALL_TIMEOUT_MS,
+          stepDeadlineMs,
+          addedCosts,
+        },
+      );
+    }
+  }
+
   return {
     outcomesWithThreads,
     repliesBySeat,
@@ -2105,6 +2197,7 @@ async function runWaveBjReconPhaseForOutcomes(
     logs: addedLogs,
     itemsSent: totalItemsSent,
     madeLlmCalls,
+    badTestimonyDashboard: updatedDashboard,
   };
 }
 
@@ -2335,12 +2428,14 @@ async function runWaveBjOversightPhaseForOutcomes(
   }
 
   let oversightDecisions: OversightFinalDecision[] = [];
+  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
   const oversightSeat = cp.seats?.enforcer2 || cp.seats?.enforcer || null;
   if (transports && oversightSeat && (itemsToReview.length > 0 || dualAlarmSeats.length > 0)) {
     const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
     const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
     const baseOvMsgs = buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats, grantsListsBlock);
-    const ovMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
+    const postureOvMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
+    const ovMsgs = appendDashboardBlockToUserMessages(postureOvMsgs, updatedDashboard);
     const ovPromptForLog = formatWaveBjPromptForLog(ovMsgs);
     const t0 = Date.now();
     try {
@@ -2443,6 +2538,26 @@ async function runWaveBjOversightPhaseForOutcomes(
         full_reply: finalReplyText,
         at: new Date().toISOString(),
       });
+      if (updatedDashboard?.enabled) {
+        updatedDashboard = await evaluateDashboardSignOffWithOptionalRetry(
+          cp,
+          updatedDashboard,
+          transports,
+          {
+            seat: oversightSeat.seat,
+            role: 'final_oversight',
+            fam: oversightSeat.fam,
+            model: oversightSeat.api_model,
+            stage: 'WAVE_BJ_OVERSIGHT_FINAL',
+            baseMessages: ovMsgs,
+            firstReplyText: finalReplyText,
+            maxTokens: seatMaxTokens(oversightSeat),
+            timeoutMs: PANEL_CALL_TIMEOUT_MS,
+            stepDeadlineMs,
+            addedCosts,
+          },
+        );
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       addedCosts.push(toFailedCallCostEntry('WAVE_BJ_OVERSIGHT_FINAL', oversightSeat.seat, oversightSeat.api_model, Date.now() - t0, msg));
@@ -2546,7 +2661,7 @@ async function runWaveBjOversightPhaseForOutcomes(
     };
   });
 
-  return { updatedOutcomes, costs: addedCosts, logs: addedLogs };
+  return { updatedOutcomes, costs: addedCosts, logs: addedLogs, badTestimonyDashboard: updatedDashboard };
 }
 
 /**
@@ -2562,9 +2677,13 @@ async function runWaveBjReconsiderationAndOversight(
     const recon = await runWaveBjReconPhaseForOutcomes(cp, cp.panel_judgments, transports);
     const mergedCosts = [...cp.call_costs, ...recon.costs];
     const mergedLogs = [...cp.enforcer_log, ...recon.logs];
+    const cpAfterRecon: DebateCheckpoint =
+      recon.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
+        ? { ...cp, bad_testimony_dashboard: recon.badTestimonyDashboard }
+        : cp;
     if (recon.madeLlmCalls) {
       return {
-        ...cp,
+        ...cpAfterRecon,
         panel_judgments: recon.outcomesWithThreads,
         call_costs: mergedCosts,
         enforcer_log: mergedLogs,
@@ -2582,7 +2701,7 @@ async function runWaveBjReconsiderationAndOversight(
     }
     // Zero E-RECON LLM calls needed -> proceed straight into Phase 4 Oversight in this step!
     const ov = await runWaveBjOversightPhaseForOutcomes(
-      cp,
+      cpAfterRecon,
       recon.outcomesWithThreads,
       recon.repliesBySeat,
       recon.blindMajorityDisagreed,
@@ -2591,7 +2710,10 @@ async function runWaveBjReconsiderationAndOversight(
     const allCosts = [...mergedCosts, ...ov.costs];
     const removedCount = ov.updatedOutcomes.filter(j => j.removed).length;
     return {
-      ...cp,
+      ...cpAfterRecon,
+      ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
+        ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
+        : {}),
       panel_judgments: ov.updatedOutcomes,
       call_costs: allCosts,
       enforcer_log: [...mergedLogs, ...ov.logs],
@@ -2620,6 +2742,9 @@ async function runWaveBjReconsiderationAndOversight(
   const removedCount = ov.updatedOutcomes.filter(j => j.removed).length;
   return {
     ...cp,
+    ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
+      ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
+      : {}),
     panel_judgments: ov.updatedOutcomes,
     call_costs: allCosts,
     enforcer_log: [...cp.enforcer_log, ...ov.logs],
@@ -4990,8 +5115,42 @@ export async function stagePanelJudging(
   }
 
   logSlotProgress('PANEL_JUDGING', 'all', 'done', Date.now() - stageT0, true, `seated=${succeededOutcomes.length}`);
+  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  if (updatedDashboard?.enabled) {
+    for (const j of succeededOutcomes) {
+      const seatCfg = findSeatConfig(cp, j.seat);
+      const baseMsgs = Array.isArray(j.conversation_messages) && j.conversation_messages.length >= 2
+        ? j.conversation_messages.slice(0, -1)
+        : [];
+      const firstReply =
+        Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
+          ? j.conversation_messages[j.conversation_messages.length - 1].content
+          : j.raw_text;
+      updatedDashboard = await evaluateDashboardSignOffWithOptionalRetry(
+        cp,
+        updatedDashboard,
+        transports,
+        {
+          seat: j.seat,
+          role: 'blind_judge',
+          fam: j.fam,
+          model: j.api_model,
+          stage: 'PANEL_JUDGING',
+          baseMessages: baseMsgs,
+          firstReplyText: firstReply,
+          maxTokens: seatMaxTokens(seatCfg),
+          timeoutMs: PANEL_CALL_TIMEOUT_MS,
+          stepDeadlineMs: stageDeadlineMs,
+          addedCosts: newCosts,
+        },
+      );
+    }
+  }
   return {
     ...cp,
+    ...(updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
+      ? { bad_testimony_dashboard: updatedDashboard }
+      : {}),
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
     panel_judgments: succeededOutcomes,
@@ -10504,9 +10663,13 @@ export async function stageAltCure(
       const recon = await runWaveBjReconPhaseForOutcomes(cp, active.outcomes, transports);
       const mergedCosts = [...cp.call_costs, ...recon.costs];
       const mergedLogs = [...cp.enforcer_log, ...recon.logs];
+      const cpAfterRecon: DebateCheckpoint =
+        recon.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
+          ? { ...cp, bad_testimony_dashboard: recon.badTestimonyDashboard }
+          : cp;
       if (recon.madeLlmCalls) {
         return {
-          ...cp,
+          ...cpAfterRecon,
           call_costs: mergedCosts,
           enforcer_log: mergedLogs,
           enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
@@ -10521,7 +10684,7 @@ export async function stageAltCure(
         };
       }
       const ov = await runWaveBjOversightPhaseForOutcomes(
-        cp,
+        cpAfterRecon,
         recon.outcomesWithThreads,
         recon.repliesBySeat,
         recon.blindMajorityDisagreed,
@@ -10529,7 +10692,10 @@ export async function stageAltCure(
       );
       const allCosts = [...mergedCosts, ...ov.costs];
       return {
-        ...cp,
+        ...cpAfterRecon,
+        ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
+          ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
+          : {}),
         call_costs: allCosts,
         enforcer_log: [...mergedLogs, ...ov.logs],
         enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
@@ -10554,6 +10720,9 @@ export async function stageAltCure(
     const allCosts = [...cp.call_costs, ...ov.costs];
     return {
       ...cp,
+      ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
+        ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
+        : {}),
       call_costs: allCosts,
       enforcer_log: [...cp.enforcer_log, ...ov.logs],
       enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),

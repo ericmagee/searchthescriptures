@@ -1,3 +1,22 @@
+export {
+  DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT,
+  DASHBOARD_ADMIN_STEP1_PROMPT_SLOT,
+  DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT,
+  DASHBOARD_JUDGE_HEADER_SLOT,
+  DASHBOARD_KEYSTONE_QUESTION_SLOT,
+  DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT,
+  DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG,
+  isBadTestimonyDashboardEnabled,
+  resolveBadTestimonyDashboardConfig,
+  type BadTestimonyDashboardConfig,
+  type BadTestimonyDashboardRequestOptions,
+  type BadTestimonyDashboardState,
+  type BadTestimonyEntry,
+  type BadTestimonyKeystoneGrantsEntry,
+  type BadTestimonySignOffRecord,
+  type BadTestimonyValidatedEntry,
+} from './bad_testimony_dashboard.ts';
+
 export const SERVICE_NAME = 'truth-debate-engine-ts';
 export const SERVICE_VERSION = '0.73.17';
 export const SCHEMA_VERSION = '2026-11-28.phase0.v1';

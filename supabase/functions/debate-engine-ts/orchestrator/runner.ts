@@ -1,3 +1,4 @@
+import { stageBadTestimonyDashboard } from './stages_dashboard.ts';
 import {
   DEFAULT_REV45_FLAGS,
   stageAcceptPosture,
@@ -83,6 +84,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PRE_PANEL_CLOSE_DEF',
   'PRE_PANEL_CLOSE_CHAL',
   'EARLY_SAVE',
+  'BAD_TESTIMONY_DASHBOARD',
   'PANEL_BUILD',
   'QR_ROUND',
   'EARLY_ALTERNATE',
@@ -205,6 +207,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
       review_notes: [],
     },
     panel_prompts: [],
+    bad_testimony_dashboard: null,
     panel_meta: {
       prompts_sent: [],
       panel_effective: [],
@@ -336,6 +339,9 @@ export async function stepDebate(
           break;
         case 'EARLY_SAVE':
           next = await stageEarlySave(cp, transports);
+          break;
+        case 'BAD_TESTIMONY_DASHBOARD':
+          next = await stageBadTestimonyDashboard(cp, transports);
           break;
         case 'PANEL_BUILD':
           next = await runStageCompat(stagePanelBuild, cp, transports);

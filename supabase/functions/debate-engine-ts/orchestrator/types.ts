@@ -1,3 +1,7 @@
+import type {
+  BadTestimonyDashboardRequestOptions,
+  BadTestimonyDashboardState,
+} from '../core/bad_testimony_dashboard.ts';
 import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
 import type {
   CanonicalChecklist,
@@ -49,6 +53,7 @@ export type StageId =
   | 'PRE_PANEL_CLOSE_DEF'
   | 'PRE_PANEL_CLOSE_CHAL'
   | 'EARLY_SAVE'
+  | 'BAD_TESTIMONY_DASHBOARD'
   | 'PANEL_BUILD'
   | 'QR_ROUND'
   | 'EARLY_ALTERNATE'
@@ -121,6 +126,8 @@ export interface DebateRequestInput {
   factual_appeal_claims?: Record<string, FactualAppealClaim[]>;
   /** When `enableFactualAppeal` is true, also run deterministic internal contradiction auto-detection (default true). */
   auto_detect_factual_appeals?: boolean;
+  /** Optional Bad Testimony Dashboard configuration (defaults to `enabled: false`). */
+  bad_testimony_dashboard?: BadTestimonyDashboardRequestOptions;
 }
 
 export interface ModelSeatConfig {
@@ -581,6 +588,8 @@ export interface DebateCheckpoint {
   /** Wave BJ (`v0.73.0`): shared canonical checklist and 1x blind Central Enforcer reference table. */
   canonical_checklist?: CanonicalChecklist | null;
   central_enforcer_ref?: EnforcerReferenceTable | null;
+  /** Bad Testimony Dashboard offline plumbing state (Part A Positions + Part B Testimony + Sign-Offs; zero verdict authority). */
+  bad_testimony_dashboard?: BadTestimonyDashboardState | null;
   /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageSendbackRereadGate` (`RECON_DONE`). */
   wave_bj_phase?: 'RECON_DONE' | null;
   wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;
