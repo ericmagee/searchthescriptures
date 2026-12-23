@@ -8663,14 +8663,83 @@ export function buildUserPromptOrder7Sort(
   return { userPrompt, factsHash, orderedFacts };
 }
 
+export const ORDER7_KEYSTONE_ROWS_HEADING =
+  'ROWS NAMED IN THAT KEYSTONE, WHOLE, FROM THE KING JAMES TEXT (the text itself, not words that side wrote):';
+export const ORDER7_KEYSTONE_ROW_NOT_FOUND = 'NOT FOUND IN THE KING JAMES TEXT';
+
+/**
+ * Extracts every canonical KJV reference named in a keystone line in exact order of appearance,
+ * deduplicated, expanding short forms such as `"Numbers 1:2, 18"`, `"Luke 1:34-35"`, and `"Luke 1:27, 2:4"`
+ * (`WALL-17313 #4`, `WALL-17321`).
+ */
+export function extractOrder7KeystoneRefs(
+  keystoneLine: string | null | undefined,
+): Array<{ book: string; chapter: number; verse: number; ref: string; key: string }> {
+  const src = String(keystoneLine || '').trim();
+  if (!src || src === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
+  // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4" or "Matthew 1:18; 2:1"
+  // while preserving exact order of appearance for `extractAllCanonicalKjvRefs`.
+  const expanded = src.replace(
+    /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-]\s*\d{1,3})?)*)((?:\s*[,;]\s*\d{1,3}:\d{1,3}(?:\s*[-]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-]\s*\d{1,3})?)*)+)/g,
+    (full, bookRaw: string, firstSpan: string, tail: string) => {
+      const probe = extractAllCanonicalKjvRefs(`${bookRaw} ${firstSpan}`);
+      if (probe.length === 0) return full;
+      const canonBook = probe[0].book;
+      const rewrittenTail = tail.replace(
+        /([,;]\s*)(\d{1,3}:\d{1,3})/g,
+        (_m, sep: string, cv: string) => `${sep}${canonBook} ${cv}`,
+      );
+      return `${bookRaw} ${firstSpan}${rewrittenTail}`;
+    },
+  );
+  return extractAllCanonicalKjvRefs(expanded).map(r => ({
+    book: r.book,
+    chapter: r.chapter,
+    verse: r.verse,
+    ref: `${r.book} ${r.chapter}:${r.verse}`,
+    key: r.key,
+  }));
+}
+
 export function buildUserPromptOrder7Keystone(
   side: BadTestimonySide,
   keystoneEntry: BadTestimonyKeystoneGrantsEntry,
   rounds: Record<string, string | undefined>,
   otherKeystoneEntry: BadTestimonyKeystoneGrantsEntry | null | undefined,
   lineFacts: string[],
+  otherKeystoneKjvMap?: Map<string, string> | Record<string, string> | null,
 ): string {
-  const base = buildUserPromptP4Keystone(side, keystoneEntry, rounds, otherKeystoneEntry).trimEnd();
+  let base = buildUserPromptP4Keystone(side, keystoneEntry, rounds, otherKeystoneEntry).trimEnd();
+  const otherRefs =
+    otherKeystoneEntry && otherKeystoneEntry.keystone_line !== PART_A_KEYSTONE_NOT_FOUND_LABEL
+      ? extractOrder7KeystoneRefs(otherKeystoneEntry.keystone_line)
+      : [];
+  if (otherRefs.length > 0) {
+    const lookup = new Map<string, string>();
+    if (otherKeystoneKjvMap instanceof Map) {
+      for (const [k, v] of otherKeystoneKjvMap.entries()) {
+        const cleanV = String(v ?? '').trim();
+        if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+      }
+    } else if (otherKeystoneKjvMap && typeof otherKeystoneKjvMap === 'object') {
+      for (const [k, v] of Object.entries(otherKeystoneKjvMap)) {
+        const cleanV = String(v ?? '').trim();
+        if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+      }
+    }
+    const rowLines = otherRefs.map(r => {
+      const text = lookup.get(r.key) || lookup.get(r.ref.toLowerCase()) || ORDER7_KEYSTONE_ROW_NOT_FOUND;
+      return `${r.ref} "${text}"`;
+    });
+    const marker = '\n\nNUMBERED LINES OF THIS SIDE:';
+    const markerIdx = base.indexOf(marker);
+    if (markerIdx >= 0) {
+      const head = base.slice(0, markerIdx).trimEnd();
+      base = `${head}\n\n${ORDER7_KEYSTONE_ROWS_HEADING}\n${rowLines.join('\n')}${base.slice(markerIdx)}`;
+    } else {
+      base = `${base}\n\n${ORDER7_KEYSTONE_ROWS_HEADING}\n${rowLines.join('\n')}`;
+    }
+  }
   return [
     base,
     '',

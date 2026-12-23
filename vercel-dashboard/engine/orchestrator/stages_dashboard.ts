@@ -19,6 +19,7 @@ import {
   evaluateOrder7SortAgreement,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
+  extractOrder7KeystoneRefs,
   hasApprovedPartAPrompts,
   isOpenCloseState,
   matchDualReaderEntries,
@@ -32,6 +33,7 @@ import {
   parseOrder7SortReply,
   parseP4KeystoneReply,
   parseP5ResponseReply,
+  PART_A_KEYSTONE_NOT_FOUND_LABEL,
   PHASE2_D5_READER_FAIL_TEMPLATE,
   READER_POSTURE_ACCEPT_LINE,
   READER_POSTURE_D6_PROMPT,
@@ -2534,7 +2536,39 @@ export async function runOrder7AfterRound4(params: {
       }
 
       const otherKe = keystoneGrantsEntries.find(o => o.side !== ke.side) || null;
-      const userPrompt = buildUserPromptOrder7Keystone(ke.side, ke, rounds, otherKe, sideLineFacts);
+      const otherRefs =
+        otherKe && otherKe.keystone_line !== PART_A_KEYSTONE_NOT_FOUND_LABEL
+          ? extractOrder7KeystoneRefs(otherKe.keystone_line)
+          : [];
+      const otherKjvMap = new Map<string, string>();
+      const cpKjv = buildCheckpointKjvAndLexiconMaps(cp).kjvMap;
+      for (const [k, v] of cpKjv.entries()) {
+        otherKjvMap.set(k.toLowerCase(), v);
+      }
+      if (otherRefs.length > 0 && transports.db?.readVersesByRefs) {
+        try {
+          const rows = await transports.db.readVersesByRefs(
+            otherRefs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })),
+          );
+          for (const row of rows || []) {
+            if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+              const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+              otherKjvMap.set(key, String(row.text).trim());
+            }
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          warnings.push(`Order 7 kjv_verses lookup failed for ${ke.side} other-keystone rows: ${msg.slice(0, 200)}`);
+        }
+      }
+      const userPrompt = buildUserPromptOrder7Keystone(
+        ke.side,
+        ke,
+        rounds,
+        otherKe,
+        sideLineFacts,
+        otherKjvMap,
+      );
       const posture = order7Posture!;
 
       const [cRes, dRes] = await Promise.all([

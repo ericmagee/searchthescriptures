@@ -9,8 +9,11 @@ import {
   computePhase2ConcedeCounts,
   evaluateOrder7KeystoneJoin,
   evaluateOrder7SortAgreement,
+  extractOrder7KeystoneRefs,
   formatDashboardPartABlock,
   formatOrder7ReaderLayersLine,
+  ORDER7_KEYSTONE_ROW_NOT_FOUND,
+  ORDER7_KEYSTONE_ROWS_HEADING,
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   parseOrder7KeystoneReply,
@@ -1039,4 +1042,232 @@ test('O7-10 (Grader Defect 2, Defect 3 & L1-prefix regressions): R4 Step1 fail r
   const pageCountOnly = formatDashboardPartABlock(countOnlyDash, 'judge');
   assert.equal(pageCountOnly.includes("KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE'S WORDS"), false);
   assert.ok(pageCountOnly.includes('ENTERED CONCEDED: LINK D1, by lines'));
+});
+
+test('O7-11 (W4 7th test, WALL-17310 #3): mixed facts on one side exclude single-reader LINE / OTHER / STATED facts and a fact number pointing to any non-dual-agreed LINE fact joins nothing', () => {
+  const { defEntry, entries, lines } = getDefenderCandidateLines();
+  const chalEntry = entries.find(e => e.side === 'CHALLENGER')!;
+  const lineRom = lines.find(l => l.quote.includes('Romans 1:3')) || lines[0];
+
+  const mixedFacts: Array<{ side: 'DEFENDER'; fact: string; reason: string }> = [
+    { side: 'DEFENDER', fact: "Mary is of David's seed", reason: '[L1] Romans 1:3 | [L4] x' },
+    { side: 'DEFENDER', fact: "Mary was of Aaron's house", reason: '[L1] Luke 1:5 | [L4] x' },
+    { side: 'DEFENDER', fact: 'Joseph is of the house of David', reason: '[L1] Luke 1:27 | [L4] x' },
+  ];
+  const { factsHash, orderedFacts } = buildUserPromptOrder7Sort('Did Christ have a biological father?', mixedFacts);
+  const byFact = new Map(orderedFacts.map(f => [f.fact, f.num]));
+  const numAgreedLine = byFact.get("Mary is of David's seed")!;
+  const numSingleLine = byFact.get("Mary was of Aaron's house")!;
+  const numStated = byFact.get('Joseph is of the house of David')!;
+
+  const sortResult = evaluateOrder7SortAgreement({
+    topic: 'Did Christ have a biological father?',
+    factsHash,
+    orderedFacts,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7SortReply({
+      items: [
+        { num: numAgreedLine, sort: 'LINE', person: 'Mary', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C LINE' } },
+        { num: numSingleLine, sort: 'LINE', person: 'Mary', layers: { l1: 'Luke 1:5', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C single LINE' } },
+        { num: numStated, sort: 'STATED', person: 'Joseph', layers: { l1: 'Luke 1:27', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C STATED' } },
+      ],
+    }),
+    terraDItems: parseOrder7SortReply({
+      items: [
+        { num: numAgreedLine, sort: 'LINE', person: 'Mary', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D LINE' } },
+        { num: numSingleLine, sort: 'OTHER', person: 'NONE', layers: { l1: 'Luke 1:5', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D OTHER' } },
+        { num: numStated, sort: 'STATED', person: 'Joseph', layers: { l1: 'Luke 1:27', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D STATED' } },
+      ],
+    }),
+  });
+
+  // Only the fact sorted LINE by BOTH readers enters agreed_line_facts_by_side
+  assert.deepEqual(sortResult.agreed_line_facts_by_side.DEFENDER, ["Mary is of David's seed"]);
+  assert.equal(sortResult.agreed_line_facts_by_side.CHALLENGER.length, 0);
+
+  // Prompt sent to KEYSTONE lists ONLY FACT 1 (never the single-reader LINE or STATED facts)
+  const promptText = buildUserPromptOrder7Keystone(
+    'DEFENDER',
+    defEntry,
+    SAMPLE_ROUNDS,
+    chalEntry,
+    sortResult.agreed_line_facts_by_side.DEFENDER,
+  );
+  assert.ok(promptText.includes('NUMBERED FACTS OF THIS SIDE:\nFACT 1. "Mary is of David\'s seed"'));
+  assert.equal(promptText.includes("Mary was of Aaron's house"), false);
+  assert.equal(promptText.includes('Joseph is of the house of David'), false);
+
+  // If BOTH readers return fact: 2 (pointing to a non-dual-agreed fact), it joins NOTHING (0 concedes, 0 disputed)!
+  const evalOutOfBounds = evaluateOrder7KeystoneJoin({
+    side: 'DEFENDER',
+    keystoneEntry: defEntry,
+    candidateLines: [lineRom],
+    lineFacts: sortResult.agreed_line_facts_by_side.DEFENDER,
+    rounds: SAMPLE_ROUNDS,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7KeystoneReply({
+      items: [
+        {
+          num: lineRom.num,
+          answer: 'NO',
+          grants: 'YES',
+          fact: 2,
+          line: `[${lineRom.round}] "${lineRom.quote}"`,
+          layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Luke 1:5', l4: 'Points to fact 2.' },
+        },
+      ],
+    }),
+    terraDItems: parseOrder7KeystoneReply({
+      items: [
+        {
+          num: lineRom.num,
+          answer: 'NO',
+          grants: 'YES',
+          fact: 2,
+          line: `[${lineRom.round}] "${lineRom.quote}"`,
+          layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Luke 1:5', l4: 'Points to fact 2.' },
+        },
+      ],
+    }),
+  });
+  assert.equal(evalOutOfBounds.decision, null);
+  assert.equal(evalOutOfBounds.sideState.joined_lines.length, 0);
+  assert.equal(evalOutOfBounds.sideState.disputed_lines.length, 0);
+  assert.ok(evalOutOfBounds.warnings.some(w => w.includes('out of range 1..1')));
+});
+
+test('O7-12 (W4 8th test WALL-17321 + W1 WALL-17313 #4 + WALL-17315 Option 1): short-form ref expansion, verbatim 1611 notes, missing-verse fallback, and live readVersesByRefs wiring', async () => {
+  const { defEntry, entries, lines } = getDefenderCandidateLines();
+  const chalEntry = entries.find(e => e.side === 'CHALLENGER')!;
+  const lineRom = lines.find(l => l.quote.includes('Romans 1:3')) || lines[0];
+
+  // Short-form expansion: "Numbers 1:2, 18", "Luke 1:34-35", "Luke 1:27, 2:4", plus "Matthew 1:20" and missing "Revelation 22:99"
+  const shortFormOtherKeystone = {
+    ...chalEntry,
+    keystone_line:
+      'C1: Reckoning runs by the fathers (Numbers 1:2, 18), beside Luke 1:34-35, Luke 1:27, 2:4, Matthew 1:20, and Revelation 22:99.',
+  };
+  const extracted = extractOrder7KeystoneRefs(shortFormOtherKeystone.keystone_line);
+  assert.deepEqual(
+    extracted.map(r => r.ref),
+    [
+      'Numbers 1:2',
+      'Numbers 1:18',
+      'Luke 1:34',
+      'Luke 1:35',
+      'Luke 1:27',
+      'Luke 2:4',
+      'Matthew 1:20',
+      'Revelation 22:99',
+    ],
+  );
+
+  const kjvLookup = new Map<string, string>([
+    ['Numbers 1:2', 'Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;'],
+    ['Numbers 1:18', 'And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.'],
+    ['Luke 1:34', 'Then said Mary unto the angel, How shall this be, seeing I know not a man?'],
+    ['Luke 1:35', 'And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.'],
+    ['Luke 1:27', 'To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name [was] Mary.'],
+    ['Luke 2:4', 'And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)'],
+    ['Matthew 1:20', 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]'],
+  ]);
+
+  const builtPrompt = buildUserPromptOrder7Keystone(
+    'DEFENDER',
+    defEntry,
+    SAMPLE_ROUNDS,
+    shortFormOtherKeystone,
+    ["Mary is of David's seed"],
+    kjvLookup,
+  );
+  const expectedBlock = [
+    ORDER7_KEYSTONE_ROWS_HEADING,
+    `Numbers 1:2 "${kjvLookup.get('Numbers 1:2')}"`,
+    `Numbers 1:18 "${kjvLookup.get('Numbers 1:18')}"`,
+    `Luke 1:34 "${kjvLookup.get('Luke 1:34')}"`,
+    `Luke 1:35 "${kjvLookup.get('Luke 1:35')}"`,
+    `Luke 1:27 "${kjvLookup.get('Luke 1:27')}"`,
+    `Luke 2:4 "${kjvLookup.get('Luke 2:4')}"`,
+    `Matthew 1:20 "${kjvLookup.get('Matthew 1:20')}"`,
+    `Revelation 22:99 "${ORDER7_KEYSTONE_ROW_NOT_FOUND}"`,
+  ].join('\n');
+
+  assert.ok(
+    builtPrompt.includes(`${expectedBlock}\n\nNUMBERED LINES OF THIS SIDE:`),
+    'KJV block must sit directly before NUMBERED LINES OF THIS SIDE with exact heading, Option 1 bracketed notes, and NOT FOUND fallback',
+  );
+  assert.ok(builtPrompt.includes('[conceived: Gr. begotten]'), 'Option 1 (WALL-17315): 1611 margin notes stay verbatim');
+  assert.ok(builtPrompt.includes('Revelation 22:99 "NOT FOUND IN THE KING JAMES TEXT"'));
+
+  // Verify live stageBadTestimonyDashboard -> runOrder7AfterRound4 calls transports.db.readVersesByRefs and injects verses!
+  let dbQueriedRefs: Array<{ book: string; chapter: number; verse: number }> = [];
+  let capturedKsUserPrompt = '';
+  const liveTransport = makeMockTransports(async req => {
+    if (req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_')) return { text: READER_POSTURE_ACCEPT_LINE };
+    if (req.stage.startsWith('ORDER7_SORT_')) {
+      return {
+        text: JSON.stringify({
+          items: [{ num: 1, sort: 'LINE', person: 'Mary', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'Unstated Mary line.' } }],
+        }),
+      };
+    }
+    if (req.stage.startsWith('ORDER7_KEYSTONE_')) {
+      capturedKsUserPrompt = String(req.messages[req.messages.length - 1]?.content || '');
+      return {
+        text: JSON.stringify({
+          items: [
+            {
+              num: lineRom.num,
+              answer: 'NO',
+              grants: 'YES',
+              fact: 1,
+              line: `[${lineRom.round}] "${lineRom.quote}"`,
+              layers: { l1: 'Romans 1:3 "made of the seed of David according to the flesh"', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'Grants Romans 1:3 relying on fact 1.' },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected stage: ${req.stage}`);
+  });
+  liveTransport.db = {
+    readVersesByRefs: async refs => {
+      dbQueriedRefs = refs;
+      return [
+        {
+          book: 'Romans',
+          chapter: 1,
+          verse: 3,
+          text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
+        },
+        {
+          book: 'Hebrews',
+          chapter: 7,
+          verse: 14,
+          text: 'For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.',
+        },
+      ];
+    },
+  } as unknown as OrchestratorTransports['db'];
+
+  const cpDb = makeOrder7Cp({ order7Enabled: true, assumeFacts: [SAMPLE_ASSUME_FACTS[0]] });
+  cpDb.rounds.DR1 = String(cpDb.rounds.DR1).replace(
+    '1. C1: Christ was of the seed of David according to the flesh through Joseph.',
+    '1. C1: Christ was of the seed of David according to the flesh through Joseph (Romans 1:3; Hebrews 7:14).',
+  );
+  await stageBadTestimonyDashboard(cpDb, liveTransport);
+  assert.ok(dbQueriedRefs.length >= 2, 'runOrder7AfterRound4 must query transports.db.readVersesByRefs');
+  assert.ok(capturedKsUserPrompt.includes(ORDER7_KEYSTONE_ROWS_HEADING));
+  assert.ok(
+    capturedKsUserPrompt.includes(
+      'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+    ),
+  );
+  assert.ok(
+    capturedKsUserPrompt.includes(
+      'Hebrews 7:14 "For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
+    ),
+  );
 });
