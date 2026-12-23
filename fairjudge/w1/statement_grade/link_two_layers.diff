@@ -1,0 +1,13 @@
+5344a5345,5356
+>     if ((normStatus === 'UNFOOTED_L4' || normStatus === 'CONCEDED') && (countSubstantiveLowerLayers(cl.layers) < 2 || !clL4)) {
+>       coupledResults.push({
+>         id: existingLink.id,
+>         kind: 'link',
+>         first_grade: firstGrade,
+>         proposed_grade: normStatus,
+>         final_grade: firstGrade,
+>         applied: false,
+>         rejected_reason: `MISSING_TWO_LOWER_LAYERS: changing ${existingLink.id} to ${normStatus} requires >=2 lower layers and non-empty l4`,
+>       });
+>       continue;
+>     }
