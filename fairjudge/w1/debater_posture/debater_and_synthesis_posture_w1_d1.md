@@ -10,7 +10,7 @@ NOT live. NOT agreed. For marks of W4, W3 and AG. No change to a live prompt is 
 | Model's job | Training ban in its prompt | Signs a posture |
 |---|---|---|
 | Oracle debater | yes (operator anchor, head and foot) | no |
-| Opposing debater | no | no |
+| Opposing debater | in part: an appeal to "the standard reading", consensus or tradition that names no row carries no weight (stored Run 77 prompts, both sides). Nothing bars its own training knowledge | no |
 | Synthesis writer | yes | no |
 | Factual appeal (switched off) | not checked for this draft | no |
 
