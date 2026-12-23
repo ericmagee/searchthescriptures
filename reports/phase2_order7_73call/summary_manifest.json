@@ -1,0 +1,109 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "order7": "74aafc966"
+  },
+  "generated_at": "2026-12-23T19:17:45.327Z",
+  "live_paid_calls_made": 73,
+  "model_sent": "gpt-6.1-terra",
+  "counts": {
+    "SIGNING": 1,
+    "SORT": 54,
+    "KEY": 18
+  },
+  "posture_sent_md5_match": "24/24",
+  "rates_used_per_1m_usd": {
+    "in": 1,
+    "cache_read": 0.1,
+    "out": 5
+  },
+  "costs_usd": {
+    "SIGNING": 0.002335,
+    "SORT": 0.535339,
+    "KEY": 0.656333,
+    "TOTAL": 1.194007
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks or counts computed.",
+  "sort_telemetry": {
+    "count": 54,
+    "parsed_ok_count": 54,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 54,
+    "output_chars": {
+      "min": 594,
+      "median": 2644,
+      "max": 9273,
+      "mean": 3877.54,
+      "total": 209387
+    },
+    "output_tokens": {
+      "min": 271,
+      "median": 1275.5,
+      "max": 2992,
+      "mean": 1421.76,
+      "total": 76775
+    },
+    "reasoning_tokens_total": 18872,
+    "input_tokens_total": 151464,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 3981,
+      "median": 15361.5,
+      "max": 35023,
+      "mean": 17042.98,
+      "total": 920321
+    },
+    "cost_usd_total": 0.535339
+  },
+  "key_telemetry": {
+    "count": 18,
+    "parsed_ok_count": 18,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 18,
+    "output_chars": {
+      "min": 5667,
+      "median": 15690.5,
+      "max": 19453,
+      "mean": 14767.28,
+      "total": 265811
+    },
+    "output_tokens": {
+      "min": 3714,
+      "median": 5881.5,
+      "max": 7230,
+      "mean": 5854.22,
+      "total": 105376
+    },
+    "reasoning_tokens_total": 27605,
+    "input_tokens_total": 129453,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 42433,
+      "median": 66667,
+      "max": 81655,
+      "mean": 66476.17,
+      "total": 1196571
+    },
+    "cost_usd_total": 0.656333
+  },
+  "written_files": [
+    {
+      "file": "order7_73call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_order7_73call\\order7_73call_raw_replies.json",
+      "bytes": 577432,
+      "md5": "535047fb8db89dad51c338a70b5c0ff3"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_order7_73call\\sent_payload_samples.json",
+      "bytes": 385162,
+      "md5": "be45aabe2312754ec3f5a8cc03634bd7"
+    }
+  ]
+}
