@@ -1,0 +1,86 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commit": "668d4806e",
+  "live_adapter_base": "479866c80cbfa2ecc3a19c9c40c916f29b10bc94",
+  "long_timeout_fetch_wired": true,
+  "timeout_ms": 540000,
+  "stream": false,
+  "generated_at": "2026-12-23T22:03:28.718Z",
+  "live_paid_calls_made": 2,
+  "max_cost_usd_cap": 1,
+  "budget_cap_stopped": false,
+  "counts": {
+    "SOL_PLACE1": 2,
+    "WHOLE": 2
+  },
+  "rates_used_per_1m_usd": {
+    "gpt-6.1-sol": {
+      "in": 2.5,
+      "cache_read": 0.25,
+      "out": 15
+    }
+  },
+  "total_cost_usd": 1.308908,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "per_call_summary": [
+    {
+      "id": "JUDGE_RUN75_SOL",
+      "run_num": 75,
+      "model_sent": "gpt-6.1-sol",
+      "model_returned": "gpt-6.1-sol",
+      "posture_included": true,
+      "timeout_ms": 540000,
+      "stream": false,
+      "whole": true,
+      "finish_reason": "stop",
+      "baseline_out_chars": 9657,
+      "out_chars": 109452,
+      "out_chars_delta": 99795,
+      "out_chars_ratio": 11.33,
+      "input_tokens": 92281,
+      "cache_read_tokens": 0,
+      "output_tokens": 29248,
+      "reasoning_tokens": 1401,
+      "elapsed_s": 449.99,
+      "cost_usd": 0.669423,
+      "not_complete_reason": null
+    },
+    {
+      "id": "JUDGE_RUN77_SOL",
+      "run_num": 77,
+      "model_sent": "gpt-6.1-sol",
+      "model_returned": "gpt-6.1-sol",
+      "posture_included": true,
+      "timeout_ms": 540000,
+      "stream": false,
+      "whole": true,
+      "finish_reason": "stop",
+      "baseline_out_chars": 17522,
+      "out_chars": 110536,
+      "out_chars_delta": 93014,
+      "out_chars_ratio": 6.31,
+      "input_tokens": 81278,
+      "cache_read_tokens": 0,
+      "output_tokens": 29086,
+      "reasoning_tokens": 1024,
+      "elapsed_s": 444.3,
+      "cost_usd": 0.639485,
+      "not_complete_reason": null
+    }
+  ],
+  "written_files": [
+    {
+      "file": "sol_2call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_layers_sol_2call_668d4806e\\sol_2call_raw_replies.json",
+      "bytes": 237402,
+      "md5": "b541c89aad0b01fa3fbd8af516287d11"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_layers_sol_2call_668d4806e\\sent_payload_samples.json",
+      "bytes": 624979,
+      "md5": "072101aaf4aceec08b4058f9b3c49629"
+    }
+  ]
+}
