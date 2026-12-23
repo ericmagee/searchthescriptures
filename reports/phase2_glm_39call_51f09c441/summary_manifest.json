@@ -1,0 +1,164 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "terra_b": "51f09c441"
+  },
+  "generated_at": "2026-12-23T20:34:31.455Z",
+  "live_paid_calls_made": 22,
+  "model_sent": "glm-5.3-flashx-legal",
+  "budget_cap_usd": 1.6,
+  "budget_cap_triggered": true,
+  "budget_cap_message": "BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+  "counts": {
+    "SIGNING": 1,
+    "P1": 24,
+    "P1_WHOLE": 19,
+    "P1_NOT_COMPLETE": 5,
+    "P4": 15,
+    "P4_WHOLE": 0,
+    "P4_NOT_COMPLETE": 15
+  },
+  "posture_sent_md5_match": "11/11",
+  "rates_used_per_1m_usd": {
+    "in": 0.37,
+    "cache_read": null,
+    "out": 1.25,
+    "source": "operator-confirmed $0.37/$1.25 per 1M (#5101, Ruling 195)"
+  },
+  "costs_usd": {
+    "SIGNING": 0.001387,
+    "P1": 1.725235,
+    "P4": 0,
+    "TOTAL": 1.726622
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": false,
+  "entry_41_failing": [
+    "POSTURE_SAMPLES_MD5=11/11",
+    "BUDGET_CAP:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P1_RUN72_R2_REP2_GLM:FINISH_LENGTH",
+    "NOT_COMPLETE:P1_RUN77_R2_REP2_GLM:FINISH_LENGTH",
+    "NOT_COMPLETE:P1_RUN77_R3_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P1_RUN77_R4_REP1_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P1_RUN77_R4_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN72_DEFENDER_REP1_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN72_DEFENDER_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN72_DEFENDER_REP3_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN74_DEFENDER_REP1_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN74_DEFENDER_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN74_DEFENDER_REP3_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN75_DEFENDER_REP1_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN75_DEFENDER_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN75_DEFENDER_REP3_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN74_CHALLENGER_REP1_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN74_CHALLENGER_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN74_CHALLENGER_REP3_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN77_CHALLENGER_REP1_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN77_CHALLENGER_REP2_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM",
+    "NOT_COMPLETE:P4_RUN77_CHALLENGER_REP3_GLM:BUDGET_CAP_REACHED:BUDGET CAP REACHED: running_cost=$1.640258 >= cap=$1.60 before P1_RUN77_R3_REP2_GLM"
+  ],
+  "telemetry_note": "Operational telemetry only. Lost/empty/parse-fail/truncated calls marked NOT COMPLETE (whole=false). No correctness marks computed.",
+  "p1_telemetry": {
+    "count": 24,
+    "whole_count": 19,
+    "not_whole_count": 5,
+    "parsed_ok_count": 19,
+    "error_count": 3,
+    "finish_length_count": 2,
+    "posture_md5_ok_count": 24,
+    "output_chars": {
+      "min": 0,
+      "median": 1202.5,
+      "max": 6531,
+      "mean": 1498.458,
+      "total": 35963
+    },
+    "output_tokens": {
+      "min": 0,
+      "median": 43594.5,
+      "max": 131072,
+      "mean": 45959,
+      "total": 1103016
+    },
+    "reasoning_tokens_total": 1092190,
+    "input_tokens_total": 936394,
+    "cache_read_tokens_total": 524416,
+    "elapsed_ms": {
+      "min": 0,
+      "median": 263837,
+      "max": 524809,
+      "mean": 248290.833,
+      "total": 5958980
+    },
+    "elapsed_s": {
+      "min": 0,
+      "median": 263.837,
+      "max": 524.809,
+      "mean": 248.291,
+      "total": 5958.98
+    },
+    "cost_usd_total": 1.725235
+  },
+  "p4_telemetry": {
+    "count": 15,
+    "whole_count": 0,
+    "not_whole_count": 15,
+    "parsed_ok_count": 0,
+    "error_count": 15,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 15,
+    "output_chars": {
+      "min": 0,
+      "median": 0,
+      "max": 0,
+      "mean": 0,
+      "total": 0
+    },
+    "output_tokens": {
+      "min": 0,
+      "median": 0,
+      "max": 0,
+      "mean": 0,
+      "total": 0
+    },
+    "reasoning_tokens_total": 0,
+    "input_tokens_total": 0,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 0,
+      "median": 0,
+      "max": 0,
+      "mean": 0,
+      "total": 0
+    },
+    "elapsed_s": {
+      "min": 0,
+      "median": 0,
+      "max": 0,
+      "mean": 0,
+      "total": 0
+    },
+    "cost_usd_total": 0
+  },
+  "written_files": [
+    {
+      "file": "glm_40call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_39call_51f09c441\\glm_40call_raw_replies.json",
+      "bytes": 84447,
+      "md5": "710335bb7300e8915f9204c0a122bc64"
+    },
+    {
+      "file": "glm_p1_for_make_backup_check.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_39call_51f09c441\\glm_p1_for_make_backup_check.json",
+      "bytes": 41682,
+      "md5": "d07f8c7d41a1597e8b58ae175200a293"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_39call_51f09c441\\sent_payload_samples.json",
+      "bytes": 1780072,
+      "md5": "cade668244809cf63afccceb8a34680f"
+    }
+  ]
+}
