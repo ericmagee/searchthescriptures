@@ -8677,10 +8677,10 @@ export function extractOrder7KeystoneRefs(
 ): Array<{ book: string; chapter: number; verse: number; ref: string; key: string }> {
   const src = String(keystoneLine || '').trim();
   if (!src || src === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
-  // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4" or "Matthew 1:18; 2:1"
-  // while preserving exact order of appearance for `extractAllCanonicalKjvRefs`.
+  // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4, 2:48" or "Romans 1:3, 9:5, 11:1"
+  // while guarding comma-verse tokens against eating the start of a later ch:v or numbered book (e.g. "1 Chronicles").
   const expanded = src.replace(
-    /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-]\s*\d{1,3})?)*)((?:\s*[,;]\s*\d{1,3}:\d{1,3}(?:\s*[-]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-]\s*\d{1,3})?)*)+)/g,
+    /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}\b(?!\s*(?::|Chronicles|Corinthians|Esdras|John|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)\b)(?:\s*[-\u2013]\s*\d{1,3})?)*)((?:\s*[,;]\s*\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}\b(?!\s*(?::|Chronicles|Corinthians|Esdras|John|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)\b)(?:\s*[-\u2013]\s*\d{1,3})?)*)+)/g,
     (full, bookRaw: string, firstSpan: string, tail: string) => {
       const probe = extractAllCanonicalKjvRefs(`${bookRaw} ${firstSpan}`);
       if (probe.length === 0) return full;

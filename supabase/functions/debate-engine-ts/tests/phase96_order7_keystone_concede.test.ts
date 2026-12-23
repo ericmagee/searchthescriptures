@@ -1164,6 +1164,28 @@ test('O7-12 (W4 8th test WALL-17321 + W1 WALL-17313 #4 + WALL-17315 Option 1): s
     ],
   );
 
+  // Grader #5621 Defect 1 regressions: 3+ same-book ch:v continuations, 2-digit chapters, numbered books, and en-dash ranges
+  assert.deepEqual(
+    extractOrder7KeystoneRefs('Matthew 1:16, 1:18, 1:19, 1:20, 1:24, 1:25').map(r => r.ref),
+    ['Matthew 1:16', 'Matthew 1:18', 'Matthew 1:19', 'Matthew 1:20', 'Matthew 1:24', 'Matthew 1:25'],
+  );
+  assert.deepEqual(
+    extractOrder7KeystoneRefs('Luke 1:27, 2:4, 2:48').map(r => r.ref),
+    ['Luke 1:27', 'Luke 2:4', 'Luke 2:48'],
+  );
+  assert.deepEqual(
+    extractOrder7KeystoneRefs('Romans 1:3, 9:5, 11:1').map(r => r.ref),
+    ['Romans 1:3', 'Romans 9:5', 'Romans 11:1'],
+  );
+  assert.deepEqual(
+    extractOrder7KeystoneRefs('1 Chronicles 3:17-19, 22:10, 28:6').map(r => r.ref),
+    ['1 Chronicles 3:17', '1 Chronicles 3:18', '1 Chronicles 3:19', '1 Chronicles 22:10', '1 Chronicles 28:6'],
+  );
+  assert.deepEqual(
+    extractOrder7KeystoneRefs('Luke 1:34\u201335, 2:4').map(r => r.ref),
+    ['Luke 1:34', 'Luke 1:35', 'Luke 2:4'],
+  );
+
   const kjvLookup = new Map<string, string>([
     ['Numbers 1:2', 'Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;'],
     ['Numbers 1:18', 'And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.'],
