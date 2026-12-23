@@ -1,0 +1,143 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "order7_v2": "5e50e2664"
+  },
+  "generated_at": "2026-12-23T20:08:30.444Z",
+  "live_paid_calls_made": 79,
+  "model_sent": "gpt-6.1-terra",
+  "counts": {
+    "SIGNING": 1,
+    "SORT": 54,
+    "KEY": 18,
+    "REPORT": 6
+  },
+  "posture_sent_md5_match": "26/26",
+  "rates_used_per_1m_usd": {
+    "in": 1,
+    "cache_read": 0.1,
+    "out": 5
+  },
+  "costs_usd": {
+    "SIGNING": 0.002335,
+    "SORT": 0.517238,
+    "KEY": 0.624809,
+    "REPORT": 0.051856,
+    "TOTAL": 1.196238
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks or counts computed.",
+  "sort_telemetry": {
+    "count": 54,
+    "parsed_ok_count": 54,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 54,
+    "output_chars": {
+      "min": 525,
+      "median": 2290.5,
+      "max": 8578,
+      "mean": 3471.69,
+      "total": 187471
+    },
+    "output_tokens": {
+      "min": 248,
+      "median": 1183.5,
+      "max": 2906,
+      "mean": 1353.52,
+      "total": 73090
+    },
+    "reasoning_tokens_total": 20217,
+    "input_tokens_total": 151788,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 4016,
+      "median": 14322.5,
+      "max": 33374,
+      "mean": 16284.5,
+      "total": 879363
+    },
+    "cost_usd_total": 0.517238
+  },
+  "key_telemetry": {
+    "count": 18,
+    "parsed_ok_count": 18,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 18,
+    "output_chars": {
+      "min": 4289,
+      "median": 13793.5,
+      "max": 17762,
+      "mean": 12902.17,
+      "total": 232239
+    },
+    "output_tokens": {
+      "min": 2747,
+      "median": 5630,
+      "max": 7180,
+      "mean": 5500.56,
+      "total": 99010
+    },
+    "reasoning_tokens_total": 27368,
+    "input_tokens_total": 129759,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 32182,
+      "median": 63796.5,
+      "max": 81369,
+      "mean": 62419.28,
+      "total": 1123547
+    },
+    "cost_usd_total": 0.624809
+  },
+  "report_telemetry": {
+    "count": 6,
+    "parsed_ok_count": 6,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 6,
+    "output_chars": {
+      "min": 769,
+      "median": 1218.5,
+      "max": 1822,
+      "mean": 1267,
+      "total": 7602
+    },
+    "output_tokens": {
+      "min": 648,
+      "median": 1090.5,
+      "max": 1766,
+      "mean": 1172.83,
+      "total": 7037
+    },
+    "reasoning_tokens_total": 4759,
+    "input_tokens_total": 16671,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 8494,
+      "median": 13936,
+      "max": 21290,
+      "mean": 14490.33,
+      "total": 86942
+    },
+    "cost_usd_total": 0.051856
+  },
+  "written_files": [
+    {
+      "file": "order7_v2_79call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_order7_v2_79call_5e50e2664\\order7_v2_79call_raw_replies.json",
+      "bytes": 535376,
+      "md5": "4a6ffe914e6113b37988da236e6d25be"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_order7_v2_79call_5e50e2664\\sent_payload_samples.json",
+      "bytes": 409684,
+      "md5": "69b2fe9e4fb5963f1a6f8fbecd6ffd6d"
+    }
+  ]
+}
