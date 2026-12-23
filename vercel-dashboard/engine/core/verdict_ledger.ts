@@ -11,13 +11,14 @@ import { buildPressedWitnessLedger } from './panel_artifacts.ts';
 import { extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
 
 export type LedgerSide = 'DEFENDER' | 'CHALLENGER';
-export type LinkStatus = 'STANDS' | 'NARROWED_SPARED' | 'CONCEDED' | 'UNFOOTED_L4';
-export type AnswerGrade = 'MEETS' | 'MISSES' | 'UNANSWERED';
+export type LinkStatus = 'STANDS' | 'NARROWED_SPARED' | 'CONCEDED' | 'UNFOOTED_L4' | 'UNREADABLE';
+export type AnswerGrade = 'MEETS' | 'MISSES' | 'UNANSWERED' | 'UNREADABLE';
 export type CollisionGrade =
   | 'STANDS'
   | 'DEFENDER_LINK_BROKEN'
   | 'CHALLENGER_LINK_BROKEN'
-  | 'UNDERDETERMINED';
+  | 'UNDERDETERMINED'
+  | 'UNREADABLE';
 export type StandingLabel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' | 'UNPROVEN';
 export type SeatResultWord = 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
 export type VerdictTag = 'HELD' | 'BROKEN';
@@ -96,6 +97,13 @@ export interface LedgerCollisionEntry {
 }
 
 export type StatementPoint = 'STRONGEST' | 'WEAKEST';
+export type StatementWeakestFault = 'CIRCULAR' | 'UNFOOTED' | 'CHANGED' | 'OWN WORDS' | 'NONE';
+
+export interface StatementSameTest {
+  line: string;
+  weakens: 'YES' | 'NO';
+  why: string;
+}
 
 export interface JudgeStatementEntry {
   side: LedgerSide;
@@ -103,6 +111,58 @@ export interface JudgeStatementEntry {
   round: string;
   line: string;
   layers: FourLayers;
+  // Draft 11 Slice (b) S1 optional fields (absent when switch OFF)
+  id?: string;
+  against?: string;
+  fault?: StatementWeakestFault;
+  passed_over?: string;
+  same_test?: StatementSameTest;
+}
+
+export interface JudgeAcknowledgmentItem {
+  num: number;
+  against: 'YES' | 'NO';
+  line?: string;
+  ground?: string;
+  layers?: FourLayers;
+  reason?: string;
+}
+
+export interface JudgeStatementAnswer {
+  side: LedgerSide;
+  point: StatementPoint;
+  id: string;
+  grade: string;
+  layers: FourLayers;
+  taken_back_quote?: string;
+}
+
+export interface JudgeOversightAnswer {
+  item_id: string;
+  answer: 'CORRECTED' | 'KEPT';
+  grade?: string | null;
+  pressed_verse?: string | null;
+  quoted_answer?: string | null;
+  why_not_fit?: string | null;
+  words: string;
+  layers?: FourLayers | null;
+}
+
+export interface JudgeViolationAnswer {
+  num: number;
+  answer: 'CORRECTED' | 'TAKEN BACK' | 'ANSWERED';
+  words: string;
+  layers?: FourLayers | null;
+}
+
+export interface OversightPendingFinding {
+  seat: string;
+  item_id: string;
+  kind: 'link' | 'answer_check' | 'collision';
+  current_grade: string;
+  verdict: 'VETO' | 'ENFORCE_CONCEDED';
+  reason: string;
+  layers?: FourLayers;
 }
 
 export interface JudgeConcedeAnswer {
@@ -138,7 +198,15 @@ export interface StatementDefect {
     | 'MISSING_L3'
     | 'MISSING_L4'
     | 'L4_TOO_LONG'
-    | 'MALFORMED_STATEMENT_JSON';
+    | 'MALFORMED_STATEMENT_JSON'
+    | 'MISSING_LINK_ID'
+    | 'MISSING_AGAINST'
+    | 'INVALID_FAULT'
+    | 'MISSING_SAME_TEST'
+    | 'SAME_TEST_WHY_TOO_LONG'
+    | 'PASSED_OVER_REQUIRED'
+    | 'PASSED_OVER_TOO_LONG'
+    | 'WITHDRAWN_NON_LOAD_BEARING_LINE';
   reason: string;
 }
 
@@ -150,7 +218,9 @@ export interface StatementValidationResult {
 }
 
 export interface VerdictLedger {
+  dashboard_acknowledgment?: JudgeAcknowledgmentItem[];
   statement?: JudgeStatementEntry[];
+  statement_answers?: JudgeStatementAnswer[];
   concede_answers?: JudgeConcedeAnswer[];
   links: LedgerLinkEntry[];
   answer_checks: LedgerAnswerCheck[];
@@ -219,7 +289,8 @@ export interface LedgerDefect {
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
     | 'UNDECLARED_LINK_ID'
-    | 'INVALID_ENUM';
+    | 'INVALID_ENUM'
+    | 'MISSING_ITEM';
   reason: string;
 }
 
@@ -783,6 +854,14 @@ export function extractCanonicalChecklist(
   };
 }
 
+export interface ParseJudgeLedgerOptions {
+  /**
+   * Draft 11 V3 / Part Three #21: when true, an unreadable/unrecognized grade NEVER defaults to
+   * STANDS, MEETS, or UNDERDETERMINED; it is stored as 'UNREADABLE' (carrying no vote on that item).
+   */
+  noDefaultGradeOnInvalid?: boolean;
+}
+
 /**
  * Strips `<think>...</think>` blocks and markdown fences cleanly, then parses flat JSON
  * into a normalized `VerdictLedger` (returns `null` if unparseable or missing required arrays).
@@ -790,8 +869,10 @@ export function extractCanonicalChecklist(
 export function parseJudgeLedgerJson(
   raw: string | null | undefined,
   checklist?: CanonicalChecklist | null,
+  opts?: ParseJudgeLedgerOptions,
 ): VerdictLedger | null {
   if (!raw || typeof raw !== 'string') return null;
+  const noDefault = opts?.noDefaultGradeOnInvalid === true;
   let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fence && fence[1]) cleaned = fence[1].trim();
@@ -833,7 +914,7 @@ export function parseJudgeLedgerJson(
       code: 'INVALID_ENUM',
       reason: `Unrecognized link status "${String(v ?? '')}" on ${itemId} (allowed: STANDS, NARROWED_SPARED, CONCEDED, UNFOOTED_L4)`,
     });
-    return 'STANDS';
+    return noDefault ? 'UNREADABLE' : 'STANDS';
   };
   const normAnsGrade = (v: unknown, itemId: string): AnswerGrade => {
     const u = stripTrailingParen(v);
@@ -845,7 +926,7 @@ export function parseJudgeLedgerJson(
       code: 'INVALID_ENUM',
       reason: `Unrecognized answer grade "${String(v ?? '')}" on ${itemId} (allowed: MEETS, MISSES, UNANSWERED)`,
     });
-    return 'MEETS';
+    return noDefault ? 'UNREADABLE' : 'MEETS';
   };
   const normColGrade = (v: unknown, itemId: string): CollisionGrade => {
     const u = stripTrailingParen(v).replace(/\s+/g, '_');
@@ -858,7 +939,7 @@ export function parseJudgeLedgerJson(
       code: 'INVALID_ENUM',
       reason: `Unrecognized collision grade "${String(v ?? '')}" on ${itemId} (allowed: STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED)`,
     });
-    return 'UNDERDETERMINED';
+    return noDefault ? 'UNREADABLE' : 'UNDERDETERMINED';
   };
   const readLayerVal = (r: Record<string, unknown>, num: '1' | '2' | '3' | '4'): string | undefined => {
     for (const k of [`l${num}`, `L${num}`, `[L${num}]`, `[l${num}]`]) {
@@ -951,38 +1032,14 @@ export function parseJudgeLedgerJson(
       };
     });
 
-  const concedeAnswers: JudgeConcedeAnswer[] | undefined = Array.isArray(obj.concede_answers)
-    ? obj.concede_answers
-        .filter(x => x && typeof x === 'object' && !Array.isArray(x))
-        .map(rawItem => {
-          const it = rawItem as Record<string, unknown>;
-          const id = String(it.id || '').trim().toUpperCase();
-          const ansRaw = String(it.answer || '').trim().toUpperCase();
-          if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
-            parseDefects.push({
-              item_id: id || 'CONCEDE_ANSWER',
-              code: 'INVALID_ENUM',
-              reason: `Unrecognized concede_answers answer "${ansRaw || '(blank)'}" on ${id || '(blank)'} (allowed: AGREE, OVERRIDE; omitted, never coerced).`,
-            });
-            return null;
-          }
-          const answer: 'AGREE' | 'OVERRIDE' = ansRaw;
-          const linesArr = Array.isArray(it.lines)
-            ? it.lines.map(l => String(l ?? '').trim()).filter(Boolean)
-            : undefined;
-          const ly = normLayers(it.layers);
-          return {
-            id,
-            answer,
-            ...(linesArr && linesArr.length > 0 ? { lines: linesArr } : {}),
-            ...(ly ? { layers: ly } : {}),
-          };
-        })
-        .filter((x): x is JudgeConcedeAnswer => Boolean(x && x.id))
-    : undefined;
+  const concedeAnswers = parseConcedeAnswersArray(obj.concede_answers, parseDefects);
+  const dashboardAck = parseAcknowledgmentArray(obj.dashboard_acknowledgment);
+  const statementAnswers = parseStatementAnswersArray(obj.statement_answers);
 
   return {
+    ...(dashboardAck !== undefined ? { dashboard_acknowledgment: dashboardAck } : {}),
     ...(statement !== undefined ? { statement } : {}),
+    ...(statementAnswers !== undefined ? { statement_answers: statementAnswers } : {}),
     ...(concedeAnswers !== undefined ? { concede_answers: concedeAnswers } : {}),
     links,
     answer_checks,
@@ -1007,6 +1064,25 @@ function readStatementLayerField(r: Record<string, unknown>, num: '1' | '2' | '3
   for (const k of [`l${num}`, `L${num}`, `[L${num}]`, `[l${num}]`]) {
     if (typeof r[k] === 'string' && String(r[k]).trim()) return String(r[k]).trim();
   }
+  return undefined;
+}
+
+function parseLayersRecord(raw: unknown): FourLayers | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const l1 = readStatementLayerField(r, '1');
+  const l2 = readStatementLayerField(r, '2');
+  const l3 = readStatementLayerField(r, '3');
+  const l4 = readStatementLayerField(r, '4');
+  return l1 || l2 || l3 || l4 ? { ...(l1 ? { l1 } : {}), ...(l2 ? { l2 } : {}), ...(l3 ? { l3 } : {}), ...(l4 ? { l4 } : {}) } : undefined;
+}
+
+function normWeakestFault(raw: unknown): StatementWeakestFault | undefined {
+  const u = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (u === 'CIRCULAR' || u === 'UNFOOTED' || u === 'CHANGED' || u === 'OWN WORDS' || u === 'NONE') {
+    return u;
+  }
+  if (u === 'OWN_WORDS') return 'OWN WORDS';
   return undefined;
 }
 
@@ -1039,19 +1115,283 @@ export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | un
       .trim()
       .toUpperCase();
     const line = String(it.line ?? '').trim();
-    const rawLayers =
-      it.layers && typeof it.layers === 'object' && !Array.isArray(it.layers)
-        ? (it.layers as Record<string, unknown>)
-        : {};
-    const layers: FourLayers = {
-      ...(readStatementLayerField(rawLayers, '1') ? { l1: readStatementLayerField(rawLayers, '1') } : {}),
-      ...(readStatementLayerField(rawLayers, '2') ? { l2: readStatementLayerField(rawLayers, '2') } : {}),
-      ...(readStatementLayerField(rawLayers, '3') ? { l3: readStatementLayerField(rawLayers, '3') } : {}),
-      ...(readStatementLayerField(rawLayers, '4') ? { l4: readStatementLayerField(rawLayers, '4') } : {}),
-    };
-    out.push({ side, point, round, line, layers });
+    const layers = parseLayersRecord(it.layers) || {};
+    const id = typeof it.id === 'string' && it.id.trim() ? it.id.trim().toUpperCase() : undefined;
+    const against =
+      typeof it.against === 'string' && it.against.trim() ? it.against.trim().toUpperCase() : undefined;
+    const fault = normWeakestFault(it.fault);
+    const passed_over =
+      typeof it.passed_over === 'string' && it.passed_over.trim() ? it.passed_over.trim() : undefined;
+    let same_test: StatementSameTest | undefined;
+    if (it.same_test && typeof it.same_test === 'object' && !Array.isArray(it.same_test)) {
+      const st = it.same_test as Record<string, unknown>;
+      const stLine = String(st.line ?? '').trim();
+      const stWeak = String(st.weakens ?? '').trim().toUpperCase();
+      const stWhy = String(st.why ?? '').trim();
+      if (stLine || stWhy || stWeak === 'YES' || stWeak === 'NO') {
+        same_test = {
+          line: stLine,
+          weakens: stWeak === 'YES' ? 'YES' : 'NO',
+          why: stWhy,
+        };
+      }
+    }
+    out.push({
+      side,
+      point,
+      round,
+      line,
+      layers,
+      ...(id ? { id } : {}),
+      ...(against ? { against } : {}),
+      ...(fault ? { fault } : {}),
+      ...(passed_over ? { passed_over } : {}),
+      ...(same_test ? { same_test } : {}),
+    });
   }
   return out;
+}
+
+export function parseAcknowledgmentArray(rawArr: unknown): JudgeAcknowledgmentItem[] | undefined {
+  if (!Array.isArray(rawArr)) return undefined;
+  const out: JudgeAcknowledgmentItem[] = [];
+  for (const rawItem of rawArr) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+    const it = rawItem as Record<string, unknown>;
+    const num = Number(it.num);
+    if (!Number.isInteger(num) || num <= 0) continue;
+    const agRaw = String(it.against ?? '').trim().toUpperCase();
+    if (agRaw !== 'YES' && agRaw !== 'NO') continue;
+    const line = typeof it.line === 'string' && it.line.trim() ? it.line.trim() : undefined;
+    const ground = typeof it.ground === 'string' && it.ground.trim() ? it.ground.trim() : undefined;
+    const reason = typeof it.reason === 'string' && it.reason.trim() ? it.reason.trim() : undefined;
+    const layers = parseLayersRecord(it.layers);
+    out.push({
+      num,
+      against: agRaw,
+      ...(line ? { line } : {}),
+      ...(ground ? { ground } : {}),
+      ...(layers ? { layers } : {}),
+      ...(reason ? { reason } : {}),
+    });
+  }
+  return out;
+}
+
+export function parseConcedeAnswersArray(
+  rawArr: unknown,
+  parseDefects?: LedgerDefect[],
+): JudgeConcedeAnswer[] | undefined {
+  if (!Array.isArray(rawArr)) return undefined;
+  const out: JudgeConcedeAnswer[] = [];
+  for (const rawItem of rawArr) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+    const it = rawItem as Record<string, unknown>;
+    const id = String(it.id || '').trim().toUpperCase();
+    const ansRaw = String(it.answer || '').trim().toUpperCase();
+    if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
+      if (parseDefects) {
+        parseDefects.push({
+          item_id: id || 'CONCEDE_ANSWER',
+          code: 'INVALID_ENUM',
+          reason: `Unrecognized concede_answers answer "${ansRaw || '(blank)'}" on ${id || '(blank)'} (allowed: AGREE, OVERRIDE; omitted, never coerced).`,
+        });
+      }
+      continue;
+    }
+    if (!id) continue;
+    const linesArr = Array.isArray(it.lines)
+      ? it.lines.map(l => String(l ?? '').trim()).filter(Boolean)
+      : undefined;
+    const ly = parseLayersRecord(it.layers);
+    out.push({
+      id,
+      answer: ansRaw,
+      ...(linesArr && linesArr.length > 0 ? { lines: linesArr } : {}),
+      ...(ly ? { layers: ly } : {}),
+    });
+  }
+  return out;
+}
+
+export function parseStatementAnswersArray(rawArr: unknown): JudgeStatementAnswer[] | undefined {
+  if (!Array.isArray(rawArr)) return undefined;
+  const out: JudgeStatementAnswer[] = [];
+  for (const rawItem of rawArr) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+    const it = rawItem as Record<string, unknown>;
+    const sideRaw = String(it.side ?? '').trim().toUpperCase();
+    const side: LedgerSide | null = sideRaw.startsWith('DEF')
+      ? 'DEFENDER'
+      : sideRaw.startsWith('CHAL')
+        ? 'CHALLENGER'
+        : null;
+    const pointRaw = String(it.point ?? '').trim().toUpperCase();
+    const point: StatementPoint | null = pointRaw.startsWith('STRONG')
+      ? 'STRONGEST'
+      : pointRaw.startsWith('WEAK')
+        ? 'WEAKEST'
+        : null;
+    if (!side || !point) continue;
+    const id = String(it.id ?? '').trim().toUpperCase();
+    const grade = String(it.grade ?? '').trim().toUpperCase();
+    const layers = parseLayersRecord(it.layers) || {};
+    const taken_back_quote =
+      typeof it.taken_back_quote === 'string' && it.taken_back_quote.trim()
+        ? it.taken_back_quote.trim()
+        : undefined;
+    out.push({
+      side,
+      point,
+      id,
+      grade,
+      layers,
+      ...(taken_back_quote ? { taken_back_quote } : {}),
+    });
+  }
+  return out;
+}
+
+function parseLooseJsonObject(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'string') return null;
+  let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) cleaned = fence[1].trim();
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Draft 11 Slice (b) Call 1 parser: `{"dashboard_acknowledgment":[...],"statement":[...]}`.
+ */
+export function parseCall1AckAndStatementJson(
+  raw: string | null | undefined,
+): { dashboard_acknowledgment: JudgeAcknowledgmentItem[]; statement: JudgeStatementEntry[] } | null {
+  const obj = parseLooseJsonObject(raw);
+  if (!obj) return null;
+  if (!Array.isArray(obj.dashboard_acknowledgment) && !Array.isArray(obj.statement)) return null;
+  return {
+    dashboard_acknowledgment: parseAcknowledgmentArray(obj.dashboard_acknowledgment) || [],
+    statement: parseStatementArray(obj.statement) || [],
+  };
+}
+
+/**
+ * Draft 11 Slice (b) V5 parser: `{"oversight_answers":[...]}`.
+ */
+export function parseJudgeOversightAnswersJson(
+  raw: string | null | undefined,
+): JudgeOversightAnswer[] | null {
+  const obj = parseLooseJsonObject(raw);
+  if (!obj || !Array.isArray(obj.oversight_answers)) return null;
+  const out: JudgeOversightAnswer[] = [];
+  for (const rawItem of obj.oversight_answers) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+    const it = rawItem as Record<string, unknown>;
+    const item_id = String(it.item_id ?? '').trim().toUpperCase();
+    const ansRaw = String(it.answer ?? '').trim().toUpperCase();
+    if (!item_id || (ansRaw !== 'CORRECTED' && ansRaw !== 'KEPT')) continue;
+    out.push({
+      item_id,
+      answer: ansRaw,
+      grade: typeof it.grade === 'string' && it.grade.trim() ? it.grade.trim().toUpperCase() : null,
+      pressed_verse:
+        typeof it.pressed_verse === 'string' && it.pressed_verse.trim() ? it.pressed_verse.trim() : null,
+      quoted_answer:
+        typeof it.quoted_answer === 'string' && it.quoted_answer.trim() ? it.quoted_answer.trim() : null,
+      why_not_fit:
+        typeof it.why_not_fit === 'string' && it.why_not_fit.trim() ? it.why_not_fit.trim() : null,
+      words: String(it.words ?? '').trim(),
+      layers: parseLayersRecord(it.layers) || null,
+    });
+  }
+  return out;
+}
+
+/**
+ * Draft 11 Slice (b) V2 parser: `{"violation_answers":[...], ...optional A4 correction lists}`.
+ */
+export function parseJudgeViolationAnswersJson(
+  raw: string | null | undefined,
+  checklist?: CanonicalChecklist | null,
+  noDefaultGradeOnInvalid = true,
+): {
+  violation_answers: JudgeViolationAnswer[];
+  dashboard_acknowledgment?: JudgeAcknowledgmentItem[];
+  statement?: JudgeStatementEntry[];
+  concede_answers?: JudgeConcedeAnswer[];
+  statement_answers?: JudgeStatementAnswer[];
+  links?: LedgerLinkEntry[];
+  answer_checks?: LedgerAnswerCheckEntry[];
+  collisions?: LedgerCollisionEntry[];
+} | null {
+  const obj = parseLooseJsonObject(raw);
+  if (!obj) return null;
+  const rawVa = Array.isArray(obj.violation_answers) ? obj.violation_answers : [];
+  const violation_answers: JudgeViolationAnswer[] = [];
+  for (const item of rawVa) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const it = item as Record<string, unknown>;
+    const num = Number(it.num);
+    const ansRaw = String(it.answer ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!Number.isInteger(num) || num <= 0) continue;
+    if (ansRaw !== 'CORRECTED' && ansRaw !== 'TAKEN BACK' && ansRaw !== 'ANSWERED') continue;
+    violation_answers.push({
+      num,
+      answer: ansRaw,
+      words: String(it.words ?? '').trim(),
+      layers: parseLayersRecord(it.layers) || null,
+    });
+  }
+  let links: LedgerLinkEntry[] | undefined;
+  let answer_checks: LedgerAnswerCheckEntry[] | undefined;
+  let collisions: LedgerCollisionEntry[] | undefined;
+  if (Array.isArray(obj.links) || Array.isArray(obj.answer_checks) || Array.isArray(obj.collisions)) {
+    const fakeFull = JSON.stringify({
+      links: Array.isArray(obj.links) ? obj.links : [],
+      answer_checks: Array.isArray(obj.answer_checks) ? obj.answer_checks : [],
+      collisions: Array.isArray(obj.collisions) ? obj.collisions : [],
+    });
+    const parsed = parseJudgeLedgerJson(fakeFull, checklist, { noDefaultGradeOnInvalid });
+    if (Array.isArray(obj.links) && parsed?.links?.length) links = parsed.links;
+    if (Array.isArray(obj.answer_checks) && parsed?.answer_checks?.length) answer_checks = parsed.answer_checks;
+    if (Array.isArray(obj.collisions) && parsed?.collisions?.length) collisions = parsed.collisions;
+  }
+  const dashboard_acknowledgment = parseAcknowledgmentArray(obj.dashboard_acknowledgment);
+  const statement = parseStatementArray(obj.statement);
+  const concede_answers = parseConcedeAnswersArray(obj.concede_answers);
+  const statement_answers = parseStatementAnswersArray(obj.statement_answers);
+  if (
+    violation_answers.length === 0 &&
+    !dashboard_acknowledgment &&
+    !statement &&
+    !concede_answers &&
+    !statement_answers &&
+    !links &&
+    !answer_checks &&
+    !collisions
+  ) {
+    return null;
+  }
+  return {
+    violation_answers,
+    ...(dashboard_acknowledgment ? { dashboard_acknowledgment } : {}),
+    ...(statement ? { statement } : {}),
+    ...(concede_answers ? { concede_answers } : {}),
+    ...(statement_answers ? { statement_answers } : {}),
+    ...(links ? { links } : {}),
+    ...(answer_checks ? { answer_checks } : {}),
+    ...(collisions ? { collisions } : {}),
+  };
 }
 
 /**
@@ -1306,14 +1646,36 @@ export function extractStatementRecordVerseRefs(
  *       (margin notes optional; DB faults recorded in `engine_faults[]` and never charged to judge).
  * - Never disqualifies a judge.
  */
+export interface ValidateStatementSidePageMeta {
+  charges: number[];
+  bad_testimony: number[];
+  not_stated: number[];
+  keystone_charges: number[];
+  lines_by_num?: Record<number, string>;
+}
+
+export interface ValidateStatementOptions {
+  phase2S1Enabled?: boolean;
+  listedPageItemsBySide?: {
+    DEFENDER?: ValidateStatementSidePageMeta;
+    CHALLENGER?: ValidateStatementSidePageMeta;
+  };
+  withdrawnOnlyLinesBySide?: {
+    DEFENDER?: string[];
+    CHALLENGER?: string[];
+  };
+}
+
 export function validateJudgeStatement(
   statement: JudgeStatementEntry[] | null | undefined,
   rounds: Record<string, string | null | undefined>,
   kjvCheckFn?: (verse: string, l1Text: string, wholeVerse?: boolean) => KjvCheckOutcome,
+  opts?: ValidateStatementOptions,
 ): StatementValidationResult {
   const entries = Array.isArray(statement) ? statement : [];
   const defects: StatementDefect[] = [];
   const engineFaults: string[] = [];
+  const s1On = opts?.phase2S1Enabled === true;
 
   if (entries.length === 0) {
     defects.push({
@@ -1474,6 +1836,143 @@ export function validateJudgeStatement(
         code: 'L4_TOO_LONG',
         reason: `${e.side} ${e.point} layers.l4 is ${l4.length} chars (maximum 130 characters).`,
       });
+    }
+
+    // Draft 11 Slice (b) S1 enforcement (ONLY when statementHeldAgainstGradesEnabled=true)
+    if (s1On) {
+      if (!e.id || !e.id.trim()) {
+        defects.push({
+          slot: slotKey,
+          side: e.side,
+          point: e.point,
+          code: 'MISSING_LINK_ID',
+          reason: `${e.side} ${e.point} must give "id", the link its line stands in.`,
+        });
+      }
+      if (e.passed_over && e.passed_over.length > 160) {
+        defects.push({
+          slot: slotKey,
+          side: e.side,
+          point: e.point,
+          code: 'PASSED_OVER_TOO_LONG',
+          reason: `${e.side} ${e.point} passed_over is ${e.passed_over.length} chars (maximum 160 characters).`,
+        });
+      }
+      const lineNorm = normQuoteCompare(stripMatchingLeadingRoundTag(e.line || '', e.round));
+      if (e.point === 'STRONGEST') {
+        if (!e.against || !e.against.trim()) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'MISSING_AGAINST',
+            reason: `${e.side} STRONGEST must give "against", the link of the other side that it presses hardest.`,
+          });
+        }
+        // S1: Where the page lists a CHARGE by a side against the other side's keystone,
+        // that side's strongest point is one of those charges, or `passed_over` gives their numbers.
+        const oppSide: LedgerSide = e.side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER';
+        const oppMeta = opts?.listedPageItemsBySide?.[oppSide];
+        const oppKsCharges = oppMeta?.keystone_charges || [];
+        if (oppKsCharges.length > 0) {
+          const matchesListedKsCharge = oppKsCharges.some(num => {
+            const listedTxt = oppMeta?.lines_by_num?.[num];
+            if (!listedTxt || !lineNorm) return false;
+            const ln = normQuoteCompare(listedTxt);
+            return Boolean(ln && (ln.includes(lineNorm) || lineNorm.includes(ln)));
+          });
+          if (!matchesListedKsCharge) {
+            const po = String(e.passed_over || '').trim();
+            const namesAll = po.length > 0 && oppKsCharges.every(n => new RegExp(`\\b${n}\\b`).test(po));
+            if (!namesAll) {
+              defects.push({
+                slot: slotKey,
+                side: e.side,
+                point: e.point,
+                code: 'PASSED_OVER_REQUIRED',
+                reason: `${e.side} STRONGEST passed over listed keystone charge(s) [${oppKsCharges.join(', ')}] without naming their numbers and why another line presses harder in passed_over.`,
+              });
+            }
+          }
+        }
+      } else {
+        // WEAKEST
+        if (!e.fault) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'INVALID_FAULT',
+            reason: `${e.side} WEAKEST must give "fault": CIRCULAR, UNFOOTED, CHANGED, OWN WORDS, or NONE.`,
+          });
+        }
+        if (!e.same_test || !e.same_test.line.trim() || !e.same_test.why.trim()) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'MISSING_SAME_TEST',
+            reason: `${e.side} WEAKEST must give "same_test" with line, weakens (YES|NO), and why.`,
+          });
+        } else if (e.same_test.why.length > 160) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'SAME_TEST_WHY_TOO_LONG',
+            reason: `${e.side} WEAKEST same_test.why is ${e.same_test.why.length} chars (maximum 160 characters).`,
+          });
+        }
+        // S1: A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point.
+        const withdrawnOnly = opts?.withdrawnOnlyLinesBySide?.[e.side] || [];
+        if (
+          lineNorm &&
+          withdrawnOnly.some(wl => {
+            const wn = normQuoteCompare(wl);
+            return Boolean(wn && (wn.includes(lineNorm) || lineNorm.includes(wn)));
+          })
+        ) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'WITHDRAWN_NON_LOAD_BEARING_LINE',
+            reason: `${e.side} WEAKEST quotes a line withdrawn or narrowed away from that took no step of the link with it.`,
+          });
+        }
+        // S1 + Part Three #20 (Run 77 spark case): where the page lists CHARGE, BAD TESTIMONY, or
+        // FACTS MARKED NOT STATED against a side, WEAKEST must be one of those lines or `passed_over`
+        // must give their numbers and why none of them is weaker than the line chosen.
+        const sideMeta = opts?.listedPageItemsBySide?.[e.side];
+        const listedNums = Array.from(
+          new Set([
+            ...(sideMeta?.charges || []),
+            ...(sideMeta?.bad_testimony || []),
+            ...(sideMeta?.not_stated || []),
+          ]),
+        ).sort((a, b) => a - b);
+        if (listedNums.length > 0) {
+          const matchesListed = listedNums.some(num => {
+            const listedTxt = sideMeta?.lines_by_num?.[num];
+            if (!listedTxt || !lineNorm) return false;
+            const ln = normQuoteCompare(listedTxt);
+            return Boolean(ln && (ln.includes(lineNorm) || lineNorm.includes(ln)));
+          });
+          if (!matchesListed) {
+            const po = String(e.passed_over || '').trim();
+            const namesAll = po.length > 0 && listedNums.every(n => new RegExp(`\\b${n}\\b`).test(po));
+            if (!namesAll) {
+              defects.push({
+                slot: slotKey,
+                side: e.side,
+                point: e.point,
+                code: 'PASSED_OVER_REQUIRED',
+                reason: `${e.side} WEAKEST passed over listed page line(s) [${listedNums.join(', ')}] without naming their numbers and why none is weaker in passed_over.`,
+              });
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1642,14 +2141,156 @@ export function extractDeclaredNarrowedLinkIds(
  * rejecting fabricated/conclusion-only quotes), single definition of `UNANSWERED` (with empty-block backing),
  * all 4 structured parts, declared link IDs, and side-scoped `decidingRefs` non-contradiction.
  */
+export interface ValidateLedgerOptions {
+  /** Draft 11 Part Three #22: check every KJV verse quoted in a STANDS link/collision against kjv_verses. */
+  checkStandsKjv?: boolean;
+  /** Draft 11 V3 / Part Three #21: flag omitted checklist items so they go to Step-2 retry once. */
+  requireAllChecklistItems?: boolean;
+}
+
+/**
+ * B-4 (`#22` STANDS KJV check): extracts ONLY a quoted KJV snippet directly adjacent to `refStr`
+ * (immediately after `refStr` before the next canonical ref / `;` / newline, OR parenthetically
+ * right after `"quote" (Book Ch:V)`). NEVER falls back to checking the first unrelated quote in `src`.
+ */
+function extractAdjacentQuoteForRef(
+  src: string,
+  refStr: string,
+  allRefStrings: string[],
+): string | null {
+  if (!src || !refStr) return null;
+  const refEsc = refStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`\\b${refEsc}\\b`, 'gi');
+  const otherEscs = allRefStrings
+    .filter(r => r.toLowerCase() !== refStr.toLowerCase())
+    .map(r => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const nextRefRe = otherEscs.length > 0 ? new RegExp(`\\b(?:${otherEscs.join('|')})\\b`, 'i') : null;
+
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const start = m.index;
+    const afterStart = start + m[0].length;
+    // 1) Quote immediately following refStr (bounded by next ref, semicolon, newline, or 120 chars)
+    let tail = src.slice(afterStart, afterStart + 260);
+    const nlIdx = tail.indexOf('\n');
+    if (nlIdx >= 0) tail = tail.slice(0, nlIdx);
+    const semiIdx = tail.indexOf(';');
+    if (semiIdx >= 0) tail = tail.slice(0, semiIdx);
+    if (nextRefRe) {
+      const nr = tail.match(nextRefRe);
+      if (nr && nr.index !== undefined) tail = tail.slice(0, nr.index);
+    }
+    const afterQ = tail.match(/^[^"\u201C]{0,40}["\u201C]([^"\u201D]{4,})["\u201D]/);
+    if (afterQ && afterQ[1]) return afterQ[1];
+
+    // 2) Parenthetical ref immediately after quote: `"exact KJV" (Book Ch:V)`
+    const before = src.slice(Math.max(0, start - 260), start);
+    const beforeQ = before.match(/["\u201C]([^"\u201D]{4,})["\u201D]\s*[\(\[]?\s*$/);
+    if (beforeQ && beforeQ[1]) return beforeQ[1];
+  }
+  return null;
+}
+
+/**
+ * B-7a (Draft 11 V3 / Part Three #21): merges an incoming retry/send-back/V5 ledger onto a judge's
+ * prior ledger per-item, leaving the judge's earlier valid grade intact whenever the incoming sheet
+ * emits `'UNREADABLE'` or omits an item (never overwriting a valid earlier grade with UNREADABLE).
+ */
+export function mergeLedgerPreservingEarlierValidGrades(
+  prior: VerdictLedger | null | undefined,
+  incoming: VerdictLedger | null | undefined,
+): VerdictLedger | null {
+  if (!prior) return incoming ?? null;
+  if (!incoming) return prior;
+
+  const mergeByKey = <T>(
+    prevArr: T[] | undefined,
+    nextArr: T[] | undefined,
+    getKey: (item: T) => string,
+    isUnreadable: (item: T) => boolean,
+  ): T[] => {
+    const out: T[] = [];
+    const idxByKey = new Map<string, number>();
+    for (const item of prevArr || []) {
+      const k = getKey(item);
+      if (!k) continue;
+      idxByKey.set(k, out.length);
+      out.push(item);
+    }
+    for (const item of nextArr || []) {
+      const k = getKey(item);
+      if (!k) continue;
+      const existingIdx = idxByKey.get(k);
+      if (existingIdx !== undefined) {
+        if (!isUnreadable(item) || isUnreadable(out[existingIdx])) {
+          out[existingIdx] = item;
+        }
+      } else {
+        idxByKey.set(k, out.length);
+        out.push(item);
+      }
+    }
+    return out;
+  };
+
+  const links = mergeByKey(
+    prior.links,
+    incoming.links,
+    x => String(x.id || '').trim().toUpperCase(),
+    x => x.status === 'UNREADABLE',
+  );
+  const answer_checks = mergeByKey(
+    prior.answer_checks,
+    incoming.answer_checks,
+    x => String(x.id || '').trim().toUpperCase(),
+    x => x.grade === 'UNREADABLE',
+  );
+  const collisions = mergeByKey(
+    prior.collisions,
+    incoming.collisions,
+    x => String(x.id || '').trim().toUpperCase(),
+    x => x.grade === 'UNREADABLE',
+  );
+  const concede_answers = mergeByKey(
+    prior.concede_answers,
+    incoming.concede_answers,
+    x => String(x.id || '').trim().toUpperCase(),
+    () => false,
+  );
+  const statement_answers = mergeByKey(
+    prior.statement_answers,
+    incoming.statement_answers,
+    x => `${String(x.side || '').toUpperCase()}|${String(x.point || '').toUpperCase()}`,
+    () => false,
+  );
+
+  return {
+    ...prior,
+    ...incoming,
+    links,
+    answer_checks,
+    collisions,
+    ...(concede_answers.length > 0 ? { concede_answers } : {}),
+    ...(statement_answers.length > 0 ? { statement_answers } : {}),
+    ...(incoming.statement && incoming.statement.length > 0
+      ? { statement: incoming.statement }
+      : prior.statement && prior.statement.length > 0
+        ? { statement: prior.statement }
+        : {}),
+  };
+}
+
 export function validateJudgeLedger(
   ledger: VerdictLedger,
   rounds: Record<string, string | null | undefined>,
   kjvCheckFn?: (verse: string, l1Text: string) => KjvCheckOutcome,
   checklist?: CanonicalChecklist | null,
+  opts?: ValidateLedgerOptions,
 ): LedgerValidationResult {
   const defects: LedgerDefect[] = [...(ledger.parse_defects || [])];
   const engineFaults: string[] = [];
+  const checkStandsKjv = opts?.checkStandsKjv === true;
+  const requireAllChecklistItems = opts?.requireAllChecklistItems === true;
 
   const declaredDefIds = new Set<string>(
     (checklist?.defender_links?.length
@@ -1693,6 +2334,32 @@ export function validateJudgeLedger(
           code: 'UNREPORTED_NARROWING',
           reason: `${l.side} explicitly headed ${l.id} as "NARROWED TO"; STANDS is invalid for a link headed NARROWED TO. Re-grade ${l.id} as either NARROWED_SPARED or CONCEDED based on the debate record.`,
         });
+      }
+      // Draft 11 Part Three #22 (B-4): check every verse quoted in a STANDS link (`l1`, `l3`, `reason`)
+      // against exact 1611 KJV using strictly adjacent ref-quote pairing (never cross-checking an unrelated quote).
+      if (checkStandsKjv && kjvCheckFn) {
+        const quotedSources = [l.layers?.l1 || '', l.layers?.l3 || '', l.reason || ''].filter(s =>
+          /["\u201C][^"\u201D]{4,}["\u201D]/.test(s),
+        );
+        for (const src of quotedSources) {
+          const refs = extractAllCanonicalKjvRefs(src);
+          const allRefStrings = refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
+          for (const refStr of allRefStrings) {
+            const candidateQuote = extractAdjacentQuoteForRef(src, refStr, allRefStrings);
+            if (!candidateQuote) continue;
+            const res = kjvCheckFn(refStr, `"${candidateQuote}"`);
+            if (res === 'ENGINE_FAULT') {
+              engineFaults.push(`[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- STANDS ${l.id} (${refStr}) skipped KJV penalty due to engine/DB fault]`);
+            } else if (res === false || res === 'MISMATCH') {
+              defects.push({
+                item_id: l.id,
+                code: 'KJV_MISMATCH',
+                reason: `${l.id} (STANDS) quote does not match exact 1611 KJV for ${refStr}`,
+              });
+              break;
+            }
+          }
+        }
       }
       continue;
     }
@@ -1921,6 +2588,73 @@ export function validateJudgeLedger(
     }
   }
 
+  // Draft 11 Part Three #22 (B-4): check quoted KJV verses in STANDS collisions (`l1`, `l3`, `reason`)
+  // using strictly adjacent ref-quote pairing (never testing one quote against every ref in `src`).
+  if (checkStandsKjv && kjvCheckFn) {
+    for (const c of ledger.collisions || []) {
+      if (c.grade !== 'STANDS') continue;
+      const quotedSources = [c.layers?.l1 || '', c.layers?.l3 || '', c.reason || ''].filter(s =>
+        /["\u201C][^"\u201D]{4,}["\u201D]/.test(s),
+      );
+      for (const src of quotedSources) {
+        const refs = extractAllCanonicalKjvRefs(src);
+        const allRefStrings = refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
+        for (const refStr of allRefStrings) {
+          const candidateQuote = extractAdjacentQuoteForRef(src, refStr, allRefStrings);
+          if (!candidateQuote) continue;
+          const res = kjvCheckFn(refStr, `"${candidateQuote}"`);
+          if (res === 'ENGINE_FAULT') {
+            engineFaults.push(`[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- STANDS ${c.id} (${refStr}) skipped KJV penalty due to engine/DB fault]`);
+          } else if (res === false || res === 'MISMATCH') {
+            defects.push({
+              item_id: c.id,
+              code: 'KJV_MISMATCH',
+              reason: `${c.id} (STANDS) quote does not match exact 1611 KJV for ${refStr}`,
+            });
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Draft 11 V3 / Part Three #21: detect checklist items omitted by the judge so they go to Step-2 retry once.
+  if (requireAllChecklistItems && checklist) {
+    const presentLinks = new Set((ledger.links || []).map(l => l.id.trim().toUpperCase()));
+    for (const cl of [...(checklist.defender_links || []), ...(checklist.challenger_links || [])]) {
+      const idUp = String(cl.id || '').trim().toUpperCase();
+      if (idUp && !presentLinks.has(idUp)) {
+        defects.push({
+          item_id: idUp,
+          code: 'MISSING_ITEM',
+          reason: `Link ${idUp} from the shared checklist was omitted (no grade given).`,
+        });
+      }
+    }
+    const presentAns = new Set((ledger.answer_checks || []).map(a => a.id.trim().toUpperCase()));
+    for (const pv of checklist.pressed_verses || []) {
+      const idUp = String(pv.id || '').trim().toUpperCase();
+      if (idUp && !presentAns.has(idUp)) {
+        defects.push({
+          item_id: idUp,
+          code: 'MISSING_ITEM',
+          reason: `Answer check ${idUp} (${pv.verse}) from the shared checklist was omitted (no grade given).`,
+        });
+      }
+    }
+    const presentCols = new Set((ledger.collisions || []).map(c => c.id.trim().toUpperCase()));
+    for (const cc of checklist.collisions || []) {
+      const idUp = String(cc.id || '').trim().toUpperCase();
+      if (idUp && !presentCols.has(idUp)) {
+        defects.push({
+          item_id: idUp,
+          code: 'MISSING_ITEM',
+          reason: `Collision ${idUp} (${cc.verse}) from the shared checklist was omitted (no grade given).`,
+        });
+      }
+    }
+  }
+
   return {
     valid: defects.length === 0,
     defects,
@@ -1942,13 +2676,15 @@ export function deriveSeatOutcome(
   opts?: DeriveSeatOptions,
 ): DerivedSeatOutcome {
   const emptyZero: SideBreakdown = { breaks: 0, unfooted: 0, conceded: 0, narrow_cap: 0, total: 0 };
+  // B-7b: guard all-UNREADABLE sheets so an unreadable sheet NEVER derives `0v0 -> DEFENDER WINS`
+  const readableLinksCount = (ledger?.links || []).filter(l => l.status !== 'UNREADABLE').length;
+  const readableColsCount = (ledger?.collisions || []).filter(c => c.grade !== 'UNREADABLE').length;
+  const readableAnsCount = (ledger?.answer_checks || []).filter(a => a.grade !== 'UNREADABLE').length;
   if (
     !ledger ||
     !Array.isArray(ledger.links) ||
     !Array.isArray(ledger.collisions) ||
-    (ledger.links.length === 0 &&
-      ledger.collisions.length === 0 &&
-      (!Array.isArray(ledger.answer_checks) || ledger.answer_checks.length === 0))
+    (readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0)
   ) {
     return {
       verdict_tag: 'BROKEN',
@@ -2225,6 +2961,11 @@ export function renderLedgerMarkdown(
   seat: string,
   ledger: VerdictLedger,
   derived: DerivedSeatOutcome,
+  phase2Extras?: {
+    acknowledgmentBlock?: string;
+    judgeRecordBlock?: string;
+    oversightAnswers?: JudgeOversightAnswer[];
+  },
 ): string {
   const fmtLayers = (l?: FourLayers): string => {
     if (!l) return '';
@@ -2287,6 +3028,26 @@ export function renderLedgerMarkdown(
         ]
       : [];
 
+  const phase2AckLines =
+    phase2Extras?.acknowledgmentBlock && phase2Extras.acknowledgmentBlock.trim()
+      ? ['', 'THE ACKNOWLEDGMENT', phase2Extras.acknowledgmentBlock.trim()]
+      : [];
+  const phase2OversightAnsLines =
+    Array.isArray(phase2Extras?.oversightAnswers) && phase2Extras.oversightAnswers.length > 0
+      ? [
+          '',
+          'OVERSIGHT ANSWERS (V5)',
+          ...phase2Extras.oversightAnswers.map(a => {
+            const lay = fmtLayers(a.layers || undefined);
+            return `- ${a.item_id}: ${a.answer}${a.grade ? ` -> ${a.grade}` : ''}${a.words ? ` -- "${a.words}"` : ''}${lay ? ` | ${lay}` : ''}`;
+          }),
+        ]
+      : [];
+  const phase2RecordLines =
+    phase2Extras?.judgeRecordBlock && phase2Extras.judgeRecordBlock.trim()
+      ? ['', phase2Extras.judgeRecordBlock.trim()]
+      : [];
+
   return [
     'DERIVED SUMMARY',
     `VERDICT: ${derived.verdict_tag}`,
@@ -2297,6 +3058,7 @@ export function renderLedgerMarkdown(
     ...(derived.dual_self_supported_alarm
       ? ['ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)']
       : []),
+    ...phase2AckLines,
     ...statementLines,
     '',
     'LINKS',
@@ -2307,6 +3069,8 @@ export function renderLedgerMarkdown(
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
+    ...phase2OversightAnsLines,
+    ...phase2RecordLines,
     '',
     detailLine,
     auditLine,
@@ -2366,12 +3130,12 @@ export function diffLedgerAgainstReference(
   for (const item of ref.items || []) {
     if (item.kind === 'link') {
       const l = ledger.links.find(x => x.id.toUpperCase() === item.id.toUpperCase());
-      if (l && l.status !== item.grade) {
+      if (l && l.status !== 'UNREADABLE' && l.status !== item.grade) {
         diffs.push({ item_id: item.id, kind: 'link', judge_grade: l.status, enforcer_grade: item.grade, ref: item });
       }
     } else if (item.kind === 'answer_check') {
       const a = ledger.answer_checks.find(x => x.id.toUpperCase() === item.id.toUpperCase());
-      if (a && a.grade !== item.grade) {
+      if (a && a.grade !== 'UNREADABLE' && a.grade !== item.grade) {
         diffs.push({
           item_id: item.id,
           kind: 'answer_check',
@@ -2384,7 +3148,7 @@ export function diffLedgerAgainstReference(
       }
     } else if (item.kind === 'collision') {
       const c = ledger.collisions.find(x => x.id.toUpperCase() === item.id.toUpperCase());
-      if (c && c.grade !== item.grade) {
+      if (c && c.grade !== 'UNREADABLE' && c.grade !== item.grade) {
         diffs.push({ item_id: item.id, kind: 'collision', judge_grade: c.grade, enforcer_grade: item.grade, ref: item });
       }
     }
@@ -2631,6 +3395,15 @@ export function resolveValidatedReconAcceptGrade(
  * Final-Item Oversight (`B2.5` safeguard: Enforcer reversal disagreed with by >=2 blind judges
  * does NOT apply unless Oversight APPROVEs with 4-layer grounding).
  */
+export interface ApplyReconOversightOptions {
+  /**
+   * Draft 11 V5 / Part Three #21: when true, Final Oversight NEVER mutates the judge's ledger
+   * (no VETO rewrite, no ENFORCE_CONCEDED rewrite, no OVERSIGHT_VETO / B25_UNAPPROVED refusal of
+   * a judge's own ACCEPT). Qualified findings return in `pending_oversight_findings` for the judge.
+   */
+  oversightFindingsToJudgeOnly?: boolean;
+}
+
 export function applyReconsiderationAndOversight(
   ledger: VerdictLedger,
   seat: string,
@@ -2639,10 +3412,27 @@ export function applyReconsiderationAndOversight(
   oversight: OversightFinalDecision[],
   blindMajorityDisagreedIds?: Set<string>,
   validationCtx?: ReconValidationContext,
-): { ledger: VerdictLedger; applied: number; refused: number; refused_reasons?: string[] } {
+  opts?: ApplyReconOversightOptions,
+): {
+  ledger: VerdictLedger;
+  applied: number;
+  refused: number;
+  refused_reasons?: string[];
+  pending_oversight_findings?: OversightPendingFinding[];
+} {
+  const findingsToJudgeOnly = opts?.oversightFindingsToJudgeOnly === true;
   const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
+    ...(Array.isArray(src.dashboard_acknowledgment)
+      ? { dashboard_acknowledgment: src.dashboard_acknowledgment.map(a => ({ ...a, ...(a.layers ? { layers: { ...a.layers } } : {}) })) }
+      : {}),
     ...(Array.isArray(src.statement)
       ? { statement: src.statement.map(s => ({ ...s, layers: { ...s.layers } })) }
+      : {}),
+    ...(Array.isArray(src.statement_answers)
+      ? { statement_answers: src.statement_answers.map(sa => ({ ...sa, layers: { ...sa.layers } })) }
+      : {}),
+    ...(Array.isArray(src.concede_answers)
+      ? { concede_answers: src.concede_answers.map(ca => ({ ...ca, ...(ca.layers ? { layers: { ...ca.layers } } : {}) })) }
       : {}),
     links: src.links.map(x => ({ ...x })),
     answer_checks: src.answer_checks.map(x => ({ ...x })),
@@ -2654,6 +3444,7 @@ export function applyReconsiderationAndOversight(
   const oversightByKey = new Map(
     (oversight || []).map(o => [`${o.seat}|${o.item_id.toUpperCase()}`, o]),
   );
+  const pendingOversightFindings: OversightPendingFinding[] = [];
 
   const baselineDefectKeys = new Set<string>();
   if (validationCtx) {
@@ -2804,7 +3595,7 @@ export function applyReconsiderationAndOversight(
       );
       continue;
     }
-    if (blindMajorityDisagreedIds?.has(idKey)) {
+    if (!findingsToJudgeOnly && blindMajorityDisagreedIds?.has(idKey)) {
       const ovApproved = ov && ov.verdict === 'APPROVE' && hasFourValidLayers(ov.layers);
       if (!ovApproved) {
         acceptedVetoHandled.add(idKey);
@@ -2813,7 +3604,7 @@ export function applyReconsiderationAndOversight(
         continue;
       }
     }
-    if (ov && ov.verdict === 'VETO' && hasFourValidLayers(ov.layers)) {
+    if (!findingsToJudgeOnly && ov && ov.verdict === 'VETO' && hasFourValidLayers(ov.layers)) {
       acceptedVetoHandled.add(idKey);
       refused++;
       refusedReasons.push(`${idKey}:OVERSIGHT_VETO`);
@@ -2927,10 +3718,22 @@ export function applyReconsiderationAndOversight(
         }
       }
       if (lnk.status !== 'CONCEDED') {
-        lnk.status = 'CONCEDED';
-        if (hasFourValidLayers(ov.layers)) lnk.layers = ov.layers;
-        if (ov.reason) lnk.reason = `OVERSIGHT ENFORCE_CONCEDED: ${ov.reason}`;
-        applied++;
+        if (findingsToJudgeOnly) {
+          pendingOversightFindings.push({
+            seat,
+            item_id: lnk.id,
+            kind: 'link',
+            current_grade: lnk.status,
+            verdict: 'ENFORCE_CONCEDED',
+            reason: ov.reason || '',
+            layers: ov.layers,
+          });
+        } else {
+          lnk.status = 'CONCEDED';
+          if (hasFourValidLayers(ov.layers)) lnk.layers = ov.layers;
+          if (ov.reason) lnk.reason = `OVERSIGHT ENFORCE_CONCEDED: ${ov.reason}`;
+          applied++;
+        }
       }
       continue;
     }
@@ -2941,28 +3744,64 @@ export function applyReconsiderationAndOversight(
 
     const col = next.collisions.find(x => x.id.toUpperCase() === idKey);
     if (col && (col.grade === 'DEFENDER_LINK_BROKEN' || col.grade === 'CHALLENGER_LINK_BROKEN')) {
-      col.grade = 'UNDERDETERMINED';
-      col.layers = ov.layers;
-      delete col.pressed_verse;
-      delete col.quoted_answer;
-      if (ov.reason) col.why_not_fit = `OVERSIGHT VETO: ${ov.reason}`;
-      else delete col.why_not_fit;
-      applied++;
+      if (findingsToJudgeOnly) {
+        pendingOversightFindings.push({
+          seat,
+          item_id: col.id,
+          kind: 'collision',
+          current_grade: col.grade,
+          verdict: 'VETO',
+          reason: ov.reason || '',
+          layers: ov.layers,
+        });
+      } else {
+        col.grade = 'UNDERDETERMINED';
+        col.layers = ov.layers;
+        delete col.pressed_verse;
+        delete col.quoted_answer;
+        if (ov.reason) col.why_not_fit = `OVERSIGHT VETO: ${ov.reason}`;
+        else delete col.why_not_fit;
+        applied++;
+      }
       continue;
     }
     const lnk = next.links.find(x => x.id.toUpperCase() === idKey);
     if (lnk && (lnk.status === 'CONCEDED' || lnk.status === 'UNFOOTED_L4')) {
-      lnk.status = 'STANDS';
-      lnk.layers = ov.layers;
-      if (ov.reason) lnk.reason = `OVERSIGHT VETO: ${ov.reason}`;
-      applied++;
+      if (findingsToJudgeOnly) {
+        pendingOversightFindings.push({
+          seat,
+          item_id: lnk.id,
+          kind: 'link',
+          current_grade: lnk.status,
+          verdict: 'VETO',
+          reason: ov.reason || '',
+          layers: ov.layers,
+        });
+      } else {
+        lnk.status = 'STANDS';
+        lnk.layers = ov.layers;
+        if (ov.reason) lnk.reason = `OVERSIGHT VETO: ${ov.reason}`;
+        applied++;
+      }
       continue;
     }
     const ans = next.answer_checks.find(x => x.id.toUpperCase() === idKey);
     if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED')) {
-      ans.grade = 'MEETS';
-      ans.layers = ov.layers;
-      applied++;
+      if (findingsToJudgeOnly) {
+        pendingOversightFindings.push({
+          seat,
+          item_id: ans.id,
+          kind: 'answer_check',
+          current_grade: ans.grade,
+          verdict: 'VETO',
+          reason: ov.reason || '',
+          layers: ov.layers,
+        });
+      } else {
+        ans.grade = 'MEETS';
+        ans.layers = ov.layers;
+        applied++;
+      }
     }
   }
 
@@ -2971,5 +3810,280 @@ export function applyReconsiderationAndOversight(
     applied,
     refused,
     ...(refusedReasons.length > 0 ? { refused_reasons: refusedReasons } : {}),
+    ...(findingsToJudgeOnly ? { pending_oversight_findings: pendingOversightFindings } : {}),
+  };
+}
+
+export interface ApplyJudgeOversightAnswersResult {
+  ledger: VerdictLedger;
+  corrected_ids: string[];
+  kept_ids: string[];
+  form_invalid_items: Array<{ item_id: string; reason: string }>;
+  unanswered_findings: OversightPendingFinding[];
+}
+
+/**
+ * Draft 11 V5 / Part Three #21 dedicated handler for a judge's answers to Final Oversight findings.
+ * - NEVER passes through the Central Enforcer equality test (`resolveValidatedReconAcceptGrade`).
+ * - Applies ALL of one judge's valid `CORRECTED` entries together on one candidate sheet and
+ *   validates ONCE via `validateJudgeLedger` after applying them together.
+ * - An unreadable or form-invalid grade leaves the judge's earlier grade intact and reports
+ *   the item in `form_invalid_items` (eligible for max-1 form retry in the same turn).
+ * - Unanswered findings are returned in `unanswered_findings` for Commitment 9 judge record entry.
+ */
+export function applyJudgeOversightAnswers(
+  ledger: VerdictLedger,
+  findings: OversightPendingFinding[],
+  answers: JudgeOversightAnswer[],
+  validationCtx?: ReconValidationContext,
+  validateOpts?: ValidateLedgerOptions,
+): ApplyJudgeOversightAnswersResult {
+  const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
+    ...(Array.isArray(src.dashboard_acknowledgment)
+      ? { dashboard_acknowledgment: src.dashboard_acknowledgment.map(a => ({ ...a, ...(a.layers ? { layers: { ...a.layers } } : {}) })) }
+      : {}),
+    ...(Array.isArray(src.statement)
+      ? { statement: src.statement.map(s => ({ ...s, layers: { ...s.layers } })) }
+      : {}),
+    ...(Array.isArray(src.statement_answers)
+      ? { statement_answers: src.statement_answers.map(sa => ({ ...sa, layers: { ...sa.layers } })) }
+      : {}),
+    ...(Array.isArray(src.concede_answers)
+      ? { concede_answers: src.concede_answers.map(ca => ({ ...ca, ...(ca.layers ? { layers: { ...ca.layers } } : {}) })) }
+      : {}),
+    links: src.links.map(x => ({ ...x })),
+    answer_checks: src.answer_checks.map(x => ({ ...x })),
+    collisions: src.collisions.map(x => ({ ...x })),
+  });
+
+  const findingById = new Map<string, OversightPendingFinding>();
+  for (const f of findings || []) {
+    const k = String(f.item_id || '').trim().toUpperCase();
+    if (k && !findingById.has(k)) findingById.set(k, f);
+  }
+  const answerById = new Map<string, JudgeOversightAnswer>();
+  for (const a of answers || []) {
+    const k = String(a.item_id || '').trim().toUpperCase();
+    if (k && !answerById.has(k)) answerById.set(k, a);
+  }
+
+  const formInvalid: Array<{ item_id: string; reason: string }> = [];
+  const keptIds: string[] = [];
+  const unansweredFindings: OversightPendingFinding[] = [];
+
+  interface CandidateCorrection {
+    idKey: string;
+    finding: OversightPendingFinding;
+    ans: JudgeOversightAnswer;
+    normGrade: string;
+  }
+  const validCorrections: CandidateCorrection[] = [];
+
+  for (const [idKey, finding] of findingById.entries()) {
+    const ans = answerById.get(idKey);
+    if (!ans) {
+      unansweredFindings.push(finding);
+      continue;
+    }
+    if (!hasFourValidLayers(ans.layers || undefined)) {
+      formInvalid.push({
+        item_id: finding.item_id,
+        reason: `${finding.item_id} must include valid four-layer grounding (layers.l1..l4 with >=2 lower layers).`,
+      });
+      continue;
+    }
+    if (ans.answer === 'KEPT') {
+      if (!ans.words.trim()) {
+        formInvalid.push({
+          item_id: finding.item_id,
+          reason: `${finding.item_id} KEPT answer must state words answering the finding from the debate record.`,
+        });
+        continue;
+      }
+      keptIds.push(finding.item_id);
+      continue;
+    }
+    // CORRECTED
+    const normGrade = normalizeWaveBjGradeByKind(finding.kind, ans.grade || '');
+    if (!normGrade) {
+      formInvalid.push({
+        item_id: finding.item_id,
+        reason: `${finding.item_id} CORRECTED grade "${String(ans.grade ?? '')}" is not in the closed grade set for ${finding.kind}.`,
+      });
+      continue;
+    }
+    if (idKey === 'CK' && normGrade !== 'STANDS' && normGrade !== 'CONCEDED') {
+      formInvalid.push({
+        item_id: finding.item_id,
+        reason: `Challenger keystone CK allows only STANDS or CONCEDED (got ${normGrade}).`,
+      });
+      continue;
+    }
+    if (
+      finding.kind === 'collision' &&
+      (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN')
+    ) {
+      if (!ans.pressed_verse || !ans.quoted_answer || !ans.why_not_fit) {
+        formInvalid.push({
+          item_id: finding.item_id,
+          reason: `${finding.item_id} (${normGrade}) requires pressed_verse, quoted_answer, and why_not_fit.`,
+        });
+        continue;
+      }
+      if (hasBareMeetsWithoutRefutation(ans.why_not_fit)) {
+        formInvalid.push({
+          item_id: finding.item_id,
+          reason: `${finding.item_id} why_not_fit lists MEETS: without refutation.`,
+        });
+        continue;
+      }
+    }
+    validCorrections.push({ idKey, finding, ans, normGrade });
+  }
+
+  const applyBatchToClone = (batch: CandidateCorrection[]): VerdictLedger => {
+    const cand = cloneLedger(ledger);
+    for (const item of batch) {
+      if (item.finding.kind === 'link') {
+        const l = cand.links.find(x => x.id.toUpperCase() === item.idKey);
+        if (l) {
+          l.status = item.normGrade as LinkStatus;
+          if (item.ans.layers) l.layers = item.ans.layers;
+          if (item.ans.words) l.reason = item.ans.words;
+        }
+      } else if (item.finding.kind === 'answer_check') {
+        const a = cand.answer_checks.find(x => x.id.toUpperCase() === item.idKey);
+        if (a) {
+          a.grade = item.normGrade as AnswerGrade;
+          if (item.ans.layers) a.layers = item.ans.layers;
+          if (item.ans.quoted_answer) a.quoted_answer = item.ans.quoted_answer;
+        }
+      } else {
+        const c = cand.collisions.find(x => x.id.toUpperCase() === item.idKey);
+        if (c) {
+          c.grade = item.normGrade as CollisionGrade;
+          if (item.ans.layers) c.layers = item.ans.layers;
+          if (item.normGrade === 'DEFENDER_LINK_BROKEN' || item.normGrade === 'CHALLENGER_LINK_BROKEN') {
+            if (item.ans.pressed_verse) c.pressed_verse = item.ans.pressed_verse;
+            if (item.ans.quoted_answer) c.quoted_answer = item.ans.quoted_answer;
+            if (item.ans.why_not_fit) c.why_not_fit = item.ans.why_not_fit;
+          } else {
+            delete c.pressed_verse;
+            delete c.quoted_answer;
+            delete c.why_not_fit;
+            if (item.ans.words) c.reason = item.ans.words;
+          }
+        }
+      }
+    }
+    return cand;
+  };
+
+  if (validCorrections.length === 0) {
+    return {
+      ledger: cloneLedger(ledger),
+      corrected_ids: [],
+      kept_ids: keptIds,
+      form_invalid_items: formInvalid,
+      unanswered_findings: unansweredFindings,
+    };
+  }
+
+  let candidate = applyBatchToClone(validCorrections);
+  if (!validationCtx) {
+    return {
+      ledger: candidate,
+      corrected_ids: validCorrections.map(v => v.finding.item_id),
+      kept_ids: keptIds,
+      form_invalid_items: formInvalid,
+      unanswered_findings: unansweredFindings,
+    };
+  }
+
+  // Baseline defects before applying V5 batch
+  const baseVal = validateJudgeLedger(
+    ledger,
+    validationCtx.rounds,
+    validationCtx.kjvCheckFn,
+    validationCtx.checklist,
+    validateOpts,
+  );
+  const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
+
+  // Validate ONCE with ALL corrections applied together (Part Three #21)
+  const batchVal = validateJudgeLedger(
+    candidate,
+    validationCtx.rounds,
+    validationCtx.kjvCheckFn,
+    validationCtx.checklist,
+    validateOpts,
+  );
+  const introduced = batchVal.defects.filter(
+    d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+  );
+  if (introduced.length === 0) {
+    return {
+      ledger: candidate,
+      corrected_ids: validCorrections.map(v => v.finding.item_id),
+      kept_ids: keptIds,
+      form_invalid_items: formInvalid,
+      unanswered_findings: unansweredFindings,
+    };
+  }
+
+  // Filter out only the specific corrected item(s) that introduced validation defects, keeping the rest intact
+  const badIds = new Set(introduced.map(d => d.item_id.toUpperCase()));
+  const keptBatch: CandidateCorrection[] = [];
+  for (const item of validCorrections) {
+    if (badIds.has(item.idKey)) {
+      const reasons = introduced
+        .filter(d => d.item_id.toUpperCase() === item.idKey)
+        .map(d => `${d.code}: ${d.reason}`)
+        .join('; ');
+      formInvalid.push({ item_id: item.finding.item_id, reason: reasons });
+    } else {
+      keptBatch.push(item);
+    }
+  }
+  if (keptBatch.length === 0) {
+    return {
+      ledger: cloneLedger(ledger),
+      corrected_ids: [],
+      kept_ids: keptIds,
+      form_invalid_items: formInvalid,
+      unanswered_findings: unansweredFindings,
+    };
+  }
+  // If an introduced defect targeted an item outside validCorrections (cross-item conflict), reject all conflicting ones
+  const recheck = applyBatchToClone(keptBatch);
+  const reVal = validateJudgeLedger(
+    recheck,
+    validationCtx.rounds,
+    validationCtx.kjvCheckFn,
+    validationCtx.checklist,
+    validateOpts,
+  );
+  const reIntro = reVal.defects.filter(d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`));
+  if (reIntro.length > 0) {
+    for (const item of keptBatch) {
+      formInvalid.push({
+        item_id: item.finding.item_id,
+        reason: reIntro.map(d => `${d.item_id}:${d.code}`).join('; '),
+      });
+    }
+    return {
+      ledger: cloneLedger(ledger),
+      corrected_ids: [],
+      kept_ids: keptIds,
+      form_invalid_items: formInvalid,
+      unanswered_findings: unansweredFindings,
+    };
+  }
+  return {
+    ledger: recheck,
+    corrected_ids: keptBatch.map(v => v.finding.item_id),
+    kept_ids: keptIds,
+    form_invalid_items: formInvalid,
+    unanswered_findings: unansweredFindings,
   };
 }

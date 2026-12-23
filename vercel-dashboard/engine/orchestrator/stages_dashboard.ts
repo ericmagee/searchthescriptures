@@ -1276,6 +1276,11 @@ export async function stagePhase2ReadingsStep1(
       phase2_ledger: preReadingLedger,
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      ...(factsMarkedNotStated.length > 0
+        ? { facts_marked_not_stated: factsMarkedNotStated }
+        : prevDash?.facts_marked_not_stated
+          ? { facts_marked_not_stated: prevDash.facts_marked_not_stated }
+          : {}),
       phase2_pending_step: runP4InStep2
         ? {
             after_round: 4,
@@ -1285,6 +1290,7 @@ export async function stagePhase2ReadingsStep1(
             pre_reading_ledger: preReadingLedger,
             skip_p2_p3_match: true,
             step2_sub_phase: 'P4',
+            ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
           }
         : null,
       completed_at: !runP4InStep2 && afterRound === 4 ? new Date().toISOString() : null,
@@ -1353,6 +1359,11 @@ export async function stagePhase2ReadingsStep1(
       phase2_ledger: ledger,
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      ...(factsMarkedNotStated.length > 0
+        ? { facts_marked_not_stated: factsMarkedNotStated }
+        : prevDash?.facts_marked_not_stated
+          ? { facts_marked_not_stated: prevDash.facts_marked_not_stated }
+          : {}),
       phase2_pending_step: afterP5Pending,
       completed_at: null,
     };
@@ -1573,6 +1584,11 @@ export async function stagePhase2ReadingsStep1(
     phase2_ledger: ledger,
     phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
     phase2_reading_notes: readingNotes,
+    ...(factsMarkedNotStated.length > 0
+      ? { facts_marked_not_stated: factsMarkedNotStated }
+      : prevDash?.facts_marked_not_stated
+        ? { facts_marked_not_stated: prevDash.facts_marked_not_stated }
+        : {}),
     phase2_pending_step: pendingStep,
     completed_at: null,
   };
@@ -1641,6 +1657,19 @@ export async function stagePhase2ReadingsStep2(
     Boolean(String(prompts.keystoneP4Prompt || '').trim()) &&
     keystoneGrantsEntries.length > 0;
 
+  const persistedFactsNotStated: string[] | undefined =
+    pending.facts_marked_not_stated !== undefined
+      ? pending.facts_marked_not_stated
+      : afterRound === 4 && cp.assume_check && !cp.assume_check.skipped
+        ? (cp.assume_check.both_not_stated || [])
+            .map(x => {
+              const side = String((x as { side?: string }).side || '').toUpperCase();
+              const fact = String((x as { fact?: string }).fact || '').trim();
+              return fact ? `${side ? `${side}: ` : ''}${fact}` : '';
+            })
+            .filter(Boolean)
+        : prevDash.facts_marked_not_stated;
+
   const finalizeStep2 = (
     finalLedger: Phase2LedgerEntry[],
     keystoneDecisions: Phase2KeystoneConcedeDecision[],
@@ -1662,6 +1691,7 @@ export async function stagePhase2ReadingsStep2(
       phase2_ledger: finalLedger,
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
       completed_at: afterRound === 4 ? new Date().toISOString() : null,
       ...overrides,
@@ -1690,6 +1720,7 @@ export async function stagePhase2ReadingsStep2(
       warnings,
       phase2_ledger: currentLedger,
       phase2_reading_notes: readingNotes,
+      ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: nextPending,
       completed_at: null,
       ...overrides,

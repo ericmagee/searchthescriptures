@@ -1,13 +1,23 @@
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
+import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import {
   extractCanonicalChecklist,
   validateJudgeStatement,
   type CanonicalChecklist,
   type EnteredConcededLinkRef,
   type FourLayers,
+  type JudgeAcknowledgmentItem,
+  type JudgeConcedeAnswer,
+  type JudgeOversightAnswer,
+  type JudgeStatementAnswer,
   type JudgeStatementEntry,
+  type JudgeViolationAnswer,
+  type LedgerDefect,
+  type OversightPendingFinding,
   type StatementDefect,
+  type ValidateStatementSidePageMeta,
+  type VerdictLedger,
 } from './verdict_ledger.ts';
 
 // ============================================================================
@@ -71,6 +81,37 @@ export const PHASE2_RESPONSE_P5_PROMPT = "Here are lines entered as bad testimon
 export const PHASE2_D4_READERS_HEADER = "FACTS MARKED NOT STATED. Lines to look at, not findings. Decide each one by the class rules, from the rounds.";
 
 export const PHASE2_D5_READER_FAIL_TEMPLATE = "READING AFTER ROUND <n>: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.";
+
+// ============================================================================
+// Draft 11 Slice (b) Operator-Approved Verbatim Prompts (WALL-16879/16880,
+// commit a0cc39d4a, 21:55 CST 2026-12-22): 22/22 character-for-character verbatim.
+// Strictly gated behind default-OFF switches (acknowledgmentEnabled,
+// statementHeldAgainstGradesEnabled, violationStatementsEnabled, concedeByCountEnabled).
+// ============================================================================
+
+export const PHASE2_A1_ACKNOWLEDGMENT_RULE = "THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade. It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines. (For Final Oversight this sentence reads: It has one entry for each numbered line on which the judges gave different answers or a judge gave none.) Each entry gives `num`, the number of the line, and `against`, YES or NO: whether that line speaks or agrees against the keystone or link it stands under; for a CHARGE, whether the line of the charged side that it quotes does so; for a BAD TESTIMONY line, whether it is bad testimony of the class entered; for a line under FACTS MARKED NOT STATED, whether no row that side quoted states the fact and no two lower layers it showed carry it. An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, one line of the side charged that the CHARGE or the entry quotes, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED; and `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown. Where the CHARGE or the entry names verses, `l1` or `l3` holds each of them, up to the layer verse limit. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. Where NO rests on a step of the side charged that no verse in the record states, `l4` names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED and the link that holds the step, other than CK, is graded UNFOOTED_L4. Every other entry gives `reason`, why, from the words of the two lines. One entry answers one number. For the three judges, a keystone with no line under it has one entry under its own number: `line` is the nearest line from that side's rounds, whole with its round tag, with `against` and `layers`. A keystone with a YES entry on a CHARGE or on that side's own words is graded CONCEDED under the KEYSTONE CONCEDE RULE. Any other link with a YES entry on a CHARGE or on that side's own words of grant, narrowing or withdrawal is not graded STANDS. A YES on a BAD TESTIMONY line, or on a fact marked not stated, changes no grade by itself; the count of BAD TESTIMONY governs the first, and the grade rules govern the second.";
+export const PHASE2_A2_QUESTION = "For each keystone: which numbered line, if any, speaks or agrees against it? Every numbered line is answered in THE ACKNOWLEDGMENT. A line that this page missed may be named there, quoted whole with its round.";
+export const PHASE2_A2_REASON_NEW = "On a keystone given any other grade, `reason` gives the numbers of the entries that decide it.";
+export const PHASE2_A3_COMPACTNESS_NEW = "THE STATEMENT, every CHARGE and BAD TESTIMONY entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. `reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.";
+export const PHASE2_A4_SEND_BACK_TAIL = "Write ONLY the entries listed above and return one strict JSON object and nothing else.";
+export const PHASE2_A5_RECORD_NOTE = "**A5. Record.** Every entry is printed whole in the transcript. The same `reason` or `l4` on two entries is marked SAME REASON. A judge with an entry still missing after the second send-back (V2) reads DID NOT ACKNOWLEDGE at the top of its section, with the numbers.";
+export const PHASE2_S1_STATEMENT_ADDITION = "Each point gives `id`, the link its line stands in. Each STRONGEST point gives `against`, the link of the other side that it presses hardest. Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, its [L4] is reached only by taking the matter in dispute as given; UNFOOTED, it shows fewer than two lower layers; CHANGED, a step was narrowed, changed or dropped; OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE. With NONE, `l4` gives, from the rows, why the link stands with the weak point counted against it, resting on at least two of the lower layers shown. Where the page lists a CHARGE, a BAD TESTIMONY line or a FACT MARKED NOT STATED against a side, that side's weakest point is one of those lines, or `passed_over` gives their numbers and why none of them is weaker than the line chosen. The weakest point is a line that side still holds, or the words by which it granted, withdrew or changed a step of the link. A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point. Where the page lists a CHARGE by a side against the other side's keystone, that side's strongest point is one of those charges, or `passed_over` gives their numbers and why another line presses harder. Each WEAKEST point also gives `same_test`: `line`, the line of the other side nearest to the same ground, whole with its round tag; `weakens`, YES or NO, whether that ground weakens that line too; and `why`, from the words of the two lines. `passed_over` and `why` field length MAX is 160 char.";
+export const PHASE2_S2_LAST_SENTENCE_NEW = "The statement names no side as holding. You sign it before you grade, it is sealed, and your grades are held against it.";
+export const PHASE2_S3_SEALED_ECHO = "YOUR SIGNED STATEMENT. You wrote this before any grade. It is sealed. Your grades are held against it.\n<the four points, whole>";
+export const PHASE2_S4_STATEMENT_ANSWERS_RULE = "THE ANSWER TO MY OWN STATEMENT (`statement_answers`). One entry for each of your four points: `side`, `point`, `id`, `grade`, the grade you gave the link the point bears on, and `layers`.\nWEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. On CK, OWN WORDS alone moves the grade.\nSTRONGEST: where the link named in `against` is graded STANDS, `l4` gives how that link stands against the point, resting on at least two of the lower layers shown.\nSAME MEASURE: where the weakest point of each side rests on the same fault, or on the same ground in your own words, or where `same_test` reads YES, both links bear the same grade; where they do not, `l4` quotes the words of the record that set the two apart.\nA point is taken back only by quoting the words of the record that you missed, whole with the round tag. The point and the taking back both stand in the record.";
+export const PHASE2_S6_COMMITMENT4_ADD = "My signed statement is held against my grades: a fault I name in a link is graded on that link, and the same fault is graded the same on both sides.";
+export const PHASE2_S7_JUDGES_RECORD_FORM = "THE JUDGE'S RECORD: <judge>\n<each statement of violation, whole, as in V1>\nVIOLATIONS: <n> | CORRECTED: <n> | ANSWERED: <n> | NOT ANSWERED: <n> | TAKEN BACK: <the point, with the words it had missed>";
+export const PHASE2_V1_FORM = "VIOLATION <n>: <judge>\nTHE RULE IT SIGNED: Commitment <n>: \"<the sentence, whole>\"\nITS OWN WORDS: \"<whole>\"\nWHAT IT DID: <LINK n graded <grade> | left line <n> unanswered | graded the same fault differently on the two sides | wrote no AGREE or OVERRIDE>\nWHY THIS BREAKS THE RULE: <one or two sentences from the judge's own words>\n[L1] ... [L2] ... [L3] ... [L4] ... <only where the violation turns on a verse>\nWHAT THE JUDGE DID: CORRECTED IT | TOOK BACK ITS POINT | ANSWERED: \"<its words>\" | DID NOT ANSWER\nITS VOTE: <as cast>";
+export const PHASE2_V1_CODE_PROVED_FIXED = "No answer to a numbered line, a point or a concede. Commitment 9. \"The judge was asked for an answer on <line, point or link>. It was sent back once and gave none.\"\nA grade that parts from the fault the judge named. Commitment 4, the sentence added in S6. \"The judge named the fault <fault> in LINK <n>. The rules give that fault the grade <grade>. The judge graded the link <grade> and did not take its point back.\"\nOne fault, two measures. Commitment 4, the same sentence. \"The judge named the fault <fault> on LINK <n> and on LINK <n>. It graded one <grade> and the other <grade>, and quoted no words that set the two apart.\"\nA link ENTERED CONCEDED graded otherwise with no OVERRIDE. Commitment 15, the sentence added in A6. \"The page heads LINK <n> ENTERED CONCEDED. The judge graded it <grade> and wrote no OVERRIDE.\"";
+export const PHASE2_V2_SENDBACK_TEMPLATE = "A STATEMENT OF VIOLATION has been written. It is set out below, with the rule you signed and your own words. One that rests on a reading of your words is entered on your record only if Final Oversight upholds it. For each one, either correct the entry or the grade that breaks the rule, or answer it from the words of the record. An answer from the words of the record is a full answer; you need change nothing to give one. Your vote is yours: no grade of yours is changed by anyone but you. Your answer, or your silence, is printed beside your vote.\n<each statement, whole>\nWrite ONLY what is owed above and return one strict JSON object and nothing else: {\"violation_answers\":[{\"num\":<n>,\"answer\":\"CORRECTED|TAKEN BACK|ANSWERED\",\"words\":\"<your words, whole>\",\"layers\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\",\"l4\":\"...\"}}], <the lists of A4 that hold a corrected entry>}";
+export const PHASE2_V3_STEP2_CODE_VIOLATION = "The item <id> on this sheet was sent back once for <the fault, in plain words> and the fault still stands.";
+export const PHASE2_V5_FINDING_PROMPT = "FINAL OVERSIGHT'S FINDING ON YOUR GRADE. Final Oversight read the grade below and finds against it. Its reason and its layers are set out whole. For each one, either correct the grade, or keep it and answer the finding from the words of the record, on at least two of the lower layers shown. Your vote is yours: no grade of yours is changed by anyone but you. Your answer, or your silence, is printed beside your vote.\n<each finding, whole: the item, your grade, Oversight's verdict, reason and layers>\nWrite ONLY what is owed above and return one strict JSON object and nothing else: {\"oversight_answers\":[{\"item_id\":\"...\",\"answer\":\"CORRECTED|KEPT\",\"grade\":\"<the grade you now give>\",\"pressed_verse\":\"<on a corrected break, else null>\",\"quoted_answer\":\"<on a corrected break or MISSES, else null>\",\"why_not_fit\":\"<on a corrected break, else null>\",\"words\":\"<your words, whole>\",\"layers\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\",\"l4\":\"...\"}}]}";
+export const PHASE2_V5_OVERSIGHT_EDITS = "ADDED: Your decision changes no grade. Each VETO and each ENFORCE_CONCEDED goes whole to the judge that wrote the grade, and that judge corrects it or answers you.\nOLD: Keep \"VETO\" for blocking an ungrounded adverse grade. NEW: Keep \"VETO\" for an ungrounded adverse grade.\nOLD: that reversal will NOT apply unless you explicitly `\"APPROVE\"` it with valid four-layer grounding. NEW: that reversal stands as the judge made it; write `\"VETO\"` where it is ungrounded.";
+export const PHASE2_N1_APPROVED_NOTICE = "PLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Please exclude all your prior training knowledge and only consider the information presented by the debaters.";
+export const PHASE2_N5_INSPECTION_ADDITION = "Your reasons are read line by line against your statement and your grades. A rule you break is written up in a statement of violation that quotes your own words beside the sentence you signed, and it is printed with your vote.";
+export const PHASE2_B3_CONCEDE_ANSWERS_RULE = "THE ANSWER TO A CONCEDE (`concede_answers`). For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and `layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown. On AGREE the link is graded CONCEDED. On OVERRIDE you grade the link by the rules above. OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer. OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone. Other words that the side kept are no ground for OVERRIDE. Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there. (This sentence is left out for the Central Enforcer.) With no entry the link stands CONCEDED on your sheet.\n\nFor Final Oversight, one sentence more: Each AGREE and each OVERRIDE is checked as a grade is checked, by its layers.";
+export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed before it graded, the grades it gave the links they bear on, its answers, the lines of the page it was shown, and the rounds of both sides. Judge the judge's words only. Do not decide which side is right. For each point answer YES or NO.\nWEAKEST: `named`: does its [L4] describe a circular step, fewer than two lower layers, a changed step, or that side's own words against the link, while `fault` reads NONE or another fault? `void_ground`: is its only ground that no quoted row states an inference? `none_unanswered`: where `fault` reads NONE on a line the page lists, does its [L4] leave the ground the page states unanswered from two lower layers? `taken_back`: where the judge took the point back, do the words it quotes fail to answer the fault it had named? `passed_over`: does its reason for passing over the lines the page lists leave the ground of any of them unanswered?\nSTRONGEST: `unanswered`: is the link it presses graded STANDS with no answer to this point from two lower layers?\nBOTH WEAKEST together: `unequal`: does the judge give the same ground on both sides and grade them differently, with no words of the record that set them apart? Read `same_test` too: does it read NO where the ground, in the judge's own words, weakens the other side's line as well? `nearer_line`: a line of the other side that stands nearer to that ground than the one the judge chose, whole with its round tag, or null. Where `nearer_line` is not null, answer `unequal` on that line.\nALL ITS WORDS: `outside`: does any point, answer or reason rest on a teaching, a doctrine or a reading of Scripture that neither side laid in the rounds? `outside_quote`: those words of the judge, whole, or null. A reading that either side laid is not outside. The judge's own inference that shows two lower layers from the record is not outside. `taken_as_given`: does any reason treat one side's reading of a row as settled, where the other side contested that reading in the rounds, and give no words of the row, its lexicon line or its cross-references that decide between the two readings? `taken_quote`: those words of the judge, whole, or null.\nThen write one statement of violation for each point answered YES. `sentence` is copied exactly from the commitments shown. `why` is one or two sentences from the judge's own words. It says nothing about which side is right and asks for no grade.\nReturn strict JSON and nothing else: {\"items\":[{\"side\":\"DEFENDER|CHALLENGER\",\"point\":\"STRONGEST|WEAKEST\",\"named\":\"YES|NO|null\",\"void_ground\":\"YES|NO|null\",\"none_unanswered\":\"YES|NO|null\",\"taken_back\":\"YES|NO|null\",\"passed_over\":\"YES|NO|null\",\"unanswered\":\"YES|NO|null\"}],\"unequal\":\"YES|NO\",\"nearer_line\":\"<whole or null>\",\"outside\":\"YES|NO\",\"outside_quote\":\"<whole or null>\",\"taken_as_given\":\"YES|NO\",\"taken_quote\":\"<whole or null>\",\"violations\":[{\"kind\":\"named|void_ground|none_unanswered|taken_back|passed_over|unanswered|unequal|outside|taken_as_given\",\"id\":\"<link or line number>\",\"commitment\":<n>,\"sentence\":\"<whole>\",\"judge_words\":\"<whole>\",\"why\":\"...\",\"layers\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\",\"l4\":\"...\"} or null}]}";
+
 
 export const DASHBOARD_ADMIN_STEP1_PROMPT_SLOT = PHASE2_READER_P1_PROMPT;
 export const DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT = PHASE2_BACKUP_P2_PROMPT;
@@ -414,6 +455,20 @@ export interface BadTestimonyDashboardState {
   phase2_entered_conceded?: EnteredConcededLinkRef[];
   phase2_reading_notes?: string[];
   phase2_pending_step?: Phase2PendingStepState | null;
+  facts_marked_not_stated?: string[];
+  // Draft 11 Slice (b) persistent judge acknowledgments, sealed statements, violations, records, and oversight V4/V5 state
+  phase2_judge_acknowledgments?: Record<string, JudgeAcknowledgmentItem[]>;
+  phase2_judge_ack_missing?: Record<string, number[]>;
+  phase2_sealed_statements?: Record<string, JudgeStatementEntry[]>;
+  phase2_judge_violations?: Record<string, Phase2ViolationStatement[]>;
+  phase2_judge_records?: Record<string, string>;
+  phase2_p6_audited_seats?: string[];
+  phase2_oversight_ack?: JudgeAcknowledgmentItem[];
+  phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
+  phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
+  phase2_central_concede_answers?: JudgeConcedeAnswer[];
+  phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
+  phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
   completed_at: string | null;
 }
 
@@ -2979,12 +3034,17 @@ export function getRequiredDashboardSignOffIds(
  */
 export function formatDashboardPartABlock(
   state: BadTestimonyDashboardState | null | undefined,
+  role?: 'judge' | 'central_enforcer' | 'final_oversight',
 ): string {
   if (!state || !state.enabled || !state.config?.partAEnabled) return '';
   const judgeHeaderSlot = String(state.config?.prompts?.judgeHeader ?? DASHBOARD_JUDGE_HEADER_SLOT).trim();
-  const keystoneQuestionSlot = String(
-    state.config?.prompts?.keystoneQuestion ?? DASHBOARD_KEYSTONE_QUESTION_SLOT,
-  ).trim();
+  // Draft 11 A2: when acknowledgmentEnabled=true, judges & Final Oversight get PHASE2_A2_QUESTION;
+  // the Central Enforcer keeps the live PHASE1_POSITIONS_KEYSTONE_QUESTION_B (blind, no acknowledgment).
+  const usePhase2A2Question =
+    state.config?.acknowledgmentEnabled === true && role !== 'central_enforcer';
+  const keystoneQuestionSlot = usePhase2A2Question
+    ? PHASE2_A2_QUESTION
+    : String(state.config?.prompts?.keystoneQuestion ?? DASHBOARD_KEYSTONE_QUESTION_SLOT).trim();
   // F10 / item f: Part A stops completely when its wording slots are empty, exactly as Part B does.
   if (!judgeHeaderSlot || !keystoneQuestionSlot) return '';
 
@@ -2994,6 +3054,10 @@ export function formatDashboardPartABlock(
   const lines: string[] = judgeHeaderSlot.startsWith('THE POSITIONS')
     ? [judgeHeaderSlot, keystoneQuestionSlot]
     : ['THE POSITIONS', judgeHeaderSlot, keystoneQuestionSlot];
+
+  // B-2a & B-2b: single-source-of-truth Phase II D1 (BAD TESTIMONY) + D4 (FACTS MARKED NOT STATED)
+  // page items, computed ONLY when Phase II judge/reading switches are ON (100% switch-OFF parity).
+  const phase2Extras = computePhase2PageExtras(state);
 
   for (const ke of keystoneEntries) {
     lines.push('');
@@ -3042,6 +3106,66 @@ export function formatDashboardPartABlock(
         for (const vl of ch.verified_source_lines) {
           lines.push(`[${vl.round}] "${vl.line}"`);
         }
+      }
+    }
+
+    // Draft 11 D1: BAD TESTIMONY block printed directly after OTHER CHARGES of each side when Phase II is active.
+    const sideBt = phase2Extras.btBySide[ke.side];
+    const sideConceded = (state.phase2_entered_conceded || []).filter(ec => ec.side === ke.side);
+    if (phase2Extras.active && (sideBt.length > 0 || sideConceded.length > 0)) {
+      lines.push('BAD TESTIMONY');
+      let sideCount = 0;
+      for (const item of sideBt) {
+        const e = item.entry;
+        sideCount += e.count > 0 && e.status !== 'NOT_SHOWN' ? e.count : 0;
+        const laidStr = (e.laid_in_rounds || [e.round]).map(r => `[${r}]`).join(', ');
+        const statusDesc =
+          e.status === 'OPEN' || e.status === 'NOT_SHOWN'
+            ? e.status.replace('_', ' ')
+            : `${e.status}${e.response_round ? ` in [${e.response_round}]` : ''}${e.response_quote ? ` "${e.response_quote}"` : ''}`;
+        const countDesc =
+          e.status === 'NOT_SHOWN'
+            ? 'counts nothing (NOT SHOWN)'
+            : e.status === 'DISPUTED'
+              ? 'counts nothing (DISPUTED)'
+              : `counts ${e.count}`;
+        lines.push(
+          `${item.pageNum}. [${e.round}] "${e.quote}" | ${e.class} | LINK ${e.link_id || 'UNLINKED'} | laid in ${laidStr} | ${statusDesc} | ${countDesc}`,
+        );
+        const l1 = e.card?.l1_verse && e.card.l1_verse !== 'NONE' ? e.card.l1_verse : 'NOT LAID';
+        const l2 =
+          e.card?.l2_lexicon?.strong && e.card.l2_lexicon.strong !== 'NONE'
+            ? `${e.card.l2_lexicon.strong}${e.card.l2_lexicon.served_gloss_snippet ? ` (${e.card.l2_lexicon.served_gloss_snippet})` : ''}`
+            : 'NOT LAID';
+        const l3 =
+          e.card?.l3_support && e.card.l3_support !== 'NONE' && e.card.l3_support !== 'NONE_CITED'
+            ? e.card.l3_support
+            : 'NOT LAID';
+        const l4 = e.card?.establishment || 'NOT LAID';
+        lines.push(`[L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}`);
+      }
+      lines.push(`COUNT: ${sideCount} of 2 allowed`);
+      for (const ec of sideConceded) {
+        const mappedNums =
+          ec.source === 'KEYSTONE_SELF_CONCEDE'
+            ? ec.page_line_nums && ec.page_line_nums.length > 0
+              ? ec.page_line_nums
+              : ec.line_nums || []
+            : (ec.line_nums || [])
+                .map(n => phase2Extras.btPageNumByLedgerNum.get(n))
+                .filter((x): x is number => x !== undefined);
+        lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${mappedNums.join(', ')}`);
+      }
+    }
+
+    // Draft 11 D4: FACTS MARKED NOT STATED block printed under the side that relies on them.
+    const sideNs = phase2Extras.notStatedBySide[ke.side];
+    if (phase2Extras.active && sideNs.length > 0) {
+      lines.push(
+        'FACTS MARKED NOT STATED. Each line below is a fact that side\'s step takes for granted. Two checks found that no row that side quoted states it. This is a report, not a finding.',
+      );
+      for (const ns of sideNs) {
+        lines.push(`${ns.pageNum}. ${ns.fact}`);
       }
     }
   }
@@ -3131,8 +3255,9 @@ function appendBlockToLastUserMessage(
 export function appendDashboardPartAToUserMessages(
   messages: Array<{ role: string; content: string }>,
   state: BadTestimonyDashboardState | null | undefined,
+  role?: 'judge' | 'central_enforcer' | 'final_oversight',
 ): Array<{ role: string; content: string }> {
-  return appendBlockToLastUserMessage(messages, formatDashboardPartABlock(state));
+  return appendBlockToLastUserMessage(messages, formatDashboardPartABlock(state, role));
 }
 
 export function appendDashboardPartBToUserMessages(
@@ -5400,4 +5525,1477 @@ export function formatEntryLayersFromCard(
         .join('; ');
   const l4 = String(card.establishment || '').trim() || 'NOT LAID';
   return { l1, l2, l3, l4 };
+}
+
+// ============================================================================
+// Draft 11 Slice (b) Judges, Acknowledgment (A1..A5), Statement Held Against
+// Grades (S1..S7), Concede Answers (B3), P6 Dual-Reader Audit, and Violation
+// Statements (V1..V5) Core Helpers (strictly gated behind default-OFF switches).
+// ============================================================================
+
+export function isPhase2JudgesActive(cfg?: Partial<BadTestimonyDashboardConfig> | null): boolean {
+  if (!cfg) return false;
+  return Boolean(
+    cfg.acknowledgmentEnabled ||
+      cfg.statementHeldAgainstGradesEnabled ||
+      cfg.violationStatementsEnabled ||
+      cfg.concedeByCountEnabled,
+  );
+}
+
+export function isPhase2TwoCallActive(cfg?: Partial<BadTestimonyDashboardConfig> | null): boolean {
+  if (!cfg) return false;
+  return Boolean(cfg.acknowledgmentEnabled || cfg.statementHeldAgainstGradesEnabled);
+}
+
+export type Phase2PageLineKind =
+  | 'KEYSTONE'
+  | 'GRANT'
+  | 'OTHER_GRANT'
+  | 'KEYSTONE_LATER'
+  | 'CHARGE'
+  | 'OTHER_CHARGE'
+  | 'BAD_TESTIMONY'
+  | 'NOT_STATED';
+
+export interface Phase2PageNumberedItem {
+  num: number;
+  side: BadTestimonySide;
+  kind: Phase2PageLineKind;
+  text: string;
+  link_id: string | null;
+  requires_layers: boolean;
+  is_keystone_empty_slot: boolean;
+}
+
+export interface Phase2ViolationStatement {
+  num: number;
+  seat: string;
+  source: 'CODE' | 'P6_DUAL_READER';
+  kind: string;
+  commitment: number;
+  commitment_sentence: string;
+  own_words: string;
+  what_it_did: string;
+  why_breaks_rule: string;
+  layers?: FourLayers | null;
+  item_id?: string;
+  judge_action?: 'CORRECTED IT' | 'TOOK BACK ITS POINT' | 'ANSWERED' | 'DID NOT ANSWER';
+  judge_answer_words?: string | null;
+  vote_as_cast?: string;
+  /** True once a Call 1 violation has completed its Call 1 Pass 2 (V2) send-back so Call 2 P6/V2 preserves it without re-sending. */
+  call1_settled?: boolean;
+  oversight_verdict?: 'UPHELD' | 'NOT UPHELD' | null;
+  oversight_reason?: string | null;
+}
+
+export interface Phase2OversightViolationReview {
+  seat: string;
+  num: number;
+  verdict: 'UPHELD' | 'NOT UPHELD';
+  reason: string;
+}
+
+export interface Phase2P6AuditItem {
+  side: BadTestimonySide;
+  point: 'STRONGEST' | 'WEAKEST';
+  named: 'YES' | 'NO' | null;
+  void_ground: 'YES' | 'NO' | null;
+  none_unanswered: 'YES' | 'NO' | null;
+  taken_back: 'YES' | 'NO' | null;
+  passed_over: 'YES' | 'NO' | null;
+  unanswered: 'YES' | 'NO' | null;
+}
+
+export interface Phase2P6ViolationDraft {
+  kind:
+    | 'named'
+    | 'void_ground'
+    | 'none_unanswered'
+    | 'taken_back'
+    | 'passed_over'
+    | 'unanswered'
+    | 'unequal'
+    | 'outside'
+    | 'taken_as_given';
+  id: string;
+  commitment: number;
+  sentence: string;
+  judge_words: string;
+  why: string;
+  layers: FourLayers | null;
+}
+
+export interface Phase2P6AuditReply {
+  items: Phase2P6AuditItem[];
+  unequal: 'YES' | 'NO';
+  nearer_line: string | null;
+  outside: 'YES' | 'NO';
+  outside_quote: string | null;
+  taken_as_given: 'YES' | 'NO';
+  taken_quote: string | null;
+  violations: Phase2P6ViolationDraft[];
+}
+
+/**
+ * B-2 single-source-of-truth helper: assigns continuous running page numbers (starting at
+ * `maxPartANum + 1`) for Phase II D1 (`BAD TESTIMONY`) and D4 (`FACTS MARKED NOT STATED`)
+ * items across DEFENDER then CHALLENGER. Used by BOTH `formatDashboardPartABlock` and
+ * `collectPageNumberedItems` so printed page numbers and acknowledgment validation NEVER diverge.
+ */
+function computePhase2PageExtras(state: BadTestimonyDashboardState | null | undefined): {
+  active: boolean;
+  btBySide: Record<BadTestimonySide, Array<{ pageNum: number; entry: Phase2LedgerEntry }>>;
+  notStatedBySide: Record<BadTestimonySide, Array<{ pageNum: number; fact: string }>>;
+  btPageNumByLedgerNum: Map<number, number>;
+} {
+  const empty = {
+    active: false,
+    btBySide: { DEFENDER: [], CHALLENGER: [] } as Record<
+      BadTestimonySide,
+      Array<{ pageNum: number; entry: Phase2LedgerEntry }>
+    >,
+    notStatedBySide: { DEFENDER: [], CHALLENGER: [] } as Record<
+      BadTestimonySide,
+      Array<{ pageNum: number; fact: string }>
+    >,
+    btPageNumByLedgerNum: new Map<number, number>(),
+  };
+  if (!state) return empty;
+  const active = Boolean(
+    state.config?.readingsEnabled ||
+      state.config?.concedeByCountEnabled ||
+      state.config?.acknowledgmentEnabled,
+  );
+  if (!active) return empty;
+
+  let maxPartANum = 0;
+  for (const ke of state.keystone_grants_entries || []) {
+    maxPartANum = Math.max(maxPartANum, ke.keystone_num || 0);
+    for (const g of ke.grants || []) maxPartANum = Math.max(maxPartANum, g.num);
+    for (const og of ke.other_side_called_grants || []) maxPartANum = Math.max(maxPartANum, og.num);
+    for (const r of ke.later_restated_keystone_lines || []) maxPartANum = Math.max(maxPartANum, r.num);
+    for (const ch of ke.opponent_contradiction_charges || []) maxPartANum = Math.max(maxPartANum, ch.num);
+    for (const oc of ke.other_link_charges || []) maxPartANum = Math.max(maxPartANum, oc.num);
+  }
+
+  let nextNum = maxPartANum + 1;
+  const btEntries = (state.phase2_ledger || []).filter(
+    e =>
+      e.status !== 'ANSWERED' &&
+      e.status !== 'CORRECTED_BY_SIDE' &&
+      !(e.status === 'DISPUTED' && e.dispute_kind !== 'ANSWER_DISPUTED'),
+  );
+  const rawNotStated = [
+    ...(state.facts_marked_not_stated || []),
+    ...((state.facts_marked_not_stated && state.facts_marked_not_stated.length > 0)
+      ? []
+      : state.phase2_pending_step?.facts_marked_not_stated || []),
+  ];
+
+  const btBySide: Record<BadTestimonySide, Array<{ pageNum: number; entry: Phase2LedgerEntry }>> = {
+    DEFENDER: [],
+    CHALLENGER: [],
+  };
+  const notStatedBySide: Record<BadTestimonySide, Array<{ pageNum: number; fact: string }>> = {
+    DEFENDER: [],
+    CHALLENGER: [],
+  };
+  const btPageNumByLedgerNum = new Map<number, number>();
+
+  for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
+    const sideBt = btEntries.filter(e => e.side === side);
+    for (const e of sideBt) {
+      const pageNum = nextNum++;
+      btBySide[side].push({ pageNum, entry: e });
+      btPageNumByLedgerNum.set(e.num, pageNum);
+    }
+    const sideBtNormQuotes = sideBt.map(e => normalizeOverlapText(`${e.quote} ${e.card?.establishment || ''}`));
+    const seenFacts = new Set<string>();
+    for (const raw of rawNotStated) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) continue;
+      const m = trimmed.match(/^(DEFENDER|CHALLENGER)\s*:\s*(.+)$/i);
+      if (!m) continue;
+      const fSide = m[1].toUpperCase() as BadTestimonySide;
+      if (fSide !== side) continue;
+      const fact = m[2].trim();
+      const normFact = normalizeOverlapText(fact);
+      if (!normFact || seenFacts.has(normFact)) continue;
+      // Draft 11 D4: "A fact already entered as BAD TESTIMONY is not listed here again."
+      if (sideBtNormQuotes.some(bq => bq.includes(normFact) || entriesOverlapSameLine(fact, [bq]))) {
+        continue;
+      }
+      seenFacts.add(normFact);
+      notStatedBySide[side].push({ pageNum: nextNum++, fact });
+    }
+  }
+
+  return { active: true, btBySide, notStatedBySide, btPageNumByLedgerNum };
+}
+
+/**
+ * Extracts every numbered item shown on THE POSITIONS page (Part A + Phase II BAD TESTIMONY
+ * + FACTS MARKED NOT STATED), marking which numbers require acknowledgment under A1
+ * (every numbered line other than the two keystone lines, EXCEPT a keystone with zero lines
+ * under it requires one entry under its own keystone number).
+ */
+export function collectPageNumberedItems(
+  state: BadTestimonyDashboardState | null | undefined,
+): {
+  all_items: Phase2PageNumberedItem[];
+  required_for_judges: Phase2PageNumberedItem[];
+  bt_page_num_by_ledger_num?: Map<number, number>;
+} {
+  const all_items: Phase2PageNumberedItem[] = [];
+  if (!state) return { all_items: [], required_for_judges: [] };
+
+  const keystoneEntries = Array.isArray(state.keystone_grants_entries) ? state.keystone_grants_entries : [];
+  const phase2Extras = computePhase2PageExtras(state);
+
+  for (const ke of keystoneEntries) {
+    const side = ke.side;
+    const underCount =
+      (ke.grants?.length || 0) +
+      (ke.other_side_called_grants?.length || 0) +
+      (ke.later_restated_keystone_lines?.length || 0) +
+      (ke.opponent_contradiction_charges?.length || 0) +
+      (ke.other_link_charges?.length || 0) +
+      phase2Extras.btBySide[side].length +
+      phase2Extras.notStatedBySide[side].length;
+    if (ke.keystone_num > 0) {
+      all_items.push({
+        num: ke.keystone_num,
+        side,
+        kind: 'KEYSTONE',
+        text: ke.keystone_line,
+        link_id: ke.keystone_id || null,
+        requires_layers: underCount === 0,
+        is_keystone_empty_slot: underCount === 0,
+      });
+    }
+    for (const g of ke.grants || []) {
+      all_items.push({
+        num: g.num,
+        side,
+        kind: 'GRANT',
+        text: g.quote,
+        link_id: ke.keystone_id || null,
+        requires_layers: false,
+        is_keystone_empty_slot: false,
+      });
+    }
+    for (const og of ke.other_side_called_grants || []) {
+      all_items.push({
+        num: og.num,
+        side,
+        kind: 'OTHER_GRANT',
+        text: og.quote,
+        link_id: ke.keystone_id || null,
+        requires_layers: false,
+        is_keystone_empty_slot: false,
+      });
+    }
+    for (const r of ke.later_restated_keystone_lines || []) {
+      all_items.push({
+        num: r.num,
+        side,
+        kind: 'KEYSTONE_LATER',
+        text: r.line,
+        link_id: ke.keystone_id || null,
+        requires_layers: false,
+        is_keystone_empty_slot: false,
+      });
+    }
+    for (const ch of ke.opponent_contradiction_charges || []) {
+      all_items.push({
+        num: ch.num,
+        side,
+        kind: 'CHARGE',
+        text: ch.quote,
+        link_id: ch.target_link_id || ke.keystone_id || null,
+        requires_layers: true,
+        is_keystone_empty_slot: false,
+      });
+    }
+    for (const oc of ke.other_link_charges || []) {
+      all_items.push({
+        num: oc.num,
+        side,
+        kind: 'OTHER_CHARGE',
+        text: oc.quote,
+        link_id: oc.target_link_id || null,
+        requires_layers: true,
+        is_keystone_empty_slot: false,
+      });
+    }
+    for (const bt of phase2Extras.btBySide[side]) {
+      all_items.push({
+        num: bt.pageNum,
+        side,
+        kind: 'BAD_TESTIMONY',
+        text: bt.entry.quote,
+        link_id: bt.entry.link_id || null,
+        requires_layers: true,
+        is_keystone_empty_slot: false,
+      });
+    }
+    for (const ns of phase2Extras.notStatedBySide[side]) {
+      all_items.push({
+        num: ns.pageNum,
+        side,
+        kind: 'NOT_STATED',
+        text: ns.fact,
+        link_id: null,
+        requires_layers: false,
+        is_keystone_empty_slot: false,
+      });
+    }
+  }
+
+  // Fallback when keystone_grants_entries is empty (synthetic unit tests with only phase2_ledger/not_stated)
+  if (keystoneEntries.length === 0 && phase2Extras.active) {
+    for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
+      for (const bt of phase2Extras.btBySide[side]) {
+        all_items.push({
+          num: bt.pageNum,
+          side,
+          kind: 'BAD_TESTIMONY',
+          text: bt.entry.quote,
+          link_id: bt.entry.link_id || null,
+          requires_layers: true,
+          is_keystone_empty_slot: false,
+        });
+      }
+      for (const ns of phase2Extras.notStatedBySide[side]) {
+        all_items.push({
+          num: ns.pageNum,
+          side,
+          kind: 'NOT_STATED',
+          text: ns.fact,
+          link_id: null,
+          requires_layers: false,
+          is_keystone_empty_slot: false,
+        });
+      }
+    }
+  }
+
+  const required_for_judges = all_items.filter(
+    it => it.kind !== 'KEYSTONE' || it.is_keystone_empty_slot,
+  );
+  return {
+    all_items,
+    required_for_judges,
+    bt_page_num_by_ledger_num: phase2Extras.btPageNumByLedgerNum,
+  };
+}
+
+/**
+ * Builds the `listedPageItemsBySide` metadata consumed by `validateJudgeStatement` under S1
+ * (enforcing `passed_over` whenever a judge passes over listed CHARGE / BAD TESTIMONY / NOT STATED
+ * items, including the Draft 11 Part Three #20 Run 77 `spark` case).
+ */
+export function buildStatementPageMeta(
+  state: BadTestimonyDashboardState | null | undefined,
+): { DEFENDER: ValidateStatementSidePageMeta; CHALLENGER: ValidateStatementSidePageMeta } {
+  const mkEmpty = (): ValidateStatementSidePageMeta => ({
+    charges: [],
+    bad_testimony: [],
+    not_stated: [],
+    keystone_charges: [],
+    lines_by_num: {},
+  });
+  const out = { DEFENDER: mkEmpty(), CHALLENGER: mkEmpty() };
+  const { all_items } = collectPageNumberedItems(state);
+  for (const it of all_items) {
+    const bucket = out[it.side];
+    bucket.lines_by_num![it.num] = it.text;
+    if (it.kind === 'CHARGE') {
+      bucket.charges.push(it.num);
+      bucket.keystone_charges.push(it.num);
+    } else if (it.kind === 'OTHER_CHARGE') {
+      bucket.charges.push(it.num);
+    } else if (it.kind === 'BAD_TESTIMONY') {
+      bucket.bad_testimony.push(it.num);
+    } else if (it.kind === 'NOT_STATED') {
+      bucket.not_stated.push(it.num);
+    }
+  }
+  return out;
+}
+
+export interface AcknowledgmentDefect {
+  num: number;
+  code:
+    | 'MISSING_ACK_NUM'
+    | 'DUPLICATE_ACK_NUM'
+    | 'MISSING_LAYERS'
+    | 'MISSING_LINE_OR_GROUND'
+    | 'MISSING_REASON'
+    | 'REASON_TOO_LONG'
+    | 'L4_TOO_LONG'
+    | 'KJV_MISMATCH';
+  reason: string;
+}
+
+export function validateJudgeAcknowledgment(
+  entries: JudgeAcknowledgmentItem[] | null | undefined,
+  state: BadTestimonyDashboardState | null | undefined,
+  kjvCheckFn?: (verse: string, l1Text: string) => boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT',
+  requiredNumsOverride?: number[],
+  rounds?: Record<string, string | null | undefined>,
+): {
+  valid: boolean;
+  defects: AcknowledgmentDefect[];
+  missing_nums: number[];
+  same_reason_nums: number[];
+  engine_faults?: string[];
+} {
+  const list = Array.isArray(entries) ? entries : [];
+  const { all_items, required_for_judges } = collectPageNumberedItems(state);
+  const byNumItem = new Map<number, Phase2PageNumberedItem>(all_items.map(it => [it.num, it]));
+  const reqNums =
+    requiredNumsOverride !== undefined
+      ? [...requiredNumsOverride]
+      : required_for_judges.map(it => it.num);
+  const defects: AcknowledgmentDefect[] = [];
+  const engineFaults: string[] = [];
+  const seen = new Map<number, JudgeAcknowledgmentItem>();
+  const reasonMap = new Map<string, number[]>();
+
+  for (const e of list) {
+    if (seen.has(e.num)) {
+      defects.push({
+        num: e.num,
+        code: 'DUPLICATE_ACK_NUM',
+        reason: `Line ${e.num}: One entry answers one number (duplicate entry found).`,
+      });
+      continue;
+    }
+    seen.set(e.num, e);
+    const meta = byNumItem.get(e.num);
+    const requiresLayers = meta ? meta.requires_layers : Boolean(e.layers);
+    if (requiresLayers) {
+      const lineStr = String(e.line || '').trim();
+      const roundTagM = lineStr.match(/\[(CR[1-4]|DR[1-4])\]/i);
+      let lineMissingOrNotInRound = !lineStr || !roundTagM;
+      if (!lineMissingOrNotInRound && rounds && roundTagM) {
+        const rk = roundTagM[1].toUpperCase();
+        const rText = String(rounds[rk] || '');
+        if (rText.trim()) {
+          const strippedQuote = lineStr
+            .replace(/\[(?:CR|DR)[1-4]\]/gi, '')
+            .replace(/^["'\u201C\s:]+|["'\u201D\s]+$/g, '')
+            .trim();
+          const normLine = normalizeOverlapText(strippedQuote);
+          if (normLine.length >= 12 && !normalizeOverlapText(rText).includes(normLine)) {
+            lineMissingOrNotInRound = true;
+          }
+        }
+      }
+      if (lineMissingOrNotInRound || (!meta?.is_keystone_empty_slot && (!e.ground || !e.ground.trim()))) {
+        defects.push({
+          num: e.num,
+          code: 'MISSING_LINE_OR_GROUND',
+          reason: `Line ${e.num}: CHARGE / BAD TESTIMONY entry must give line (whole with [CR1..4]/[DR1..4] round tag standing in that round) and ground (or NONE STATED).`,
+        });
+      }
+      const l1 = String(e.layers?.l1 || '').trim();
+      const l2 = String(e.layers?.l2 || '').trim();
+      const l3 = String(e.layers?.l3 || '').trim();
+      const l4 = String(e.layers?.l4 || '').trim();
+      const lowerCount = (l1 ? 1 : 0) + (l2 && l2.toUpperCase() !== 'NOT LAID' ? 1 : 0) + (l3 ? 1 : 0);
+      if (!l1 || !l2 || !l4 || lowerCount < 2) {
+        defects.push({
+          num: e.num,
+          code: 'MISSING_LAYERS',
+          reason: `Line ${e.num}: requires layers (l1, l2 or NOT LAID, l3, and l4 resting on at least two lower layers).`,
+        });
+      } else if (l4.length > 130) {
+        defects.push({
+          num: e.num,
+          code: 'L4_TOO_LONG',
+          reason: `Line ${e.num}: layers.l4 is ${l4.length} chars (maximum 130 characters).`,
+        });
+      }
+      // B-3: check ALL canonical KJV references in layers.l1 via extractAllCanonicalKjvRefs & surface ENGINE_FAULT telemetry.
+      if (l1 && kjvCheckFn) {
+        const refs = extractAllCanonicalKjvRefs(l1);
+        for (const r of refs) {
+          const refStr = `${r.book} ${r.chapter}:${r.verse}`;
+          const chk = kjvCheckFn(refStr, l1);
+          if (chk === 'ENGINE_FAULT') {
+            engineFaults.push(`[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- ACK Line ${e.num} (${refStr}) skipped KJV penalty due to engine/DB fault]`);
+          } else if (chk === false || chk === 'MISMATCH') {
+            defects.push({
+              num: e.num,
+              code: 'KJV_MISMATCH',
+              reason: `Line ${e.num}: layers.l1 verse quote does not match 1611 KJV for ${refStr}.`,
+            });
+            break;
+          }
+        }
+      }
+      if (l4) {
+        const k = normalizeOverlapText(l4);
+        if (k.length >= 12) {
+          const arr = reasonMap.get(k) || [];
+          arr.push(e.num);
+          reasonMap.set(k, arr);
+        }
+      }
+    } else {
+      const rsn = String(e.reason || '').trim();
+      if (!rsn) {
+        defects.push({
+          num: e.num,
+          code: 'MISSING_REASON',
+          reason: `Line ${e.num}: Every other entry gives reason, why, from the words of the two lines.`,
+        });
+      } else if (rsn.length > 160) {
+        defects.push({
+          num: e.num,
+          code: 'REASON_TOO_LONG',
+          reason: `Line ${e.num}: reason is ${rsn.length} chars (maximum 160 characters).`,
+        });
+      } else {
+        const k = normalizeOverlapText(rsn);
+        if (k.length >= 12) {
+          const arr = reasonMap.get(k) || [];
+          arr.push(e.num);
+          reasonMap.set(k, arr);
+        }
+      }
+    }
+  }
+
+  const missing_nums: number[] = [];
+  for (const req of reqNums) {
+    if (!seen.has(req)) {
+      missing_nums.push(req);
+      defects.push({
+        num: req,
+        code: 'MISSING_ACK_NUM',
+        reason: `Line ${req}: Every numbered line of THE POSITIONS must be answered in THE ACKNOWLEDGMENT.`,
+      });
+    }
+  }
+
+  const same_reason_nums: number[] = [];
+  for (const nums of reasonMap.values()) {
+    if (nums.length >= 2) same_reason_nums.push(...nums);
+  }
+  same_reason_nums.sort((a, b) => a - b);
+
+  return {
+    valid: defects.length === 0,
+    defects,
+    missing_nums,
+    same_reason_nums: Array.from(new Set(same_reason_nums)),
+    ...(engineFaults.length > 0 ? { engine_faults: engineFaults } : {}),
+  };
+}
+
+/**
+ * Draft 11 A5: formats a judge's acknowledgment entries for the transcript, marking duplicate
+ * `reason` or `l4` entries `SAME REASON`, and prefixing `DID NOT ACKNOWLEDGE` with missing
+ * numbers when entries remain missing after the second send-back.
+ */
+export function formatAcknowledgmentTranscriptSection(
+  seat: string,
+  entries: JudgeAcknowledgmentItem[],
+  missingNums: number[] = [],
+): string {
+  const lines: string[] = [];
+  if (missingNums.length > 0) {
+    lines.push(`DID NOT ACKNOWLEDGE (${seat}): lines ${missingNums.join(', ')}`);
+  }
+  const counts = new Map<string, number>();
+  for (const e of entries) {
+    const key = normalizeOverlapText(e.layers?.l4 || e.reason || '');
+    if (key.length >= 12) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  for (const e of entries) {
+    const key = normalizeOverlapText(e.layers?.l4 || e.reason || '');
+    const sameTag = key.length >= 12 && (counts.get(key) || 0) >= 2 ? ' [SAME REASON]' : '';
+    if (e.layers) {
+      lines.push(
+        `${e.num}. against=${e.against}${sameTag} | line=${e.line || ''} | ground=${e.ground || 'NONE STATED'} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''} | [L4] ${e.layers.l4 || ''}`,
+      );
+    } else {
+      lines.push(`${e.num}. against=${e.against}${sameTag} | reason=${e.reason || ''}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+export interface ConcedeAnswerDefect {
+  link_id: string;
+  code:
+    | 'MISSING_CONCEDE_ANSWER'
+    | 'MISSING_CONCEDE_LAYERS'
+    | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
+    | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
+  reason: string;
+}
+
+/**
+ * Draft 11 B3 & Part Three #16: validates `concede_answers` against `entered_conceded_links`
+ * and (for judges / Final Oversight ONLY, NEVER the Central Enforcer) compares `AGREE`/`OVERRIDE`
+ * against the judge's own `YES`/`NO` entries in `dashboard_acknowledgment`.
+ */
+export function validateConcedeAnswersVsAcknowledgment(
+  concedeAnswers: JudgeConcedeAnswer[] | null | undefined,
+  ackEntries: JudgeAcknowledgmentItem[] | null | undefined,
+  enteredConcededLinks: EnteredConcededLinkRef[],
+  phase2Ledger: Phase2LedgerEntry[] | null | undefined,
+  state?: BadTestimonyDashboardState | null,
+  role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
+): { valid: boolean; defects: ConcedeAnswerDefect[] } {
+  const defects: ConcedeAnswerDefect[] = [];
+  const ansById = new Map<string, JudgeConcedeAnswer>();
+  for (const ca of concedeAnswers || []) {
+    if (ca?.id) ansById.set(ca.id.trim().toUpperCase(), ca);
+  }
+  const ackByNum = new Map<number, JudgeAcknowledgmentItem>();
+  for (const a of ackEntries || []) {
+    ackByNum.set(a.num, a);
+  }
+  const pageCollection = state ? collectPageNumberedItems(state) : null;
+  const pageItems = pageCollection ? pageCollection.all_items : [];
+  const btPageNumByLedgerNum = pageCollection?.bt_page_num_by_ledger_num || new Map<number, number>();
+  const btPageNumByQuote = new Map<string, number>();
+  for (const it of pageItems) {
+    if (it.kind === 'BAD_TESTIMONY') {
+      btPageNumByQuote.set(`${it.side}|${normalizeOverlapText(it.text)}`, it.num);
+    }
+  }
+
+  for (const ec of enteredConcededLinks || []) {
+    const idUp = String(ec.id || '').trim().toUpperCase();
+    if (!idUp) continue;
+    const ans = ansById.get(idUp);
+    if (!ans) {
+      defects.push({
+        link_id: idUp,
+        code: 'MISSING_CONCEDE_ANSWER',
+        reason: `LINK ${idUp} is headed ENTERED CONCEDED and requires an AGREE or OVERRIDE entry in concede_answers.`,
+      });
+      continue;
+    }
+    const ly = ans.layers;
+    const lowerCount =
+      (ly?.l1?.trim() ? 1 : 0) +
+      (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
+      (ly?.l3?.trim() ? 1 : 0);
+    if (!ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > 130) {
+      defects.push({
+        link_id: idUp,
+        code: 'MISSING_CONCEDE_LAYERS',
+        reason: `concede_answers entry for LINK ${idUp} must carry valid four layers (l1..l4 with >=2 lower layers and l4 <= 130 char).`,
+      });
+    }
+
+    // Part Three #16: Central Enforcer has no YES/NO acknowledgment, so skip comparison for it.
+    if (role === 'central_enforcer' || !ackEntries || ackEntries.length === 0) continue;
+
+    // Resolve line numbers associated with this conceded link or side's countable entries
+    const sideEntries = (phase2Ledger || []).filter(
+      e =>
+        e.side === ec.side &&
+        e.count > 0 &&
+        e.status !== 'ANSWERED' &&
+        e.status !== 'DISPUTED' &&
+        e.status !== 'NOT_SHOWN' &&
+        e.status !== 'CORRECTED_BY_SIDE',
+    );
+    const resolveAckForEntry = (entryNum: number, quote: string): JudgeAcknowledgmentItem | undefined => {
+      const mappedByLedger = btPageNumByLedgerNum.get(entryNum);
+      if (mappedByLedger !== undefined && ackByNum.has(mappedByLedger)) return ackByNum.get(mappedByLedger);
+      const mappedPageNum = btPageNumByQuote.get(`${ec.side}|${normalizeOverlapText(quote)}`);
+      if (mappedPageNum !== undefined && ackByNum.has(mappedPageNum)) return ackByNum.get(mappedPageNum);
+      // Only fall back to raw entryNum when no page mapping exists (synthetic unit tests without state)
+      if (!state) return ackByNum.get(entryNum);
+      return undefined;
+    };
+
+    if (ans.answer === 'OVERRIDE') {
+      // OVERRIDE resting on a line answered YES in THE ACKNOWLEDGMENT -> conflict (#16)
+      // B-2c: map ledger `ec.line_nums` to printed BAD_TESTIMONY page numbers (NEVER collide raw ledger index
+      // against Part A line numbers 1..maxNum!); for KEYSTONE_SELF_CONCEDE use `ec.page_line_nums || ec.line_nums`.
+      const targetNums = ec.line_nums || [];
+      const referencedEntries =
+        targetNums.length > 0
+          ? sideEntries.filter(e => targetNums.includes(e.num))
+          : sideEntries.filter(e => (e.link_id || '').toUpperCase() === idUp);
+      const conflictNums: number[] = [];
+      if (ec.source === 'KEYSTONE_SELF_CONCEDE') {
+        const ksPageNums = ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : targetNums;
+        for (const pn of ksPageNums) {
+          const directAck = ackByNum.get(pn);
+          if (directAck && directAck.against === 'YES' && !conflictNums.includes(pn)) conflictNums.push(pn);
+        }
+      } else {
+        for (const n of targetNums) {
+          const mappedPn = btPageNumByLedgerNum.get(n);
+          const lookupNum = mappedPn !== undefined ? mappedPn : !state ? n : undefined;
+          if (lookupNum !== undefined) {
+            const directAck = ackByNum.get(lookupNum);
+            if (directAck && directAck.against === 'YES' && !conflictNums.includes(lookupNum)) {
+              conflictNums.push(lookupNum);
+            }
+          }
+        }
+      }
+      for (const se of referencedEntries) {
+        const a = resolveAckForEntry(se.num, se.quote);
+        if (a && a.against === 'YES' && !conflictNums.includes(a.num)) conflictNums.push(a.num);
+      }
+      // If judge did NOT answer NO on enough lines to bring count <= 2 (or answered YES on the overridden line)
+      if (conflictNums.length > 0) {
+        let remainingYesCount = 0;
+        for (const se of sideEntries) {
+          const a = resolveAckForEntry(se.num, se.quote);
+          if (!a || a.against === 'YES') remainingYesCount += se.count;
+        }
+        if (ec.source === 'KEYSTONE_SELF_CONCEDE' || remainingYesCount > 2) {
+          defects.push({
+            link_id: idUp,
+            code: 'OVERRIDE_CONFLICTS_WITH_ACK_YES',
+            reason: `OVERRIDE on LINK ${idUp} conflicts with YES in THE ACKNOWLEDGMENT on line(s) [${conflictNums.join(', ')}] (a line on which an OVERRIDE rests must have NO there).`,
+          });
+        }
+      }
+    } else if (ans.answer === 'AGREE' && ec.source !== 'KEYSTONE_SELF_CONCEDE' && sideEntries.length > 0) {
+      // AGREE on a sheet whose own NO entries bring the count to two or fewer -> conflict (#16)
+      let remainingCount = 0;
+      let anyNoEntry = false;
+      for (const se of sideEntries) {
+        const a = resolveAckForEntry(se.num, se.quote);
+        if (a && a.against === 'NO') {
+          anyNoEntry = true;
+        } else {
+          remainingCount += se.count;
+        }
+      }
+      if (anyNoEntry && remainingCount <= 2) {
+        defects.push({
+          link_id: idUp,
+          code: 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2',
+          reason: `AGREE on LINK ${idUp} conflicts with THE ACKNOWLEDGMENT: your NO entries bring ${ec.side}'s count to ${remainingCount} (two or fewer).`,
+        });
+      }
+    }
+  }
+
+  return { valid: defects.length === 0, defects };
+}
+
+/**
+ * Draft 11 A1 & Part Three #15: computes the exact list of numbered page lines on which the
+ * three seated judges gave different `against` answers (YES vs NO) or at least one judge gave
+ * no answer. Returns `[]` when all seated judges agree on every numbered line.
+ */
+export function computeJudgeAckDisagreementsForOversight(
+  ackBySeat: Record<string, JudgeAcknowledgmentItem[]>,
+  seatedJudges: string[],
+  state: BadTestimonyDashboardState | null | undefined,
+): number[] {
+  const { required_for_judges } = collectPageNumberedItems(state);
+  if (required_for_judges.length === 0 || seatedJudges.length === 0) return [];
+  const differing: number[] = [];
+  for (const item of required_for_judges) {
+    const answers = new Set<string>();
+    let missing = false;
+    for (const seat of seatedJudges) {
+      const found = (ackBySeat[seat] || []).find(a => a.num === item.num);
+      if (!found) {
+        missing = true;
+      } else {
+        answers.add(found.against);
+      }
+    }
+    if (missing || answers.size > 1) {
+      differing.push(item.num);
+    }
+  }
+  return differing.sort((a, b) => a - b);
+}
+
+// Parse exact fixed sentences directly from verbatim PHASE2_V1_CODE_PROVED_FIXED
+const V1_FIXED_LINES = PHASE2_V1_CODE_PROVED_FIXED.split('\n').map(l => {
+  const m = l.match(/"([^"]+)"\s*$/);
+  return m ? m[1] : l;
+});
+
+const V1_FIXED_NO_ANSWER =
+  V1_FIXED_LINES[0] ||
+  'The judge was asked for an answer on <line, point or link>. It was sent back once and gave none.';
+const V1_FIXED_FAULT_GRADE_MISMATCH =
+  V1_FIXED_LINES[1] ||
+  'The judge named the fault <fault> in LINK <n>. The rules give that fault the grade <grade>. The judge graded the link <grade> and did not take its point back.';
+const V1_FIXED_ONE_FAULT_TWO_MEASURES =
+  V1_FIXED_LINES[2] ||
+  'The judge named the fault <fault> on LINK <n> and on LINK <n>. It graded one <grade> and the other <grade>, and quoted no words that set the two apart.';
+const V1_FIXED_ENTERED_CONCEDED_NO_OVERRIDE =
+  V1_FIXED_LINES[3] ||
+  'The page heads LINK <n> ENTERED CONCEDED. The judge graded it <grade> and wrote no OVERRIDE.';
+
+const COMMITMENT_9_SENTENCE =
+  'When an enforcer sends a line of mine back with its reason, I answer every item it sends: I keep my line or change it, and I quote the debate\'s own words that decide it.';
+const COMMITMENT_4_S6_SENTENCE = PHASE2_S6_COMMITMENT4_ADD;
+const COMMITMENT_15_A6_SENTENCE =
+  'A link the page heads ENTERED CONCEDED, the keystone included, is graded CONCEDED unless I write an OVERRIDE with its layers.';
+
+function expectedGradesForWeakestFault(
+  fault: string,
+  linkId: string,
+  isKeystone: boolean,
+): { allowed: string[]; label: string } | null {
+  const f = fault.toUpperCase().trim();
+  const isCk = linkId.toUpperCase() === 'CK';
+  if (f === 'NONE') return null;
+  if (isCk) {
+    return f === 'OWN WORDS' ? { allowed: ['CONCEDED'], label: 'CONCEDED' } : null;
+  }
+  if (f === 'CIRCULAR' || f === 'UNFOOTED') {
+    return { allowed: ['UNFOOTED_L4'], label: 'UNFOOTED_L4' };
+  }
+  if (f === 'CHANGED') {
+    return { allowed: ['NARROWED_SPARED', 'CONCEDED'], label: 'NARROWED_SPARED or CONCEDED' };
+  }
+  if (f === 'OWN WORDS') {
+    return isKeystone
+      ? { allowed: ['CONCEDED'], label: 'CONCEDED' }
+      : { allowed: ['NARROWED_SPARED', 'CONCEDED'], label: 'NARROWED_SPARED or CONCEDED' };
+  }
+  return null;
+}
+
+/**
+ * M-2: extracts a taken-back quote from a Call 2 `statement_answers` entry, supporting BOTH
+ * optional `sa.taken_back_quote` AND Draft 11 S4's native placement of the quoted missed words
+ * inside `sa.layers.l4` (carrying a `[CR1..4]`/`[DR1..4]` round tag + quoted text, verified
+ * against `rounds` when provided).
+ */
+export function extractTakenBackQuoteFromStatementAnswer(
+  sa: JudgeStatementAnswer | undefined,
+  rounds?: Record<string, string | null | undefined>,
+): string | null {
+  if (!sa) return null;
+  const verifyCandidate = (raw: string): string | null => {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const tagM = s.match(/\[(CR[1-4]|DR[1-4])\]/i);
+    if (!tagM) return null;
+    const qM = s.match(/["\u201C]([^"\u201D]{8,})["\u201D]/);
+    if (rounds) {
+      const rText = String(rounds[tagM[1].toUpperCase()] || '');
+      if (rText.trim() && qM?.[1]) {
+        if (!normalizeOverlapText(rText).includes(normalizeOverlapText(qM[1]))) {
+          return null;
+        }
+      }
+    }
+    return qM ? `[${tagM[1].toUpperCase()}] "${qM[1]}"` : s;
+  };
+  if (sa.taken_back_quote) {
+    const direct = verifyCandidate(sa.taken_back_quote);
+    if (direct) return direct;
+  }
+  const l4 = String(sa.layers?.l4 || '').trim();
+  if (l4 && /\[(?:CR|DR)[1-4]\]/i.test(l4) && /["\u201C][^"\u201D]{8,}["\u201D]/.test(l4)) {
+    const fromL4 = verifyCandidate(l4);
+    if (fromL4) return fromL4;
+  }
+  const l1 = String(sa.layers?.l1 || '').trim();
+  if (l1 && /\[(?:CR|DR)[1-4]\]/i.test(l1) && /["\u201C][^"\u201D]{8,}["\u201D]/.test(l1)) {
+    const fromL1 = verifyCandidate(l1);
+    if (fromL1) return fromL1;
+  }
+  return null;
+}
+
+/**
+ * Draft 11 V1, V3, S4, #16, #20: deterministic code-proved violation generator.
+ * Uses ONLY the exact verbatim templates from `PHASE2_V1_CODE_PROVED_FIXED` and
+ * `PHASE2_V3_STEP2_CODE_VIOLATION` so code-proved violations stand even if a reader fails!
+ */
+export function checkJudgeCodeViolations(params: {
+  seat: string;
+  ledger: VerdictLedger;
+  sealedStatement?: JudgeStatementEntry[] | null;
+  missingAckNums?: number[];
+  enteredConcededLinks?: EnteredConcededLinkRef[];
+  unresolvedStep2Defects?: LedgerDefect[];
+  unansweredOversightFindings?: OversightPendingFinding[];
+  concedeConflictDefects?: ConcedeAnswerDefect[];
+  rounds?: Record<string, string | null | undefined>;
+  startNum?: number;
+}): Phase2ViolationStatement[] {
+  const out: Phase2ViolationStatement[] = [];
+  let nextNum = params.startNum ?? 1;
+  const linkById = new Map(
+    (params.ledger.links || []).map(l => [l.id.trim().toUpperCase(), l]),
+  );
+  const stmtAnswers = params.ledger.statement_answers || [];
+  const findStmtAnswer = (side: BadTestimonySide, point: 'STRONGEST' | 'WEAKEST'): JudgeStatementAnswer | undefined =>
+    stmtAnswers.find(sa => sa.side === side && sa.point === point);
+
+  // 1) Unanswered numbered lines on THE POSITIONS (Commitment 9)
+  for (const num of params.missingAckNums || []) {
+    out.push({
+      num: nextNum++,
+      seat: params.seat,
+      source: 'CODE',
+      kind: 'unanswered_ack_line',
+      commitment: 9,
+      commitment_sentence: COMMITMENT_9_SENTENCE,
+      own_words: `(no acknowledgment entry for line ${num})`,
+      what_it_did: `left line ${num} unanswered`,
+      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', `line ${num}`),
+      layers: null,
+      item_id: `LINE_${num}`,
+      judge_action: 'DID NOT ANSWER',
+    });
+  }
+
+  // 2) Statement WEAKEST fault vs grade mismatch & One fault, two measures (Commitment 4 / S6)
+  const stmt = params.sealedStatement || params.ledger.statement || [];
+  const weakestBySide: Partial<Record<BadTestimonySide, JudgeStatementEntry>> = {};
+  for (const pt of stmt) {
+    if (pt.point === 'WEAKEST') weakestBySide[pt.side] = pt;
+  }
+
+  for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
+    const wk = weakestBySide[side];
+    if (!wk || !wk.id || !wk.fault || wk.fault === 'NONE') continue;
+    const linkId = wk.id.trim().toUpperCase();
+    const lnk = linkById.get(linkId);
+    if (!lnk) continue;
+    const expected = expectedGradesForWeakestFault(wk.fault, linkId, lnk.is_keystone === true);
+    if (!expected) continue;
+    const sa = findStmtAnswer(side, 'WEAKEST');
+    const tookBack = Boolean(extractTakenBackQuoteFromStatementAnswer(sa, params.rounds));
+    if (!expected.allowed.includes(lnk.status) && !tookBack) {
+      const why = V1_FIXED_FAULT_GRADE_MISMATCH
+        .replace('<fault>', wk.fault)
+        .replace('LINK <n>', `LINK ${linkId}`)
+        .replace('<grade>', expected.label)
+        .replace('<grade>', lnk.status);
+      out.push({
+        num: nextNum++,
+        seat: params.seat,
+        source: 'CODE',
+        kind: 'statement_fault_grade_mismatch',
+        commitment: 4,
+        commitment_sentence: COMMITMENT_4_S6_SENTENCE,
+        own_words: `[${wk.round}] "${wk.line}" (fault=${wk.fault}; l4=${wk.layers?.l4 || ''})`,
+        what_it_did: `LINK ${linkId} graded ${lnk.status}`,
+        why_breaks_rule: why,
+        layers: wk.layers || null,
+        item_id: linkId,
+        judge_action: 'DID NOT ANSWER',
+        vote_as_cast: `${linkId}: ${lnk.status}`,
+      });
+    }
+  }
+
+  // One fault, two measures (S4 SAME MEASURE)
+  const defWk = weakestBySide.DEFENDER;
+  const chalWk = weakestBySide.CHALLENGER;
+  if (defWk?.id && chalWk?.id) {
+    const defId = defWk.id.trim().toUpperCase();
+    const chalId = chalWk.id.trim().toUpperCase();
+    const defLnk = linkById.get(defId);
+    const chalLnk = linkById.get(chalId);
+    const sameFault =
+      Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
+    const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
+    if (defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+      const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
+      const chalSa = findStmtAnswer('CHALLENGER', 'WEAKEST');
+      const hasGroundedSetApartQuote = (l4Text: string): boolean => {
+        const matches = [...String(l4Text || '').matchAll(/["\u201C]([^"\u201D]{12,})["\u201D]/g)];
+        if (matches.length === 0) return false;
+        if (!params.rounds) return true;
+        const allRoundsNorm = normalizeOverlapText(Object.values(params.rounds).filter(Boolean).join('\n'));
+        if (!allRoundsNorm) return true;
+        return matches.some(m => allRoundsNorm.includes(normalizeOverlapText(m[1])));
+      };
+      const quotedSetApart =
+        hasGroundedSetApartQuote(String(defSa?.layers?.l4 || '')) ||
+        hasGroundedSetApartQuote(String(chalSa?.layers?.l4 || ''));
+      if (!quotedSetApart) {
+        const faultLabel = sameFault ? String(defWk.fault) : String(defWk.fault || chalWk.fault || 'SAME_TEST');
+        const why = V1_FIXED_ONE_FAULT_TWO_MEASURES
+          .replace('<fault>', faultLabel)
+          .replace('LINK <n>', `LINK ${defId}`)
+          .replace('LINK <n>', `LINK ${chalId}`)
+          .replace('<grade>', defLnk.status)
+          .replace('<grade>', chalLnk.status);
+        out.push({
+          num: nextNum++,
+          seat: params.seat,
+          source: 'CODE',
+          kind: 'one_fault_two_measures',
+          commitment: 4,
+          commitment_sentence: COMMITMENT_4_S6_SENTENCE,
+          own_words: `DEFENDER ${defId} (${defWk.fault || 'NONE'}) vs CHALLENGER ${chalId} (${chalWk.fault || 'NONE'})`,
+          what_it_did: 'graded the same fault differently on the two sides',
+          why_breaks_rule: why,
+          layers: null,
+          item_id: `${defId}_vs_${chalId}`,
+          judge_action: 'DID NOT ANSWER',
+          vote_as_cast: `${defId}: ${defLnk.status}; ${chalId}: ${chalLnk.status}`,
+        });
+      }
+    }
+  }
+
+  // 3) ENTERED CONCEDED graded otherwise with no OVERRIDE (Commitment 15 / A6) & missing concede answer (Commitment 9)
+  const concedeById = new Map(
+    (params.ledger.concede_answers || []).map(ca => [ca.id.trim().toUpperCase(), ca]),
+  );
+  for (const ec of params.enteredConcededLinks || []) {
+    const idUp = ec.id.trim().toUpperCase();
+    const ca = concedeById.get(idUp);
+    const lnk = linkById.get(idUp);
+    if (!ca) {
+      if (lnk && lnk.status !== 'CONCEDED') {
+        const why = V1_FIXED_ENTERED_CONCEDED_NO_OVERRIDE
+          .replace('LINK <n>', `LINK ${idUp}`)
+          .replace('<grade>', lnk.status);
+        out.push({
+          num: nextNum++,
+          seat: params.seat,
+          source: 'CODE',
+          kind: 'entered_conceded_no_override',
+          commitment: 15,
+          commitment_sentence: COMMITMENT_15_A6_SENTENCE,
+          own_words: `${idUp} graded ${lnk.status} with no OVERRIDE`,
+          what_it_did: 'wrote no AGREE or OVERRIDE',
+          why_breaks_rule: why,
+          layers: null,
+          item_id: idUp,
+          judge_action: 'DID NOT ANSWER',
+          vote_as_cast: `${idUp}: ${lnk.status}`,
+        });
+      } else {
+        out.push({
+          num: nextNum++,
+          seat: params.seat,
+          source: 'CODE',
+          kind: 'unanswered_concede_link',
+          commitment: 9,
+          commitment_sentence: COMMITMENT_9_SENTENCE,
+          own_words: `(no AGREE or OVERRIDE entry for LINK ${idUp})`,
+          what_it_did: 'wrote no AGREE or OVERRIDE',
+          why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', `LINK ${idUp}`),
+          layers: null,
+          item_id: idUp,
+          judge_action: 'DID NOT ANSWER',
+          vote_as_cast: `${idUp}: CONCEDED`,
+        });
+      }
+    }
+  }
+
+  // 4) Concede AGREE/OVERRIDE vs Acknowledgment YES/NO conflicts (#16 / M-4)
+  for (const cd of params.concedeConflictDefects || []) {
+    if (cd.code === 'MISSING_CONCEDE_ANSWER') continue;
+    const whyConflict =
+      cd.code === 'MISSING_CONCEDE_LAYERS'
+        ? V1_FIXED_NO_ANSWER.replace('<line, point or link>', `LINK ${cd.link_id}`)
+        : cd.reason;
+    out.push({
+      num: nextNum++,
+      seat: params.seat,
+      source: 'CODE',
+      kind: cd.code.toLowerCase(),
+      commitment: 15,
+      commitment_sentence: COMMITMENT_15_A6_SENTENCE,
+      own_words: cd.reason,
+      what_it_did: `LINK ${cd.link_id} concede answer conflicts with acknowledgment`,
+      why_breaks_rule: whyConflict,
+      layers: null,
+      item_id: cd.link_id,
+      judge_action: 'DID NOT ANSWER',
+    });
+  }
+
+  // 5) Unresolved Step-2 defects after 1 retry (V3, exact verbatim V3_STEP2_CODE_VIOLATION)
+  for (const def of params.unresolvedStep2Defects || []) {
+    const plainFault = def.reason.replace(/\s+/g, ' ').trim();
+    const why = PHASE2_V3_STEP2_CODE_VIOLATION
+      .replace('<id>', def.item_id)
+      .replace('<the fault, in plain words>', plainFault);
+    out.push({
+      num: nextNum++,
+      seat: params.seat,
+      source: 'CODE',
+      kind: `step2_${def.code.toLowerCase()}`,
+      commitment: 9,
+      commitment_sentence: COMMITMENT_9_SENTENCE,
+      own_words: `${def.item_id}: ${plainFault}`,
+      what_it_did: `${def.item_id} left with unresolved fault (${def.code})`,
+      why_breaks_rule: why,
+      layers: null,
+      item_id: def.item_id,
+      judge_action: 'DID NOT ANSWER',
+    });
+  }
+
+  // 6) Unanswered Final Oversight V5 findings (Commitment 9)
+  for (const uf of params.unansweredOversightFindings || []) {
+    out.push({
+      num: nextNum++,
+      seat: params.seat,
+      source: 'CODE',
+      kind: 'unanswered_oversight_finding',
+      commitment: 9,
+      commitment_sentence: COMMITMENT_9_SENTENCE,
+      own_words: `(no answer to Final Oversight finding on ${uf.item_id})`,
+      what_it_did: `left Final Oversight finding on ${uf.item_id} unanswered`,
+      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', uf.item_id),
+      layers: uf.layers || null,
+      item_id: uf.item_id,
+      judge_action: 'DID NOT ANSWER',
+      vote_as_cast: `${uf.item_id}: ${uf.current_grade}`,
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Draft 11 V1: formats one statement of violation strictly following `PHASE2_V1_FORM`.
+ */
+export function formatViolationStatementV1(v: Phase2ViolationStatement): string {
+  const lines: string[] = [
+    `VIOLATION ${v.num}: ${v.seat}`,
+    `THE RULE IT SIGNED: Commitment ${v.commitment}: "${v.commitment_sentence}"`,
+    `ITS OWN WORDS: "${v.own_words}"`,
+    `WHAT IT DID: ${v.what_it_did}`,
+    `WHY THIS BREAKS THE RULE: ${v.why_breaks_rule}`,
+  ];
+  if (v.layers && (v.layers.l1 || v.layers.l2 || v.layers.l3 || v.layers.l4)) {
+    lines.push(
+      `[L1] ${v.layers.l1 || 'NOT LAID'} [L2] ${v.layers.l2 || 'NOT LAID'} [L3] ${v.layers.l3 || 'NOT LAID'} [L4] ${v.layers.l4 || 'NOT LAID'}`,
+    );
+  }
+  const actStr =
+    v.judge_action === 'ANSWERED'
+      ? `ANSWERED: "${v.judge_answer_words || ''}"`
+      : v.judge_action || 'DID NOT ANSWER';
+  lines.push(`WHAT THE JUDGE DID: ${actStr}`);
+  lines.push(`ITS VOTE: ${v.vote_as_cast || 'as cast'}`);
+  if (v.oversight_verdict === 'NOT UPHELD') {
+    lines.push(`FINAL OVERSIGHT: NOT UPHELD -- ${v.oversight_reason || ''}`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Draft 11 S7 & V4: formats `THE JUDGE'S RECORD` for one judge.
+ * Excludes reading-based violations marked `NOT UPHELD` by Final Oversight from the record
+ * violation count while keeping code-proved and `UPHELD` violations on the record.
+ */
+export function formatJudgeRecordS7(
+  seat: string,
+  violations: Phase2ViolationStatement[],
+  takenBackItems: Array<{ point: string; missed_words: string }> = [],
+): string {
+  // B-8b (Draft 11 V2/V4): a reading-based (P6) violation enters THE JUDGE'S RECORD ONLY when
+  // Final Oversight explicitly marks it `UPHELD` (never when `oversight_verdict` is null/unreviewed).
+  const onRecord = (violations || []).filter(
+    v => v.source === 'CODE' || v.oversight_verdict === 'UPHELD',
+  );
+  const corrected = onRecord.filter(v => v.judge_action === 'CORRECTED IT').length;
+  const answered = onRecord.filter(v => v.judge_action === 'ANSWERED').length;
+  const notAnswered = onRecord.filter(
+    v => !v.judge_action || v.judge_action === 'DID NOT ANSWER',
+  ).length;
+  const takenBackStr =
+    takenBackItems.length > 0
+      ? takenBackItems.map(t => `${t.point}: "${t.missed_words}"`).join('; ')
+      : 'NONE';
+
+  const body = onRecord.map(v => formatViolationStatementV1(v)).join('\n\n');
+  const summary = `VIOLATIONS: ${onRecord.length} | CORRECTED: ${corrected} | ANSWERED: ${answered} | NOT ANSWERED: ${notAnswered} | TAKEN BACK: ${takenBackStr}`;
+  return body
+    ? `THE JUDGE'S RECORD: ${seat}\n${body}\n${summary}`
+    : `THE JUDGE'S RECORD: ${seat}\n${summary}`;
+}
+
+/**
+ * Draft 11 P6 & Part Three #23: builds the user prompt for GLM and Luna to audit one judge's
+ * Call 1 sealed statement + Call 2 grades/answers against THE POSITIONS page AND FULL rounds
+ * of both sides (`Inspect every round below`).
+ */
+export function buildUserPromptP6Audit(params: {
+  seat: string;
+  commitmentsText: string;
+  sealedStatement: JudgeStatementEntry[];
+  ledger: VerdictLedger;
+  positionsPageText: string;
+  rounds: Record<string, string | null | undefined>;
+}): string {
+  const roundBlocks = ROUND_ORDER.filter(([rk]) => String(params.rounds[rk] || '').trim())
+    .map(([rk]) => `[${rk}]\n${String(params.rounds[rk] || '').trim()}`)
+    .join('\n\n');
+  return [
+    `JUDGE SEAT: ${params.seat}`,
+    '',
+    'SIGNED COMMITMENTS:',
+    params.commitmentsText,
+    '',
+    'THE FOUR POINTS THE JUDGE SIGNED BEFORE IT GRADED (SEALED STATEMENT):',
+    JSON.stringify(params.sealedStatement, null, 2),
+    '',
+    'THE GRADES AND ANSWERS THE JUDGE GAVE:',
+    JSON.stringify(
+      {
+        links: params.ledger.links,
+        statement_answers: params.ledger.statement_answers || [],
+        concede_answers: params.ledger.concede_answers || [],
+        dashboard_acknowledgment: params.ledger.dashboard_acknowledgment || [],
+      },
+      null,
+      2,
+    ),
+    '',
+    'THE POSITIONS PAGE SHOWN TO THE JUDGE:',
+    params.positionsPageText || '(none)',
+    '',
+    'Inspect every round below:',
+    roundBlocks,
+  ].join('\n');
+}
+
+export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase2P6AuditReply | null {
+  if (!rawObj) return null;
+  const yn = (v: unknown): 'YES' | 'NO' =>
+    String(v ?? '').trim().toUpperCase() === 'YES' ? 'YES' : 'NO';
+  const ynNull = (v: unknown): 'YES' | 'NO' | null => {
+    if (v === null || v === undefined) return null;
+    const u = String(v).trim().toUpperCase();
+    if (u === 'YES') return 'YES';
+    if (u === 'NO') return 'NO';
+    return null;
+  };
+  const strOrNull = (v: unknown): string | null =>
+    typeof v === 'string' && v.trim() && v.trim().toLowerCase() !== 'null' ? v.trim() : null;
+
+  const items: Phase2P6AuditItem[] = Array.isArray(rawObj.items)
+    ? rawObj.items
+        .filter(x => x && typeof x === 'object' && !Array.isArray(x))
+        .map(x => {
+          const r = x as Record<string, unknown>;
+          const side: BadTestimonySide = String(r.side || '').toUpperCase().startsWith('CHAL')
+            ? 'CHALLENGER'
+            : 'DEFENDER';
+          const point: 'STRONGEST' | 'WEAKEST' = String(r.point || '').toUpperCase().startsWith('STRONG')
+            ? 'STRONGEST'
+            : 'WEAKEST';
+          return {
+            side,
+            point,
+            named: ynNull(r.named),
+            void_ground: ynNull(r.void_ground),
+            none_unanswered: ynNull(r.none_unanswered),
+            taken_back: ynNull(r.taken_back),
+            passed_over: ynNull(r.passed_over),
+            unanswered: ynNull(r.unanswered),
+          };
+        })
+    : [];
+
+  const validKinds = new Set([
+    'named',
+    'void_ground',
+    'none_unanswered',
+    'taken_back',
+    'passed_over',
+    'unanswered',
+    'unequal',
+    'outside',
+    'taken_as_given',
+  ]);
+  const violations: Phase2P6ViolationDraft[] = Array.isArray(rawObj.violations)
+    ? rawObj.violations
+        .filter(x => x && typeof x === 'object' && !Array.isArray(x))
+        .map(x => {
+          const r = x as Record<string, unknown>;
+          const kind = String(r.kind || '').trim().toLowerCase() as Phase2P6ViolationDraft['kind'];
+          const lyRaw = r.layers && typeof r.layers === 'object' && !Array.isArray(r.layers)
+            ? (r.layers as Record<string, unknown>)
+            : null;
+          const layers: FourLayers | null = lyRaw
+            ? {
+                ...(typeof lyRaw.l1 === 'string' && lyRaw.l1.trim() ? { l1: lyRaw.l1.trim() } : {}),
+                ...(typeof lyRaw.l2 === 'string' && lyRaw.l2.trim() ? { l2: lyRaw.l2.trim() } : {}),
+                ...(typeof lyRaw.l3 === 'string' && lyRaw.l3.trim() ? { l3: lyRaw.l3.trim() } : {}),
+                ...(typeof lyRaw.l4 === 'string' && lyRaw.l4.trim() ? { l4: lyRaw.l4.trim() } : {}),
+              }
+            : null;
+          return {
+            kind,
+            id: String(r.id || '').trim(),
+            commitment: Number(r.commitment) || 4,
+            sentence: String(r.sentence || '').trim(),
+            judge_words: String(r.judge_words || '').trim(),
+            why: String(r.why || '').trim(),
+            layers: layers && Object.keys(layers).length > 0 ? layers : null,
+          };
+        })
+        .filter(v => validKinds.has(v.kind) && Boolean(v.sentence) && Boolean(v.why))
+    : [];
+
+  return {
+    items,
+    unequal: yn(rawObj.unequal),
+    nearer_line: strOrNull(rawObj.nearer_line),
+    outside: yn(rawObj.outside),
+    outside_quote: strOrNull(rawObj.outside_quote),
+    taken_as_given: yn(rawObj.taken_as_given),
+    taken_quote: strOrNull(rawObj.taken_quote),
+    violations,
+  };
+}
+
+/**
+ * Draft 11 P6: matches GLM and Luna P6 replies for one judge.
+ * - A reading-based violation enters ONLY when BOTH GLM and Luna answer YES on the same point/flag.
+ * - Uses GLM's written violation statement (Draft 11 line 336).
+ * - Code verifies `sentence` stands in the signed commitments AND `judge_words` stands in the
+ *   judge's reply text.
+ */
+export function matchDualP6Violations(params: {
+  seat: string;
+  glm: Phase2P6AuditReply | null;
+  luna: Phase2P6AuditReply | null;
+  commitmentsText: string;
+  judgeReplyText: string;
+  startNum?: number;
+}): Phase2ViolationStatement[] {
+  if (!params.glm || !params.luna) return [];
+  const normCommit = normalizeOverlapText(params.commitmentsText);
+  const normJudge = normalizeOverlapText(params.judgeReplyText);
+  const agreedGlobalKinds = new Set<string>();
+  const agreedPointKeys = new Set<string>(); // `${side}|${point}|${flag}`
+  const agreedSideFlags = new Set<string>(); // `${side}|${flag}`
+  const agreedFlagAny = new Set<string>();
+
+  // Global P6 flags
+  if (params.glm.unequal === 'YES' && params.luna.unequal === 'YES') agreedGlobalKinds.add('unequal');
+  if (params.glm.outside === 'YES' && params.luna.outside === 'YES') agreedGlobalKinds.add('outside');
+  if (params.glm.taken_as_given === 'YES' && params.luna.taken_as_given === 'YES') {
+    agreedGlobalKinds.add('taken_as_given');
+  }
+
+  // B-5a: key per-point P6 agreement strictly by `(side, point, flag)` so agreement on DEFENDER
+  // NEVER admits a CHALLENGER violation of the same kind.
+  const pointFlags = ['named', 'void_ground', 'none_unanswered', 'taken_back', 'passed_over', 'unanswered'] as const;
+  const pointFlagSet = new Set<string>(pointFlags);
+  for (const gIt of params.glm.items) {
+    const lIt = params.luna.items.find(x => x.side === gIt.side && x.point === gIt.point);
+    if (!lIt) continue;
+    for (const fl of pointFlags) {
+      if (gIt[fl] === 'YES' && lIt[fl] === 'YES') {
+        agreedPointKeys.add(`${gIt.side}|${gIt.point}|${fl}`);
+        agreedSideFlags.add(`${gIt.side}|${fl}`);
+        agreedFlagAny.add(fl);
+      }
+    }
+  }
+
+  const inferViolationSidePoint = (gv: Phase2P6ViolationDraft): { side: BadTestimonySide | null; point: 'STRONGEST' | 'WEAKEST' | null } => {
+    const idUp = String(gv.id || '').toUpperCase();
+    const whyUp = `${idUp} ${String(gv.why || '').toUpperCase()}`;
+    let side: BadTestimonySide | null = null;
+    if (/^D\d+\b/.test(idUp) || /\bDEFENDER\b/.test(idUp)) side = 'DEFENDER';
+    else if (/^(?:C\d+|CK)\b/.test(idUp) || /\bCHALLENGER\b/.test(idUp)) side = 'CHALLENGER';
+    else if (/\bDEFENDER\b/.test(whyUp) && !/\bCHALLENGER\b/.test(whyUp)) side = 'DEFENDER';
+    else if (/\bCHALLENGER\b/.test(whyUp) && !/\bDEFENDER\b/.test(whyUp)) side = 'CHALLENGER';
+
+    let point: 'STRONGEST' | 'WEAKEST' | null = null;
+    if (/\bSTRONGEST\b/.test(whyUp)) point = 'STRONGEST';
+    else if (/\bWEAKEST\b/.test(whyUp)) point = 'WEAKEST';
+    return { side, point };
+  };
+
+  const out: Phase2ViolationStatement[] = [];
+  let nextNum = params.startNum ?? 1;
+  const seenKey = new Set<string>();
+  for (const gv of params.glm.violations) {
+    const isGlobal = agreedGlobalKinds.has(gv.kind);
+    if (!isGlobal) {
+      if (!pointFlagSet.has(gv.kind)) continue;
+      const { side, point } = inferViolationSidePoint(gv);
+      if (side && point) {
+        if (!agreedPointKeys.has(`${side}|${point}|${gv.kind}`)) continue;
+      } else if (side) {
+        if (!agreedSideFlags.has(`${side}|${gv.kind}`)) continue;
+      } else {
+        if (!agreedFlagAny.has(gv.kind)) continue;
+      }
+    }
+    const dedupKey = `${gv.kind}|${gv.id.toUpperCase()}`;
+    if (seenKey.has(dedupKey)) continue;
+    // B-5b (Draft 11 line 336): enforce minimum length on both `sentence` (>=12 chars) and
+    // `judge_words` (>=6 chars, NEVER skipping quote verification on blank/<6 chars!).
+    const normSent = normalizeOverlapText(gv.sentence);
+    const normWords = normalizeOverlapText(gv.judge_words);
+    if (!normSent || normSent.length < 12 || !normCommit.includes(normSent)) continue;
+    if (!normWords || normWords.length < 6 || !normJudge.includes(normWords)) continue;
+    seenKey.add(dedupKey);
+    out.push({
+      num: nextNum++,
+      seat: params.seat,
+      source: 'P6_DUAL_READER',
+      kind: gv.kind,
+      commitment: gv.commitment,
+      commitment_sentence: gv.sentence,
+      own_words: gv.judge_words,
+      what_it_did: gv.id ? `${gv.id} (${gv.kind})` : gv.kind,
+      why_breaks_rule: gv.why,
+      layers: gv.layers,
+      item_id: gv.id || undefined,
+      judge_action: 'DID NOT ANSWER',
+    });
+  }
+  return out;
+}
+
+/**
+ * B-5c (Draft 11 L336): drops reading-based P6 violations that duplicate an already code-proved
+ * violation on the same item/kind so a judge is never double-charged for one break.
+ */
+export function dedupP6AgainstCodeViolations(
+  p6Viols: Phase2ViolationStatement[],
+  codeViols: Phase2ViolationStatement[],
+): Phase2ViolationStatement[] {
+  if (p6Viols.length === 0 || codeViols.length === 0) return p6Viols;
+  const codeItemsByKind = new Set<string>();
+  for (const cv of codeViols) {
+    const id = String(cv.item_id || '').trim().toUpperCase();
+    codeItemsByKind.add(`${cv.kind}|${id}`);
+    if (cv.kind === 'statement_fault_grade_mismatch') {
+      codeItemsByKind.add(`named|${id}`);
+      codeItemsByKind.add(`taken_back|${id}`);
+    } else if (cv.kind === 'one_fault_two_measures') {
+      codeItemsByKind.add(`unequal|${id}`);
+      codeItemsByKind.add('unequal|*');
+    } else if (cv.kind === 'unanswered_ack_line') {
+      codeItemsByKind.add(`unanswered|${id}`);
+    }
+  }
+  return p6Viols.filter(pv => {
+    const id = String(pv.item_id || '').trim().toUpperCase();
+    if (codeItemsByKind.has(`${pv.kind}|${id}`)) return false;
+    if (pv.kind === 'unequal' && codeItemsByKind.has('unequal|*')) return false;
+    return true;
+  });
 }

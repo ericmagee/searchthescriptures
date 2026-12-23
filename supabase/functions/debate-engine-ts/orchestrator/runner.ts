@@ -28,11 +28,16 @@ import {
   stageJudgeContradiction,
   stageLateGate,
   stagePanelBuild,
+  stagePanelCall1SendBack,
   stagePanelCuring,
   stagePanelDashboardSignOffRetry,
   stagePanelJudging,
+  stagePanelJudgingCall2,
+  stagePanelOversightAnswers,
+  stagePanelP6Audit,
   stagePanelReserveSub,
   stagePanelStatementRetry,
+  stagePanelV2ViolationReply,
   stageQrRound,
   stageRereadAndGate,
   stageScorePanel,
@@ -101,13 +106,18 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'QR_ROUND',
   'EARLY_ALTERNATE',
   'PANEL_JUDGING',
+  'PANEL_CALL1_SENDBACK',
+  'PANEL_JUDGING_CALL2',
   'PANEL_RESERVE_SUB',
   'JUDGE_CONTRADICTION',
   'PANEL_CURING',
+  'PANEL_P6_AUDIT',
+  'PANEL_V2_VIOLATION_REPLY',
   'PANEL_STATEMENT_RETRY',
   'PANEL_DASHBOARD_SIGNOFF_RETRY',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
+  'PANEL_OVERSIGHT_ANSWERS',
   'SENDBACK_ONLY',
   'REREAD_AND_GATE',
   'LATE_GATE',
@@ -384,6 +394,12 @@ export async function stepDebate(
         case 'PANEL_JUDGING':
           next = await stagePanelJudging(cp, transports);
           break;
+        case 'PANEL_CALL1_SENDBACK':
+          next = await stagePanelCall1SendBack(cp, transports);
+          break;
+        case 'PANEL_JUDGING_CALL2':
+          next = await stagePanelJudgingCall2(cp, transports);
+          break;
         case 'PANEL_RESERVE_SUB':
           next = await stagePanelReserveSub(cp, transports);
           break;
@@ -392,6 +408,12 @@ export async function stepDebate(
           break;
         case 'PANEL_CURING':
           next = await stagePanelCuring(cp, transports);
+          break;
+        case 'PANEL_P6_AUDIT':
+          next = await stagePanelP6Audit(cp, transports);
+          break;
+        case 'PANEL_V2_VIOLATION_REPLY':
+          next = await stagePanelV2ViolationReply(cp, transports);
           break;
         case 'PANEL_STATEMENT_RETRY':
           next = await stagePanelStatementRetry(cp, transports);
@@ -405,6 +427,9 @@ export async function stepDebate(
         case 'SENDBACK_REREAD_GATE':
         case 'SENDBACK_ONLY':
           next = await runStageCompat(stageSendbackRereadGate, cp, transports);
+          break;
+        case 'PANEL_OVERSIGHT_ANSWERS':
+          next = await stagePanelOversightAnswers(cp, transports);
           break;
         case 'REREAD_AND_GATE':
           next = await runStageCompat(stageRereadAndGate, cp, transports);

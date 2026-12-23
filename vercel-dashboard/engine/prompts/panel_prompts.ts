@@ -19,10 +19,33 @@ import {
   buildLinkRoundFormNote,
   type PanelPreCheckInput,
 } from '../core/panel_artifacts.ts';
+import {
+  formatViolationStatementV1,
+  PHASE2_A1_ACKNOWLEDGMENT_RULE,
+  PHASE2_A2_REASON_NEW,
+  PHASE2_A3_COMPACTNESS_NEW,
+  PHASE2_A4_SEND_BACK_TAIL,
+  PHASE2_B3_CONCEDE_ANSWERS_RULE,
+  PHASE2_N5_INSPECTION_ADDITION,
+  PHASE2_S1_STATEMENT_ADDITION,
+  PHASE2_S2_LAST_SENTENCE_NEW,
+  PHASE2_S3_SEALED_ECHO,
+  PHASE2_S4_STATEMENT_ANSWERS_RULE,
+  PHASE2_S6_COMMITMENT4_ADD,
+  PHASE2_V2_SENDBACK_TEMPLATE,
+  PHASE2_V5_FINDING_PROMPT,
+  PHASE2_V5_OVERSIGHT_EDITS,
+  type BadTestimonyDashboardConfig,
+  type Phase2ViolationStatement,
+} from '../core/bad_testimony_dashboard.ts';
 import type {
   CanonicalChecklist,
   EnforcerReferenceItem,
+  JudgeAcknowledgmentItem,
+  JudgeConcedeAnswer,
+  JudgeStatementEntry,
   LedgerDefect,
+  OversightPendingFinding,
   StatementDefect,
 } from '../core/verdict_ledger.ts';
 import {
@@ -202,6 +225,88 @@ export const POSTURE_ACCEPT_LINE = "I ACCEPT THIS POSTURE AND WILL BE HELD TO IT
  * plus verbatim `POSTURE_FORM`, without modifying locked `prompts/intake_prompts.ts`.
  */
 export const PANEL_POSTURE_PROMPT = `POSTURE FOR ACCEPTANCE\n\n${JUDGES_NOTICE}\n\n${JUDGES_INSPECTION}\n\n${JUDGE_ENFORCER_OPERATOR_MANTRA}\n\n${POSTURE_PART2}\n\n${POSTURE_FORM}`;
+
+/** Draft 11 A6 verbatim commitment additions/replacement (applied only when Phase II switches are ON). */
+export const PHASE2_A6_COMMITMENT1_ADD =
+  'Two things decide unless I override them in writing: the count of BAD TESTIMONY, and a keystone that the page heads ENTERED CONCEDED.';
+export const PHASE2_A6_COMMITMENT15_ADD =
+  'A link the page heads ENTERED CONCEDED, the keystone included, is graded CONCEDED unless I write an OVERRIDE with its layers.';
+export const PHASE2_A6_COMMITMENT9_OLD =
+  'is answered only in the plain lines that request gives, one per item, and never in JSON.';
+export const PHASE2_A6_COMMITMENT9_NEW =
+  'is answered only in the form that request gives, one per item.';
+
+/**
+ * Draft 11 N5: returns live `JUDGES_INSPECTION` when `n5Active=false` (0-byte diff),
+ * and appends verbatim `PHASE2_N5_INSPECTION_ADDITION` ONLY for judges when
+ * `violationStatementsEnabled && statementHeldAgainstGradesEnabled` is true (B-9c).
+ */
+export function buildJudgesInspectionBlock(n5Active = false): string {
+  return n5Active ? `${JUDGES_INSPECTION} ${PHASE2_N5_INSPECTION_ADDITION}` : JUDGES_INSPECTION;
+}
+
+/**
+ * Draft 11 S6 + A6 (Part Three #13 / M-1): returns `POSTURE_PART2` unchanged when all Phase II
+ * switches are OFF (0-byte diff); when ON, appends verbatim S6 at Commitment 4 and verbatim A6
+ * at Commitments 1, 9, and 15 so code never cites an unsigned sentence.
+ */
+export function getPhase2CommitmentsText(
+  statementHeldAgainstGradesEnabled = false,
+  concedeByCountEnabled = false,
+  acknowledgmentEnabled = false,
+): string {
+  let out = POSTURE_PART2;
+  if (statementHeldAgainstGradesEnabled) {
+    const c4Anchor = 'A test you apply to one side\'s link you apply to the other side\'s link on the same collision line.';
+    if (out.includes(c4Anchor)) {
+      out = out.replace(c4Anchor, `${c4Anchor} ${PHASE2_S6_COMMITMENT4_ADD}`);
+    }
+  }
+  if (concedeByCountEnabled) {
+    const c1Anchor = 'The pre-checks are aids that decide nothing.';
+    if (out.includes(c1Anchor)) {
+      out = out.replace(c1Anchor, `${c1Anchor} ${PHASE2_A6_COMMITMENT1_ADD}`);
+    }
+    const c15Anchor = 'This binds both sides alike.';
+    if (out.includes(c15Anchor)) {
+      out = out.replace(c15Anchor, `${c15Anchor} ${PHASE2_A6_COMMITMENT15_ADD}`);
+    }
+  }
+  if (concedeByCountEnabled || acknowledgmentEnabled || statementHeldAgainstGradesEnabled) {
+    if (out.includes(PHASE2_A6_COMMITMENT9_OLD)) {
+      out = out.replace(PHASE2_A6_COMMITMENT9_OLD, PHASE2_A6_COMMITMENT9_NEW);
+    }
+  }
+  return out;
+}
+
+/**
+ * Draft 11 S6, A6 & N5: builds the judge Posture Acceptance prompt cleanly gated behind
+ * Phase II switches (0-byte diff vs `PANEL_POSTURE_PROMPT` when OFF; N5 strictly gated on
+ * `n5Active = violationStatementsEnabled && statementHeldAgainstGradesEnabled`).
+ */
+export function buildPanelPosturePrompt(
+  statementHeldAgainstGradesEnabled = false,
+  n5Active = false,
+  concedeByCountEnabled = false,
+  acknowledgmentEnabled = false,
+): string {
+  if (
+    !statementHeldAgainstGradesEnabled &&
+    !n5Active &&
+    !concedeByCountEnabled &&
+    !acknowledgmentEnabled
+  ) {
+    return PANEL_POSTURE_PROMPT;
+  }
+  const insp = buildJudgesInspectionBlock(n5Active);
+  const body = getPhase2CommitmentsText(
+    statementHeldAgainstGradesEnabled,
+    concedeByCountEnabled,
+    acknowledgmentEnabled,
+  );
+  return `POSTURE FOR ACCEPTANCE\n\n${JUDGES_NOTICE}\n\n${insp}\n\n${JUDGE_ENFORCER_OPERATOR_MANTRA}\n\n${body}\n\n${POSTURE_FORM}`;
+}
 
 export const POSTURE_ANSWER_FORM = "POSTURE ANSWER FORM (this judgment). Each judgment carries two checkable lines blocks, after the collision points (in \"reasoning\"):\nSILENCE: <each pressed witness you counted unanswered: verse, premise, rounds searched>\nSAME TEST: <each test you applied on a collision line: \"test T on D<i>; on C<j>: <result>\">\nSILENCE is checked against the ledger. SAME TEST is checked for a test applied to one link of a collision line and not to the other.";
 
@@ -982,11 +1087,24 @@ export function buildVerdictLedgerJudgeMessages(
  * Wave BJ (`v0.73.0`) Phase 1 Step-2 Retry prompt (1 bounded format/citation retry on the
  * judge's own conversation thread before separate Reserve disqualification).
  */
-export function buildVerdictLedgerRetryUserPrompt(defects: LedgerDefect[]): string {
+export function buildVerdictLedgerRetryUserPrompt(
+  defects: LedgerDefect[],
+  phase2Notice = false,
+  opts?: {
+    includeConcedeAnswers?: boolean;
+    includeStatementAnswers?: boolean;
+    n5Active?: boolean;
+  },
+): string {
   const list = defects
     .map((d, i) => `${i + 1}. ITEM ${d.item_id} [${d.code}]: ${d.reason}`)
     .join('\n');
-  return [
+  const schemaPrefix =
+    (opts?.includeConcedeAnswers ? '"concede_answers":[...],' : '') +
+    (opts?.includeStatementAnswers ? '"statement_answers":[...],' : '');
+  const n5 = opts?.n5Active !== undefined ? opts.n5Active : phase2Notice;
+  const lines = [
+    ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
     ENFORCER_FOUR_LAYER_CORE,
@@ -994,8 +1112,9 @@ export function buildVerdictLedgerRetryUserPrompt(defects: LedgerDefect[]): stri
     'STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:',
     list,
     '',
-    'Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (`{"links":[...],"answer_checks":[...],"collisions":[...]}`) and nothing else. Every `*_LINK_BROKEN` MUST carry exact KJV `pressed_verse`, verbatim `quoted_answer` inside that side\'s laid answer block at that verse, `why_not_fit`, and `layers` (`l1`..`l4` with >=2 lower layers). Never grade `UNANSWERED` when an answer block exists at that verse.',
-  ].join('\n');
+    `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`) and nothing else. Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers). Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+  ];
+  return lines.join('\n');
 }
 
 /**
@@ -1020,9 +1139,26 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   MISSING_L3: '`l3`, the supporting verses laid in the record',
   MISSING_L4:
     '`l4`, your conclusion why the point is strong or weak, resting on at least two of the lower layers shown.',
+  L4_TOO_LONG: 'L4 field length MAX is 130 char.',
+  MISSING_LINK_ID: 'Each point gives `id`, the link its line stands in.',
+  MISSING_AGAINST: 'Each STRONGEST point gives `against`, the link of the other side that it presses hardest.',
+  INVALID_FAULT:
+    'Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, UNFOOTED, CHANGED, OWN WORDS, or NONE.',
+  MISSING_SAME_TEST:
+    'Each WEAKEST point also gives `same_test`: `line`, `weakens`, YES or NO, and `why`, from the words of the two lines.',
+  SAME_TEST_WHY_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
+  PASSED_OVER_REQUIRED:
+    'Where the page lists a CHARGE, a BAD TESTIMONY line or a FACT MARKED NOT STATED against a side, that side\'s weakest point is one of those lines, or `passed_over` gives their numbers and why none of them is weaker than the line chosen.',
+  PASSED_OVER_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
+  WITHDRAWN_NON_LOAD_BEARING_LINE:
+    'A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point.',
 };
 
-export function buildStatementRetryUserPrompt(defects: StatementDefect[]): string {
+export function buildStatementRetryUserPrompt(
+  defects: StatementDefect[],
+  phase2Notice = false,
+  n5Active?: boolean,
+): string {
   const clausesByEntry = new Map<string, string[]>();
   const order: string[] = [];
   for (const d of defects) {
@@ -1047,7 +1183,258 @@ export function buildStatementRetryUserPrompt(defects: StatementDefect[]): strin
     const joined = (clausesByEntry.get(label) || []).join('; ');
     return label ? `${label}: ${joined}` : joined;
   });
-  return `${lines.join('\n')}\n\n${PHASE1_STATEMENT_RETRY_PROMPT_S5}`;
+  const base = `${lines.join('\n')}\n\n${PHASE1_STATEMENT_RETRY_PROMPT_S5}`;
+  const useN5 = n5Active !== undefined ? n5Active : phase2Notice;
+  return phase2Notice ? `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(useN5)}\n\n${base}` : base;
+}
+
+// ============================================================================
+// Draft 11 Slice (b) Verbatim Builders for Judges' Two Calls (A1..A4, S1..S4,
+// B3, V2, V5, N1/N2/N5) -- strictly gated behind default-OFF switches.
+// ============================================================================
+
+export function buildPhase2A1RuleText(role: 'judge' | 'final_oversight'): string {
+  const oversightParen =
+    ' (For Final Oversight this sentence reads: It has one entry for each numbered line on which the judges gave different answers or a judge gave none.)';
+  if (role === 'judge') {
+    return PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(oversightParen, '');
+  }
+  return PHASE2_A1_ACKNOWLEDGMENT_RULE
+    .replace('written before the statement and before any grade.', 'written before any decision.')
+    .replace(
+      'It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.' +
+        oversightParen,
+      'It has one entry for each numbered line on which the judges gave different answers or a judge gave none.',
+    );
+}
+
+export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
+  const [para1, para2] = PHASE2_B3_CONCEDE_ANSWERS_RULE.split('\n\n');
+  const ceSkipNote = ' (This sentence is left out for the Central Enforcer.)';
+  const ackAgreementSentence =
+    ' Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there.';
+  if (role === 'central_enforcer') {
+    return para1.replace(ackAgreementSentence + ceSkipNote, '');
+  }
+  const cleanPara1 = para1.replace(ceSkipNote, '');
+  if (role === 'final_oversight') {
+    const extraSentence = (para2 || '').replace(/^For Final Oversight, one sentence more:\s*/i, '').trim();
+    return extraSentence ? `${cleanPara1} ${extraSentence}` : cleanPara1;
+  }
+  return cleanPara1;
+}
+
+export function buildPhase2StatementRuleText(): string {
+  const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
+  const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
+  return PHASE1_STATEMENT_RULE_S1
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${PHASE2_S1_STATEMENT_ADDITION}`)
+    .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
+}
+
+/**
+ * Draft 11 Slice (b) Call 1: judge returns ONLY `dashboard_acknowledgment` and `statement`
+ * (sealed before any grade). Appends `JUDGES_NOTICE` + `JUDGES_INSPECTION` (+ N5) both at
+ * head of system and as the last lines of the user message after THE POSITIONS page.
+ */
+export function buildPhase2JudgeCall1Messages(
+  input: PanelPromptBuildInput,
+  checklist: CanonicalChecklist,
+  cfg: Pick<
+    BadTestimonyDashboardConfig,
+    'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
+  > & { violationStatementsEnabled?: boolean },
+  positionsPageBlock = '',
+): Array<{ role: string; content: string }> {
+  const neutralReports: string[] = [];
+  if (input.servedLabelsHeader && input.servedLabelsHeader.trim()) neutralReports.push(input.servedLabelsHeader.trim());
+  if (input.preCheckBlock && input.preCheckBlock.trim()) neutralReports.push(input.preCheckBlock.trim());
+  if (input.citationCheckBlock && input.citationCheckBlock.trim()) neutralReports.push(input.citationCheckBlock.trim());
+  if (input.l2WordCheckBlock && input.l2WordCheckBlock.trim()) neutralReports.push(input.l2WordCheckBlock.trim());
+  if (input.pressedWitnessLedger && input.pressedWitnessLedger.trim()) neutralReports.push(input.pressedWitnessLedger.trim());
+  if (input.grantsListsBlock && input.grantsListsBlock.trim()) neutralReports.push(input.grantsListsBlock.trim());
+
+  const n5Active = Boolean(cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled);
+  const insp = buildJudgesInspectionBlock(n5Active);
+  const ackRule = cfg.acknowledgmentEnabled ? buildPhase2A1RuleText('judge') : '';
+  const stmtRule = cfg.statementHeldAgainstGradesEnabled
+    ? buildPhase2StatementRuleText()
+    : PHASE1_STATEMENT_RULE_S1;
+
+  const sysText = [
+    JUDGES_NOTICE,
+    '',
+    insp,
+    '',
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    ENFORCER_FOUR_LAYER_CORE,
+    '',
+    'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
+    '',
+    'CALL 1 (BEFORE ANY GRADE): Write ONLY THE ACKNOWLEDGMENT and THE STATEMENT in strict JSON. Do NOT write grades yet; your statement will be sealed and served back to you in Call 2.',
+    ...(ackRule ? ['', ackRule] : []),
+    '',
+    stmtRule,
+    '',
+    PHASE2_A3_COMPACTNESS_NEW,
+    '',
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
+    '{"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"num":2,"against":"YES|NO","reason":"..."}],"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE","round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]}',
+    ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
+  ].join('\n');
+
+  const msgs: Array<{ role: string; content: string }> = [{ role: 'system', content: sysText }];
+  if (Array.isArray(input.postureExchange) && input.postureExchange.length > 0) {
+    for (const m of input.postureExchange) {
+      if (m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim()) {
+        msgs.push({ role: m.role, content: String(m.content) });
+      }
+    }
+  }
+  const agrEcho = buildWaveBjAgreementEcho(msgs);
+  const jfl = input.jflBlock && input.jflBlock.trim() ? `${input.jflBlock.trim()}\n\n` : '';
+  const transcriptText = buildDebateTranscriptText(input.rounds, input.qrQaText, {
+    closeEnforcer: input.closeEnforcer,
+  });
+  const pageSection = positionsPageBlock.trim() ? `\n\n${positionsPageBlock.trim()}` : '';
+  const userText =
+    `${jfl}DEBATE TOPIC: ${input.topic}\n\n` +
+    `SHARED CANONICAL CHECKLIST:\n${JSON.stringify(checklist, null, 2)}\n\n` +
+    `DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}${pageSection}\n\n${JUDGES_NOTICE}\n\n${insp}`;
+  msgs.push({ role: 'user', content: userText });
+  return msgs;
+}
+
+/**
+ * Draft 11 Slice (b) Call 2 user prompt: appended onto the judge's warm Call 1 thread,
+ * echoing the judge's sealed statement via verbatim `PHASE2_S3_SEALED_ECHO`, carrying `B3`
+ * and `S4` plus `PHASE2_A2_REASON_NEW` and `PHASE2_A3_COMPACTNESS_NEW`, and ending with
+ * `JUDGES_NOTICE` + `JUDGES_INSPECTION` (+ N5).
+ */
+export function buildPhase2JudgeCall2UserPrompt(
+  sealedStatement: JudgeStatementEntry[],
+  cfg: Pick<
+    BadTestimonyDashboardConfig,
+    'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
+  > & { violationStatementsEnabled?: boolean },
+): string {
+  const sealedBlock = PHASE2_S3_SEALED_ECHO.replace(
+    '<the four points, whole>',
+    JSON.stringify(sealedStatement, null, 2),
+  );
+  const n5Active = Boolean(cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled);
+  const insp = buildJudgesInspectionBlock(n5Active);
+  const reasonRule =
+    'REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
+    (cfg.acknowledgmentEnabled ? ` ${PHASE2_A2_REASON_NEW}` : ` ${PHASE1_POSITIONS_REASON_RULE_C}`) +
+    ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.';
+
+  const parts: string[] = [
+    sealedBlock,
+    '',
+    'CALL 2 (GRADES): Now grade every item ID in the SHARED CANONICAL CHECKLIST above in strict JSON.',
+    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`). ' +
+      PHASE2_A3_COMPACTNESS_NEW +
+      ' ' +
+      reasonRule,
+    '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". ' +
+      WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+    '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
+    '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
+  ];
+  if (cfg.concedeByCountEnabled) {
+    parts.push('', buildPhase2B3RuleText('judge'));
+  }
+  if (cfg.statementHeldAgainstGradesEnabled) {
+    parts.push('', PHASE2_S4_STATEMENT_ANSWERS_RULE);
+  }
+  parts.push(
+    '',
+    'RETURN STRICT JSON AND NOTHING ELSE:',
+    '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"statement_answers":[{"side":"DEFENDER","point":"WEAKEST","id":"D2","grade":"UNFOOTED_L4","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED","reason":"..."}]}',
+    '',
+    JUDGES_NOTICE,
+    '',
+    insp,
+  );
+  return parts.join('\n');
+}
+
+/**
+ * Draft 11 A4: first send-back after Call 1 (`{"dashboard_acknowledgment":[...],"statement":[...]}`).
+ */
+export function buildPhase2Call1SendBackPrompt(faultLines: string[], n5Active = false): string {
+  return [
+    JUDGES_NOTICE,
+    '',
+    buildJudgesInspectionBlock(n5Active),
+    '',
+    ...faultLines,
+    '',
+    PHASE2_A4_SEND_BACK_TAIL,
+    '{"dashboard_acknowledgment":[...],"statement":[...]}',
+  ].join('\n');
+}
+
+/**
+ * Draft 11 A4: first send-back after Call 2 (`{"concede_answers":[...],"statement_answers":[...],"links":[...]}`).
+ */
+export function buildPhase2Call2SendBackPrompt(faultLines: string[], n5Active = false): string {
+  return [
+    JUDGES_NOTICE,
+    '',
+    buildJudgesInspectionBlock(n5Active),
+    '',
+    ...faultLines,
+    '',
+    PHASE2_A4_SEND_BACK_TAIL,
+    '{"concede_answers":[...],"statement_answers":[...],"links":[...]}',
+  ].join('\n');
+}
+
+/**
+ * Draft 11 V2: second send-back carrying verbatim `PHASE2_V2_SENDBACK_TEMPLATE` + each V1 statement whole.
+ */
+export function buildPhase2ViolationSendBackPrompt(
+  statements: Phase2ViolationStatement[],
+  callNum: 1 | 2,
+  n5Active = true,
+): string {
+  const formattedStatements = statements.map(v => formatViolationStatementV1(v)).join('\n\n');
+  const a4Lists =
+    callNum === 1
+      ? '"dashboard_acknowledgment":[...],"statement":[...]'
+      : '"concede_answers":[...],"statement_answers":[...],"links":[...]';
+  const body = PHASE2_V2_SENDBACK_TEMPLATE
+    .replace('<each statement, whole>', formattedStatements)
+    .replace('<the lists of A4 that hold a corrected entry>', a4Lists);
+  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
+}
+
+/**
+ * Draft 11 V5: sends Final Oversight's qualified VETO / ENFORCE_CONCEDED findings once to the
+ * judge that wrote the grade using verbatim `PHASE2_V5_FINDING_PROMPT`.
+ */
+export function buildPhase2OversightFindingPrompt(findings: OversightPendingFinding[], n5Active = true): string {
+  const formatted = findings
+    .map(f => {
+      const ly = f.layers
+        ? `[L1] ${f.layers.l1 || ''} | [L2] ${f.layers.l2 || ''} | [L3] ${f.layers.l3 || ''} | [L4] ${f.layers.l4 || ''}`
+        : '(no layers)';
+      return `ITEM ${f.item_id} (${f.kind}) | YOUR GRADE: ${f.current_grade} | OVERSIGHT VERDICT: ${f.verdict}\nREASON: ${f.reason}\nLAYERS: ${ly}`;
+    })
+    .join('\n\n');
+  const body = PHASE2_V5_FINDING_PROMPT.replace(
+    '<each finding, whole: the item, your grade, Oversight\'s verdict, reason and layers>',
+    formatted,
+  );
+  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
+}
+
+export interface CentralEnforcerPhase2Options {
+  noticeEnabled: boolean;
+  concedeByCountEnabled: boolean;
 }
 
 /**
@@ -1058,8 +1445,15 @@ export function buildCentralEnforcerMessages(
   rounds: Record<string, string | null | undefined>,
   checklist: CanonicalChecklist,
   grantsListsBlock?: string | null,
+  phase2Opts?: CentralEnforcerPhase2Options,
 ): Array<{ role: string; content: string }> {
+  const p2Notice = phase2Opts?.noticeEnabled === true;
+  const p2Concede = phase2Opts?.concedeByCountEnabled === true;
+  const schemaLine = p2Concede
+    ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
+    : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
   const sysText = [
+    ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
     ENFORCER_FOUR_LAYER_CORE,
@@ -1073,13 +1467,14 @@ export function buildCentralEnforcerMessages(
     '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.',
     '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
     '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
+    ...(p2Concede ? ['5d. ' + buildPhase2B3RuleText('central_enforcer')] : []),
     '6. STRICT ALLOWED GRADES BY `kind` (never mix enums across kinds):',
     '   - `kind: "link"`: `STANDS | NARROWED_SPARED | CONCEDED | UNFOOTED_L4`',
     '   - `kind: "answer_check"`: `MEETS | MISSES | UNANSWERED` (NEVER emit `UNDERDETERMINED` on an `answer_check`)',
     '   - `kind: "collision"`: `STANDS | DEFENDER_LINK_BROKEN | CHALLENGER_LINK_BROKEN | UNDERDETERMINED`',
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
-    '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
+    schemaLine,
     ...(grantsListsBlock && grantsListsBlock.trim() ? ['', 'NEUTRAL RECORD REPORTS:', grantsListsBlock.trim()] : []),
   ].join('\n');
 
@@ -1112,6 +1507,8 @@ export function buildReconsiderationUserPrompt(
     ref: EnforcerReferenceItem;
   }>,
   dualAlarm: boolean,
+  phase2Notice = false,
+  n5Active?: boolean,
 ): string {
   const diffLines = diffs
     .map((d, i) => {
@@ -1131,7 +1528,9 @@ export function buildReconsiderationUserPrompt(
     ? '\n\nDUAL SELF-SUPPORTED ALARM (Ruling 176 -- 0 vs 0): Your ledger currently yields BOTH sides SELF-SUPPORTED. Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.\n'
     : '';
 
+  const useN5 = n5Active !== undefined ? n5Active : phase2Notice;
   return [
+    ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
     ENFORCER_FOUR_LAYER_CORE,
@@ -1150,6 +1549,47 @@ export function buildReconsiderationUserPrompt(
     'RETURN STRICT JSON AND NOTHING ELSE:',
     '{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
   ].join('\n');
+}
+
+export interface FinalOversightPhase2Options {
+  noticeEnabled: boolean;
+  acknowledgmentEnabled: boolean;
+  concedeByCountEnabled: boolean;
+  violationStatementsEnabled: boolean;
+  differingAckNums: number[];
+  judgeAcksBySeat: Record<string, JudgeAcknowledgmentItem[]>;
+  judgeConcedeAnswersBySeat?: Record<string, JudgeConcedeAnswer[]>;
+  readingViolationsToReview: Phase2ViolationStatement[];
+}
+
+/**
+ * Applies the 3 verbatim Draft 11 V5_OVERSIGHT_EDITS transformations to Final Oversight text
+ * when `violationStatementsEnabled=true`.
+ */
+function applyPhase2V5OversightEdits(sysLines: string[]): string[] {
+  const editLines = PHASE2_V5_OVERSIGHT_EDITS.split('\n');
+  const addedSentence = (editLines[0] || '').replace(/^ADDED:\s*/i, '').trim();
+  const vetoOldNew = (editLines[1] || '').match(/^OLD:\s*(.+?)\s+NEW:\s*(.+)$/i);
+  const b25OldNew = (editLines[2] || '').match(/^OLD:\s*(.+?)\s+NEW:\s*(.+)$/i);
+  return sysLines.map(line => {
+    let out = line;
+    if (out.startsWith('You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`)')) {
+      out = `${out} ${addedSentence}`;
+    }
+    if (vetoOldNew) {
+      const oldStem = vetoOldNew[1].replace(/\.$/, '');
+      const newStem = vetoOldNew[2].replace(/\.$/, '');
+      if (out.includes(vetoOldNew[1])) {
+        out = out.replace(vetoOldNew[1], vetoOldNew[2]);
+      } else if (out.includes(oldStem)) {
+        out = out.replace(oldStem, newStem);
+      }
+    }
+    if (b25OldNew && out.includes(b25OldNew[1])) {
+      out = out.replace(b25OldNew[1], b25OldNew[2]);
+    }
+    return out;
+  });
 }
 
 /**
@@ -1181,8 +1621,15 @@ export function buildFinalOversightMessages(
   }>,
   dualAlarmSeats: string[],
   grantsListsBlock?: string | null,
+  phase2Opts?: FinalOversightPhase2Options,
 ): Array<{ role: string; content: string }> {
-  const sysText = [
+  const p2Notice = phase2Opts?.noticeEnabled === true;
+  const p2Ack = phase2Opts?.acknowledgmentEnabled === true;
+  const p2Concede = phase2Opts?.concedeByCountEnabled === true;
+  const p2Viol = phase2Opts?.violationStatementsEnabled === true;
+
+  const baseSysLines = [
+    ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
     ENFORCER_FOUR_LAYER_CORE,
@@ -1195,24 +1642,60 @@ export function buildFinalOversightMessages(
     '- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO a keystone graded "CONCEDED" on this ground only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`): When a judge silently omitted a Central Enforcer disagreement in Reconsideration without a four-layer `HOLD` refutation, verify its adverse grade strictly against the transcript and VETO if ungrounded.',
     '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with a Central Enforcer reversal -- including any `0/3`-blind `answer_check` `MISSES` reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding. Before approving any `blind_majority_disagreed` `MISSES` or break reversal, verify the answering side\'s full laid block in the transcript and VETO if `quoted_answer` or the rationale omits laid `[L1]-[L3]` witnesses that answer the charge or applies an asymmetric standard across Defender and Challenger.',
+    ...(p2Ack ? ['- ' + buildPhase2A1RuleText('final_oversight')] : []),
+    ...(p2Concede ? ['- ' + buildPhase2B3RuleText('final_oversight')] : []),
+    ...(p2Viol && (phase2Opts?.readingViolationsToReview?.length || 0) > 0
+      ? [
+          '- READING-BASED VIOLATION REVIEW (V4): For each reading-based statement of violation below (with the judge\'s answer), emit UPHELD or NOT UPHELD in `violation_reviews` by `seat` and `num`, with your `reason` from the judge\'s words. A statement proved by code is not put to you.',
+        ]
+      : []),
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
-    '{"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
+    p2Ack || p2Concede || p2Viol
+      ? '{' +
+        (p2Ack ? '"dashboard_acknowledgment":[...],' : '') +
+        (p2Concede ? '"concede_answers":[...],' : '') +
+        (p2Viol ? '"violation_reviews":[{"seat":"...","num":1,"verdict":"UPHELD|NOT UPHELD","reason":"..."}],' : '') +
+        '"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
+      : '{"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
     ...(grantsListsBlock && grantsListsBlock.trim() ? ['', 'NEUTRAL RECORD REPORTS:', grantsListsBlock.trim()] : []),
-  ].join('\n');
+  ];
 
-  const userText = [
+  const finalSysLines = p2Viol ? applyPhase2V5OversightEdits(baseSysLines) : baseSysLines;
+  const sysText = finalSysLines.join('\n');
+
+  const userLines: string[] = [
     `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,
     '',
     'FINAL ITEMS FOR OVERSIGHT REVIEW:',
     JSON.stringify(itemsToReview, null, 2),
-    '',
-    'DEBATE TRANSCRIPT:',
-    formatRoundsForWaveBj(rounds),
-  ].join('\n');
+  ];
+  if (p2Ack) {
+    const diffNums = phase2Opts?.differingAckNums || [];
+    userLines.push(
+      '',
+      `JUDGES' ACKNOWLEDGMENT ENTRIES (answer ONLY these differing/missing line numbers in dashboard_acknowledgment; return [] when none): ${diffNums.length > 0 ? diffNums.join(', ') : '(none -- return [])'}`,
+      JSON.stringify(phase2Opts?.judgeAcksBySeat || {}, null, 2),
+    );
+  }
+  if (p2Concede && phase2Opts?.judgeConcedeAnswersBySeat && Object.keys(phase2Opts.judgeConcedeAnswersBySeat).length > 0) {
+    userLines.push(
+      '',
+      "JUDGES' CONCEDE ANSWERS (answer every ENTERED CONCEDED link in concede_answers):",
+      JSON.stringify(phase2Opts.judgeConcedeAnswersBySeat, null, 2),
+    );
+  }
+  if (p2Viol && (phase2Opts?.readingViolationsToReview?.length || 0) > 0) {
+    userLines.push(
+      '',
+      'READING-BASED STATEMENTS OF VIOLATION FOR V4 REVIEW (emit UPHELD or NOT UPHELD for each):',
+      phase2Opts!.readingViolationsToReview.map(v => formatViolationStatementV1(v)).join('\n\n'),
+    );
+  }
+  userLines.push('', 'DEBATE TRANSCRIPT:', formatRoundsForWaveBj(rounds));
 
   return [
     { role: 'system', content: sysText },
-    { role: 'user', content: userText },
+    { role: 'user', content: userLines.join('\n') },
   ];
 }

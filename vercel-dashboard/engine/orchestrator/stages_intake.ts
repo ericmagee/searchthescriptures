@@ -1,3 +1,6 @@
+import {
+  resolveBadTestimonyDashboardConfig,
+} from '../core/bad_testimony_dashboard.ts';
 import { filterActiveGuards } from '../core/round_audit.ts';
 import {
   buildPostureReturnPrompt,
@@ -5,6 +8,7 @@ import {
   formatArsenalBlocks,
 } from '../prompts/intake_prompts.ts';
 import {
+  buildPanelPosturePrompt,
   checkEnforcerPostureReply,
   ENFORCER_POSTURE_ACCEPT_LINE,
   ENFORCER_POSTURE_PROMPT,
@@ -249,7 +253,21 @@ export async function acceptPostureForSeat(
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
   const maxTok = postureMaxTokens(m);
-  const firstUserMsg = { role: 'user', content: PANEL_POSTURE_PROMPT };
+  const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const n5Active = btdCfg.violationStatementsEnabled && btdCfg.statementHeldAgainstGradesEnabled;
+  const postureText =
+    btdCfg.statementHeldAgainstGradesEnabled ||
+    btdCfg.concedeByCountEnabled ||
+    btdCfg.acknowledgmentEnabled ||
+    n5Active
+      ? buildPanelPosturePrompt(
+          btdCfg.statementHeldAgainstGradesEnabled,
+          n5Active,
+          btdCfg.concedeByCountEnabled,
+          btdCfg.acknowledgmentEnabled,
+        )
+      : PANEL_POSTURE_PROMPT;
+  const firstUserMsg = { role: 'user', content: postureText };
   const acceptSessionId = `${cp.run_token}:accept:${m.seat}`.slice(0, 128);
   const acceptConvId = `odv1-${cp.run_token}`;
 

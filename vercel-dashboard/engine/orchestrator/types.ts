@@ -1,12 +1,14 @@
 import type {
   BadTestimonyDashboardRequestOptions,
   BadTestimonyDashboardState,
+  Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
 import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
 import type {
   CanonicalChecklist,
   DerivedSeatOutcome,
   EnforcerReferenceTable,
+  JudgeAcknowledgmentItem,
   JudgeStatementEntry,
   LedgerDefect,
   ReconsiderationReply,
@@ -65,13 +67,18 @@ export type StageId =
   | 'QR_ROUND'
   | 'EARLY_ALTERNATE'
   | 'PANEL_JUDGING'
+  | 'PANEL_CALL1_SENDBACK'
+  | 'PANEL_JUDGING_CALL2'
   | 'PANEL_RESERVE_SUB'
   | 'JUDGE_CONTRADICTION'
   | 'PANEL_CURING'
+  | 'PANEL_P6_AUDIT'
+  | 'PANEL_V2_VIOLATION_REPLY'
   | 'PANEL_STATEMENT_RETRY'
   | 'PANEL_DASHBOARD_SIGNOFF_RETRY'
   | 'ENFORCERS'
   | 'SENDBACK_REREAD_GATE'
+  | 'PANEL_OVERSIGHT_ANSWERS'
   | 'SENDBACK_ONLY'
   | 'REREAD_AND_GATE'
   | 'LATE_GATE'
@@ -393,6 +400,14 @@ export interface JudgeSeatOutcome {
   statement_defects?: StatementDefect[] | null;
   statement_retry_used?: boolean;
   statement_retry_raw_text?: string | null;
+  /** Draft 11 Slice (b): Phase II two-call, V1..V5 violations, and S7 judge record fields. */
+  phase2_call1_ack?: JudgeAcknowledgmentItem[] | null;
+  phase2_call1_ack_missing?: number[];
+  phase2_call1_sendback_pass?: number;
+  phase2_call1_pending_faults?: string[];
+  phase2_unresolved_step2_defects?: LedgerDefect[] | null;
+  phase2_violations?: Phase2ViolationStatement[];
+  phase2_judge_record?: string | null;
 }
 
 export interface CallCostEntry {
@@ -606,6 +621,8 @@ export interface DebateCheckpoint {
   bad_testimony_dashboard?: BadTestimonyDashboardState | null;
   /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageSendbackRereadGate` (`RECON_DONE`). */
   wave_bj_phase?: 'RECON_DONE' | null;
+  /** Draft 11 Slice (b): Call 1 send-back pass counter (`1` = A4 pass, `2` = V2 violation pass). */
+  phase2_call1_pass?: 1 | 2 | null;
   wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;
   wave_bj_blind_majority_disagreed?: string[];
   panel_meta?: PanelMetaData | null;
