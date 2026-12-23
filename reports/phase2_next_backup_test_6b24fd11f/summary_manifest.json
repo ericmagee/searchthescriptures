@@ -1,0 +1,99 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commit": "d93847490",
+  "generated_at": "2026-12-23T17:04:40.602Z",
+  "live_paid_calls_made": 49,
+  "counts": {
+    "SIGNING": 1,
+    "ARM_ONE": 24,
+    "ARM_TWO": 24
+  },
+  "costs_usd": {
+    "SIGNING": 0.000256,
+    "ARM_ONE": 0.124102,
+    "ARM_TWO": 0.140675,
+    "TOTAL": 0.265033
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks computed or posted per WALL-17161 Part A #7.",
+  "arm_one_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "output_chars": {
+      "min": 12,
+      "median": 532.5,
+      "max": 2707,
+      "mean": 562.58,
+      "total": 13502
+    },
+    "output_tokens": {
+      "min": 354,
+      "median": 1118,
+      "max": 4752,
+      "mean": 1633.38,
+      "total": 39201
+    },
+    "reasoning_tokens_total": 35441,
+    "input_tokens_total": 1045017,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 4107,
+      "median": 9220,
+      "max": 33075,
+      "mean": 12150.58,
+      "total": 291614
+    },
+    "cost_usd_total": 0.124102
+  },
+  "arm_two_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "output_chars": {
+      "min": 919,
+      "median": 2121,
+      "max": 9194,
+      "mean": 3002.96,
+      "total": 72071
+    },
+    "output_tokens": {
+      "min": 1188,
+      "median": 2707.5,
+      "max": 6215,
+      "mean": 2913.63,
+      "total": 69927
+    },
+    "reasoning_tokens_total": 50226,
+    "input_tokens_total": 1057113,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 8978,
+      "median": 20099,
+      "max": 38361,
+      "mean": 20055.21,
+      "total": 481325
+    },
+    "cost_usd_total": 0.140675,
+    "arm_two_structural": {
+      "total_decisions": 48,
+      "decisions_missing_layers_obj": 0,
+      "decisions_with_blank_layer_field": 0,
+      "decisions_missing_links_obj": 0,
+      "decisions_l4_over_130_chars": 6,
+      "max_l4_chars": 160
+    }
+  },
+  "written_files": [
+    {
+      "file": "next_backup_test_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_next_backup_test_6b24fd11f\\next_backup_test_raw_replies.json",
+      "bytes": 127865,
+      "md5": "3cc51a24135eadbdabe1c526c52bda5d"
+    }
+  ]
+}
