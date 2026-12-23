@@ -600,6 +600,7 @@ export interface Order7KeystoneSideState {
   status: 'COMPLETED' | 'INCOMPLETE' | 'SKIPPED_NO_LINE_FACTS' | 'SKIPPED_NO_LINES';
   terra_c_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
   terra_d_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  keystone_verified?: boolean;
   joined_lines: Order7JoinedLineRecord[];
   disputed_lines: Order7DisputedLineRecord[];
 }
@@ -3413,8 +3414,9 @@ export function formatDashboardPartABlock(
       for (const ec of sideConceded) {
         const isOrder7KsConcede =
           sideO7Joined.length > 0 &&
+          o7Side?.keystone_verified !== false &&
           (ec.source === 'KEYSTONE_SELF_CONCEDE' ||
-            ec.id.trim().toUpperCase() === String(o7Side?.keystone_id || '').trim().toUpperCase());
+            (Array.isArray(ec.page_line_nums) && ec.page_line_nums.length > 0));
         if (isOrder7KsConcede) {
           const joinedNums = sideO7Joined.map(j => j.line_num);
           lines.push('KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE\'S WORDS');
@@ -8602,10 +8604,15 @@ export function formatOrder7ReaderLayersLine(
   label: 'First reading' | 'Second reading',
   ly: Order7FourLayers | null | undefined,
 ): string {
-  const l1 = String(ly?.l1 || '').trim() || 'NOT LAID';
-  const l2 = String(ly?.l2 || '').trim() || 'NOT LAID';
-  const l3 = String(ly?.l3 || '').trim() || 'NOT LAID';
-  const l4 = String(ly?.l4 || '').trim() || 'NOT LAID';
+  const cleanLayer = (v: unknown): string =>
+    String(v || '')
+      .trim()
+      .replace(/^\s*\[L[1-4]\]\s*/i, '')
+      .trim() || 'NOT LAID';
+  const l1 = cleanLayer(ly?.l1);
+  const l2 = cleanLayer(ly?.l2);
+  const l3 = cleanLayer(ly?.l3);
+  const l4 = cleanLayer(ly?.l4);
   return `${label}: [L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}`;
 }
 
@@ -8938,6 +8945,7 @@ export function evaluateOrder7KeystoneJoin(params: {
       status: 'COMPLETED',
       terra_c_status: terraCStatus,
       terra_d_status: terraDStatus,
+      keystone_verified: ksVerified,
       joined_lines: joinedLines,
       disputed_lines: disputedLines,
     },

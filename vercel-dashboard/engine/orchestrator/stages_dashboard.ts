@@ -1324,8 +1324,8 @@ export async function stagePhase2ReadingsStep1(
     });
     const runP4InStep2 =
       afterRound === 4 &&
-      Boolean(String(prompts.keystoneP4Prompt || '').trim()) &&
-      keystoneGrantsEntries.length > 0;
+      keystoneGrantsEntries.length > 0 &&
+      (cfg.order7KeystoneConcedeEnabled || Boolean(String(prompts.keystoneP4Prompt || '').trim()));
     const failedState: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
@@ -1351,6 +1351,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_ledger: preReadingLedger,
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+      ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+      ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1434,6 +1437,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_ledger: ledger,
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+      ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+      ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1659,6 +1665,9 @@ export async function stagePhase2ReadingsStep1(
     phase2_ledger: ledger,
     phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
     phase2_reading_notes: readingNotes,
+    ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+    ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+    ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
     ...(factsMarkedNotStated.length > 0
       ? { facts_marked_not_stated: factsMarkedNotStated }
       : prevDash?.facts_marked_not_stated

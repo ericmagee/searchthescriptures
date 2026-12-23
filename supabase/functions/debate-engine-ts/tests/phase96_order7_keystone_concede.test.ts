@@ -10,6 +10,7 @@ import {
   evaluateOrder7KeystoneJoin,
   evaluateOrder7SortAgreement,
   formatDashboardPartABlock,
+  formatOrder7ReaderLayersLine,
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   parseOrder7KeystoneReply,
@@ -23,6 +24,8 @@ import {
 } from '../core/bad_testimony_dashboard.ts';
 import {
   stageBadTestimonyDashboard,
+  stageBadTestimonyDashboardStep2,
+  stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from '../orchestrator/stages_dashboard.ts';
 import type { CanonicalChecklist, JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
@@ -828,6 +831,9 @@ test('O7-9 (Oracle guard + R3->R4 sort reuse + dual-sort agreement required): si
         }),
       };
     }
+    if (req.stage.startsWith('BAD_TESTIMONY_STEP1_')) {
+      return { text: JSON.stringify({ entries: [] }) };
+    }
     throw new Error(`Unexpected call: ${req.stage}`);
   });
 
@@ -839,27 +845,198 @@ test('O7-9 (Oracle guard + R3->R4 sort reuse + dual-sort agreement required): si
   });
   const afterR3 = await stagePhase2ReadingsStep2(cpR3, tReuse, 3);
   assert.equal(afterR3.bad_testimony_dashboard?.order7_sort?.status, 'COMPLETED');
+  assert.equal(afterR3.bad_testimony_dashboard?.order7_posture?.terra_c_accepted, true);
   assert.equal(stagesCalled.filter(s => s.startsWith('ACCEPT_READER_POSTURE_ORDER7_')).length, 2);
   assert.equal(stagesCalled.filter(s => s.startsWith('ORDER7_SORT_')).length, 2);
 
-  // Now run Round 4 Step 2 P4 sub-phase -> must reuse R3 sort & posture (0 new calls total, 0 KEYSTONE calls!)
-  const cpR4: DebateCheckpoint = {
-    ...afterR3,
-    bad_testimony_dashboard: {
-      ...afterR3.bad_testimony_dashboard!,
-      phase2_pending_step: {
-        after_round: 4,
-        p1_admin_validation: null,
-        p1_backup_validation: null,
-        missed_class1_candidates: [],
-        skip_p2_p3_match: true,
-        step2_sub_phase: 'P4',
+  // Defect 1 regression: run REAL R4 Step 1 (`stageBadTestimonyDashboard` -> `stagePhase2ReadingsStep1(..., 4)`)
+  // and Step 2 (`stageBadTestimonyDashboardStep2`) -> R3 order7_posture & order7_sort MUST survive Step 1 intact!
+  const afterR4Step1 = await stageBadTestimonyDashboard(afterR3, tReuse);
+  assert.equal(afterR4Step1.stage_cursor, 'BAD_TESTIMONY_DASHBOARD_STEP2');
+  assert.equal(afterR4Step1.bad_testimony_dashboard?.order7_posture?.terra_c_accepted, true);
+  assert.equal(afterR4Step1.bad_testimony_dashboard?.order7_sort?.status, 'COMPLETED');
+
+  let cur = afterR4Step1;
+  while (cur.stage_cursor === 'BAD_TESTIMONY_DASHBOARD_STEP2') {
+    cur = await stageBadTestimonyDashboardStep2(cur, tReuse);
+  }
+  assert.equal(cur.stage_cursor, 'PANEL_BUILD');
+  assert.equal(stagesCalled.filter(s => s.startsWith('ACCEPT_READER_POSTURE_ORDER7_')).length, 2, 'Zero re-signing in R4');
+  assert.equal(stagesCalled.filter(s => s.startsWith('ORDER7_SORT_')).length, 2, 'Zero duplicate SORT calls in R4');
+  assert.equal(stagesCalled.filter(s => s.startsWith('ORDER7_KEYSTONE_')).length, 0, 'Oracle guard: 0 KEYSTONE calls when 0 LINE facts');
+  assert.equal(cur.bad_testimony_dashboard?.phase2_entered_conceded?.length, 0);
+  assert.equal(cur.bad_testimony_dashboard?.order7_keystone?.CHALLENGER?.status, 'SKIPPED_NO_LINE_FACTS');
+});
+
+test('O7-10 (Grader Defect 2, Defect 3 & L1-prefix regressions): R4 Step1 fail routes to P4 when keystoneP4Prompt is empty, unverified ksVerified=false never prints false Order 7 heading on COUNT concede, and [L1] prefix is not doubled', async () => {
+  // (1) Defect 2 regression: Round 4 Step 1 reader failure with order7Enabled=true & keystoneP4Prompt=''
+  const { entries, defEntry, lines } = getDefenderCandidateLines();
+  const lineRom = lines.find(l => l.quote.includes('Romans 1:3')) || lines[0];
+  const cfg = resolveBadTestimonyDashboardConfig({
+    enabled: true,
+    partAEnabled: true,
+    readingsEnabled: true,
+    concedeByCountEnabled: true,
+    order7KeystoneConcedeEnabled: true,
+  });
+  const cpWithR3Order7 = makeOrder7Cp({
+    readingsEnabled: true,
+    order7Enabled: true,
+    assumeFacts: [SAMPLE_ASSUME_FACTS[0]],
+    prevDash: {
+      enabled: true,
+      zero_verdict_authority: true,
+      prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+      status: 'PART_A_ONLY',
+      config: cfg,
+      keystone_grants_entries: entries,
+      admin_step1: null,
+      backup_step1: null,
+      admin_step1_validation: null,
+      backup_step1_validation: null,
+      missed_class1_candidates: [],
+      step2_skipped_reason: null,
+      backup_audit_step2: null,
+      backup_audit_flags: [],
+      admin_sendback_step2: null,
+      admin_sendback_decisions: [],
+      admin_sendback_missed_class1_decisions: [],
+      admin_step2_validation: null,
+      final_entries: [],
+      warnings: [],
+      sign_offs: [],
+      phase2_ledger: [],
+      phase2_entered_conceded: [],
+      phase2_reading_notes: [],
+      order7_posture: {
+        terra_c_accepted: true,
+        terra_c_reply: READER_POSTURE_ACCEPT_LINE,
+        terra_d_accepted: true,
+        terra_d_reply: READER_POSTURE_ACCEPT_LINE,
       },
+      completed_at: null,
     },
+  });
+  const tFailStep1 = makeMockTransports(async req => {
+    if (req.stage.startsWith('BAD_TESTIMONY_STEP1_')) {
+      throw new Error('HTTP 503 P1 reader down');
+    }
+    if (req.stage.startsWith('ORDER7_SORT_')) {
+      return {
+        text: JSON.stringify({
+          items: [{ num: 1, sort: 'LINE', person: 'Mary', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'Unstated Mary line.' } }],
+        }),
+      };
+    }
+    if (req.stage.startsWith('ORDER7_KEYSTONE_')) {
+      return {
+        text: JSON.stringify({
+          items: [
+            {
+              num: lineRom.num,
+              answer: 'NO',
+              grants: 'YES',
+              fact: 1,
+              line: `[${lineRom.round}] "${lineRom.quote}"`,
+              layers: { l1: '[L1] Romans 1:3', l2: '[L2] NOT LAID', l3: '[L3] Hebrews 7:14', l4: '[L4] Grants Romans 1:3 relying on fact 1.' },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected stage: ${req.stage}`);
+  });
+  const afterFailStep1 = await stagePhase2ReadingsStep1(cpWithR3Order7, tFailStep1, 4);
+  assert.equal(afterFailStep1.stage_cursor, 'BAD_TESTIMONY_DASHBOARD_STEP2');
+  assert.equal(afterFailStep1.bad_testimony_dashboard?.phase2_pending_step?.step2_sub_phase, 'P4');
+  assert.equal(afterFailStep1.bad_testimony_dashboard?.order7_posture?.terra_c_accepted, true);
+
+  const afterP4Step2 = await stagePhase2ReadingsStep2(afterFailStep1, tFailStep1, 4);
+  assert.equal(afterP4Step2.stage_cursor, 'PANEL_BUILD');
+  assert.equal(afterP4Step2.bad_testimony_dashboard?.phase2_entered_conceded?.length, 1);
+  assert.equal(afterP4Step2.bad_testimony_dashboard?.phase2_entered_conceded![0].source, 'KEYSTONE_SELF_CONCEDE');
+
+  // Optional hygiene regression: [L1]..[L4] prefixes inside reader JSON never double-render!
+  const formattedLayers = formatOrder7ReaderLayersLine('First reading', {
+    l1: '[L1] Romans 1:3',
+    l2: '[L2] NOT LAID',
+    l3: '[L3] Hebrews 7:14',
+    l4: '[L4] Grants Romans 1:3 relying on fact 1.',
+  });
+  assert.equal(
+    formattedLayers,
+    'First reading: [L1] Romans 1:3 [L2] NOT LAID [L3] Hebrews 7:14 [L4] Grants Romans 1:3 relying on fact 1.',
+  );
+
+  // (2) Defect 3 regression: ksVerified === false + COUNT concede on same link D1 must NEVER print Order 7 heading
+  const tamperedDefEntry = {
+    ...defEntry,
+    keystone_line: 'This synthetic keystone sentence does not appear in any round.',
   };
-  const callsBeforeR4 = stagesCalled.length;
-  const afterR4 = await stagePhase2ReadingsStep2(cpR4, tReuse, 4);
-  assert.equal(stagesCalled.length, callsBeforeR4, 'R4 P4 must reuse R3 sort & posture and fire 0 KEYSTONE calls when 0 LINE facts exist');
-  assert.equal(afterR4.bad_testimony_dashboard?.phase2_entered_conceded?.length, 0);
-  assert.equal(afterR4.bad_testimony_dashboard?.order7_keystone?.CHALLENGER?.status, 'SKIPPED_NO_LINE_FACTS');
+  const evalUnverified = evaluateOrder7KeystoneJoin({
+    side: 'DEFENDER',
+    keystoneEntry: tamperedDefEntry,
+    candidateLines: [lineRom],
+    lineFacts: ["Mary is of David's seed"],
+    rounds: SAMPLE_ROUNDS,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7KeystoneReply({
+      items: [
+        {
+          num: lineRom.num,
+          answer: 'NO',
+          grants: 'YES',
+          fact: 1,
+          line: `[${lineRom.round}] "${lineRom.quote}"`,
+          layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'C' },
+        },
+      ],
+    }),
+    terraDItems: parseOrder7KeystoneReply({
+      items: [
+        {
+          num: lineRom.num,
+          answer: 'NO',
+          grants: 'YES',
+          fact: 1,
+          line: `[${lineRom.round}] "${lineRom.quote}"`,
+          layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'D' },
+        },
+      ],
+    }),
+  });
+  assert.equal(evalUnverified.decision, null);
+  assert.equal(evalUnverified.sideState.keystone_verified, false);
+  const countOnlyDash: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'COMPLETED',
+    config: cfg,
+    keystone_grants_entries: entries,
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    phase2_entered_conceded: [{ id: 'D1', side: 'DEFENDER', line_nums: [1, 2, 3], source: 'COUNT' }],
+    phase2_reading_notes: [],
+    order7_keystone: { DEFENDER: evalUnverified.sideState },
+    completed_at: new Date().toISOString(),
+  };
+  const pageCountOnly = formatDashboardPartABlock(countOnlyDash, 'judge');
+  assert.equal(pageCountOnly.includes("KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE'S WORDS"), false);
+  assert.ok(pageCountOnly.includes('ENTERED CONCEDED: LINK D1, by lines'));
 });
