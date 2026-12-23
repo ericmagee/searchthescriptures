@@ -8376,7 +8376,10 @@ const SYN_EXCLUDED_BULLET_HEADING_RE =
   /\b(?:CITED-WITH-FOOTING|NO-FOOTING-EXHIBITED|OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|MY\s+OPPONENT\s+GRANTS|GAPS\s+LEFT\s+OPEN|OPEN\s+QUESTIONS|KEY\s+SCRIPTURAL\s+COLLISIONS|OPENING\s+CHAINS|HOW\s+TO\s+READ)\b/i;
 
 const SYN_NONE_BULLET_RE =
-  /^(?:\(?none\)?|none\s+(?:found|recorded|stated|made|listed)|no\s+(?:grants?|concessions?|narrowings?|withdrawals?|drops?)(?:\s+(?:found|recorded|stated|made|listed|in\s+(?:these|the)\s+rounds?))?|nothing\s+(?:granted|conceded|narrowed|withdrawn|dropped)(?:\s+(?:found|recorded|stated|made|listed|in\s+(?:these|the)\s+rounds?))?)\.?$/i;
+  /^(?:\(?none\)?|none\s+(?:found|recorded|stated|made|listed)|no\s+(?:grants?|concessions?|narrowings?|withdrawals?|drops?)(?:\s+(?:found|recorded|stated|made|listed|in\s+(?:these|the)\s+rounds?))?|nothing\s+(?:granted|conceded|narrowed|withdrawn|dropped)(?:\s+(?:found|recorded|stated|made|listed|in\s+(?:these|the)\s+rounds?))?|no\s+link\s+is\s+(?:narrowed|conceded|withdrawn|dropped)(?:\s+or\s+(?:narrowed|conceded|withdrawn|dropped))?|i\s+restore\s+no\s+dropped\s+limb\b[^"]*contradict\s+none\s+of\s+my\s+grants?)\.?$/i;
+
+const SYN_GRANTS_SECTION_HEADING_RE =
+  /\b(?:grants?|narrowings?|concessions?|withdrawals?)\b/i;
 
 const MAX_SYN_GIVE_GROUND_ITEMS = 80;
 
@@ -8796,38 +8799,162 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
   // (3) Raise the item cap from 20 to 80 (`MAX_SYN_GIVE_GROUND_ITEMS`) so large grant lists
   //     (such as Run 77's 16 Defender + 5 Challenger bullets + prose) never drop silently.
   const rawSynLines = sy.split(/\r?\n/);
-  const headingBulletLines = new Map<string, string[]>();
+  interface SynBulletGroup {
+    heading: string;
+    defaultSide: 'DEFENDER' | 'CHALLENGER' | null;
+    verb: string;
+    bullets: string[];
+  }
+  const headingBulletGroups = new Map<string, SynBulletGroup>();
+  const extraBulletGroups: SynBulletGroup[] = [];
   const consumedBulletSentences = new Set<string>();
+
+  const isMarkdownHeading = (line: string): number => {
+    const hm = line.match(/^(#{1,6})\s+/);
+    return hm ? hm[1].length : 0;
+  };
+  const isBoldHeading = (line: string): boolean =>
+    /^\*\*[^*\n]+\*\*\s*:?$/.test(line) && !/^[-*\u2022]\s+/.test(line);
+
+  let inGrantSection = false;
+  let grantSectionLevel = 0;
+  let currentSectionSide: 'DEFENDER' | 'CHALLENGER' | null = null;
+  let currentSectionVerb = 'grants';
+  let currentGroupHeading = '';
+
+  const recordBulletGroup = (group: SynBulletGroup, attachToHeadingKey: string | null): void => {
+    if (group.bullets.length === 0) return;
+    if (attachToHeadingKey) {
+      headingBulletGroups.set(attachToHeadingKey, group);
+    } else {
+      extraBulletGroups.push(group);
+    }
+    for (const bl of group.bullets) {
+      consumedBulletSentences.add(bl);
+      for (const subSent of splitSynSentencesQuoteAware(bl)) {
+        const st = subSent.trim();
+        if (st) consumedBulletSentences.add(st);
+      }
+    }
+  };
+
   for (let li = 0; li < rawSynLines.length; li++) {
     const trimmed = rawSynLines[li].trim();
     if (!trimmed) continue;
-    const isHeadingLine =
-      /^#{1,6}\s+/.test(trimmed) ||
-      (/^\*\*[^*\n]+\*\*\s*:?$/.test(trimmed) && !/^[-*\u2022]\s+/.test(trimmed));
-    if (!isHeadingLine) continue;
-    if (SYN_EXCLUDED_BULLET_HEADING_RE.test(trimmed)) continue;
-    const hm = trimmed.match(SYN_GIVE_GROUND_RE);
-    if (!hm || hm.index === undefined) continue;
-    if (/\b(?:no|not|never|neither|nothing|none)\b/i.test(trimmed.slice(0, hm.index + hm[0].length))) continue;
-    const bullets: string[] = [];
-    for (let lj = li + 1; lj < rawSynLines.length; lj++) {
-      const bl = rawSynLines[lj].trim();
-      if (!bl) continue;
-      if (/^[-*\u2022]\s+/.test(bl)) {
-        bullets.push(bl);
-      } else {
-        break;
+    const hashLvl = isMarkdownHeading(trimmed);
+    const boldH = hashLvl === 0 && isBoldHeading(trimmed);
+    if (hashLvl > 0 || boldH) {
+      if (SYN_EXCLUDED_BULLET_HEADING_RE.test(trimmed)) {
+        if (hashLvl > 0 && hashLvl <= grantSectionLevel) {
+          inGrantSection = false;
+          currentSectionSide = null;
+        }
+        continue;
       }
-    }
-    if (bullets.length > 0) {
-      headingBulletLines.set(trimmed, bullets);
-      for (const bl of bullets) {
-        consumedBulletSentences.add(bl);
-        for (const subSent of splitSynSentencesQuoteAware(bl)) {
-          const st = subSent.trim();
-          if (st) consumedBulletSentences.add(st);
+      const hm = trimmed.match(SYN_GIVE_GROUND_RE);
+      const isNegatedHeading = Boolean(
+        hm && hm.index !== undefined && /\b(?:no|not|never|neither|nothing|none)\b/i.test(trimmed.slice(0, hm.index + hm[0].length)),
+      );
+      if (hm && hm.index !== undefined && !isNegatedHeading) {
+        if (hashLvl > 0) {
+          inGrantSection = true;
+          grantSectionLevel = hashLvl;
+        }
+        const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(hm[1]) ? 'DEFENDER' : 'CHALLENGER';
+        currentSectionSide = side;
+        currentSectionVerb = hm[2].toLowerCase();
+        currentGroupHeading = trimmed;
+        const bullets: string[] = [];
+        for (let lj = li + 1; lj < rawSynLines.length; lj++) {
+          const bl = rawSynLines[lj].trim();
+          if (!bl) continue;
+          if (/^[-*\u2022]\s+/.test(bl)) {
+            bullets.push(bl);
+            li = lj;
+          } else {
+            break;
+          }
+        }
+        recordBulletGroup(
+          { heading: trimmed, defaultSide: side, verb: currentSectionVerb, bullets },
+          trimmed,
+        );
+        continue;
+      }
+
+      // Draft 11 Slice (d) G5 (Runs 69 & 72): a section heading naming grants/narrowings/concessions/
+      // withdrawals opens `inGrantSection`, and nested sub-headings (`### Defender`, `**Defender statements recorded**`)
+      // or per-bullet side prefixes (`- Defender [CR2]: ...`) set the side for every bullet inside it.
+      const grantSecM = trimmed.match(SYN_GRANTS_SECTION_HEADING_RE);
+      const grantSecNegated = Boolean(
+        grantSecM &&
+          grantSecM.index !== undefined &&
+          /\b(?:no|not|never|neither|nothing|none)\b/i.test(trimmed.slice(0, grantSecM.index + grantSecM[0].length)),
+      );
+      if (grantSecM && !grantSecNegated) {
+        inGrantSection = true;
+        grantSectionLevel = hashLvl > 0 ? hashLvl : 2;
+        currentSectionSide = null;
+        currentSectionVerb = grantSecM[0].toLowerCase();
+        currentGroupHeading = trimmed;
+        continue;
+      }
+
+      if (inGrantSection) {
+        if (hashLvl > 0 && hashLvl <= grantSectionLevel) {
+          inGrantSection = false;
+          currentSectionSide = null;
+          continue;
+        }
+        const sideOnlyM = trimmed.match(/\b(defender|challenger)\b/i);
+        const bothSides = /\bdefender\b/i.test(trimmed) && /\bchallenger\b/i.test(trimmed);
+        if (sideOnlyM && !bothSides) {
+          const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(sideOnlyM[1]) ? 'DEFENDER' : 'CHALLENGER';
+          currentSectionSide = side;
+          currentGroupHeading = trimmed;
+          const bullets: string[] = [];
+          for (let lj = li + 1; lj < rawSynLines.length; lj++) {
+            const bl = rawSynLines[lj].trim();
+            if (!bl) continue;
+            if (/^[-*\u2022]\s+/.test(bl)) {
+              bullets.push(bl);
+              li = lj;
+            } else {
+              break;
+            }
+          }
+          recordBulletGroup(
+            { heading: trimmed, defaultSide: side, verb: currentSectionVerb, bullets },
+            null,
+          );
+          continue;
         }
       }
+      continue;
+    }
+
+    // Bullets directly inside `inGrantSection` whose bullet text names the side (`- Defender [CR2]: ...`)
+    if (inGrantSection && /^[-*\u2022]\s+/.test(trimmed)) {
+      const bullets: string[] = [trimmed];
+      for (let lj = li + 1; lj < rawSynLines.length; lj++) {
+        const bl = rawSynLines[lj].trim();
+        if (!bl) continue;
+        if (/^[-*\u2022]\s+/.test(bl)) {
+          bullets.push(bl);
+          li = lj;
+        } else {
+          break;
+        }
+      }
+      recordBulletGroup(
+        {
+          heading: currentGroupHeading || 'Grants, Narrowings, and Withdrawals',
+          defaultSide: currentSectionSide,
+          verb: currentSectionVerb,
+          bullets,
+        },
+        null,
+      );
     }
   }
 
@@ -8835,6 +8962,57 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
   const seenBulletKeys = new Set<string>();
   let si = 0;
   let truncatedCount = 0;
+
+  const emitBulletGroupItems = (group: SynBulletGroup): void => {
+    for (const bl of group.bullets) {
+      const cleanBody = bl.replace(/^[-*\u2022]\s+/, '').replace(/[*_`]+/g, '').trim();
+      const bulletSideM = cleanBody.match(/^(Defender|Challenger)\b/i);
+      const side: 'DEFENDER' | 'CHALLENGER' | null = bulletSideM
+        ? /^d/i.test(bulletSideM[1])
+          ? 'DEFENDER'
+          : 'CHALLENGER'
+        : group.defaultSide;
+      if (!side) continue;
+      const bodyWithoutLead = cleanBody
+        .replace(/^(?:Defender|Challenger)\s+/i, '')
+        .replace(/^\[\s*(?:CR|DR)[1-4]\s*\]\s*:?\s*/i, '')
+        .replace(/^["'\u201c]|["'\u201d]$/g, '')
+        .trim();
+      if (!cleanBody || SYN_NONE_BULLET_RE.test(cleanBody) || SYN_NONE_BULLET_RE.test(bodyWithoutLead)) continue;
+      const lead = extractLeadingBulletQuotes(bl);
+      const dedupSig = `${side}|${lead.primaryQuotes[0] || normQuoteSearch(bodyWithoutLead || cleanBody)}`;
+      if (seenBulletKeys.has(dedupSig)) continue;
+      seenBulletKeys.add(dedupSig);
+
+      const sideKeys = side === 'DEFENDER' ? defKeys : chalKeys;
+      const baseList = side === 'DEFENDER' ? ownDefList : ownChalList;
+      const blHits = findQuotedRoundLines(bl, sideKeys, 2, side, false, true);
+      const merged: string[] = [];
+      for (const ln of [...blHits, ...baseList]) {
+        if (!merged.includes(ln)) {
+          merged.push(ln);
+          if (merged.length >= 12) break;
+        }
+      }
+      si++;
+      if (si > MAX_SYN_GIVE_GROUND_ITEMS) {
+        truncatedCount++;
+        continue;
+      }
+      out.push({
+        id: `Y${si}.1`,
+        side,
+        verb: group.verb,
+        sentence: `${group.heading} -- ${bl}`.slice(0, 700),
+        own_give_ground: merged.join('\n') || '(none found)',
+      });
+    }
+  };
+
+  for (const eg of extraBulletGroups) {
+    emitBulletGroupItems(eg);
+  }
+
   for (const sRaw of splitSynSentencesQuoteAware(sy)) {
     const s = sRaw.trim();
     if (!s) continue;
@@ -8852,38 +9030,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
     const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(sideWord) ? 'DEFENDER' : 'CHALLENGER';
     const sideKeys = side === 'DEFENDER' ? defKeys : chalKeys;
     const baseList = side === 'DEFENDER' ? ownDefList : ownChalList;
-    const bullets = headingBulletLines.get(s);
+    const bulletGroup = headingBulletGroups.get(s);
 
-    if (bullets && bullets.length > 0) {
-      for (const bl of bullets) {
-        const cleanBody = bl.replace(/^[-*\u2022]\s+/, '').replace(/[*_`]+/g, '').trim();
-        if (!cleanBody || SYN_NONE_BULLET_RE.test(cleanBody)) continue;
-        const lead = extractLeadingBulletQuotes(bl);
-        const dedupSig = `${side}|${lead.primaryQuotes[0] || normQuoteSearch(cleanBody)}`;
-        if (seenBulletKeys.has(dedupSig)) continue;
-        seenBulletKeys.add(dedupSig);
-
-        const blHits = findQuotedRoundLines(bl, sideKeys, 2, side, false, true);
-        const merged: string[] = [];
-        for (const ln of [...blHits, ...baseList]) {
-          if (!merged.includes(ln)) {
-            merged.push(ln);
-            if (merged.length >= 12) break;
-          }
-        }
-        si++;
-        if (si > MAX_SYN_GIVE_GROUND_ITEMS) {
-          truncatedCount++;
-          continue;
-        }
-        out.push({
-          id: `Y${si}.1`,
-          side,
-          verb: m[2].toLowerCase(),
-          sentence: `${s} -- ${bl}`.slice(0, 700),
-          own_give_ground: merged.join('\n') || '(none found)',
-        });
-      }
+    if (bulletGroup && bulletGroup.bullets.length > 0) {
+      emitBulletGroupItems(bulletGroup);
       continue;
     }
 

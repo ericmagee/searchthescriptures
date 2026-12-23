@@ -3,8 +3,10 @@ import {
   attachDashboardDisplayMetadata,
   buildAdminSendBackUserPrompt,
   buildBackupAuditUserPrompt,
+  buildCheckpointKjvAndLexiconMaps,
   buildDashboardSignOffRetryMessage,
   buildKeystoneVsGrantsEntries,
+  buildStudentBadTestimonyReportJson,
   buildUserPromptP4Keystone,
   buildUserPromptP5Response,
   buildUserPromptStep1,
@@ -1696,6 +1698,16 @@ export async function stagePhase2ReadingsStep2(
       completed_at: afterRound === 4 ? new Date().toISOString() : null,
       ...overrides,
     };
+    if (cfg.studentViewEnabled) {
+      const { kjvMap: srKjvMap, lexiconMap: srLexMap } = buildCheckpointKjvAndLexiconMaps(cappedCp);
+      updatedState.student_report = buildStudentBadTestimonyReportJson(
+        updatedState,
+        [],
+        cappedRounds,
+        srKjvMap,
+        srLexMap,
+      );
+    }
     return {
       ...cp,
       bad_testimony_dashboard: updatedState,

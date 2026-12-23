@@ -1025,12 +1025,127 @@ test('Rev 2 Test 5: #7..#15 deterministic core & formatter fixes', () => {
 // ============================================================================
 // TEST 6: #19, #20, #21, #22, #23 -- REAL Run 77 stored page verification (matching W1 b.ts & h.ts)
 // ============================================================================
-test('Rev 2 Test 6: #19..#23 REAL Run 77 stored-page verification (W1 b.ts & h.ts parity)', () => {
+test('Rev 2 Test 6: #19..#23 Run 77 stored-page verification (portable embedded fixture + full local Run 77 when present)', () => {
+  // Always-on portable embedded check (runs on clean git archive without local inputs/ts77/)
+  const embeddedDash = {
+    enabled: true,
+    zero_verdict_authority: true as const,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING' as const,
+    status: 'PART_A_ONLY' as const,
+    config: resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true }),
+    keystone_grants_entries: [
+      {
+        side: 'DEFENDER' as const,
+        keystone_id: 'D6',
+        keystone_num: 1,
+        keystone_line: '6. Christ had no biological father.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [
+          {
+            num: 27,
+            round: 'CR3' as const,
+            quote:
+              'CHANGED ROUND 1: [CR1] "who has not known a man" | NOW [CR3] "Those words were my gloss on Luke 1:34 and I withdraw them."',
+            target_link: 'D3',
+          },
+        ],
+      },
+    ],
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings: [],
+    sign_offs: [],
+    completed_at: null,
+  };
+  const embMeta = buildStatementPageMeta(embeddedDash);
+  assert.ok(embMeta.DEFENDER.charges.includes(27));
+  assert.ok(!embMeta.DEFENDER.lines_by_num![27].includes('ROUND 1'));
+  assert.ok(embMeta.DEFENDER.lines_by_num![27].includes('were my gloss'));
+  const embQ27 = extractComparableChargeLines(embMeta.DEFENDER.lines_by_num![27]);
+  assert.equal(embQ27.length, 1);
+  assert.ok(embQ27[0].includes('were my gloss'));
+
+  // #21: numbers-only passed_over MUST fail!
+  assert.equal(hasSubstantivePassedOverReason('20, 21, 22, 23, 24'), false);
+  assert.equal(hasSubstantivePassedOverReason('lines 20, 21, 22'), false);
+  assert.equal(hasSubstantivePassedOverReason('20-34 are narrower than D3 on parthenos.'), true);
+
+  // #22: MISSING_CONCEDE_LAYERS uses V3 form + judge's actual words + closed WHAT IT DID + B2 plain English
+  const ec = [{ id: 'D5', side: 'DEFENDER' as const, source: 'COUNT' as const, line_nums: [1, 2, 3] }];
+  const L = [1, 2, 3].map(n => ({
+    num: n,
+    side: 'DEFENDER' as const,
+    round: 'CR2' as const,
+    entered_after_round: 2 as const,
+    line_pos_in_round: n,
+    class: 'CLASS 1' as const,
+    quote: `q${n}`,
+    link_id: 'D5',
+    count: 1,
+    status: 'OPEN' as const,
+    dispute_kind: null,
+    card: {
+      l1_verse: 'Matthew 1:20',
+      l2_lexicon: { strong: 'G1080', served_gloss_check: 'MATCHES_SHEET' as const, served_gloss_snippet: null },
+      l3_support: 'Luke 1:35',
+      l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: true, disputed_ground_used: null },
+      establishment: 'circular',
+    },
+    laid_in_rounds: ['CR2' as const],
+    laid_quotes: [`q${n}`],
+    laid_line_positions: [n],
+  }));
+  const df = validateConcedeAnswersVsAcknowledgment(
+    [{ id: 'D5', answer: 'OVERRIDE', lines: [], layers: { l1: 'a', l2: '', l3: '', l4: 'c' } }],
+    [1, 2, 3].map(n => ({ num: n, against: 'YES' as const, reason: 'r' })),
+    ec,
+    L,
+  ).defects;
+  const v22 = checkJudgeCodeViolations({
+    seat: 's',
+    ledger: {
+      links: [{ id: 'D5', side: 'DEFENDER', status: 'STANDS' }],
+      answer_checks: [],
+      collisions: [],
+      concede_answers: [{ id: 'D5', answer: 'OVERRIDE', lines: [], layers: undefined }],
+    },
+    concedeConflictDefects: df,
+    enteredConcededLinks: ec,
+  });
+  const v1Text = formatViolationStatementV1(v22[0]);
+  assert.ok(v1Text.includes('ITS OWN WORDS: "D5: OVERRIDE"'));
+  assert.ok(v1Text.includes('WHAT IT DID: LINK D5 graded STANDS'));
+  assert.ok(v1Text.includes('was sent back once for missing four layers in its AGREE or OVERRIDE answer and the fault still stands'));
+  assert.ok(!v1Text.includes('concede_answers'));
+  assert.ok(!v1Text.includes('gave none'));
+
+  // Optional full local Run 77 checkpoint check (visible skip when local archive absent)
   const cpPath = path.resolve(
-    'c:/Users/ericm/My Drive/Claude.ai/Debate_Engine/inputs/ts77/checkpoint.json',
+    import.meta.dirname,
+    '..',
+    '..',
+    '..',
+    '..',
+    'inputs',
+    'ts77',
+    'checkpoint.json',
   );
   if (!fs.existsSync(cpPath)) {
-    // Allow portable execution if inputs/ts77 is absent in another clone, while running full assertions here.
+    console.log('[SKIP] Rev 2 Test 6 optional local Run 77 checkpoint check skipped (inputs/ts77/checkpoint.json not present in archive); embedded checks passed.');
     return;
   }
   const raw = JSON.parse(fs.readFileSync(cpPath, 'utf8'));
@@ -1082,51 +1197,11 @@ test('Rev 2 Test 6: #19..#23 REAL Run 77 stored-page verification (W1 b.ts & h.t
   assert.deepEqual(defWeakCodes(baseStmt(spark, cr3GlossLine, 'CR3')), []);
   assert.deepEqual(defWeakCodes(baseStmt(spark, cr1KeystoneLine, 'CR1')), []);
 
-  // #21: numbers-only passed_over MUST fail!
   const numsOnly = meta.DEFENDER.charges.join(', ');
   const sparkNumsOnly = baseStmt(spark).map((e: any) =>
     e.side === 'DEFENDER' && e.point === 'WEAKEST' ? { ...e, passed_over: numsOnly } : e,
   );
   assert.deepEqual(defWeakCodes(sparkNumsOnly), ['PASSED_OVER_REQUIRED']);
-  assert.equal(hasSubstantivePassedOverReason('20, 21, 22, 23, 24'), false);
-  assert.equal(hasSubstantivePassedOverReason('lines 20, 21, 22'), false);
-  assert.equal(hasSubstantivePassedOverReason('20-34 are narrower than D3 on parthenos.'), true);
-
-  // #22: MISSING_CONCEDE_LAYERS uses V3 form + judge's actual words + closed WHAT IT DID
-  const ec = [{ id: 'D5', side: 'DEFENDER' as const, source: 'COUNT' as const, line_nums: [1, 2, 3] }];
-  const L = [1, 2, 3].map(n => ({
-    num: n,
-    side: 'DEFENDER' as const,
-    round: 'CR2',
-    class: 'CLASS 1' as const,
-    quote: `q${n}`,
-    link_id: 'D5',
-    count: 1,
-    status: 'OPEN' as const,
-    readers: ['GLM', 'LUNA'],
-  }));
-  const df = validateConcedeAnswersVsAcknowledgment(
-    [{ id: 'D5', answer: 'OVERRIDE', lines: [], layers: { l1: 'a', l2: '', l3: '', l4: 'c' } }],
-    [1, 2, 3].map(n => ({ num: n, against: 'YES' as const, reason: 'r' })),
-    ec,
-    L,
-  ).defects;
-  const v22 = checkJudgeCodeViolations({
-    seat: 's',
-    ledger: {
-      links: [{ id: 'D5', side: 'DEFENDER', status: 'STANDS' }],
-      answer_checks: [],
-      collisions: [],
-      concede_answers: [{ id: 'D5', answer: 'OVERRIDE', lines: [], layers: undefined }],
-    },
-    concedeConflictDefects: df,
-    enteredConcededLinks: ec,
-  });
-  const v1Text = formatViolationStatementV1(v22[0]);
-  assert.ok(v1Text.includes('ITS OWN WORDS: "D5: OVERRIDE"'));
-  assert.ok(v1Text.includes('WHAT IT DID: LINK D5 graded STANDS'));
-  assert.ok(v1Text.includes('was sent back once for missing four layers in concede_answers and the fault still stands'));
-  assert.ok(!v1Text.includes('gave none'));
 
   // #23: UNKNOWN_LINE_NUM rejected on Run 77 page!
   const col = collectPageNumberedItems(dash);

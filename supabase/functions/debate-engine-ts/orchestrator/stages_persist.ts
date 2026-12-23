@@ -2129,8 +2129,20 @@ export async function stagePersistAndDrive(
   }
 
   // 7. Save to Drive (14-section Markdown + exact live filename)
+  const finalStudentReport =
+    cp.bad_testimony_dashboard?.enabled && cp.bad_testimony_dashboard?.config?.studentViewEnabled
+      ? buildStudentBadTestimonyReportForCheckpoint(cp, seated)
+      : null;
   const updatedCp: DebateCheckpoint = {
     ...cp,
+    ...(finalStudentReport && cp.bad_testimony_dashboard
+      ? {
+          bad_testimony_dashboard: {
+            ...cp.bad_testimony_dashboard,
+            student_report: finalStudentReport,
+          },
+        }
+      : {}),
     debate_id: debateId,
     save_failed: false,
     salvage_written: false,

@@ -1189,14 +1189,14 @@ export function parseConcedeAnswersArray(
   for (const rawItem of rawArr) {
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
     const it = rawItem as Record<string, unknown>;
-    const id = String(it.id || '').trim().toUpperCase();
+    const id = String(it.id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
     const ansRaw = String(it.answer || '').trim().toUpperCase();
     if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
       if (parseDefects) {
         parseDefects.push({
           item_id: id || 'CONCEDE_ANSWER',
           code: 'INVALID_ENUM',
-          reason: `Unrecognized concede_answers answer "${ansRaw || '(blank)'}" on ${id || '(blank)'} (allowed: AGREE, OVERRIDE; omitted, never coerced).`,
+          reason: `Unrecognized AGREE or OVERRIDE answer "${ansRaw || '(blank)'}" on ${id || '(blank)'} (allowed: AGREE, OVERRIDE).`,
         });
       }
       continue;
@@ -1759,7 +1759,7 @@ export function validateJudgeStatement(
     defects.push({
       slot: 'STATEMENT',
       code: 'MISSING_STATEMENT',
-      reason: 'Missing or empty "statement" array (4 entries required: DEFENDER/CHALLENGER STRONGEST and WEAKEST).',
+      reason: 'Missing or empty signed statement (4 entries required: DEFENDER and CHALLENGER STRONGEST and WEAKEST).',
     });
     return { valid: false, entries: [], defects };
   }
@@ -1818,7 +1818,7 @@ export function validateJudgeStatement(
         side: e.side,
         point: e.point,
         code: 'MISSING_L1',
-        reason: `${e.side} ${e.point} layers.l1 must quote one KJV verse with Book Ch:V from the debate record.`,
+        reason: `${e.side} ${e.point}: Layer 1 must quote one KJV verse with Book Ch:V from the debate record.`,
       });
     } else {
       // S-f(1) + Q3 (`WALL-16778` / `WALL-16780` / `WALL-16782`):
@@ -1842,7 +1842,7 @@ export function validateJudgeStatement(
           side: e.side,
           point: e.point,
           code: 'L1_VERSE_TEXT_MISMATCH',
-          reason: `${e.side} ${e.point} layers.l1 cites ${missingFromRounds.join(', ')}, which was not laid in the debate record.`,
+          reason: `${e.side} ${e.point}: Layer 1 cites ${missingFromRounds.join(', ')}, which was not laid in the debate record.`,
         });
       } else if (!l1SegNorm || hasEllipsis) {
         defects.push({
@@ -1850,7 +1850,7 @@ export function validateJudgeStatement(
           side: e.side,
           point: e.point,
           code: 'L1_VERSE_TEXT_MISMATCH',
-          reason: `${e.side} ${e.point} layers.l1 must quote ${l1Refs[0]} whole without omission or ellipsis.`,
+          reason: `${e.side} ${e.point}: Layer 1 must quote ${l1Refs[0]} whole without omission or ellipsis.`,
         });
       } else if (kjvCheckFn) {
         const res = kjvCheckFn(l1RefSpan, l1, true);
@@ -1864,7 +1864,7 @@ export function validateJudgeStatement(
             side: e.side,
             point: e.point,
             code: 'L1_VERSE_TEXT_MISMATCH',
-            reason: `${e.side} ${e.point} layers.l1 KJV verse quote does not match the whole 1611 KJV text for ${l1Refs[0]}.`,
+            reason: `${e.side} ${e.point}: Layer 1 verse quote does not match the whole 1611 KJV text for ${l1Refs[0]}.`,
           });
         }
       } else if (allRoundsNorm) {
@@ -1874,7 +1874,7 @@ export function validateJudgeStatement(
             side: e.side,
             point: e.point,
             code: 'L1_VERSE_TEXT_MISMATCH',
-            reason: `${e.side} ${e.point} layers.l1 quoted KJV words do not match the debate record for ${l1Refs[0]}.`,
+            reason: `${e.side} ${e.point}: Layer 1 quoted KJV words do not match the debate record for ${l1Refs[0]}.`,
           });
         }
       }
@@ -1885,7 +1885,7 @@ export function validateJudgeStatement(
         side: e.side,
         point: e.point,
         code: 'MISSING_L2',
-        reason: `${e.side} ${e.point} layers.l2 is missing (use Hebrew/Greek from the record, or "NOT LAID" if none is laid).`,
+        reason: `${e.side} ${e.point}: Layer 2 is missing (use Hebrew or Greek from the record, or "NOT LAID" if none is laid).`,
       });
     }
     if (!l3) {
@@ -1894,7 +1894,7 @@ export function validateJudgeStatement(
         side: e.side,
         point: e.point,
         code: 'MISSING_L3',
-        reason: `${e.side} ${e.point} layers.l3 is missing (provide supporting verses laid in the record).`,
+        reason: `${e.side} ${e.point}: Layer 3 is missing (provide supporting verses laid in the record).`,
       });
     }
     if (!l4) {
@@ -1903,7 +1903,7 @@ export function validateJudgeStatement(
         side: e.side,
         point: e.point,
         code: 'MISSING_L4',
-        reason: `${e.side} ${e.point} layers.l4 is empty (state your conclusion why the point is strong or weak).`,
+        reason: `${e.side} ${e.point}: Layer 4 is empty (state your conclusion why the point is strong or weak).`,
       });
     } else if (l4.length > 130) {
       // BUG-TS77-3 (`#5261 PASS` foundation): enforce statement layers.l4 <= 130 chars
@@ -1912,7 +1912,7 @@ export function validateJudgeStatement(
         side: e.side,
         point: e.point,
         code: 'L4_TOO_LONG',
-        reason: `${e.side} ${e.point} layers.l4 is ${l4.length} chars (maximum 130 characters).`,
+        reason: `${e.side} ${e.point}: Layer 4 is ${l4.length} characters (maximum 130 characters).`,
       });
     }
 
@@ -1967,7 +1967,7 @@ export function validateJudgeStatement(
           side: e.side,
           point: e.point,
           code: 'PASSED_OVER_TOO_LONG',
-          reason: `${e.side} ${e.point} passed_over is ${e.passed_over.length} chars (maximum 160 characters).`,
+          reason: `${e.side} ${e.point}: the note on passed-over lines is ${e.passed_over.length} characters (maximum 160 characters).`,
         });
       }
       const lineNorm = normQuoteCompare(stripMatchingLeadingRoundTag(e.line || '', e.round));
@@ -2022,7 +2022,7 @@ export function validateJudgeStatement(
                 side: e.side,
                 point: e.point,
                 code: 'PASSED_OVER_REQUIRED',
-                reason: `${e.side} STRONGEST passed over listed keystone charge(s) [${oppKsCharges.join(', ')}] without naming their numbers and why another line presses harder in passed_over.`,
+                reason: `${e.side} STRONGEST passed over listed keystone charge(s) [${oppKsCharges.join(', ')}] without naming their numbers and why another line presses harder.`,
               });
             }
           }
@@ -2052,7 +2052,7 @@ export function validateJudgeStatement(
               side: e.side,
               point: e.point,
               code: 'MISSING_L4',
-              reason: `${e.side} WEAKEST with fault NONE must give in l4, from the rows, why the link stands with the weak point counted against it, resting on at least two lower layers shown.`,
+              reason: `${e.side} WEAKEST with fault NONE must give in Layer 4, from the rows, why the link stands with the weak point counted against it, resting on at least two lower layers shown.`,
             });
           }
         }
@@ -2067,7 +2067,7 @@ export function validateJudgeStatement(
             side: e.side,
             point: e.point,
             code: 'MISSING_SAME_TEST',
-            reason: `${e.side} WEAKEST must give "same_test" with line, weakens (YES|NO), and why.`,
+            reason: `${e.side} WEAKEST must give the same-fault test (line, whether it weakens YES or NO, and why).`,
           });
         } else if (e.same_test.why.length > 160) {
           defects.push({
@@ -2075,7 +2075,7 @@ export function validateJudgeStatement(
             side: e.side,
             point: e.point,
             code: 'SAME_TEST_WHY_TOO_LONG',
-            reason: `${e.side} WEAKEST same_test.why is ${e.same_test.why.length} chars (maximum 160 characters).`,
+            reason: `${e.side} WEAKEST: the same-fault test reason is ${e.same_test.why.length} characters (maximum 160 characters).`,
           });
         }
         // S1: A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point.
@@ -2117,7 +2117,7 @@ export function validateJudgeStatement(
                 side: e.side,
                 point: e.point,
                 code: 'PASSED_OVER_REQUIRED',
-                reason: `${e.side} WEAKEST passed over listed page line(s) [${listedNums.join(', ')}] without naming their numbers and why none is weaker in passed_over.`,
+                reason: `${e.side} WEAKEST passed over listed page line(s) [${listedNums.join(', ')}] without naming their numbers and why none is weaker.`,
               });
             }
           }
@@ -2624,13 +2624,13 @@ export function validateJudgeLedger(
       defects.push({
         item_id: c.id,
         code: 'MISSING_FOUR_PARTS',
-        reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
+        reason: `${c.id} (${c.grade}) requires the pressed verse, the quoted answer (unless truly unanswered), why the answer does not fit (or Layer 4), and Layer 4 backed by at least two lower layers`,
       });
     } else if (hasBareMeetsWithoutRefutation(whyNotFit)) {
       defects.push({
         item_id: c.id,
         code: 'MISSING_FOUR_PARTS',
-        reason: `${c.id} (${c.grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
+        reason: `${c.id} (${c.grade}): the explanation of why the answer does not fit lists MEETS steps without any refutation clause explaining why the answer fails`,
       });
     }
 
@@ -2650,7 +2650,7 @@ export function validateJudgeLedger(
         defects.push({
           item_id: c.id,
           code: 'L1_NOT_PRESSED_VERSE',
-          reason: `${c.id} layers.l1 ${l1Detail} instead of strictly quoting pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
+          reason: `${c.id}: Layer 1 ${l1Detail} instead of strictly quoting the pressed verse ${pressedRef} (supporting verses belong in Layer 3)`,
         });
       }
     }
@@ -2702,7 +2702,7 @@ export function validateJudgeLedger(
             defects.push({
               item_id: c.id,
               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
-              reason: `${c.id} quoted_answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
+              reason: `${c.id} quoted answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
             });
           }
         } else {
@@ -2717,7 +2717,7 @@ export function validateJudgeLedger(
             defects.push({
               item_id: c.id,
               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
-              reason: `${c.id} quoted_answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
+              reason: `${c.id} quoted answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
             });
           }
         }
@@ -2867,14 +2867,12 @@ export function deriveSeatOutcome(
       broken_lines_flag: 'DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN',
     };
   }
-  // B-7b: guard all-UNREADABLE non-empty sheets so an unreadable sheet NEVER derives `0v0 -> DEFENDER WINS`,
-  // while preserving valid empty-array ledgers (`phase68` N2).
+  // An empty sheet and a sheet with nothing readable both fail closed: neither derives `0v0 -> DEFENDER WINS`.
   const ansArr = Array.isArray(ledger.answer_checks) ? ledger.answer_checks : [];
-  const totalItems = ledger.links.length + ledger.collisions.length + ansArr.length;
   const readableLinksCount = ledger.links.filter(l => l && l.status !== 'UNREADABLE').length;
   const readableColsCount = ledger.collisions.filter(c => c && c.grade !== 'UNREADABLE').length;
   const readableAnsCount = ansArr.filter(a => a && a.grade !== 'UNREADABLE').length;
-  if (totalItems > 0 && readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
+  if (readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
     return {
       verdict_tag: 'BROKEN',
       result_word: 'UNDERDETERMINED',
@@ -4077,7 +4075,7 @@ export function applyJudgeOversightAnswers(
     if (!hasFourValidLayers(ans.layers || undefined)) {
       formInvalid.push({
         item_id: finding.item_id,
-        reason: `${finding.item_id} must include valid four-layer grounding (layers.l1..l4 with >=2 lower layers).`,
+        reason: `${finding.item_id} must include valid four-layer grounding (Layers 1 to 4 with at least two lower layers).`,
       });
       continue;
     }
@@ -4115,14 +4113,14 @@ export function applyJudgeOversightAnswers(
       if (!ans.pressed_verse || !ans.quoted_answer || !ans.why_not_fit) {
         formInvalid.push({
           item_id: finding.item_id,
-          reason: `${finding.item_id} (${normGrade}) requires pressed_verse, quoted_answer, and why_not_fit.`,
+          reason: `${finding.item_id} (${normGrade}) requires the pressed verse, the quoted answer, and why the answer does not fit.`,
         });
         continue;
       }
       if (hasBareMeetsWithoutRefutation(ans.why_not_fit)) {
         formInvalid.push({
           item_id: finding.item_id,
-          reason: `${finding.item_id} why_not_fit lists MEETS: without refutation.`,
+          reason: `${finding.item_id} explanation of why the answer does not fit lists MEETS: without refutation.`,
         });
         continue;
       }

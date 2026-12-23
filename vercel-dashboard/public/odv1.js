@@ -169,7 +169,13 @@ function odPoll(){
   var hit=(rows||[]).find(function(r){return r.run_token===window.__odtok;});
   if(hit){odStop();odBtn();odOpen(hit.id);loadOdv1List('');}
   else if(window.__odn>240){odStop();odBtn();showErr('No result after 60 minutes. Check Queue and debate_checkpoints.');loadOdv1List('');}
-  else{listHTML('<div class="loading">Running &middot; '+esc(window.__odtok)+' &middot; check '+window.__odn+'<br><span class="stamp">checking every 15 s</span></div>');}
+  else{
+   var baseHtml='<div class="loading">Running &middot; '+esc(window.__odtok)+' &middot; check '+window.__odn+'<br><span class="stamp">checking every 15 s</span></div>';
+   return rpc('odv1_live_report',{p_run_token:window.__odtok}).then(function(rep){
+    if(cur!=='odv1')return;
+    listHTML(baseHtml+(rep&&rep.enabled===true?renderBadTestimonyStudentReportCard(rep):''));
+   }).catch(function(){if(cur!=='odv1')return;listHTML(baseHtml);});
+  }
  }).catch(function(e){});
 }
 /* Draft 11 Slice (d) D3: gated plain-language student Bad Testimony Report card (renders nothing when absent or disabled). */
@@ -184,17 +190,33 @@ function renderBadTestimonyStudentReportCard(rep){
   body=items.map(function(it){
    var quoteLine='&ldquo;'+esc(it.quote||'')+'&rdquo; ('+esc(it.side_label||it.side||'')+', Round '+esc(String(it.round_num||''))+')';
    var detail='<span class="ttl" style="white-space:normal">What was said: '+quoteLine+'</span>';
-   detail+='<span class="sub" style="white-space:normal">'+esc(it.second_line||'')+'</span>';
-   if(!it.answered&&it.scripture_line){
-    detail+='<span class="sub" style="white-space:normal">What the scripture shows: '+esc(it.scripture_line)+'</span>';
+   if(it.disputed){
+    detail+='<div class="od-tags"><span class="tag t-gold">DISPUTED</span></div>';
+    if(it.glm_reading)detail+='<span class="sub" style="white-space:normal">GLM reading: '+esc(it.glm_reading)+'</span>';
+    if(it.luna_reading)detail+='<span class="sub" style="white-space:normal">Luna reading: '+esc(it.luna_reading)+'</span>';
+    detail+='<span class="sub" style="white-space:normal">What the side did about it: '+esc(it.side_action||'')+'</span>';
+    detail+='<span class="sub" style="white-space:normal">What the judges said: '+esc(it.judges_said_line||'none')+'</span>';
+    return '<div class="item od-item"><div class="g">'+detail+'</div></div>';
+   }
+   if(it.answered){
+    detail+='<div class="od-tags"><span class="tag t-green">ANSWERED</span></div>';
+    detail+='<span class="sub" style="white-space:normal">'+esc(it.second_line||'')+'</span>';
+    if(it.response_quote){
+     var rl=it.response_round||'prior';
+     var ll=it.response_layers_round?(', layers from '+it.response_layers_round):'';
+     detail+='<span class="sub" style="white-space:normal">Answer ('+esc(rl+ll)+'): &ldquo;'+esc(it.response_quote)+'&rdquo;</span>';
+    }
+    if(it.response_carries){
+     detail+='<span class="sub" style="white-space:normal">How its layers carry the line: '+esc(it.response_carries)+'</span>';
+    }
+   }else{
+    detail+='<span class="sub" style="white-space:normal">'+esc(it.second_line||'')+'</span>';
+    if(it.scripture_line){
+     detail+='<span class="sub" style="white-space:normal">What the scripture shows: '+esc(it.scripture_line)+'</span>';
+    }
    }
    detail+='<span class="sub" style="white-space:normal">What the side did about it: '+esc(it.side_action||'')+'</span>';
    detail+='<span class="sub" style="white-space:normal">What the judges said: '+esc(it.judges_said_line||'none')+'</span>';
-   if(it.disputed){
-    detail+='<span class="sub" style="white-space:normal">Status: DISPUTED</span>';
-    if(it.glm_reading)detail+='<span class="sub" style="white-space:normal">GLM reading: '+esc(it.glm_reading)+'</span>';
-    if(it.luna_reading)detail+='<span class="sub" style="white-space:normal">Luna reading: '+esc(it.luna_reading)+'</span>';
-   }
    return '<div class="item od-item"><div class="g">'+detail+'</div></div>';
   }).join('');
  }

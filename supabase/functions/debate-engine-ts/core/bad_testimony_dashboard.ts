@@ -496,11 +496,16 @@ export interface BadTestimonyDashboardState {
   phase2_judge_records?: Record<string, string>;
   phase2_p6_audited_seats?: string[];
   phase2_oversight_ack?: JudgeAcknowledgmentItem[];
+  phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
+  phase2_oversight_concede_missing?: string[];
   phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
   phase2_central_concede_answers?: JudgeConcedeAnswer[];
+  phase2_central_concede_missing?: string[];
   phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
   phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
+  /** Draft 11 Slice (d) G1: hydrated student report snapshot persisted after Rounds 2/3/4 and final persist ONLY when studentViewEnabled is true. */
+  student_report?: StudentBadTestimonyReportPayload | null;
   completed_at: string | null;
 }
 
@@ -4191,7 +4196,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
     for (const e of state.phase2_ledger) {
       const ly =
         e.status === 'ANSWERED'
-          ? formatAnsweredEntryLayers(e, kjvMap, lexiconMap)
+          ? formatAnsweredEntryLayers(e, kjvMap, lexiconMap, rounds)
           : formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
       lines.push(
         `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
@@ -4231,6 +4236,63 @@ export function renderBadTestimonyDashboardTranscriptSection(
     for (const note of state.phase2_reading_notes) {
       const clean = String(note || '').trim();
       if (clean) lines.push(`- ${clean}`);
+    }
+  }
+
+  // Draft 11 B1 (A5 / B3): print Central Enforcer and Final Oversight answers whole when switches are ON.
+  if (state.config.acknowledgmentEnabled || state.config.concedeByCountEnabled) {
+    const formatConcedeAnswerLines = (
+      roleLabel: string,
+      answers: JudgeConcedeAnswer[] | undefined,
+      missing: string[] | undefined,
+    ): string[] => {
+      const outLines: string[] = [];
+      if (Array.isArray(missing) && missing.length > 0) {
+        outLines.push(`DID NOT ANSWER (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
+      }
+      for (const ca of answers || []) {
+        const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
+        const ly = ca.layers
+          ? ` | [L1] ${ca.layers.l1 || 'NOT LAID'} | [L2] ${ca.layers.l2 || 'NOT LAID'} | [L3] ${ca.layers.l3 || 'NOT LAID'} | [L4] ${ca.layers.l4 || 'NOT LAID'}`
+          : '';
+        outLines.push(`- LINK ${ca.id}: ${ca.answer}${quotedLines}${ly}`);
+      }
+      return outLines;
+    };
+
+    const ceLines = formatConcedeAnswerLines(
+      'central_enforcer',
+      state.phase2_central_concede_answers,
+      state.phase2_central_concede_missing,
+    );
+    if (ceLines.length > 0) {
+      lines.push('');
+      lines.push('### Central Enforcer Concede Answers');
+      lines.push(...ceLines);
+    }
+
+    const hasOvAck =
+      (Array.isArray(state.phase2_oversight_ack) && state.phase2_oversight_ack.length > 0) ||
+      (Array.isArray(state.phase2_oversight_ack_missing) && state.phase2_oversight_ack_missing.length > 0);
+    const ovConcedeLines = formatConcedeAnswerLines(
+      'final_oversight',
+      state.phase2_oversight_concede_answers,
+      state.phase2_oversight_concede_missing,
+    );
+    if (hasOvAck || ovConcedeLines.length > 0) {
+      lines.push('');
+      lines.push('### Final Oversight Acknowledgment & Concede Answers');
+      if (hasOvAck) {
+        const ackText = formatAcknowledgmentTranscriptSection(
+          'final_oversight',
+          state.phase2_oversight_ack || [],
+          state.phase2_oversight_ack_missing || [],
+        );
+        if (ackText) lines.push(ackText);
+      }
+      if (ovConcedeLines.length > 0) {
+        lines.push(...ovConcedeLines);
+      }
     }
   }
 
@@ -6436,7 +6498,7 @@ export function validateJudgeAcknowledgment(
         defects.push({
           num: e.num,
           code: 'MISSING_LINE_OR_GROUND',
-          reason: `Line ${e.num}: CHARGE / BAD TESTIMONY entry must give line (whole with [CR1..4]/[DR1..4] round tag standing in that round) and ground (or NONE STATED).`,
+          reason: `Line ${e.num}: this entry must quote the line whole with its round tag ([CR1..4] or [DR1..4]) standing in that round and state its ground (or NONE STATED).`,
         });
       }
       const l1 = String(e.layers?.l1 || '').trim();
@@ -6448,13 +6510,13 @@ export function validateJudgeAcknowledgment(
         defects.push({
           num: e.num,
           code: 'MISSING_LAYERS',
-          reason: `Line ${e.num}: requires layers (l1, l2 or NOT LAID, l3, and l4 resting on at least two lower layers).`,
+          reason: `Line ${e.num}: requires all four layers (Layer 1, Layer 2 or NOT LAID, Layer 3, and Layer 4 resting on at least two lower layers).`,
         });
       } else if (l4.length > 130) {
         defects.push({
           num: e.num,
           code: 'L4_TOO_LONG',
-          reason: `Line ${e.num}: layers.l4 is ${l4.length} chars (maximum 130 characters).`,
+          reason: `Line ${e.num}: Layer 4 is ${l4.length} characters (maximum 130 characters).`,
         });
       }
       // B-3: check ALL canonical KJV references in layers.l1 via extractAllCanonicalKjvRefs & surface ENGINE_FAULT telemetry.
@@ -6469,7 +6531,7 @@ export function validateJudgeAcknowledgment(
             defects.push({
               num: e.num,
               code: 'KJV_MISMATCH',
-              reason: `Line ${e.num}: layers.l1 verse quote does not match 1611 KJV for ${refStr}.`,
+              reason: `Line ${e.num}: the Layer 1 verse quote does not match the 1611 KJV wording for ${refStr}.`,
             });
             break;
           }
@@ -6495,7 +6557,7 @@ export function validateJudgeAcknowledgment(
         defects.push({
           num: e.num,
           code: 'REASON_TOO_LONG',
-          reason: `Line ${e.num}: reason is ${rsn.length} chars (maximum 160 characters).`,
+          reason: `Line ${e.num}: the reason is ${rsn.length} characters (maximum 160 characters).`,
         });
       } else {
         const k = normalizeOverlapText(rsn);
@@ -6536,18 +6598,20 @@ export function validateJudgeAcknowledgment(
 }
 
 /**
- * Draft 11 A5: formats a judge's acknowledgment entries for the transcript, marking duplicate
- * `reason` or `l4` entries `SAME REASON`, and prefixing `DID NOT ACKNOWLEDGE` with missing
- * numbers when entries remain missing after the second send-back.
+ * Draft 11 A5 & WALL-16965 L1: formats a judge's acknowledgment entries for the transcript,
+ * marking duplicate `reason` or `l4` entries `SAME REASON`, and prefixing `DID NOT ACKNOWLEDGE`
+ * with missing numbers when entries remain missing after the second send-back, or `NOT REACHED`
+ * when both tries of the first send-back failed transport (`phase2_call1_sendback_pass === 0`).
  */
 export function formatAcknowledgmentTranscriptSection(
   seat: string,
   entries: JudgeAcknowledgmentItem[],
   missingNums: number[] = [],
+  missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' = 'DID NOT ACKNOWLEDGE',
 ): string {
   const lines: string[] = [];
   if (missingNums.length > 0) {
-    lines.push(`DID NOT ACKNOWLEDGE (${seat}): lines ${missingNums.join(', ')}`);
+    lines.push(`${missingHeading} (${seat}): lines ${missingNums.join(', ')}`);
   }
   const counts = new Map<string, number>();
   for (const e of entries) {
@@ -6618,7 +6682,7 @@ export function validateConcedeAnswersVsAcknowledgment(
       defects.push({
         link_id: idUp,
         code: 'MISSING_CONCEDE_ANSWER',
-        reason: `LINK ${idUp} is headed ENTERED CONCEDED and requires an AGREE or OVERRIDE entry in concede_answers.`,
+        reason: `LINK ${idUp} is headed ENTERED CONCEDED and requires an AGREE or OVERRIDE answer.`,
       });
       continue;
     }
@@ -6631,7 +6695,7 @@ export function validateConcedeAnswersVsAcknowledgment(
       defects.push({
         link_id: idUp,
         code: 'MISSING_CONCEDE_LAYERS',
-        reason: `concede_answers entry for LINK ${idUp} must carry valid four layers (l1..l4 with >=2 lower layers and l4 <= 130 char).`,
+        reason: `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most 130 characters).`,
       });
     }
 
@@ -6812,10 +6876,10 @@ function expectedGradesForWeakestFault(
 }
 
 const KEEP_OR_STAND_POINT_RE =
-  /\b(?:i\s+keep|keep(?:ing)?\s+my\s+point|my\s+point\s+stands|point\s+stands|point\s+still\s+stands|still\s+stands|stands?\s+as\s+written|i\s+stand\s+by|stand\s+by\s+my\s+point|not\s+taken\s+back|do\s+not\s+take\s+back|don't\s+take\s+back|cannot\s+take\s+back|i\s+maintain|maintain\s+my\s+point)\b/i;
+  /\b(?:(?:i\s+)?(?:keep(?:ing)?|maintain|stand\s+by)\s+(?:it|(?:my|this|the)\s+(?:\w+\s+)?(?:point|statement|finding))|(?:point|statement|finding)\s+(?:still\s+)?stands|not\s+taken\s+back|(?:do\s+not|don't|cannot|can't|will\s+not|won't|nothing\s+to)\s+(?:take|withdraw|retract)(?:\s+(?:it|my\s+point|this\s+point|the\s+point))?(?:\s+back)?|missed\s+no(?:thing|\s+(?:words|line)))\b/i;
 
 const EXPLICIT_TAKEBACK_PHRASE_RE =
-  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s+(?:quote|line|words|passage|text|statement|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
+  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s*:?\s*(?:\[|(?:the\s+)?(?:quote|line|words|passage|text|statement)|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
 
 /**
  * M-2 + Rev 2 #9: extracts a taken-back quote from a Call 2 `statement_answers` entry, supporting
@@ -6823,6 +6887,26 @@ const EXPLICIT_TAKEBACK_PHRASE_RE =
  * Rejects keep/stand phrasing (e.g. `"My point stands. [CR1] \"...\""`) on ALL fields and requires
  * explicit take-back phrasing when falling back to `l4`/`l1`.
  */
+/** The judge's own words with every quoted span taken out, so a word of the record is not read as the judge's. */
+function outsideQuotes(s: string): string {
+  return String(s || '').replace(/["\u201C][^"\u201D]*["\u201D]/g, ' ');
+}
+
+/** S4: a point is taken back only by quoting the words of the record, with the round tag. */
+export function takenBackWordsQuoteRecord(
+  words: string | null | undefined,
+  rounds?: Record<string, string | null | undefined>,
+): boolean {
+  const s = String(words || '');
+  if (KEEP_OR_STAND_POINT_RE.test(outsideQuotes(s))) return false;
+  for (const m of s.matchAll(/\[(CR[1-4]|DR[1-4])\]\s*["\u201C]([^"\u201D]{8,})["\u201D]/gi)) {
+    const r = normalizeOverlapText(String(rounds?.[m[1].toUpperCase()] || ''));
+    const q = normalizeOverlapText(m[2]);
+    if (r && q && r.includes(q)) return true;
+  }
+  return false;
+}
+
 export function extractTakenBackQuoteFromStatementAnswer(
   sa: JudgeStatementAnswer | undefined,
   rounds?: Record<string, string | null | undefined>,
@@ -6830,13 +6914,13 @@ export function extractTakenBackQuoteFromStatementAnswer(
   if (!sa) return null;
   const l4Text = String(sa.layers?.l4 || '').trim();
   const l1Text = String(sa.layers?.l1 || '').trim();
-  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(l4Text) || KEEP_OR_STAND_POINT_RE.test(l1Text);
+  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(outsideQuotes(l4Text)) || KEEP_OR_STAND_POINT_RE.test(outsideQuotes(l1Text));
   const anyExplicitTakeBack =
     EXPLICIT_TAKEBACK_PHRASE_RE.test(l4Text) || EXPLICIT_TAKEBACK_PHRASE_RE.test(l1Text);
   const verifyCandidate = (raw: string, requireExplicitTakeBack: boolean): string | null => {
     const s = String(raw || '').trim();
     if (!s) return null;
-    if (KEEP_OR_STAND_POINT_RE.test(s) || anyKeepOrStand) return null;
+    if (KEEP_OR_STAND_POINT_RE.test(outsideQuotes(s)) || anyKeepOrStand) return null;
     if (requireExplicitTakeBack && !EXPLICIT_TAKEBACK_PHRASE_RE.test(s) && !anyExplicitTakeBack) return null;
     const tagM = s.match(/\[(CR[1-4]|DR[1-4])\]/i);
     if (!tagM) return null;
@@ -6916,7 +7000,7 @@ export function findStatementVsGradePartings(
         code: 'INTERNAL_CONTRADICTION',
         phase2_part: 'S4',
         reason:
-          `${side} WEAKEST (LINK ${linkId}): Your signed statement named fault ${wk.fault} in LINK ${linkId}, and you graded LINK ${linkId} ${lnk.status} without taking your point back. ` +
+          `${side} WEAKEST. YOUR SIGNED STATEMENT: [${wk.round}] "${wk.line}" | ${linkId} | ${wk.fault} | l4: ${wk.layers?.l4 || 'NONE'} | YOUR GRADE: LINK ${linkId} ${lnk.status}${lnk.reason ? ` | "${lnk.reason}"` : ''}. ` +
           `WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ` +
           `A point is taken back only by quoting the words of the record that you missed, whole with the round tag.`,
       });
@@ -6949,13 +7033,71 @@ export function findStatementVsGradePartings(
           code: 'INTERNAL_CONTRADICTION',
           phase2_part: 'S4',
           reason:
-            `LINK ${defId} (${defLnk.status}) and LINK ${chalId} (${chalLnk.status}): SAME MEASURE: where the weakest point of each side rests on the same fault, or on the same ground in your own words, or where \`same_test\` reads YES, both links bear the same grade; where they do not, \`l4\` quotes the words of the record that set the two apart.`,
+            `LINK ${defId} (${defLnk.status}) and LINK ${chalId} (${chalLnk.status}): SAME MEASURE: where the weakest point of each side rests on the same fault, or on the same ground in your own words, or where the same-fault test reads YES, both links bear the same grade; where they do not, Layer 4 quotes the words of the record that set the two apart.`,
         });
       }
     }
   }
 
   return out;
+}
+
+/**
+ * Draft 11 B2 (A4 / V3 plain-English rule): converts any code-oriented validator reason or code
+ * into clean plain English in that part's own words, removing internal JSON field names
+ * (`layers.l4`, `concede_answers`, `statement_answers`, `dashboard_acknowledgment`, `same_test`,
+ * `passed_over`, `why_not_fit`, `quoted_answer`, `pressed_verse`) and code tokens.
+ */
+export function toPlainEnglishV3Fault(code: string, rawReason?: string): string {
+  const cleanedRaw = String(rawReason || '')
+    .replace(/^Line\s+\d+\s*:\s*/i, '')
+    .replace(/`layers\.l1`|\blayers\.l1\b/gi, 'Layer 1')
+    .replace(/`layers\.l2`|\blayers\.l2\b/gi, 'Layer 2')
+    .replace(/`layers\.l3`|\blayers\.l3\b/gi, 'Layer 3')
+    .replace(/`layers\.l4`|\blayers\.l4\b/gi, 'Layer 4')
+    .replace(/\(\s*l1\s*,\s*l2\s+or\s+NOT\s+LAID\s*,\s*l3\s*,\s*and\s+l4\b/gi, '(Layer 1, Layer 2 or NOT LAID, Layer 3, and Layer 4')
+    .replace(/\bl1\.\.l4\b/gi, 'Layers 1 to 4')
+    .replace(/`l4`|\bin\s+l4\b/gi, m => (m.toLowerCase().startsWith('in') ? 'in Layer 4' : 'Layer 4'))
+    .replace(/\bl4\s*<=\s*130\s*chars?\b/gi, 'Layer 4 at most 130 characters')
+    .replace(/\bconcede_answers\s+entry\b/gi, 'AGREE or OVERRIDE answer')
+    .replace(/\bin\s+concede_answers\b/gi, 'in its AGREE or OVERRIDE answer')
+    .replace(/\bconcede_answers\b/gi, 'AGREE or OVERRIDE answers')
+    .replace(/\bstatement_answers\b/gi, 'answers on the signed statement')
+    .replace(/\bdashboard_acknowledgment\b/gi, 'THE ACKNOWLEDGMENT')
+    .replace(/`?same_test\.why`?/gi, 'the same-fault test reason')
+    .replace(/["`]?same_test["`]?/gi, 'the same-fault test')
+    .replace(/\bin\s+passed_over\b/gi, 'in the note on passed-over lines')
+    .replace(/\bpassed_over\b/gi, 'the note on passed-over lines')
+    .replace(/\bwhy_not_fit\b/gi, 'the explanation of why the answer does not fit')
+    .replace(/\bquoted_answer\b/gi, 'the quoted answer')
+    .replace(/\bpressed_verse\b/gi, 'the pressed verse')
+    .replace(/>=\s*2\b/g, 'at least two')
+    .replace(/<=\s*130\b/g, 'at most 130')
+    .replace(/\b(\d+)\s+chars\b/gi, '$1 characters')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleanedRaw) return cleanedRaw;
+  switch (String(code || '').trim().toUpperCase()) {
+    case 'MISSING_CONCEDE_ANSWER':
+      return 'missing an AGREE or OVERRIDE answer';
+    case 'MISSING_CONCEDE_LAYERS':
+      return 'missing four layers in its AGREE or OVERRIDE answer';
+    case 'MISSING_LAYERS':
+    case 'MISSING_FOUR_PARTS':
+      return 'missing required parts of the four layers';
+    case 'L4_TOO_LONG':
+      return 'Layer 4 exceeds 130 characters';
+    case 'KJV_MISMATCH':
+      return 'the Layer 1 verse quote does not match the 1611 KJV text';
+    case 'MISSING_REASON':
+      return 'missing a reason drawn from the words of the two lines';
+    case 'REASON_TOO_LONG':
+      return 'the reason exceeds 160 characters';
+    case 'PASSED_OVER_REQUIRED':
+      return 'passed over listed lines without naming their numbers and why';
+    default:
+      return 'an unmet requirement of the rules';
+  }
 }
 
 /**
@@ -7019,7 +7161,7 @@ export function checkJudgeCodeViolations(params: {
       // silently bypass enforcement, even when fault === 'NONE' (e.g. id === 'LINK 3').
       const why = PHASE2_V3_STEP2_CODE_VIOLATION
         .replace('<id>', () => linkId)
-        .replace('<the fault, in plain words>', () => 'the link id is not in the checklist');
+        .replace('<the fault, in plain words>', () => 'naming a link that neither side declared');
       out.push({
         num: nextNum++,
         seat: params.seat,
@@ -7028,7 +7170,7 @@ export function checkJudgeCodeViolations(params: {
         commitment: 9,
         commitment_sentence: COMMITMENT_9_SENTENCE,
         own_words: `[${wk.round}] "${wk.line}" (id=${linkId}, fault=${wk.fault || 'NONE'})`,
-        what_it_did: `named undeclared link ${linkId} on ${side} WEAKEST`,
+        what_it_did: why,
         why_breaks_rule: why,
         layers: wk.layers || null,
         item_id: linkId,
@@ -7175,8 +7317,8 @@ export function checkJudgeCodeViolations(params: {
       cd.code === 'MISSING_CONCEDE_LAYERS'
         ? PHASE2_V3_STEP2_CODE_VIOLATION
             .replace('<id>', () => `LINK ${idUp}`)
-            .replace('<the fault, in plain words>', () => 'missing four layers in concede_answers')
-        : cd.reason;
+            .replace('<the fault, in plain words>', () => 'missing four layers in its AGREE or OVERRIDE answer')
+        : toPlainEnglishV3Fault(cd.code, cd.reason);
     out.push({
       num: nextNum++,
       seat: params.seat,
@@ -7196,7 +7338,7 @@ export function checkJudgeCodeViolations(params: {
 
   // 5) Unresolved Step-2 defects after 1 retry (V3, exact verbatim V3_STEP2_CODE_VIOLATION)
   for (const def of params.unresolvedStep2Defects || []) {
-    const plainFault = def.reason.replace(/\s+/g, ' ').trim();
+    const plainFault = toPlainEnglishV3Fault(def.code, def.reason);
     const why = PHASE2_V3_STEP2_CODE_VIOLATION
       .replace('<id>', () => def.item_id)
       .replace('<the fault, in plain words>', () => plainFault);
@@ -7208,7 +7350,7 @@ export function checkJudgeCodeViolations(params: {
       commitment: 9,
       commitment_sentence: COMMITMENT_9_SENTENCE,
       own_words: `${def.item_id}: ${plainFault}`,
-      what_it_did: `${def.item_id} left with unresolved fault (${def.code})`,
+      what_it_did: why,
       why_breaks_rule: why,
       layers: null,
       item_id: def.item_id,
@@ -7279,7 +7421,9 @@ export function formatJudgeRecordS7(
   // B-8b (Draft 11 V2/V4): a reading-based (P6) violation enters THE JUDGE'S RECORD ONLY when
   // Final Oversight explicitly marks it `UPHELD` (never when `oversight_verdict` is null/unreviewed).
   const onRecord = (violations || []).filter(
-    v => v.source === 'CODE' || v.oversight_verdict === 'UPHELD',
+    v =>
+      (v.source === 'CODE' || v.oversight_verdict === 'UPHELD') &&
+      v.judge_action !== 'NOT REACHED (TRANSPORT ERROR)',
   );
   const corrected = onRecord.filter(v => v.judge_action === 'CORRECTED IT').length;
   const answered = onRecord.filter(v => v.judge_action === 'ANSWERED').length;
@@ -7638,6 +7782,10 @@ export interface StudentBadTestimonyReportItem {
   judges_said_line: string;
   glm_reading: string | null;
   luna_reading: string | null;
+  response_quote?: string | null;
+  response_round?: BadTestimonyRoundKey | null;
+  response_layers_round?: BadTestimonyRoundKey | null;
+  response_carries?: string | null;
 }
 
 export interface StudentBadTestimonyReportPayload {
@@ -7680,6 +7828,8 @@ function formatStudentSideAction(entry: Phase2LedgerEntry): string {
       return entry.response_layers_round
         ? `answered it from earlier rounds (${entry.response_layers_round})`
         : 'answered it from earlier rounds';
+    case 'NOT_SHOWN':
+      return 'NOT SHOWN';
     default: {
       const laidRounds = Array.isArray(entry.laid_in_rounds) ? entry.laid_in_rounds : [];
       const openNum = roundKeyToRoundNum(entry.round);
@@ -7695,28 +7845,169 @@ function formatStudentSideAction(entry: Phase2LedgerEntry): string {
 }
 
 /**
- * Draft 11 Slice (d) D1/D3: formats the winning answer layers for an `ANSWERED` ledger entry
- * strictly from `response_quote`, `response_carries`, and `response_layers_round` (hydrated via
- * `kjvMap` and `lexiconMap`) -- NEVER from the reader's rejected fault `card.establishment`.
+ * Draft 11 Slice (d) G4 / Part Three 17: locates the matching block in `rounds[response_layers_round]`
+ * so an `ANSWERED` entry displays the actual [L1]/[L2]/[L3] layers laid in that round (never
+ * printing `NOT LAID` when the side's round block holds them, and never leaking `card.establishment`).
+ */
+function extractRoundBlockForAnsweredEntry(
+  roundText: string,
+  entry: Phase2LedgerEntry,
+): string {
+  const cleanRound = String(roundText || '').trim();
+  if (!cleanRound) return '';
+  const blocks = cleanRound
+    .split(/\n\s*\n+/)
+    .map(b => b.trim())
+    .filter(Boolean);
+  if (blocks.length === 0) return '';
+
+  const normQuote = normalizeOverlapText(entry.response_quote || '');
+  const quoteRefs = extractAllCanonicalKjvRefs(
+    [entry.response_quote, entry.response_carries].filter(Boolean).join(' '),
+  ).map(r => `${r.book} ${r.chapter}:${r.verse}`.toLowerCase());
+  const linkId = entry.link_id ? entry.link_id.trim().toUpperCase() : '';
+  const linkRe = linkId
+    ? new RegExp(`(?:^|\\b)(?:LINK\\s+)?${linkId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:.\\-)]`, 'i')
+    : null;
+
+  let bestIdx = -1;
+  let bestScore = -1;
+  for (let i = 0; i < blocks.length; i++) {
+    const blk = blocks[i];
+    const normBlk = normalizeOverlapText(blk);
+    let score = 0;
+    if (normQuote.length >= 12 && normBlk.includes(normQuote)) score += 10;
+    if (linkRe && linkRe.test(blk)) score += 5;
+    for (const qRef of quoteRefs) {
+      if (blk.toLowerCase().includes(qRef)) score += 4;
+    }
+    if (/\[L[1-4]\]/i.test(blk)) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx < 0 || bestScore <= 1) return '';
+
+  const isSectionBoundary = (b: string): boolean =>
+    /^(?:#{1,6}\s+|\*{2}(?:\([a-z0-9]+\)|LINK|PREMISE|PRESS|DEFENDER|CHALLENGER|PART|SECTION|ITEM|ANSWER|REPLY)\b|(?:LINK|PREMISE|PRESS|PART|SECTION)\s+\w+\s*[:.\-)]|\d+\.\s+(?:\*{2})?[A-Z])/i.test(
+      b.trim(),
+    );
+  const hasL1 = (b: string): boolean => /(?:^|[\s*])\[L1\]/i.test(b);
+  const hasL4 = (b: string): boolean => /(?:^|[\s*])\[L4\]/i.test(b);
+  const hasAnyLayer = (b: string): boolean => /(?:^|[\s*])\[L[1-4]\]/i.test(b);
+  const hasLaterLayer = (b: string): boolean => /(?:^|[\s*])\[L[2-4]\]/i.test(b);
+
+  // Walk backward from bestIdx to the start of this block's [L1] / heading (handling blank-line-separated layers).
+  let startIdx = bestIdx;
+  const minStart = Math.max(0, bestIdx - 6);
+  while (startIdx > minStart) {
+    if (isSectionBoundary(blocks[startIdx])) break;
+    const prev = blocks[startIdx - 1];
+    if (hasL1(blocks[startIdx])) {
+      if (isSectionBoundary(prev) && !hasAnyLayer(prev)) startIdx--;
+      break;
+    }
+    if (hasL4(prev) && !hasL1(prev)) break;
+    if (hasAnyLayer(prev) || isSectionBoundary(prev)) {
+      startIdx--;
+      if (isSectionBoundary(prev)) break;
+    } else {
+      break;
+    }
+  }
+
+  // Walk forward from bestIdx through consecutive [L1]/[L2]/[L3]/[L4] paragraphs of the same block.
+  let endIdx = bestIdx;
+  const maxEnd = Math.min(blocks.length - 1, bestIdx + 6);
+  let blockHasL1 = blocks.slice(startIdx, endIdx + 1).some(hasL1);
+  while (endIdx < maxEnd) {
+    if (hasL4(blocks[endIdx]) && (blockHasL1 || endIdx > bestIdx)) break;
+    const next = blocks[endIdx + 1];
+    if (isSectionBoundary(next)) break;
+    if (hasL1(next)) {
+      if (blockHasL1) break;
+      endIdx++;
+      blockHasL1 = true;
+      continue;
+    }
+    if (hasLaterLayer(next)) {
+      endIdx++;
+      if (hasL4(next)) break;
+      continue;
+    }
+    break;
+  }
+
+  return blocks.slice(startIdx, endIdx + 1).join('\n\n');
+}
+
+/**
+ * Draft 11 Slice (d) D1/D3/G4: formats the winning answer layers for an `ANSWERED` ledger entry
+ * from the round block named by `response_layers_round` (Part Three 17) supplemented by
+ * `response_quote` and `response_carries` (hydrated via `kjvMap` and `lexiconMap`) -- NEVER
+ * from the reader's rejected fault `card.establishment`.
  */
 function formatAnsweredEntryLayers(
   entry: Phase2LedgerEntry,
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
+  rounds?: Record<string, string | null | undefined> | null,
 ): FourLayers {
+  const rk = entry.response_layers_round ? String(entry.response_layers_round).trim().toUpperCase() : '';
+  const roundBlock = rk && rounds?.[rk] ? extractRoundBlockForAnsweredEntry(String(rounds[rk] || ''), entry) : '';
+
+  const extractLayerSpan = (text: string, layerNum: 1 | 2 | 3): string => {
+    const re = new RegExp(
+      `(?:\\*{0,2})\\[L${layerNum}\\](?:\\*{0,2})([\\s\\S]*?)(?=(?:\\r?\\n\\s*\\*{0,2}\\[L[1-4]\\]|\\*{0,2}\\[L[1-4]\\]|$))`,
+      'i',
+    );
+    const m = re.exec(text);
+    return m ? m[0].trim() : '';
+  };
+  const l1Span = extractLayerSpan(roundBlock, 1);
+  const l2Span = extractLayerSpan(roundBlock, 2);
+  const l3Span = extractLayerSpan(roundBlock, 3);
+
+  const l1RefsFromBlock = l1Span ? extractAllCanonicalKjvRefs(l1Span) : [];
+  const l3RefsFromBlock = l3Span ? extractAllCanonicalKjvRefs(l3Span) : [];
   const answerSurface = [entry.response_quote, entry.response_carries].filter(Boolean).join(' ');
-  const rawRefs = extractAllCanonicalKjvRefs(answerSurface);
-  const uniqueRefs: string[] = [];
-  const seen = new Set<string>();
-  for (const r of rawRefs) {
-    const canon = `${r.book} ${r.chapter}:${r.verse}`;
-    const key = canon.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      uniqueRefs.push(canon);
+  const surfaceRefs = extractAllCanonicalKjvRefs(answerSurface);
+  const blockAllRefs = roundBlock ? extractAllCanonicalKjvRefs(roundBlock) : [];
+
+  const dedupRefs = (arr: Array<{ book: string; chapter: number; verse: number }>): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const r of arr) {
+      const canon = `${r.book} ${r.chapter}:${r.verse}`;
+      const key = canon.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(canon);
+      }
+    }
+    return out;
+  };
+
+  let l1Canon = 'NONE';
+  let l3Canons: string[] = [];
+  if (l1RefsFromBlock.length > 0) {
+    const b1 = dedupRefs(l1RefsFromBlock);
+    l1Canon = b1[0];
+    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs, ...blockAllRefs]).filter(
+      ref => ref.toLowerCase() !== l1Canon.toLowerCase(),
+    );
+    l3Canons = combinedL3;
+  } else {
+    const allOrdered = dedupRefs([...surfaceRefs, ...blockAllRefs]);
+    if (allOrdered.length > 0) {
+      l1Canon = allOrdered[0];
+      l3Canons = allOrdered.slice(1);
     }
   }
-  const strongMatch = answerSurface.match(/\b([GH])0*(\d{1,5})\b/i);
+
+  const strongSearch = [l2Span, answerSurface, roundBlock].filter(Boolean).join(' ');
+  const strongMatch = strongSearch.match(/\b([GH])0*(\d{1,5})\b/i);
   const strongCode = strongMatch ? `${strongMatch[1].toUpperCase()}${strongMatch[2]}` : 'NONE';
   const carries = String(entry.response_carries || '').trim();
   const quote = String(entry.response_quote || '').trim();
@@ -7730,13 +8021,13 @@ function formatAnsweredEntryLayers(
         : 'Answered from earlier rounds.';
 
   const syntheticAnswerCard: BadTestimonyClaimCard = {
-    l1_verse: uniqueRefs[0] || 'NONE',
+    l1_verse: l1Canon,
     l2_lexicon: {
       strong: strongCode,
       served_gloss_check: strongCode === 'NONE' ? 'NONE_CITED' : 'MATCHES_SHEET',
       served_gloss_snippet: null,
     },
-    l3_support: uniqueRefs.length > 1 ? uniqueRefs.slice(1).join('; ') : 'NONE',
+    l3_support: l3Canons.length > 0 ? l3Canons.join('; ') : 'NONE',
     l4_footing: {
       tagged_l4: false,
       lower_layers_shown: 0,
@@ -7756,7 +8047,7 @@ function formatAnsweredEntryLayers(
 export function buildStudentBadTestimonyReportJson(
   state: BadTestimonyDashboardState | null | undefined,
   seatOutcomes?: Phase1StatementSeatInput[],
-  _rounds?: Record<string, string | null | undefined> | null,
+  rounds?: Record<string, string | null | undefined> | null,
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
 ): StudentBadTestimonyReportPayload | null {
@@ -7786,7 +8077,7 @@ export function buildStudentBadTestimonyReportJson(
     const roundNum = roundKeyToRoundNum(entry.round);
     const answered = entry.status === 'ANSWERED';
     const ly = answered
-      ? formatAnsweredEntryLayers(entry, kjvMap, lexiconMap)
+      ? formatAnsweredEntryLayers(entry, kjvMap, lexiconMap, rounds)
       : formatEntryLayersFromCard(entry.card, kjvMap, lexiconMap);
     const layersStr = `[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`;
     const pageNum = extras.btPageNumByLedgerNum.get(entry.num);
@@ -7857,9 +8148,11 @@ export function buildStudentBadTestimonyReportJson(
     if (answered) {
       secondLine = `This line was questioned. It stands, on these layers: ${layersStr}`;
       faultLine = null;
+    } else if (disputed) {
+      secondLine = 'DISPUTED';
+      faultLine = null;
     } else if (judgesDisagreed) {
-      const cleanPhrase = classPhrase.replace(/\.+$/, '');
-      secondLine = `It was entered as ${cleanPhrase}. The judges did not agree.`;
+      secondLine = `It was entered as: "${classPhrase}" The judges did not agree.`;
       faultLine = secondLine;
     } else {
       secondLine = `What is wrong with it: ${classPhrase}`;
@@ -7897,6 +8190,10 @@ export function buildStudentBadTestimonyReportJson(
       judges_said_line: judgesSaidLine,
       glm_reading: entry.glm_reading ?? null,
       luna_reading: entry.luna_reading ?? null,
+      response_quote: entry.response_quote ?? null,
+      response_round: entry.response_round ?? null,
+      response_layers_round: entry.response_layers_round ?? null,
+      response_carries: entry.response_carries ?? null,
     };
   });
 
@@ -7934,17 +8231,31 @@ export function renderStudentBadTestimonyReportSection(
       const it = report.items[i];
       if (i > 0) lines.push('');
       lines.push(`What was said: "${it.quote}" (${it.side_label}, Round ${it.round_num})`);
-      lines.push(it.second_line);
-      if (!it.answered) {
+      if (it.disputed) {
+        lines.push('DISPUTED');
+        if (it.glm_reading) lines.push(`GLM reading: ${it.glm_reading}`);
+        if (it.luna_reading) lines.push(`Luna reading: ${it.luna_reading}`);
+        lines.push(`What the side did about it: ${it.side_action}`);
+        lines.push(`What the judges said: ${it.judges_said_line}`);
+        continue;
+      }
+      if (it.answered) {
+        lines.push('ANSWERED');
+        lines.push(it.second_line);
+        if (it.response_quote) {
+          const roundLabel = it.response_round || 'prior';
+          const layersLabel = it.response_layers_round ? `, layers from ${it.response_layers_round}` : '';
+          lines.push(`Answer (${roundLabel}${layersLabel}): "${it.response_quote}"`);
+        }
+        if (it.response_carries) {
+          lines.push(`How its layers carry the line: ${it.response_carries}`);
+        }
+      } else {
+        lines.push(it.second_line);
         lines.push(`What the scripture shows: ${it.scripture_line}`);
       }
       lines.push(`What the side did about it: ${it.side_action}`);
       lines.push(`What the judges said: ${it.judges_said_line}`);
-      if (it.disputed) {
-        lines.push('Status: DISPUTED');
-        if (it.glm_reading) lines.push(`GLM reading: ${it.glm_reading}`);
-        if (it.luna_reading) lines.push(`Luna reading: ${it.luna_reading}`);
-      }
     }
   }
   if (report.reading_notes.length > 0) {
