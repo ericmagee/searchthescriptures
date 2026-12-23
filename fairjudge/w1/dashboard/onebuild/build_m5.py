@@ -57,6 +57,10 @@ r("only on the link whose entries it left unanswered.","only on the link whose e
 i=t.index("15. **The two reviewers**"); j=t.index("16. **AGREE")
 t=t[:i]+"15. **The two reviewers** (A1, B3). The Central Enforcer stays blind: it gets the page as now, with no judge's entry, and writes `concede_answers` only. Final Oversight gets the page with the three judges' entries, and code lists the numbers it must answer. Where the judges agree on every line, that list is empty and the field is an empty list.\n"+t[j:]
 r("goes back once under A4.","goes back once under A4. The Central Enforcer has no YES or NO, so this comparison is not run on it.")
+r("where its quotation overlaps the quotation or any `laid_quote` of a listed entry of that side,","where its quotation overlaps the quotation or any `laid_quote` of a listed entry of that side (once spaces, case and marks are evened out, one stands whole inside the other, or the two share a run of at least 8 words that is not a quoted verse; 8 is a guess),")
+r("and any copy in intake_prompts that a model is still sent.","and any copy in intake_prompts that a model is still sent. You find four copies of Commitment 9 (WALL-16843), and no request or parser that rests on its old words.")
+i=t.rindex("goes back once under A4.")
+t=t.rstrip()+"\n17. **The layers of an ANSWERED response** (P5). `layers_round` is earlier than the round the entry was made after, or is that round itself, never a later one. Code finds the quoted layers there, by verse reference or by the words.\n"
 open('main5.md','w').write(t)
 b=open('build4.py').read()
 o="the whole line may not."
