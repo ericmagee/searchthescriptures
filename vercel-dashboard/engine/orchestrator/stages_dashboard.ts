@@ -15,6 +15,7 @@ import {
   diffMissedClass1Candidates,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
+  formatDeterministicRefusalNote,
   hasApprovedPartAPrompts,
   isOpenCloseState,
   matchDualReaderEntries,
@@ -1587,6 +1588,12 @@ export async function stagePhase2ReadingsStep1(
     lex.map,
     { enforceClass1DisputedGround: true },
   );
+  for (const note of [
+    formatDeterministicRefusalNote(afterRound, 'P1 admin', adminStep1Validation),
+    formatDeterministicRefusalNote(afterRound, 'P1 backup', backupStep1Validation),
+  ]) {
+    if (note && !readingNotes.includes(note)) readingNotes.push(note);
+  }
   const missedClass1 = diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept);
 
   const pendingStep: Phase2PendingStepState = {
@@ -1996,6 +2003,10 @@ export async function stagePhase2ReadingsStep2(
     const adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.map, {
       enforceClass1DisputedGround: true,
     });
+    const p3RefusalNote = formatDeterministicRefusalNote(afterRound, 'P3 admin', adminStep2Validation);
+    if (p3RefusalNote && !readingNotes.includes(p3RefusalNote)) {
+      readingNotes.push(p3RefusalNote);
+    }
 
     const adminOpenStep1 = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
     const adminOpenByIdx = new Map(adminOpenStep1.map(e => [e.step1_idx, e]));

@@ -2103,11 +2103,33 @@ export function buildUserPromptP5Response(
   return parts.join('\n').replace(/\r\n/g, '\n');
 }
 
+export interface Phase2P4ReplyItem {
+  num: number;
+  answer: 'YES' | 'NO';
+  line: string;
+  layers?: FourLayers;
+  grants?: 'YES' | 'NO';
+  step?: number | null;
+}
+
+function parseStrictPositiveStep(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && raw >= 1 ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isInteger(n) && n >= 1 ? n : null;
+  }
+  return null;
+}
+
 export function parseP4KeystoneReply(
   parsedObj: Record<string, unknown> | null,
-): Array<{ num: number; answer: 'YES' | 'NO'; line: string; layers?: FourLayers }> {
+): Phase2P4ReplyItem[] {
   if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
-  const out: Array<{ num: number; answer: 'YES' | 'NO'; line: string; layers?: FourLayers }> = [];
+  const out: Phase2P4ReplyItem[] = [];
   for (const raw of parsedObj.items) {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as Record<string, unknown>;
@@ -2119,7 +2141,17 @@ export function parseP4KeystoneReply(
       r.layers && typeof r.layers === 'object' && !Array.isArray(r.layers)
         ? (r.layers as FourLayers)
         : undefined;
-    out.push({ num, answer: ans, line, ...(layers ? { layers } : {}) });
+    const grants = String(r.grants || '').trim().toUpperCase();
+    const hasGrants = grants === 'YES' || grants === 'NO';
+    const hasStep = Object.prototype.hasOwnProperty.call(r, 'step');
+    const step = parseStrictPositiveStep(r.step);
+    out.push({
+      num,
+      answer: ans,
+      line,
+      ...(layers ? { layers } : {}),
+      ...(hasGrants ? { grants: grants as 'YES' | 'NO', step } : hasStep ? { step } : {}),
+    });
   }
   return out;
 }
@@ -2391,6 +2423,61 @@ export function computeLowerLayersShown(
   };
 }
 
+function normClass3LexToken(s: string): string {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u02be\u02bf\u2019\u2018'`*"()[\].,;:?!\-_]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function isClass3WordOnServedSheet(
+  strongKey: string,
+  sheetMap: Map<string, string>,
+): boolean {
+  const raw = String(strongKey || '').trim();
+  if (!raw || raw.toUpperCase() === 'NONE') return false;
+  const codeMatch = raw.match(/\b([HG]\d{1,5})\b/i);
+  if (codeMatch) {
+    return sheetMap.has(codeMatch[1].toUpperCase());
+  }
+  const termRaw = raw.toUpperCase().startsWith('WORD:') ? raw.slice(5).trim() : raw;
+  const termNorm = normClass3LexToken(termRaw);
+  if (termNorm.length < 3) return false;
+  for (const line of sheetMap.values()) {
+    const colonIdx = line.indexOf(':');
+    const headPart = colonIdx >= 0 ? line.slice(0, colonIdx) : line;
+    const headWords = headPart
+      .replace(/^[HG]\d{1,5}\s+/i, '')
+      .split(/\s+/)
+      .map(normClass3LexToken)
+      .filter(Boolean);
+    if (headWords.some(hw => hw === termNorm || (termNorm.length >= 4 && hw.includes(termNorm)))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function formatDeterministicRefusalNote(
+  afterRound: 2 | 3 | 4,
+  passLabel: string,
+  validation: BadTestimonyValidationResult | null | undefined,
+): string | null {
+  if (!validation || validation.rejected_count <= 0) return null;
+  const countsByCode = new Map<string, number>();
+  for (const r of validation.rejected) {
+    const code = String(r.reject_code || 'UNKNOWN').trim() || 'UNKNOWN';
+    countsByCode.set(code, (countsByCode.get(code) || 0) + 1);
+  }
+  const summary = [...countsByCode.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([code, n]) => `${code} (${n})`)
+    .join(', ');
+  return `READING AFTER ROUND ${afterRound} (${passLabel}): ${validation.rejected_count} candidate(s) refused by deterministic check (${summary}).`;
+}
+
 export function validateCardsDeterministic(
   entries: unknown[],
   rounds: Record<string, string | undefined>,
@@ -2515,6 +2602,10 @@ export function validateCardsDeterministic(
         reject('CLASS3_NO_OUTSIDE_WORD_SENSE');
         return;
       }
+      if (sheetMap && !isClass3WordOnServedSheet(strongKey, sheetMap)) {
+        reject('CLASS3_STRONG_NOT_ON_SERVED_SHEET');
+        return;
+      }
     }
 
     const layerAudit = computeLowerLayersShown(targetRound, q, c);
@@ -2578,14 +2669,6 @@ export function validateCardsDeterministic(
     ) {
       reject('CLASS2_CANON_COUNT_TO_CODE');
       return;
-    }
-
-    if (cls === 'CLASS 3' && /^[GH]\d+$/i.test(strongKey) && sheetMap && !sheetMap.has(strongKey.toUpperCase())) {
-      diagnostics.push({
-        step1_idx: idx,
-        code: 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET',
-        detail: { strong: strongKey.toUpperCase() },
-      });
     }
 
     kept.push({

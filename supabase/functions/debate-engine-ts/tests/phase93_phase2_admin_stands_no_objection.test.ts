@@ -814,12 +814,11 @@ test('P93-5 (STORED RAW-REPLY REPLAY ACROSS ALL 11 PAID-TEST READINGS): Exact ma
   assert.equal(r75Cr1.count, 1);
   assert.equal(r75Cr1.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
 
-  // 3) 6eb_R72 [DR2] CHALLENGER (Oracle) CLASS 3 -> OPEN, count=1, REVIEWED IN P2: NO OBJECTION
+  // 3) 6eb_R72 [DR2] CHALLENGER (Oracle) CLASS 3 (WORD:kilayim, absent from served lexicon sheet)
+  //    is now deterministically refused by WALL-17053 #4 (CLASS3_STRONG_NOT_ON_SERVED_SHEET)
+  //    and leaves a deterministic refusal reading note without entering the ledger.
   const r72Dr2 = results.get('6eb_R72')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR2' && e.class === 'CLASS 3');
-  assert.ok(r72Dr2, '6eb_R72 [DR2] CHALLENGER CLASS 3 must be present');
-  assert.equal(r72Dr2.status, 'OPEN');
-  assert.equal(r72Dr2.count, 1);
-  assert.equal(r72Dr2.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(r72Dr2, undefined, '6eb_R72 [DR2] CHALLENGER WORD:kilayim must be dropped by WALL-17053 #4 sheet-presence gate');
 
   // 4) 6eb_R73 [DR1] and [DR3] CHALLENGER CLASS 1 (both flagged in P2 R4 & kept in P3) -> STAY DISPUTED, count=0
   const r73Dr1 = results.get('6eb_R73')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR1' && e.class === 'CLASS 1');
