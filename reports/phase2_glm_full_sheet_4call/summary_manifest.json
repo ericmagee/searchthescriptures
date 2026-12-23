@@ -1,0 +1,112 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "engine_live_base": "7af7dada257a06466b6bfa925aec8a64385ffec7",
+    "lexicon_sheet_fix": "3e7a70e0e"
+  },
+  "generated_at": "2026-12-23T22:37:29.095Z",
+  "live_paid_calls_made": 5,
+  "model_sent": "glm-5.3-flashx-legal",
+  "live_sys_md5": "c45395c28e39fef83cf11d7c2bd9bd29",
+  "posture_sent_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+  "posture_sent_nl": 59,
+  "sign_placed": true,
+  "counts": {
+    "SIGNING": 1,
+    "P1": 4,
+    "WHOLE": 3,
+    "TOTAL": 5
+  },
+  "max_elapsed_s": 504.16,
+  "budget_cap_usd": 1,
+  "budget_stopped": false,
+  "total_cost_usd": 0.359064,
+  "rates_used_per_1m_usd": {
+    "in": 0.37,
+    "out": 1.25
+  },
+  "entry_41_overall_pass": false,
+  "entry_41_failing": [
+    "NOT_WHOLE:GLM_FULLSHEET_P1_RUN77_R4:FINISH_LENGTH"
+  ],
+  "per_call_summary": [
+    {
+      "id": "GLM_FULLSHEET_P1_RUN72_R4",
+      "run_num": 72,
+      "lex_old_count": 37,
+      "lex_fixed_count": 144,
+      "lex_old_chars": 9057,
+      "lex_fixed_chars": 36650,
+      "whole": true,
+      "finish_reason": "stop",
+      "entry_count": 3,
+      "out_chars": 4225,
+      "out_tokens": 27532,
+      "reasoning_tokens": 26324,
+      "elapsed_s": 155.35,
+      "cost_usd": 0.056526
+    },
+    {
+      "id": "GLM_FULLSHEET_P1_RUN74_R4",
+      "run_num": 74,
+      "lex_old_count": 35,
+      "lex_fixed_count": 132,
+      "lex_old_chars": 9608,
+      "lex_fixed_chars": 35153,
+      "whole": true,
+      "finish_reason": "stop",
+      "entry_count": 2,
+      "out_chars": 2878,
+      "out_tokens": 25692,
+      "reasoning_tokens": 24900,
+      "elapsed_s": 147.4,
+      "cost_usd": 0.057843
+    },
+    {
+      "id": "GLM_FULLSHEET_P1_RUN75_R4",
+      "run_num": 75,
+      "lex_old_count": 52,
+      "lex_fixed_count": 153,
+      "lex_old_chars": 13438,
+      "lex_fixed_chars": 41261,
+      "whole": true,
+      "finish_reason": "stop",
+      "entry_count": 2,
+      "out_chars": 2511,
+      "out_tokens": 19917,
+      "reasoning_tokens": 19184,
+      "elapsed_s": 107.88,
+      "cost_usd": 0.054148
+    },
+    {
+      "id": "GLM_FULLSHEET_P1_RUN77_R4",
+      "run_num": 77,
+      "lex_old_count": 41,
+      "lex_fixed_count": 148,
+      "lex_old_chars": 10897,
+      "lex_fixed_chars": 38266,
+      "whole": false,
+      "finish_reason": "length",
+      "entry_count": null,
+      "out_chars": 1002725,
+      "out_tokens": 131072,
+      "reasoning_tokens": 30131,
+      "elapsed_s": 504.16,
+      "cost_usd": 0.189168
+    }
+  ],
+  "written_files": [
+    {
+      "file": "glm_full_sheet_4call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_full_sheet_4call\\glm_full_sheet_4call_raw_replies.json",
+      "bytes": 1119243,
+      "md5": "5cb389fc58e480daf41b6e3d4c9e1126"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_full_sheet_4call\\sent_payload_samples.json",
+      "bytes": 982387,
+      "md5": "b21cf96f34bbfd47edab3430f8842061"
+    }
+  ]
+}
