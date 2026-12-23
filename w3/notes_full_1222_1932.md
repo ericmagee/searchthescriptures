@@ -246,7 +246,7 @@ refresh order. Fourth: after the continuation of about 22:57 CST 11-26 I worked 
 whole or the compaction set and without the compaction line; read in full only at the operator's refresh order of 23:29 CST. Fifth (12-14, journal entry_num 2281): after the compaction of about 14:46 CST during the Run 33 task I
 told the coordinator I would finish the task first and refresh after, on the strength of an earlier coordinator's word about the Run 32 task, and read the glm54 judgment and wrote two findings files before the refresh; the
 coordinator: the operator's rule is a full refresh before any other work and a coordinator's word cannot waive it; refresh then read whole. CHECK ADDED: no word of a coordinator or seat moves the refresh; after the clock read and
-the compaction report the next calls are the refresh reads, nothing else. Level: tool action. EARNED: Wall 8558, 8597; 8746; 12520. RECURRENCE: 8 (2385).
+the compaction report the next calls are the refresh reads, nothing else. Level: tool action. EARNED: Wall 8558, 8597; 8746; 12520. RECURRENCE: 9 (2385, 2401).
 25. DRIFT: corpus writes with no audit row (kb_sights 374 and 2028 at 10:07 CST and 2028 at 10:49 CST 11-23; W2 Wall 10738 found none; late rows 40064, 40065). MOMENT: after any system or table write (corpus, manual, function,
 table). CHECK: in the same turn, run log_audit_event with the SET LOCAL prefix naming the object, the before and after md5 and length, and the card; then select the returned id. A write post or report to the operator is not sent
 until that id is in hand. Level: tool action. EARNED: Wall 10738; journal (this entry). RECURRENCE: 1.
