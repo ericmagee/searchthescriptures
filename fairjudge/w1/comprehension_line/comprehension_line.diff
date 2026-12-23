@@ -26,7 +26,15 @@
      'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
      ...(ackRule ? ['', ackRule] : []),
      ...(cfg.concedeByCountEnabled
-@@ -1733,6 +1738,7 @@
+@@ -1527,6 +1532,7 @@
+   if (cfg.statementHeldAgainstGradesEnabled || sealedStatement.length > 0) {
+     parts.push(sealedBlock, '');
+   }
++  parts.push(COMPREHENSION_LINE, '');
+   parts.push('ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):', ...rules1To4);
+   if (cfg.concedeByCountEnabled) {
+     parts.push(
+@@ -1733,6 +1739,7 @@
      '',
      ENFORCER_FOUR_LAYER_CORE,
      '',
@@ -34,7 +42,15 @@
      'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
      '1. Test substantive 4-layer soundness (`[L1]` primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses, `[L4]` inference from >=2 lower layers). The `[L4] <= 130` char cap and `[L3] <= 6 MAX` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check `UNFOOTED_L4` or `MISSES` for combatant `[L4]` character length or `[L3]` count. Never mark a link `NARROWED_SPARED` while breaking that same link in a collision.',
      '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
-@@ -1914,6 +1920,7 @@
+@@ -1815,6 +1822,7 @@
+     '',
+     ENFORCER_FOUR_LAYER_CORE,
+     '',
++    COMPREHENSION_LINE,
+     'BOUNDED RECONSIDERATION (`E-RECON`): The blind Central Enforcer reached a different grade on the item(s) below. You keep the decision. Emit EXACTLY ONE reply (`ACCEPT` or `HOLD`) for EVERY listed item ID -- never omit a listed ID, and NEVER re-emit the full `{links, answer_checks, collisions}` ledger:',
+     '- `ACCEPT`: change your grade to match the Central Enforcer\'s listed grade (`new_grade` MUST equal the Central Enforcer\'s grade for that item) with full 4-layer grounding (`layers.l1`..`layers.l4`).',
+     '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
+@@ -1914,6 +1922,7 @@
      '',
      ENFORCER_FOUR_LAYER_CORE,
      '',
@@ -70,7 +86,15 @@
      'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
      ...(ackRule ? ['', ackRule] : []),
      ...(cfg.concedeByCountEnabled
-@@ -1733,6 +1738,7 @@
+@@ -1527,6 +1532,7 @@
+   if (cfg.statementHeldAgainstGradesEnabled || sealedStatement.length > 0) {
+     parts.push(sealedBlock, '');
+   }
++  parts.push(COMPREHENSION_LINE, '');
+   parts.push('ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):', ...rules1To4);
+   if (cfg.concedeByCountEnabled) {
+     parts.push(
+@@ -1733,6 +1739,7 @@
      '',
      ENFORCER_FOUR_LAYER_CORE,
      '',
@@ -78,7 +102,15 @@
      'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
      '1. Test substantive 4-layer soundness (`[L1]` primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses, `[L4]` inference from >=2 lower layers). The `[L4] <= 130` char cap and `[L3] <= 6 MAX` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check `UNFOOTED_L4` or `MISSES` for combatant `[L4]` character length or `[L3]` count. Never mark a link `NARROWED_SPARED` while breaking that same link in a collision.',
      '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
-@@ -1914,6 +1920,7 @@
+@@ -1815,6 +1822,7 @@
+     '',
+     ENFORCER_FOUR_LAYER_CORE,
+     '',
++    COMPREHENSION_LINE,
+     'BOUNDED RECONSIDERATION (`E-RECON`): The blind Central Enforcer reached a different grade on the item(s) below. You keep the decision. Emit EXACTLY ONE reply (`ACCEPT` or `HOLD`) for EVERY listed item ID -- never omit a listed ID, and NEVER re-emit the full `{links, answer_checks, collisions}` ledger:',
+     '- `ACCEPT`: change your grade to match the Central Enforcer\'s listed grade (`new_grade` MUST equal the Central Enforcer\'s grade for that item) with full 4-layer grounding (`layers.l1`..`layers.l4`).',
+     '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
+@@ -1914,6 +1922,7 @@
      '',
      ENFORCER_FOUR_LAYER_CORE,
      '',

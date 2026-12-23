@@ -4,6 +4,8 @@ import {
   buildCentralEnforcerMessages,
   buildFinalOversightMessages,
   buildPhase2JudgeCall1Messages,
+  buildPhase2JudgeCall2UserPrompt,
+  buildReconsiderationUserPrompt,
   buildVerdictLedgerJudgeMessages,
   COMPREHENSION_LINE,
 } from '../prompts/panel_prompts.ts';
@@ -47,4 +49,17 @@ test('Final Oversight: switches on and off; the added sentence of V5 still lands
   once('on', on, FO);
   assert.ok(on[0].content.includes('Your decision changes no grade.'));
   once('off', buildFinalOversightMessages(ROUNDS, [], [], null), FO);
+});
+
+test('second call and reconsideration, where a grade is decided: the line stands once, before the task', () => {
+  for (const on of [true, false]) {
+    const c2 = buildPhase2JudgeCall2UserPrompt([], {
+      acknowledgmentEnabled: on, statementHeldAgainstGradesEnabled: on, concedeByCountEnabled: on, violationStatementsEnabled: on,
+    });
+    assert.equal(count(c2, COMPREHENSION_LINE), 1, `call 2, switches ${on}`);
+    assert.ok(c2.includes(`${COMPREHENSION_LINE}\n\nATOMIC VERDICT LEDGER RULES`));
+    const rc = buildReconsiderationUserPrompt([], false, on, on);
+    assert.equal(count(rc, COMPREHENSION_LINE), 1, `reconsideration, switches ${on}`);
+    assert.ok(rc.includes(`${COMPREHENSION_LINE}\nBOUNDED RECONSIDERATION (`));
+  }
 });
