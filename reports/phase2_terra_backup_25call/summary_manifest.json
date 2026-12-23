@@ -1,0 +1,75 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "arm_zero": "6b24fd11f",
+    "inputs": "4cbe1acbc"
+  },
+  "generated_at": "2026-12-23T18:17:10.294Z",
+  "live_paid_calls_made": 25,
+  "model_sent": "gpt-6.1-terra",
+  "counts": {
+    "SIGNING": 1,
+    "BACKUP_CALLS": 24
+  },
+  "posture_sent_md5_match": "8/8",
+  "rates_used_per_1m_usd": {
+    "in": 1,
+    "cache_read": 0.1,
+    "out": 5
+  },
+  "costs_usd": {
+    "SIGNING": 0.00272,
+    "BACKUP_CALLS": 1.148433,
+    "TOTAL": 1.151153
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks or counts computed.",
+  "telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 24,
+    "output_chars": {
+      "min": 12,
+      "median": 826,
+      "max": 2206,
+      "mean": 773.96,
+      "total": 18575
+    },
+    "output_tokens": {
+      "min": 242,
+      "median": 771.5,
+      "max": 2212,
+      "mean": 867,
+      "total": 20808
+    },
+    "reasoning_tokens_total": 15960,
+    "input_tokens_total": 1044393,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 4359,
+      "median": 11332.5,
+      "max": 32025,
+      "mean": 12966.63,
+      "total": 311199
+    }
+  },
+  "written_files": [
+    {
+      "file": "terra_backup_25call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_backup_25call\\terra_backup_25call_raw_replies.json",
+      "bytes": 43435,
+      "md5": "cbde2ad79415e1826aa724a31542f7d9"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_backup_25call\\sent_payload_samples.json",
+      "bytes": 1276734,
+      "md5": "c508ef5ba8b1798053146de521be4012"
+    }
+  ]
+}
