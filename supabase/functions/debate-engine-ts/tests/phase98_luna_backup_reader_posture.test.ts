@@ -196,7 +196,7 @@ test('LP-2: checkReaderPostureReply parses ACCEPT (R1..R9), FAULT (empty/missing
   assert.equal(refused.placed, false);
 });
 
-test('LP-3: stageAcceptPosture signs btd_backup (Luna) ONLY, zero signing for btd_admin (GLM), isolated from posture_accepted, supports 1-return format retry', async () => {
+test('LP-3: stageAcceptPosture signs btd_backup (Luna) and btd_admin (GLM) at 120_000 ms, isolated from posture_accepted, supports 1-return format retry', async () => {
   const calls: LlmCallRequest[] = [];
   const cpEnabled = makeIntakeCp({ enabled: true, readingsEnabled: true });
   const tx = makeMockTransports(req => {
@@ -212,23 +212,22 @@ test('LP-3: stageAcceptPosture signs btd_backup (Luna) ONLY, zero signing for bt
 
   const after = await stageAcceptPosture(cpEnabled, tx);
   const readerCalls = calls.filter(c => c.stage.startsWith('ACCEPT_READER_POSTURE'));
-  assert.equal(readerCalls.length, 1, 'exactly 1 reader posture call at intake');
-  assert.equal(readerCalls[0].seat, 'btd_backup');
-  assert.equal(readerCalls[0].model, 'gpt-6-luna');
-  assert.equal(readerCalls[0].fam, 'openai');
-  assert.equal(readerCalls[0].timeout_ms, 120_000, 'WALL-17354 #1: btd_backup signing uses 120_000 ms timeout');
-  assert.equal(readerCalls[0].temperature, undefined, 'OpenAI signing call omits temperature');
-  assert.equal(readerCalls[0].messages.length, 1);
-  assert.equal(readerCalls[0].messages[0].content, READER_POSTURE_D6_PROMPT);
-  assert.equal(
-    calls.some(c => c.seat === 'btd_admin'),
-    false,
-    'HARD INVARIANT: ZERO signing call for btd_admin (GLM)',
-  );
+  assert.equal(readerCalls.length, 2, 'btd_backup (Luna) and btd_admin (GLM) sign at intake');
+  const lunaSignCall = readerCalls.find(c => c.seat === 'btd_backup')!;
+  const glmSignCall = readerCalls.find(c => c.seat === 'btd_admin')!;
+  assert.ok(lunaSignCall && glmSignCall);
+  assert.equal(lunaSignCall.model, 'gpt-6-luna');
+  assert.equal(lunaSignCall.fam, 'openai');
+  assert.equal(lunaSignCall.timeout_ms, 120_000, 'WALL-17354 #1: 120_000 ms signing timeout');
+  assert.equal(lunaSignCall.temperature, undefined, 'OpenAI signing call omits temperature');
+  assert.equal(lunaSignCall.messages.length, 1);
+  assert.equal(lunaSignCall.messages[0].content, READER_POSTURE_D6_PROMPT);
+  assert.equal(glmSignCall.timeout_ms, 120_000, 'WALL-17368 #2: 120_000 ms signing timeout for btd_admin');
   assert.equal(after.reader_posture_exchanges?.btd_backup?.placed, true);
   assert.equal(after.reader_posture_exchanges?.btd_backup?.status, 'ACCEPT');
-  assert.equal(after.reader_posture_exchanges?.btd_admin, undefined);
+  assert.equal(after.reader_posture_exchanges?.btd_admin?.placed, true);
   assert.equal(after.posture_accepted.btd_backup, undefined, 'ASK 608: isolated from judge posture_accepted');
+  assert.equal(after.posture_accepted.btd_admin, undefined, 'ASK 608: isolated from judge posture_accepted');
   assert.ok(
     after.enforcer_log.some(
       l => l.rule === 'R-POSTURE' && l.item === 'READER_POSTURE:btd_backup' && l.cure_status === 'RECORD-ONLY',
@@ -520,16 +519,18 @@ test('LP-4: byte-for-byte GLM invariance vs Luna signed posture + additions acro
     ['GLM P6', glmP6!, PHASE2_P6_AUDIT_PROMPT],
   ];
   for (const [label, req, livePrompt] of glmExpect) {
-    assert.equal(req.messages.length, 2, `${label}: must send exactly [system, user] (0 posture turns)`);
+    assert.equal(req.messages.length, 4, `${label}: [system(live prompt), user(posture), assistant(reply), user(task)]`);
     assert.equal(req.messages[0].role, 'system');
     assert.equal(
       req.messages[0].content,
       livePrompt,
       `${label}: HARD INVARIANT GLM system prompt must be 100% character-for-character identical to live f44f651a6`,
     );
-    assert.equal(req.messages[0].content.includes(READER_POSTURE_D6_PROMPT), false, `${label}: zero posture text`);
+    assert.equal(req.messages[0].content.includes(READER_POSTURE_D6_PROMPT), false, `${label}: zero posture text in system`);
     assert.equal(req.messages[0].content.includes(READER_TRAINING_BAN_LINE), false, `${label}: zero training-ban addition`);
     assert.equal(req.messages[0].content.includes(READER_COMPREHENSION_LINE), false, `${label}: zero comprehension addition`);
+    assert.equal(req.messages[1].content, READER_POSTURE_D6_PROMPT);
+    assert.equal(req.messages[2].content, VALID_READER_ACCEPT_REPLY);
   }
 
   // Verify every Luna call (P1, P2, P4, P5, P6) received signed Draft 6 posture + reader-specific additions!
@@ -575,7 +576,8 @@ test('LP-5: refusal or error fallback (6c111f5af s3(3)) prepends full Draft 6 po
     makeIntakeCp({ enabled: true, partAEnabled: true, readingsEnabled: true }),
     makeMockTransports(req => {
       if (req.stage === 'ACCEPT_READER_POSTURE') {
-        return { text: 'I refuse to accept this reader posture.' };
+        if (req.seat === 'btd_backup') return { text: 'I refuse to accept this reader posture.' };
+        return { text: VALID_READER_ACCEPT_REPLY };
       }
       if (req.stage === 'ACCEPT_ENFORCER_POSTURE') return { text: VALID_ENFORCER_ACCEPT_REPLY };
       return { text: VALID_JUDGE_ACCEPT_REPLY };

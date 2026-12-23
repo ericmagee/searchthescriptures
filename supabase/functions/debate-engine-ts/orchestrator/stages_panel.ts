@@ -27,6 +27,7 @@ import {
   PHASE2_A4_SEND_BACK_TAIL,
   PHASE2_P6_AUDIT_PROMPT,
   PHASE2_V3_STEP2_CODE_VIOLATION,
+  recordAdminReaderPostureFallbackWarning,
   recordBackupReaderPostureFallbackWarning,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
@@ -8211,17 +8212,21 @@ export async function stagePanelP6Audit(
             { role: 'system', content: PHASE2_P6_AUDIT_PROMPT },
             { role: 'user', content: userPrompt },
           ];
-          const p6Messages =
+          const readerExchange =
             readerTag === 'LUNA'
-              ? injectReaderPostureMessages(
-                  baseP6Messages,
-                  cp.reader_posture_exchanges?.btd_backup,
-                )
-              : baseP6Messages;
+              ? cp.reader_posture_exchanges?.btd_backup
+              : cp.reader_posture_exchanges?.btd_admin;
+          const p6Messages = injectReaderPostureMessages(baseP6Messages, readerExchange);
           if (readerTag === 'LUNA') {
             recordBackupReaderPostureFallbackWarning(
-              cp.reader_posture_exchanges?.btd_backup,
+              readerExchange,
               dashCfg.backupModel,
+              warnings,
+            );
+          } else {
+            recordAdminReaderPostureFallbackWarning(
+              readerExchange,
+              dashCfg.adminModel,
               warnings,
             );
           }

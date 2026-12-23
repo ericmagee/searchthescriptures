@@ -344,16 +344,33 @@ export function injectReaderPostureMessages(
   return [{ role: 'system', content: READER_POSTURE_D6_PROMPT }, ...messages];
 }
 
+export function recordReaderPostureFallbackWarning(
+  roleLabel: 'Admin' | 'Backup',
+  exchange: { placed?: boolean; status?: string; faults?: string[] } | null | undefined,
+  model: string,
+  warnings: string[],
+): void {
+  if (exchange?.placed === true) return;
+  const note = exchange
+    ? `${roleLabel} reader (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full Reader Posture Draft 6 at system head.`
+    : `${roleLabel} reader (${model}) had no signed posture exchange; prepended full Reader Posture Draft 6 at system head.`;
+  if (!warnings.includes(note)) warnings.push(note);
+}
+
 export function recordBackupReaderPostureFallbackWarning(
   exchange: { placed?: boolean; status?: string; faults?: string[] } | null | undefined,
   backupModel: string,
   warnings: string[],
 ): void {
-  if (exchange?.placed === true) return;
-  const note = exchange
-    ? `Backup reader (${backupModel}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full Reader Posture Draft 6 at system head.`
-    : `Backup reader (${backupModel}) had no signed posture exchange; prepended full Reader Posture Draft 6 at system head.`;
-  if (!warnings.includes(note)) warnings.push(note);
+  recordReaderPostureFallbackWarning('Backup', exchange, backupModel, warnings);
+}
+
+export function recordAdminReaderPostureFallbackWarning(
+  exchange: { placed?: boolean; status?: string; faults?: string[] } | null | undefined,
+  adminModel: string,
+  warnings: string[],
+): void {
+  recordReaderPostureFallbackWarning('Admin', exchange, adminModel, warnings);
 }
 
 export type BadTestimonySide = 'DEFENDER' | 'CHALLENGER';

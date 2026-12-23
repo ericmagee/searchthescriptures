@@ -494,9 +494,9 @@ export async function acceptEnforcerPostureForSeat(
 }
 
 /**
- * Reader Posture Draft 6 (`WALL-17342 #2`, `6c111f5af s3`): runs independent 9-commitment
- * Reader Posture Acceptance (`R1`-`R9`) + optional 1-return format-fault loop for the
- * backup Dashboard reader (`btd_backup` / Luna 6.0 ONLY -- `btd_admin` / GLM does NOT sign).
+ * Reader Posture Draft 6 (`WALL-17342 #2`, `WALL-17368 #2`, `6c111f5af s3`): runs independent
+ * 9-commitment Reader Posture Acceptance (`R1`-`R9`) + optional 1-return format-fault loop for
+ * Dashboard readers (`btd_backup` / Luna 6.0 and `btd_admin` / GLM 5.3 Flashx Legal).
  * Stored strictly in `cp.reader_posture_exchanges` (isolated from `posture_accepted` and
  * `enforcer_posture_exchanges`). Zero custom reasoning fields (`engine_manual 04.0`).
  */
@@ -512,7 +512,7 @@ export async function acceptReaderPostureForSeat(
 ): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
   const costs: CallCostEntry[] = [];
   const temp =
-    fam === 'grok' || fam === 'gemini' || /^(?:x-ai|google)\//i.test(apiModel) ? 0 : undefined;
+    fam === 'grok' || fam === 'gemini' || fam === 'zai' || /^(?:x-ai|google)\//i.test(apiModel) ? 0 : undefined;
   const maxTok = Math.min(Math.max(Number(maxTokens || 0) || 16_384, 8192), 16_384);
   const firstUserMsg = { role: 'user', content: READER_POSTURE_D6_PROMPT };
   const acceptSessionId = `${cp.run_token}:reader_accept:${seat}`.slice(0, 128);
@@ -743,13 +743,18 @@ export async function stageAcceptPosture(
   }
 
   const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const shouldSignBackupReader = Boolean(
+  const dashboardReadersActive = Boolean(
     btdCfg.enabled &&
-      (btdCfg.readingsEnabled || btdCfg.partBEnabled || btdCfg.violationStatementsEnabled) &&
-      !cp.reader_posture_exchanges?.btd_backup,
+      (btdCfg.readingsEnabled || btdCfg.partBEnabled || btdCfg.violationStatementsEnabled),
+  );
+  const shouldSignBackupReader = Boolean(
+    dashboardReadersActive && !cp.reader_posture_exchanges?.btd_backup,
+  );
+  const shouldSignAdminReader = Boolean(
+    dashboardReadersActive && !cp.reader_posture_exchanges?.btd_admin,
   );
 
-  const [results, enforcerResults, backupReaderResult] = await Promise.all([
+  const [results, enforcerResults, backupReaderResult, adminReaderResult] = await Promise.all([
     Promise.all(seatsToAsk.map(m => acceptPostureForSeat(cp, m, transports))),
     Promise.all(enforcerSeatsToAsk.map(m => acceptEnforcerPostureForSeat(cp, m, transports))),
     shouldSignBackupReader
@@ -759,6 +764,17 @@ export async function stageAcceptPosture(
           btdCfg.backupModel,
           btdCfg.backupFam,
           btdCfg.backupMaxCompletionTokens,
+          120_000,
+          transports,
+        )
+      : Promise.resolve(null),
+    shouldSignAdminReader
+      ? acceptReaderPostureForSeat(
+          cp,
+          'btd_admin',
+          btdCfg.adminModel,
+          btdCfg.adminFam,
+          btdCfg.adminMaxTokens,
           120_000,
           transports,
         )
@@ -799,28 +815,32 @@ export async function stageAcceptPosture(
       at: new Date().toISOString(),
     });
   }
-  if (backupReaderResult) {
-    readerExchanges[backupReaderResult.exchange.seat] = backupReaderResult.exchange;
-    newCosts.push(...backupReaderResult.costs);
+  for (const [readerResult, readerModel] of [
+    [backupReaderResult, btdCfg.backupModel],
+    [adminReaderResult, btdCfg.adminModel],
+  ] as const) {
+    if (!readerResult) continue;
+    readerExchanges[readerResult.exchange.seat] = readerResult.exchange;
+    newCosts.push(...readerResult.costs);
     const rawReply = String(
-      backupReaderResult.exchange.return_reply || backupReaderResult.exchange.first_reply || '',
+      readerResult.exchange.return_reply || readerResult.exchange.first_reply || '',
     );
     newLogs.push({
       run_token: cp.run_token,
-      seat: backupReaderResult.exchange.seat,
+      seat: readerResult.exchange.seat,
       seat_role: 'reader',
-      judge_model: btdCfg.backupModel,
+      judge_model: readerModel,
       kind: 'enforcer_check',
       rule: 'R-POSTURE',
-      item: `READER_POSTURE:${backupReaderResult.exchange.seat}`,
+      item: `READER_POSTURE:${readerResult.exchange.seat}`,
       flagged_line: null,
       response_line: rawReply ? rawReply.slice(0, 1500) : null,
       reply_error:
-        backupReaderResult.exchange.status === 'ERROR'
-          ? backupReaderResult.exchange.faults?.join('; ') || 'reader posture call error'
+        readerResult.exchange.status === 'ERROR'
+          ? readerResult.exchange.faults?.join('; ') || 'reader posture call error'
           : null,
       cure_status: 'RECORD-ONLY',
-      cure_reason: `READER POSTURE (${backupReaderResult.exchange.seat}, model=${btdCfg.backupModel}): status=${backupReaderResult.exchange.status}, placed=${String(backupReaderResult.exchange.placed)}${backupReaderResult.exchange.faults?.length ? `, faults=${backupReaderResult.exchange.faults.join('; ')}` : ''}`,
+      cure_reason: `READER POSTURE (${readerResult.exchange.seat}, model=${readerModel}): status=${readerResult.exchange.status}, placed=${String(readerResult.exchange.placed)}${readerResult.exchange.faults?.length ? `, faults=${readerResult.exchange.faults.join('; ')}` : ''}`,
       at: new Date().toISOString(),
     });
   }

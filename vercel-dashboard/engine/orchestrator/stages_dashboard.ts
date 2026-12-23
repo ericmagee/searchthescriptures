@@ -43,6 +43,7 @@ import {
   PHASE2_D5_READER_FAIL_TEMPLATE,
   READER_POSTURE_ACCEPT_LINE,
   READER_POSTURE_D6_PROMPT,
+  recordAdminReaderPostureFallbackWarning,
   recordBackupReaderPostureFallbackWarning,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
@@ -265,10 +266,18 @@ async function callDashboardModelWithRetry(
             ],
             cp.reader_posture_exchanges?.btd_backup,
           )
-        : [
-            { role: 'system', content: spec.systemPrompt },
-            { role: 'user', content: spec.userPrompt },
-          ];
+        : spec.seat === 'btd_admin'
+          ? injectReaderPostureMessages(
+              [
+                { role: 'system', content: spec.systemPrompt },
+                { role: 'user', content: spec.userPrompt },
+              ],
+              cp.reader_posture_exchanges?.btd_admin,
+            )
+          : [
+              { role: 'system', content: spec.systemPrompt },
+              { role: 'user', content: spec.userPrompt },
+            ];
     const cacheStem = spec.postureTurns
       ? `${cp.run_token}:btd:${spec.seat}:${spec.role.toLowerCase()}`
       : `${cp.run_token}:btd:${spec.role.toLowerCase()}`;
@@ -1013,6 +1022,11 @@ export async function stageBadTestimonyDashboard(
 
   const addedCosts: CallCostEntry[] = [];
   const warnings: string[] = [];
+  recordAdminReaderPostureFallbackWarning(
+    cp.reader_posture_exchanges?.btd_admin,
+    cfg.adminModel,
+    warnings,
+  );
   recordBackupReaderPostureFallbackWarning(
     cp.reader_posture_exchanges?.btd_backup,
     cfg.backupModel,
@@ -1268,6 +1282,11 @@ export async function stageBadTestimonyDashboardStep2(
   let adminStep2Validation: BadTestimonyValidationResult | null = null;
 
   if (shouldRunSendBack && transports?.llm) {
+    recordAdminReaderPostureFallbackWarning(
+      cp.reader_posture_exchanges?.btd_admin,
+      cfg.adminModel,
+      warnings,
+    );
     const sendBackUserPrompt = buildAdminSendBackUserPrompt(
       cp,
       adminStep1Validation.kept,
@@ -1409,6 +1428,11 @@ export async function stagePhase2ReadingsStep1(
       ? prevDash.phase2_pending_step
       : null;
   const warnings = [...(prevDash?.warnings || [])];
+  recordAdminReaderPostureFallbackWarning(
+    cp.reader_posture_exchanges?.btd_admin,
+    cfg.adminModel,
+    warnings,
+  );
   recordBackupReaderPostureFallbackWarning(
     cp.reader_posture_exchanges?.btd_backup,
     cfg.backupModel,
@@ -2368,6 +2392,11 @@ export async function stagePhase2ReadingsStep2(
       missedClass1,
       { maxRound: afterRound },
     );
+    recordAdminReaderPostureFallbackWarning(
+      cp.reader_posture_exchanges?.btd_admin,
+      cfg.adminModel,
+      warnings,
+    );
     const p3Res = await callDashboardModelWithRetry(
       cappedCp,
       transports,
@@ -2503,6 +2532,11 @@ export async function stagePhase2ReadingsStep2(
       order7_keystone: o7.order7Keystone,
     };
   } else if (hasP4Work) {
+    recordAdminReaderPostureFallbackWarning(
+      cp.reader_posture_exchanges?.btd_admin,
+      cfg.adminModel,
+      warnings,
+    );
     recordBackupReaderPostureFallbackWarning(
       cp.reader_posture_exchanges?.btd_backup,
       cfg.backupModel,
