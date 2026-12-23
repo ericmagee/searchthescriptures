@@ -1,0 +1,337 @@
+{
+  "schema_version": "phase2_updated_prompts_d3_manifest_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "live_paid_calls_made": 94,
+  "engine_dir": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_prompt_test_d3\\supabase\\functions\\debate-engine-ts",
+  "engine_git_sha": "4ac3ad246c995a219fea43baecc843dd008ecaa3",
+  "fixed_inputs_md5": "956e2c2dc07b6c8ab9ec4fffbf226d27",
+  "budget_cap_enabled": false,
+  "prompt_hashes": {
+    "PHASE2_READER_P1_PROMPT": {
+      "bytes": 7021,
+      "md5": "e6697bec3635d0762e0bccd406a57e81"
+    },
+    "PHASE2_BACKUP_P2_PROMPT": {
+      "bytes": 6992,
+      "md5": "383e5d1efac00a49ba41daeb1de2a0cb"
+    },
+    "PHASE2_SENDBACK_P3_PROMPT": {
+      "bytes": 7182,
+      "md5": "078d04a750df60abeb0aedd10def5732"
+    },
+    "PHASE2_KEYSTONE_P4_PROMPT": {
+      "bytes": 741,
+      "md5": "8386f2356267f2babc4590313b81c0f3"
+    },
+    "PHASE2_KEYSTONE_P4_WITH_STEPS_PROMPT": {
+      "bytes": 1304,
+      "md5": "a03e6fa08f0fcd05b98df75fdb6fd0f8"
+    },
+    "PHASE2_RESPONSE_P5_PROMPT": {
+      "bytes": 2051,
+      "md5": "aaa0e055e401abcf927b034c07e63917"
+    },
+    "PHASE2_B1_BAD_TESTIMONY_RULE": {
+      "bytes": 2141,
+      "md5": "9d6d5c9dd757b4b28ce8ab1b793529ac"
+    }
+  },
+  "loaded_env_files": [
+    "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\.env.paidtest"
+  ],
+  "zero_expected_faults_violations": 0,
+  "entry_41_overall_pass": false,
+  "entry_41_failing": [
+    {
+      "label": "PART_B_ts72",
+      "reasons": [
+        "NOT_COMPLETE_NOTES=1",
+        "ECC_ERRORS=1",
+        "CALL_ERRORS=1"
+      ]
+    },
+    {
+      "label": "PART_B_ts74",
+      "reasons": [
+        "PARSE_ERRORS=1"
+      ]
+    },
+    {
+      "label": "PART_B_ts77",
+      "reasons": [
+        "NOT_COMPLETE_NOTES=1",
+        "ECC_ERRORS=2",
+        "CALL_ERRORS=2"
+      ]
+    }
+  ],
+  "entry_41_audits": [
+    {
+      "label": "PART_A_FIXED_15",
+      "part": "PART_A",
+      "pass": true,
+      "completed": true,
+      "total_calls": 15,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    },
+    {
+      "label": "PART_B_ts72",
+      "part": "PART_B",
+      "pass": false,
+      "completed": true,
+      "total_calls": 17,
+      "call_errors_count": 1,
+      "ecc_errors_count": 1,
+      "not_complete_notes_count": 1,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": [
+        "NOT_COMPLETE_NOTES=1",
+        "ECC_ERRORS=1",
+        "CALL_ERRORS=1"
+      ]
+    },
+    {
+      "label": "PART_B_ts74",
+      "part": "PART_B",
+      "pass": false,
+      "completed": true,
+      "total_calls": 15,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 1,
+      "empty_p2_topic_count": 0,
+      "reasons": [
+        "PARSE_ERRORS=1"
+      ]
+    },
+    {
+      "label": "PART_B_ts75",
+      "part": "PART_B",
+      "pass": true,
+      "completed": true,
+      "total_calls": 11,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    },
+    {
+      "label": "PART_B_ts77",
+      "part": "PART_B",
+      "pass": false,
+      "completed": true,
+      "total_calls": 16,
+      "call_errors_count": 2,
+      "ecc_errors_count": 2,
+      "not_complete_notes_count": 1,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": [
+        "NOT_COMPLETE_NOTES=1",
+        "ECC_ERRORS=2",
+        "CALL_ERRORS=2"
+      ]
+    },
+    {
+      "label": "PART_C_ts66",
+      "part": "PART_C",
+      "pass": true,
+      "completed": true,
+      "total_calls": 4,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    },
+    {
+      "label": "PART_C_ts67",
+      "part": "PART_C",
+      "pass": true,
+      "completed": true,
+      "total_calls": 4,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    },
+    {
+      "label": "PART_C_ts69",
+      "part": "PART_C",
+      "pass": true,
+      "completed": true,
+      "total_calls": 4,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    },
+    {
+      "label": "PART_C_ts70",
+      "part": "PART_C",
+      "pass": true,
+      "completed": true,
+      "total_calls": 4,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    },
+    {
+      "label": "PART_C_ts73",
+      "part": "PART_C",
+      "pass": true,
+      "completed": true,
+      "total_calls": 4,
+      "call_errors_count": 0,
+      "ecc_errors_count": 0,
+      "not_complete_notes_count": 0,
+      "parse_errors_count": 0,
+      "empty_p2_topic_count": 0,
+      "reasons": []
+    }
+  ],
+  "grand_totals": {
+    "total_calls": 94,
+    "input_tokens": 2084260,
+    "output_tokens": 962578,
+    "cache_read_tokens": 86612,
+    "reasoning_tokens": 803342,
+    "estimated_cost_usd_sum": 1.519746,
+    "error_calls": 3
+  },
+  "by_part": {
+    "PART_A": {
+      "calls": 15,
+      "estimated_cost_usd": 0.16487,
+      "errors": 0
+    },
+    "PART_B": {
+      "calls": 59,
+      "estimated_cost_usd": 1.166739,
+      "errors": 3
+    },
+    "PART_C": {
+      "calls": 20,
+      "estimated_cost_usd": 0.188137,
+      "errors": 0
+    }
+  },
+  "by_model": {
+    "openai/gpt-6-luna": {
+      "calls": 49,
+      "input_tokens": 1217267,
+      "output_tokens": 165693,
+      "cache_read_tokens": 18132,
+      "estimated_cost_usd": 0.202851,
+      "errors": 0
+    },
+    "zai/glm-5.3-flashx-legal": {
+      "calls": 45,
+      "input_tokens": 866993,
+      "output_tokens": 796885,
+      "cache_read_tokens": 68480,
+      "estimated_cost_usd": 1.316895,
+      "errors": 3
+    }
+  },
+  "dry_run_cost_projection": {
+    "est_input_tokens": 2225286,
+    "est_output_tokens": 804500,
+    "est_cost_usd_no_cache": 1.406655,
+    "est_cost_usd_50pct_cache": 1.348787
+  },
+  "written_files": [
+    {
+      "file": "part_a_fixed_inputs_raw_replies.json",
+      "bytes": 378094,
+      "md5": "a95068b6263c9d139ea5ad8cd57ef042"
+    },
+    {
+      "file": "part_b_run_72_raw_replies.json",
+      "bytes": 144096,
+      "md5": "fd630427375c55ea811e58b3ed17e570"
+    },
+    {
+      "file": "part_b_run_72_ledger_and_concedes.json",
+      "bytes": 67389,
+      "md5": "88642f2789f6440443438399564674f0"
+    },
+    {
+      "file": "part_b_run_74_raw_replies.json",
+      "bytes": 156889,
+      "md5": "8410bc669752c33053679721219d65af"
+    },
+    {
+      "file": "part_b_run_74_ledger_and_concedes.json",
+      "bytes": 50667,
+      "md5": "dd4cf3b5ab134fd5f1a4a3d0c04f6b2f"
+    },
+    {
+      "file": "part_b_run_75_raw_replies.json",
+      "bytes": 73375,
+      "md5": "40b2376a2fcc33a18488a00646d3e30b"
+    },
+    {
+      "file": "part_b_run_75_ledger_and_concedes.json",
+      "bytes": 43299,
+      "md5": "41a211ff2932790f003128b958ece945"
+    },
+    {
+      "file": "part_b_run_77_raw_replies.json",
+      "bytes": 116530,
+      "md5": "275dc6985f74659f89a885312c337a0c"
+    },
+    {
+      "file": "part_b_run_77_ledger_and_concedes.json",
+      "bytes": 76087,
+      "md5": "de673d4c5ec54b2b7d96a22aca897201"
+    },
+    {
+      "file": "part_c_run_66_p4_only.json",
+      "bytes": 137043,
+      "md5": "b53cd53828c6d03067d7e6583bf5960b"
+    },
+    {
+      "file": "part_c_run_67_p4_only.json",
+      "bytes": 147201,
+      "md5": "d6e51bff7a66b8e54db1e1bf69734592"
+    },
+    {
+      "file": "part_c_run_69_p4_only.json",
+      "bytes": 173001,
+      "md5": "315b00f091f8a37b256201a7612fe851"
+    },
+    {
+      "file": "part_c_run_70_p4_only.json",
+      "bytes": 172176,
+      "md5": "ad2e22ffb02ebf9cd326b6f8402b47e5"
+    },
+    {
+      "file": "part_c_run_73_p4_only.json",
+      "bytes": 92755,
+      "md5": "522266082dfce557aa7cdc00f849a255"
+    },
+    {
+      "file": "costs_telemetry.json",
+      "bytes": 1352,
+      "md5": "b24ef5025f0af37a185cedd7924aa840"
+    }
+  ]
+}
