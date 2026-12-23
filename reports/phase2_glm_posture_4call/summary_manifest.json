@@ -1,0 +1,48 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "engine_live_prompt": "f44f651a6",
+    "posture": "a1d0dcdf7"
+  },
+  "generated_at": "2026-12-23T21:29:49.957Z",
+  "live_paid_calls_made": 5,
+  "model_sent": "glm-5.3-flashx-legal",
+  "live_sys_md5": "c45395c28e39fef83cf11d7c2bd9bd29",
+  "counts": {
+    "SIGNING": 1,
+    "P1": 4,
+    "TOTAL": 5
+  },
+  "posture_sent_md5_match": "4/4",
+  "whole_count": 4,
+  "max_elapsed_s": 176.9,
+  "budget_cap_usd": 1,
+  "budget_stopped": false,
+  "costs_usd": {
+    "SIGNING": 0.001268,
+    "P1": 0.21052,
+    "TOTAL": 0.211788
+  },
+  "rates_used_per_1m_usd": {
+    "in": 0.37,
+    "out": 1.25
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only (WALL-17342 #4: 4/4 whole, none >350s; W3 limit: 4 calls cannot show loss rate). Zero correctness marks.",
+  "written_files": [
+    {
+      "file": "glm_posture_4call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_posture_4call\\glm_posture_4call_raw_replies.json",
+      "bytes": 20078,
+      "md5": "f345fd5218a6d9e71f61d5f873364dc5"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_glm_posture_4call\\sent_payload_samples.json",
+      "bytes": 869357,
+      "md5": "9af39bf01c4f2949e637704879346c2a"
+    }
+  ]
+}
