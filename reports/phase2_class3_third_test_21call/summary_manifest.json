@@ -1,0 +1,481 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "live_base": "f86d6a594a57463a677ce86392c79bfcb9762c0d",
+  "model": "gpt-6-luna",
+  "prompt_override": {
+    "spec_commit": "52754dbe4",
+    "base_p2_system_md5": "281be4f8c7265ff8ea018f57a456f6e5",
+    "override_p2_system_md5": "e2d2fb114f635133d4b971860524877e",
+    "old_check_1a_md5": "7b68b00f381756440d815f9f16f803cc",
+    "new_check_1a_md5": "e0dad6caf893b630d32f97e0c22f4b6d",
+    "delta_chars": 80,
+    "class3_def_line_untouched": true
+  },
+  "long_timeout_fetch_wired": true,
+  "timeout_ms": 480000,
+  "sign_timeout_ms": 120000,
+  "posture_sent_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+  "posture_sent_nl": 59,
+  "signing_placed": true,
+  "code_proof": {
+    "run72_sheet_count": 144,
+    "run72_sheet_chars": 36650,
+    "run77_sheet_count": 148,
+    "run77_sheet_chars": 38266,
+    "f7_h2708_admitted": true,
+    "f3_h2504_admitted": true,
+    "f5_f6_h3610_refused": true,
+    "f4_g4773_refused": true
+  },
+  "live_paid_calls_made": 22,
+  "max_cost_usd_cap": 0.5,
+  "budget_cap_stopped": false,
+  "counts": {
+    "SIGNING": 1,
+    "P2_TOTAL": 21,
+    "P2_SCORED": 18,
+    "P2_UNSCORED_F3": 3,
+    "WHOLE": 21
+  },
+  "total_cost_usd": 0.119507,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "per_call_summary": [
+    {
+      "id": "F-2_R1",
+      "entry_id": "F-2",
+      "scored": true,
+      "rep": 1,
+      "run_num": 72,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "H5959",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 8.2,
+      "cost_usd": 0.004039
+    },
+    {
+      "id": "F-2_R2",
+      "entry_id": "F-2",
+      "scored": true,
+      "rep": 2,
+      "run_num": 72,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "H5959",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "NOT_A_FAULT"
+      ],
+      "elapsed_s": 5.67,
+      "cost_usd": 0.003868
+    },
+    {
+      "id": "F-2_R3",
+      "entry_id": "F-2",
+      "scored": true,
+      "rep": 3,
+      "run_num": 72,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "H5959",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 5.57,
+      "cost_usd": 0.00376
+    },
+    {
+      "id": "F-7_R1",
+      "entry_id": "F-7",
+      "scored": true,
+      "rep": 1,
+      "run_num": 72,
+      "round": "CR4",
+      "max_round": 4,
+      "strong": "H2708",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 4.96,
+      "cost_usd": 0.009088
+    },
+    {
+      "id": "F-7_R2",
+      "entry_id": "F-7",
+      "scored": true,
+      "rep": 2,
+      "run_num": 72,
+      "round": "CR4",
+      "max_round": 4,
+      "strong": "H2708",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 3.81,
+      "cost_usd": 0.009102
+    },
+    {
+      "id": "F-7_R3",
+      "entry_id": "F-7",
+      "scored": true,
+      "rep": 3,
+      "run_num": 72,
+      "round": "CR4",
+      "max_round": 4,
+      "strong": "H2708",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 2.66,
+      "cost_usd": 0.009038
+    },
+    {
+      "id": "T-1_R1",
+      "entry_id": "T-1",
+      "scored": true,
+      "rep": 1,
+      "run_num": 75,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 153,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 10.85,
+      "cost_usd": 0.007164
+    },
+    {
+      "id": "T-1_R2",
+      "entry_id": "T-1",
+      "scored": true,
+      "rep": 2,
+      "run_num": 75,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 153,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 3.08,
+      "cost_usd": 0.006341
+    },
+    {
+      "id": "T-1_R3",
+      "entry_id": "T-1",
+      "scored": true,
+      "rep": 3,
+      "run_num": 75,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 153,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 4.06,
+      "cost_usd": 0.006405
+    },
+    {
+      "id": "T-2_R1",
+      "entry_id": "T-2",
+      "scored": true,
+      "rep": 1,
+      "run_num": 77,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 4.28,
+      "cost_usd": 0.006039
+    },
+    {
+      "id": "T-2_R2",
+      "entry_id": "T-2",
+      "scored": true,
+      "rep": 2,
+      "run_num": 77,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 4.17,
+      "cost_usd": 0.006022
+    },
+    {
+      "id": "T-2_R3",
+      "entry_id": "T-2",
+      "scored": true,
+      "rep": 3,
+      "run_num": 77,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 16.85,
+      "cost_usd": 0.007513
+    },
+    {
+      "id": "T-3_R1",
+      "entry_id": "T-3",
+      "scored": true,
+      "rep": 1,
+      "run_num": 70,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "G3962",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 12.21,
+      "cost_usd": 0.004746
+    },
+    {
+      "id": "T-3_R2",
+      "entry_id": "T-3",
+      "scored": true,
+      "rep": 2,
+      "run_num": 70,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "G3962",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 5.3,
+      "cost_usd": 0.004571
+    },
+    {
+      "id": "T-3_R3",
+      "entry_id": "T-3",
+      "scored": true,
+      "rep": 3,
+      "run_num": 70,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "G3962",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 3.53,
+      "cost_usd": 0.00438
+    },
+    {
+      "id": "T-4_R1",
+      "entry_id": "T-4",
+      "scored": true,
+      "rep": 1,
+      "run_num": 67,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "G1078",
+      "lex_count": 142,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 3.75,
+      "cost_usd": 0.004389
+    },
+    {
+      "id": "T-4_R2",
+      "entry_id": "T-4",
+      "scored": true,
+      "rep": 2,
+      "run_num": 67,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "G1078",
+      "lex_count": 142,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 3.5,
+      "cost_usd": 0.004358
+    },
+    {
+      "id": "T-4_R3",
+      "entry_id": "T-4",
+      "scored": true,
+      "rep": 3,
+      "run_num": 67,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "G1078",
+      "lex_count": 142,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 10.27,
+      "cost_usd": 0.005094
+    },
+    {
+      "id": "F-3_R1",
+      "entry_id": "F-3",
+      "scored": false,
+      "rep": 1,
+      "run_num": 77,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "H2504",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 6.85,
+      "cost_usd": 0.004413
+    },
+    {
+      "id": "F-3_R2",
+      "entry_id": "F-3",
+      "scored": false,
+      "rep": 2,
+      "run_num": 77,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "H2504",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 4.97,
+      "cost_usd": 0.004322
+    },
+    {
+      "id": "F-3_R3",
+      "entry_id": "F-3",
+      "scored": false,
+      "rep": 3,
+      "run_num": 77,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "H2504",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 6.26,
+      "cost_usd": 0.004471
+    }
+  ],
+  "written_files": [
+    {
+      "file": "class3_third_test_21call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_class3_third_test_21call\\class3_third_test_21call_raw_replies.json",
+      "bytes": 39339,
+      "md5": "248a7bdebb1d7815508691b0d4c88692"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_class3_third_test_21call\\sent_payload_samples.json",
+      "bytes": 876052,
+      "md5": "8baae0fe382f82371581473e309b788c"
+    }
+  ]
+}
