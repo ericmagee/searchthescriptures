@@ -14,9 +14,9 @@ const res=[];
 for (const [r,n] of [[72,2],[72,3],[74,2],[75,3],[77,3]]) { const {c,open}=kept(r,n);
  console.log(`P2 run ${r} after Round ${n}`); open.forEach(e=>console.log(`   ${e.step1_idx} ${e.side} [${e.round}] ${e.class} | ${e.quote.slice(0,140)}`));
  res.push({id:`FIXED_P2_RUN${r}_R${n}`,seats:['btd_backup'],requiredArrayKey:'flags',system:b.PHASE2_BACKUP_P2_PROMPT,user:b.buildBackupAuditUserPrompt(c,open,{maxRound:n})}); }
-for (const [r,ns] of [[72,[2,3]],[74,[2]],[75,[3]]]) { const c=cp(r); const steps=[]; let num=1;
- for (const n of ns) for (const e of kept(r,n).open) if(e.side==='DEFENDER'&&e.class==='CLASS 1'&&!steps.some(s=>s.quote===e.quote)) steps.push({num:num++,side:e.side,round:e.round,quote:e.quote,class:e.class,status:'OPEN',entered_after_round:n});
- const ks=b.buildKeystoneVsGrantsEntries(c.rounds,c.canonical_checklist); const k=ks.find(x=>x.side==='DEFENDER'),o=ks.find(x=>x.side!=='DEFENDER');
- console.log(`P4 run ${r}`); steps.forEach(e=>console.log(`   ENTRY ${e.num} [${e.round}] after Round ${e.entered_after_round} | ${e.quote}`));
- res.push({id:`FIXED_P4_RUN${r}_DEFENDER`,seats:['btd_admin','btd_backup'],requiredArrayKey:'items',system:b.PHASE2_KEYSTONE_P4_WITH_STEPS_PROMPT,user:b.buildUserPromptP4Keystone('DEFENDER',k,c.rounds,o,b.phase2StepsThatCanConcede(steps,'DEFENDER'))}); }
+for (const [r,ns,side] of [[72,[2,3],'DEFENDER'],[74,[2],'DEFENDER'],[75,[3],'DEFENDER'],[74,[2],'CHALLENGER'],[77,[3],'CHALLENGER']]) { const c=cp(r); const steps=[]; let num=1;
+ for (const n of ns) for (const e of kept(r,n).open) if(e.side===side&&e.class==='CLASS 1'&&!steps.some(s=>s.quote===e.quote)) steps.push({num:num++,side:e.side,round:e.round,quote:e.quote,class:e.class,status:'OPEN',entered_after_round:n});
+ const ks=b.buildKeystoneVsGrantsEntries(c.rounds,c.canonical_checklist); const k=ks.find(x=>x.side===side),o=ks.find(x=>x.side!==side);
+ console.log(`P4 run ${r} ${side}`); if(!steps.length) throw new Error('no step'); steps.forEach(e=>console.log(`   ENTRY ${e.num} [${e.round}] after Round ${e.entered_after_round} | ${e.quote}`));
+ res.push({id:`FIXED_P4_RUN${r}_${side}`,seats:['btd_admin','btd_backup'],requiredArrayKey:'items',system:b.PHASE2_KEYSTONE_P4_WITH_STEPS_PROMPT,user:b.buildUserPromptP4Keystone(side,k,c.rounds,o,b.phase2StepsThatCanConcede(steps,side))}); }
 fs.writeFileSync(out,JSON.stringify(res,null,1)); console.log('calls',res.reduce((a,x)=>a+x.seats.length,0));
