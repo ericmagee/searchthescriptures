@@ -266,6 +266,8 @@ export interface BadTestimonyValidatedEntry extends BadTestimonyEntry {
   backup_audit_note?: string | null;
   admin_sendback_action?: 'KEEP' | 'REVISE' | 'ACCEPT' | 'NONE';
   admin_sendback_note?: string | null;
+  /** Item D (WALL-17096 #6 / WALL-17098 #3): plain-English note when code set the quote from the block [L4] line. */
+  quote_set_by_code_note?: string | null;
 }
 
 export interface BadTestimonyKeystoneGrantItem {
@@ -2652,6 +2654,10 @@ export function validateCardsDeterministic(
 
     let effectiveQuote = q;
     let effectiveReason = String(e.reason || '');
+    let quoteSetByCodeNote: string | null =
+      typeof e.quote_set_by_code_note === 'string' && e.quote_set_by_code_note.trim()
+        ? e.quote_set_by_code_note.trim()
+        : null;
     let layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
 
     if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
@@ -2691,8 +2697,11 @@ export function validateCardsDeterministic(
             layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
             const codeSetNote =
               'Quote set by code from the block [L4] line because the reader placed the ground in the quote field.';
+            quoteSetByCodeNote = codeSetNote;
             effectiveReason = effectiveReason.trim()
-              ? `${effectiveReason.trim()} ${codeSetNote}`
+              ? effectiveReason.includes(codeSetNote)
+                ? effectiveReason.trim()
+                : `${effectiveReason.trim()} ${codeSetNote}`
               : codeSetNote;
             c1Check = recheck;
           }
@@ -2776,6 +2785,7 @@ export function validateCardsDeterministic(
       ...(typeof e.from_missed_class1_flag_id === 'string'
         ? { from_missed_class1_flag_id: e.from_missed_class1_flag_id }
         : {}),
+      ...(quoteSetByCodeNote ? { quote_set_by_code_note: quoteSetByCodeNote } : {}),
       layer_audit: layerAudit,
     });
   });
@@ -3341,6 +3351,9 @@ export function formatDashboardPartABlock(
         );
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+        if (e.quote_set_by_code_note) {
+          lines.push(e.quote_set_by_code_note);
+        }
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
@@ -4370,6 +4383,9 @@ export function renderBadTestimonyDashboardTranscriptSection(
         `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
       );
       lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
+      if (e.quote_set_by_code_note) {
+        lines.push(`  - **Quote note:** ${e.quote_set_by_code_note}`);
+      }
       if (e.status === 'DISPUTED') {
         if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
         if (e.glm_reading) lines.push(`  - **GLM reading:** ${e.glm_reading}`);
@@ -4528,6 +4544,8 @@ export interface Phase2LedgerEntry {
   glm_reading?: string | null;
   /** Draft 11 D2 (`#5291` Trap #3): verbatim Luna reader reading preserved for disputed entries. */
   luna_reading?: string | null;
+  /** Item D (WALL-17096 #6 / WALL-17098 #3): plain-English note when code set the quote from the block [L4] line. */
+  quote_set_by_code_note?: string | null;
 }
 
 export interface Phase2P5ResponseItem {
@@ -5461,6 +5479,7 @@ export function matchDualReaderEntries(
       const lunaReadText = matchedLuna
         ? `${matchedLuna.status_at_close} (${matchedLuna.class}): ${matchedLuna.card?.establishment || matchedLuna.reason}`
         : 'REVIEWED IN P2: NO OBJECTION';
+      const quoteSetNote = g.quote_set_by_code_note || matchedLuna?.quote_set_by_code_note || null;
       const isNotShown = afterRound === 4;
       const existingMismatchForDual = findExistingMismatch(g.side, g.quote);
       if (existingMismatchForDual) {
@@ -5480,6 +5499,9 @@ export function matchDualReaderEntries(
         existingMismatchForDual.dispute_note = null;
         existingMismatchForDual.glm_reading = glmReadText;
         existingMismatchForDual.luna_reading = lunaReadText;
+        if (quoteSetNote) {
+          existingMismatchForDual.quote_set_by_code_note = quoteSetNote;
+        }
         existingMismatchForDual.count = isNotShown ? 0 : 1;
         existingMismatchForDual.laid_in_rounds = [g.round];
         existingMismatchForDual.laid_quotes = [g.quote];
@@ -5500,6 +5522,7 @@ export function matchDualReaderEntries(
           dispute_kind: null,
           glm_reading: glmReadText,
           luna_reading: lunaReadText,
+          ...(quoteSetNote ? { quote_set_by_code_note: quoteSetNote } : {}),
           count: isNotShown ? 0 : 1,
           laid_in_rounds: [g.round],
           laid_quotes: [g.quote],
@@ -5531,6 +5554,7 @@ export function matchDualReaderEntries(
         luna_reading: diffLuna
           ? `${diffLuna.status_at_close} (${diffLuna.class}): ${diffLuna.card?.establishment || diffLuna.reason}`
           : 'NOT ENTERED',
+        ...(g.quote_set_by_code_note ? { quote_set_by_code_note: g.quote_set_by_code_note } : {}),
       });
     }
   }
@@ -5562,6 +5586,7 @@ export function matchDualReaderEntries(
       dispute_note: 'Luna found entry; GLM did not match same side/line/class.',
       glm_reading: 'NOT ENTERED',
       luna_reading: `${l.status_at_close} (${l.class}): ${l.card?.establishment || l.reason}`,
+      ...(l.quote_set_by_code_note ? { quote_set_by_code_note: l.quote_set_by_code_note } : {}),
     });
   }
 
@@ -8028,6 +8053,7 @@ export interface StudentBadTestimonyReportItem {
   response_round?: BadTestimonyRoundKey | null;
   response_layers_round?: BadTestimonyRoundKey | null;
   response_carries?: string | null;
+  quote_set_by_code_note?: string | null;
 }
 
 export interface StudentBadTestimonyReportPayload {
@@ -8438,6 +8464,7 @@ export function buildStudentBadTestimonyReportJson(
       response_round: entry.response_round ?? null,
       response_layers_round: entry.response_layers_round ?? null,
       response_carries: entry.response_carries ?? null,
+      ...(entry.quote_set_by_code_note ? { quote_set_by_code_note: entry.quote_set_by_code_note } : {}),
     };
   });
 
@@ -8475,6 +8502,9 @@ export function renderStudentBadTestimonyReportSection(
       const it = report.items[i];
       if (i > 0) lines.push('');
       lines.push(`What was said: "${it.quote}" (${it.side_label}, Round ${it.round_num})`);
+      if (it.quote_set_by_code_note) {
+        lines.push(`Note: ${it.quote_set_by_code_note}`);
+      }
       if (it.disputed) {
         lines.push('DISPUTED');
         if (it.glm_reading) lines.push(`GLM reading: ${it.glm_reading}`);

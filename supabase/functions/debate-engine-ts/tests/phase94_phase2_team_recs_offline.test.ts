@@ -24,6 +24,7 @@ import {
   validateCardsDeterministic,
 } from '../core/bad_testimony_dashboard.ts';
 import {
+  runPhase2DualReadingsAfterRound,
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from '../orchestrator/stages_dashboard.ts';
@@ -505,7 +506,7 @@ test('P94-4 (ITEM C -- P3 REFUSAL NOTE + ROLLBACK ISOLATION): P3 refusal note la
   );
 });
 
-test('P94-5 (ITEM D -- WALL-17094 / WALL-17095 #3 / WALL-17096 #6): CLASS1_GROUND_EQUALS_QUOTE repairs to last [L4] mark at or before quoted line with plain-English note', () => {
+test('P94-5 (ITEM D -- WALL-17094 / WALL-17095 #3 / WALL-17096 #6): CLASS1_GROUND_EQUALS_QUOTE repairs to last [L4] mark at or before quoted line and propagates plain-English note through ledger, P3 KEEP, Judges Page, Transcript Dashboard, and Student Report', async () => {
   // Exact Run 75 [CR3] block structure (kept -> "Mary's descent from David is concluded from rows:")
   const r75Cr3 = [
     '## LINK 6: Mary descent from David',
@@ -639,12 +640,99 @@ test('P94-5 (ITEM D -- WALL-17094 / WALL-17095 #3 / WALL-17096 #6): CLASS1_GROUN
   assert.equal(val.rejected_count, 2, 'Run 70 bare [L4] and Run 74 no-[L4] must stay rejected');
   assert.equal(val.kept[0].quote, 'Mary\'s descent from David is concluded from rows:');
   assert.ok(val.kept[0].reason.includes('Quote set by code from the block [L4] line'), 'W3 plain-English code-set-quote note must appear on repaired entry');
+  assert.equal(
+    val.kept[0].quote_set_by_code_note,
+    'Quote set by code from the block [L4] line because the reader placed the ground in the quote field.',
+  );
   assert.equal(val.kept[1].quote, 'Second nearer inference carrying the Davidic flesh through Mary alone:');
   assert.ok(val.kept[2].quote.startsWith('Seed is reckoned to a woman as truly as to a man.'));
   assert.deepEqual(
     val.rejected.map(r => r.reject_code),
     ['CLASS1_GROUND_EQUALS_QUOTE', 'CLASS1_GROUND_EQUALS_QUOTE'],
   );
+
+  // End-to-end propagation proof (Grader #5463 Defect 1): Run 75 [CR3] through runPhase2DualReadingsAfterRound
+  // INCLUDING a P2 flag -> P3 KEEP pass; verify quote_set_by_code_note survives into phase2_ledger,
+  // Judges Page, Transcript Dashboard, and Student Report!
+  const r75Cp = makeBaseCp({
+    stage_cursor: 'PHASE2_READINGS_R3_STEP1',
+    rounds: {
+      CR1: '## DECLARED CHAIN\n1. D1: Christ was conceived without a human father.\n2. DK: Jesus had no biological father.\n' + SAMPLE_ROUNDS.CR1,
+      CR2: SAMPLE_ROUNDS.CR2,
+      CR3: r75Cr3,
+      CR4: '',
+      DR1: '## DECLARED CHAIN\n1. C1: Seed proceeds out of David loins.\n2. CK: Joseph was the biological father.\n' + SAMPLE_ROUNDS.DR1,
+      DR2: SAMPLE_ROUNDS.DR2,
+      DR3: '## LINK C1\n[L1] 2 Samuel 7:12 "seed out of thy bowels"',
+      DR4: '',
+    },
+  });
+  const r75RawEntry = mkC1(
+    'DEFENDER',
+    'CR3',
+    'His begetting is of the Holy Ghost, and Joseph knew her not till the birth.',
+    'CR3: His begetting is of the Holy Ghost, and Joseph knew her not till the birth.',
+  );
+  const r75Transports = makeMockTransports(async req => {
+    if (req.stage === 'BAD_TESTIMONY_P1_R3_GLM' || req.stage === 'BAD_TESTIMONY_P1_R3_LUNA') {
+      return { text: JSON.stringify({ entries: [r75RawEntry] }) };
+    }
+    if (req.stage === 'BAD_TESTIMONY_P2_R3_LUNA') {
+      return {
+        text: JSON.stringify({
+          flags: [
+            {
+              step1_idx: 0,
+              flag_type: 'FLAG_FALSE_POSITIVE',
+              reason_code: 'NOT_A_FAULT',
+              evidence_quote: 'Mary\'s descent from David is concluded from rows:',
+              suggested_curing_quote: null,
+              explanation: 'Advisory flag to exercise P3 KEEP preservation of quote_set_by_code_note.',
+            },
+          ],
+        }),
+      };
+    }
+    if (req.stage === 'BAD_TESTIMONY_P3_R3_GLM') {
+      return {
+        text: JSON.stringify({
+          decisions: [
+            {
+              step1_idx: 0,
+              action: 'KEEP',
+              rationale: 'Entry stands verbatim after code set the quote.',
+              updated_entry: null,
+            },
+          ],
+          missed_class1_decisions: [],
+        }),
+      };
+    }
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+
+  const afterR3 = await runPhase2DualReadingsAfterRound(r75Cp, r75Transports, 3, []);
+  const dashR3 = afterR3.bad_testimony_dashboard!;
+  assert.equal((dashR3.phase2_ledger || []).length, 1);
+  const led0 = dashR3.phase2_ledger![0];
+  assert.equal(led0.quote, 'Mary\'s descent from David is concluded from rows:');
+  assert.equal(led0.status, 'OPEN');
+  assert.equal(led0.count, 1);
+  assert.equal(
+    led0.quote_set_by_code_note,
+    'Quote set by code from the block [L4] line because the reader placed the ground in the quote field.',
+    'quote_set_by_code_note must survive P3 KEEP into phase2_ledger[0]',
+  );
+
+  const judgesPageR3 = formatDashboardPartABlock(dashR3);
+  const transcriptDashR3 = renderBadTestimonyDashboardTranscriptSection(dashR3);
+  const studentJsonR3 = buildStudentBadTestimonyReportJson(dashR3, [], r75Cp.rounds);
+  const studentMdR3 = renderStudentBadTestimonyReportSection(dashR3, [], r75Cp.rounds);
+
+  assert.ok(judgesPageR3.includes('Quote set by code from the block [L4] line'), 'Judges Page must render quote_set_by_code_note');
+  assert.ok(transcriptDashR3.includes('Quote set by code from the block [L4] line'), 'Transcript Dashboard must render quote_set_by_code_note');
+  assert.equal(studentJsonR3?.items[0]?.quote_set_by_code_note, led0.quote_set_by_code_note, 'Student Report JSON must carry quote_set_by_code_note');
+  assert.ok(studentMdR3.includes('Quote set by code from the block [L4] line'), 'Student Report MD must render quote_set_by_code_note');
 });
 
 test('P94-6 (ITEM E -- W4 TWO REQUIRED RETRY-BUDGET SELF-CHAIN TESTS): (1) double failure rolls back once with note; (2) finished reader is never re-called and cost stored once', async () => {
