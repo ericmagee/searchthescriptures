@@ -1,0 +1,136 @@
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -932,7 +932,7 @@
+         addedCosts,
+         warnings,
+         readingNotes,
+-        failNotice: PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', '4'),
++        entryReadingRun: false,
+       });
+       const { entered_conceded_links } = computePhase2ConcedeCounts([], o7.keystoneDecisions, {
+         concedeByCountEnabled: cfg.concedeByCountEnabled,
+@@ -2459,7 +2459,7 @@
+       addedCosts,
+       warnings,
+       readingNotes,
+-      failNotice,
++      entryReadingRun: true,
+       stepDeadlineMs,
+     });
+     keystoneDecisions.push(...o7.keystoneDecisions);
+@@ -2910,7 +2910,7 @@
+   addedCosts: CallCostEntry[];
+   warnings: string[];
+   readingNotes: string[];
+-  failNotice: string;
++  entryReadingRun: boolean;
+   stepDeadlineMs?: number;
+ }): Promise<{
+   order7Posture: Order7PostureSignState | null;
+@@ -2928,9 +2928,17 @@
+     addedCosts,
+     warnings,
+     readingNotes,
+-    failNotice,
+   } = params;
+   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
++  // Same notice as the P4 keystone check: it says the entries were entered only when they were.
++  const entriesEntered =
++    params.entryReadingRun && !readingNotes.some(n => n.startsWith('READING AFTER ROUND 4: NOT COMPLETE.'));
++  const pushKeystoneNotComplete = (side: BadTestimonySide): void => {
++    const note = `KEYSTONE CHECK AFTER ROUND 4 (${side}): NOT COMPLETE. Nothing is conceded from it.${
++      entriesEntered ? ' The entries of that reading were entered, and their headings and counts include them.' : ''
++    }`;
++    if (!readingNotes.includes(note)) readingNotes.push(note);
++  };
+ 
+   const { order7Posture: initialPosture, order7Sort } = await runOrder7PostureAndSort({
+     cp,
+@@ -2946,8 +2954,8 @@
+   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
+ 
+   if (order7Sort.status === 'INCOMPLETE') {
+-    // WALL-17299 #2(b): Lost reading on SORT enters nothing and prints existing reading-not-completed notice.
+-    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
++    // WALL-17299 #2(b): Lost reading on SORT concedes nothing and prints the keystone-check notice for each side.
++    for (const ke of keystoneGrantsEntries) pushKeystoneNotComplete(ke.side);
+     return { order7Posture: initialPosture, order7Sort, order7Keystone, keystoneDecisions };
+   }
+ 
+@@ -3155,7 +3163,7 @@
+       order7Keystone[ke.side] = evaluated.sideState;
+       warnings.push(...evaluated.warnings);
+       if (evaluated.sideState.status === 'INCOMPLETE') {
+-        if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
++        pushKeystoneNotComplete(ke.side);
+         warnings.push(
+           `Order 7 KEYSTONE after Round 4 incomplete for ${ke.side} (terra-C=${cRes.record.attempt_status}: ${
+             cRes.record.error || 'ok'
+--- a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+@@ -932,7 +932,7 @@
+         addedCosts,
+         warnings,
+         readingNotes,
+-        failNotice: PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', '4'),
++        entryReadingRun: false,
+       });
+       const { entered_conceded_links } = computePhase2ConcedeCounts([], o7.keystoneDecisions, {
+         concedeByCountEnabled: cfg.concedeByCountEnabled,
+@@ -2459,7 +2459,7 @@
+       addedCosts,
+       warnings,
+       readingNotes,
+-      failNotice,
++      entryReadingRun: true,
+       stepDeadlineMs,
+     });
+     keystoneDecisions.push(...o7.keystoneDecisions);
+@@ -2910,7 +2910,7 @@
+   addedCosts: CallCostEntry[];
+   warnings: string[];
+   readingNotes: string[];
+-  failNotice: string;
++  entryReadingRun: boolean;
+   stepDeadlineMs?: number;
+ }): Promise<{
+   order7Posture: Order7PostureSignState | null;
+@@ -2928,9 +2928,17 @@
+     addedCosts,
+     warnings,
+     readingNotes,
+-    failNotice,
+   } = params;
+   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
++  // Same notice as the P4 keystone check: it says the entries were entered only when they were.
++  const entriesEntered =
++    params.entryReadingRun && !readingNotes.some(n => n.startsWith('READING AFTER ROUND 4: NOT COMPLETE.'));
++  const pushKeystoneNotComplete = (side: BadTestimonySide): void => {
++    const note = `KEYSTONE CHECK AFTER ROUND 4 (${side}): NOT COMPLETE. Nothing is conceded from it.${
++      entriesEntered ? ' The entries of that reading were entered, and their headings and counts include them.' : ''
++    }`;
++    if (!readingNotes.includes(note)) readingNotes.push(note);
++  };
+ 
+   const { order7Posture: initialPosture, order7Sort } = await runOrder7PostureAndSort({
+     cp,
+@@ -2946,8 +2954,8 @@
+   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
+ 
+   if (order7Sort.status === 'INCOMPLETE') {
+-    // WALL-17299 #2(b): Lost reading on SORT enters nothing and prints existing reading-not-completed notice.
+-    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
++    // WALL-17299 #2(b): Lost reading on SORT concedes nothing and prints the keystone-check notice for each side.
++    for (const ke of keystoneGrantsEntries) pushKeystoneNotComplete(ke.side);
+     return { order7Posture: initialPosture, order7Sort, order7Keystone, keystoneDecisions };
+   }
+ 
+@@ -3155,7 +3163,7 @@
+       order7Keystone[ke.side] = evaluated.sideState;
+       warnings.push(...evaluated.warnings);
+       if (evaluated.sideState.status === 'INCOMPLETE') {
+-        if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
++        pushKeystoneNotComplete(ke.side);
+         warnings.push(
+           `Order 7 KEYSTONE after Round 4 incomplete for ${ke.side} (terra-C=${cRes.record.attempt_status}: ${
+             cRes.record.error || 'ok'
