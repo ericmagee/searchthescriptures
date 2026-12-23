@@ -1,0 +1,24 @@
+--- a/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
++++ b/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
+@@ -1061,7 +1061,7 @@
+ export function stripLeadingPsalmTitle(s: string, isPsalmVerse1 = false): string {
+   const raw = String(s || '').trim();
+   if (!isPsalmVerse1) return raw;
+-  return raw.replace(/^\s*\[[^\]\n]+\]\s*/, '').trim();
++  return raw.replace(/^\s*\[(?:[^\[\]\n]|\[[^\[\]\n]*\])+\]\s*/, '').trim();
+ }
+ 
+ /**
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+@@ -1223,7 +1223,10 @@
+       const kjvStrippedNorm = normKjv(
+         verseTexts.map((t, i) => stripStatementOptionalVerseBrackets(t, isPsalm1Ref(refs[i]))).join(' '),
+       );
++      const ownNotes = verseTexts.flatMap(t => t.slice(stripStatementOptionalVerseBrackets(t, false).length).match(/\[[^\]\n]+\]/g) || []);
++      const quotedNoOwnNotesNorm = normKjv(ownNotes.reduce((s, n) => s.split(n).join(' '), primarySeg));
+       if (
++        quotedNoOwnNotesNorm === kjvNoTrailNorm || quotedNoOwnNotesNorm === kjvStrippedNorm ||
+         quotedRawNorm === kjvNorm ||
+         quotedRawNorm === kjvNoTrailNorm ||
+         quotedRawNorm === kjvNoTitleNorm ||
