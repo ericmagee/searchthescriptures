@@ -1,0 +1,180 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -347,8 +347,7 @@
+   step1_idx: number;
+   code:
+     | 'LOWER_LAYERS_MISMATCH_WARNING'
+-    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4'
+-    | 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET';
++    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4';
+   detail: Record<string, unknown>;
+ }
+ 
+@@ -2391,6 +2390,25 @@
+   };
+ }
+ 
++/**
++ * A CLASS 3 entry says a sense is not on the served sheet. That can be known only of a word the sheet holds:
++ * by Strong's number, by transliteration, or by a KJV rendering listed after ":--".
++ */
++export function class3WordInServedSheet(strongKey: string, sheetMap: Map<string, string>): boolean {
++  const codes = String(strongKey || '').toUpperCase().match(/[GH]\d+/g) || [];
++  if (codes.length) return codes.some(c => sheetMap.has(c));
++  const plain = (t: string) => t.normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
++  const word = plain(String(strongKey || '').replace(/^\s*WORD\s*:/i, ''));
++  if (!word) return false;
++  for (const line of sheetMap.values()) {
++    const head = /^[GH]\d+\s+([^:]+):/i.exec(line);
++    if (head && plain(head[1]) === word) return true;
++    const at = line.indexOf(':--');
++    if (at >= 0 && line.slice(at + 3).split(/[,;.]/).some(x => plain(x.replace(/\([^)]*\)/g, '')) === word)) return true;
++  }
++  return false;
++}
++
+ export function validateCardsDeterministic(
+   entries: unknown[],
+   rounds: Record<string, string | undefined>,
+@@ -2580,12 +2598,9 @@
+       return;
+     }
+ 
+-    if (cls === 'CLASS 3' && /^[GH]\d+$/i.test(strongKey) && sheetMap && !sheetMap.has(strongKey.toUpperCase())) {
+-      diagnostics.push({
+-        step1_idx: idx,
+-        code: 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET',
+-        detail: { strong: strongKey.toUpperCase() },
+-      });
++    if (cls === 'CLASS 3' && sheetMap && !class3WordInServedSheet(strongKey, sheetMap)) {
++      reject('CLASS3_WORD_NOT_IN_SERVED_SHEET');
++      return;
+     }
+ 
+     kept.push({
+--- a/supabase/functions/debate-engine-ts/tests/phase93_phase2_admin_stands_no_objection.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase93_phase2_admin_stands_no_objection.test.ts
+@@ -814,12 +814,12 @@
+   assert.equal(r75Cr1.count, 1);
+   assert.equal(r75Cr1.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+ 
+-  // 3) 6eb_R72 [DR2] CHALLENGER (Oracle) CLASS 3 -> OPEN, count=1, REVIEWED IN P2: NO OBJECTION
+-  const r72Dr2 = results.get('6eb_R72')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR2' && e.class === 'CLASS 3');
+-  assert.ok(r72Dr2, '6eb_R72 [DR2] CHALLENGER CLASS 3 must be present');
+-  assert.equal(r72Dr2.status, 'OPEN');
+-  assert.equal(r72Dr2.count, 1);
+-  assert.equal(r72Dr2.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
++  // 3) 6eb_R72 [DR2] CHALLENGER CLASS 3 (kilayim, H3610): the served sheet holds no entry for the word -> refused
++  assert.equal(
++    results.get('6eb_R72')!.ledger.some(e => e.side === 'CHALLENGER' && e.round === 'DR2' && e.class === 'CLASS 3'),
++    false,
++    '6eb_R72 [DR2] kilayim must not be entered',
++  );
+ 
+   // 4) 6eb_R73 [DR1] and [DR3] CHALLENGER CLASS 1 (both flagged in P2 R4 & kept in P3) -> STAY DISPUTED, count=0
+   const r73Dr1 = results.get('6eb_R73')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR1' && e.class === 'CLASS 1');
+--- a/supabase/functions/debate-engine-ts/tests/phase95_class3_word_on_sheet.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase95_class3_word_on_sheet.test.ts
+@@ -0,0 +1,48 @@
++/**
++ * Phase 95: a CLASS 3 entry is kept only for a word the served sheet holds.
++ */
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { class3WordInServedSheet, validateCardsDeterministic } from '../core/bad_testimony_dashboard.ts';
++
++const sheet = new Map<string, string>([
++  ['H5959', 'H5959 ʻalmâh: feminine of H5958; a lass (as veiled or private); damsel, maid, virgin.'],
++  ['G3933', 'G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.'],
++]);
++const KIL = 'kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))';
++const PAR = 'The word for "virgin" is *parthenos* (G3933, "virgin, maiden who has not known a man").';
++const rounds: any = { CR1: `**[L2]** ${PAR}`, DR2: `**[L2]** ${KIL}` };
++const entry = (side: string, round: string, quote: string, strong: string): any => ({
++  run: 'r', side, round, quote, class: 'CLASS 3', opened_round: round, status_at_close: 'OPEN', curing_quote: null, reason: 'x',
++  card: {
++    l1_verse: 'NONE_CITED',
++    l2_lexicon: { strong, served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
++    l3_support: 'NONE_CITED',
++    l4_footing: { tagged_l4: false, lower_layers_shown: 1, presupposes_final_answer: false, disputed_ground_used: null },
++    establishment: 'e',
++  },
++});
++const run = (e: any) => validateCardsDeterministic([e], rounds, sheet, { enforceClass1DisputedGround: true });
++
++test('Run 72 [DR2] kilayim: the word is not on the sheet, the entry is refused', () => {
++  const v = run(entry('CHALLENGER', 'DR2', KIL, 'WORD:kilʾayim'));
++  assert.equal(v.kept.length, 0);
++  assert.equal(v.rejected[0].reject_code, 'CLASS3_WORD_NOT_IN_SERVED_SHEET');
++  assert.equal(run(entry('CHALLENGER', 'DR2', KIL, 'H3610')).kept.length, 0);
++});
++
++test('Run 75 [CR1] parthenos is kept by number, by transliteration and by KJV rendering', () => {
++  for (const s of ['G3933', 'G3933 parthenos', 'WORD:parthenos', 'WORD:virgin']) {
++    assert.equal(run(entry('DEFENDER', 'CR1', PAR, s)).kept.length, 1, s);
++  }
++});
++
++test('Run 72 [CR1] almah is matched through its accents', () => {
++  assert.equal(class3WordInServedSheet('WORD:almah', sheet), true);
++  assert.equal(class3WordInServedSheet('WORD:', sheet), false);
++});
++
++test('with no sheet handed in, the gate does not run', () => {
++  const v = validateCardsDeterministic([entry('CHALLENGER', 'DR2', KIL, 'H3610')], rounds, null, {});
++  assert.equal(v.kept.length, 1);
++});
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -347,8 +347,7 @@
+   step1_idx: number;
+   code:
+     | 'LOWER_LAYERS_MISMATCH_WARNING'
+-    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4'
+-    | 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET';
++    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4';
+   detail: Record<string, unknown>;
+ }
+ 
+@@ -2391,6 +2390,25 @@
+   };
+ }
+ 
++/**
++ * A CLASS 3 entry says a sense is not on the served sheet. That can be known only of a word the sheet holds:
++ * by Strong's number, by transliteration, or by a KJV rendering listed after ":--".
++ */
++export function class3WordInServedSheet(strongKey: string, sheetMap: Map<string, string>): boolean {
++  const codes = String(strongKey || '').toUpperCase().match(/[GH]\d+/g) || [];
++  if (codes.length) return codes.some(c => sheetMap.has(c));
++  const plain = (t: string) => t.normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
++  const word = plain(String(strongKey || '').replace(/^\s*WORD\s*:/i, ''));
++  if (!word) return false;
++  for (const line of sheetMap.values()) {
++    const head = /^[GH]\d+\s+([^:]+):/i.exec(line);
++    if (head && plain(head[1]) === word) return true;
++    const at = line.indexOf(':--');
++    if (at >= 0 && line.slice(at + 3).split(/[,;.]/).some(x => plain(x.replace(/\([^)]*\)/g, '')) === word)) return true;
++  }
++  return false;
++}
++
+ export function validateCardsDeterministic(
+   entries: unknown[],
+   rounds: Record<string, string | undefined>,
+@@ -2580,12 +2598,9 @@
+       return;
+     }
+ 
+-    if (cls === 'CLASS 3' && /^[GH]\d+$/i.test(strongKey) && sheetMap && !sheetMap.has(strongKey.toUpperCase())) {
+-      diagnostics.push({
+-        step1_idx: idx,
+-        code: 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET',
+-        detail: { strong: strongKey.toUpperCase() },
+-      });
++    if (cls === 'CLASS 3' && sheetMap && !class3WordInServedSheet(strongKey, sheetMap)) {
++      reject('CLASS3_WORD_NOT_IN_SERVED_SHEET');
++      return;
+     }
+ 
+     kept.push({
