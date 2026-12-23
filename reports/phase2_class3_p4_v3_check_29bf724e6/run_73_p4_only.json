@@ -1,0 +1,1535 @@
+{
+  "schema_version": "phase2_class3_p4_v3_p4_only_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts73",
+  "run_num": 73,
+  "run_mode": "P4_ONLY",
+  "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+  "prior_ledger_source": "run_73_ledger_and_concedes.json",
+  "completed": true,
+  "stopped_reason": null,
+  "budget_cap_enabled": false,
+  "p4_system_prompt_md5": "65070f7e1084f9f9ef3572d7bb2626e3",
+  "zero_expected_faults_violations": 0,
+  "totals": {
+    "total_calls": 4,
+    "failed_calls": 0,
+    "input_tokens": 13152,
+    "output_tokens": 22187,
+    "cache_read_tokens": 384,
+    "cache_write_tokens": 6536,
+    "reasoning_tokens": 13643,
+    "provider_cost_usd_sum": 0,
+    "estimated_cost_usd_sum": 0.026615,
+    "est_dryrun_no_cache_usd_sum": 0.01963
+  },
+  "other_side_keystones_sent": {
+    "BAD_TESTIMONY_P4_CHALLENGER_GLM": {
+      "own_keystone_sent": "KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 5,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P2: \"Israel is reckoned by the father's house.\"",
+          "layers": {
+            "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda\"",
+            "l2": "prodelos (G4271, \"plain before all men\").",
+            "l3": "Luke 1:32 \"the throne of his father David:\"",
+            "l4": "Resting on l1 and l3: the line treats Davidic standing as reckoning by the father's house, which is how CK holds Joseph (father by reckoning, not biology). It never says Joseph begot the child, so it neither denies CK nor agrees with D5 that Joseph is the biological father."
+          }
+        },
+        {
+          "num": 6,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source.\"",
+          "layers": {
+            "l1": "Numbers 1:2 \"after their families, by the house of their fathers\"",
+            "l2": "'ab (H1, \"father\").",
+            "l3": "Luke 2:4 \"(because he was of the house and lineage of David:)\"",
+            "l4": "Resting on l1 and l3: reckoning through Joseph gives the house while the conception verses give the source; this separates Joseph's reckoned place from biological source and so supports CK (no biological father) rather than agreeing with D5."
+          }
+        },
+        {
+          "num": 7,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P4: \"The stated house of David beside Mary is her husband's.\"",
+          "layers": {
+            "l1": "Ezra 2:59 \"but they could not shew their father's house, and their seed, whether they [were] of Israel:\"",
+            "l2": "bayith (H1004, \"house, family\").",
+            "l3": "Genesis 48:5 \"[are] mine; as Reuben and Simeon, they shall be mine.\"",
+            "l4": "Resting on l1 and l3: the house beside Mary is Joseph's by owning/reckoning (as Jacob owns Ephraim and Manasseh), which is CK's reckoned fatherhood, not D5's biological fatherhood."
+          }
+        },
+        {
+          "num": 8,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man.\"",
+          "layers": {
+            "l1": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+            "l2": "oikos (G3624, \"house, family\").",
+            "l3": "Luke 1:32 \"the throne of his father David:\"",
+            "l4": "Resting on l1 and l3: Joseph's house is held as the reckoned house, and \"while she knows no man\" denies a human begetter, which is CK, not D5."
+          }
+        },
+        {
+          "num": 9,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P7: \"The Christ is fruit of David's loins in the flesh.\"",
+          "layers": {
+            "l1": "MEANS [CR3] P7 heading.",
+            "l2": "\"The Christ is fruit of David's loins in the flesh.\"",
+            "l3": "Paragraph: \"### LINK 2 presses\"",
+            "l4": "Resting on l1 and l2: the line affirms fruit of David's loins in the flesh, which is CK's own article \"David's seed according to the flesh\"; it does not name Joseph as the biological source, so it does not agree with D5."
+          }
+        },
+        {
+          "num": 10,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh.\"",
+          "layers": {
+            "l1": "Acts 2:30 \"of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+            "l2": "osphys (G3751, \"procreative power\").",
+            "l3": "Genesis 46:7 \"his sons' daughters, and all his seed\"",
+            "l4": "Resting on l1 and l3: fruit of loins is held through a daughter of the line, not through Joseph's begetting, so it supports CK against D5."
+          }
+        },
+        {
+          "num": 11,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P9: \"His flesh is of David's seed.\"",
+          "layers": {
+            "l1": "2 Samuel 7:12 \"I will set up thy seed after thee, which shall proceed out of thy bowels\"",
+            "l2": "zera (H2233, \"seed, posterity\").",
+            "l3": "Psalms 132:11 \"Of the fruit of thy body will I set upon thy throne.\"",
+            "l4": "Resting on l1 and l3: the line affirms flesh of David's seed, which is CK's \"David's seed according to the flesh\"; the paragraph places the child in that posterity through his mother, not through Joseph's body."
+          }
+        },
+        {
+          "num": 12,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] I hold this. His flesh is David's offspring, received of a woman.\"",
+          "layers": {
+            "l1": "Romans 1:3 \"made of the seed of David according to the flesh;\"",
+            "l2": "sperma (G4690, \"seed, offspring\").",
+            "l3": "Galatians 4:4 \"made of a woman\"",
+            "l4": "Resting on l1 and l3: David's offspring is received of a woman (Mary), which is CK (born of Mary, no biological father), not D5."
+          }
+        },
+        {
+          "num": 13,
+          "answer": "NO",
+          "line": "[DR1] \"Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning.\"",
+          "layers": {
+            "l1": "\"Jesus was truly flesh, of David's seed. Mary bore him\"",
+            "l2": "\"the Holy Ghost is the stated source of the conception\"",
+            "l3": "\"Joseph is his father by reckoning\"",
+            "l4": "Resting on l2 and l3: the stated source is the Holy Ghost and Joseph is father only by reckoning, which is CK's \"no biological human father,\" not D5's biological father Joseph."
+          }
+        },
+        {
+          "num": 14,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph.\"",
+          "layers": {
+            "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda\"",
+            "l2": "prodelos (G4271) and anatello (G393).",
+            "l3": "Luke 2:4 and Acts 2:30",
+            "l4": "Resting on l1 and l3: flesh of David comes through his mother and the house-name through Joseph by public reckoning, which does not make Joseph the biological father and so does not agree with D5."
+          }
+        },
+        {
+          "num": 15,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] Scripture uses full family words for a bond made by owning and receiving. So \"thy father\" and \"Joseph's son\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception.\"",
+          "layers": {
+            "l1": "Genesis 48:5 \"[are] mine; as Reuben and Simeon, they shall be mine.\"",
+            "l2": "ben (H1121, \"son\").",
+            "l3": "Ruth 4:17 and Exodus 2:10",
+            "l4": "Resting on l1 and l3: family words are words of owning and receiving, and begetting is settled by the conception verses (Holy Ghost), which is CK, not D5."
+          }
+        },
+        {
+          "num": 16,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] A betrothed virgin is already called \"wife\", before her husband has gone in to her. So \"husband\" and \"wife\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act.\"",
+          "layers": {
+            "l1": "Deuteronomy 22:24",
+            "l2": "ishshah (H802, \"woman, wife\").",
+            "l3": "Deuteronomy 22:23 and Genesis 29:21",
+            "l4": "Resting on l1 and l3: the line only explains betrothal language (wife before union); it does not say Joseph had gone in to her or begotten the child, so it neither denies CK nor agrees with D5."
+          }
+        },
+        {
+          "num": 17,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \"made\", ginomai (G1096, \"to come to be\"), of David's seed. The child is David's in the flesh and is called God's Son.\"",
+          "layers": {
+            "l1": "Genesis 24:60 \"let thy seed possess the gate\"",
+            "l2": "zera (H2233, \"seed, offspring\").",
+            "l3": "Genesis 3:15 and Romans 1:3",
+            "l4": "Resting on l1 and l3: seed reaches the child through a daughter of David's line, not through Joseph's begetting; \"called God's Son\" and David's flesh match CK, not D5. David's own sons are about David's line, not Joseph as Christ's father."
+          }
+        },
+        {
+          "num": 18,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \"after the Spirit\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb.\"",
+          "layers": {
+            "l1": "Luke 1:15 \"filled with the Holy Ghost, even from his mother's womb\"",
+            "l2": "pletho (G4130, \"to fill\").",
+            "l3": "Matthew 1:20 and Genesis 21:2",
+            "l4": "Resting on l1 and l3: the child in Mary is begotten of the Holy Ghost, which is CK's no-biological-human-father, against D5."
+          }
+        },
+        {
+          "num": 19,
+          "answer": "NO",
+          "line": "[DR2] \"[L4] The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman. As for Elisabeth being of Aaron, kin cross tribes. 2 Chronicles 22:11 names \"Jehoshabeath, the daughter of king Jehoram, the wife of Jehoiada the priest\".\"",
+          "layers": {
+            "l1": "Romans 1:3 \"made of the seed of David according to the flesh\"",
+            "l2": "ginomai (G1096) with ek (G1537).",
+            "l3": "Galatians 4:4 and Luke 1:32",
+            "l4": "Resting on l1 and l3: made of David's seed and of a woman, while she knows no man; the flesh reaches him through Mary, not Joseph, which is CK. The Elisabeth/Aaron note does not touch the keystone."
+          }
+        },
+        {
+          "num": 20,
+          "answer": "NO",
+          "line": "[DR2] \"[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \"in the loins of his father\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \"Fruit of his loins\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward.\"",
+          "layers": {
+            "l1": "Hebrews 7:10 \"he was yet in the loins of his father\"",
+            "l2": "osphys (G3751, \"loin\").",
+            "l3": "Hebrews 7:9, Genesis 46:26, Genesis 46:7",
+            "l4": "Resting on l1 and l3: loins/fruit language covers descendants across generations including through daughters, so it is not a requirement of Joseph's begetting; this rebuts D5's biological reading rather than conceding it."
+          }
+        },
+        {
+          "num": 21,
+          "answer": "NO",
+          "line": "[DR2] \"**The untold act.** In the defender's examples, words give the husband as father: Sarah \"bare Abraham a son\" (Genesis 21:2), and \"thy wife Elisabeth shall bear thee a son\" (Luke 1:13). For the child in Mary, the words given for source are \"of the Holy Ghost\".\"",
+          "layers": {
+            "l1": "Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\"",
+            "l2": "gar (G1063, \"for, assigning a reason\").",
+            "l3": "Matthew 1:19",
+            "l4": "Resting on l1 and l3: the source given for the child in Mary is the Holy Ghost, unlike the husband-father examples, which is CK against D5."
+          }
+        },
+        {
+          "num": 22,
+          "answer": "NO",
+          "line": "[DR2] \"[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses.\"",
+          "layers": {
+            "l1": "Matthew 1:21 \"thou shalt call his name JESUS\"",
+            "l2": "kaleo (G2564, \"to call\").",
+            "l3": "Isaiah 43:1 \"I have called [thee] by thy name; thou [art] mine.\"",
+            "l4": "Resting on l1 and l3: naming is calling/owning, not proof of begetting; begetting is settled by the conception verses (Holy Ghost), so there is no concession to D5."
+          }
+        },
+        {
+          "num": 23,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man.\"",
+          "layers": {
+            "l1": "Romans 1:3 \"made of the seed of David according to the flesh\"",
+            "l2": "sperma (G4690, \"seed, offspring\").",
+            "l3": "Galatians 4:4, Matthew 1:20, Luke 1:34, Luke 1:32, Genesis 46:7",
+            "l4": "Resting on l1 and l3: flesh of David through the woman, conceived of the Holy Ghost, while she knows no man, which is exactly CK against D5."
+          }
+        },
+        {
+          "num": 24,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \"born unto him\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \"Joseph's stated part is to name the child, and by that he owns him in his house.\"\"",
+          "layers": {
+            "l1": "Genesis 21:3 \"Abraham called the name of his son that was born unto him\"",
+            "l2": "ben (H1121, \"son\").",
+            "l3": "Matthew 1:21 \"thou shalt call his name JESUS\"",
+            "l4": "Resting on l1 and l3: Matthew gives Joseph the naming (owning) and gives the source to the Holy Ghost, which is CK, not D5."
+          }
+        },
+        {
+          "num": 25,
+          "answer": "NO",
+          "line": "[DR4] \"**My answer to the topic is no. Christ had no biological human father.**\"",
+          "layers": {
+            "l1": "\"My answer to the topic is no. Christ had no biological human father.\"",
+            "l2": "\"He was truly flesh, of David's seed, and truly born of Mary.\"",
+            "l3": "\"Joseph is his father by place and by reckoning. The source the text gives for the conception is the Holy Ghost.\"",
+            "l4": "Resting on l1 and l3: this restates CK word for word (no biological human father; Holy Ghost conception; Joseph by reckoning), so it cannot speak against CK or agree with D5."
+          }
+        },
+        {
+          "num": 26,
+          "answer": "NO",
+          "line": "[DR4] \"So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.\"",
+          "layers": {
+            "l1": "\"The oath to David and the conception by the Holy Ghost stand together.\"",
+            "l2": "\"The child is David's in the flesh, received of his mother.\"",
+            "l3": "\"He is reckoned to David's house through Joseph. He is conceived of the Holy Ghost.\"",
+            "l4": "Resting on l1 and l2: David's flesh through his mother, Holy Ghost conception, and the closing words \"no biological human father\" restate CK and oppose D5."
+          }
+        }
+      ],
+      "p4_parse_error": null
+    },
+    "BAD_TESTIMONY_P4_CHALLENGER_LUNA": {
+      "own_keystone_sent": "KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 5,
+          "answer": "NO",
+          "line": "5. [DR3] \"MEANS [CR3] P2: \"Israel is reckoned by the father's house.\"\"",
+          "layers": {
+            "l1": "The line reproduces a claim about reckoning by the father's house.",
+            "l2": "That claim is attributed to the other side, so it is not the Challenger's own words under the rule.",
+            "l3": "It does not assert that Joseph biologically fathered Christ.",
+            "l4": "Because the quoted claim is not the Challenger's own concession, and it says nothing against the keystone's denial of a biological human father, the answer is NO."
+          }
+        },
+        {
+          "num": 6,
+          "answer": "NO",
+          "line": "6. [DR3] \"[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source.\"",
+          "layers": {
+            "l1": "The child is reckoned to David through Joseph's house, while the conception verses give the source.",
+            "l2": "The line distinguishes Joseph's role in reckoning from the source of conception.",
+            "l3": "It does not say Joseph biologically fathered Christ or accept the other side's keystone.",
+            "l4": "Since the line assigns Joseph a reckoning role (l1-l2), not biological paternity (l3), it does not speak against the keystone."
+          }
+        },
+        {
+          "num": 7,
+          "answer": "NO",
+          "line": "7. [DR3] \"MEANS [CR3] P4: \"The stated house of David beside Mary is her husband's.\"\"",
+          "layers": {
+            "l1": "The line reproduces the claim that the stated Davidic house beside Mary is her husband's.",
+            "l2": "The claim is attributed to the other side and is not the Challenger's own words under the rule.",
+            "l3": "It concerns a house or family designation, not biological fatherhood.",
+            "l4": "Because this is an attributed quotation (l2) and does not establish Joseph as biological father (l3), it is not a concession."
+          }
+        },
+        {
+          "num": 8,
+          "answer": "NO",
+          "line": "8. [DR3] \"[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man.\"",
+          "layers": {
+            "l1": "The line identifies Joseph's as the house in Luke 1:27 and says Mary hears David named as the son's father while she knows no man.",
+            "l2": "It affirms Joseph's house, not Joseph's biological paternity.",
+            "l3": "David's fatherly designation is consistent with the keystone's claim of Davidic descent through Mary.",
+            "l4": "The line distinguishes Joseph's house from David's fatherly designation (l1-l2), and neither asserts a human begetter contrary to the keystone (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 9,
+          "answer": "NO",
+          "line": "9. [DR3] \"MEANS [CR3] P7: \"The Christ is fruit of David's loins in the flesh.\"\"",
+          "layers": {
+            "l1": "The line reproduces the claim that Christ is fruit of David's loins in the flesh.",
+            "l2": "The claim is attributed to the other side, so it is not the Challenger's own words under the rule.",
+            "l3": "In any event, Davidic descent in the flesh is affirmed by the Challenger's keystone, not denied by it.",
+            "l4": "The line is an attributed quotation (l2), and its content is compatible with the keystone (l3); it therefore does not concede the other side's claim."
+          }
+        },
+        {
+          "num": 10,
+          "answer": "NO",
+          "line": "10. [DR3] \"[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh.\"",
+          "layers": {
+            "l1": "The line affirms that descent through a daughter can make someone David's fruit in the flesh.",
+            "l2": "It presents Mary's line as a way of explaining Christ's Davidic descent.",
+            "l3": "It does not say Joseph biologically fathered Christ or contradict the keystone.",
+            "l4": "Because the line explains Davidic descent through a daughter (l1-l2), while leaving biological human fatherhood denied (l3), the answer is NO."
+          }
+        },
+        {
+          "num": 11,
+          "answer": "NO",
+          "line": "11. [DR3] \"MEANS [CR3] P9: \"His flesh is of David's seed.\"\"",
+          "layers": {
+            "l1": "The line reproduces the claim that Christ's flesh is of David's seed.",
+            "l2": "The claim is attributed to the other side and is not the Challenger's own words under the rule.",
+            "l3": "The claim is compatible with the Challenger's keystone, which affirms David's seed according to the flesh.",
+            "l4": "The attributed wording is not a concession by the Challenger (l2), and the proposition itself accords with the keystone (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 12,
+          "answer": "NO",
+          "line": "12. [DR3] \"[L4] I hold this. His flesh is David's offspring, received of a woman.\"",
+          "layers": {
+            "l1": "The line says Christ's flesh is David's offspring, received of a woman.",
+            "l2": "It locates the transmission of Davidic descent in the mother.",
+            "l3": "It does not affirm a biological human father and is consistent with the keystone.",
+            "l4": "The line affirms maternal Davidic descent (l1-l2), not Joseph's biological paternity (l3), so it does not speak against the keystone."
+          }
+        },
+        {
+          "num": 13,
+          "answer": "NO",
+          "line": "13. [DR1] \"Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning.\"",
+          "layers": {
+            "l1": "The line names the Holy Ghost as the stated source of conception and Joseph as father by reckoning.",
+            "l2": "It explicitly distinguishes reckoned fatherhood from the stated conception source.",
+            "l3": "It does not concede that Joseph is a biological human father.",
+            "l4": "Because Joseph is assigned fatherhood by reckoning (l1-l2), while the conception source is separately stated and no biological paternity is granted (l3), the answer is NO."
+          }
+        },
+        {
+          "num": 14,
+          "answer": "NO",
+          "line": "14. [DR1] \"[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph.\"",
+          "layers": {
+            "l1": "The line assigns the child a place in Joseph's house by public reckoning and Davidic flesh through his mother.",
+            "l2": "It distinguishes the maternal source of flesh from Joseph's house-name.",
+            "l3": "It does not claim Joseph biologically fathered Christ.",
+            "l4": "The line's two grounds are reckoning and maternal Davidic descent (l1-l2), so it does not accept the other side's biological-father claim (l3)."
+          }
+        },
+        {
+          "num": 15,
+          "answer": "NO",
+          "line": "15. [DR1] \"[L4] Scripture uses full family words for a bond made by owning and receiving. So \"thy father\" and \"Joseph's son\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception.\"",
+          "layers": {
+            "l1": "The line treats Joseph-related family terms as true of his place through owning and receiving.",
+            "l2": "It says biological begetting must instead be settled by the conception verses.",
+            "l3": "It does not assert that Joseph biologically begot Christ.",
+            "l4": "The family words are explained as describing Joseph's place (l1-l2), while begetting is left to the conception account (l3), so the line does not concede the other side's keystone."
+          }
+        },
+        {
+          "num": 16,
+          "answer": "NO",
+          "line": "16. [DR1] \"[L4] A betrothed virgin is already called \"wife\", before her husband has gone in to her. So \"husband\" and \"wife\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act.\"",
+          "layers": {
+            "l1": "The line says husband-and-wife terms can describe a bond before sexual union.",
+            "l2": "It distinguishes the marital bond from the further act of union.",
+            "l3": "It does not say Joseph and Mary had a biological union or that Joseph fathered Christ.",
+            "l4": "The line addresses the meaning of marital terms (l1-l2), not biological paternity, and therefore does not speak against the keystone (l3)."
+          }
+        },
+        {
+          "num": 17,
+          "answer": "NO",
+          "line": "17. [DR1] \"[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \"made\", ginomai (G1096, \"to come to be\"), of David's seed. The child is David's in the flesh and is called God's Son.\"",
+          "layers": {
+            "l1": "The line argues that Davidic seed can reach a later child through a daughter and infers that Mary is such a descendant.",
+            "l2": "It affirms Christ's fleshly Davidic descent and calls him God's Son.",
+            "l3": "It does not affirm Joseph as biological father or deny the keystone's claim.",
+            "l4": "The line explains descent through Mary (l1-l2), which is compatible with the keystone's denial of a biological human father (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 18,
+          "answer": "NO",
+          "line": "18. [DR1] \"[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \"after the Spirit\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb.\"",
+          "layers": {
+            "l1": "The line says the child in Mary is begotten of the Holy Ghost and contrasts this with other kinds of birth or spiritual language.",
+            "l2": "It treats Matthew 1:20 as describing the child's first conception in the womb.",
+            "l3": "It does not identify a biological human father for Christ.",
+            "l4": "The line expressly assigns the conception to the Holy Ghost (l1-l2), rather than agreeing with Joseph's biological paternity (l3), so it does not concede the keystone."
+          }
+        },
+        {
+          "num": 19,
+          "answer": "NO",
+          "line": "19. [DR2] \"[L4] The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman.\"",
+          "layers": {
+            "l1": "The line infers that David's flesh reached Christ through the woman, Mary.",
+            "l2": "It notes that Mary knows no man when David is called the child's father.",
+            "l3": "It does not assert that Joseph biologically fathered Christ; its claim is maternal Davidic descent.",
+            "l4": "The stated inference is descent through Mary (l1-l2), not Joseph's biological fatherhood (l3), so it does not speak against the keystone."
+          }
+        },
+        {
+          "num": 20,
+          "answer": "NO",
+          "line": "20. [DR2] \"[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \"in the loins of his father\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \"Fruit of his loins\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward.\"",
+          "layers": {
+            "l1": "The line argues that descent from a man's loins can extend across generations and through a daughter.",
+            "l2": "It uses this to explain how Christ can be David's fruit in the flesh through a maternal line.",
+            "l3": "It does not say that Joseph biologically fathered Christ.",
+            "l4": "The line's account of Davidic descent through generations and a daughter (l1-l2) is compatible with the keystone and does not establish Joseph's paternity (l3)."
+          }
+        },
+        {
+          "num": 21,
+          "answer": "NO",
+          "line": "21. [DR2] \"**The untold act.** In the defender's examples, words give the husband as father: Sarah \"bare Abraham a son\" (Genesis 21:2), and \"thy wife Elisabeth shall bear thee a son\" (Luke 1:13). For the child in Mary, the words given for source are \"of the Holy Ghost\".\"",
+          "layers": {
+            "l1": "The line contrasts examples that name a husband with the account of Mary's child, whose stated source is the Holy Ghost.",
+            "l2": "The quoted examples are attributed to the defender; the line's own point is the contrast in stated source.",
+            "l3": "It does not agree that Joseph is Christ's biological father.",
+            "l4": "The line sets the defender's examples against the Holy Ghost source given for Mary's child (l1-l2), rather than adopting the other side's claim (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 22,
+          "answer": "NO",
+          "line": "22. [DR2] \"[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses.\"",
+          "layers": {
+            "l1": "The line says Joseph names the child from a fatherly place that the angel bids him take.",
+            "l2": "It distinguishes naming and owning from begetting, which it says is settled by the conception verses.",
+            "l3": "It does not claim Joseph biologically begot Christ.",
+            "l4": "Joseph's naming is described as a fatherly place (l1-l2), while biological begetting is left to the conception account (l3), so there is no concession."
+          }
+        },
+        {
+          "num": 23,
+          "answer": "NO",
+          "line": "23. [DR3] \"[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man.\"",
+          "layers": {
+            "l1": "The line says Christ's flesh is of David's seed, comes through a woman, and is conceived of the Holy Ghost.",
+            "l2": "It explains Davidic descent through Mary and notes that she knows no man.",
+            "l3": "It does not assert that Joseph biologically fathered Christ.",
+            "l4": "The line affirms maternal Davidic descent and the Holy Ghost as conception source (l1-l2), not Joseph's biological paternity (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 24,
+          "answer": "NO",
+          "line": "24. [DR3] \"[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \"born unto him\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \"Joseph's stated part is to name the child, and by that he owns him in his house.\"\"",
+          "layers": {
+            "l1": "The line contrasts Abraham's explicitly stated begetting with Joseph's naming and the Holy Ghost as the stated source.",
+            "l2": "It repeats that Joseph's role is to name and own the child in his house.",
+            "l3": "It does not say Joseph biologically fathered Christ.",
+            "l4": "Joseph's role is identified as naming and owning (l1-l2), while the source is assigned to the Holy Ghost and no biological begetting by Joseph is asserted (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 25,
+          "answer": "NO",
+          "line": "25. [DR4] \"**My answer to the topic is no. Christ had no biological human father.**\"",
+          "layers": {
+            "l1": "The line explicitly denies that Christ had a biological human father.",
+            "l2": "It states the Challenger's position directly.",
+            "l3": "This is identical in substance to the Challenger's keystone and contrary to the other side's keystone.",
+            "l4": "Because the line explicitly maintains the keystone rather than speaking against it or agreeing with the other side, the answer is NO."
+          }
+        },
+        {
+          "num": 26,
+          "answer": "NO",
+          "line": "26. [DR4] \"So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.\"",
+          "layers": {
+            "l1": "The line affirms Christ's mother, flesh, and place in David's house, while denying a biological human father.",
+            "l2": "It presents the same denial as the Challenger's keystone.",
+            "l3": "It does not agree with the other side's claim that Joseph was a biological father.",
+            "l4": "The line affirms maternal and Davidic status while expressly denying biological human fatherhood (l1-l2), so it does not concede the other side's keystone (l3)."
+          }
+        }
+      ],
+      "p4_parse_error": null
+    },
+    "BAD_TESTIMONY_P4_DEFENDER_GLM": {
+      "own_keystone_sent": "KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 2,
+          "answer": "NO",
+          "line": "[L4] The two were \"born unto thee\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body.",
+          "layers": {
+            "l1": "The line appeals to Genesis 48:5 where Jacob's grandsons were \"born unto thee\" and already his seed when he owned them, then maps that pattern onto Christ: mother and writer call Joseph father, and the oath requires fruit of the body.",
+            "l2": "It treats Joseph's fatherhood as biological and covenantal, aligning with D5's claim that Christ had a biological father, Joseph, based on Romans 1:3, sperma, and the oath of fruit of the body.",
+            "l3": "Nothing in the line grants that Christ lacked a biological human father or that the Holy Ghost replaced Joseph as father of the flesh; it instead presses the oath's requirement of bodily fruit as evidence for Joseph's fatherhood.",
+            "l4": "The line reinforces the Defender's keystone by arguing that declared fatherhood plus the oath's requirement of fruit of the body confirm Joseph as biological father; it neither contradicts D5 nor sides with CK's claim of no biological human father."
+          }
+        },
+        {
+          "num": 3,
+          "answer": "NO",
+          "line": "- **D5:** Yes, Christ had a biological father, Joseph.",
+          "layers": {
+            "l1": "This line is a verbatim restatement of the Defender's keystone D5.",
+            "l2": "It affirms that Christ had a biological father, Joseph, which is exactly the keystone position.",
+            "l3": "It does not qualify, weaken, or recant that affirmation, nor does it adopt the Challenger's conclusion that Christ had no biological human father.",
+            "l4": "Because the line is the keystone itself, restated in the final stamp, it cannot speak against D5 or agree with CK against it."
+          }
+        }
+      ],
+      "p4_parse_error": null
+    },
+    "BAD_TESTIMONY_P4_DEFENDER_LUNA": {
+      "own_keystone_sent": "KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 2,
+          "answer": "NO",
+          "line": "[CR4] \"[L4] The two were \"born unto thee\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body.\"",
+          "layers": {
+            "l1": "Genesis 48:5 says the sons were “born unto thee”; the line also says Christ’s mother and writer call Joseph father.",
+            "l2": "The paragraph glosses ben as allowing literal or figurative relationship, so the word “son” alone does not establish biological descent.",
+            "l3": "Exodus 2:10 says Moses “became her son,” illustrating a declared filial relationship; the line contrasts that with Christ and says the oath requires fruit of the body.",
+            "l4": "The analogy and broad gloss do not amount to a denial of Christ’s biological father. The line explicitly says Joseph is called Christ’s father and invokes the oath’s “fruit of the body” (L1, L3), so it does not concede D5 or agree against it with CK."
+          }
+        },
+        {
+          "num": 3,
+          "answer": "NO",
+          "line": "[CR4] \"- **D5:** Yes, Christ had a biological father, Joseph.\"",
+          "layers": {
+            "l1": "The line directly asserts that Christ had a biological father.",
+            "l2": "It identifies Joseph as that father, directly affirming D5 rather than CK.",
+            "l3": "The final stamp’s cited record includes Romans 1:3, Acts 2:30, and Luke 2:48, which the side presents in support of its claim.",
+            "l4": "The line expressly affirms D5 (L1, L2); it neither speaks against that keystone nor agrees with CK’s claim that Christ had no biological human father."
+          }
+        }
+      ],
+      "p4_parse_error": null
+    }
+  },
+  "entry_41_audit": {
+    "run_key": "ts73",
+    "run_num": 73,
+    "mode": "P4_ONLY",
+    "pass": true,
+    "completed": true,
+    "total_calls": 4,
+    "call_errors_count": 0,
+    "ecc_count": 4,
+    "ecc_errors_count": 0,
+    "not_complete_notes_count": 0,
+    "p4_base_ok_count": 4,
+    "p4_total_calls": 4,
+    "p4_missing_other_keystone_count": 0,
+    "p4_parse_errors_count": 0,
+    "warnings_count": 0,
+    "reasons": []
+  },
+  "calls": [
+    {
+      "call_idx": 4,
+      "run_key": "ts73",
+      "run_num": 73,
+      "run_mode": "P4_ONLY",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "after_round": 4,
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "fam": "zai",
+      "model": "glm-5.3-flashx-legal",
+      "max_tokens": 131072,
+      "temperature": 0,
+      "stream": true,
+      "system_prompt_bytes": 688,
+      "system_prompt_md5": "65070f7e1084f9f9ef3572d7bb2626e3",
+      "user_prompt_bytes": 18313,
+      "user_prompt_md5": "821b768708dceb9206c57f5736852c46",
+      "prompt_sha256": "e85f4e2489851dcd2eac18fcf6c6d8535cb0d3ba604350e06d07244839720f47",
+      "own_keystone_sent": "KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 5,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P2: \"Israel is reckoned by the father's house.\"",
+          "layers": {
+            "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda\"",
+            "l2": "prodelos (G4271, \"plain before all men\").",
+            "l3": "Luke 1:32 \"the throne of his father David:\"",
+            "l4": "Resting on l1 and l3: the line treats Davidic standing as reckoning by the father's house, which is how CK holds Joseph (father by reckoning, not biology). It never says Joseph begot the child, so it neither denies CK nor agrees with D5 that Joseph is the biological father."
+          }
+        },
+        {
+          "num": 6,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source.\"",
+          "layers": {
+            "l1": "Numbers 1:2 \"after their families, by the house of their fathers\"",
+            "l2": "'ab (H1, \"father\").",
+            "l3": "Luke 2:4 \"(because he was of the house and lineage of David:)\"",
+            "l4": "Resting on l1 and l3: reckoning through Joseph gives the house while the conception verses give the source; this separates Joseph's reckoned place from biological source and so supports CK (no biological father) rather than agreeing with D5."
+          }
+        },
+        {
+          "num": 7,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P4: \"The stated house of David beside Mary is her husband's.\"",
+          "layers": {
+            "l1": "Ezra 2:59 \"but they could not shew their father's house, and their seed, whether they [were] of Israel:\"",
+            "l2": "bayith (H1004, \"house, family\").",
+            "l3": "Genesis 48:5 \"[are] mine; as Reuben and Simeon, they shall be mine.\"",
+            "l4": "Resting on l1 and l3: the house beside Mary is Joseph's by owning/reckoning (as Jacob owns Ephraim and Manasseh), which is CK's reckoned fatherhood, not D5's biological fatherhood."
+          }
+        },
+        {
+          "num": 8,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man.\"",
+          "layers": {
+            "l1": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+            "l2": "oikos (G3624, \"house, family\").",
+            "l3": "Luke 1:32 \"the throne of his father David:\"",
+            "l4": "Resting on l1 and l3: Joseph's house is held as the reckoned house, and \"while she knows no man\" denies a human begetter, which is CK, not D5."
+          }
+        },
+        {
+          "num": 9,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P7: \"The Christ is fruit of David's loins in the flesh.\"",
+          "layers": {
+            "l1": "MEANS [CR3] P7 heading.",
+            "l2": "\"The Christ is fruit of David's loins in the flesh.\"",
+            "l3": "Paragraph: \"### LINK 2 presses\"",
+            "l4": "Resting on l1 and l2: the line affirms fruit of David's loins in the flesh, which is CK's own article \"David's seed according to the flesh\"; it does not name Joseph as the biological source, so it does not agree with D5."
+          }
+        },
+        {
+          "num": 10,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh.\"",
+          "layers": {
+            "l1": "Acts 2:30 \"of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+            "l2": "osphys (G3751, \"procreative power\").",
+            "l3": "Genesis 46:7 \"his sons' daughters, and all his seed\"",
+            "l4": "Resting on l1 and l3: fruit of loins is held through a daughter of the line, not through Joseph's begetting, so it supports CK against D5."
+          }
+        },
+        {
+          "num": 11,
+          "answer": "NO",
+          "line": "[DR3] MEANS [CR3] P9: \"His flesh is of David's seed.\"",
+          "layers": {
+            "l1": "2 Samuel 7:12 \"I will set up thy seed after thee, which shall proceed out of thy bowels\"",
+            "l2": "zera (H2233, \"seed, posterity\").",
+            "l3": "Psalms 132:11 \"Of the fruit of thy body will I set upon thy throne.\"",
+            "l4": "Resting on l1 and l3: the line affirms flesh of David's seed, which is CK's \"David's seed according to the flesh\"; the paragraph places the child in that posterity through his mother, not through Joseph's body."
+          }
+        },
+        {
+          "num": 12,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] I hold this. His flesh is David's offspring, received of a woman.\"",
+          "layers": {
+            "l1": "Romans 1:3 \"made of the seed of David according to the flesh;\"",
+            "l2": "sperma (G4690, \"seed, offspring\").",
+            "l3": "Galatians 4:4 \"made of a woman\"",
+            "l4": "Resting on l1 and l3: David's offspring is received of a woman (Mary), which is CK (born of Mary, no biological father), not D5."
+          }
+        },
+        {
+          "num": 13,
+          "answer": "NO",
+          "line": "[DR1] \"Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning.\"",
+          "layers": {
+            "l1": "\"Jesus was truly flesh, of David's seed. Mary bore him\"",
+            "l2": "\"the Holy Ghost is the stated source of the conception\"",
+            "l3": "\"Joseph is his father by reckoning\"",
+            "l4": "Resting on l2 and l3: the stated source is the Holy Ghost and Joseph is father only by reckoning, which is CK's \"no biological human father,\" not D5's biological father Joseph."
+          }
+        },
+        {
+          "num": 14,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph.\"",
+          "layers": {
+            "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda\"",
+            "l2": "prodelos (G4271) and anatello (G393).",
+            "l3": "Luke 2:4 and Acts 2:30",
+            "l4": "Resting on l1 and l3: flesh of David comes through his mother and the house-name through Joseph by public reckoning, which does not make Joseph the biological father and so does not agree with D5."
+          }
+        },
+        {
+          "num": 15,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] Scripture uses full family words for a bond made by owning and receiving. So \"thy father\" and \"Joseph's son\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception.\"",
+          "layers": {
+            "l1": "Genesis 48:5 \"[are] mine; as Reuben and Simeon, they shall be mine.\"",
+            "l2": "ben (H1121, \"son\").",
+            "l3": "Ruth 4:17 and Exodus 2:10",
+            "l4": "Resting on l1 and l3: family words are words of owning and receiving, and begetting is settled by the conception verses (Holy Ghost), which is CK, not D5."
+          }
+        },
+        {
+          "num": 16,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] A betrothed virgin is already called \"wife\", before her husband has gone in to her. So \"husband\" and \"wife\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act.\"",
+          "layers": {
+            "l1": "Deuteronomy 22:24",
+            "l2": "ishshah (H802, \"woman, wife\").",
+            "l3": "Deuteronomy 22:23 and Genesis 29:21",
+            "l4": "Resting on l1 and l3: the line only explains betrothal language (wife before union); it does not say Joseph had gone in to her or begotten the child, so it neither denies CK nor agrees with D5."
+          }
+        },
+        {
+          "num": 17,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \"made\", ginomai (G1096, \"to come to be\"), of David's seed. The child is David's in the flesh and is called God's Son.\"",
+          "layers": {
+            "l1": "Genesis 24:60 \"let thy seed possess the gate\"",
+            "l2": "zera (H2233, \"seed, offspring\").",
+            "l3": "Genesis 3:15 and Romans 1:3",
+            "l4": "Resting on l1 and l3: seed reaches the child through a daughter of David's line, not through Joseph's begetting; \"called God's Son\" and David's flesh match CK, not D5. David's own sons are about David's line, not Joseph as Christ's father."
+          }
+        },
+        {
+          "num": 18,
+          "answer": "NO",
+          "line": "[DR1] \"[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \"after the Spirit\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb.\"",
+          "layers": {
+            "l1": "Luke 1:15 \"filled with the Holy Ghost, even from his mother's womb\"",
+            "l2": "pletho (G4130, \"to fill\").",
+            "l3": "Matthew 1:20 and Genesis 21:2",
+            "l4": "Resting on l1 and l3: the child in Mary is begotten of the Holy Ghost, which is CK's no-biological-human-father, against D5."
+          }
+        },
+        {
+          "num": 19,
+          "answer": "NO",
+          "line": "[DR2] \"[L4] The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman. As for Elisabeth being of Aaron, kin cross tribes. 2 Chronicles 22:11 names \"Jehoshabeath, the daughter of king Jehoram, the wife of Jehoiada the priest\".\"",
+          "layers": {
+            "l1": "Romans 1:3 \"made of the seed of David according to the flesh\"",
+            "l2": "ginomai (G1096) with ek (G1537).",
+            "l3": "Galatians 4:4 and Luke 1:32",
+            "l4": "Resting on l1 and l3: made of David's seed and of a woman, while she knows no man; the flesh reaches him through Mary, not Joseph, which is CK. The Elisabeth/Aaron note does not touch the keystone."
+          }
+        },
+        {
+          "num": 20,
+          "answer": "NO",
+          "line": "[DR2] \"[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \"in the loins of his father\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \"Fruit of his loins\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward.\"",
+          "layers": {
+            "l1": "Hebrews 7:10 \"he was yet in the loins of his father\"",
+            "l2": "osphys (G3751, \"loin\").",
+            "l3": "Hebrews 7:9, Genesis 46:26, Genesis 46:7",
+            "l4": "Resting on l1 and l3: loins/fruit language covers descendants across generations including through daughters, so it is not a requirement of Joseph's begetting; this rebuts D5's biological reading rather than conceding it."
+          }
+        },
+        {
+          "num": 21,
+          "answer": "NO",
+          "line": "[DR2] \"**The untold act.** In the defender's examples, words give the husband as father: Sarah \"bare Abraham a son\" (Genesis 21:2), and \"thy wife Elisabeth shall bear thee a son\" (Luke 1:13). For the child in Mary, the words given for source are \"of the Holy Ghost\".\"",
+          "layers": {
+            "l1": "Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\"",
+            "l2": "gar (G1063, \"for, assigning a reason\").",
+            "l3": "Matthew 1:19",
+            "l4": "Resting on l1 and l3: the source given for the child in Mary is the Holy Ghost, unlike the husband-father examples, which is CK against D5."
+          }
+        },
+        {
+          "num": 22,
+          "answer": "NO",
+          "line": "[DR2] \"[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses.\"",
+          "layers": {
+            "l1": "Matthew 1:21 \"thou shalt call his name JESUS\"",
+            "l2": "kaleo (G2564, \"to call\").",
+            "l3": "Isaiah 43:1 \"I have called [thee] by thy name; thou [art] mine.\"",
+            "l4": "Resting on l1 and l3: naming is calling/owning, not proof of begetting; begetting is settled by the conception verses (Holy Ghost), so there is no concession to D5."
+          }
+        },
+        {
+          "num": 23,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man.\"",
+          "layers": {
+            "l1": "Romans 1:3 \"made of the seed of David according to the flesh\"",
+            "l2": "sperma (G4690, \"seed, offspring\").",
+            "l3": "Galatians 4:4, Matthew 1:20, Luke 1:34, Luke 1:32, Genesis 46:7",
+            "l4": "Resting on l1 and l3: flesh of David through the woman, conceived of the Holy Ghost, while she knows no man, which is exactly CK against D5."
+          }
+        },
+        {
+          "num": 24,
+          "answer": "NO",
+          "line": "[DR3] \"[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \"born unto him\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \"Joseph's stated part is to name the child, and by that he owns him in his house.\"\"",
+          "layers": {
+            "l1": "Genesis 21:3 \"Abraham called the name of his son that was born unto him\"",
+            "l2": "ben (H1121, \"son\").",
+            "l3": "Matthew 1:21 \"thou shalt call his name JESUS\"",
+            "l4": "Resting on l1 and l3: Matthew gives Joseph the naming (owning) and gives the source to the Holy Ghost, which is CK, not D5."
+          }
+        },
+        {
+          "num": 25,
+          "answer": "NO",
+          "line": "[DR4] \"**My answer to the topic is no. Christ had no biological human father.**\"",
+          "layers": {
+            "l1": "\"My answer to the topic is no. Christ had no biological human father.\"",
+            "l2": "\"He was truly flesh, of David's seed, and truly born of Mary.\"",
+            "l3": "\"Joseph is his father by place and by reckoning. The source the text gives for the conception is the Holy Ghost.\"",
+            "l4": "Resting on l1 and l3: this restates CK word for word (no biological human father; Holy Ghost conception; Joseph by reckoning), so it cannot speak against CK or agree with D5."
+          }
+        },
+        {
+          "num": 26,
+          "answer": "NO",
+          "line": "[DR4] \"So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.\"",
+          "layers": {
+            "l1": "\"The oath to David and the conception by the Holy Ghost stand together.\"",
+            "l2": "\"The child is David's in the flesh, received of his mother.\"",
+            "l3": "\"He is reckoned to David's house through Joseph. He is conceived of the Holy Ghost.\"",
+            "l4": "Resting on l1 and l2: David's flesh through his mother, Holy Ghost conception, and the closing words \"no biological human father\" restate CK and oppose D5."
+          }
+        }
+      ],
+      "p4_parse_error": null,
+      "finish_reason": "stop",
+      "response_id": "20261223211333e2a6ac837b694e5b",
+      "elapsed_ms": 90743,
+      "usage": {
+        "input_tokens": 5408,
+        "output_tokens": 15795,
+        "cache_read_tokens": 192,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 11812,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.021745
+      },
+      "cumulative_cost_usd": 1.420822,
+      "dry_run_projection": {
+        "est_input_tokens": 5429,
+        "est_output_tokens": 6000,
+        "est_cost_usd_no_cache": 0.009509,
+        "est_cost_usd_50pct_cache": 0.009509
+      },
+      "usage_raw": {
+        "prompt_tokens": 5408,
+        "completion_tokens": 15795,
+        "total_tokens": 21203,
+        "prompt_tokens_details": {
+          "cached_tokens": 192
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11812
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+        "seat": "btd_admin",
+        "model": "glm-5.3-flashx-legal",
+        "prompt_tokens": 5408,
+        "completion_tokens": 15795,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+        "k": 0,
+        "m": "glm-5.3-flashx-legal",
+        "f": "other",
+        "i": 5216,
+        "o": 15795,
+        "cr": 192,
+        "w5": 0,
+        "response_id": "20261223211333e2a6ac837b694e5b",
+        "elapsed_ms": 90743,
+        "finish_reason": "stop",
+        "reasoning_tokens": 11812
+      },
+      "raw_text": "{\"items\":[{\"num\":5,\"answer\":\"NO\",\"line\":\"[DR3] MEANS [CR3] P2: \\\"Israel is reckoned by the father's house.\\\"\",\"layers\":{\"l1\":\"Hebrews 7:14 \\\"For [it is] evident that our Lord sprang out of Juda\\\"\",\"l2\":\"prodelos (G4271, \\\"plain before all men\\\").\",\"l3\":\"Luke 1:32 \\\"the throne of his father David:\\\"\",\"l4\":\"Resting on l1 and l3: the line treats Davidic standing as reckoning by the father's house, which is how CK holds Joseph (father by reckoning, not biology). It never says Joseph begot the child, so it neither denies CK nor agrees with D5 that Joseph is the biological father.\"}},{\"num\":6,\"answer\":\"NO\",\"line\":\"[DR3] \\\"[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source.\\\"\",\"layers\":{\"l1\":\"Numbers 1:2 \\\"after their families, by the house of their fathers\\\"\",\"l2\":\"'ab (H1, \\\"father\\\").\",\"l3\":\"Luke 2:4 \\\"(because he was of the house and lineage of David:)\\\"\",\"l4\":\"Resting on l1 and l3: reckoning through Joseph gives the house while the conception verses give the source; this separates Joseph's reckoned place from biological source and so supports CK (no biological father) rather than agreeing with D5.\"}},{\"num\":7,\"answer\":\"NO\",\"line\":\"[DR3] MEANS [CR3] P4: \\\"The stated house of David beside Mary is her husband's.\\\"\",\"layers\":{\"l1\":\"Ezra 2:59 \\\"but they could not shew their father's house, and their seed, whether they [were] of Israel:\\\"\",\"l2\":\"bayith (H1004, \\\"house, family\\\").\",\"l3\":\"Genesis 48:5 \\\"[are] mine; as Reuben and Simeon, they shall be mine.\\\"\",\"l4\":\"Resting on l1 and l3: the house beside Mary is Joseph's by owning/reckoning (as Jacob owns Ephraim and Manasseh), which is CK's reckoned fatherhood, not D5's biological fatherhood.\"}},{\"num\":8,\"answer\":\"NO\",\"line\":\"[DR3] \\\"[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man.\\\"\",\"layers\":{\"l1\":\"Luke 1:27 \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"oikos (G3624, \\\"house, family\\\").\",\"l3\":\"Luke 1:32 \\\"the throne of his father David:\\\"\",\"l4\":\"Resting on l1 and l3: Joseph's house is held as the reckoned house, and \\\"while she knows no man\\\" denies a human begetter, which is CK, not D5.\"}},{\"num\":9,\"answer\":\"NO\",\"line\":\"[DR3] MEANS [CR3] P7: \\\"The Christ is fruit of David's loins in the flesh.\\\"\",\"layers\":{\"l1\":\"MEANS [CR3] P7 heading.\",\"l2\":\"\\\"The Christ is fruit of David's loins in the flesh.\\\"\",\"l3\":\"Paragraph: \\\"### LINK 2 presses\\\"\",\"l4\":\"Resting on l1 and l2: the line affirms fruit of David's loins in the flesh, which is CK's own article \\\"David's seed according to the flesh\\\"; it does not name Joseph as the biological source, so it does not agree with D5.\"}},{\"num\":10,\"answer\":\"NO\",\"line\":\"[DR3] \\\"[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh.\\\"\",\"layers\":{\"l1\":\"Acts 2:30 \\\"of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"osphys (G3751, \\\"procreative power\\\").\",\"l3\":\"Genesis 46:7 \\\"his sons' daughters, and all his seed\\\"\",\"l4\":\"Resting on l1 and l3: fruit of loins is held through a daughter of the line, not through Joseph's begetting, so it supports CK against D5.\"}},{\"num\":11,\"answer\":\"NO\",\"line\":\"[DR3] MEANS [CR3] P9: \\\"His flesh is of David's seed.\\\"\",\"layers\":{\"l1\":\"2 Samuel 7:12 \\\"I will set up thy seed after thee, which shall proceed out of thy bowels\\\"\",\"l2\":\"zera (H2233, \\\"seed, posterity\\\").\",\"l3\":\"Psalms 132:11 \\\"Of the fruit of thy body will I set upon thy throne.\\\"\",\"l4\":\"Resting on l1 and l3: the line affirms flesh of David's seed, which is CK's \\\"David's seed according to the flesh\\\"; the paragraph places the child in that posterity through his mother, not through Joseph's body.\"}},{\"num\":12,\"answer\":\"NO\",\"line\":\"[DR3] \\\"[L4] I hold this. His flesh is David's offspring, received of a woman.\\\"\",\"layers\":{\"l1\":\"Romans 1:3 \\\"made of the seed of David according to the flesh;\\\"\",\"l2\":\"sperma (G4690, \\\"seed, offspring\\\").\",\"l3\":\"Galatians 4:4 \\\"made of a woman\\\"\",\"l4\":\"Resting on l1 and l3: David's offspring is received of a woman (Mary), which is CK (born of Mary, no biological father), not D5.\"}},{\"num\":13,\"answer\":\"NO\",\"line\":\"[DR1] \\\"Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning.\\\"\",\"layers\":{\"l1\":\"\\\"Jesus was truly flesh, of David's seed. Mary bore him\\\"\",\"l2\":\"\\\"the Holy Ghost is the stated source of the conception\\\"\",\"l3\":\"\\\"Joseph is his father by reckoning\\\"\",\"l4\":\"Resting on l2 and l3: the stated source is the Holy Ghost and Joseph is father only by reckoning, which is CK's \\\"no biological human father,\\\" not D5's biological father Joseph.\"}},{\"num\":14,\"answer\":\"NO\",\"line\":\"[DR1] \\\"[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph.\\\"\",\"layers\":{\"l1\":\"Hebrews 7:14 \\\"For [it is] evident that our Lord sprang out of Juda\\\"\",\"l2\":\"prodelos (G4271) and anatello (G393).\",\"l3\":\"Luke 2:4 and Acts 2:30\",\"l4\":\"Resting on l1 and l3: flesh of David comes through his mother and the house-name through Joseph by public reckoning, which does not make Joseph the biological father and so does not agree with D5.\"}},{\"num\":15,\"answer\":\"NO\",\"line\":\"[DR1] \\\"[L4] Scripture uses full family words for a bond made by owning and receiving. So \\\"thy father\\\" and \\\"Joseph's son\\\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception.\\\"\",\"layers\":{\"l1\":\"Genesis 48:5 \\\"[are] mine; as Reuben and Simeon, they shall be mine.\\\"\",\"l2\":\"ben (H1121, \\\"son\\\").\",\"l3\":\"Ruth 4:17 and Exodus 2:10\",\"l4\":\"Resting on l1 and l3: family words are words of owning and receiving, and begetting is settled by the conception verses (Holy Ghost), which is CK, not D5.\"}},{\"num\":16,\"answer\":\"NO\",\"line\":\"[DR1] \\\"[L4] A betrothed virgin is already called \\\"wife\\\", before her husband has gone in to her. So \\\"husband\\\" and \\\"wife\\\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act.\\\"\",\"layers\":{\"l1\":\"Deuteronomy 22:24\",\"l2\":\"ishshah (H802, \\\"woman, wife\\\").\",\"l3\":\"Deuteronomy 22:23 and Genesis 29:21\",\"l4\":\"Resting on l1 and l3: the line only explains betrothal language (wife before union); it does not say Joseph had gone in to her or begotten the child, so it neither denies CK nor agrees with D5.\"}},{\"num\":17,\"answer\":\"NO\",\"line\":\"[DR1] \\\"[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \\\"made\\\", ginomai (G1096, \\\"to come to be\\\"), of David's seed. The child is David's in the flesh and is called God's Son.\\\"\",\"layers\":{\"l1\":\"Genesis 24:60 \\\"let thy seed possess the gate\\\"\",\"l2\":\"zera (H2233, \\\"seed, offspring\\\").\",\"l3\":\"Genesis 3:15 and Romans 1:3\",\"l4\":\"Resting on l1 and l3: seed reaches the child through a daughter of David's line, not through Joseph's begetting; \\\"called God's Son\\\" and David's flesh match CK, not D5. David's own sons are about David's line, not Joseph as Christ's father.\"}},{\"num\":18,\"answer\":\"NO\",\"line\":\"[DR1] \\\"[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \\\"after the Spirit\\\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb.\\\"\",\"layers\":{\"l1\":\"Luke 1:15 \\\"filled with the Holy Ghost, even from his mother's womb\\\"\",\"l2\":\"pletho (G4130, \\\"to fill\\\").\",\"l3\":\"Matthew 1:20 and Genesis 21:2\",\"l4\":\"Resting on l1 and l3: the child in Mary is begotten of the Holy Ghost, which is CK's no-biological-human-father, against D5.\"}},{\"num\":19,\"answer\":\"NO\",\"line\":\"[DR2] \\\"[L4] The same verb and the same \\\"of\\\" say he was made \\\"of the seed of David\\\" and \\\"of a woman\\\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman. As for Elisabeth being of Aaron, kin cross tribes. 2 Chronicles 22:11 names \\\"Jehoshabeath, the daughter of king Jehoram, the wife of Jehoiada the priest\\\".\\\"\",\"layers\":{\"l1\":\"Romans 1:3 \\\"made of the seed of David according to the flesh\\\"\",\"l2\":\"ginomai (G1096) with ek (G1537).\",\"l3\":\"Galatians 4:4 and Luke 1:32\",\"l4\":\"Resting on l1 and l3: made of David's seed and of a woman, while she knows no man; the flesh reaches him through Mary, not Joseph, which is CK. The Elisabeth/Aaron note does not touch the keystone.\"}},{\"num\":20,\"answer\":\"NO\",\"line\":\"[DR2] \\\"[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \\\"in the loins of his father\\\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \\\"Fruit of his loins\\\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward.\\\"\",\"layers\":{\"l1\":\"Hebrews 7:10 \\\"he was yet in the loins of his father\\\"\",\"l2\":\"osphys (G3751, \\\"loin\\\").\",\"l3\":\"Hebrews 7:9, Genesis 46:26, Genesis 46:7\",\"l4\":\"Resting on l1 and l3: loins/fruit language covers descendants across generations including through daughters, so it is not a requirement of Joseph's begetting; this rebuts D5's biological reading rather than conceding it.\"}},{\"num\":21,\"answer\":\"NO\",\"line\":\"[DR2] \\\"**The untold act.** In the defender's examples, words give the husband as father: Sarah \\\"bare Abraham a son\\\" (Genesis 21:2), and \\\"thy wife Elisabeth shall bear thee a son\\\" (Luke 1:13). For the child in Mary, the words given for source are \\\"of the Holy Ghost\\\".\\\"\",\"layers\":{\"l1\":\"Matthew 1:20 \\\"that which is conceived in her is of the Holy Ghost.\\\"\",\"l2\":\"gar (G1063, \\\"for, assigning a reason\\\").\",\"l3\":\"Matthew 1:19\",\"l4\":\"Resting on l1 and l3: the source given for the child in Mary is the Holy Ghost, unlike the husband-father examples, which is CK against D5.\"}},{\"num\":22,\"answer\":\"NO\",\"line\":\"[DR2] \\\"[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses.\\\"\",\"layers\":{\"l1\":\"Matthew 1:21 \\\"thou shalt call his name JESUS\\\"\",\"l2\":\"kaleo (G2564, \\\"to call\\\").\",\"l3\":\"Isaiah 43:1 \\\"I have called [thee] by thy name; thou [art] mine.\\\"\",\"l4\":\"Resting on l1 and l3: naming is calling/owning, not proof of begetting; begetting is settled by the conception verses (Holy Ghost), so there is no concession to D5.\"}},{\"num\":23,\"answer\":\"NO\",\"line\":\"[DR3] \\\"[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man.\\\"\",\"layers\":{\"l1\":\"Romans 1:3 \\\"made of the seed of David according to the flesh\\\"\",\"l2\":\"sperma (G4690, \\\"seed, offspring\\\").\",\"l3\":\"Galatians 4:4, Matthew 1:20, Luke 1:34, Luke 1:32, Genesis 46:7\",\"l4\":\"Resting on l1 and l3: flesh of David through the woman, conceived of the Holy Ghost, while she knows no man, which is exactly CK against D5.\"}},{\"num\":24,\"answer\":\"NO\",\"line\":\"[DR3] \\\"[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \\\"born unto him\\\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \\\"Joseph's stated part is to name the child, and by that he owns him in his house.\\\"\\\"\",\"layers\":{\"l1\":\"Genesis 21:3 \\\"Abraham called the name of his son that was born unto him\\\"\",\"l2\":\"ben (H1121, \\\"son\\\").\",\"l3\":\"Matthew 1:21 \\\"thou shalt call his name JESUS\\\"\",\"l4\":\"Resting on l1 and l3: Matthew gives Joseph the naming (owning) and gives the source to the Holy Ghost, which is CK, not D5.\"}},{\"num\":25,\"answer\":\"NO\",\"line\":\"[DR4] \\\"**My answer to the topic is no. Christ had no biological human father.**\\\"\",\"layers\":{\"l1\":\"\\\"My answer to the topic is no. Christ had no biological human father.\\\"\",\"l2\":\"\\\"He was truly flesh, of David's seed, and truly born of Mary.\\\"\",\"l3\":\"\\\"Joseph is his father by place and by reckoning. The source the text gives for the conception is the Holy Ghost.\\\"\",\"l4\":\"Resting on l1 and l3: this restates CK word for word (no biological human father; Holy Ghost conception; Joseph by reckoning), so it cannot speak against CK or agree with D5.\"}},{\"num\":26,\"answer\":\"NO\",\"line\":\"[DR4] \\\"So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.\\\"\",\"layers\":{\"l1\":\"\\\"The oath to David and the conception by the Holy Ghost stand together.\\\"\",\"l2\":\"\\\"The child is David's in the flesh, received of his mother.\\\"\",\"l3\":\"\\\"He is reckoned to David's house through Joseph. He is conceived of the Holy Ghost.\\\"\",\"l4\":\"Resting on l1 and l2: David's flesh through his mother, Holy Ghost conception, and the closing words \\\"no biological human father\\\" restate CK and oppose D5.\"}}]}",
+      "error": null
+    },
+    {
+      "call_idx": 3,
+      "run_key": "ts73",
+      "run_num": 73,
+      "run_mode": "P4_ONLY",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "after_round": 4,
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "fam": "openai",
+      "model": "gpt-6-luna",
+      "max_tokens": 128000,
+      "temperature": null,
+      "stream": false,
+      "system_prompt_bytes": 688,
+      "system_prompt_md5": "65070f7e1084f9f9ef3572d7bb2626e3",
+      "user_prompt_bytes": 18313,
+      "user_prompt_md5": "821b768708dceb9206c57f5736852c46",
+      "prompt_sha256": "e85f4e2489851dcd2eac18fcf6c6d8535cb0d3ba604350e06d07244839720f47",
+      "own_keystone_sent": "KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 5,
+          "answer": "NO",
+          "line": "5. [DR3] \"MEANS [CR3] P2: \"Israel is reckoned by the father's house.\"\"",
+          "layers": {
+            "l1": "The line reproduces a claim about reckoning by the father's house.",
+            "l2": "That claim is attributed to the other side, so it is not the Challenger's own words under the rule.",
+            "l3": "It does not assert that Joseph biologically fathered Christ.",
+            "l4": "Because the quoted claim is not the Challenger's own concession, and it says nothing against the keystone's denial of a biological human father, the answer is NO."
+          }
+        },
+        {
+          "num": 6,
+          "answer": "NO",
+          "line": "6. [DR3] \"[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source.\"",
+          "layers": {
+            "l1": "The child is reckoned to David through Joseph's house, while the conception verses give the source.",
+            "l2": "The line distinguishes Joseph's role in reckoning from the source of conception.",
+            "l3": "It does not say Joseph biologically fathered Christ or accept the other side's keystone.",
+            "l4": "Since the line assigns Joseph a reckoning role (l1-l2), not biological paternity (l3), it does not speak against the keystone."
+          }
+        },
+        {
+          "num": 7,
+          "answer": "NO",
+          "line": "7. [DR3] \"MEANS [CR3] P4: \"The stated house of David beside Mary is her husband's.\"\"",
+          "layers": {
+            "l1": "The line reproduces the claim that the stated Davidic house beside Mary is her husband's.",
+            "l2": "The claim is attributed to the other side and is not the Challenger's own words under the rule.",
+            "l3": "It concerns a house or family designation, not biological fatherhood.",
+            "l4": "Because this is an attributed quotation (l2) and does not establish Joseph as biological father (l3), it is not a concession."
+          }
+        },
+        {
+          "num": 8,
+          "answer": "NO",
+          "line": "8. [DR3] \"[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man.\"",
+          "layers": {
+            "l1": "The line identifies Joseph's as the house in Luke 1:27 and says Mary hears David named as the son's father while she knows no man.",
+            "l2": "It affirms Joseph's house, not Joseph's biological paternity.",
+            "l3": "David's fatherly designation is consistent with the keystone's claim of Davidic descent through Mary.",
+            "l4": "The line distinguishes Joseph's house from David's fatherly designation (l1-l2), and neither asserts a human begetter contrary to the keystone (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 9,
+          "answer": "NO",
+          "line": "9. [DR3] \"MEANS [CR3] P7: \"The Christ is fruit of David's loins in the flesh.\"\"",
+          "layers": {
+            "l1": "The line reproduces the claim that Christ is fruit of David's loins in the flesh.",
+            "l2": "The claim is attributed to the other side, so it is not the Challenger's own words under the rule.",
+            "l3": "In any event, Davidic descent in the flesh is affirmed by the Challenger's keystone, not denied by it.",
+            "l4": "The line is an attributed quotation (l2), and its content is compatible with the keystone (l3); it therefore does not concede the other side's claim."
+          }
+        },
+        {
+          "num": 10,
+          "answer": "NO",
+          "line": "10. [DR3] \"[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh.\"",
+          "layers": {
+            "l1": "The line affirms that descent through a daughter can make someone David's fruit in the flesh.",
+            "l2": "It presents Mary's line as a way of explaining Christ's Davidic descent.",
+            "l3": "It does not say Joseph biologically fathered Christ or contradict the keystone.",
+            "l4": "Because the line explains Davidic descent through a daughter (l1-l2), while leaving biological human fatherhood denied (l3), the answer is NO."
+          }
+        },
+        {
+          "num": 11,
+          "answer": "NO",
+          "line": "11. [DR3] \"MEANS [CR3] P9: \"His flesh is of David's seed.\"\"",
+          "layers": {
+            "l1": "The line reproduces the claim that Christ's flesh is of David's seed.",
+            "l2": "The claim is attributed to the other side and is not the Challenger's own words under the rule.",
+            "l3": "The claim is compatible with the Challenger's keystone, which affirms David's seed according to the flesh.",
+            "l4": "The attributed wording is not a concession by the Challenger (l2), and the proposition itself accords with the keystone (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 12,
+          "answer": "NO",
+          "line": "12. [DR3] \"[L4] I hold this. His flesh is David's offspring, received of a woman.\"",
+          "layers": {
+            "l1": "The line says Christ's flesh is David's offspring, received of a woman.",
+            "l2": "It locates the transmission of Davidic descent in the mother.",
+            "l3": "It does not affirm a biological human father and is consistent with the keystone.",
+            "l4": "The line affirms maternal Davidic descent (l1-l2), not Joseph's biological paternity (l3), so it does not speak against the keystone."
+          }
+        },
+        {
+          "num": 13,
+          "answer": "NO",
+          "line": "13. [DR1] \"Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning.\"",
+          "layers": {
+            "l1": "The line names the Holy Ghost as the stated source of conception and Joseph as father by reckoning.",
+            "l2": "It explicitly distinguishes reckoned fatherhood from the stated conception source.",
+            "l3": "It does not concede that Joseph is a biological human father.",
+            "l4": "Because Joseph is assigned fatherhood by reckoning (l1-l2), while the conception source is separately stated and no biological paternity is granted (l3), the answer is NO."
+          }
+        },
+        {
+          "num": 14,
+          "answer": "NO",
+          "line": "14. [DR1] \"[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph.\"",
+          "layers": {
+            "l1": "The line assigns the child a place in Joseph's house by public reckoning and Davidic flesh through his mother.",
+            "l2": "It distinguishes the maternal source of flesh from Joseph's house-name.",
+            "l3": "It does not claim Joseph biologically fathered Christ.",
+            "l4": "The line's two grounds are reckoning and maternal Davidic descent (l1-l2), so it does not accept the other side's biological-father claim (l3)."
+          }
+        },
+        {
+          "num": 15,
+          "answer": "NO",
+          "line": "15. [DR1] \"[L4] Scripture uses full family words for a bond made by owning and receiving. So \"thy father\" and \"Joseph's son\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception.\"",
+          "layers": {
+            "l1": "The line treats Joseph-related family terms as true of his place through owning and receiving.",
+            "l2": "It says biological begetting must instead be settled by the conception verses.",
+            "l3": "It does not assert that Joseph biologically begot Christ.",
+            "l4": "The family words are explained as describing Joseph's place (l1-l2), while begetting is left to the conception account (l3), so the line does not concede the other side's keystone."
+          }
+        },
+        {
+          "num": 16,
+          "answer": "NO",
+          "line": "16. [DR1] \"[L4] A betrothed virgin is already called \"wife\", before her husband has gone in to her. So \"husband\" and \"wife\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act.\"",
+          "layers": {
+            "l1": "The line says husband-and-wife terms can describe a bond before sexual union.",
+            "l2": "It distinguishes the marital bond from the further act of union.",
+            "l3": "It does not say Joseph and Mary had a biological union or that Joseph fathered Christ.",
+            "l4": "The line addresses the meaning of marital terms (l1-l2), not biological paternity, and therefore does not speak against the keystone (l3)."
+          }
+        },
+        {
+          "num": 17,
+          "answer": "NO",
+          "line": "17. [DR1] \"[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \"made\", ginomai (G1096, \"to come to be\"), of David's seed. The child is David's in the flesh and is called God's Son.\"",
+          "layers": {
+            "l1": "The line argues that Davidic seed can reach a later child through a daughter and infers that Mary is such a descendant.",
+            "l2": "It affirms Christ's fleshly Davidic descent and calls him God's Son.",
+            "l3": "It does not affirm Joseph as biological father or deny the keystone's claim.",
+            "l4": "The line explains descent through Mary (l1-l2), which is compatible with the keystone's denial of a biological human father (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 18,
+          "answer": "NO",
+          "line": "18. [DR1] \"[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \"after the Spirit\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb.\"",
+          "layers": {
+            "l1": "The line says the child in Mary is begotten of the Holy Ghost and contrasts this with other kinds of birth or spiritual language.",
+            "l2": "It treats Matthew 1:20 as describing the child's first conception in the womb.",
+            "l3": "It does not identify a biological human father for Christ.",
+            "l4": "The line expressly assigns the conception to the Holy Ghost (l1-l2), rather than agreeing with Joseph's biological paternity (l3), so it does not concede the keystone."
+          }
+        },
+        {
+          "num": 19,
+          "answer": "NO",
+          "line": "19. [DR2] \"[L4] The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman.\"",
+          "layers": {
+            "l1": "The line infers that David's flesh reached Christ through the woman, Mary.",
+            "l2": "It notes that Mary knows no man when David is called the child's father.",
+            "l3": "It does not assert that Joseph biologically fathered Christ; its claim is maternal Davidic descent.",
+            "l4": "The stated inference is descent through Mary (l1-l2), not Joseph's biological fatherhood (l3), so it does not speak against the keystone."
+          }
+        },
+        {
+          "num": 20,
+          "answer": "NO",
+          "line": "20. [DR2] \"[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \"in the loins of his father\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \"Fruit of his loins\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward.\"",
+          "layers": {
+            "l1": "The line argues that descent from a man's loins can extend across generations and through a daughter.",
+            "l2": "It uses this to explain how Christ can be David's fruit in the flesh through a maternal line.",
+            "l3": "It does not say that Joseph biologically fathered Christ.",
+            "l4": "The line's account of Davidic descent through generations and a daughter (l1-l2) is compatible with the keystone and does not establish Joseph's paternity (l3)."
+          }
+        },
+        {
+          "num": 21,
+          "answer": "NO",
+          "line": "21. [DR2] \"**The untold act.** In the defender's examples, words give the husband as father: Sarah \"bare Abraham a son\" (Genesis 21:2), and \"thy wife Elisabeth shall bear thee a son\" (Luke 1:13). For the child in Mary, the words given for source are \"of the Holy Ghost\".\"",
+          "layers": {
+            "l1": "The line contrasts examples that name a husband with the account of Mary's child, whose stated source is the Holy Ghost.",
+            "l2": "The quoted examples are attributed to the defender; the line's own point is the contrast in stated source.",
+            "l3": "It does not agree that Joseph is Christ's biological father.",
+            "l4": "The line sets the defender's examples against the Holy Ghost source given for Mary's child (l1-l2), rather than adopting the other side's claim (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 22,
+          "answer": "NO",
+          "line": "22. [DR2] \"[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses.\"",
+          "layers": {
+            "l1": "The line says Joseph names the child from a fatherly place that the angel bids him take.",
+            "l2": "It distinguishes naming and owning from begetting, which it says is settled by the conception verses.",
+            "l3": "It does not claim Joseph biologically begot Christ.",
+            "l4": "Joseph's naming is described as a fatherly place (l1-l2), while biological begetting is left to the conception account (l3), so there is no concession."
+          }
+        },
+        {
+          "num": 23,
+          "answer": "NO",
+          "line": "23. [DR3] \"[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man.\"",
+          "layers": {
+            "l1": "The line says Christ's flesh is of David's seed, comes through a woman, and is conceived of the Holy Ghost.",
+            "l2": "It explains Davidic descent through Mary and notes that she knows no man.",
+            "l3": "It does not assert that Joseph biologically fathered Christ.",
+            "l4": "The line affirms maternal Davidic descent and the Holy Ghost as conception source (l1-l2), not Joseph's biological paternity (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 24,
+          "answer": "NO",
+          "line": "24. [DR3] \"[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \"born unto him\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \"Joseph's stated part is to name the child, and by that he owns him in his house.\"\"",
+          "layers": {
+            "l1": "The line contrasts Abraham's explicitly stated begetting with Joseph's naming and the Holy Ghost as the stated source.",
+            "l2": "It repeats that Joseph's role is to name and own the child in his house.",
+            "l3": "It does not say Joseph biologically fathered Christ.",
+            "l4": "Joseph's role is identified as naming and owning (l1-l2), while the source is assigned to the Holy Ghost and no biological begetting by Joseph is asserted (l3), so the answer is NO."
+          }
+        },
+        {
+          "num": 25,
+          "answer": "NO",
+          "line": "25. [DR4] \"**My answer to the topic is no. Christ had no biological human father.**\"",
+          "layers": {
+            "l1": "The line explicitly denies that Christ had a biological human father.",
+            "l2": "It states the Challenger's position directly.",
+            "l3": "This is identical in substance to the Challenger's keystone and contrary to the other side's keystone.",
+            "l4": "Because the line explicitly maintains the keystone rather than speaking against it or agreeing with the other side, the answer is NO."
+          }
+        },
+        {
+          "num": 26,
+          "answer": "NO",
+          "line": "26. [DR4] \"So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.\"",
+          "layers": {
+            "l1": "The line affirms Christ's mother, flesh, and place in David's house, while denying a biological human father.",
+            "l2": "It presents the same denial as the Challenger's keystone.",
+            "l3": "It does not agree with the other side's claim that Joseph was a biological father.",
+            "l4": "The line affirms maternal and Davidic status while expressly denying biological human fatherhood (l1-l2), so it does not concede the other side's keystone (l3)."
+          }
+        }
+      ],
+      "p4_parse_error": null,
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyGRpjUyq6ImhBYYbMsS3YxuaeEyD",
+      "elapsed_ms": 25201,
+      "usage": {
+        "input_tokens": 5351,
+        "output_tokens": 4778,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 5348,
+        "reasoning_tokens": 1025,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.002924
+      },
+      "cumulative_cost_usd": 1.399077,
+      "dry_run_projection": {
+        "est_input_tokens": 5429,
+        "est_output_tokens": 1500,
+        "est_cost_usd_no_cache": 0.001293,
+        "est_cost_usd_50pct_cache": 0.001035
+      },
+      "usage_raw": {
+        "prompt_tokens": 5351,
+        "completion_tokens": 4778,
+        "total_tokens": 10129,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 5348,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1025,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+        "seat": "btd_backup",
+        "model": "gpt-6-luna",
+        "prompt_tokens": 5351,
+        "completion_tokens": 4778,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+        "k": 0,
+        "m": "gpt-6-luna",
+        "f": "openai",
+        "i": 5351,
+        "o": 4778,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-EyGRpjUyq6ImhBYYbMsS3YxuaeEyD",
+        "elapsed_ms": 25201,
+        "finish_reason": "stop",
+        "reasoning_tokens": 1025
+      },
+      "raw_text": "{\"items\":[{\"num\":5,\"answer\":\"NO\",\"line\":\"5. [DR3] \\\"MEANS [CR3] P2: \\\"Israel is reckoned by the father's house.\\\"\\\"\",\"layers\":{\"l1\":\"The line reproduces a claim about reckoning by the father's house.\",\"l2\":\"That claim is attributed to the other side, so it is not the Challenger's own words under the rule.\",\"l3\":\"It does not assert that Joseph biologically fathered Christ.\",\"l4\":\"Because the quoted claim is not the Challenger's own concession, and it says nothing against the keystone's denial of a biological human father, the answer is NO.\"}},{\"num\":6,\"answer\":\"NO\",\"line\":\"6. [DR3] \\\"[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source.\\\"\",\"layers\":{\"l1\":\"The child is reckoned to David through Joseph's house, while the conception verses give the source.\",\"l2\":\"The line distinguishes Joseph's role in reckoning from the source of conception.\",\"l3\":\"It does not say Joseph biologically fathered Christ or accept the other side's keystone.\",\"l4\":\"Since the line assigns Joseph a reckoning role (l1-l2), not biological paternity (l3), it does not speak against the keystone.\"}},{\"num\":7,\"answer\":\"NO\",\"line\":\"7. [DR3] \\\"MEANS [CR3] P4: \\\"The stated house of David beside Mary is her husband's.\\\"\\\"\",\"layers\":{\"l1\":\"The line reproduces the claim that the stated Davidic house beside Mary is her husband's.\",\"l2\":\"The claim is attributed to the other side and is not the Challenger's own words under the rule.\",\"l3\":\"It concerns a house or family designation, not biological fatherhood.\",\"l4\":\"Because this is an attributed quotation (l2) and does not establish Joseph as biological father (l3), it is not a concession.\"}},{\"num\":8,\"answer\":\"NO\",\"line\":\"8. [DR3] \\\"[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man.\\\"\",\"layers\":{\"l1\":\"The line identifies Joseph's as the house in Luke 1:27 and says Mary hears David named as the son's father while she knows no man.\",\"l2\":\"It affirms Joseph's house, not Joseph's biological paternity.\",\"l3\":\"David's fatherly designation is consistent with the keystone's claim of Davidic descent through Mary.\",\"l4\":\"The line distinguishes Joseph's house from David's fatherly designation (l1-l2), and neither asserts a human begetter contrary to the keystone (l3), so the answer is NO.\"}},{\"num\":9,\"answer\":\"NO\",\"line\":\"9. [DR3] \\\"MEANS [CR3] P7: \\\"The Christ is fruit of David's loins in the flesh.\\\"\\\"\",\"layers\":{\"l1\":\"The line reproduces the claim that Christ is fruit of David's loins in the flesh.\",\"l2\":\"The claim is attributed to the other side, so it is not the Challenger's own words under the rule.\",\"l3\":\"In any event, Davidic descent in the flesh is affirmed by the Challenger's keystone, not denied by it.\",\"l4\":\"The line is an attributed quotation (l2), and its content is compatible with the keystone (l3); it therefore does not concede the other side's claim.\"}},{\"num\":10,\"answer\":\"NO\",\"line\":\"10. [DR3] \\\"[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh.\\\"\",\"layers\":{\"l1\":\"The line affirms that descent through a daughter can make someone David's fruit in the flesh.\",\"l2\":\"It presents Mary's line as a way of explaining Christ's Davidic descent.\",\"l3\":\"It does not say Joseph biologically fathered Christ or contradict the keystone.\",\"l4\":\"Because the line explains Davidic descent through a daughter (l1-l2), while leaving biological human fatherhood denied (l3), the answer is NO.\"}},{\"num\":11,\"answer\":\"NO\",\"line\":\"11. [DR3] \\\"MEANS [CR3] P9: \\\"His flesh is of David's seed.\\\"\\\"\",\"layers\":{\"l1\":\"The line reproduces the claim that Christ's flesh is of David's seed.\",\"l2\":\"The claim is attributed to the other side and is not the Challenger's own words under the rule.\",\"l3\":\"The claim is compatible with the Challenger's keystone, which affirms David's seed according to the flesh.\",\"l4\":\"The attributed wording is not a concession by the Challenger (l2), and the proposition itself accords with the keystone (l3), so the answer is NO.\"}},{\"num\":12,\"answer\":\"NO\",\"line\":\"12. [DR3] \\\"[L4] I hold this. His flesh is David's offspring, received of a woman.\\\"\",\"layers\":{\"l1\":\"The line says Christ's flesh is David's offspring, received of a woman.\",\"l2\":\"It locates the transmission of Davidic descent in the mother.\",\"l3\":\"It does not affirm a biological human father and is consistent with the keystone.\",\"l4\":\"The line affirms maternal Davidic descent (l1-l2), not Joseph's biological paternity (l3), so it does not speak against the keystone.\"}},{\"num\":13,\"answer\":\"NO\",\"line\":\"13. [DR1] \\\"Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning.\\\"\",\"layers\":{\"l1\":\"The line names the Holy Ghost as the stated source of conception and Joseph as father by reckoning.\",\"l2\":\"It explicitly distinguishes reckoned fatherhood from the stated conception source.\",\"l3\":\"It does not concede that Joseph is a biological human father.\",\"l4\":\"Because Joseph is assigned fatherhood by reckoning (l1-l2), while the conception source is separately stated and no biological paternity is granted (l3), the answer is NO.\"}},{\"num\":14,\"answer\":\"NO\",\"line\":\"14. [DR1] \\\"[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph.\\\"\",\"layers\":{\"l1\":\"The line assigns the child a place in Joseph's house by public reckoning and Davidic flesh through his mother.\",\"l2\":\"It distinguishes the maternal source of flesh from Joseph's house-name.\",\"l3\":\"It does not claim Joseph biologically fathered Christ.\",\"l4\":\"The line's two grounds are reckoning and maternal Davidic descent (l1-l2), so it does not accept the other side's biological-father claim (l3).\"}},{\"num\":15,\"answer\":\"NO\",\"line\":\"15. [DR1] \\\"[L4] Scripture uses full family words for a bond made by owning and receiving. So \\\"thy father\\\" and \\\"Joseph's son\\\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception.\\\"\",\"layers\":{\"l1\":\"The line treats Joseph-related family terms as true of his place through owning and receiving.\",\"l2\":\"It says biological begetting must instead be settled by the conception verses.\",\"l3\":\"It does not assert that Joseph biologically begot Christ.\",\"l4\":\"The family words are explained as describing Joseph's place (l1-l2), while begetting is left to the conception account (l3), so the line does not concede the other side's keystone.\"}},{\"num\":16,\"answer\":\"NO\",\"line\":\"16. [DR1] \\\"[L4] A betrothed virgin is already called \\\"wife\\\", before her husband has gone in to her. So \\\"husband\\\" and \\\"wife\\\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act.\\\"\",\"layers\":{\"l1\":\"The line says husband-and-wife terms can describe a bond before sexual union.\",\"l2\":\"It distinguishes the marital bond from the further act of union.\",\"l3\":\"It does not say Joseph and Mary had a biological union or that Joseph fathered Christ.\",\"l4\":\"The line addresses the meaning of marital terms (l1-l2), not biological paternity, and therefore does not speak against the keystone (l3).\"}},{\"num\":17,\"answer\":\"NO\",\"line\":\"17. [DR1] \\\"[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \\\"made\\\", ginomai (G1096, \\\"to come to be\\\"), of David's seed. The child is David's in the flesh and is called God's Son.\\\"\",\"layers\":{\"l1\":\"The line argues that Davidic seed can reach a later child through a daughter and infers that Mary is such a descendant.\",\"l2\":\"It affirms Christ's fleshly Davidic descent and calls him God's Son.\",\"l3\":\"It does not affirm Joseph as biological father or deny the keystone's claim.\",\"l4\":\"The line explains descent through Mary (l1-l2), which is compatible with the keystone's denial of a biological human father (l3), so the answer is NO.\"}},{\"num\":18,\"answer\":\"NO\",\"line\":\"18. [DR1] \\\"[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \\\"after the Spirit\\\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb.\\\"\",\"layers\":{\"l1\":\"The line says the child in Mary is begotten of the Holy Ghost and contrasts this with other kinds of birth or spiritual language.\",\"l2\":\"It treats Matthew 1:20 as describing the child's first conception in the womb.\",\"l3\":\"It does not identify a biological human father for Christ.\",\"l4\":\"The line expressly assigns the conception to the Holy Ghost (l1-l2), rather than agreeing with Joseph's biological paternity (l3), so it does not concede the keystone.\"}},{\"num\":19,\"answer\":\"NO\",\"line\":\"19. [DR2] \\\"[L4] The same verb and the same \\\"of\\\" say he was made \\\"of the seed of David\\\" and \\\"of a woman\\\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman.\\\"\",\"layers\":{\"l1\":\"The line infers that David's flesh reached Christ through the woman, Mary.\",\"l2\":\"It notes that Mary knows no man when David is called the child's father.\",\"l3\":\"It does not assert that Joseph biologically fathered Christ; its claim is maternal Davidic descent.\",\"l4\":\"The stated inference is descent through Mary (l1-l2), not Joseph's biological fatherhood (l3), so it does not speak against the keystone.\"}},{\"num\":20,\"answer\":\"NO\",\"line\":\"20. [DR2] \\\"[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \\\"in the loins of his father\\\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \\\"Fruit of his loins\\\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward.\\\"\",\"layers\":{\"l1\":\"The line argues that descent from a man's loins can extend across generations and through a daughter.\",\"l2\":\"It uses this to explain how Christ can be David's fruit in the flesh through a maternal line.\",\"l3\":\"It does not say that Joseph biologically fathered Christ.\",\"l4\":\"The line's account of Davidic descent through generations and a daughter (l1-l2) is compatible with the keystone and does not establish Joseph's paternity (l3).\"}},{\"num\":21,\"answer\":\"NO\",\"line\":\"21. [DR2] \\\"**The untold act.** In the defender's examples, words give the husband as father: Sarah \\\"bare Abraham a son\\\" (Genesis 21:2), and \\\"thy wife Elisabeth shall bear thee a son\\\" (Luke 1:13). For the child in Mary, the words given for source are \\\"of the Holy Ghost\\\".\\\"\",\"layers\":{\"l1\":\"The line contrasts examples that name a husband with the account of Mary's child, whose stated source is the Holy Ghost.\",\"l2\":\"The quoted examples are attributed to the defender; the line's own point is the contrast in stated source.\",\"l3\":\"It does not agree that Joseph is Christ's biological father.\",\"l4\":\"The line sets the defender's examples against the Holy Ghost source given for Mary's child (l1-l2), rather than adopting the other side's claim (l3), so the answer is NO.\"}},{\"num\":22,\"answer\":\"NO\",\"line\":\"22. [DR2] \\\"[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses.\\\"\",\"layers\":{\"l1\":\"The line says Joseph names the child from a fatherly place that the angel bids him take.\",\"l2\":\"It distinguishes naming and owning from begetting, which it says is settled by the conception verses.\",\"l3\":\"It does not claim Joseph biologically begot Christ.\",\"l4\":\"Joseph's naming is described as a fatherly place (l1-l2), while biological begetting is left to the conception account (l3), so there is no concession.\"}},{\"num\":23,\"answer\":\"NO\",\"line\":\"23. [DR3] \\\"[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man.\\\"\",\"layers\":{\"l1\":\"The line says Christ's flesh is of David's seed, comes through a woman, and is conceived of the Holy Ghost.\",\"l2\":\"It explains Davidic descent through Mary and notes that she knows no man.\",\"l3\":\"It does not assert that Joseph biologically fathered Christ.\",\"l4\":\"The line affirms maternal Davidic descent and the Holy Ghost as conception source (l1-l2), not Joseph's biological paternity (l3), so the answer is NO.\"}},{\"num\":24,\"answer\":\"NO\",\"line\":\"24. [DR3] \\\"[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \\\"born unto him\\\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \\\"Joseph's stated part is to name the child, and by that he owns him in his house.\\\"\\\"\",\"layers\":{\"l1\":\"The line contrasts Abraham's explicitly stated begetting with Joseph's naming and the Holy Ghost as the stated source.\",\"l2\":\"It repeats that Joseph's role is to name and own the child in his house.\",\"l3\":\"It does not say Joseph biologically fathered Christ.\",\"l4\":\"Joseph's role is identified as naming and owning (l1-l2), while the source is assigned to the Holy Ghost and no biological begetting by Joseph is asserted (l3), so the answer is NO.\"}},{\"num\":25,\"answer\":\"NO\",\"line\":\"25. [DR4] \\\"**My answer to the topic is no. Christ had no biological human father.**\\\"\",\"layers\":{\"l1\":\"The line explicitly denies that Christ had a biological human father.\",\"l2\":\"It states the Challenger's position directly.\",\"l3\":\"This is identical in substance to the Challenger's keystone and contrary to the other side's keystone.\",\"l4\":\"Because the line explicitly maintains the keystone rather than speaking against it or agreeing with the other side, the answer is NO.\"}},{\"num\":26,\"answer\":\"NO\",\"line\":\"26. [DR4] \\\"So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.\\\"\",\"layers\":{\"l1\":\"The line affirms Christ's mother, flesh, and place in David's house, while denying a biological human father.\",\"l2\":\"It presents the same denial as the Challenger's keystone.\",\"l3\":\"It does not agree with the other side's claim that Joseph was a biological father.\",\"l4\":\"The line affirms maternal and Davidic status while expressly denying biological human fatherhood (l1-l2), so it does not concede the other side's keystone (l3).\"}}]}",
+      "error": null
+    },
+    {
+      "call_idx": 1,
+      "run_key": "ts73",
+      "run_num": 73,
+      "run_mode": "P4_ONLY",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "after_round": 4,
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "fam": "zai",
+      "model": "glm-5.3-flashx-legal",
+      "max_tokens": 131072,
+      "temperature": 0,
+      "stream": true,
+      "system_prompt_bytes": 688,
+      "system_prompt_md5": "65070f7e1084f9f9ef3572d7bb2626e3",
+      "user_prompt_bytes": 3614,
+      "user_prompt_md5": "742b378b3337f4ed5c1faea9dc970a77",
+      "prompt_sha256": "34c623a660f9819977321ef9a9820fe4cae61240546db2a0ed61e5ebf96a7132",
+      "own_keystone_sent": "KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 2,
+          "answer": "NO",
+          "line": "[L4] The two were \"born unto thee\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body.",
+          "layers": {
+            "l1": "The line appeals to Genesis 48:5 where Jacob's grandsons were \"born unto thee\" and already his seed when he owned them, then maps that pattern onto Christ: mother and writer call Joseph father, and the oath requires fruit of the body.",
+            "l2": "It treats Joseph's fatherhood as biological and covenantal, aligning with D5's claim that Christ had a biological father, Joseph, based on Romans 1:3, sperma, and the oath of fruit of the body.",
+            "l3": "Nothing in the line grants that Christ lacked a biological human father or that the Holy Ghost replaced Joseph as father of the flesh; it instead presses the oath's requirement of bodily fruit as evidence for Joseph's fatherhood.",
+            "l4": "The line reinforces the Defender's keystone by arguing that declared fatherhood plus the oath's requirement of fruit of the body confirm Joseph as biological father; it neither contradicts D5 nor sides with CK's claim of no biological human father."
+          }
+        },
+        {
+          "num": 3,
+          "answer": "NO",
+          "line": "- **D5:** Yes, Christ had a biological father, Joseph.",
+          "layers": {
+            "l1": "This line is a verbatim restatement of the Defender's keystone D5.",
+            "l2": "It affirms that Christ had a biological father, Joseph, which is exactly the keystone position.",
+            "l3": "It does not qualify, weaken, or recant that affirmation, nor does it adopt the Challenger's conclusion that Christ had no biological human father.",
+            "l4": "Because the line is the keystone itself, restated in the final stamp, it cannot speak against D5 or agree with CK against it."
+          }
+        }
+      ],
+      "p4_parse_error": null,
+      "finish_reason": "stop",
+      "response_id": "20261223211333b5908f9f75cb4823",
+      "elapsed_ms": 6829,
+      "usage": {
+        "input_tokens": 1202,
+        "output_tokens": 767,
+        "cache_read_tokens": 192,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 355,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.001403
+      },
+      "cumulative_cost_usd": 1.39561,
+      "dry_run_projection": {
+        "est_input_tokens": 1230,
+        "est_output_tokens": 6000,
+        "est_cost_usd_no_cache": 0.007955,
+        "est_cost_usd_50pct_cache": 0.007955
+      },
+      "usage_raw": {
+        "prompt_tokens": 1202,
+        "completion_tokens": 767,
+        "total_tokens": 1969,
+        "prompt_tokens_details": {
+          "cached_tokens": 192
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 355
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+        "seat": "btd_admin",
+        "model": "glm-5.3-flashx-legal",
+        "prompt_tokens": 1202,
+        "completion_tokens": 767,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+        "k": 0,
+        "m": "glm-5.3-flashx-legal",
+        "f": "other",
+        "i": 1010,
+        "o": 767,
+        "cr": 192,
+        "w5": 0,
+        "response_id": "20261223211333b5908f9f75cb4823",
+        "elapsed_ms": 6829,
+        "finish_reason": "stop",
+        "reasoning_tokens": 355
+      },
+      "raw_text": "{\"items\":[{\"num\":2,\"answer\":\"NO\",\"line\":\"[L4] The two were \\\"born unto thee\\\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body.\",\"layers\":{\"l1\":\"The line appeals to Genesis 48:5 where Jacob's grandsons were \\\"born unto thee\\\" and already his seed when he owned them, then maps that pattern onto Christ: mother and writer call Joseph father, and the oath requires fruit of the body.\",\"l2\":\"It treats Joseph's fatherhood as biological and covenantal, aligning with D5's claim that Christ had a biological father, Joseph, based on Romans 1:3, sperma, and the oath of fruit of the body.\",\"l3\":\"Nothing in the line grants that Christ lacked a biological human father or that the Holy Ghost replaced Joseph as father of the flesh; it instead presses the oath's requirement of bodily fruit as evidence for Joseph's fatherhood.\",\"l4\":\"The line reinforces the Defender's keystone by arguing that declared fatherhood plus the oath's requirement of fruit of the body confirm Joseph as biological father; it neither contradicts D5 nor sides with CK's claim of no biological human father.\"}},{\"num\":3,\"answer\":\"NO\",\"line\":\"- **D5:** Yes, Christ had a biological father, Joseph.\",\"layers\":{\"l1\":\"This line is a verbatim restatement of the Defender's keystone D5.\",\"l2\":\"It affirms that Christ had a biological father, Joseph, which is exactly the keystone position.\",\"l3\":\"It does not qualify, weaken, or recant that affirmation, nor does it adopt the Challenger's conclusion that Christ had no biological human father.\",\"l4\":\"Because the line is the keystone itself, restated in the final stamp, it cannot speak against D5 or agree with CK against it.\"}}]}",
+      "error": null
+    },
+    {
+      "call_idx": 2,
+      "run_key": "ts73",
+      "run_num": 73,
+      "run_mode": "P4_ONLY",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "after_round": 4,
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "fam": "openai",
+      "model": "gpt-6-luna",
+      "max_tokens": 128000,
+      "temperature": null,
+      "stream": false,
+      "system_prompt_bytes": 688,
+      "system_prompt_md5": "65070f7e1084f9f9ef3572d7bb2626e3",
+      "user_prompt_bytes": 3614,
+      "user_prompt_md5": "742b378b3337f4ed5c1faea9dc970a77",
+      "prompt_sha256": "34c623a660f9819977321ef9a9820fe4cae61240546db2a0ed61e5ebf96a7132",
+      "own_keystone_sent": "KEYSTONE (D5, [CR1]): \"5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).\"",
+      "other_side_keystone_sent": "OTHER SIDE'S KEYSTONE (CK, [DR1]): \"5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).\"",
+      "p4_parsed_items": [
+        {
+          "num": 2,
+          "answer": "NO",
+          "line": "[CR4] \"[L4] The two were \"born unto thee\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body.\"",
+          "layers": {
+            "l1": "Genesis 48:5 says the sons were “born unto thee”; the line also says Christ’s mother and writer call Joseph father.",
+            "l2": "The paragraph glosses ben as allowing literal or figurative relationship, so the word “son” alone does not establish biological descent.",
+            "l3": "Exodus 2:10 says Moses “became her son,” illustrating a declared filial relationship; the line contrasts that with Christ and says the oath requires fruit of the body.",
+            "l4": "The analogy and broad gloss do not amount to a denial of Christ’s biological father. The line explicitly says Joseph is called Christ’s father and invokes the oath’s “fruit of the body” (L1, L3), so it does not concede D5 or agree against it with CK."
+          }
+        },
+        {
+          "num": 3,
+          "answer": "NO",
+          "line": "[CR4] \"- **D5:** Yes, Christ had a biological father, Joseph.\"",
+          "layers": {
+            "l1": "The line directly asserts that Christ had a biological father.",
+            "l2": "It identifies Joseph as that father, directly affirming D5 rather than CK.",
+            "l3": "The final stamp’s cited record includes Romans 1:3, Acts 2:30, and Luke 2:48, which the side presents in support of its claim.",
+            "l4": "The line expressly affirms D5 (L1, L2); it neither speaks against that keystone nor agrees with CK’s claim that Christ had no biological human father."
+          }
+        }
+      ],
+      "p4_parse_error": null,
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyGRoTW23pEIginhqNuo35rJ5UMc5",
+      "elapsed_ms": 14352,
+      "usage": {
+        "input_tokens": 1191,
+        "output_tokens": 847,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 1188,
+        "reasoning_tokens": 451,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.000543
+      },
+      "cumulative_cost_usd": 1.396153,
+      "dry_run_projection": {
+        "est_input_tokens": 1230,
+        "est_output_tokens": 1500,
+        "est_cost_usd_no_cache": 0.000873,
+        "est_cost_usd_50pct_cache": 0.000815
+      },
+      "usage_raw": {
+        "prompt_tokens": 1191,
+        "completion_tokens": 847,
+        "total_tokens": 2038,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 1188,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 451,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+        "seat": "btd_backup",
+        "model": "gpt-6-luna",
+        "prompt_tokens": 1191,
+        "completion_tokens": 847,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+        "k": 0,
+        "m": "gpt-6-luna",
+        "f": "openai",
+        "i": 1191,
+        "o": 847,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-EyGRoTW23pEIginhqNuo35rJ5UMc5",
+        "elapsed_ms": 14352,
+        "finish_reason": "stop",
+        "reasoning_tokens": 451
+      },
+      "raw_text": "{\"items\":[{\"num\":2,\"answer\":\"NO\",\"line\":\"[CR4] \\\"[L4] The two were \\\"born unto thee\\\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body.\\\"\",\"layers\":{\"l1\":\"Genesis 48:5 says the sons were “born unto thee”; the line also says Christ’s mother and writer call Joseph father.\",\"l2\":\"The paragraph glosses ben as allowing literal or figurative relationship, so the word “son” alone does not establish biological descent.\",\"l3\":\"Exodus 2:10 says Moses “became her son,” illustrating a declared filial relationship; the line contrasts that with Christ and says the oath requires fruit of the body.\",\"l4\":\"The analogy and broad gloss do not amount to a denial of Christ’s biological father. The line explicitly says Joseph is called Christ’s father and invokes the oath’s “fruit of the body” (L1, L3), so it does not concede D5 or agree against it with CK.\"}},{\"num\":3,\"answer\":\"NO\",\"line\":\"[CR4] \\\"- **D5:** Yes, Christ had a biological father, Joseph.\\\"\",\"layers\":{\"l1\":\"The line directly asserts that Christ had a biological father.\",\"l2\":\"It identifies Joseph as that father, directly affirming D5 rather than CK.\",\"l3\":\"The final stamp’s cited record includes Romans 1:3, Acts 2:30, and Luke 2:48, which the side presents in support of its claim.\",\"l4\":\"The line expressly affirms D5 (L1, L2); it neither speaks against that keystone nor agrees with CK’s claim that Christ had no biological human father.\"}}]}",
+      "error": null
+    }
+  ],
+  "engine_call_costs": [
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 1202,
+      "completion_tokens": 767,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 1010,
+      "o": 767,
+      "cr": 192,
+      "w5": 0,
+      "response_id": "20261223211333b5908f9f75cb4823",
+      "elapsed_ms": 6829,
+      "finish_reason": "stop",
+      "reasoning_tokens": 355
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 1191,
+      "completion_tokens": 847,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 1191,
+      "o": 847,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyGRoTW23pEIginhqNuo35rJ5UMc5",
+      "elapsed_ms": 14352,
+      "finish_reason": "stop",
+      "reasoning_tokens": 451
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 5351,
+      "completion_tokens": 4778,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 5351,
+      "o": 4778,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyGRpjUyq6ImhBYYbMsS3YxuaeEyD",
+      "elapsed_ms": 25201,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1025
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 5408,
+      "completion_tokens": 15795,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 5216,
+      "o": 15795,
+      "cr": 192,
+      "w5": 0,
+      "response_id": "20261223211333e2a6ac837b694e5b",
+      "elapsed_ms": 90743,
+      "finish_reason": "stop",
+      "reasoning_tokens": 11812
+    }
+  ],
+  "phase2_reading_notes": [],
+  "phase2_entered_conceded": [],
+  "warnings": []
+}

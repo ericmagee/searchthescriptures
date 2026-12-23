@@ -1,0 +1,254 @@
+{
+  "schema_version": "phase2_class3_p4_v3_telemetry_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "engine_git_sha": "29bf724e62938bb3371f85d82cbffb6e6a197ee1",
+  "budget_cap_enabled": false,
+  "grand_totals": {
+    "total_calls": 72,
+    "input_tokens": 1221060,
+    "output_tokens": 640985,
+    "cache_read_tokens": 176689,
+    "cache_write_tokens": 582804,
+    "reasoning_tokens": 474598,
+    "total_latency_ms": 3554570,
+    "provider_cost_usd_sum": 0,
+    "estimated_cost_usd_sum": 1.451378,
+    "error_calls": 0
+  },
+  "by_model": {
+    "openai/openai/gpt-6.2-sol": {
+      "calls": 6,
+      "input_tokens": 128606,
+      "output_tokens": 32929,
+      "cache_read_tokens": 46901,
+      "cache_write_tokens": 81687,
+      "reasoning_tokens": 3738,
+      "latency_ms": 393596,
+      "provider_cost_usd": 0,
+      "estimated_cost_usd": 0.612198,
+      "errors": 0
+    },
+    "meta/meta/muse-ember-1.1": {
+      "calls": 8,
+      "input_tokens": 131804,
+      "output_tokens": 160533,
+      "cache_read_tokens": 113056,
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 141564,
+      "latency_ms": 401013,
+      "provider_cost_usd": 0,
+      "estimated_cost_usd": 0.13783,
+      "errors": 0
+    },
+    "openai/gpt-6-luna": {
+      "calls": 30,
+      "input_tokens": 513968,
+      "output_tokens": 98280,
+      "cache_read_tokens": 10652,
+      "cache_write_tokens": 501117,
+      "reasoning_tokens": 46584,
+      "latency_ms": 608123,
+      "provider_cost_usd": 0,
+      "estimated_cost_usd": 0.099524,
+      "errors": 0
+    },
+    "zai/glm-5.3-flashx-legal": {
+      "calls": 28,
+      "input_tokens": 446682,
+      "output_tokens": 349243,
+      "cache_read_tokens": 6080,
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 282712,
+      "latency_ms": 2151838,
+      "provider_cost_usd": 0,
+      "estimated_cost_usd": 0.601826,
+      "errors": 0
+    }
+  },
+  "by_run": {
+    "ts72": {
+      "mode": "WHOLE",
+      "calls": 20,
+      "input_tokens": 484927,
+      "output_tokens": 225591,
+      "cache_read_tokens": 88462,
+      "cache_write_tokens": 218483,
+      "reasoning_tokens": 185357,
+      "latency_ms": 1208987,
+      "estimated_cost_usd": 0.652069,
+      "errors": 0
+    },
+    "ts77": {
+      "mode": "WHOLE",
+      "calls": 24,
+      "input_tokens": 578879,
+      "output_tokens": 231279,
+      "cache_read_tokens": 85795,
+      "cache_write_tokens": 286632,
+      "reasoning_tokens": 198165,
+      "latency_ms": 1283534,
+      "estimated_cost_usd": 0.570038,
+      "errors": 0
+    },
+    "ts66": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 27709,
+      "output_tokens": 27968,
+      "cache_read_tokens": 256,
+      "cache_write_tokens": 13788,
+      "reasoning_tokens": 13178,
+      "latency_ms": 168797,
+      "estimated_cost_usd": 0.035526,
+      "errors": 0
+    },
+    "ts67": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 25180,
+      "output_tokens": 32058,
+      "cache_read_tokens": 256,
+      "cache_write_tokens": 12538,
+      "reasoning_tokens": 16816,
+      "latency_ms": 178214,
+      "estimated_cost_usd": 0.039396,
+      "errors": 0
+    },
+    "ts69": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 37605,
+      "output_tokens": 32947,
+      "cache_read_tokens": 384,
+      "cache_write_tokens": 18711,
+      "reasoning_tokens": 14925,
+      "latency_ms": 179170,
+      "estimated_cost_usd": 0.042855,
+      "errors": 0
+    },
+    "ts70": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 32443,
+      "output_tokens": 42807,
+      "cache_read_tokens": 384,
+      "cache_write_tokens": 16140,
+      "reasoning_tokens": 19832,
+      "latency_ms": 245646,
+      "estimated_cost_usd": 0.054323,
+      "errors": 0
+    },
+    "ts73": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 13152,
+      "output_tokens": 22187,
+      "cache_read_tokens": 384,
+      "cache_write_tokens": 6536,
+      "reasoning_tokens": 13643,
+      "latency_ms": 137125,
+      "estimated_cost_usd": 0.026615,
+      "errors": 0
+    },
+    "ts74": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 16661,
+      "output_tokens": 17828,
+      "cache_read_tokens": 384,
+      "cache_write_tokens": 8326,
+      "reasoning_tokens": 8009,
+      "latency_ms": 99138,
+      "estimated_cost_usd": 0.021419,
+      "errors": 0
+    },
+    "ts75": {
+      "mode": "P4_ONLY",
+      "calls": 4,
+      "input_tokens": 4504,
+      "output_tokens": 8320,
+      "cache_read_tokens": 384,
+      "cache_write_tokens": 1650,
+      "reasoning_tokens": 4673,
+      "latency_ms": 53959,
+      "estimated_cost_usd": 0.009137,
+      "errors": 0
+    }
+  },
+  "dry_run_cost_projection": {
+    "totals": {
+      "est_input_tokens": 1221772,
+      "est_output_tokens": 467600,
+      "est_cost_usd_no_cache": 1.259718,
+      "est_cost_usd_50pct_cache": 1.122018
+    },
+    "by_model": {
+      "openai/openai/gpt-6.2-sol": {
+        "calls": 6,
+        "est_input_tokens": 131209,
+        "est_output_tokens": 21000,
+        "est_cost_usd_no_cache": 0.523616,
+        "est_cost_usd_50pct_cache": 0.420293
+      },
+      "meta/meta/muse-ember-1.1": {
+        "calls": 8,
+        "est_input_tokens": 131846,
+        "est_output_tokens": 28000,
+        "est_cost_usd_no_cache": 0.048769,
+        "est_cost_usd_50pct_cache": 0.03888
+      },
+      "openai/gpt-6-luna": {
+        "calls": 30,
+        "est_input_tokens": 515528,
+        "est_output_tokens": 68600,
+        "est_cost_usd_no_cache": 0.085853,
+        "est_cost_usd_50pct_cache": 0.061365
+      },
+      "zai/glm-5.3-flashx-legal": {
+        "calls": 28,
+        "est_input_tokens": 443189,
+        "est_output_tokens": 350000,
+        "est_cost_usd_no_cache": 0.60148,
+        "est_cost_usd_50pct_cache": 0.60148
+      }
+    },
+    "empirical_out_tokens": {
+      "P1_GLM": 31000,
+      "P3_GLM": 18000,
+      "P4_GLM": 6000,
+      "P5_GLM": 10000,
+      "P1_LUNA": 4200,
+      "P2_LUNA": 3000,
+      "P4_LUNA": 1500,
+      "P5_LUNA": 2200,
+      "ACX_ENF": 3500
+    }
+  },
+  "rate_table_per_1m_usd": {
+    "glm-5.3-flashx-legal": {
+      "in": 0.37,
+      "cache_read": null,
+      "out": 1.25
+    },
+    "gpt-6-luna": {
+      "in": 0.1,
+      "cache_read": 0.005,
+      "out": 0.5
+    },
+    "gpt-6.2-sol": {
+      "in": 1.75,
+      "cache_read": 0.175,
+      "out": 14
+    },
+    "deepseek-flash": {
+      "in": 0.28,
+      "cache_read": 0.028,
+      "out": 0.42
+    },
+    "muse-ember-1.1": {
+      "in": 0.2,
+      "cache_read": 0.05,
+      "out": 0.8
+    }
+  }
+}
