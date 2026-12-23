@@ -800,6 +800,7 @@ export interface DbTransport {
   /** Wave B v3 (`WALL-14695 (c)`): searches `kjv_verses` by `(book, text.ilike.pattern)` matching live n8n `Find Words` so mismatched quotes emit `WORDS ARE AT <ref>` vs `WORDING NOT FOUND IN <book>`. */
   searchKjvVersesByBookPatterns?(queries: Array<{ book: string; pattern: string }>): Promise<VerseRow[]>;
   readOriginalWords?(refs: VerseRef[]): Promise<Array<Record<string, unknown>>>;
+  readKjvWordMap?(refs: VerseRef[]): Promise<Array<Record<string, unknown>>>;
   readLexiconWords?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
   readStrongCounts?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
   readSightLinks?(ids: number[], limit?: number): Promise<Array<Record<string, unknown>>>;

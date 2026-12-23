@@ -223,6 +223,10 @@ function renderBadTestimonyStudentReportCard(rep){
  if(notes.length){
   body+='<div class="item"><div class="g"><span class="sub" style="white-space:normal">Reading notices: '+notes.map(function(n){return esc(n);}).join(' &middot; ')+'</span></div></div>';
  }
+ var addedL2=Array.isArray(rep.unnumbered_l2_added)?rep.unnumbered_l2_added:[];
+ if(addedL2.length){
+  body+='<div class="item"><div class="g"><span class="sub" style="white-space:normal">Lexicon entries added for unnumbered [L2] words: '+addedL2.map(function(a){return '['+esc(a.round||'')+'] '+esc(a.side||'')+': '+esc(a.strongs_number||'')+' ('+esc(a.match_method||'')+') : &ldquo;'+esc(a.l2_words||'')+'&rdquo;';}).join(' &middot; ')+'</span></div></div>';
+ }
  return '<div class="h2">Bad Testimony Report</div><div class="card">'+body+'</div>';
 }
 function odOpen(id){

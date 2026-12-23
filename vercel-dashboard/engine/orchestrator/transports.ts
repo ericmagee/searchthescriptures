@@ -2405,6 +2405,21 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       const chunks = await Promise.all(allQueries.map(q => restGetPaginated(q, false, 1000, 10)));
       return chunks.flat();
     },
+    async readKjvWordMap(refs: VerseRef[]) {
+      if (!refs.length) return [];
+      const verseBatchSize = 20;
+      const allQueries: string[] = [];
+      for (let i = 0; i < refs.length; i += verseBatchSize) {
+        const slice = refs.slice(i, i + verseBatchSize);
+        const { queries } = buildChunkedVerseOrQueries(
+          'kjv_word_map?select=book,chapter,verse,word_position,kjv_word,strongs_number&order=book.asc,chapter.asc,verse.asc,word_position.asc',
+          slice,
+        );
+        allQueries.push(...queries);
+      }
+      const chunks = await Promise.all(allQueries.map(q => restGetPaginated(q, false, 1000, 10)));
+      return chunks.flat();
+    },
     async readLexiconWords(strongs: string[]) {
       const uniq = [...new Set(strongs.map(s => String(s || '').trim().toUpperCase()).filter(Boolean))];
       if (!uniq.length) return [];
@@ -3603,6 +3618,9 @@ export function createMockTransports(
       }));
     },
     async readOriginalWords(_refs: VerseRef[]) {
+      return [];
+    },
+    async readKjvWordMap(_refs: VerseRef[]) {
       return [];
     },
     async readLexiconWords(_strongs: string[]) {
