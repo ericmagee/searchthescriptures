@@ -26,6 +26,7 @@ import {
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
   normalizeOverlapText,
+  ORDER7_KEYSTONE_ROW_NOT_FOUND,
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   p4ReplyNamesPageLine,
@@ -2635,6 +2636,54 @@ export async function runOrder7AfterRound4(params: {
         terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [],
         terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [],
       });
+
+      // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3: resolve whole KJV [L1] verse(s) cited by either
+      // reader on every joined line without altering anything either reader wrote.
+      if (evaluated.sideState.joined_lines.length > 0) {
+        const missingL1Refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+        const seenMissing = new Set<string>();
+        for (const jl of evaluated.sideState.joined_lines) {
+          for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+            for (const r of extractOrder7KeystoneRefs(src)) {
+              if (!otherKjvMap.has(r.key) && !seenMissing.has(r.key)) {
+                seenMissing.add(r.key);
+                missingL1Refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, key: r.key });
+              }
+            }
+          }
+        }
+        if (missingL1Refs.length > 0 && transports.db?.readVersesByRefs) {
+          try {
+            const rows = await transports.db.readVersesByRefs(
+              missingL1Refs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })),
+            );
+            for (const row of rows || []) {
+              if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+                const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+                otherKjvMap.set(key, String(row.text).trim());
+              }
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            warnings.push(`Order 7 kjv_verses [L1] lookup failed for ${ke.side}: ${msg.slice(0, 200)}`);
+          }
+        }
+        for (const jl of evaluated.sideState.joined_lines) {
+          const seenL1 = new Set<string>();
+          const l1Entries: Array<{ ref: string; text: string }> = [];
+          for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+            for (const r of extractOrder7KeystoneRefs(src)) {
+              if (seenL1.has(r.key)) continue;
+              seenL1.add(r.key);
+              const txt = otherKjvMap.get(r.key) || otherKjvMap.get(r.ref.toLowerCase()) || ORDER7_KEYSTONE_ROW_NOT_FOUND;
+              l1Entries.push({ ref: r.ref, text: txt });
+            }
+          }
+          if (l1Entries.length > 0) {
+            jl.l1_kjv_verses = l1Entries;
+          }
+        }
+      }
 
       order7Keystone[ke.side] = evaluated.sideState;
       warnings.push(...evaluated.warnings);

@@ -579,6 +579,7 @@ export interface Order7JoinedLineRecord {
   terra_d_fact: string;
   terra_c_layers: Order7FourLayers;
   terra_d_layers: Order7FourLayers;
+  l1_kjv_verses?: Array<{ ref: string; text: string }>;
 }
 
 export interface Order7DisputedLineRecord {
@@ -3432,6 +3433,9 @@ export function formatDashboardPartABlock(
             );
             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+            for (const l1Line of buildOrder7L1WholeVerseLines(jl, kjvMap)) {
+              lines.push(l1Line);
+            }
           }
           if (ec.source === 'COUNT' && (ec.line_nums || []).length > 0) {
             const countMapped = (ec.line_nums || [])
@@ -8666,6 +8670,57 @@ export function buildUserPromptOrder7Sort(
 export const ORDER7_KEYSTONE_ROWS_HEADING =
   'ROWS NAMED IN THAT KEYSTONE, WHOLE, FROM THE KING JAMES TEXT (the text itself, not words that side wrote):';
 export const ORDER7_KEYSTONE_ROW_NOT_FOUND = 'NOT FOUND IN THE KING JAMES TEXT';
+export const ORDER7_L1_VERSE_CODE_PREFIX = 'KJV [L1] verse (added by code from the King James text):';
+
+/**
+ * Formats whole KJV [L1] verse line(s) added by code under a joined line's two readings
+ * (`WALL-17334 #2`, `WALL-17337 #5`, `WALL-17338 #3`).
+ * Keeps each reader's `[L1]..[L4]` untouched; adds NOTHING when neither reader gave a KJV reference at `[L1]`.
+ */
+export function buildOrder7L1WholeVerseLines(
+  jl: Pick<Order7JoinedLineRecord, 'terra_c_layers' | 'terra_d_layers' | 'l1_kjv_verses'>,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): string[] {
+  const seen = new Set<string>();
+  const orderedRefs: Array<{ ref: string; key: string }> = [];
+  for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+    for (const r of extractOrder7KeystoneRefs(src)) {
+      if (!seen.has(r.key)) {
+        seen.add(r.key);
+        orderedRefs.push({ ref: r.ref, key: r.key });
+      }
+    }
+  }
+  if (orderedRefs.length === 0) return [];
+
+  const lookup = new Map<string, string>();
+  if (kjvMap instanceof Map) {
+    for (const [k, v] of kjvMap.entries()) {
+      const cleanV = String(v ?? '').trim();
+      if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+    }
+  } else if (kjvMap && typeof kjvMap === 'object') {
+    for (const [k, v] of Object.entries(kjvMap)) {
+      const cleanV = String(v ?? '').trim();
+      if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+    }
+  }
+  for (const stored of jl.l1_kjv_verses || []) {
+    const cleanRef = String(stored?.ref || '').trim();
+    const cleanTxt = String(stored?.text || '').trim();
+    if (cleanRef && cleanTxt) {
+      const k = cleanRef.toLowerCase();
+      if (!lookup.has(k) || cleanTxt !== ORDER7_KEYSTONE_ROW_NOT_FOUND) {
+        lookup.set(k, cleanTxt);
+      }
+    }
+  }
+
+  return orderedRefs.map(r => {
+    const text = lookup.get(r.key) || lookup.get(r.ref.toLowerCase()) || ORDER7_KEYSTONE_ROW_NOT_FOUND;
+    return `${ORDER7_L1_VERSE_CODE_PREFIX} ${r.ref} "${text}"`;
+  });
+}
 
 /**
  * Extracts every canonical KJV reference named in a keystone line in exact order of appearance,

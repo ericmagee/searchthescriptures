@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 
 import {
   buildKeystoneVsGrantsEntries,
+  buildOrder7L1WholeVerseLines,
   buildUserPromptOrder7Keystone,
   buildUserPromptOrder7Sort,
   computePhase2ConcedeCounts,
@@ -14,6 +15,7 @@ import {
   formatOrder7ReaderLayersLine,
   ORDER7_KEYSTONE_ROW_NOT_FOUND,
   ORDER7_KEYSTONE_ROWS_HEADING,
+  ORDER7_L1_VERSE_CODE_PREFIX,
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   parseOrder7KeystoneReply,
@@ -1292,4 +1294,122 @@ test('O7-12 (W4 8th test WALL-17321 + W1 WALL-17313 #4 + WALL-17315 Option 1): s
       'Hebrews 7:14 "For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
     ),
   );
+});
+
+test('O7-13 (W1 WALL-17334 #2 + W4 WALL-17337 #5 + W3 WALL-17338 #3): code appends whole KJV [L1] verse(s) under joined readings without altering reader text, adds nothing when no ref given, and fetches missing [L1] refs via readVersesByRefs', async () => {
+  const { entries, lines } = getDefenderCandidateLines();
+  const lineRom = lines.find(l => l.quote.includes('Romans 1:3')) || lines[0];
+
+  // (a) Partial [L1] quotes with refs (same ref deduped + distinct ref preserved in order, Option 1 bracketed note kept)
+  const kjvMap = new Map<string, string>([
+    ['Romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
+    ['Matthew 1:20', 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]'],
+  ]);
+  const l1LinesPartial = buildOrder7L1WholeVerseLines(
+    {
+      terra_c_layers: { l1: 'Romans 1:3 "made of the seed of David"', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'C' },
+      terra_d_layers: { l1: 'Romans 1:3 "seed of David"; Matthew 1:20 "conceived in her"', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'D' },
+    },
+    kjvMap,
+  );
+  assert.deepEqual(l1LinesPartial, [
+    `${ORDER7_L1_VERSE_CODE_PREFIX} Romans 1:3 "${kjvMap.get('Romans 1:3')}"`,
+    `${ORDER7_L1_VERSE_CODE_PREFIX} Matthew 1:20 "${kjvMap.get('Matthew 1:20')}"`,
+  ]);
+
+  // (b) Neither reader gave a KJV reference at [L1] -> add NOTHING
+  const l1LinesNoRef = buildOrder7L1WholeVerseLines(
+    {
+      terra_c_layers: { l1: 'made of the seed of David according to the flesh', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C' },
+      terra_d_layers: { l1: 'NO VERSE', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D' },
+    },
+    kjvMap,
+  );
+  assert.deepEqual(l1LinesNoRef, []);
+
+  // (c) Unfound KJV reference -> NOT FOUND IN THE KING JAMES TEXT
+  const l1LinesMissing = buildOrder7L1WholeVerseLines(
+    {
+      terra_c_layers: { l1: 'Revelation 22:99 "not real"', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C' },
+      terra_d_layers: { l1: 'NO VERSE', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D' },
+    },
+    kjvMap,
+  );
+  assert.deepEqual(l1LinesMissing, [
+    `${ORDER7_L1_VERSE_CODE_PREFIX} Revelation 22:99 "${ORDER7_KEYSTONE_ROW_NOT_FOUND}"`,
+  ]);
+
+  // (d) Live runOrder7AfterRound4 fetches an [L1]-only ref (Acts 2:30, absent from other keystone) via readVersesByRefs,
+  // keeps First reading / Second reading untouched, and renders the whole KJV verse line beneath them.
+  const queriedBatches: Array<Array<{ book: string; chapter: number; verse: number }>> = [];
+  const tL1 = makeMockTransports(async req => {
+    if (req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_')) return { text: READER_POSTURE_ACCEPT_LINE };
+    if (req.stage.startsWith('ORDER7_SORT_')) {
+      return {
+        text: JSON.stringify({
+          items: [{ num: 1, sort: 'LINE', person: 'Mary', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'Unstated Mary line.' } }],
+        }),
+      };
+    }
+    if (req.stage.startsWith('ORDER7_KEYSTONE_')) {
+      const isC = req.seat === 'terra-C';
+      return {
+        text: JSON.stringify({
+          items: [
+            {
+              num: lineRom.num,
+              answer: 'NO',
+              grants: 'YES',
+              fact: 1,
+              line: `[${lineRom.round}] "${lineRom.quote}"`,
+              layers: {
+                l1: isC ? 'Acts 2:30 "fruit of his loins"' : 'Acts 2:30 "according to the flesh"',
+                l2: 'NOT LAID',
+                l3: 'Romans 1:3',
+                l4: isC ? 'First reader L4 verbatim.' : 'Second reader L4 verbatim.',
+              },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected stage: ${req.stage}`);
+  });
+  const acts230Whole =
+    'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;';
+  tL1.db = {
+    readVersesByRefs: async refs => {
+      queriedBatches.push(refs);
+      return refs
+        .filter(r => r.book === 'Acts' && r.chapter === 2 && r.verse === 30)
+        .map(r => ({ ...r, text: acts230Whole }));
+    },
+  } as unknown as OrchestratorTransports['db'];
+
+  const cpL1 = makeOrder7Cp({ order7Enabled: true, assumeFacts: [SAMPLE_ASSUME_FACTS[0]] });
+  const outL1 = await stageBadTestimonyDashboard(cpL1, tL1);
+  const dashL1 = outL1.bad_testimony_dashboard!;
+  assert.ok(
+    queriedBatches.some(b => b.some(r => r.book === 'Acts' && r.chapter === 2 && r.verse === 30)),
+    'runOrder7AfterRound4 must query readVersesByRefs for [L1]-cited refs missing from otherKjvMap',
+  );
+  const pageL1 = formatDashboardPartABlock(dashL1, 'judge');
+  assert.ok(
+    pageL1.includes('First reading: [L1] Acts 2:30 "fruit of his loins" [L2] NOT LAID [L3] Romans 1:3 [L4] First reader L4 verbatim.'),
+    'First reading text must stay 100% unchanged',
+  );
+  assert.ok(
+    pageL1.includes('Second reading: [L1] Acts 2:30 "according to the flesh" [L2] NOT LAID [L3] Romans 1:3 [L4] Second reader L4 verbatim.'),
+    'Second reading text must stay 100% unchanged',
+  );
+  assert.ok(
+    pageL1.includes(`${ORDER7_L1_VERSE_CODE_PREFIX} Acts 2:30 "${acts230Whole}"`),
+    'Whole KJV [L1] verse must be printed beneath the readings marked as added by code from the King James text',
+  );
+  assert.equal(
+    (pageL1.match(/KJV \[L1\] verse \(added by code from the King James text\): Acts 2:30/g) || []).length,
+    1,
+    'Shared [L1] verse cited by both readers must appear once (deduplicated)',
+  );
+  assert.ok(entries.length >= 2);
 });
