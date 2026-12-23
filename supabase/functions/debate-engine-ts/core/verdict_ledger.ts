@@ -1061,7 +1061,7 @@ function isWholeStatementLineInRound(roundText: string, quotedLine: string, expe
 export function stripLeadingPsalmTitle(s: string, isPsalmVerse1 = false): string {
   const raw = String(s || '').trim();
   if (!isPsalmVerse1) return raw;
-  return raw.replace(/^\s*\[[^\]\n]+\]\s*/, '').trim();
+  return raw.replace(/^\s*\[(?:[^\[\]\n]|\[[^\[\]\n]*\])+\]\s*/, '').trim();
 }
 
 /**

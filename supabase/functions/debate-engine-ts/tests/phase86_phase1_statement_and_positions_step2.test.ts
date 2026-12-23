@@ -1693,6 +1693,21 @@ test('P86-10 (STEP 2 REV 6: U1 + U3 -- WALL-16789/16791/16793/16794): Optional P
     '[A Psalm of David.] The LORD said unto my Lord, Sit thou at my right hand, until I make thine enemies thy footstool.';
   const PS_110_1_NO_TITLE =
     'The LORD said unto my Lord, Sit thou at my right hand, until I make thine enemies thy footstool.';
+  const PS_18_1_KJV =
+    '[To the chief Musician, [A Psalm] of David, the servant of the LORD, who spake unto the LORD the words of this song in the day [that] the LORD delivered him from the hand of all his enemies, and from the hand of Saul: And he said,] I will love thee, O LORD, my strength.';
+  const PS_18_1_NO_TITLE = 'I will love thee, O LORD, my strength.';
+  const PS_145_1_KJV =
+    "[David's [Psalm] of praise.] I will extol thee, my God, O king; and I will bless thy name for ever and ever.";
+  const PS_145_1_NO_TITLE = 'I will extol thee, my God, O king; and I will bless thy name for ever and ever.';
+  const PS_2_1_KJV =
+    'Why do the heathen rage, and the people imagine a vain thing? [rage: or, tumultuously assemble] [imagine: Heb. meditate]';
+  const PS_2_1_NO_NOTES = 'Why do the heathen rage, and the people imagine a vain thing?';
+  const PS_2_1_NOTE1_ONLY =
+    'Why do the heathen rage, and the people imagine a vain thing? [rage: or, tumultuously assemble]';
+  const PS_2_1_NOTE2_ONLY =
+    'Why do the heathen rage, and the people imagine a vain thing? [imagine: Heb. meditate]';
+  const PS_2_1_FAKE_NOTE =
+    'Why do the heathen rage, and the people imagine a vain thing? [fake: invented note]';
   const HEB_12_15_KJV =
     'Looking diligently lest any man fail of the grace of God; lest any root of bitterness springing up trouble you, and thereby many be defiled; [fail...; or, fall from]';
   const HEB_12_15_NO_NOTE =
@@ -1747,6 +1762,9 @@ test('P86-10 (STEP 2 REV 6: U1 + U3 -- WALL-16789/16791/16793/16794): Optional P
 
   const u1KjvFn = makeKjvFn({
     'psalms 110:1': PS_110_1_KJV,
+    'psalms 18:1': PS_18_1_KJV,
+    'psalms 145:1': PS_145_1_KJV,
+    'psalms 2:1': PS_2_1_KJV,
     'hebrews 12:15': HEB_12_15_KJV,
     '1 corinthians 5:7': COR1_5_7_KJV,
     'micah 5:4': MIC_5_4_KJV,
@@ -1793,6 +1811,14 @@ test('P86-10 (STEP 2 REV 6: U1 + U3 -- WALL-16789/16791/16793/16794): Optional P
   const u1PassCases: Array<[string, string, string]> = [
     ['Psalm 110:1 WITH title', 'Psalm 110:1 is cited.', `Psalm 110:1 "${PS_110_1_KJV}"`],
     ['Psalm 110:1 WITHOUT title', 'Psalm 110:1 is cited.', `Psalm 110:1 "${PS_110_1_NO_TITLE}"`],
+    ['V1 Psalm 18:1 WITH nested-bracket title', 'Psalm 18:1 is cited.', `Psalm 18:1 "${PS_18_1_KJV}"`],
+    ['V1 Psalm 18:1 WITHOUT nested-bracket title', 'Psalm 18:1 is cited.', `Psalm 18:1 "${PS_18_1_NO_TITLE}"`],
+    ['V1 Psalm 145:1 WITH nested-bracket title', 'Psalm 145:1 is cited.', `Psalm 145:1 "${PS_145_1_KJV}"`],
+    ['V1 Psalm 145:1 WITHOUT nested-bracket title', 'Psalm 145:1 is cited.', `Psalm 145:1 "${PS_145_1_NO_TITLE}"`],
+    ['V2 Psalm 2:1 WITH both notes', 'Psalm 2:1 is cited.', `Psalm 2:1 "${PS_2_1_KJV}"`],
+    ['V2 Psalm 2:1 WITH first note only', 'Psalm 2:1 is cited.', `Psalm 2:1 "${PS_2_1_NOTE1_ONLY}"`],
+    ['V2 Psalm 2:1 WITH second note only', 'Psalm 2:1 is cited.', `Psalm 2:1 "${PS_2_1_NOTE2_ONLY}"`],
+    ['V2 Psalm 2:1 WITHOUT notes', 'Psalm 2:1 is cited.', `Psalm 2:1 "${PS_2_1_NO_NOTES}"`],
     ['Hebrews 12:15 WITH ellipsis margin note', 'Hebrews 12:15 is cited.', `Hebrews 12:15 "${HEB_12_15_KJV}"`],
     ['Hebrews 12:15 WITHOUT margin note', 'Hebrews 12:15 is cited.', `Hebrews 12:15 "${HEB_12_15_NO_NOTE}"`],
     ['1 Corinthians 5:7 WITH colon-less note after :', '1 Corinthians 5:7 is cited.', `1 Corinthians 5:7 "${COR1_5_7_KJV}"`],
@@ -1842,6 +1868,16 @@ test('P86-10 (STEP 2 REV 6: U1 + U3 -- WALL-16789/16791/16793/16794): Optional P
       'Hebrews 12:15 body ellipsis even with trailing note',
       'Hebrews 12:15 is cited.',
       'Hebrews 12:15 "Looking diligently ... and thereby many be defiled; [fail...; or, fall from]"',
+    ],
+    [
+      'V1 Psalm 145:1 nested title only (no verse body)',
+      'Psalm 145:1 is cited.',
+      'Psalm 145:1 "[David\'s [Psalm] of praise.]"',
+    ],
+    [
+      'V2 Psalm 2:1 with invented trailing note',
+      'Psalm 2:1 is cited.',
+      `Psalm 2:1 "${PS_2_1_FAKE_NOTE}"`,
     ],
   ];
   for (const [label, line, l1] of u1FailCases) {

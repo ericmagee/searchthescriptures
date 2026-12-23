@@ -1223,11 +1223,19 @@ export function buildWaveBjKjvCheckFn(
       const kjvStrippedNorm = normKjv(
         verseTexts.map((t, i) => stripStatementOptionalVerseBrackets(t, isPsalm1Ref(refs[i]))).join(' '),
       );
+      const ownNotes = verseTexts.flatMap(
+        t => t.trim().slice(stripStatementOptionalVerseBrackets(t, false).length).match(/\[[^\]\n]+\]/g) || [],
+      );
+      const quotedNoOwnNotesNorm = normKjv(
+        ownNotes.reduce((s, n) => s.split(n).join(' '), primarySeg),
+      );
       if (
         quotedRawNorm === kjvNorm ||
         quotedRawNorm === kjvNoTrailNorm ||
         quotedRawNorm === kjvNoTitleNorm ||
-        quotedRawNorm === kjvStrippedNorm
+        quotedRawNorm === kjvStrippedNorm ||
+        quotedNoOwnNotesNorm === kjvNoTrailNorm ||
+        quotedNoOwnNotesNorm === kjvStrippedNorm
       ) {
         return 'OK';
       }
