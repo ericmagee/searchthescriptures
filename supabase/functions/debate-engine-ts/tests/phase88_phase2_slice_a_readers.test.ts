@@ -1400,7 +1400,9 @@ test('P88-11 (ITEMS 9, 10, 11, 12, 13): Strict containment reader match, narrow 
     'Item 13: invalid/blank concede_answers must be omitted, never fabricated as AGREE',
   );
   assert.equal(
-    (parsedLedger.parse_defects || []).filter(d => d.reason.includes('concede_answers')).length,
+    (parsedLedger.parse_defects || []).filter(
+      d => d.code === 'INVALID_ENUM' && d.reason.includes('AGREE or OVERRIDE'),
+    ).length,
     3,
     'Item 13: all 3 invalid concede_answers must be flagged in parse_defects',
   );
