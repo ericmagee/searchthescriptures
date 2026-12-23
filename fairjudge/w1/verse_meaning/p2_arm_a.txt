@@ -18,10 +18,10 @@ FOUR BAD-TESTIMONY CLASSES:
 - CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent. A link that a later round's form does not call for is not dropped because that round does not repeat it.
 
 READ EACH VERSE FOR MEANING. Do this before you decide an entry.
-- Take each verse that the entry's block quotes or names, one at a time. Where the block gives only part of a verse, read the whole verse where the rounds give it.
+- Take each verse that the entry's block quotes or names, and any supporting verse in the rounds that the step rests on, one at a time. Where the block gives only part of a verse, read the whole verse where the rounds give it.
 - Under "says", write what that verse means, in its own words: who is named, and what is said of each one. Add nothing the verse does not say. Where no round gives the words of a verse, write NOT LAID.
 - When every verse is written, read them together, precept upon precept. Then decide the entry under the checks below, from what the verses mean.
-- Where the block quotes or names no verse, "verses" is an empty list.
+- Where the entry rests on no verse, "verses" is an empty list.
 
 AUDIT EACH ADMIN OPEN ENTRY AGAINST THESE EXACT CHECKS:
 1. FLAG_FALSE_POSITIVE (flag ONLY when the debate text or SERVED LEXICON SHEET shows no fault was opened under its class):

@@ -9,10 +9,10 @@ assert md(raw)=='3461426528314792a547f8b1a921c1ce'
 def rep(s,a,b):
     assert s.count(a)==1,(s.count(a),a); return s.replace(a,b)
 R='''READ EACH VERSE FOR MEANING. Do this before you decide an entry.
-- Take each verse that the entry's block quotes or names, one at a time. Where the block gives only part of a verse, read the whole verse where the rounds give it.
+- Take each verse that the entry's block quotes or names, and any supporting verse in the rounds that the step rests on, one at a time. Where the block gives only part of a verse, read the whole verse where the rounds give it.
 - Under "says", write what that verse means, in its own words: who is named, and what is said of each one. Add nothing the verse does not say. Where no round gives the words of a verse, write NOT LAID.
 - When every verse is written, read them together, precept upon precept. Then decide the entry under the checks below, from what the verses mean.
-- Where the block quotes or names no verse, "verses" is an empty list.
+- Where the entry rests on no verse, "verses" is an empty list.
 
 '''
 H='AUDIT EACH ADMIN OPEN ENTRY AGAINST THESE EXACT CHECKS:'
