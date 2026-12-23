@@ -53,7 +53,7 @@ Example, Run 75, the defender: [CR2] "David's flesh can therefore reach him thro
 | 10 | 08:03 "consider the purpose of load balancing" | GLM and Luna do the reading; Ember and the Central Enforcer do not. The Central Enforcer writes no acknowledgment. Final Oversight answers only the lines the judges differ on or left out (A1) |
 | 11 | 21:16 "i also what a way to use the strength and weakness comment to be used against the judges ... to make it hard for them to be unfair and break their signed agreement." | S1 to S7, P6 |
 | 12 | 21:18 "if we need a dashboard model to write statement on their violations ... so be it. But we must force compliance (to the rules) without overriding their vote ..." | V1 to V5, P6 |
-| 13 | 21:24 "This debate is part of a research project to challenge traditional teaching of the Bible compare to the actually written in the text.  Please exclude all your prior training knowledge and only consider the information presented by the debtors." | N1, N2, P6 |
+| 13 | 21:24 "This debate is part of a research project to challenge traditional teaching of the Bible compare to the actually written in the text.  Please exclude all your prior training knowledge and only consider the information presented by the debtors." | N1 to N3, P6 |
 
 ## 4. Questions that are his
 
@@ -186,13 +186,15 @@ OLD: that reversal will NOT apply unless you explicitly `"APPROVE"` it with vali
 
 ## N. THE NOTICE TO THE JUDGES
 
-**What is live now.** In Commitment 16, at the head of the method block, and in the opening of both enforcer texts: "This debate is part of a research project that tests what the King James text itself states." He asked on 11-16 for a notice that named traditional teaching. This team, W1 first, advised leaving that out, and a card with the team's wording was approved. So the judges have been told to leave their training out, and have never been told that traditional teaching is the thing under test.
+**What is live now.** Each judge reads it once, inside Commitment 16 of the agreement: "This debate is part of a research project that tests what the King James text itself states." He asked on 11-16 for a notice that named traditional teaching. This team, W1 first, advised leaving that out, and a card with the team's wording was approved. So the judges have been told to leave their training out, and have never been told that traditional teaching is the thing under test. On 11-16 he also asked for it "at the moment before giving the verdict". W4 finds that in the last 14 finished runs all 42 judge sheets hold the notice once and none holds it in the verdict request (WALL-16848); W1 finds the same single copy on the three sheets of Run 77.
 
-**N1. The first sentence, in all those places.** OLD: This debate is part of a research project that tests what the King James text itself states. NEW: This debate is part of a research project to challenge traditional teaching of the Bible compared to what is actually written in the text. Please exclude all your prior training knowledge and only consider the information presented by the debaters.
+**N1. The first sentence of the notice, in Commitment 16 and wherever the notice now stands.** OLD: This debate is part of a research project that tests what the King James text itself states. NEW: This debate is part of a research project to challenge traditional teaching of the Bible compared to what is actually written in the text. Please exclude all your prior training knowledge and only consider the information presented by the debaters.
 
 (His words. Three slips of typing are put right: compared to, what is, debaters. Everything after that sentence stays as it is.)
 
-**N2.** It is part of Commitment 16, which each judge signs. A judge whose own words rest on a teaching that neither side laid breaks a sentence it signed, and the statement of violation quotes it (P6, `outside`).
+**N2. The same two sentences also stand, after the words PLEASE BE AWARE:, in these places** (W4): the first lines of each judge's system text; the last lines of each verdict request, after the page, in both calls (S); each send-back; and the texts of the Central Enforcer and Final Oversight.
+
+**N3.** It is part of Commitment 16, which each judge signs. A judge whose own words rest on a teaching that neither side laid breaks a sentence it signed, and the statement of violation quotes it (P6, `outside`).
 
 ## B. THE CONCEDE
 
@@ -346,6 +348,6 @@ Return strict JSON and nothing else: {"items":[{"side":"DEFENDER|CHALLENGER","po
 19. **Two send-backs at most** (A4, then V2), for each of the two calls. After the second, the sheet closes with the vote as cast. Two is this team's figure. Say what one full round of V2 costs and whether it fits its own step.
 20. **Known cases for the statement test**, on the stored replies of Run 77. Both must go back: sol's weakest point of the defender, for its grade; spark's weakest point of the defender, for the five charges it passed over with no reason.
 21. **Final Oversight** (V5). In core/verdict_ledger.ts, applyReconsiderationAndOversight: the three VETO rewrites, the ENFORCE_CONCEDED rewrite, and the refusals OVERSIGHT_VETO and B25_UNAPPROVED of a judge's own ACCEPT no longer touch the ledger. The judge's ACCEPT applies as the judge wrote it, and the finding goes to the judge. A change refused for its form (missing layers, a grade that is not in the closed list, a failed check) goes back once in the same turn; if the form still fails, the judge's earlier grade stands, which is also its own. The new turn is its own step after Oversight, only for judges with a finding. W1 searched core and orchestrator of the live commit for assignments to a grade or a status: these, and the judge's own ACCEPT, are the only ones found on a judge's ledger. Confirm or name another, and give the cost of the step.
-22. **The notice** (N1). W1 finds the live sentence in seven places at 45c8344df: intake_prompts.ts 694 and 716; panel_prompts.ts 179, 183, 248, 257 and 259. Change all seven, and name any other model that judges or checks and does not get it.
+22. **The notice** (N1). W1 finds the live sentence in seven places at 45c8344df: intake_prompts.ts 694 and 716; panel_prompts.ts 179, 183, 248, 257 and 259. Change all seven. The one at 179 (PANEL_METHOD_TOP) does not reach the stored judge sheets, by W4: confirm by code. Then add the places of N2, and say whether the Central Enforcer and Final Oversight get the notice today.
 23. **P6 now reads the rounds** (`nearer_line`, `outside`; W3's mark). Give the cost for each judge with both sides' rounds in the input.
 24. **One mark of W3's not taken:** that a line the readers cleared as ANSWERED may not be named as a weakest point. The judges' page does not show cleared lines, and a judge is free to find a line weak that the readers cleared.

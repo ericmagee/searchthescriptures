@@ -57,7 +57,7 @@ i=t.index("20. **Known cases"); t=t[:i]+"""20. **Known cases for the statement t
 21. **Final Oversight** (V5). In core/verdict_ledger.ts, applyReconsiderationAndOversight: the three VETO rewrites, the ENFORCE_CONCEDED rewrite, and the refusals OVERSIGHT_VETO and B25_UNAPPROVED of a judge's own ACCEPT no longer touch the ledger. The judge's ACCEPT applies as the judge wrote it, and the finding goes to the judge. A change refused for its form (missing layers, a grade that is not in the closed list, a failed check) goes back once in the same turn; if the form still fails, the judge's earlier grade stands, which is also its own. The new turn is its own step after Oversight, only for judges with a finding. W1 searched core and orchestrator of the live commit for assignments to a grade or a status: these, and the judge's own ACCEPT, are the only ones found on a judge's ledger. Confirm or name another, and give the cost of the step.
 """
 r("W4's five marks of WALL-16846 on draft 6 taken in)","W4's five marks of WALL-16846 and W3's marks on draft 6 taken in; the operator's notice to the judges of 21:24 CST put in)")
-r("| V1 to V5, P6 |","| V1 to V5, P6 |\n| 13 | 21:24 \"This debate is part of a research project to challenge traditional teaching of the Bible compare to the actually written in the text.  Please exclude all your prior training knowledge and only consider the information presented by the debtors.\" | N1, N2, P6 |")
+r("| V1 to V5, P6 |","| V1 to V5, P6 |\n| 13 | 21:24 \"This debate is part of a research project to challenge traditional teaching of the Bible compare to the actually written in the text.  Please exclude all your prior training knowledge and only consider the information presented by the debtors.\" | N1 to N3, P6 |")
 r("A judge that writes neither has cast none.","A judge that writes neither may still have graded that link STANDS; it has then given a vote, but not in the form his 15:30 order requires, and it was asked twice.")
 r("because the count concedes it before any judge votes, and on that link AGREE or OVERRIDE is the vote.","because the count concedes it before any judge votes, and his order makes a written statement the condition of an override.")
 r("A line it withdrew that took no step","A line it withdrew or narrowed away from that took no step")
@@ -69,18 +69,20 @@ r('"unequal":"YES|NO","violations"','"unequal":"YES|NO","nearer_line":"<whole or
 r("passed_over|unanswered|unequal\"","passed_over|unanswered|unequal|outside\"")
 r("## B. THE CONCEDE\n","""## N. THE NOTICE TO THE JUDGES
 
-**What is live now.** In Commitment 16, at the head of the method block, and in the opening of both enforcer texts: "This debate is part of a research project that tests what the King James text itself states." He asked on 11-16 for a notice that named traditional teaching. This team, W1 first, advised leaving that out, and a card with the team's wording was approved. So the judges have been told to leave their training out, and have never been told that traditional teaching is the thing under test.
+**What is live now.** Each judge reads it once, inside Commitment 16 of the agreement: "This debate is part of a research project that tests what the King James text itself states." He asked on 11-16 for a notice that named traditional teaching. This team, W1 first, advised leaving that out, and a card with the team's wording was approved. So the judges have been told to leave their training out, and have never been told that traditional teaching is the thing under test. On 11-16 he also asked for it "at the moment before giving the verdict". W4 finds that in the last 14 finished runs all 42 judge sheets hold the notice once and none holds it in the verdict request (WALL-16848); W1 finds the same single copy on the three sheets of Run 77.
 
-**N1. The first sentence, in all those places.** OLD: This debate is part of a research project that tests what the King James text itself states. NEW: This debate is part of a research project to challenge traditional teaching of the Bible compared to what is actually written in the text. Please exclude all your prior training knowledge and only consider the information presented by the debaters.
+**N1. The first sentence of the notice, in Commitment 16 and wherever the notice now stands.** OLD: This debate is part of a research project that tests what the King James text itself states. NEW: This debate is part of a research project to challenge traditional teaching of the Bible compared to what is actually written in the text. Please exclude all your prior training knowledge and only consider the information presented by the debaters.
 
 (His words. Three slips of typing are put right: compared to, what is, debaters. Everything after that sentence stays as it is.)
 
-**N2.** It is part of Commitment 16, which each judge signs. A judge whose own words rest on a teaching that neither side laid breaks a sentence it signed, and the statement of violation quotes it (P6, `outside`).
+**N2. The same two sentences also stand, after the words PLEASE BE AWARE:, in these places** (W4): the first lines of each judge's system text; the last lines of each verdict request, after the page, in both calls (S); each send-back; and the texts of the Central Enforcer and Final Oversight.
+
+**N3.** It is part of Commitment 16, which each judge signs. A judge whose own words rest on a teaching that neither side laid breaks a sentence it signed, and the statement of violation quotes it (P6, `outside`).
 
 ## B. THE CONCEDE
 """)
 t=t.rstrip()+"""
-22. **The notice** (N1). W1 finds the live sentence in seven places at 45c8344df: intake_prompts.ts 694 and 716; panel_prompts.ts 179, 183, 248, 257 and 259. Change all seven, and name any other model that judges or checks and does not get it.
+22. **The notice** (N1). W1 finds the live sentence in seven places at 45c8344df: intake_prompts.ts 694 and 716; panel_prompts.ts 179, 183, 248, 257 and 259. Change all seven. The one at 179 (PANEL_METHOD_TOP) does not reach the stored judge sheets, by W4: confirm by code. Then add the places of N2, and say whether the Central Enforcer and Final Oversight get the notice today.
 23. **P6 now reads the rounds** (`nearer_line`, `outside`; W3's mark). Give the cost for each judge with both sides' rounds in the input.
 24. **One mark of W3's not taken:** that a line the readers cleared as ANSWERED may not be named as a weakest point. The judges' page does not show cleared lines, and a judge is free to find a line weak that the readers cleared.
 """
