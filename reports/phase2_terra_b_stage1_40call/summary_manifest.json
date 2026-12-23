@@ -1,0 +1,115 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "terra_b": "51f09c441"
+  },
+  "generated_at": "2026-12-23T18:54:29.720Z",
+  "live_paid_calls_made": 40,
+  "model_sent": "gpt-6.1-terra",
+  "counts": {
+    "SIGNING": 1,
+    "P1": 24,
+    "P4": 15
+  },
+  "posture_sent_md5_match": "17/17",
+  "rates_used_per_1m_usd": {
+    "in": 1,
+    "cache_read": 0.1,
+    "out": 5
+  },
+  "costs_usd": {
+    "SIGNING": 0.002455,
+    "P1": 1.385494,
+    "P4": 0.362772,
+    "TOTAL": 1.750721
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks or counts computed.",
+  "p1_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 24,
+    "output_chars": {
+      "min": 14,
+      "median": 14,
+      "max": 1970,
+      "mean": 587.75,
+      "total": 14106
+    },
+    "output_tokens": {
+      "min": 1043,
+      "median": 2276,
+      "max": 4686,
+      "mean": 2450.42,
+      "total": 58810
+    },
+    "reasoning_tokens_total": 53947,
+    "input_tokens_total": 1091444,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 16633,
+      "median": 31502,
+      "max": 64898,
+      "mean": 35104.75,
+      "total": 842514
+    },
+    "cost_usd_total": 1.385494
+  },
+  "p4_telemetry": {
+    "count": 15,
+    "parsed_ok_count": 15,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 15,
+    "output_chars": {
+      "min": 770,
+      "median": 5772,
+      "max": 19154,
+      "mean": 8948.8,
+      "total": 134232
+    },
+    "output_tokens": {
+      "min": 966,
+      "median": 3425,
+      "max": 7556,
+      "mean": 3794,
+      "total": 56910
+    },
+    "reasoning_tokens_total": 17585,
+    "input_tokens_total": 78222,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 11790,
+      "median": 39109,
+      "max": 85489,
+      "mean": 43562.53,
+      "total": 653438
+    },
+    "cost_usd_total": 0.362772
+  },
+  "written_files": [
+    {
+      "file": "terra_b_40call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_b_stage1_40call\\terra_b_40call_raw_replies.json",
+      "bytes": 197734,
+      "md5": "9b2c60b62ba8b10e25bece6cb3a167e8"
+    },
+    {
+      "file": "terra_b_p1_for_make_backup_check.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_b_stage1_40call\\terra_b_p1_for_make_backup_check.json",
+      "bytes": 16997,
+      "md5": "10a8af9d593632462700132af63e4164"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_b_stage1_40call\\sent_payload_samples.json",
+      "bytes": 2088733,
+      "md5": "c538ceaf43546b23cf3928e18474678d"
+    }
+  ]
+}
