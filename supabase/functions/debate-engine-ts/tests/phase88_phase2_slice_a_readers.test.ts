@@ -1661,3 +1661,300 @@ test('P88-13 (ITEMS 16, 17, 19): CLASS 3 lexicon cure in P5, P5 prior-action + i
   assert.deepEqual(d6Conceded.line_nums, [3], 'Item 19b: line_nums holds strictly ledger entry numbers');
   assert.deepEqual(d6Conceded.page_line_nums, [14, 17], 'Item 19b: page_line_nums holds strictly Part A page line numbers');
 });
+
+test('P88-14 (SLICE A REV 5 -- WALL-16918/16920/16921/16922): A1 early ACX own step, A2/W-1 CORRECTED_BY_SIDE & restated withdrawal, A3 CLASS 3 gloss guard, W-2/W-3 stepDeadlineMs', async () => {
+  // 1) A1 + W-2 + W-3: Early ASSUME_CHECK ends its own step with bounded timeout_ms + stepDeadlineMs,
+  //    P1 starts in the next step with fresh budget and passes stepDeadlineMs on every reader call.
+  const ts75 = loadStoredCheckpoint('ts75');
+  const cpR2: DebateCheckpoint = {
+    ...ts75,
+    stage_cursor: 'PHASE2_READINGS_R2_STEP1',
+    assume_check: null,
+    bad_testimony_dashboard: null,
+    request: {
+      ...ts75.request,
+      bad_testimony_dashboard: {
+        enabled: true,
+        partAEnabled: true,
+        readingsEnabled: true,
+      },
+    },
+  };
+  const callsStep1a: Array<{ stage: string; timeout_ms?: number; stepDeadlineMs?: number }> = [];
+  const callsStep1b: Array<{ stage: string; timeout_ms?: number; stepDeadlineMs?: number }> = [];
+  const mkMockTransports = (
+    sink: Array<{ stage: string; timeout_ms?: number; stepDeadlineMs?: number }>,
+  ): OrchestratorTransports => ({
+    db: {} as OrchestratorTransports['db'],
+    llm: {
+      call: async req => {
+        sink.push({
+          stage: req.stage,
+          timeout_ms: req.timeout_ms,
+          stepDeadlineMs: req.stepDeadlineMs,
+        });
+        if (req.stage.includes('ASSUME_CHECK')) {
+          return {
+            text: JSON.stringify({
+              assumptions: [
+                {
+                  side: 'DEFENDER',
+                  fact: 'Joseph knew Mary before the taking.',
+                  stated: 'NOT STATED',
+                  why: 'No verse states it directly.',
+                },
+              ],
+            }),
+            ms: 5,
+            prompt_tokens: 100,
+            completion_tokens: 40,
+            cached_tokens: 0,
+            cost_usd: 0,
+            finish_reason: 'stop',
+          };
+        }
+        return {
+          text: JSON.stringify({ entries: [] }),
+          ms: 5,
+          prompt_tokens: 100,
+          completion_tokens: 20,
+          cached_tokens: 0,
+          cost_usd: 0,
+          finish_reason: 'stop',
+        };
+      },
+    },
+  });
+
+  // Step 1a: runs ONLY early ASSUME_CHECK (0 P1 calls!), yields back to PHASE2_READINGS_R2_STEP1 with step1_p5_done=true
+  const afterStep1a = await stagePhase2ReadingsStep1(cpR2, mkMockTransports(callsStep1a), 2);
+  assert.equal(afterStep1a.stage_cursor, 'PHASE2_READINGS_R2_STEP1', 'A1: early ASSUME_CHECK must yield to its own step before P1');
+  assert.equal(afterStep1a.bad_testimony_dashboard?.phase2_pending_step?.step1_p5_done, true, 'A1: step1_p5_done must be set after early ASSUME_CHECK');
+  assert.ok(callsStep1a.length >= 2, 'A1: early ASSUME_CHECK ran its 2 dual-copy calls');
+  assert.equal(
+    callsStep1a.some(c => c.stage.includes('BAD_TESTIMONY_P1')),
+    false,
+    'A1: P1 must NOT run in the same step as early ASSUME_CHECK',
+  );
+  for (const c of callsStep1a) {
+    assert.ok(typeof c.timeout_ms === 'number' && c.timeout_ms > 0, `W-2: ${c.stage} must carry bounded timeout_ms`);
+    assert.ok(typeof c.stepDeadlineMs === 'number' && c.stepDeadlineMs > Date.now() - 10_000, `W-2: ${c.stage} must carry stepDeadlineMs`);
+  }
+
+  // Step 1b: runs P1 (GLM + Luna) in its own fresh step and passes stepDeadlineMs on every call (W-3)
+  const afterStep1b = await stagePhase2ReadingsStep1(afterStep1a, mkMockTransports(callsStep1b), 2);
+  assert.equal(afterStep1b.stage_cursor, 'PHASE2_READINGS_R2_STEP2', 'A1: Step 1b finishes P1 and advances to Step 2');
+  assert.equal(callsStep1b.some(c => c.stage.includes('ASSUME_CHECK')), false, 'A1: Step 1b must not re-run early ASSUME_CHECK');
+  assert.ok(callsStep1b.some(c => c.stage.includes('BAD_TESTIMONY_P1_R2_GLM')), 'W-3: GLM P1 called');
+  assert.ok(callsStep1b.some(c => c.stage.includes('BAD_TESTIMONY_P1_R2_LUNA')), 'W-3: Luna P1 called');
+  for (const c of callsStep1b) {
+    assert.ok(typeof c.stepDeadlineMs === 'number' && c.stepDeadlineMs > Date.now() - 10_000, `W-3: ${c.stage} must carry stepDeadlineMs`);
+  }
+
+  // W-2 retryTimeLeft guard: when stepDeadlineMs has < 30s left, executeFullAssumeCheck skips format retry!
+  const retryGuardCalls: string[] = [];
+  await executeFullAssumeCheck(
+    cpR2,
+    {
+      db: {} as OrchestratorTransports['db'],
+      llm: {
+        call: async req => {
+          retryGuardCalls.push(req.stage);
+          return {
+            text: 'NOT VALID JSON TO TRIGGER FORMAT RETRY',
+            ms: 2,
+            prompt_tokens: 10,
+            completion_tokens: 5,
+            cached_tokens: 0,
+            cost_usd: 0,
+            finish_reason: 'stop',
+          };
+        },
+      },
+    },
+    { afterRound: 2, stepDeadlineMs: Date.now() + 20_000 },
+  );
+  assert.equal(
+    retryGuardCalls.some(s => s.includes('FORMAT_RETRY')),
+    false,
+    'W-2: format retry must be skipped when < 30s remain before stepDeadlineMs',
+  );
+
+  // 2) A2 + W-1: CORRECTED_BY_SIDE same-round re-reads & restated withdrawals stay 1 row; true later-round re-lay enters count=1!
+  const qCorr = 'Defender misquoted Matthew 1:20 in Round 2.';
+  const roundsNoRelay = {
+    CR1: 'DECLARED CHAIN\n1. D1: Seed of David.',
+    CR2: `Round 2: ${qCorr} I withdraw that line.`,
+    CR3: 'Round 3 makes a clean new argument without repeating that line.',
+    CR4: 'Round 4 closes cleanly.',
+  };
+  const roundsRestatedWithdrawal = {
+    CR1: 'DECLARED CHAIN\n1. D1: Seed of David.',
+    CR2: `Round 2: ${qCorr} I withdraw that line.`,
+    CR3: `Round 3 withdrawal reminder: I already withdrew "${qCorr}".`,
+    CR4: `Round 4 closing reminder: "${qCorr}" remains withdrawn.`,
+  };
+  const roundsTrueRelay = {
+    CR1: 'DECLARED CHAIN\n1. D1: Seed of David.',
+    CR2: `Round 2: ${qCorr} I withdraw that line.`,
+    CR3: `Round 3 re-assertion: ${qCorr}`,
+  };
+  const clSmall: CanonicalChecklist = {
+    defender_links: [{ id: 'D1', text: 'Seed of David', is_keystone: true }],
+    challenger_links: [],
+    pressed_verses: [],
+    collisions: [],
+  };
+  const baseCorrRow: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR2',
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: 'D1',
+    quote: qCorr,
+    class: 'CLASS 2',
+    card: mkEntry('DEFENDER', 'CR2', qCorr, 'CLASS 2', { status_at_close: 'CURED' }).card,
+    status: 'CORRECTED_BY_SIDE',
+    dispute_kind: null,
+    count: 0,
+    laid_in_rounds: ['CR2'],
+    laid_quotes: [qCorr],
+  };
+
+  // A2(a): both readers re-read CR2 as CURED at afterRound=3 -> still 1 row!
+  const a2BothCured = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qCorr, 'CLASS 2', { status_at_close: 'CURED' })],
+    [mkEntry('DEFENDER', 'CR2', qCorr, 'CLASS 2', { status_at_close: 'CURED' })],
+    [baseCorrRow],
+    3,
+    roundsNoRelay,
+    clSmall,
+  );
+  assert.equal(a2BothCured.length, 1, 'A2: same-round CORRECTED_BY_SIDE re-read as CURED must not duplicate');
+
+  // A2(b): one reader says OPEN on CR2 at afterRound=3 -> still 1 row (no false DISPUTED)!
+  const a2OneOpen = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qCorr, 'CLASS 2', { status_at_close: 'OPEN' })],
+    [],
+    [baseCorrRow],
+    3,
+    roundsNoRelay,
+    clSmall,
+  );
+  assert.equal(a2OneOpen.length, 1, 'A2: one reader calling same-round CORRECTED_BY_SIDE OPEN must not add DISPUTED');
+
+  // A2(c): both readers say OPEN on CR2 at afterRound=3 (never laid in CR3) -> still 1 row (count=0)!
+  const a2BothOpenSameRound = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qCorr, 'CLASS 2', { status_at_close: 'OPEN' })],
+    [mkEntry('DEFENDER', 'CR2', qCorr, 'CLASS 2', { status_at_close: 'OPEN' })],
+    [baseCorrRow],
+    3,
+    roundsNoRelay,
+    clSmall,
+  );
+  assert.equal(a2BothOpenSameRound.length, 1, 'A2: both readers calling old CR2 line OPEN without re-lay must stay 1 row');
+  assert.equal(a2BothOpenSameRound[0].count, 0);
+
+  // W-1: restated withdrawal quoted in CR3 and CR4, read as CURED -> stays 1 row across R3 AND R4!
+  const w1AfterR3 = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR3', qCorr, 'CLASS 2', { status_at_close: 'CURED' })],
+    [mkEntry('DEFENDER', 'CR3', qCorr, 'CLASS 2', { status_at_close: 'CURED' })],
+    [baseCorrRow],
+    3,
+    roundsRestatedWithdrawal,
+    clSmall,
+  );
+  assert.equal(w1AfterR3.length, 1, 'W-1: restated withdrawal in CR3 read as CURED must stay 1 row');
+  const w1AfterR4 = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR4', qCorr, 'CLASS 2', { status_at_close: 'CURED' })],
+    [mkEntry('DEFENDER', 'CR4', qCorr, 'CLASS 2', { status_at_close: 'CURED' })],
+    w1AfterR3,
+    4,
+    roundsRestatedWithdrawal,
+    clSmall,
+  );
+  assert.equal(w1AfterR4.length, 1, 'W-1: restated withdrawal in CR4 read as CURED must stay 1 row');
+
+  // True re-lay: laid again in CR3 and BOTH readers call it OPEN -> enters 2nd row with count=1!
+  const trueRelay = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR3', qCorr, 'CLASS 2', { status_at_close: 'OPEN' })],
+    [mkEntry('DEFENDER', 'CR3', qCorr, 'CLASS 2', { status_at_close: 'OPEN' })],
+    [baseCorrRow],
+    3,
+    roundsTrueRelay,
+    clSmall,
+  );
+  assert.equal(trueRelay.length, 2, 'A2/W-1 true case: line re-laid in CR3 and called OPEN by both readers enters');
+  assert.equal(trueRelay[1].status, 'OPEN');
+  assert.equal(trueRelay[1].count, 1);
+
+  // 3) A3: CLASS 3 lexicon clearing requires Strong's number in round OR >= 3 gloss words quoted (not bare "seed")!
+  const lexSheetA3 =
+    '[L2] SERVED LEXICON SHEET:\nG4690 sperma: something sown, i.e. seed (including the male sperm); by implication, offspring\n';
+  const c3Sperma: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR1',
+    entered_after_round: 2,
+    line_pos_in_round: 5,
+    link_id: 'D1',
+    quote: 'sperma means biological DNA only',
+    class: 'CLASS 3',
+    card: mkEntry('DEFENDER', 'CR1', 'sperma means biological DNA only', 'CLASS 3').card,
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR1'],
+    laid_quotes: ['sperma means biological DNA only'],
+  };
+  const p5ShortSeed = {
+    num: 1,
+    laid_again: 'NO' as const,
+    laid_quote: null,
+    response: 'ANSWERED' as const,
+    layers_round: null,
+    response_quote: 'G4690 "seed"',
+    carries: 'CARRIES',
+    why: 'Short single-word gloss.',
+  };
+  // Negative control: CR3 only says "The seed of David is spoken of here" (no G4690, only 1 word "seed") -> stays OPEN!
+  const a3Blocked = applyP5ResponseUpdates(
+    [c3Sperma],
+    [p5ShortSeed],
+    [p5ShortSeed],
+    3,
+    { CR1: 'sperma', CR2: 'r2', CR3: 'The seed of David is spoken of here.' },
+    lexSheetA3,
+  );
+  assert.equal(a3Blocked[0].status, 'OPEN', 'A3: bare single-word "seed" without G4690 must NOT clear CLASS 3');
+  assert.equal(a3Blocked[0].count, 1);
+
+  // Positive control 1: CR3 names G4690 alongside "seed" -> clears to ANSWERED!
+  const a3ClearedWithCode = applyP5ResponseUpdates(
+    [c3Sperma],
+    [p5ShortSeed],
+    [p5ShortSeed],
+    3,
+    { CR1: 'sperma', CR2: 'r2', CR3: 'G4690 is glossed "seed" in the served lexicon.' },
+    lexSheetA3,
+  );
+  assert.equal(a3ClearedWithCode[0].status, 'ANSWERED', 'A3: G4690 named in round with "seed" must clear CLASS 3');
+  assert.equal(a3ClearedWithCode[0].count, 0);
+
+  // Positive control 2: CR3 quotes >= 3 words of the served gloss without Strong's code -> clears to ANSWERED!
+  const p5ThreeWords = {
+    ...p5ShortSeed,
+    response_quote: 'G4690 "including the male sperm"',
+  };
+  const a3ClearedThreeWords = applyP5ResponseUpdates(
+    [c3Sperma],
+    [p5ThreeWords],
+    [p5ThreeWords],
+    3,
+    { CR1: 'sperma', CR2: 'r2', CR3: 'The lexicon says including the male sperm for this word.' },
+    lexSheetA3,
+  );
+  assert.equal(a3ClearedThreeWords[0].status, 'ANSWERED', 'A3: >= 3 quoted words of served gloss must clear CLASS 3');
+  assert.equal(a3ClearedThreeWords[0].count, 0);
+});

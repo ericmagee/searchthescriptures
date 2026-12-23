@@ -4770,10 +4770,30 @@ export function matchDualReaderEntries(
   //   `response_quote` (never `reason` overlap or link-wide WITHDRAWN/NARROWED suppression).
   const isAlreadyEntered = (
     side: BadTestimonySide,
+    round: BadTestimonyRoundKey,
     quote: string,
+    readAsOpen: boolean,
   ): boolean =>
     ledger.some(ex => {
-      if (ex.side !== side || isEntryMismatchRow(ex) || ex.status === 'CORRECTED_BY_SIDE') return false;
+      if (ex.side !== side || isEntryMismatchRow(ex)) return false;
+      // The readers read every round again at each reading: a line the side corrected itself is
+      // open to entry again only where the side laid it in a round AFTER that reading. A reading that
+      // calls it corrected adds nothing: debaters restate their withdrawals, words and all, each round.
+      if (ex.status === 'CORRECTED_BY_SIDE') {
+        const nq = normalizeOverlapText(quote);
+        const laidLater =
+          (PHASE2_ROUND_ORDER[round] || 0) > ex.entered_after_round ||
+          SIDE_ROUNDS[side].some(rk => {
+            const ord = PHASE2_ROUND_ORDER[rk] || 99;
+            return (
+              ord > ex.entered_after_round &&
+              ord <= afterRound &&
+              Boolean(nq) &&
+              normalizeOverlapText(String(rounds[rk] || '')).includes(nq)
+            );
+          });
+        if (laidLater && readAsOpen) return false;
+      }
       const existingQuotes = [
         ex.quote,
         ...ex.laid_quotes,
@@ -4801,7 +4821,7 @@ export function matchDualReaderEntries(
 
   for (const g of glmStanding) {
     const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, effectiveChecklist);
-    if (isAlreadyEntered(g.side, g.quote)) continue;
+    if (isAlreadyEntered(g.side, g.round, g.quote, isOpenCloseState(g.status_at_close))) continue;
 
     // Self-corrected before entry (`Part Three #2` + Item 9): match readers by strict containment ONLY.
     if (!isOpenCloseState(g.status_at_close)) {
@@ -4954,7 +4974,7 @@ export function matchDualReaderEntries(
     const l = lunaFirstReading[i];
     if (!isOpenCloseState(l.status_at_close)) continue;
     const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
-    if (isAlreadyEntered(l.side, l.quote)) continue;
+    if (isAlreadyEntered(l.side, l.round, l.quote, true)) continue;
     if (hasExistingMismatch(l.side, l.quote)) continue;
     ledger.push({
       num: nextNum++,
@@ -5033,7 +5053,14 @@ export function applyP5ResponseUpdates(
 
         const isQuotedInRespRound = (sheetLine?: string, code?: string): boolean => {
           if (normQ.length >= 8 && normRespRound.includes(normQ)) return true;
-          if (quotedParts.length > 0 && quotedParts.some(qp => qp.length >= 4 && normRespRound.includes(qp))) {
+          // A short gloss word ("seed", "maid") stands in verses too: it counts as the lexicon entry
+          // only where the round also names the entry's number, or where 3 or more words are quoted.
+          const codeInRound = Boolean(code && new RegExp(`\\b${code}\\b`, 'i').test(respRoundText));
+          if (
+            quotedParts.some(
+              qp => qp.length >= 4 && normRespRound.includes(qp) && (codeInRound || qp.split(' ').length >= 3),
+            )
+          ) {
             return true;
           }
           if (code && respRoundText.toUpperCase().includes(code) && sheetLine) {

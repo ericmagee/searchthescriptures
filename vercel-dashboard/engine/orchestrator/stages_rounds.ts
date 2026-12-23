@@ -8848,7 +8848,7 @@ async function callCloseGroupWithRetry(
 export async function executeFullAssumeCheck(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
-  opts?: { afterRound?: 2 | 3 | 4 },
+  opts?: { afterRound?: 2 | 3 | 4; stepDeadlineMs?: number },
 ): Promise<{
   assume_check: NonNullable<DebateCheckpoint['assume_check']>;
   notStatedLines: string[];
@@ -8857,6 +8857,11 @@ export async function executeFullAssumeCheck(
 }> {
   const afterRound = opts?.afterRound ?? 4;
   const assumesOnlyR2 = afterRound === 2;
+  // Inside a Phase II step every call is held to that step's deadline; unset after Round 4.
+  const callTimeoutMs = (): number | undefined =>
+    opts?.stepDeadlineMs === undefined ? undefined : Math.max(15_000, opts.stepDeadlineMs - Date.now() - 10_000);
+  const retryTimeLeft = (): boolean =>
+    opts?.stepDeadlineMs === undefined || opts.stepDeadlineMs - Date.now() - 10_000 >= 30_000;
   const enfSeat = cp.seats?.enforcer;
   const emptyResult = {
     assume_check: {
@@ -8911,6 +8916,9 @@ export async function executeFullAssumeCheck(
   const [r, r2] = await Promise.all([
     transports.llm.call({
       stage: stageTag,
+      ...(callTimeoutMs() !== undefined
+                ? { timeout_ms: callTimeoutMs(), stepDeadlineMs: opts!.stepDeadlineMs! - 5_000 }
+                : {}),
       seat: enfSeat.seat,
       fam: enfSeat.fam,
       model: enfSeat.api_model,
@@ -8922,6 +8930,9 @@ export async function executeFullAssumeCheck(
     }),
     transports.llm.call({
       stage: stageTag,
+      ...(callTimeoutMs() !== undefined
+                ? { timeout_ms: callTimeoutMs(), stepDeadlineMs: opts!.stepDeadlineMs! - 5_000 }
+                : {}),
       seat: acxCopy2Seat.seat,
       fam: acxCopy2Seat.fam,
       model: acxCopy2Seat.api_model,
@@ -9030,10 +9041,13 @@ export async function executeFullAssumeCheck(
       items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
 
     const [retry1Res, retry2Res] = await Promise.all([
-      c1RetryItems.length > 0
+      c1RetryItems.length > 0 && retryTimeLeft()
         ? transports.llm
             .call({
               stage: `${stageTag}_FORMAT_RETRY`,
+              ...(callTimeoutMs() !== undefined
+                ? { timeout_ms: callTimeoutMs(), stepDeadlineMs: opts!.stepDeadlineMs! - 5_000 }
+                : {}),
               seat: enfSeat.seat,
               fam: enfSeat.fam,
               model: enfSeat.api_model,
@@ -9049,10 +9063,13 @@ export async function executeFullAssumeCheck(
             })
             .catch(() => null)
         : Promise.resolve(null),
-      c2RetryItems.length > 0
+      c2RetryItems.length > 0 && retryTimeLeft()
         ? transports.llm
             .call({
               stage: `${stageTag}_COPY2_FORMAT_RETRY`,
+              ...(callTimeoutMs() !== undefined
+                ? { timeout_ms: callTimeoutMs(), stepDeadlineMs: opts!.stepDeadlineMs! - 5_000 }
+                : {}),
               seat: acxCopy2Seat.seat,
               fam: acxCopy2Seat.fam,
               model: acxCopy2Seat.api_model,
@@ -9384,9 +9401,10 @@ export async function runEarlyAssumeCheckForPhase2(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   afterRound: 2 | 3,
+  stepDeadlineMs?: number,
 ): Promise<{ cp: DebateCheckpoint; notStatedLines: string[]; warning?: string }> {
   try {
-    const res = await executeFullAssumeCheck(cp, transports, { afterRound });
+    const res = await executeFullAssumeCheck(cp, transports, { afterRound, stepDeadlineMs });
     const mergedCosts = [...cp.call_costs, ...res.addedCosts];
     if (afterRound === 3) {
       const prevState = defaultEnforcerState(cp);

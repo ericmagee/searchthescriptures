@@ -218,6 +218,8 @@ async function callDashboardModelWithRetry(
       max_tokens: spec.maxTokens,
       ...(spec.temperature !== null && spec.fam !== 'openai' ? { temperature: spec.temperature } : {}),
       timeout_ms: boundedTimeoutMs,
+      // Below 60 s the transport sets no deadline of its own, so the step's deadline goes with every call.
+      stepDeadlineMs: effectiveDeadlineMs - 5_000,
       cache_key: `${cp.run_token}:btd:${spec.role.toLowerCase()}:${attemptNum}`,
       conv_id: `${cp.run_token}:btd:${spec.role.toLowerCase()}`,
       extra_body: extraBody,
@@ -1315,6 +1317,53 @@ export async function stagePhase2ReadingsStep1(
           ? (cp.assume_check.both_not_stated || []).map(f => `${f.side}: ${f.fact}`)
           : [];
 
+  // Ends this step and returns to Step 1 for P1 in a step of its own (after P5, or after the early check).
+  const yieldToP1Step = (): DebateCheckpoint => {
+    const afterP5Pending: Phase2PendingStepState = {
+      after_round: afterRound,
+      p1_admin_validation: null,
+      p1_backup_validation: null,
+      missed_class1_candidates: [],
+      step1_p5_done: true,
+      pre_reading_ledger: preReadingLedger,
+      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
+    };
+    const afterP5State: BadTestimonyDashboardState = {
+      enabled: true,
+      zero_verdict_authority: true,
+      prompts_status: promptsStatus,
+      status: prevDash?.status || 'PART_A_ONLY',
+      config: cfg,
+      keystone_grants_entries: keystoneGrantsEntries,
+      admin_step1: prevDash?.admin_step1 ?? null,
+      backup_step1: prevDash?.backup_step1 ?? null,
+      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
+      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
+      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
+      step2_skipped_reason: null,
+      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
+      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
+      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
+      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
+      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
+      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
+      final_entries: prevDash?.final_entries ?? [],
+      warnings,
+      sign_offs: prevDash?.sign_offs ?? [],
+      phase2_ledger: ledger,
+      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
+      phase2_reading_notes: readingNotes,
+      phase2_pending_step: afterP5Pending,
+      completed_at: null,
+    };
+    return {
+      ...workingCp,
+      bad_testimony_dashboard: afterP5State,
+      call_costs: [...workingCp.call_costs, ...addedCosts],
+      stage_cursor: step1Stage,
+    };
+  };
+
   const needsP5SubPhase =
     (afterRound === 3 || afterRound === 4) &&
     p5Targets.length > 0 &&
@@ -1327,7 +1376,7 @@ export async function stagePhase2ReadingsStep1(
     const p5UserPrompt = buildUserPromptP5Response(p5Targets, afterRound as 3 | 4, cappedRounds, lex.text);
     const runEarlyAcxInStep1a = async () => {
       if (factsMarkedNotStatedOverride !== undefined || afterRound !== 3) return null;
-      return runEarlyAssumeCheckForPhase2(cp, transports, 3);
+      return runEarlyAssumeCheckForPhase2(cp, transports, 3, stepDeadlineMs);
     };
     const [earlyAcxRes, glmP5, lunaP5] = await Promise.all([
       runEarlyAcxInStep1a(),
@@ -1401,57 +1450,16 @@ export async function stagePhase2ReadingsStep1(
       lex.text,
     );
 
-    const afterP5Pending: Phase2PendingStepState = {
-      after_round: afterRound,
-      p1_admin_validation: null,
-      p1_backup_validation: null,
-      missed_class1_candidates: [],
-      step1_p5_done: true,
-      pre_reading_ledger: preReadingLedger,
-      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
-    };
-    const afterP5State: BadTestimonyDashboardState = {
-      enabled: true,
-      zero_verdict_authority: true,
-      prompts_status: promptsStatus,
-      status: prevDash?.status || 'PART_A_ONLY',
-      config: cfg,
-      keystone_grants_entries: keystoneGrantsEntries,
-      admin_step1: prevDash?.admin_step1 ?? null,
-      backup_step1: prevDash?.backup_step1 ?? null,
-      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
-      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
-      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
-      step2_skipped_reason: null,
-      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
-      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
-      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
-      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
-      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
-      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
-      final_entries: prevDash?.final_entries ?? [],
-      warnings,
-      sign_offs: prevDash?.sign_offs ?? [],
-      phase2_ledger: ledger,
-      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
-      phase2_reading_notes: readingNotes,
-      phase2_pending_step: afterP5Pending,
-      completed_at: null,
-    };
-    return {
-      ...workingCp,
-      bad_testimony_dashboard: afterP5State,
-      call_costs: [...workingCp.call_costs, ...addedCosts],
-      stage_cursor: step1Stage,
-    };
+    return yieldToP1Step();
   }
 
   // Run early ASSUME_CHECK (R2, or R3 when P5 had 0 targets and didn't already run it in Step 1a)
   if (factsMarkedNotStatedOverride === undefined && (afterRound === 2 || afterRound === 3) && !prevPending?.step1_p5_done) {
-    const earlyAcxRes = await runEarlyAssumeCheckForPhase2(workingCp, transports, afterRound);
+    const earlyAcxRes = await runEarlyAssumeCheckForPhase2(workingCp, transports, afterRound, stepDeadlineMs);
     workingCp = earlyAcxRes.cp;
     factsMarkedNotStated = earlyAcxRes.notStatedLines;
     if (earlyAcxRes.warning) warnings.push(earlyAcxRes.warning);
+    return yieldToP1Step();
   }
 
   // Step 1b: Run P1 dual readings in parallel (GLM + Luna) strictly capped to `<= afterRound`
