@@ -142,6 +142,7 @@ import {
   buildSendBackUserPrompt,
   buildStatementRetryUserPrompt,
   buildVerdictLedgerJudgeMessages,
+  JUDGES_NOTICE,
   buildVerdictLedgerRetryUserPrompt,
   injectEnforcerFourLayerCoreIntoMessages,
   injectEnforcerPostureTurns,
@@ -877,7 +878,9 @@ function buildSeatJudgeMessages(
     },
     checklist,
   );
-  return appendDashboardPartAToUserMessages(baseJudgeMsgs, cp.bad_testimony_dashboard);
+  const withPage = appendDashboardPartAToUserMessages(baseJudgeMsgs, cp.bad_testimony_dashboard);
+  const last = withPage.length - 1;
+  return withPage.map((m, i) => (i === last ? { ...m, content: `${m.content}\n\n${JUDGES_NOTICE}` } : m));
 }
 
 // ============================================================================
