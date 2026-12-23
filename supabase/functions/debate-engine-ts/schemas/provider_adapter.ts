@@ -260,7 +260,7 @@ export const GEMINI_MAX_HOPS = 4;
 export const GEMINI_MAX_OUT_TOKENS = 262_144;
 
 const ONE_SHOT_STAGE_RE =
-  /^(?:synthesis(?:_enforcer)?|diagnostic|accept(?:_enforcer)?(?:_posture)?(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction(?:_copy_\d+)?|close_(?:group_)?retry|close_enforcer(?:_[a-z0-9_]+)?|assume_check|factual_appeal|mid_debate_grants_r[23])$/;
+  /^(?:synthesis(?:_enforcer)?|diagnostic|accept(?:_(?:enforcer|reader))?(?:_posture)?(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction(?:_copy_\d+)?|close_(?:group_)?retry|close_enforcer(?:_[a-z0-9_]+)?|assume_check|factual_appeal|mid_debate_grants_r[23])$/;
 
 const TERMINAL_TAIL_STAGE_RE =
   /^(?:(?:(?:alt_|r2_alt_|panel_|alternate_pass_\d+_)?late_gate(?:_format_retry)?)|(?:[a-z0-9_]+_)?fum|sj_reask|qr_follow_ask|qr_retry_ask|qr_answer_[dc]|qr_follow_[dc]|(?:(?:alt_|r2_alt_|panel_|alternate_pass_\d+_)?reread)|(?:(?:[a-z0-9_]+_)?(?:je|judge_enforcer|ks3_enforcer|enforcer)(?:_retry|_resend)?(?:_failover_\d+)?)|enforcers(?:_failover_\d+)?|enf_(?:retry|resend)(?:_failover_\d+)?)$/;

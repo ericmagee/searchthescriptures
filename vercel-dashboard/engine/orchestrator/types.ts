@@ -588,6 +588,8 @@ export interface DebateCheckpoint {
   posture_exchanges?: Record<string, PostureExchange>;
   /** Wave AJ (`W-AJ-7`): isolated Enforcer posture exchanges (`sol62`, `ergo`) -- never mixed into `posture_accepted` (ASK 608). */
   enforcer_posture_exchanges?: Record<string, PostureExchange>;
+  /** Reader Posture Draft 6 (`WALL-17342 #2`): isolated backup Dashboard reader posture exchange (`btd_backup` only). */
+  reader_posture_exchanges?: Record<string, PostureExchange>;
   seats: ResolvedSeats | null;
   arsenal: GuardedArsenalPayload | null;
   arsenal_raw?: ArsenalRawData | null;

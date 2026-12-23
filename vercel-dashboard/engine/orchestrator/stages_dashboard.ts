@@ -1,4 +1,5 @@
 import {
+  applyBackupReaderSystemAdditions,
   applyP5ResponseUpdates,
   attachDashboardDisplayMetadata,
   buildAdminSendBackUserPrompt,
@@ -17,6 +18,7 @@ import {
   extractDashboardSignOffFromReply,
   formatDeterministicRefusalNote,
   hasApprovedPartAPrompts,
+  injectReaderPostureMessages,
   isOpenCloseState,
   matchDualReaderEntries,
   mergeDashboardSignOffRetry,
@@ -28,6 +30,7 @@ import {
   parseP5ResponseReply,
   PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PHASE2_D5_READER_FAIL_TEMPLATE,
+  recordBackupReaderPostureFallbackWarning,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
@@ -222,6 +225,19 @@ async function callDashboardModelWithRetry(
       extraBody.stream = true;
       extraBody.stream_options = { include_usage: true };
     }
+    const callMessages =
+      spec.seat === 'btd_backup'
+        ? injectReaderPostureMessages(
+            [
+              { role: 'system', content: applyBackupReaderSystemAdditions(spec.systemPrompt) },
+              { role: 'user', content: spec.userPrompt },
+            ],
+            cp.reader_posture_exchanges?.btd_backup,
+          )
+        : [
+            { role: 'system', content: spec.systemPrompt },
+            { role: 'user', content: spec.userPrompt },
+          ];
     const req: LlmCallRequest = {
       stage: attemptNum === 1 ? spec.stage : `${spec.stage}_RETRY`,
       seat: spec.seat,
@@ -235,10 +251,7 @@ async function callDashboardModelWithRetry(
       cache_key: `${cp.run_token}:btd:${spec.role.toLowerCase()}:${attemptNum}`,
       conv_id: `${cp.run_token}:btd:${spec.role.toLowerCase()}`,
       extra_body: extraBody,
-      messages: [
-        { role: 'system', content: spec.systemPrompt },
-        { role: 'user', content: spec.userPrompt },
-      ],
+      messages: callMessages,
     };
 
     try {
@@ -927,6 +940,11 @@ export async function stageBadTestimonyDashboard(
 
   const addedCosts: CallCostEntry[] = [];
   const warnings: string[] = [];
+  recordBackupReaderPostureFallbackWarning(
+    cp.reader_posture_exchanges?.btd_backup,
+    cfg.backupModel,
+    warnings,
+  );
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
   const step1UserPrompt = buildUserPromptStep1(cp);
 
@@ -1122,6 +1140,11 @@ export async function stageBadTestimonyDashboardStep2(
   let backupAuditStep2: BadTestimonyCallRecord | null = null;
   let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
   if (adminOpenEntries.length >= 1 && prompts.backupAuditSystemPrompt.trim() && transports?.llm) {
+    recordBackupReaderPostureFallbackWarning(
+      cp.reader_posture_exchanges?.btd_backup,
+      cfg.backupModel,
+      warnings,
+    );
     const auditUserPrompt = buildBackupAuditUserPrompt(cp, adminOpenEntries);
     const auditRes = await callDashboardModelWithRetry(
       cp,
@@ -1313,6 +1336,11 @@ export async function stagePhase2ReadingsStep1(
       ? prevDash.phase2_pending_step
       : null;
   const warnings = [...(prevDash?.warnings || [])];
+  recordBackupReaderPostureFallbackWarning(
+    cp.reader_posture_exchanges?.btd_backup,
+    cfg.backupModel,
+    warnings,
+  );
   const readingNotes = [...(prevDash?.phase2_reading_notes || [])];
   const preReadingLedger: Phase2LedgerEntry[] = prevPending?.pre_reading_ledger
     ? prevPending.pre_reading_ledger
@@ -2090,6 +2118,11 @@ export async function stagePhase2ReadingsStep2(
     let p2OkThisRound = false;
 
     if (adminOpen.length >= 1 && prompts.backupAuditSystemPrompt.trim()) {
+      recordBackupReaderPostureFallbackWarning(
+        cp.reader_posture_exchanges?.btd_backup,
+        cfg.backupModel,
+        warnings,
+      );
       const p2UserPrompt = buildBackupAuditUserPrompt(cappedCp, adminOpen, { maxRound: afterRound });
       const p2Res = await callDashboardModelWithRetry(
         cappedCp,
@@ -2339,6 +2372,11 @@ export async function stagePhase2ReadingsStep2(
   // Sub-phase P4 (after Round 4 only): runs in its own bounded step, including `other_side_called_grants` (Item 14).
   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
   if (hasP4Work) {
+    recordBackupReaderPostureFallbackWarning(
+      cp.reader_posture_exchanges?.btd_backup,
+      cfg.backupModel,
+      warnings,
+    );
     const p4SideResults = await Promise.all(
       keystoneGrantsEntries.map(async ke => {
         const sideWarnings: string[] = [];

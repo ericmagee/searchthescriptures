@@ -1,4 +1,7 @@
 import {
+  checkReaderPostureReply,
+  READER_POSTURE_ACCEPT_LINE,
+  READER_POSTURE_D6_PROMPT,
   resolveBadTestimonyDashboardConfig,
 } from '../core/bad_testimony_dashboard.ts';
 import { filterActiveGuards } from '../core/round_audit.ts';
@@ -491,6 +494,128 @@ export async function acceptEnforcerPostureForSeat(
 }
 
 /**
+ * Reader Posture Draft 6 (`WALL-17342 #2`, `6c111f5af s3`): runs independent 9-commitment
+ * Reader Posture Acceptance (`R1`-`R9`) + optional 1-return format-fault loop for the
+ * backup Dashboard reader (`btd_backup` / Luna 6.0 ONLY -- `btd_admin` / GLM does NOT sign).
+ * Stored strictly in `cp.reader_posture_exchanges` (isolated from `posture_accepted` and
+ * `enforcer_posture_exchanges`). Zero custom reasoning fields (`engine_manual 04.0`).
+ */
+export async function acceptReaderPostureForSeat(
+  cp: DebateCheckpoint,
+  seat: string,
+  apiModel: string,
+  fam: ModelSeatConfig['fam'],
+  maxTokens: number,
+  timeoutMs: number | undefined,
+  transports: OrchestratorTransports,
+  stepDeadlineMs?: number,
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+  const costs: CallCostEntry[] = [];
+  const temp =
+    fam === 'grok' || fam === 'gemini' || /^(?:x-ai|google)\//i.test(apiModel) ? 0 : undefined;
+  const maxTok = Math.min(Math.max(Number(maxTokens || 0) || 16_384, 8192), 16_384);
+  const firstUserMsg = { role: 'user', content: READER_POSTURE_D6_PROMPT };
+  const acceptSessionId = `${cp.run_token}:reader_accept:${seat}`.slice(0, 128);
+  const acceptConvId = `odv1-${cp.run_token}`;
+
+  try {
+    const r1 = await transports.llm.call({
+      stage: 'ACCEPT_READER_POSTURE',
+      seat,
+      fam,
+      model: apiModel,
+      max_tokens: maxTok,
+      ...(temp !== undefined ? { temperature: temp } : {}),
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      messages: [firstUserMsg],
+    });
+    costs.push(r1.call_cost || toCallCostEntry('ACCEPT_READER_POSTURE', seat, apiModel, r1));
+
+    const c1 = checkReaderPostureReply(r1.text);
+    const msgs: Array<{ role: string; content: string }> = [
+      firstUserMsg,
+      { role: 'assistant', content: r1.text },
+    ];
+
+    if (c1.status !== 'FAULT') {
+      return {
+        exchange: {
+          seat,
+          status: c1.status,
+          placed: c1.placed,
+          first_reply: r1.text,
+          return_reply: null,
+          faults: c1.faults,
+          lines: c1.lines,
+          exchange: msgs,
+        },
+        costs,
+      };
+    }
+
+    const retUserMsg = {
+      role: 'user',
+      content:
+        `READER POSTURE RETURN: Your reply had format fault(s): ${c1.faults.join('; ')}. ` +
+        `Briefly state your commitment to R1 through R9 in nine one-line confirmations and end with this exact line:\n${READER_POSTURE_ACCEPT_LINE}`,
+    };
+    const r2 = await transports.llm.call({
+      stage: 'ACCEPT_READER_POSTURE_RETURN',
+      seat,
+      fam,
+      model: apiModel,
+      max_tokens: maxTok,
+      ...(temp !== undefined ? { temperature: temp } : {}),
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      messages: [...msgs, retUserMsg],
+    });
+    costs.push(
+      r2.call_cost || toCallCostEntry('ACCEPT_READER_POSTURE_RETURN', seat, apiModel, r2),
+    );
+
+    const c2 = checkReaderPostureReply(r2.text);
+    const finalStatus: PostureExchange['status'] =
+      c2.status === 'ACCEPT' ? 'ACCEPT_ON_RETURN' : c2.status;
+    return {
+      exchange: {
+        seat,
+        status: finalStatus,
+        placed: c2.placed,
+        first_reply: r1.text,
+        return_reply: r2.text,
+        faults: c1.faults,
+        lines: c2.lines,
+        exchange: [...msgs, retUserMsg, { role: 'assistant', content: r2.text }],
+      },
+      costs,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      exchange: {
+        seat,
+        status: 'ERROR',
+        placed: false,
+        first_reply: '',
+        return_reply: null,
+        faults: [`call failed: ${msg}`],
+        lines: {},
+        exchange: [firstUserMsg],
+      },
+      costs,
+    };
+  }
+}
+
+/**
  * Stage 3 (`ACCEPT_POSTURE` -- exact n8n `Accept Build` `ASK 637` + `lazy_accept` parity
  * + Wave AJ `W-AJ-7` parallel Enforcer Posture acceptance for BOTH `enforcer` & `enforcer2`):
  * - Applies `__BAR637` filter (excludes debaters, debater families unless both Anthropic,
@@ -617,14 +742,33 @@ export async function stageAcceptPosture(
     enforcerSeatsToAsk.push(backupEnfSeat);
   }
 
-  const [results, enforcerResults] = await Promise.all([
+  const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const shouldSignBackupReader = Boolean(
+    btdCfg.enabled &&
+      (btdCfg.readingsEnabled || btdCfg.partBEnabled || btdCfg.violationStatementsEnabled) &&
+      !cp.reader_posture_exchanges?.btd_backup,
+  );
+
+  const [results, enforcerResults, backupReaderResult] = await Promise.all([
     Promise.all(seatsToAsk.map(m => acceptPostureForSeat(cp, m, transports))),
     Promise.all(enforcerSeatsToAsk.map(m => acceptEnforcerPostureForSeat(cp, m, transports))),
+    shouldSignBackupReader
+      ? acceptReaderPostureForSeat(
+          cp,
+          'btd_backup',
+          btdCfg.backupModel,
+          btdCfg.backupFam,
+          btdCfg.backupMaxCompletionTokens,
+          btdCfg.backupTimeoutMs,
+          transports,
+        )
+      : Promise.resolve(null),
   ]);
 
   const accepted: Record<string, boolean> = { ...(cp.posture_accepted || {}) };
   const exchanges: Record<string, PostureExchange> = { ...(cp.posture_exchanges || {}) };
   const enforcerExchanges: Record<string, PostureExchange> = { ...(cp.enforcer_posture_exchanges || {}) };
+  const readerExchanges: Record<string, PostureExchange> = { ...(cp.reader_posture_exchanges || {}) };
   const newCosts = [...cp.call_costs];
   const newLogs = [...(cp.enforcer_log || [])];
   for (const r of results) {
@@ -655,12 +799,38 @@ export async function stageAcceptPosture(
       at: new Date().toISOString(),
     });
   }
+  if (backupReaderResult) {
+    readerExchanges[backupReaderResult.exchange.seat] = backupReaderResult.exchange;
+    newCosts.push(...backupReaderResult.costs);
+    const rawReply = String(
+      backupReaderResult.exchange.return_reply || backupReaderResult.exchange.first_reply || '',
+    );
+    newLogs.push({
+      run_token: cp.run_token,
+      seat: backupReaderResult.exchange.seat,
+      seat_role: 'reader',
+      judge_model: btdCfg.backupModel,
+      kind: 'enforcer_check',
+      rule: 'R-POSTURE',
+      item: `READER_POSTURE:${backupReaderResult.exchange.seat}`,
+      flagged_line: null,
+      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      reply_error:
+        backupReaderResult.exchange.status === 'ERROR'
+          ? backupReaderResult.exchange.faults?.join('; ') || 'reader posture call error'
+          : null,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `READER POSTURE (${backupReaderResult.exchange.seat}, model=${btdCfg.backupModel}): status=${backupReaderResult.exchange.status}, placed=${String(backupReaderResult.exchange.placed)}${backupReaderResult.exchange.faults?.length ? `, faults=${backupReaderResult.exchange.faults.join('; ')}` : ''}`,
+      at: new Date().toISOString(),
+    });
+  }
 
   return {
     ...cp,
     posture_accepted: accepted,
     posture_exchanges: exchanges,
     enforcer_posture_exchanges: enforcerExchanges,
+    ...(Object.keys(readerExchanges).length > 0 ? { reader_posture_exchanges: readerExchanges } : {}),
     call_costs: newCosts,
     enforcer_log: newLogs,
     stage_cursor: 'RESOLVE_SEATS',

@@ -19,6 +19,7 @@ import {
   formatJudgeRecordS7,
   getRequiredDashboardSignOffIds,
   hasApprovedPartAPrompts,
+  injectReaderPostureMessages,
   isPhase2JudgesActive,
   isPhase2TwoCallActive,
   matchDualP6Violations,
@@ -26,6 +27,7 @@ import {
   PHASE2_A4_SEND_BACK_TAIL,
   PHASE2_P6_AUDIT_PROMPT,
   PHASE2_V3_STEP2_CODE_VIOLATION,
+  recordBackupReaderPostureFallbackWarning,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
@@ -8205,6 +8207,24 @@ export async function stagePanelP6Audit(
         ) => {
           const rT0 = Date.now();
           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
+          const baseP6Messages: Array<{ role: string; content: string }> = [
+            { role: 'system', content: PHASE2_P6_AUDIT_PROMPT },
+            { role: 'user', content: userPrompt },
+          ];
+          const p6Messages =
+            readerTag === 'LUNA'
+              ? injectReaderPostureMessages(
+                  baseP6Messages,
+                  cp.reader_posture_exchanges?.btd_backup,
+                )
+              : baseP6Messages;
+          if (readerTag === 'LUNA') {
+            recordBackupReaderPostureFallbackWarning(
+              cp.reader_posture_exchanges?.btd_backup,
+              dashCfg.backupModel,
+              warnings,
+            );
+          }
           try {
             const res = await transports.llm.call({
               stage: stageName,
@@ -8215,10 +8235,7 @@ export async function stagePanelP6Audit(
               timeout_ms: PANEL_CALL_TIMEOUT_MS,
               stepDeadlineMs,
               ...(fam === 'zai' ? { stream: true } : {}),
-              messages: [
-                { role: 'system', content: PHASE2_P6_AUDIT_PROMPT },
-                { role: 'user', content: userPrompt },
-              ],
+              messages: p6Messages,
             });
             addedCosts.push(toCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, res));
             return parseP6AuditReply(extractDashboardJsonObject(res.text));

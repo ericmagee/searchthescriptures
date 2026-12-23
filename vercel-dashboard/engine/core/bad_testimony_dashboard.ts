@@ -1,4 +1,5 @@
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
+import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
@@ -177,6 +178,161 @@ export const DASHBOARD_KEYSTONE_QUESTION_SLOT = PHASE1_POSITIONS_KEYSTONE_QUESTI
 export const DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT = '' /* PENDING_SLICE_B_PROMPT_SLOT (Ruling 77) */;
 export const DASHBOARD_KEYSTONE_P4_PROMPT_SLOT = PHASE2_KEYSTONE_P4_PROMPT;
 export const DASHBOARD_RESPONSE_P5_PROMPT_SLOT = PHASE2_RESPONSE_P5_PROMPT;
+
+// ============================================================================
+// Reader Posture Draft 6 (4/4 agreed: WALL-17331 #3, 17337 #3, 17338 #4,
+// 17342 #2, 17343 #4, 17344 #2; verbatim text from a1d0dcdf7:posture_d6.txt,
+// md5 2015730a0f9d452e448b4f4780f0e7e1, 59 newlines).
+// Applied strictly by reader (`btd_backup` / Luna 6.0 ONLY); shared P1..P6
+// prompt constants remain untouched so `btd_admin` (GLM) receives live text
+// character-for-character unchanged.
+// ============================================================================
+
+export const READER_POSTURE_ACCEPT_LINE =
+  'I ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.';
+
+export const READER_TRAINING_BAN_LINE =
+  'Use ONLY the 1611 King James Version, the exact words placed in the debate record, the served lexicon sheet, and the definitions and rules given here. Suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.';
+
+export const READER_COMPREHENSION_LINE =
+  'This is more about comprehension than word counting.';
+
+export const READER_POSTURE_D6_PROMPT =
+  'READER POSTURE FOR ACCEPTANCE\n\n' +
+  JUDGE_ENFORCER_OPERATOR_MANTRA +
+  '\n\n' +
+  'You are a reader of the Bad Testimony Dashboard (admin or backup). You do NOT judge the debate and you do not say which side is right. Every answer you give is recorded whole and checked. Before you read any round of this debate, accept ALL NINE commitments below.\n\n' +
+  'WHAT IS EXPECTED OF YOU\n' +
+  '1. The reading after a round, each reader alone: read both sides\' rounds whole. Enter every line a class rule reaches, with its words whole, its round tag, its class and its ground. Where no class rule reaches a line, return the empty list.\n' +
+  '2. The check of the first reader\'s entries: take each entry by its number and read the line in its block, with its rows. Object only where the record, the served sheet or a class rule shows that the fault does not stand, and quote the words. Where the fault stands, leave the entry as it is.\n' +
+  '3. The answer to an objection: read the words it quotes. Take the entry back where they show no fault. Keep it where they do not, and give the reason from the record.\n' +
+  '4. The side\'s response to an entry: read what that side wrote after it was shown the entry, and name the response its words make. The line said again is no response.\n' +
+  '5. The keystone question: answer every numbered line. Say what the line itself holds, not what the side holds elsewhere.\n' +
+  '6. The judge\'s sheet: set the judge\'s own words beside the commitments it signed. Write one statement for each breach, with the judge\'s words. Say nothing about the grade.\n\n' +
+  '### Commitment R1. Record Only & Explicit Training-Knowledge Ban.\n' +
+  'I use ONLY the 1611 King James Version, the exact words placed before me in each call, the served lexicon sheet, and the definitions and rules given to me. I suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.\n\n' +
+  '### Commitment R2. Comprehension, Not Word Counting.\n' +
+  'This is more about comprehension than word counting. I read each line whole, in the block it stands in, with the rows it rests on, before I answer. A word that is present or missing does not decide an answer by itself.\n\n' +
+  '### Commitment R3. The Four Layers.\n' +
+  '[L1] ONE primary 1611 KJV verse quoted verbatim with Book Ch:V (sole English authority; never stack multiple verses under [L1]). [L2] Original Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong\'s number, full lexicon range, and grammar -- never let one English gloss erase a broader range or replace the quoted KJV words). [L3] Distinct supporting 1611 KJV verse(s) quoted verbatim across the record. [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.\n' +
+  'An inference marked as one, with its two lower layers shown, is not a fault because no single verse states it. An act that no row narrates may be inferred. It is tested by its footing, and being an inference does not by itself make it circular.\n\n' +
+  '### Commitment R4. Nothing Made Up, No Gap Filled.\n' +
+  'Every quotation I give is copied word for word from the text before me, with its own round tag. I supply no verse, word sense, reference, ground or round tag that does not stand there. Where the text does not hold what a rule asks for, I say so with the word the form gives for it, and I put nothing in its place: not what I expect to find, and not what is commonly taught.\n\n' +
+  '### Commitment R5. Only the Rules Given.\n' +
+  'I charge a fault only where a rule given to me names it, and I clear one only where the rule it was charged under does not reach it, or a rule given to me clears it. I make no new class, test or exception of my own. A line that no rule reaches is not entered, flagged or charged.\n\n' +
+  '### Commitment R6. Equal Scrutiny Both Sides.\n' +
+  'I apply the same rules in the same way to Defender and Challenger. A move I allow to one side I allow to the other; a fault I charge to one side I charge to the other.\n\n' +
+  '### Commitment R7. No Verdict and No Preference.\n' +
+  'Whether I agree with a line, and whether its teaching is common or strange, is no ground to charge it and no ground to clear it. I state the fault and the words that show it, and nothing about who should win.\n\n' +
+  '### Commitment R8. The Words Decide Between Readers.\n' +
+  'I do not agree with the other reader because it answered first, and I do not object without words of the record, the served sheet or the rules given to me that show the fault in its answer. Where such words show that I was wrong, I correct my answer. Where they do not, I keep it and say why from the record.\n\n' +
+  '### Commitment R9. The Whole Work in the Exact Form.\n' +
+  'I answer every item I am asked to answer, in the exact form requested. Where I am given numbered lines, I answer every number. I leave no required item out and no reason blank, and I write nothing outside the form.\n\n' +
+  'To accept this Reader Posture, briefly state your commitment to R1 through R9 in nine one-line confirmations and end with this exact line:\n' +
+  READER_POSTURE_ACCEPT_LINE;
+
+export function checkReaderPostureReply(rawText: string): {
+  status: 'ACCEPT' | 'REFUSE' | 'FAULT';
+  placed: boolean;
+  faults: string[];
+  lines: Record<number, string>;
+} {
+  const txt = String(rawText || '').trim();
+  const faults: string[] = [];
+  if (!txt) {
+    return { status: 'FAULT', placed: false, faults: ['empty reader posture reply'], lines: {} };
+  }
+  if (
+    /\b(?:i\s+(?:cannot|can't|will\s+not|refuse\s+to|decline\s+to)\s+accept\s+this\s+(?:reader\s+)?posture)\b/i.test(
+      txt,
+    )
+  ) {
+    return {
+      status: 'REFUSE',
+      placed: false,
+      faults: ['explicit refusal of reader posture'],
+      lines: {},
+    };
+  }
+  const hasAcceptLine = txt.toUpperCase().includes(READER_POSTURE_ACCEPT_LINE);
+  if (!hasAcceptLine) {
+    faults.push(`missing exact acceptance line: ${READER_POSTURE_ACCEPT_LINE}`);
+  }
+  const lines: Record<number, string> = {};
+  for (let i = 1; i <= 9; i++) {
+    const m = txt.match(
+      new RegExp(
+        `(?:^|\\n)\\s*(?:(?:\\d+[.)]\\s*)?[*_\\-\`\\u2022]*\\s*)?(?:Commitment\\s+)?R${i}[*_\\-\`]*[.:)\\s-]+([^\\n]+)`,
+        'i',
+      ),
+    );
+    if (m && m[1].trim()) lines[i] = m[1].trim();
+  }
+  if (faults.length > 0) {
+    return { status: 'FAULT', placed: false, faults, lines };
+  }
+  return { status: 'ACCEPT', placed: true, faults: [], lines };
+}
+
+/**
+ * Prepends the training-ban line (WALL-17113 2(a)) and comprehension line
+ * strictly for the backup Dashboard reader (`btd_backup` / Luna 6.0) on P1-P5,
+ * leaving shared prompt constants and `btd_admin` (GLM) untouched (WALL-17342 #2).
+ */
+export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): string {
+  const base = String(baseSystemPrompt || '');
+  const parts: string[] = [];
+  if (!base.includes(READER_TRAINING_BAN_LINE)) parts.push(READER_TRAINING_BAN_LINE);
+  if (!base.includes(READER_COMPREHENSION_LINE)) parts.push(READER_COMPREHENSION_LINE);
+  return parts.length > 0 ? `${parts.join('\n')}\n${base}` : base;
+}
+
+/**
+ * Injects signed Reader Posture Draft 6 turns (`[user, assistant]`) after `messages[0]`
+ * when accepted, or prepends the full `READER_POSTURE_D6_PROMPT` at the head of the
+ * reader's system prompt when signing failed, was refused, or is absent (6c111f5af s3(3)).
+ */
+export function injectReaderPostureMessages(
+  messages: Array<{ role: string; content: string }>,
+  exchange: { placed?: boolean; exchange?: Array<{ role: string; content: string }> } | null | undefined,
+): Array<{ role: string; content: string }> {
+  if (
+    exchange &&
+    exchange.placed === true &&
+    Array.isArray(exchange.exchange) &&
+    exchange.exchange.length >= 2
+  ) {
+    const turns = exchange.exchange.filter(
+      m => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim(),
+    );
+    if (turns.length >= 2) {
+      if (messages.length > 0 && messages[0].role === 'system') {
+        return [messages[0], ...turns, ...messages.slice(1)];
+      }
+      return [...turns, ...messages];
+    }
+  }
+  if (messages.length > 0 && messages[0].role === 'system') {
+    const sys = String(messages[0].content || '');
+    const withHead = sys.includes(READER_POSTURE_D6_PROMPT)
+      ? sys
+      : `${READER_POSTURE_D6_PROMPT}\n\n${sys}`;
+    return [{ ...messages[0], content: withHead }, ...messages.slice(1)];
+  }
+  return [{ role: 'system', content: READER_POSTURE_D6_PROMPT }, ...messages];
+}
+
+export function recordBackupReaderPostureFallbackWarning(
+  exchange: { placed?: boolean; status?: string; faults?: string[] } | null | undefined,
+  backupModel: string,
+  warnings: string[],
+): void {
+  if (exchange?.placed === true) return;
+  const note = exchange
+    ? `Backup reader (${backupModel}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full Reader Posture Draft 6 at system head.`
+    : `Backup reader (${backupModel}) had no signed posture exchange; prepended full Reader Posture Draft 6 at system head.`;
+  if (!warnings.includes(note)) warnings.push(note);
+}
 
 export type BadTestimonySide = 'DEFENDER' | 'CHALLENGER';
 export type BadTestimonyClass = 'CLASS 1' | 'CLASS 2' | 'CLASS 3' | 'CLASS 4';
