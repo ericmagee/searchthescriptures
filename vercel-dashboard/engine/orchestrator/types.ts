@@ -14,6 +14,8 @@ import type {
   LedgerDefect,
   ReconsiderationReply,
   StatementDefect,
+  TempLayerStatementSeatReport,
+  TempLayerStatementsRequestOptions,
   VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
@@ -77,6 +79,7 @@ export type StageId =
   | 'PANEL_V2_VIOLATION_REPLY'
   | 'PANEL_STATEMENT_RETRY'
   | 'PANEL_DASHBOARD_SIGNOFF_RETRY'
+  | 'PANEL_TEMP_LAYER_STATEMENTS'
   | 'ENFORCERS'
   | 'SENDBACK_REREAD_GATE'
   | 'PANEL_OVERSIGHT_ANSWERS'
@@ -145,6 +148,8 @@ export interface DebateRequestInput {
   auto_detect_factual_appeals?: boolean;
   /** Optional Bad Testimony Dashboard configuration (defaults to `enabled: false`). */
   bad_testimony_dashboard?: BadTestimonyDashboardRequestOptions;
+  /** Temporary Layer-Justified Judge Statements configuration (Draft 3 + WALL-17171, defaults to `enabled: false`). */
+  temp_layer_statements?: TempLayerStatementsRequestOptions;
 }
 
 export interface ModelSeatConfig {
@@ -410,6 +415,8 @@ export interface JudgeSeatOutcome {
   phase2_unresolved_step2_defects?: LedgerDefect[] | null;
   phase2_violations?: Phase2ViolationStatement[];
   phase2_judge_record?: string | null;
+  /** Temporary Layer-Justified Judge Statements (Draft 3 + WALL-17171), isolated per judge seat. */
+  temp_layer_statements?: TempLayerStatementSeatReport | null;
 }
 
 export interface CallCostEntry {

@@ -3154,6 +3154,7 @@ export function renderLedgerMarkdown(
     acknowledgmentBlock?: string;
     judgeRecordBlock?: string;
     oversightAnswers?: JudgeOversightAnswer[];
+    tempLayerStatements?: TempLayerStatementSeatReport | null;
   },
 ): string {
   const fmtLayers = (l?: FourLayers): string => {
@@ -3232,6 +3233,8 @@ export function renderLedgerMarkdown(
           }),
         ]
       : [];
+  const tempLayerStmtText = formatTempLayerStatementsSection(phase2Extras?.tempLayerStatements);
+  const tempLayerStmtLines = tempLayerStmtText ? ['', tempLayerStmtText] : [];
   const phase2RecordLines =
     phase2Extras?.judgeRecordBlock && phase2Extras.judgeRecordBlock.trim()
       ? ['', phase2Extras.judgeRecordBlock.trim()]
@@ -3258,6 +3261,7 @@ export function renderLedgerMarkdown(
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
+    ...tempLayerStmtLines,
     ...phase2OversightAnsLines,
     ...phase2RecordLines,
     '',
@@ -4275,4 +4279,1172 @@ export function applyJudgeOversightAnswers(
     form_invalid_items: formInvalid,
     unanswered_findings: unansweredFindings,
   };
+}
+
+// ============================================================================
+// Temporary Layer-Justified Judge Statements (Draft 3 + WALL-17171)
+// Default OFF (`TEMP_LAYER_STATEMENTS_ENABLED=false`), code-configured verses,
+// runs once per judge BEFORE JUDGE_CONTRADICTION / ENFORCERS, zero vote override.
+// ============================================================================
+
+export const DEFAULT_TEMP_LAYER_STATEMENT_VERSES: readonly string[] = [
+  'Hebrews 7:14',
+  'Numbers 1:2',
+  'Numbers 1:18',
+];
+
+export const TEMP_LAYER_STATEMENT_L4_MAX_CHARS = 240;
+
+export interface TempLayerStatementsConfig {
+  enabled: boolean;
+  targetVerses: string[];
+}
+
+export interface TempLayerStatementsRequestOptions {
+  enabled?: boolean;
+  targetVerses?: string[];
+}
+
+export interface LayerLinks {
+  l1?: string;
+  l2?: string;
+  l3?: string;
+}
+
+export interface TempLayerStatementTarget {
+  id: string;
+  kind: 'answer_check' | 'collision';
+  side?: LedgerSide;
+  link_label: string;
+  verse: string;
+  first_grade: string;
+}
+
+export interface TempLayerStatementEntry {
+  id: string;
+  kind: 'answer_check' | 'collision';
+  side?: LedgerSide;
+  link_label: string;
+  verse: string;
+  first_grade: string;
+  proposed_grade: string;
+  final_grade: string;
+  quoted_answer: string;
+  quote_round: string | null;
+  quote_verified: boolean | null;
+  quote_check_note: string | null;
+  layers: FourLayers | null;
+  links: LayerLinks | null;
+  flags: string[];
+  grade_changed: boolean;
+  change_rejected_reason: string | null;
+}
+
+export interface TempLayerStatementCoupledResult {
+  id: string;
+  kind: 'collision' | 'link';
+  first_grade: string;
+  proposed_grade: string;
+  final_grade: string;
+  applied: boolean;
+  rejected_reason: string | null;
+}
+
+export interface TempLayerStatementSeatReport {
+  seat: string;
+  target_verses: string[];
+  entries: TempLayerStatementEntry[];
+  coupled_changes: TempLayerStatementCoupledResult[];
+  raw_reply: string;
+  no_statement_given: boolean;
+  error?: string | null;
+}
+
+export interface ParsedTempLayerStatementItem {
+  id: string;
+  quoted_answer: string;
+  layers: FourLayers | null;
+  links: LayerLinks | null;
+  grade: string;
+  pressed_verse?: string;
+  why_not_fit?: string;
+  reason?: string;
+}
+
+export interface ParsedTempLayerStatementReply {
+  statements: ParsedTempLayerStatementItem[];
+  coupled_collisions: Array<{
+    id: string;
+    grade: string;
+    pressed_verse?: string;
+    quoted_answer?: string;
+    why_not_fit?: string;
+    reason?: string;
+    layers?: FourLayers;
+  }>;
+  coupled_links: Array<{
+    id: string;
+    status: string;
+    reason?: string;
+    layers?: FourLayers;
+  }>;
+}
+
+function readTempStatementEnv(
+  key: string,
+  envOverride?: Record<string, string | undefined>,
+): string | undefined {
+  if (envOverride && Object.prototype.hasOwnProperty.call(envOverride, key)) {
+    return envOverride[key];
+  }
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  if (proc?.env && Object.prototype.hasOwnProperty.call(proc.env, key)) {
+    return proc.env[key];
+  }
+  const deno = (globalThis as { Deno?: { env?: { get?: (k: string) => string | undefined } } }).Deno;
+  if (deno?.env?.get) {
+    try {
+      return deno.env.get(key);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+export function resolveTempLayerStatementsConfig(
+  override?: TempLayerStatementsRequestOptions | null,
+  envOverride?: Record<string, string | undefined>,
+): TempLayerStatementsConfig {
+  const envRaw = readTempStatementEnv('TEMP_LAYER_STATEMENTS_ENABLED', envOverride);
+  const envEnabled = envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
+  const enabled = typeof override?.enabled === 'boolean' ? override.enabled : envEnabled;
+  const customVerses = Array.isArray(override?.targetVerses)
+    ? override.targetVerses.map(v => String(v || '').trim()).filter(Boolean)
+    : [];
+  return {
+    enabled,
+    targetVerses: customVerses.length > 0 ? customVerses : [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+  };
+}
+
+function isSubstantiveLayerValue(val: unknown): boolean {
+  const s = String(val ?? '').trim();
+  if (!s) return false;
+  return !/^(?:NOT\s+LAID|NONE|N\/A|NULL|OMITTED)$/i.test(s);
+}
+
+export function countSubstantiveLowerLayers(layers?: FourLayers | null): number {
+  if (!layers) return 0;
+  let n = 0;
+  if (isSubstantiveLayerValue(layers.l1)) n++;
+  if (isSubstantiveLayerValue(layers.l2)) n++;
+  if (isSubstantiveLayerValue(layers.l3)) n++;
+  return n;
+}
+
+function expandCommaVerseLists(text: string): string {
+  // Expand shorthand like "Numbers 1:2, 18" or "Numbers 1:2 and 18" into explicit "Numbers 1:2; Numbers 1:18"
+  return String(text || '').replace(
+    /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)(?:\s*(?:,|and)\s*(\d+))+/gi,
+    match => {
+      const head = match.match(/^((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(.*)$/i);
+      if (!head) return match;
+      const book = head[1];
+      const chap = head[2];
+      const nums = head[3].match(/\d+/g) || [];
+      return nums.map(v => `${book} ${chap}:${v}`).join('; ');
+    },
+  );
+}
+
+function textMentionsTargetVerse(text: string, targetKeys: Set<string>): boolean {
+  if (!text || targetKeys.size === 0) return false;
+  const expanded = expandCommaVerseLists(text);
+  const refs = extractVerseRefs(expanded);
+  for (const r of refs) {
+    if (targetKeys.has(r)) return true;
+  }
+  const direct = normVerseRef(text);
+  return Boolean(direct && targetKeys.has(direct));
+}
+
+export function findTempLayerStatementTargets(
+  ledger: VerdictLedger | null | undefined,
+  targetVerses: readonly string[] = DEFAULT_TEMP_LAYER_STATEMENT_VERSES,
+): TempLayerStatementTarget[] {
+  if (!ledger) return [];
+  const targetKeys = new Set<string>();
+  for (const v of targetVerses) {
+    const refs = extractVerseRefs(expandCommaVerseLists(v));
+    for (const r of refs) targetKeys.add(r);
+    const direct = normVerseRef(v);
+    if (direct) targetKeys.add(direct);
+  }
+  if (targetKeys.size === 0) return [];
+
+  const hasValidLayers = (ly?: FourLayers | null): boolean =>
+    countSubstantiveLowerLayers(ly) >= 2 && Boolean(String(ly?.l4 || '').trim());
+
+  const targets: TempLayerStatementTarget[] = [];
+  for (const ac of ledger.answer_checks || []) {
+    if (ac.grade !== 'MEETS') continue;
+    if (!textMentionsTargetVerse(ac.verse, targetKeys)) continue;
+    if (hasValidLayers(ac.layers)) continue;
+    targets.push({
+      id: ac.id,
+      kind: 'answer_check',
+      side: ac.side,
+      link_label: ac.side,
+      verse: ac.verse,
+      first_grade: ac.grade,
+    });
+  }
+  for (const c of ledger.collisions || []) {
+    if (c.grade !== 'UNDERDETERMINED') continue;
+    const verseText = String(c.pressed_verse || c.verse || '').trim();
+    const reasonText = String(c.reason || '').trim();
+    if (!textMentionsTargetVerse(verseText, targetKeys) && !textMentionsTargetVerse(reasonText, targetKeys)) {
+      continue;
+    }
+    if (hasValidLayers(c.layers)) continue;
+    const linkLabel =
+      c.def_link && c.chal_link
+        ? `${c.def_link} vs ${c.chal_link}`
+        : c.def_link || c.chal_link || c.target_side || 'LINK';
+    targets.push({
+      id: c.id,
+      kind: 'collision',
+      side: c.target_side,
+      link_label: linkLabel,
+      verse: verseText,
+      first_grade: c.grade,
+    });
+  }
+  return targets;
+}
+
+function stripRoundTagForQuoteMatch(quotedAnswer: string): string {
+  return String(quotedAnswer || '')
+    .replace(/\[\s*(?:CR[1-4]|DR[1-4])\s*\]/gi, ' ')
+    .replace(/\(\s*(?:CR[1-4]|DR[1-4])\s*\)/gi, ' ')
+    .replace(/^\s*(?:CR[1-4]|DR[1-4])\s*[:\-]\s*/i, '')
+    .trim()
+    .replace(/^["'\u201C]+|["'\u201D]+$/g, '')
+    .trim();
+}
+
+export function verifyTempStatementQuotedAnswer(
+  quotedAnswer: string,
+  rounds: Record<string, string | null | undefined>,
+  side?: LedgerSide,
+): {
+  isNone: boolean;
+  quoteRound: string | null;
+  cleanedQuote: string;
+  verified: boolean | null;
+  note: string | null;
+} {
+  const raw = String(quotedAnswer || '').trim();
+  if (!raw || /^(?:NONE|NO\s+ANSWER|N\/A)$/i.test(raw)) {
+    return { isNone: true, quoteRound: null, cleanedQuote: '', verified: null, note: null };
+  }
+
+  const tagMatch =
+    raw.match(/\[\s*(CR[1-4]|DR[1-4])\s*\]/i) ||
+    raw.match(/\(\s*(CR[1-4]|DR[1-4])\s*\)/i) ||
+    raw.match(/^\s*(CR[1-4]|DR[1-4])\s*[:\-]/i);
+  const quoteRound = tagMatch ? tagMatch[1].toUpperCase() : null;
+
+  const stripped = stripRoundTagForQuoteMatch(raw);
+  const qNorm = normQuoteCompare(stripped);
+  if (!qNorm) {
+    return { isNone: true, quoteRound, cleanedQuote: '', verified: null, note: null };
+  }
+
+  if (quoteRound) {
+    if (side === 'DEFENDER' && !quoteRound.startsWith('CR')) {
+      return {
+        isNone: false,
+        quoteRound,
+        cleanedQuote: stripped,
+        verified: false,
+        note: `Quoted round [${quoteRound}] does not belong to DEFENDER.`,
+      };
+    }
+    if (side === 'CHALLENGER' && !quoteRound.startsWith('DR')) {
+      return {
+        isNone: false,
+        quoteRound,
+        cleanedQuote: stripped,
+        verified: false,
+        note: `Quoted round [${quoteRound}] does not belong to CHALLENGER.`,
+      };
+    }
+    const roundText = String(rounds[quoteRound] || '');
+    if (roundText.trim() && normQuoteCompare(roundText).includes(qNorm)) {
+      return { isNone: false, quoteRound, cleanedQuote: stripped, verified: true, note: null };
+    }
+    return {
+      isNone: false,
+      quoteRound,
+      cleanedQuote: stripped,
+      verified: false,
+      note: `Quoted answer was not found verbatim in [${quoteRound}].`,
+    };
+  }
+
+  const candidateKeys =
+    side === 'DEFENDER'
+      ? ['CR1', 'CR2', 'CR3', 'CR4']
+      : side === 'CHALLENGER'
+        ? ['DR1', 'DR2', 'DR3', 'DR4']
+        : ['CR1', 'CR2', 'CR3', 'CR4', 'DR1', 'DR2', 'DR3', 'DR4'];
+  for (const rk of candidateKeys) {
+    const roundText = String(rounds[rk] || '');
+    if (roundText.trim() && normQuoteCompare(roundText).includes(qNorm)) {
+      return { isNone: false, quoteRound: rk, cleanedQuote: stripped, verified: true, note: null };
+    }
+  }
+  return {
+    isNone: false,
+    quoteRound: null,
+    cleanedQuote: stripped,
+    verified: false,
+    note: `Quoted answer was not found verbatim in ${side ? `${side}'s` : 'the'} rounds.`,
+  };
+}
+
+function parseOptionalFourLayers(raw: unknown): FourLayers | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const l1 = typeof r.l1 === 'string' && r.l1.trim() ? r.l1.trim() : undefined;
+  const l2 = typeof r.l2 === 'string' && r.l2.trim() ? r.l2.trim() : undefined;
+  const l3 = typeof r.l3 === 'string' && r.l3.trim() ? r.l3.trim() : undefined;
+  const l4 = typeof r.l4 === 'string' && r.l4.trim() ? r.l4.trim() : undefined;
+  if (!l1 && !l2 && !l3 && !l4) return null;
+  return { ...(l1 ? { l1 } : {}), ...(l2 ? { l2 } : {}), ...(l3 ? { l3 } : {}), ...(l4 ? { l4 } : {}) };
+}
+
+function parseOptionalLayerLinks(raw: unknown): LayerLinks | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const l1 = typeof r.l1 === 'string' && r.l1.trim() ? r.l1.trim() : undefined;
+  const l2 = typeof r.l2 === 'string' && r.l2.trim() ? r.l2.trim() : undefined;
+  const l3 = typeof r.l3 === 'string' && r.l3.trim() ? r.l3.trim() : undefined;
+  if (!l1 && !l2 && !l3) return null;
+  return { ...(l1 ? { l1 } : {}), ...(l2 ? { l2 } : {}), ...(l3 ? { l3 } : {}) };
+}
+
+export function parseTempLayerStatementReply(
+  raw: string | null | undefined,
+): ParsedTempLayerStatementReply | null {
+  if (!raw || typeof raw !== 'string') return null;
+  let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) cleaned = fence[1].trim();
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
+
+  let obj: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    obj = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  if (!Array.isArray(obj.statements)) return null;
+
+  const statements: ParsedTempLayerStatementItem[] = [];
+  for (const item of obj.statements) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const id = String(rec.id || '').trim();
+    if (!id) continue;
+    const rawLayers = rec.layers && typeof rec.layers === 'object' && !Array.isArray(rec.layers)
+      ? (rec.layers as Record<string, unknown>)
+      : null;
+    const layers = parseOptionalFourLayers(rawLayers);
+    const links = parseOptionalLayerLinks(rawLayers?.links ?? rec.links);
+    const quotedAnswer = typeof rec.quoted_answer === 'string' ? rec.quoted_answer.trim() : '';
+    const grade = String(rec.grade || '').trim().toUpperCase();
+    statements.push({
+      id,
+      quoted_answer: quotedAnswer,
+      layers,
+      links,
+      grade,
+      ...(typeof rec.pressed_verse === 'string' && rec.pressed_verse.trim()
+        ? { pressed_verse: rec.pressed_verse.trim() }
+        : {}),
+      ...(typeof rec.why_not_fit === 'string' && rec.why_not_fit.trim()
+        ? { why_not_fit: rec.why_not_fit.trim() }
+        : {}),
+      ...(typeof rec.reason === 'string' && rec.reason.trim()
+        ? { reason: rec.reason.trim() }
+        : {}),
+    });
+  }
+
+  const coupledObj =
+    obj.coupled_changes && typeof obj.coupled_changes === 'object' && !Array.isArray(obj.coupled_changes)
+      ? (obj.coupled_changes as Record<string, unknown>)
+      : null;
+  const rawCoupledCols = Array.isArray(coupledObj?.collisions)
+    ? coupledObj!.collisions
+    : Array.isArray(obj.collisions)
+      ? obj.collisions
+      : [];
+  const rawCoupledLinks = Array.isArray(coupledObj?.links)
+    ? coupledObj!.links
+    : Array.isArray(obj.links)
+      ? obj.links
+      : [];
+
+  const coupled_collisions: ParsedTempLayerStatementReply['coupled_collisions'] = [];
+  for (const rawC of rawCoupledCols) {
+    if (!rawC || typeof rawC !== 'object' || Array.isArray(rawC)) continue;
+    const r = rawC as Record<string, unknown>;
+    const id = String(r.id || '').trim();
+    const grade = String(r.grade || '').trim().toUpperCase();
+    if (!id || !grade) continue;
+    const layers = parseOptionalFourLayers(r.layers);
+    coupled_collisions.push({
+      id,
+      grade,
+      ...(typeof r.pressed_verse === 'string' && r.pressed_verse.trim()
+        ? { pressed_verse: r.pressed_verse.trim() }
+        : {}),
+      ...(typeof r.quoted_answer === 'string' && r.quoted_answer.trim()
+        ? { quoted_answer: r.quoted_answer.trim() }
+        : {}),
+      ...(typeof r.why_not_fit === 'string' && r.why_not_fit.trim()
+        ? { why_not_fit: r.why_not_fit.trim() }
+        : {}),
+      ...(typeof r.reason === 'string' && r.reason.trim() ? { reason: r.reason.trim() } : {}),
+      ...(layers ? { layers } : {}),
+    });
+  }
+
+  const coupled_links: ParsedTempLayerStatementReply['coupled_links'] = [];
+  for (const rawL of rawCoupledLinks) {
+    if (!rawL || typeof rawL !== 'object' || Array.isArray(rawL)) continue;
+    const r = rawL as Record<string, unknown>;
+    const id = String(r.id || '').trim();
+    const status = String(r.status || r.grade || '').trim().toUpperCase();
+    if (!id || !status) continue;
+    const layers = parseOptionalFourLayers(r.layers);
+    coupled_links.push({
+      id,
+      status,
+      ...(typeof r.reason === 'string' && r.reason.trim() ? { reason: r.reason.trim() } : {}),
+      ...(layers ? { layers } : {}),
+    });
+  }
+
+  return { statements, coupled_collisions, coupled_links };
+}
+
+function normalizeAnswerGradeStrict(raw: string): AnswerGrade | null {
+  const u = raw.trim().toUpperCase();
+  if (u === 'MEETS' || u === 'MISSES' || u === 'FAILS' || u === 'UNANSWERED') return u;
+  return null;
+}
+
+function normalizeCollisionGradeStrict(raw: string): CollisionGrade | null {
+  const u = raw.trim().toUpperCase().replace(/\s+/g, '_');
+  if (
+    u === 'STANDS' ||
+    u === 'UNDERDETERMINED' ||
+    u === 'DEFENDER_LINK_BROKEN' ||
+    u === 'CHALLENGER_LINK_BROKEN'
+  ) {
+    return u;
+  }
+  return null;
+}
+
+function normalizeLinkStatusStrict(raw: string): LinkStatus | null {
+  const u = raw.trim().toUpperCase().replace(/\s+/g, '_');
+  if (u === 'STANDS' || u === 'NARROWED_SPARED' || u === 'CONCEDED' || u === 'UNFOOTED_L4') return u;
+  if (u === 'WITHDRAWN') return 'CONCEDED';
+  if (u === 'UNEXHIBITED') return 'UNFOOTED_L4';
+  return null;
+}
+
+/**
+ * Dedicated judge self-change apply path for Temporary Layer-Justified Judge Statements
+ * (`WALL-17152 2(b)` + `WALL-17171`).
+ * - NEVER routes through `attemptApplyAccept` (which enforces `GRADE_MISMATCH` against an enforcer target).
+ * - Applies answer-check self-changes first, then collision self-changes (including coupled collisions),
+ *   then coupled link changes, validating each candidate against `validateJudgeLedger`.
+ * - Any self-change failing ledger checks is rejected with its exact reason and `first_grade` stands.
+ * - Zero vote override: kept grades are NEVER altered, and missing/incomplete statements are recorded
+ *   with exact diagnostic flags (`NO STATEMENT GIVEN`, `MEETS WITH NO ANSWER QUOTED`,
+ *   `STATEMENT MISSING TWO LOWER LAYERS`).
+ */
+export function applyTempLayerStatementReply(params: {
+  seat: string;
+  ledger: VerdictLedger;
+  targets: TempLayerStatementTarget[];
+  targetVerses: string[];
+  rawReply: string;
+  rounds: Record<string, string | null | undefined>;
+  kjvCheckFn?: (verse: string, l1Text: string) => KjvCheckOutcome;
+  checklist?: CanonicalChecklist | null;
+  valOpts?: ValidateLedgerOptions;
+  error?: string | null;
+}): {
+  ledger: VerdictLedger;
+  report: TempLayerStatementSeatReport;
+  changedAnyGrade: boolean;
+} {
+  const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
+    ...src,
+    links: (src.links || []).map(l => ({ ...l, ...(l.layers ? { layers: { ...l.layers } } : {}) })),
+    answer_checks: (src.answer_checks || []).map(a => ({
+      ...a,
+      ...(a.layers ? { layers: { ...a.layers } } : {}),
+    })),
+    collisions: (src.collisions || []).map(c => ({
+      ...c,
+      ...(c.layers ? { layers: { ...c.layers } } : {}),
+    })),
+    ...(src.statement ? { statement: src.statement.map(s => ({ ...s })) } : {}),
+    ...(src.dashboard_acknowledgment ? { dashboard_acknowledgment: [...src.dashboard_acknowledgment] } : {}),
+    ...(src.concede_answers ? { concede_answers: src.concede_answers.map(ca => ({ ...ca })) } : {}),
+    ...(src.statement_answers ? { statement_answers: src.statement_answers.map(sa => ({ ...sa })) } : {}),
+  });
+
+  let workingLedger = cloneLedger(params.ledger);
+  const parsed = params.error ? null : parseTempLayerStatementReply(params.rawReply);
+  if (!parsed) {
+    const entries: TempLayerStatementEntry[] = params.targets.map(t => ({
+      id: t.id,
+      kind: t.kind,
+      ...(t.side ? { side: t.side } : {}),
+      link_label: t.link_label,
+      verse: t.verse,
+      first_grade: t.first_grade,
+      proposed_grade: t.first_grade,
+      final_grade: t.first_grade,
+      quoted_answer: '',
+      quote_round: null,
+      quote_verified: null,
+      quote_check_note: null,
+      layers: null,
+      links: null,
+      flags: ['NO STATEMENT GIVEN'],
+      grade_changed: false,
+      change_rejected_reason: null,
+    }));
+    return {
+      ledger: workingLedger,
+      report: {
+        seat: params.seat,
+        target_verses: [...params.targetVerses],
+        entries,
+        coupled_changes: [],
+        raw_reply: params.rawReply || '',
+        no_statement_given: true,
+        ...(params.error ? { error: params.error } : {}),
+      },
+      changedAnyGrade: false,
+    };
+  }
+
+  const stmtById = new Map<string, ParsedTempLayerStatementItem>();
+  for (const s of parsed.statements) {
+    const k = s.id.trim().toUpperCase();
+    if (!stmtById.has(k)) stmtById.set(k, s);
+  }
+
+  const entryById = new Map<string, TempLayerStatementEntry>();
+  const changedVerseKeys = new Set<string>();
+  const changedLinkIds = new Set<string>();
+  const changedTargetIds = new Set<string>();
+  let changedAnyGrade = false;
+
+  const recordChangedVerse = (verseText: string): void => {
+    for (const r of extractVerseRefs(expandCommaVerseLists(verseText))) changedVerseKeys.add(r);
+    const d = normVerseRef(verseText);
+    if (d) changedVerseKeys.add(d);
+  };
+
+  // Step 1: Process Place 1 (answer_check) targets first so MEETS -> MISSES lands before coupled collisions.
+  for (const t of params.targets.filter(x => x.kind === 'answer_check')) {
+    const item = stmtById.get(t.id.trim().toUpperCase());
+    if (!item) {
+      entryById.set(t.id, {
+        id: t.id,
+        kind: t.kind,
+        ...(t.side ? { side: t.side } : {}),
+        link_label: t.link_label,
+        verse: t.verse,
+        first_grade: t.first_grade,
+        proposed_grade: t.first_grade,
+        final_grade: t.first_grade,
+        quoted_answer: '',
+        quote_round: null,
+        quote_verified: null,
+        quote_check_note: null,
+        layers: null,
+        links: null,
+        flags: ['NO STATEMENT GIVEN'],
+        grade_changed: false,
+        change_rejected_reason: null,
+      });
+      continue;
+    }
+
+    const qCheck = verifyTempStatementQuotedAnswer(item.quoted_answer, params.rounds, t.side);
+    const lowerCount = countSubstantiveLowerLayers(item.layers);
+    const l4Text = String(item.layers?.l4 || '').trim();
+    const l4TooLong = l4Text.length > TEMP_LAYER_STATEMENT_L4_MAX_CHARS;
+    const rawProposed = item.grade || t.first_grade;
+    const normProposed = normalizeAnswerGradeStrict(rawProposed);
+    const wantsChange = Boolean(item.grade) && rawProposed !== t.first_grade;
+
+    const flags: string[] = [];
+    let finalGrade = t.first_grade;
+    let gradeChanged = false;
+    let changeRejectedReason: string | null = null;
+
+    if (qCheck.verified === false) {
+      flags.push('QUOTE NOT FOUND VERBATIM IN ROUND');
+    }
+    if (l4TooLong) {
+      flags.push(`L4 EXCEEDS ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} CHARS`);
+    }
+
+    if (wantsChange) {
+      if (!normProposed) {
+        changeRejectedReason = `INVALID_ENUM: unrecognized answer_check grade "${rawProposed}"`;
+      } else if (
+        (normProposed === 'MISSES' || normProposed === 'FAILS') &&
+        (lowerCount < 2 || !l4Text)
+      ) {
+        changeRejectedReason = `MISSING_TWO_LOWER_LAYERS: changing ${t.id} to ${normProposed} requires >=2 lower layers and non-empty l4`;
+      } else if (l4TooLong) {
+        changeRejectedReason = `L4_TOO_LONG: l4 is ${l4Text.length} chars (max ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS})`;
+      } else if (qCheck.verified === false) {
+        changeRejectedReason = `ANSWER_QUOTE_NOT_IN_ROUND: ${qCheck.note || 'quoted_answer not found verbatim'}`;
+      } else {
+        const baseVal = validateJudgeLedger(
+          workingLedger,
+          params.rounds,
+          params.kjvCheckFn,
+          params.checklist,
+          params.valOpts,
+        );
+        const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
+        const trial = cloneLedger(workingLedger);
+        const ac = trial.answer_checks.find(a => a.id.trim().toUpperCase() === t.id.trim().toUpperCase());
+        if (ac) {
+          ac.grade = normProposed;
+          if (!qCheck.isNone && qCheck.cleanedQuote) ac.quoted_answer = qCheck.cleanedQuote;
+          if (item.layers) ac.layers = { ...item.layers };
+          const trialVal = validateJudgeLedger(
+            trial,
+            params.rounds,
+            params.kjvCheckFn,
+            params.checklist,
+            params.valOpts,
+          );
+          const newDefects = trialVal.defects.filter(
+            d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+          );
+          if (newDefects.length === 0) {
+            workingLedger = trial;
+            finalGrade = normProposed;
+            gradeChanged = true;
+            changedAnyGrade = true;
+            changedTargetIds.add(t.id.trim().toUpperCase());
+            recordChangedVerse(t.verse);
+            const pv = (params.checklist?.pressed_verses || []).find(
+              p => p.id.trim().toUpperCase() === t.id.trim().toUpperCase(),
+            );
+            if (pv?.target_link) changedLinkIds.add(pv.target_link.trim().toUpperCase());
+          } else {
+            changeRejectedReason = newDefects.map(d => `${d.code}: ${d.reason}`).join('; ');
+          }
+        }
+      }
+      if (changeRejectedReason) {
+        flags.push('SELF-CHANGE REJECTED (FIRST GRADE KEPT)');
+      }
+    } else {
+      // Kept grade: attach statement layers/quote to ledger item for visibility without altering grade
+      const ac = workingLedger.answer_checks.find(a => a.id.trim().toUpperCase() === t.id.trim().toUpperCase());
+      if (ac) {
+        if (!qCheck.isNone && qCheck.verified !== false && qCheck.cleanedQuote) {
+          ac.quoted_answer = qCheck.cleanedQuote;
+        }
+        if (item.layers) ac.layers = { ...item.layers };
+      }
+    }
+
+    if (finalGrade === 'MEETS' && qCheck.isNone) {
+      flags.push('MEETS WITH NO ANSWER QUOTED');
+    }
+    if (finalGrade === 'MEETS' && lowerCount < 2) {
+      flags.push('STATEMENT MISSING TWO LOWER LAYERS');
+    } else if (finalGrade === 'MEETS' && !l4Text) {
+      flags.push('STATEMENT MISSING L4 DECISION');
+    }
+
+    entryById.set(t.id, {
+      id: t.id,
+      kind: t.kind,
+      ...(t.side ? { side: t.side } : {}),
+      link_label: t.link_label,
+      verse: t.verse,
+      first_grade: t.first_grade,
+      proposed_grade: rawProposed,
+      final_grade: finalGrade,
+      quoted_answer: qCheck.isNone ? 'NONE' : item.quoted_answer,
+      quote_round: qCheck.quoteRound,
+      quote_verified: qCheck.verified,
+      quote_check_note: qCheck.note,
+      layers: item.layers,
+      links: item.links,
+      flags,
+      grade_changed: gradeChanged,
+      change_rejected_reason: changeRejectedReason,
+    });
+  }
+
+  // Step 2: Process Place 2 (collision) targets.
+  for (const t of params.targets.filter(x => x.kind === 'collision')) {
+    const item = stmtById.get(t.id.trim().toUpperCase());
+    if (!item) {
+      entryById.set(t.id, {
+        id: t.id,
+        kind: t.kind,
+        ...(t.side ? { side: t.side } : {}),
+        link_label: t.link_label,
+        verse: t.verse,
+        first_grade: t.first_grade,
+        proposed_grade: t.first_grade,
+        final_grade: t.first_grade,
+        quoted_answer: '',
+        quote_round: null,
+        quote_verified: null,
+        quote_check_note: null,
+        layers: null,
+        links: null,
+        flags: ['NO STATEMENT GIVEN'],
+        grade_changed: false,
+        change_rejected_reason: null,
+      });
+      continue;
+    }
+
+    const qCheck = verifyTempStatementQuotedAnswer(item.quoted_answer, params.rounds, t.side);
+    const lowerCount = countSubstantiveLowerLayers(item.layers);
+    const l4Text = String(item.layers?.l4 || '').trim();
+    const l4TooLong = l4Text.length > TEMP_LAYER_STATEMENT_L4_MAX_CHARS;
+    const rawProposed = item.grade || t.first_grade;
+    const normProposed = normalizeCollisionGradeStrict(rawProposed);
+    const wantsChange = Boolean(item.grade) && rawProposed !== t.first_grade;
+
+    const flags: string[] = [];
+    let finalGrade = t.first_grade;
+    let gradeChanged = false;
+    let changeRejectedReason: string | null = null;
+
+    if (qCheck.verified === false) {
+      flags.push('QUOTE NOT FOUND VERBATIM IN ROUND');
+    }
+    if (l4TooLong) {
+      flags.push(`L4 EXCEEDS ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} CHARS`);
+    }
+
+    if (wantsChange) {
+      if (!normProposed) {
+        changeRejectedReason = `INVALID_ENUM: unrecognized collision grade "${rawProposed}"`;
+      } else if (
+        (normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') &&
+        (lowerCount < 2 || !l4Text)
+      ) {
+        changeRejectedReason = `MISSING_TWO_LOWER_LAYERS: changing ${t.id} to ${normProposed} requires >=2 lower layers and non-empty l4`;
+      } else if (l4TooLong) {
+        changeRejectedReason = `L4_TOO_LONG: l4 is ${l4Text.length} chars (max ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS})`;
+      } else {
+        const baseVal = validateJudgeLedger(
+          workingLedger,
+          params.rounds,
+          params.kjvCheckFn,
+          params.checklist,
+          params.valOpts,
+        );
+        const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
+        const trial = cloneLedger(workingLedger);
+        const col = trial.collisions.find(c => c.id.trim().toUpperCase() === t.id.trim().toUpperCase());
+        if (col) {
+          col.grade = normProposed;
+          if (item.pressed_verse) col.pressed_verse = item.pressed_verse;
+          if (!qCheck.isNone && qCheck.cleanedQuote) col.quoted_answer = qCheck.cleanedQuote;
+          if (item.why_not_fit) col.why_not_fit = item.why_not_fit;
+          else if (l4Text) col.why_not_fit = l4Text;
+          if (item.reason) col.reason = item.reason;
+          if (item.layers) col.layers = { ...item.layers };
+          const trialVal = validateJudgeLedger(
+            trial,
+            params.rounds,
+            params.kjvCheckFn,
+            params.checklist,
+            params.valOpts,
+          );
+          const newDefects = trialVal.defects.filter(
+            d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+          );
+          if (newDefects.length === 0) {
+            workingLedger = trial;
+            finalGrade = normProposed;
+            gradeChanged = true;
+            changedAnyGrade = true;
+            changedTargetIds.add(t.id.trim().toUpperCase());
+            recordChangedVerse(col.pressed_verse || col.verse);
+            if (col.def_link) changedLinkIds.add(col.def_link.trim().toUpperCase());
+            if (col.chal_link) changedLinkIds.add(col.chal_link.trim().toUpperCase());
+          } else {
+            changeRejectedReason = newDefects.map(d => `${d.code}: ${d.reason}`).join('; ');
+          }
+        }
+      }
+      if (changeRejectedReason) {
+        flags.push('SELF-CHANGE REJECTED (FIRST GRADE KEPT)');
+      }
+    } else {
+      const col = workingLedger.collisions.find(c => c.id.trim().toUpperCase() === t.id.trim().toUpperCase());
+      if (col) {
+        if (!qCheck.isNone && qCheck.verified !== false && qCheck.cleanedQuote) {
+          col.quoted_answer = qCheck.cleanedQuote;
+        }
+        if (item.layers) col.layers = { ...item.layers };
+      }
+    }
+
+    if (finalGrade === 'UNDERDETERMINED' && lowerCount < 2) {
+      flags.push('STATEMENT MISSING TWO LOWER LAYERS');
+    } else if (finalGrade === 'UNDERDETERMINED' && !l4Text) {
+      flags.push('STATEMENT MISSING L4 DECISION');
+    }
+
+    entryById.set(t.id, {
+      id: t.id,
+      kind: t.kind,
+      ...(t.side ? { side: t.side } : {}),
+      link_label: t.link_label,
+      verse: t.verse,
+      first_grade: t.first_grade,
+      proposed_grade: rawProposed,
+      final_grade: finalGrade,
+      quoted_answer: qCheck.isNone ? 'NONE' : item.quoted_answer,
+      quote_round: qCheck.quoteRound,
+      quote_verified: qCheck.verified,
+      quote_check_note: qCheck.note,
+      layers: item.layers,
+      links: item.links,
+      flags,
+      grade_changed: gradeChanged,
+      change_rejected_reason: changeRejectedReason,
+    });
+  }
+
+  // Step 3: Coupled collision and link changes resting on a changed line (WALL-17171 point 2).
+  const coupledResults: TempLayerStatementCoupledResult[] = [];
+  const targetIdSet = new Set(params.targets.map(t => t.id.trim().toUpperCase()));
+
+  for (const cc of parsed.coupled_collisions) {
+    const idUp = cc.id.trim().toUpperCase();
+    if (targetIdSet.has(idUp)) continue;
+    const existingCol = workingLedger.collisions.find(c => c.id.trim().toUpperCase() === idUp);
+    if (!existingCol) continue;
+    const firstGrade = existingCol.grade;
+    const normGrade = normalizeCollisionGradeStrict(cc.grade);
+    const colTouchesChanged =
+      changedTargetIds.size > 0 &&
+      (textMentionsTargetVerse(existingCol.pressed_verse || existingCol.verse || '', changedVerseKeys) ||
+        textMentionsTargetVerse(existingCol.reason || '', changedVerseKeys) ||
+        Boolean(existingCol.def_link && changedLinkIds.has(existingCol.def_link.trim().toUpperCase())) ||
+        Boolean(existingCol.chal_link && changedLinkIds.has(existingCol.chal_link.trim().toUpperCase())));
+
+    if (!colTouchesChanged) {
+      coupledResults.push({
+        id: existingCol.id,
+        kind: 'collision',
+        first_grade: firstGrade,
+        proposed_grade: cc.grade,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: 'UNCOUPLED_CHANGE: collision does not rest on a changed statement line',
+      });
+      continue;
+    }
+    if (!normGrade) {
+      coupledResults.push({
+        id: existingCol.id,
+        kind: 'collision',
+        first_grade: firstGrade,
+        proposed_grade: cc.grade,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: `INVALID_ENUM: unrecognized collision grade "${cc.grade}"`,
+      });
+      continue;
+    }
+    const ccL4 = String(cc.layers?.l4 || '').trim();
+    const ccLower = countSubstantiveLowerLayers(cc.layers);
+    if (
+      (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') &&
+      (ccLower < 2 || !ccL4)
+    ) {
+      coupledResults.push({
+        id: existingCol.id,
+        kind: 'collision',
+        first_grade: firstGrade,
+        proposed_grade: normGrade,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: `MISSING_TWO_LOWER_LAYERS: changing ${existingCol.id} to ${normGrade} requires >=2 lower layers and non-empty l4`,
+      });
+      continue;
+    }
+    if (ccL4.length > TEMP_LAYER_STATEMENT_L4_MAX_CHARS) {
+      coupledResults.push({
+        id: existingCol.id,
+        kind: 'collision',
+        first_grade: firstGrade,
+        proposed_grade: normGrade,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: `L4_TOO_LONG: l4 is ${ccL4.length} chars (max ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS})`,
+      });
+      continue;
+    }
+
+    const baseVal = validateJudgeLedger(
+      workingLedger,
+      params.rounds,
+      params.kjvCheckFn,
+      params.checklist,
+      params.valOpts,
+    );
+    const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
+    const trial = cloneLedger(workingLedger);
+    const targetCol = trial.collisions.find(c => c.id.trim().toUpperCase() === idUp)!;
+    targetCol.grade = normGrade;
+    if (cc.pressed_verse) targetCol.pressed_verse = cc.pressed_verse;
+    if (cc.quoted_answer) {
+      const cleanedCcQuote = stripRoundTagForQuoteMatch(cc.quoted_answer);
+      if (cleanedCcQuote) targetCol.quoted_answer = cleanedCcQuote;
+    }
+    if (cc.why_not_fit) targetCol.why_not_fit = cc.why_not_fit;
+    else if (ccL4) targetCol.why_not_fit = ccL4;
+    if (cc.reason) targetCol.reason = cc.reason;
+    if (cc.layers) targetCol.layers = { ...cc.layers };
+
+    const trialVal = validateJudgeLedger(
+      trial,
+      params.rounds,
+      params.kjvCheckFn,
+      params.checklist,
+      params.valOpts,
+    );
+    const newDefects = trialVal.defects.filter(
+      d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    );
+    if (newDefects.length === 0) {
+      workingLedger = trial;
+      changedAnyGrade = true;
+      if (targetCol.def_link) changedLinkIds.add(targetCol.def_link.trim().toUpperCase());
+      if (targetCol.chal_link) changedLinkIds.add(targetCol.chal_link.trim().toUpperCase());
+      coupledResults.push({
+        id: existingCol.id,
+        kind: 'collision',
+        first_grade: firstGrade,
+        proposed_grade: normGrade,
+        final_grade: normGrade,
+        applied: true,
+        rejected_reason: null,
+      });
+    } else {
+      coupledResults.push({
+        id: existingCol.id,
+        kind: 'collision',
+        first_grade: firstGrade,
+        proposed_grade: normGrade,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: newDefects.map(d => `${d.code}: ${d.reason}`).join('; '),
+      });
+    }
+  }
+
+  for (const cl of parsed.coupled_links) {
+    const idUp = cl.id.trim().toUpperCase();
+    const existingLink = workingLedger.links.find(l => l.id.trim().toUpperCase() === idUp);
+    if (!existingLink) continue;
+    const firstGrade = existingLink.status;
+    const normStatus = normalizeLinkStatusStrict(cl.status);
+    if (!changedLinkIds.has(idUp)) {
+      coupledResults.push({
+        id: existingLink.id,
+        kind: 'link',
+        first_grade: firstGrade,
+        proposed_grade: cl.status,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: 'UNCOUPLED_CHANGE: link does not rest on a changed statement line or collision',
+      });
+      continue;
+    }
+    if (!normStatus) {
+      coupledResults.push({
+        id: existingLink.id,
+        kind: 'link',
+        first_grade: firstGrade,
+        proposed_grade: cl.status,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: `INVALID_ENUM: unrecognized link status "${cl.status}"`,
+      });
+      continue;
+    }
+    const clL4 = String(cl.layers?.l4 || '').trim();
+    if (clL4.length > TEMP_LAYER_STATEMENT_L4_MAX_CHARS) {
+      coupledResults.push({
+        id: existingLink.id,
+        kind: 'link',
+        first_grade: firstGrade,
+        proposed_grade: normStatus,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: `L4_TOO_LONG: l4 is ${clL4.length} chars (max ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS})`,
+      });
+      continue;
+    }
+
+    const baseVal = validateJudgeLedger(
+      workingLedger,
+      params.rounds,
+      params.kjvCheckFn,
+      params.checklist,
+      params.valOpts,
+    );
+    const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
+    const trial = cloneLedger(workingLedger);
+    const targetLink = trial.links.find(l => l.id.trim().toUpperCase() === idUp)!;
+    targetLink.status = normStatus;
+    if (cl.reason) targetLink.reason = cl.reason;
+    if (cl.layers) targetLink.layers = { ...cl.layers };
+
+    const trialVal = validateJudgeLedger(
+      trial,
+      params.rounds,
+      params.kjvCheckFn,
+      params.checklist,
+      params.valOpts,
+    );
+    const newDefects = trialVal.defects.filter(
+      d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    );
+    if (newDefects.length === 0) {
+      workingLedger = trial;
+      changedAnyGrade = true;
+      coupledResults.push({
+        id: existingLink.id,
+        kind: 'link',
+        first_grade: firstGrade,
+        proposed_grade: normStatus,
+        final_grade: normStatus,
+        applied: true,
+        rejected_reason: null,
+      });
+    } else {
+      coupledResults.push({
+        id: existingLink.id,
+        kind: 'link',
+        first_grade: firstGrade,
+        proposed_grade: normStatus,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: newDefects.map(d => `${d.code}: ${d.reason}`).join('; '),
+      });
+    }
+  }
+
+  const orderedEntries = params.targets.map(t => entryById.get(t.id)!);
+  const allMissing = orderedEntries.length > 0 && orderedEntries.every(e => e.flags.includes('NO STATEMENT GIVEN'));
+
+  return {
+    ledger: workingLedger,
+    report: {
+      seat: params.seat,
+      target_verses: [...params.targetVerses],
+      entries: orderedEntries,
+      coupled_changes: coupledResults,
+      raw_reply: params.rawReply || '',
+      no_statement_given: allMissing,
+    },
+    changedAnyGrade,
+  };
+}
+
+export function formatTempLayerStatementsSection(
+  report: TempLayerStatementSeatReport | null | undefined,
+): string {
+  if (!report || !Array.isArray(report.entries) || report.entries.length === 0) return '';
+  const lines: string[] = ['TEMPORARY LAYER STATEMENTS'];
+  for (const e of report.entries) {
+    const flagStr = e.flags.length > 0 ? ` [${e.flags.join('; ')}]` : '';
+    lines.push(
+      `- ${e.id} (${e.link_label} ${e.verse}): FIRST GRADE: ${e.first_grade} | FINAL GRADE: ${e.final_grade}${flagStr}`,
+    );
+    if (!e.flags.includes('NO STATEMENT GIVEN')) {
+      if (e.quoted_answer === 'NONE' || !e.quoted_answer) {
+        lines.push('  QUOTED ANSWER: NONE');
+      } else {
+        const verTag =
+          e.quote_verified === true
+            ? ` (verified in [${e.quote_round || 'round'}])`
+            : e.quote_verified === false
+              ? ` (NOT VERIFIED: ${e.quote_check_note || 'not found verbatim'})`
+              : '';
+        lines.push(`  QUOTED ANSWER: "${e.quoted_answer}"${verTag}`);
+      }
+      if (e.layers) {
+        const lyParts: string[] = [];
+        if (e.layers.l1) lyParts.push(`[L1] ${e.layers.l1}`);
+        if (e.layers.l2) lyParts.push(`[L2] ${e.layers.l2}`);
+        if (e.layers.l3) lyParts.push(`[L3] ${e.layers.l3}`);
+        if (e.layers.l4) lyParts.push(`[L4] ${e.layers.l4}`);
+        if (lyParts.length > 0) lines.push(`  LAYERS: ${lyParts.join(' | ')}`);
+      }
+      if (e.links) {
+        const lkParts: string[] = [];
+        if (e.links.l1) lkParts.push(`l1: ${e.links.l1}`);
+        if (e.links.l2) lkParts.push(`l2: ${e.links.l2}`);
+        if (e.links.l3) lkParts.push(`l3: ${e.links.l3}`);
+        if (lkParts.length > 0) lines.push(`  LINKS: ${lkParts.join(' | ')}`);
+      }
+      if (e.change_rejected_reason) {
+        lines.push(`  SELF-CHANGE REJECTED: ${e.change_rejected_reason}`);
+      }
+    }
+  }
+  for (const cc of report.coupled_changes || []) {
+    const statusText = cc.applied
+      ? 'APPLIED'
+      : `REJECTED: ${cc.rejected_reason || 'failed ledger checks'}`;
+    lines.push(
+      `- COUPLED CHANGE (${cc.kind} ${cc.id}): FIRST GRADE: ${cc.first_grade} -> PROPOSED: ${cc.proposed_grade} | FINAL GRADE: ${cc.final_grade} (${statusText})`,
+    );
+  }
+  return lines.join('\n');
 }

@@ -130,11 +130,13 @@ import { md5Hex } from '../core/text_utils.ts';
 import {
   applyJudgeOversightAnswers,
   applyReconsiderationAndOversight,
+  applyTempLayerStatementReply,
   deriveSeatOutcome,
   diffLedgerAgainstReference,
   extractCanonicalChecklist,
   extractWholeLedgerReconFallback,
   filterCentralEnforcerReference,
+  findTempLayerStatementTargets,
   mergeLedgerPreservingEarlierValidGrades,
   mergeStatementEntries,
   normalizeWaveBjGradeByKind,
@@ -147,10 +149,13 @@ import {
   parseLedgerDetailLine,
   parseStatementAnswersArray,
   parseStatementOnlyJson,
+  parseTempLayerStatementReply,
   renderLedgerMarkdown,
+  resolveTempLayerStatementsConfig,
   resolveValidatedReconAcceptGrade,
   stripLeadingPsalmTitle,
   stripStatementOptionalVerseBrackets,
+  TEMP_LAYER_STATEMENT_L4_MAX_CHARS,
   validateJudgeLedger,
   validateJudgeStatement,
   type CanonicalChecklist,
@@ -167,6 +172,8 @@ import {
   type OversightPendingFinding,
   type ReconsiderationReply,
   type StatementDefect,
+  type TempLayerStatementSeatReport,
+  type TempLayerStatementTarget,
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import { runEs2Adjudicate, runResendBuild, type EnforcerBuildBatch } from '../handlers/enforcer_resend.ts';
@@ -1163,23 +1170,27 @@ function renderSeatLedgerWithPhase2Extras(
   judgeRecordBlock?: string,
   oversightAnswers?: JudgeOversightAnswer[],
   call1SendbackPass?: number,
+  tempLayerStatements?: TempLayerStatementSeatReport | null,
 ): string {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const existingOutcome =
+    (cp.panel_judgments || []).find(o => o.seat === seat) ||
+    [...(cp.alt1_judgments || []), ...(cp.alt2_judgments || []), ...(cp.alt3_judgments || [])].find(
+      o => o.seat === seat,
+    );
+  const resolvedTempStmts =
+    tempLayerStatements !== undefined ? tempLayerStatements : (existingOutcome?.temp_layer_statements ?? null);
   if (!isPhase2JudgesActive(dashCfg)) {
-    return renderLedgerMarkdown(seat, ledger, derived);
+    return resolvedTempStmts
+      ? renderLedgerMarkdown(seat, ledger, derived, { tempLayerStatements: resolvedTempStmts })
+      : renderLedgerMarkdown(seat, ledger, derived);
   }
   const ackEntries =
     cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seat] ||
     ledger.dashboard_acknowledgment ||
     [];
   const missingNums = cp.bad_testimony_dashboard?.phase2_judge_ack_missing?.[seat] || [];
-  const resolvedPass =
-    call1SendbackPass !== undefined
-      ? call1SendbackPass
-      : ((cp.panel_judgments || []).find(o => o.seat === seat) ||
-          [...(cp.alt1_judgments || []), ...(cp.alt2_judgments || []), ...(cp.alt3_judgments || [])].find(
-            o => o.seat === seat,
-          ))?.phase2_call1_sendback_pass;
+  const resolvedPass = call1SendbackPass !== undefined ? call1SendbackPass : existingOutcome?.phase2_call1_sendback_pass;
   const missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' =
     resolvedPass === 0 ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE';
   const ackBlock =
@@ -1190,6 +1201,7 @@ function renderSeatLedgerWithPhase2Extras(
     ...(ackBlock ? { acknowledgmentBlock: ackBlock } : {}),
     ...(judgeRecordBlock ? { judgeRecordBlock } : {}),
     ...(oversightAnswers && oversightAnswers.length > 0 ? { oversightAnswers } : {}),
+    ...(resolvedTempStmts ? { tempLayerStatements: resolvedTempStmts } : {}),
   });
 }
 
@@ -2513,15 +2525,63 @@ function needsDashboardSignOffRetryStage(
  * OWN step right after `PANEL_CURING` and before `PANEL_DASHBOARD_SIGNOFF_RETRY` / `JUDGE_CONTRADICTION` / `ENFORCERS`.
  * Clean no-op pass-through when `statementEnabled=false`. Never disqualifies a judge or alters grades.
  */
+export function buildTempLayerStatementPrompt(
+  targets: TempLayerStatementTarget[],
+  n5Active = false,
+): string {
+  const targetLines = targets
+    .map(t => `${t.id} (${t.link_label} ${t.verse}): ${t.first_grade}`)
+    .join('\n');
+  const body =
+    `ERROR: NO STATEMENT. You graded each line below without layers:\n` +
+    `${targetLines}\n` +
+    `Write one statement for each line. On these lines this replaces the COMPACTNESS RULE. This is more about comprehension than word counting.\n` +
+    '`quoted_answer`: the answer given to the verse by the side it was pressed against, whole, with its round tag, or NONE.\n' +
+    '`layers`:\n' +
+    '`l1`, the pressed verse, whole;\n' +
+    '`l2`, the Hebrew or Greek of that verse as laid in the record, or NOT LAID;\n' +
+    '`l3`, the supporting verses laid in the record on that verse, those the other side pressed it with included;\n' +
+    '`links`, for each lower layer shown, one sentence: for MEETS, how the quoted answer agrees with that layer; for UNDERDETERMINED, what in that layer leaves the link open;\n' +
+    `\`l4\`, your decision. It stands on at least two of the lower layers. L4 field length MAX is ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} char.\n` +
+    'Your signed Commitment 8 governs: "An answer asserting an unfooted factual claim not given by the quoted rows read together grades MISSES (name the fact)." and "A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact."\n' +
+    '`grade`: the grade is yours. Keep it or change it. A changed grade carries every field its own rule orders. A collision or link grade of yours that rests on a changed line may be changed in the same reply.\n\n' +
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no prose before or after):\n' +
+    `{"statements":[{"id":"<id>","quoted_answer":"<whole answer with [ROUND] tag, or NONE>","layers":{"l1":"<pressed verse, whole>","l2":"<Hebrew/Greek as laid, or NOT LAID>","l3":"<supporting verses laid in the record>","links":{"l1":"<one sentence>","l2":"<one sentence if l2 laid>","l3":"<one sentence if l3 laid>"},"l4":"<decision, <=${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} char>"},"grade":"<MEETS|MISSES|FAILS|UNANSWERED or UNDERDETERMINED|STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN>","pressed_verse":"<required if collision changed to BROKEN>","why_not_fit":"<required if collision changed to BROKEN>","reason":"<optional>"}],"coupled_changes":{"collisions":[],"links":[]}}`;
+  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
+}
+
+function needsTempLayerStatementsStage(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+): boolean {
+  const cfg = resolveTempLayerStatementsConfig(cp.request?.temp_layer_statements);
+  if (!cfg.enabled || !isWaveBjLedgerPanel(outcomes, cp)) return false;
+  return outcomes.some(
+    j =>
+      !j.removed &&
+      !j.temp_layer_statements &&
+      Boolean(j.verdict_ledger) &&
+      findTempLayerStatementTargets(j.verdict_ledger!, cfg.targetVerses).length > 0,
+  );
+}
+
+function nextStageBeforeEnforcers(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+): StageId {
+  if (needsTempLayerStatementsStage(cp, outcomes)) {
+    return 'PANEL_TEMP_LAYER_STATEMENTS';
+  }
+  return cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+}
+
 export async function stagePanelStatementRetry(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   const afterRetryStage = needsDashboardSignOffRetryStage(cp, cp.panel_judgments)
     ? 'PANEL_DASHBOARD_SIGNOFF_RETRY'
-    : cp.contradiction_checked
-      ? 'ENFORCERS'
-      : 'JUDGE_CONTRADICTION';
+    : nextStageBeforeEnforcers(cp, cp.panel_judgments);
   const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.statementEnabled || !isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
     return {
@@ -2544,9 +2604,7 @@ export async function stagePanelStatementRetry(
     enforcer_log: [...cp.enforcer_log, ...stmtRetry.logs],
     stage_cursor: needsDashboardSignOffRetryStage(cp, stmtRetry.updatedOutcomes)
       ? 'PANEL_DASHBOARD_SIGNOFF_RETRY'
-      : cp.contradiction_checked
-        ? 'ENFORCERS'
-        : 'JUDGE_CONTRADICTION',
+      : nextStageBeforeEnforcers(cp, stmtRetry.updatedOutcomes),
   };
 }
 
@@ -2560,7 +2618,7 @@ export async function stagePanelDashboardSignOffRetry(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const nextStage = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const nextStage = nextStageBeforeEnforcers(cp, cp.panel_judgments);
   const dash = cp.bad_testimony_dashboard;
   if (!dash || !dash.enabled || !needsDashboardSignOffRetryStage(cp, cp.panel_judgments)) {
     return {
@@ -2608,6 +2666,207 @@ export async function stagePanelDashboardSignOffRetry(
     ...cp,
     bad_testimony_dashboard: updatedDashboard,
     call_costs: [...cp.call_costs, ...addedCosts],
+    stage_cursor: nextStage,
+  };
+}
+
+/**
+ * Dedicated checkpointed parallel `PANEL_TEMP_LAYER_STATEMENTS` stage (Draft 4, git 668d4806e + WALL-17171):
+ * - Runs ONCE per active panel judge with >=1 Place 1 (`MEETS` on target verses) or Place 2
+ *   (`UNDERDETERMINED` collision on target verses or reason naming them) line lacking layers.
+ * - Fires AFTER initial grades & statement/sign-off/V2 retries AND BEFORE `JUDGE_CONTRADICTION` / `ENFORCERS`.
+ * - Isolated per judge seat (never shown to another judge or debater); zero vote override; zero judge eviction.
+ */
+export async function stagePanelTempLayerStatements(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const nextStage: StageId = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const tempCfg = resolveTempLayerStatementsConfig(cp.request?.temp_layer_statements);
+  if (!tempCfg.enabled || !isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
+    return {
+      ...cp,
+      stage_cursor: nextStage,
+    };
+  }
+
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const phase2Active = isPhase2JudgesActive(dashCfg);
+  const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
+  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const addedCosts: CallCostEntry[] = [];
+  const addedLogs: EnforcerLogEntry[] = [];
+
+  const updatedOutcomes = await Promise.all(
+    cp.panel_judgments.map(async j => {
+      if (j.removed || j.temp_layer_statements || !j.verdict_ledger) return j;
+      const targets = findTempLayerStatementTargets(j.verdict_ledger, tempCfg.targetVerses);
+      if (targets.length === 0) return j;
+
+      const seatCfg = findSeatConfig(cp, j.seat) || {
+        seat: j.seat,
+        fam: j.fam,
+        api_model: j.api_model,
+      };
+      const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+      const prompt = buildTempLayerStatementPrompt(targets, n5Active);
+      const msgs = [...baseThread, { role: 'user', content: prompt }];
+      const t0 = Date.now();
+      let rawReply = '';
+      let callError: string | null = null;
+      let threadAfter = baseThread;
+
+      try {
+        const res = await transports.llm.call({
+          stage: 'PANEL_TEMP_LAYER_STATEMENTS',
+          seat: j.seat,
+          fam: j.fam,
+          model: j.api_model,
+          max_tokens: seatMaxTokens(seatCfg),
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          stepDeadlineMs,
+          cache_key: `${cp.run_token}:judge:${j.seat}`,
+          conv_id: `${cp.run_token}:judge:${j.seat}`,
+          messages: msgs,
+        });
+        addedCosts.push(toCallCostEntry('PANEL_TEMP_LAYER_STATEMENTS', j.seat, j.api_model, res));
+        rawReply = String(res.text || '');
+        if (rawReply.trim()) {
+          threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
+        }
+      } catch (err) {
+        callError = err instanceof Error ? err.message : String(err);
+        addedCosts.push(
+          toFailedCallCostEntry('PANEL_TEMP_LAYER_STATEMENTS', j.seat, j.api_model, Date.now() - t0, callError),
+        );
+      }
+
+      const parsedProbe = callError ? null : parseTempLayerStatementReply(rawReply);
+      const probeCollisions: VerdictLedger['collisions'] = [...(j.verdict_ledger.collisions || [])];
+      const probeLinks: VerdictLedger['links'] = [...(j.verdict_ledger.links || [])];
+      if (parsedProbe) {
+        for (const st of parsedProbe.statements) {
+          if (st.layers) {
+            probeCollisions.push({
+              id: st.id,
+              def_link: null,
+              chal_link: null,
+              verse: st.pressed_verse || targets.find(t => t.id === st.id)?.verse || '',
+              pressed_verse: st.pressed_verse || targets.find(t => t.id === st.id)?.verse || '',
+              grade: 'DEFENDER_LINK_BROKEN',
+              layers: st.layers,
+            });
+          }
+        }
+        for (const cc of parsedProbe.coupled_collisions) {
+          if (cc.layers) {
+            probeCollisions.push({
+              id: cc.id,
+              def_link: null,
+              chal_link: null,
+              verse: cc.pressed_verse || '',
+              pressed_verse: cc.pressed_verse || '',
+              grade: 'DEFENDER_LINK_BROKEN',
+              layers: cc.layers,
+            });
+          }
+        }
+        for (const cl of parsedProbe.coupled_links) {
+          if (cl.layers) {
+            probeLinks.push({
+              id: cl.id,
+              side: 'DEFENDER',
+              status: 'STANDS',
+              layers: cl.layers,
+            });
+          }
+        }
+      }
+      const hydrated = await hydrateWaveBjKjvMap(
+        cp,
+        [{ links: probeLinks, answer_checks: [], collisions: probeCollisions }],
+        transports,
+      );
+      const kjvCheckFn = buildWaveBjKjvCheckFn(cp, hydrated);
+
+      const applied = applyTempLayerStatementReply({
+        seat: j.seat,
+        ledger: j.verdict_ledger,
+        targets,
+        targetVerses: tempCfg.targetVerses,
+        rawReply,
+        rounds: cp.rounds,
+        kjvCheckFn,
+        checklist,
+        valOpts: {
+          checkStandsKjv: phase2Active,
+          requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+        },
+        error: callError,
+      });
+
+      const derived = applied.changedAnyGrade
+        ? deriveSeatOutcome(applied.ledger, buildWaveBjDeriveSeatOptions(cp, applied.ledger))
+        : j.derived_outcome || deriveSeatOutcome(applied.ledger, buildWaveBjDeriveSeatOptions(cp, applied.ledger));
+      const rendered = renderSeatLedgerWithPhase2Extras(
+        cp,
+        j.seat,
+        applied.ledger,
+        derived,
+        j.phase2_judge_record ?? undefined,
+        undefined,
+        j.phase2_call1_sendback_pass,
+        applied.report,
+      );
+
+      const changedCount = applied.report.entries.filter(e => e.grade_changed).length;
+      const coupledAppliedCount = applied.report.coupled_changes.filter(c => c.applied).length;
+      const flaggedCount = applied.report.entries.filter(e => e.flags.length > 0).length;
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: j.seat,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: j.api_model,
+        kind: 'sendback',
+        rule: 'TEMP-LAYER-STATEMENT',
+        item: targets.map(t => t.id).join(',').slice(0, 200),
+        cure_status: applied.report.no_statement_given
+          ? 'NO_STATEMENT_GIVEN'
+          : changedCount > 0 || coupledAppliedCount > 0
+            ? 'CHANGED'
+            : 'KEPT',
+        cure_reason:
+          `targets=${targets.length}, changed=${changedCount}, coupled_applied=${coupledAppliedCount}, flagged=${flaggedCount}` +
+          (callError ? `, error=${callError.slice(0, 200)}` : ''),
+        prompt_sent: prompt.slice(0, 4000),
+        full_reply: rawReply.slice(0, 4000),
+        at: new Date().toISOString(),
+      });
+
+      return {
+        ...j,
+        raw_text: rendered,
+        verdict_ledger: applied.ledger,
+        derived_outcome: derived,
+        verdict_tag: derived.verdict_tag,
+        framework_verdict: derived.verdict_tag,
+        defense_standing: derived.defense_standing,
+        challenge_standing: derived.challenge_standing,
+        conceded_links: derived.conceded_links,
+        challenger_conceded_links: derived.challenger_conceded_links,
+        engine_result_word: derived.result_word,
+        temp_layer_statements: applied.report,
+        conversation_messages: threadAfter,
+      };
+    }),
+  );
+
+  return {
+    ...cp,
+    panel_judgments: updatedOutcomes,
+    call_costs: [...cp.call_costs, ...addedCosts],
+    enforcer_log: [...cp.enforcer_log, ...addedLogs],
     stage_cursor: nextStage,
   };
 }
@@ -7830,7 +8089,7 @@ export async function stagePanelP6Audit(
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const afterP6Next = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const afterP6Next = nextStageBeforeEnforcers(cp, cp.panel_judgments);
   if (!dashCfg.violationStatementsEnabled && !dashCfg.statementHeldAgainstGradesEnabled) {
     return { ...cp, stage_cursor: afterP6Next };
   }
@@ -8453,7 +8712,7 @@ export async function stagePanelV2ViolationReply(
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const nextStage = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const nextStage = nextStageBeforeEnforcers(cp, cp.panel_judgments);
   if (!dashCfg.violationStatementsEnabled) {
     return { ...cp, stage_cursor: nextStage };
   }
@@ -8592,7 +8851,7 @@ export async function stagePanelV2ViolationReply(
     panel_judgments: updatedOutcomes,
     call_costs: [...cp.call_costs, ...addedCosts],
     enforcer_log: [...cp.enforcer_log, ...addedLogs],
-    stage_cursor: nextStage,
+    stage_cursor: nextStageBeforeEnforcers(cp, updatedOutcomes),
   };
 }
 
@@ -9455,9 +9714,7 @@ export async function stagePanelCuring(
         ? 'PANEL_STATEMENT_RETRY'
         : needsSignOffRetry
           ? 'PANEL_DASHBOARD_SIGNOFF_RETRY'
-          : cp.contradiction_checked
-            ? 'ENFORCERS'
-            : 'JUDGE_CONTRADICTION',
+          : nextStageBeforeEnforcers(cpWithDash, step2.updatedOutcomes),
     };
   }
   const stageT0 = Date.now();

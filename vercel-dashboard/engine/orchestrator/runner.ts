@@ -37,6 +37,7 @@ import {
   stagePanelP6Audit,
   stagePanelReserveSub,
   stagePanelStatementRetry,
+  stagePanelTempLayerStatements,
   stagePanelV2ViolationReply,
   stageQrRound,
   stageRereadAndGate,
@@ -115,6 +116,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PANEL_V2_VIOLATION_REPLY',
   'PANEL_STATEMENT_RETRY',
   'PANEL_DASHBOARD_SIGNOFF_RETRY',
+  'PANEL_TEMP_LAYER_STATEMENTS',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
   'PANEL_OVERSIGHT_ANSWERS',
@@ -420,6 +422,9 @@ export async function stepDebate(
           break;
         case 'PANEL_DASHBOARD_SIGNOFF_RETRY':
           next = await stagePanelDashboardSignOffRetry(cp, transports);
+          break;
+        case 'PANEL_TEMP_LAYER_STATEMENTS':
+          next = await stagePanelTempLayerStatements(cp, transports);
           break;
         case 'ENFORCERS':
           next = await runStageCompat(stageEnforcers, cp, transports);
