@@ -4976,15 +4976,6 @@ export function applyTempLayerStatementReply(params: {
       if (changeRejectedReason) {
         flags.push('SELF-CHANGE REJECTED (FIRST GRADE KEPT)');
       }
-    } else {
-      // Kept grade: attach statement layers/quote to ledger item for visibility without altering grade
-      const ac = workingLedger.answer_checks.find(a => a.id.trim().toUpperCase() === t.id.trim().toUpperCase());
-      if (ac) {
-        if (!qCheck.isNone && qCheck.verified !== false && qCheck.cleanedQuote) {
-          ac.quoted_answer = qCheck.cleanedQuote;
-        }
-        if (item.layers) ac.layers = { ...item.layers };
-      }
     }
 
     if (finalGrade === 'MEETS' && qCheck.isNone) {
@@ -5043,12 +5034,18 @@ export function applyTempLayerStatementReply(params: {
       continue;
     }
 
-    const qCheck = verifyTempStatementQuotedAnswer(item.quoted_answer, params.rounds, t.side);
+    const rawProposed = item.grade || t.first_grade;
+    const normProposed = normalizeCollisionGradeStrict(rawProposed);
+    const quoteSide: LedgerSide | undefined =
+      normProposed === 'DEFENDER_LINK_BROKEN'
+        ? 'DEFENDER'
+        : normProposed === 'CHALLENGER_LINK_BROKEN'
+          ? 'CHALLENGER'
+          : t.side;
+    const qCheck = verifyTempStatementQuotedAnswer(item.quoted_answer, params.rounds, quoteSide);
     const lowerCount = countSubstantiveLowerLayers(item.layers);
     const l4Text = String(item.layers?.l4 || '').trim();
     const l4TooLong = l4Text.length > TEMP_LAYER_STATEMENT_L4_MAX_CHARS;
-    const rawProposed = item.grade || t.first_grade;
-    const normProposed = normalizeCollisionGradeStrict(rawProposed);
     const wantsChange = Boolean(item.grade) && rawProposed !== t.first_grade;
 
     const flags: string[] = [];
@@ -5119,14 +5116,6 @@ export function applyTempLayerStatementReply(params: {
       if (changeRejectedReason) {
         flags.push('SELF-CHANGE REJECTED (FIRST GRADE KEPT)');
       }
-    } else {
-      const col = workingLedger.collisions.find(c => c.id.trim().toUpperCase() === t.id.trim().toUpperCase());
-      if (col) {
-        if (!qCheck.isNone && qCheck.verified !== false && qCheck.cleanedQuote) {
-          col.quoted_answer = qCheck.cleanedQuote;
-        }
-        if (item.layers) col.layers = { ...item.layers };
-      }
     }
 
     if (finalGrade === 'UNDERDETERMINED' && lowerCount < 2) {
@@ -5158,11 +5147,10 @@ export function applyTempLayerStatementReply(params: {
 
   // Step 3: Coupled collision and link changes resting on a changed line (WALL-17171 point 2).
   const coupledResults: TempLayerStatementCoupledResult[] = [];
-  const targetIdSet = new Set(params.targets.map(t => t.id.trim().toUpperCase()));
 
   for (const cc of parsed.coupled_collisions) {
     const idUp = cc.id.trim().toUpperCase();
-    if (targetIdSet.has(idUp)) continue;
+    if (changedTargetIds.has(idUp)) continue;
     const existingCol = workingLedger.collisions.find(c => c.id.trim().toUpperCase() === idUp);
     if (!existingCol) continue;
     const firstGrade = existingCol.grade;
@@ -5262,8 +5250,44 @@ export function applyTempLayerStatementReply(params: {
     if (newDefects.length === 0) {
       workingLedger = trial;
       changedAnyGrade = true;
+      changedTargetIds.add(idUp);
       if (targetCol.def_link) changedLinkIds.add(targetCol.def_link.trim().toUpperCase());
       if (targetCol.chal_link) changedLinkIds.add(targetCol.chal_link.trim().toUpperCase());
+      // Keep any Place 2 target entry consistent when its collision changed via coupled_changes.collisions
+      for (const [k, existingEntry] of entryById.entries()) {
+        if (k.trim().toUpperCase() !== idUp) continue;
+        const ccQuoteSide: LedgerSide | undefined =
+          normGrade === 'DEFENDER_LINK_BROKEN'
+            ? 'DEFENDER'
+            : normGrade === 'CHALLENGER_LINK_BROKEN'
+              ? 'CHALLENGER'
+              : existingEntry.side;
+        const ccQCheck = cc.quoted_answer
+          ? verifyTempStatementQuotedAnswer(cc.quoted_answer, params.rounds, ccQuoteSide)
+          : null;
+        const updatedFlags = existingEntry.flags.filter(
+          f =>
+            f !== 'NO STATEMENT GIVEN' &&
+            f !== 'STATEMENT MISSING TWO LOWER LAYERS' &&
+            f !== 'STATEMENT MISSING L4 DECISION',
+        );
+        entryById.set(k, {
+          ...existingEntry,
+          proposed_grade: normGrade,
+          final_grade: normGrade,
+          grade_changed: normGrade !== existingEntry.first_grade,
+          ...(ccQCheck && !ccQCheck.isNone
+            ? {
+                quoted_answer: cc.quoted_answer!,
+                quote_round: ccQCheck.quoteRound,
+                quote_verified: ccQCheck.verified,
+                quote_check_note: ccQCheck.note,
+              }
+            : {}),
+          ...(cc.layers ? { layers: cc.layers } : {}),
+          flags: updatedFlags,
+        });
+      }
       coupledResults.push({
         id: existingCol.id,
         kind: 'collision',

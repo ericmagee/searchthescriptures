@@ -2748,12 +2748,14 @@ export async function stagePanelTempLayerStatements(
       if (parsedProbe) {
         for (const st of parsedProbe.statements) {
           if (st.layers) {
+            const stIdUp = st.id.trim().toUpperCase();
+            const matchedTarget = targets.find(t => t.id.trim().toUpperCase() === stIdUp);
             probeCollisions.push({
               id: st.id,
               def_link: null,
               chal_link: null,
-              verse: st.pressed_verse || targets.find(t => t.id === st.id)?.verse || '',
-              pressed_verse: st.pressed_verse || targets.find(t => t.id === st.id)?.verse || '',
+              verse: st.pressed_verse || matchedTarget?.verse || '',
+              pressed_verse: st.pressed_verse || matchedTarget?.verse || '',
               grade: 'DEFENDER_LINK_BROKEN',
               layers: st.layers,
             });

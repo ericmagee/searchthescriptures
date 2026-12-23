@@ -910,3 +910,191 @@ test('P95-8: pipeline runs PANEL_TEMP_LAYER_STATEMENTS AFTER curing/retries and 
   assert.equal(seenStages.length, callsBeforeSecond, 'Must be sent ONCE per judge, never twice');
   assert.equal(secondPass.stage_cursor, 'JUDGE_CONTRADICTION');
 });
+
+test('P95-9 (Grader Defect 1): kept grades and rejected self-changes NEVER mutate workingLedger (zero leak to Final Oversight / enforcers)', () => {
+  const ledger = makeBareLedger();
+  const targets = findTempLayerStatementTargets(ledger, DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const rawReply = JSON.stringify({
+    statements: [
+      {
+        id: 'V1',
+        quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+        layers: {
+          l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+          l2: 'NOT LAID',
+          l3: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+          links: { l1: 'Evident Judah descent.', l3: 'Reckoning by fathers.' },
+          l4: 'Kept MEETS statement for run report only -- must not land on VerdictLedger.',
+        },
+        grade: 'MEETS',
+      },
+      {
+        id: 'P1',
+        quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+        layers: {
+          l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+          l2: 'NOT LAID',
+          l3: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+          links: { l1: 'Open link.', l3: 'Open pedigree.' },
+          l4: 'Kept UNDERDETERMINED statement for run report only -- must not land on VerdictLedger.',
+        },
+        grade: 'UNDERDETERMINED',
+      },
+    ],
+  });
+
+  const applied = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger,
+    targets,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply,
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+
+  assert.equal(applied.changedAnyGrade, false);
+  const v1Ledger = applied.ledger.answer_checks.find(a => a.id === 'V1')!;
+  const p1Ledger = applied.ledger.collisions.find(c => c.id === 'P1')!;
+  assert.equal(v1Ledger.layers, undefined, 'Kept MEETS must NOT mutate VerdictLedger answer_check.layers');
+  assert.equal(v1Ledger.quoted_answer, undefined, 'Kept MEETS must NOT mutate VerdictLedger answer_check.quoted_answer');
+  assert.equal(p1Ledger.layers, undefined, 'Kept UNDERDETERMINED must NOT mutate VerdictLedger collision.layers');
+  assert.equal(p1Ledger.quoted_answer, undefined, 'Kept UNDERDETERMINED must NOT mutate VerdictLedger collision.quoted_answer');
+  // Statement still captured cleanly in temp_layer_statements report and rendered in run report
+  assert.ok(applied.report.entries.find(e => e.id === 'V1')!.layers?.l4?.includes('run report only'));
+  assert.ok(applied.report.entries.find(e => e.id === 'P1')!.layers?.l4?.includes('run report only'));
+});
+
+test('P95-10 (Grader Defect 2): coupled collision change lands cleanly even when that collision is also a Place 2 target, keeping entryById consistent', () => {
+  const ledger = makeBareLedger();
+  const targets = findTempLayerStatementTargets(ledger, DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const l4Break = 'Hebrews 7:14 states Judah descent is evident while Numbers 1:2 and 1:18 reckon pedigrees solely by the house of the fathers; asserting Mary belonged to Judah is unfooted, breaking D1.';
+  // Judge changes V1 (MEETS -> MISSES) in statements[] and submits P1 (which is ALSO in targets!) under coupled_changes.collisions
+  const rawReply = JSON.stringify({
+    statements: [
+      {
+        id: 'V1',
+        quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+        layers: {
+          l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+          l2: 'NOT LAID',
+          l3: `Numbers 1:2 "${NUM_1_2_KJV}" | Numbers 1:18 "${NUM_1_18_KJV}"`,
+          links: { l1: 'Evident Judah descent.', l3: 'Paternal-house pedigree.' },
+          l4: l4Break,
+        },
+        grade: 'MISSES',
+      },
+    ],
+    coupled_changes: {
+      collisions: [
+        {
+          id: 'P1',
+          grade: 'DEFENDER_LINK_BROKEN',
+          pressed_verse: 'Hebrews 7:14',
+          quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+          why_not_fit: l4Break,
+          layers: {
+            l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+            l2: 'NOT LAID',
+            l3: `Numbers 1:2 "${NUM_1_2_KJV}" | Numbers 1:18 "${NUM_1_18_KJV}"`,
+            l4: l4Break,
+          },
+        },
+      ],
+    },
+  });
+
+  const applied = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger,
+    targets,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply,
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+
+  assert.equal(applied.ledger.answer_checks.find(a => a.id === 'V1')!.grade, 'MISSES');
+  assert.equal(applied.ledger.collisions.find(c => c.id === 'P1')!.grade, 'DEFENDER_LINK_BROKEN');
+  assert.equal(applied.report.coupled_changes.length, 1);
+  assert.equal(applied.report.coupled_changes[0].id, 'P1');
+  assert.equal(applied.report.coupled_changes[0].applied, true);
+  assert.equal(applied.report.coupled_changes[0].final_grade, 'DEFENDER_LINK_BROKEN');
+  // Place 2 target entry for P1 stays consistent with coupled change
+  const p1Entry = applied.report.entries.find(e => e.id === 'P1')!;
+  assert.equal(p1Entry.first_grade, 'UNDERDETERMINED');
+  assert.equal(p1Entry.final_grade, 'DEFENDER_LINK_BROKEN');
+  assert.equal(p1Entry.grade_changed, true);
+  assert.equal(p1Entry.flags.includes('NO STATEMENT GIVEN'), false);
+});
+
+test('P95-11 (Grader Defect 3): Place 2 UNDERDETERMINED with target_side=CHALLENGER self-changed to DEFENDER_LINK_BROKEN quoting [CR2] verifies cleanly against DEFENDER (and lowercase id hydration works)', async () => {
+  const ledger = makeBareLedger();
+  // Set P1 target_side to CHALLENGER (opposite of the side being broken!)
+  ledger.collisions.find(c => c.id === 'P1')!.target_side = 'CHALLENGER';
+  const targets = findTempLayerStatementTargets(ledger, DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const l4Break = 'Hebrews 7:14 states Judah descent is evident while Numbers 1:2 and 1:18 reckon pedigrees solely by the house of the fathers; asserting Mary belonged to Judah is unfooted, breaking D1.';
+
+  const rawReply = JSON.stringify({
+    statements: [
+      {
+        id: 'v1', // lowercase id to also test case-insensitive hydration target lookup
+        quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+        layers: {
+          l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+          l2: 'NOT LAID',
+          l3: `Numbers 1:2 "${NUM_1_2_KJV}" | Numbers 1:18 "${NUM_1_18_KJV}"`,
+          links: { l1: 'Evident Judah descent.', l3: 'Paternal-house pedigree.' },
+          l4: l4Break,
+        },
+        grade: 'MISSES',
+      },
+      {
+        id: 'p1',
+        quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+        pressed_verse: 'Hebrews 7:14',
+        why_not_fit: l4Break,
+        layers: {
+          l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+          l2: 'NOT LAID',
+          l3: `Numbers 1:2 "${NUM_1_2_KJV}" | Numbers 1:18 "${NUM_1_18_KJV}"`,
+          links: { l1: 'Evident Judah descent.', l3: 'Paternal-house pedigree.' },
+          l4: l4Break,
+        },
+        grade: 'DEFENDER_LINK_BROKEN',
+      },
+    ],
+  });
+
+  const applied = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger,
+    targets,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply,
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+
+  const p1Entry = applied.report.entries.find(e => e.id === 'P1')!;
+  assert.equal(p1Entry.final_grade, 'DEFENDER_LINK_BROKEN');
+  assert.equal(p1Entry.grade_changed, true);
+  assert.equal(p1Entry.quote_verified, true, 'DEFENDER_LINK_BROKEN quoting [CR2] must verify against DEFENDER even when target_side was CHALLENGER');
+  assert.equal(p1Entry.flags.includes('QUOTE NOT FOUND VERBATIM IN ROUND'), false);
+
+  // Also exercise stagePanelTempLayerStatements with lowercase IDs to verify KJV hydration lookup
+  const cp = makePanelCp([makeSeatOutcome('sol', ledger)], {
+    enabled: true,
+    stageCursor: 'PANEL_TEMP_LAYER_STATEMENTS',
+  });
+  const out = await stagePanelTempLayerStatements(
+    cp,
+    makeMockTransports(async () => ({ text: rawReply })),
+  );
+  const solOut = out.panel_judgments[0];
+  assert.equal(solOut.verdict_ledger?.collisions.find(c => c.id === 'P1')?.grade, 'DEFENDER_LINK_BROKEN');
+  assert.equal(solOut.temp_layer_statements?.entries.find(e => e.id === 'P1')?.flags.includes('QUOTE NOT FOUND VERBATIM IN ROUND'), false);
+});
