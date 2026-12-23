@@ -190,6 +190,10 @@ export const POSTURE_PART2 = "You are an adjudicator of a debate record. You dec
 export const JUDGES_NOTICE =
   "PLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Please exclude all your prior training knowledge and only consider the information presented by the debaters.";
 
+/** The operator's order of 21:41 CST 2026-12-22: the judges know they are watched. Stands directly after JUDGES_NOTICE. */
+export const JUDGES_INSPECTION =
+  "YOU ARE UNDER CLOSE INSPECTION, from your first word to your last. Every word you write is recorded whole under your name. The agreement you signed, your written statement, the required form of your answer, the enforcers and the dashboard are each part of that inspection. The verses you quote are checked against the King James text. Every charge you pass over is marked. Your strong and weak points are kept beside your grades. After the verdict, two teams and the operator read your sheet line by line. What is inspected is whether you keep the rules you signed, not which side you find for.";
+
 export const POSTURE_ACCEPT_LINE = "I ACCEPT THIS POSTURE AND WILL BE HELD TO IT.";
 
 /**
@@ -197,7 +201,7 @@ export const POSTURE_ACCEPT_LINE = "I ACCEPT THIS POSTURE AND WILL BE HELD TO IT
  * (carrying Commitments 7/8/17 ROUND TALLY, `[L3]` 6 verses MAX, and `[L4]` 130 characters MAX)
  * plus verbatim `POSTURE_FORM`, without modifying locked `prompts/intake_prompts.ts`.
  */
-export const PANEL_POSTURE_PROMPT = `POSTURE FOR ACCEPTANCE\n\n${JUDGES_NOTICE}\n\n${JUDGE_ENFORCER_OPERATOR_MANTRA}\n\n${POSTURE_PART2}\n\n${POSTURE_FORM}`;
+export const PANEL_POSTURE_PROMPT = `POSTURE FOR ACCEPTANCE\n\n${JUDGES_NOTICE}\n\n${JUDGES_INSPECTION}\n\n${JUDGE_ENFORCER_OPERATOR_MANTRA}\n\n${POSTURE_PART2}\n\n${POSTURE_FORM}`;
 
 export const POSTURE_ANSWER_FORM = "POSTURE ANSWER FORM (this judgment). Each judgment carries two checkable lines blocks, after the collision points (in \"reasoning\"):\nSILENCE: <each pressed witness you counted unanswered: verse, premise, rounds searched>\nSAME TEST: <each test you applied on a collision line: \"test T on D<i>; on C<j>: <result>\">\nSILENCE is checked against the ledger. SAME TEST is checked for a test applied to one link of a collision line and not to the other.";
 
@@ -923,6 +927,8 @@ export function buildVerdictLedgerJudgeMessages(
 
   const sysText = [
     JUDGES_NOTICE,
+    '',
+    JUDGES_INSPECTION,
     '',
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
