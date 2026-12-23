@@ -48,6 +48,7 @@ import type {
   EnforcerReferenceItem,
   JudgeAcknowledgmentItem,
   JudgeConcedeAnswer,
+  JudgeLayersMissingItem,
   JudgeStatementEntry,
   LedgerDefect,
   OversightPendingFinding,
@@ -480,6 +481,8 @@ export interface PanelPromptBuildInput {
   statementEnabled?: boolean;
   /** Step 2 (`WALL-16732`): gates exact operator-approved `THE POSITIONS` REASON RULE (`C`) wording; strictly `false` by default (0-byte diff when off). */
   partAEnabled?: boolean;
+  /** Place 1 `240c` Judges Layers Rule (`layers_rule_w1_d4.md`, `WALL-17360 #5(b)-(d)`); strictly `false` by default (0-byte diff when off). */
+  judgesLayersRuleEnabled?: boolean;
 }
 
 /**
@@ -1087,8 +1090,29 @@ export const PHASE1_POSITIONS_REASON_RULE_C =
  * omits heavy `layers` on non-adverse items to keep latency low, and contains ZERO
  * corpus sights, conclusions, tensions, or drift guards (`Rulings 382/383`).
  */
+/**
+ * Place 1 `240c` Judges' Half of the Layers Rule (`668d4806e:fairjudge/w1/next_test/layers_rule_w1_d4.md`,
+ * verbatim `LAYERS_RULE_JUDGE_240`, `md5=933914d2d2e2e573fff3e5a0d6ec45de`).
+ * Strictly gated behind `judgesLayersRuleEnabled` (default `false` -> 0-byte diff when OFF).
+ */
+export const JUDGES_LAYERS_RULE_240 =
+  'LAYERS ON EVERY DECISION: every decision you give carries `layers`:\n' +
+  '`l1`, the one KJV verse the line or link turns on, whole;\n' +
+  '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
+  '`l3`, the supporting verses laid in the record, each whole;\n' +
+  '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
+  '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 240 char.\n' +
+  'A decision without layers is sent back.';
+
 const WAVE_BJ_LEDGER_JSON_FIELDS =
   '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
+
+/**
+ * Place 1 `240c` JSON reply form when `judgesLayersRuleEnabled=true` (`layers_rule_w1_d4.md`):
+ * `layers` (including `links`) stands BEFORE `status` / `grade` on EVERY decision.
+ */
+const WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS =
+  '"links":[{"id":"D1","side":"DEFENDER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"STANDS"},{"id":"C2","side":"CHALLENGER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"UNFOOTED_L4","reason":"..."}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MISSES","quoted_answer":"..."}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"UNDERDETERMINED","reason":"..."},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
 
 /**
  * Shared live Wave BJ judge rules 1-4 used by BOTH one-call `buildVerdictLedgerJudgeMessages`
@@ -1102,11 +1126,13 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
   partAOn?: boolean;
   phase2AckOn?: boolean;
   isCall2?: boolean;
+  judgesLayersRuleEnabled?: boolean;
 }): string[] {
   const stmtOn = opts.stmtOn === true;
   const partAOn = opts.partAOn === true;
   const isCall2 = opts.isCall2 === true;
   const phase2AckOn = opts.phase2AckOn === true;
+  const judgesLayersOn = opts.judgesLayersRuleEnabled === true;
 
   const rule1Line =
     (stmtOn && !isCall2
@@ -1127,8 +1153,12 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
       ? ` ${PHASE1_POSITIONS_REASON_RULE_C}`
       : '';
 
+  const compactnessOrLayersHead = judgesLayersOn
+    ? `   - ${JUDGES_LAYERS_RULE_240}`
+    : '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).';
+
   const compactnessAndReasonLine =
-    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).' +
+    compactnessOrLayersHead +
     compactnessSuffix +
     ' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
     positionsReasonSuffix +
@@ -1163,7 +1193,13 @@ export function buildVerdictLedgerJudgeMessages(
 
   const stmtOn = input.statementEnabled === true;
   const partAOn = input.partAEnabled === true;
-  const rules1To4 = buildWaveBjLedgerRules1To4Lines({ stmtOn: stmtOn, partAOn: partAOn, isCall2: false });
+  const judgesLayersOn = input.judgesLayersRuleEnabled === true;
+  const rules1To4 = buildWaveBjLedgerRules1To4Lines({
+    stmtOn: stmtOn,
+    partAOn: partAOn,
+    isCall2: false,
+    judgesLayersRuleEnabled: judgesLayersOn,
+  });
 
   const sysText = [
     JUDGES_NOTICE,
@@ -1182,7 +1218,10 @@ export function buildVerdictLedgerJudgeMessages(
     ...rules1To4,
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
-    '{' + (stmtOn ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 : '') + WAVE_BJ_LEDGER_JSON_FIELDS + '}',
+    '{' +
+      (stmtOn ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 : '') +
+      (judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS) +
+      '}',
     ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
   ].join('\n');
 
@@ -1546,15 +1585,17 @@ export function buildPhase2JudgeCall2UserPrompt(
   cfg: Pick<
     BadTestimonyDashboardConfig,
     'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
-  > & { violationStatementsEnabled?: boolean },
+  > & { violationStatementsEnabled?: boolean; judgesLayersRuleEnabled?: boolean },
 ): string {
   const sealedJson = JSON.stringify(sealedStatement, null, 2);
   const sealedBlock = PHASE2_S3_SEALED_ECHO.replace('<the four points, whole>', () => sealedJson);
   const n5Active = Boolean(cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled);
   const insp = buildJudgesInspectionBlock(n5Active);
+  const judgesLayersOn = cfg.judgesLayersRuleEnabled === true;
   const rules1To4 = buildWaveBjLedgerRules1To4Lines({
     isCall2: true,
     phase2AckOn: Boolean(cfg.acknowledgmentEnabled),
+    judgesLayersRuleEnabled: judgesLayersOn,
   });
 
   const parts: string[] = [];
@@ -1589,7 +1630,7 @@ export function buildPhase2JudgeCall2UserPrompt(
       '"statement_answers":[{"side":"DEFENDER","point":"WEAKEST","id":"D2","grade":"UNFOOTED_L4","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
     );
   }
-  call2JsonParts.push(WAVE_BJ_LEDGER_JSON_FIELDS);
+  call2JsonParts.push(judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS);
 
   parts.push(
     '',
@@ -1740,6 +1781,36 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
     () => formatted,
   );
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
+}
+
+/**
+ * Single per-ID send-back prompt (`WALL-17360 #5(b)` / `WALL-17364 #2(c)` / `layers_rule_w1_d4.md`):
+ * Names ONLY the exact decision IDs missing required `layers` or `layers.links` sentences and asks
+ * strictly for `layers` on those IDs without altering any grade/vote.
+ */
+export function buildJudgeLayersSendBackPrompt(
+  missingItems: JudgeLayersMissingItem[],
+  n5Active = false,
+): string {
+  const itemLines = missingItems.map((m, idx) => {
+    const metaParts = [m.side, m.verse].filter(Boolean).join(' ');
+    const meta = metaParts ? ` (${metaParts})` : '';
+    return `${idx + 1}. ${m.id}${meta} [grade: ${m.grade}]: ${m.reason}`;
+  });
+  return [
+    JUDGES_NOTICE,
+    '',
+    buildJudgesInspectionBlock(n5Active),
+    '',
+    JUDGES_LAYERS_RULE_240,
+    '',
+    'The following decision ID(s) in your reply are missing required `layers` or `links`:',
+    ...itemLines,
+    '',
+    'Return ONLY `layers` for the exact decision ID(s) listed above. Your grades stay as given; do not change any grade and do not add other IDs.',
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
+    '{"items":[{"id":"<exact ID>","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<decision, <=240 char>"}}]}',
+  ].join('\n');
 }
 
 export interface CentralEnforcerPhase2Options {

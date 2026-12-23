@@ -10,7 +10,9 @@ import type {
   DerivedSeatOutcome,
   EnforcerReferenceTable,
   JudgeAcknowledgmentItem,
+  JudgeLayersSendBackReport,
   JudgeStatementEntry,
+  JudgesLayersRuleRequestOptions,
   LedgerDefect,
   ReconsiderationReply,
   StatementDefect,
@@ -79,6 +81,7 @@ export type StageId =
   | 'PANEL_V2_VIOLATION_REPLY'
   | 'PANEL_STATEMENT_RETRY'
   | 'PANEL_DASHBOARD_SIGNOFF_RETRY'
+  | 'PANEL_LAYERS_SENDBACK'
   | 'PANEL_TEMP_LAYER_STATEMENTS'
   | 'ENFORCERS'
   | 'SENDBACK_REREAD_GATE'
@@ -150,6 +153,8 @@ export interface DebateRequestInput {
   bad_testimony_dashboard?: BadTestimonyDashboardRequestOptions;
   /** Temporary Layer-Justified Judge Statements configuration (Draft 3 + WALL-17171, defaults to `enabled: false`). */
   temp_layer_statements?: TempLayerStatementsRequestOptions;
+  /** Place 1 `240c` Judges Layers Rule + single per-ID send-back (`layers_rule_w1_d4.md`, defaults to `enabled: false`). */
+  judges_layers_rule?: JudgesLayersRuleRequestOptions;
 }
 
 export interface ModelSeatConfig {
@@ -417,6 +422,8 @@ export interface JudgeSeatOutcome {
   phase2_judge_record?: string | null;
   /** Temporary Layer-Justified Judge Statements (Draft 3 + WALL-17171), isolated per judge seat. */
   temp_layer_statements?: TempLayerStatementSeatReport | null;
+  /** Single per-ID missing-layers/`links` send-back report (`layers_rule_w1_d4.md`, strictly vote-preserving). */
+  layers_sendback?: JudgeLayersSendBackReport | null;
 }
 
 export interface CallCostEntry {
@@ -563,6 +570,7 @@ export interface ActiveAlternatePassState {
     | 'STEP2_DONE'
     | 'ALT_P6_DONE'
     | 'ALT_V2'
+    | 'ALT_LAYERS_DONE'
     | 'STMT_DONE'
     | 'RECON_DONE'
     | null;

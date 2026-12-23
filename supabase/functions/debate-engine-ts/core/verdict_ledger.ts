@@ -28,6 +28,7 @@ export interface FourLayers {
   l1?: string;
   l2?: string;
   l3?: string;
+  links?: string | Record<string, string>;
   l4?: string;
 }
 
@@ -948,18 +949,34 @@ export function parseJudgeLedgerJson(
   };
   const readLayerVal = (r: Record<string, unknown>, num: '1' | '2' | '3' | '4'): string | undefined => {
     for (const k of [`l${num}`, `L${num}`, `[L${num}]`, `[l${num}]`]) {
-      if (typeof r[k] === 'string' && String(r[k]).trim()) return String(r[k]).trim();
+      const val = r[k];
+      if (typeof val === 'string' && val.trim()) return val.trim();
+      if (Array.isArray(val)) {
+        const joined = val
+          .map(x => (typeof x === 'string' ? x.trim() : ''))
+          .filter(Boolean)
+          .join('; ');
+        if (joined) return joined;
+      }
     }
     return undefined;
   };
-  const normLayers = (v: unknown): FourLayers | undefined => {
+  const normLayers = (v: unknown, siblingLinks?: unknown): FourLayers | undefined => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
     const r = v as Record<string, unknown>;
     const l1 = readLayerVal(r, '1');
     const l2 = readLayerVal(r, '2');
     const l3 = readLayerVal(r, '3');
     const l4 = readLayerVal(r, '4');
-    return l1 || l2 || l3 || l4 ? { l1, l2, l3, l4 } : undefined;
+    const links = parseLayerLinksField(r.links ?? r.LINKS ?? siblingLinks);
+    if (!l1 && !l2 && !l3 && !l4 && !links) return undefined;
+    return {
+      ...(l1 !== undefined ? { l1 } : {}),
+      ...(l2 !== undefined ? { l2 } : {}),
+      ...(l3 !== undefined ? { l3 } : {}),
+      ...(links !== undefined ? { links } : {}),
+      ...(l4 !== undefined ? { l4 } : {}),
+    };
   };
 
   // Step 2 (WALL-16719 / WALL-16732): parse `"statement"` independently without altering
@@ -995,7 +1012,7 @@ export function parseJudgeLedgerJson(
         status: normStatus(it.status, id),
         ...(isKs ? { is_keystone: true } : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
-        ...(it.layers ? { layers: normLayers(it.layers) } : {}),
+        ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
       };
     });
 
@@ -1010,7 +1027,7 @@ export function parseJudgeLedgerJson(
         verse: String(it.verse || '').trim(),
         grade: normAnsGrade(it.grade, id),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
-        ...(it.layers ? { layers: normLayers(it.layers) } : {}),
+        ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
       };
     });
 
@@ -1033,7 +1050,7 @@ export function parseJudgeLedgerJson(
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(typeof it.why_not_fit === 'string' ? { why_not_fit: it.why_not_fit.trim() } : {}),
         ...(typeof it.reason === 'string' && it.reason.trim() ? { reason: it.reason.trim() } : {}),
-        ...(it.layers ? { layers: normLayers(it.layers) } : {}),
+        ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
       };
     });
 
@@ -1067,7 +1084,49 @@ const STATEMENT_SIDE_ROUNDS: Record<LedgerSide, ReadonlySet<string>> = {
 
 function readStatementLayerField(r: Record<string, unknown>, num: '1' | '2' | '3' | '4'): string | undefined {
   for (const k of [`l${num}`, `L${num}`, `[L${num}]`, `[l${num}]`]) {
-    if (typeof r[k] === 'string' && String(r[k]).trim()) return String(r[k]).trim();
+    const val = r[k];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+    if (Array.isArray(val)) {
+      const joined = val
+        .map(x => (typeof x === 'string' ? x.trim() : ''))
+        .filter(Boolean)
+        .join('; ');
+      if (joined) return joined;
+    }
+  }
+  return undefined;
+}
+
+function parseLayerLinksField(raw: unknown): string | Record<string, string> | undefined {
+  if (typeof raw === 'string') {
+    const t = raw.trim();
+    return t ? t : undefined;
+  }
+  if (Array.isArray(raw)) {
+    const joined = raw
+      .map(x => (typeof x === 'string' ? x.trim() : ''))
+      .filter(Boolean)
+      .join(' ');
+    return joined ? joined : undefined;
+  }
+  if (raw && typeof raw === 'object') {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof v !== 'string') continue;
+      const t = v.trim();
+      if (!t) continue;
+      const nk = k
+        .trim()
+        .replace(/^\[|\]$/g, '')
+        .trim()
+        .toLowerCase();
+      if (nk === 'l1' || nk === 'l2' || nk === 'l3') {
+        out[nk] = t;
+      } else if (nk) {
+        out[nk] = t;
+      }
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
   }
   return undefined;
 }
@@ -1079,7 +1138,16 @@ function parseLayersRecord(raw: unknown): FourLayers | undefined {
   const l2 = readStatementLayerField(r, '2');
   const l3 = readStatementLayerField(r, '3');
   const l4 = readStatementLayerField(r, '4');
-  return l1 || l2 || l3 || l4 ? { ...(l1 ? { l1 } : {}), ...(l2 ? { l2 } : {}), ...(l3 ? { l3 } : {}), ...(l4 ? { l4 } : {}) } : undefined;
+  const links = parseLayerLinksField(r.links ?? r.LINKS);
+  return l1 || l2 || l3 || l4 || links
+    ? {
+        ...(l1 ? { l1 } : {}),
+        ...(l2 ? { l2 } : {}),
+        ...(l3 ? { l3 } : {}),
+        ...(links !== undefined ? { links } : {}),
+        ...(l4 ? { l4 } : {}),
+      }
+    : undefined;
 }
 
 function normWeakestFault(raw: unknown): StatementWeakestFault | undefined {
@@ -3156,6 +3224,7 @@ export function renderLedgerMarkdown(
     judgeRecordBlock?: string;
     oversightAnswers?: JudgeOversightAnswer[];
     tempLayerStatements?: TempLayerStatementSeatReport | null;
+    layersSendBack?: JudgeLayersSendBackReport | null;
   },
 ): string {
   const fmtLayers = (l?: FourLayers): string => {
@@ -3164,6 +3233,17 @@ export function renderLedgerMarkdown(
     if (l.l1) parts.push(`[L1] ${l.l1}`);
     if (l.l2) parts.push(`[L2] ${l.l2}`);
     if (l.l3) parts.push(`[L3] ${l.l3}`);
+    if (l.links) {
+      if (typeof l.links === 'string') {
+        if (l.links.trim()) parts.push(`[LINKS] ${l.links.trim()}`);
+      } else {
+        const lkParts: string[] = [];
+        for (const [k, v] of Object.entries(l.links)) {
+          if (typeof v === 'string' && v.trim()) lkParts.push(`${k}: ${v.trim()}`);
+        }
+        if (lkParts.length > 0) parts.push(`[LINKS] ${lkParts.join(' ; ')}`);
+      }
+    }
     if (l.l4) parts.push(`[L4] ${l.l4}`);
     return parts.join(' | ');
   };
@@ -3236,6 +3316,8 @@ export function renderLedgerMarkdown(
       : [];
   const tempLayerStmtText = formatTempLayerStatementsSection(phase2Extras?.tempLayerStatements);
   const tempLayerStmtLines = tempLayerStmtText ? ['', tempLayerStmtText] : [];
+  const layersSendBackText = formatJudgeLayersSendBackSection(phase2Extras?.layersSendBack);
+  const layersSendBackLines = layersSendBackText ? ['', layersSendBackText] : [];
   const phase2RecordLines =
     phase2Extras?.judgeRecordBlock && phase2Extras.judgeRecordBlock.trim()
       ? ['', phase2Extras.judgeRecordBlock.trim()]
@@ -3262,6 +3344,7 @@ export function renderLedgerMarkdown(
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
+    ...layersSendBackLines,
     ...tempLayerStmtLines,
     ...phase2OversightAnsLines,
     ...phase2RecordLines,
@@ -4433,7 +4516,7 @@ export function resolveTempLayerStatementsConfig(
 function isSubstantiveLayerValue(val: unknown): boolean {
   const s = String(val ?? '').trim();
   if (!s) return false;
-  return !/^(?:NOT\s+LAID|NONE|N\/A|NULL|OMITTED)$/i.test(s);
+  return !/^(?:NOT\s+LAID|NONE|N\/A|NULL|OMITTED|NO\s+VERSE)$/i.test(s);
 }
 
 export function countSubstantiveLowerLayers(layers?: FourLayers | null): number {
@@ -5487,6 +5570,430 @@ export function formatTempLayerStatementsSection(
     lines.push(
       `- COUPLED CHANGE (${cc.kind} ${cc.id}): FIRST GRADE: ${cc.first_grade} -> PROPOSED: ${cc.proposed_grade} | FINAL GRADE: ${cc.final_grade} (${statusText})${cc.flags?.length ? ` [${cc.flags.join('; ')}]` : ''}`,
     );
+  }
+  return lines.join('\n');
+}
+
+// ============================================================================
+// Judges' Half of the Layers Rule (Place 1 240c) + Single Per-ID Send-Back
+// (`668d4806e:fairjudge/w1/next_test/layers_rule_w1_d4.md`, `WALL-17360 #5(b)-(d)`,
+// `WALL-17364 #2`, `WALL-17368 #1`). Default OFF (`JUDGES_LAYERS_RULE_ENABLED=false`).
+// Strictly vote-preserving: NEVER alters, flips, or overrides a judge's grade/vote.
+// ============================================================================
+
+export interface JudgesLayersRuleConfig {
+  enabled: boolean;
+}
+
+export interface JudgesLayersRuleRequestOptions {
+  enabled?: boolean;
+}
+
+export function resolveJudgesLayersRuleConfig(
+  override?: JudgesLayersRuleRequestOptions | null,
+  envOverride?: Record<string, string | undefined>,
+): JudgesLayersRuleConfig {
+  const envRaw = readTempStatementEnv('JUDGES_LAYERS_RULE_ENABLED', envOverride);
+  const envEnabled = envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
+  const enabled = typeof override?.enabled === 'boolean' ? override.enabled : envEnabled;
+  return { enabled };
+}
+
+export type JudgeLayersDefectCode =
+  | 'MISSING_LAYERS'
+  | 'NO_VERSE_DISALLOWED'
+  | 'MISSING_TWO_LOWER_LAYERS'
+  | 'MISSING_L4'
+  | 'L4_TOO_LONG'
+  | 'MISSING_LINKS'
+  | 'KJV_MISMATCH'
+  | 'VERSE_NOT_IN_ROUNDS';
+
+export interface JudgeLayersMissingItem {
+  id: string;
+  kind: 'link' | 'answer_check' | 'collision';
+  side?: LedgerSide;
+  verse?: string;
+  grade: string;
+  codes: JudgeLayersDefectCode[];
+  reason: string;
+}
+
+export interface JudgeLayersSendBackViolation {
+  id: string;
+  kind: 'link' | 'answer_check' | 'collision';
+  grade: string;
+  codes: JudgeLayersDefectCode[];
+  reason: string;
+}
+
+export interface JudgeLayersSendBackReport {
+  seat: string;
+  sent: boolean;
+  target_ids: string[];
+  filled_ids: string[];
+  still_missing_ids: string[];
+  violations: JudgeLayersSendBackViolation[];
+  raw_reply: string;
+  error?: string | null;
+}
+
+function expandVerseRangesInText(text: string): string {
+  const expandedLists = expandCommaVerseLists(text);
+  return expandedLists.replace(
+    /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)\s*(?:-|\u2013|\u2014)\s*(\d+)\b/gi,
+    (match, book: string, chap: string, v1s: string, v2s: string) => {
+      const v1 = Number(v1s);
+      const v2 = Number(v2s);
+      if (!Number.isInteger(v1) || !Number.isInteger(v2) || v2 < v1 || v2 - v1 > 60) {
+        return match;
+      }
+      const parts: string[] = [];
+      for (let v = v1; v <= v2; v++) parts.push(`${book} ${chap}:${v}`);
+      return parts.join('; ');
+    },
+  );
+}
+
+function buildRoundVerseKeySet(rounds?: Record<string, string | null | undefined> | null): Set<string> | null {
+  if (!rounds) return null;
+  const combined = Object.values(rounds)
+    .map(v => String(v || '').trim())
+    .filter(Boolean)
+    .join('\n');
+  if (!combined) return null;
+  const keys = new Set<string>();
+  for (const r of extractAllCanonicalKjvRefs(expandVerseRangesInText(combined))) {
+    if (r.key) keys.add(r.key);
+  }
+  return keys;
+}
+
+/**
+ * Checks whether `layers.links` is present and substantive.
+ * Supports BOTH real model shapes observed in `layers_10call_raw_replies.json` and `sol_2call_raw_replies.json`:
+ * - string shape (`Spark Run 75`): any non-empty string
+ * - object shape (`Terra Run 75/77`, `Sol Run 75/77`): non-empty string for every shown substantive lower layer (`l1`/`l2`/`l3`),
+ *   skipping `NOT LAID` / `NONE` / `N/A` / `NULL` / `OMITTED` / `NO VERSE`.
+ */
+export function hasValidLayerLinks(layers?: FourLayers | null): boolean {
+  if (!layers || layers.links === undefined || layers.links === null) return false;
+  if (typeof layers.links === 'string') {
+    return layers.links.trim().length > 0;
+  }
+  if (typeof layers.links === 'object' && !Array.isArray(layers.links)) {
+    const lkObj = layers.links as Record<string, string>;
+    const shownKeys: Array<'l1' | 'l2' | 'l3'> = [];
+    if (isSubstantiveLayerValue(layers.l1)) shownKeys.push('l1');
+    if (isSubstantiveLayerValue(layers.l2)) shownKeys.push('l2');
+    if (isSubstantiveLayerValue(layers.l3)) shownKeys.push('l3');
+    if (shownKeys.length === 0) {
+      return Object.values(lkObj).some(v => typeof v === 'string' && v.trim().length > 0);
+    }
+    return shownKeys.every(k => typeof lkObj[k] === 'string' && lkObj[k].trim().length > 0);
+  }
+  return false;
+}
+
+export interface FindJudgeDecisionsMissingLayersOptions {
+  rounds?: Record<string, string | null | undefined> | null;
+  kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
+  engineFaults?: string[];
+  targetIds?: ReadonlySet<string> | null;
+}
+
+function inspectSingleDecisionLayers(
+  id: string,
+  kind: 'link' | 'answer_check' | 'collision',
+  layers: FourLayers | undefined,
+  opts: {
+    roundVerseKeys: Set<string> | null;
+    kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
+    engineFaults?: string[];
+  },
+): { codes: JudgeLayersDefectCode[]; reason: string } {
+  if (!layers || typeof layers !== 'object') {
+    return { codes: ['MISSING_LAYERS'], reason: 'missing `layers` (l1, l2, l3, links, l4)' };
+  }
+  const codes: JudgeLayersDefectCode[] = [];
+  const reasons: string[] = [];
+  const l1Raw = String(layers.l1 || '').trim();
+  const l4Raw = String(layers.l4 || '').trim();
+
+  if (/^NO\s+VERSE\b/i.test(l1Raw)) {
+    codes.push('NO_VERSE_DISALLOWED');
+    reasons.push('`l1` uses NO VERSE (not open to a judge grade)');
+  }
+
+  const lowerCount = countSubstantiveLowerLayers(layers);
+  if (lowerCount < 2) {
+    codes.push('MISSING_TWO_LOWER_LAYERS');
+    reasons.push(`fewer than 2 substantive lower layers (found ${lowerCount})`);
+  }
+
+  if (!l4Raw) {
+    codes.push('MISSING_L4');
+    reasons.push('missing `l4` decision');
+  } else if (l4Raw.length > JUDGE_L4_MAX_CHARS) {
+    codes.push('L4_TOO_LONG');
+    reasons.push(`\`l4\` is ${l4Raw.length} chars (max ${JUDGE_L4_MAX_CHARS})`);
+  }
+
+  if (!hasValidLayerLinks(layers)) {
+    codes.push('MISSING_LINKS');
+    reasons.push('missing `layers.links` sentence(s) for shown lower layers');
+  }
+
+  if (l1Raw && !/^NO\s+VERSE\b/i.test(l1Raw)) {
+    const l1Refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(l1Raw));
+    if (l1Refs.length === 0) {
+      codes.push('NO_VERSE_DISALLOWED');
+      reasons.push('`l1` names no KJV verse');
+    }
+    if (opts.roundVerseKeys && opts.roundVerseKeys.size > 0 && l1Refs.length > 0) {
+      const anyInRounds = l1Refs.some(r => opts.roundVerseKeys!.has(r.key));
+      if (!anyInRounds) {
+        codes.push('VERSE_NOT_IN_ROUNDS');
+        reasons.push(`\`l1\` verse (${l1Refs[0].book} ${l1Refs[0].chapter}:${l1Refs[0].verse}) was not laid in the debate rounds`);
+      }
+    }
+    if (opts.kjvCheckFn && l1Refs.length > 0 && /["\u201C][^"\u201D]{4,}["\u201D]/.test(l1Raw)) {
+      const allRefStrings = l1Refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
+      const refStr = allRefStrings[0];
+      const quote = extractAdjacentQuoteForRef(l1Raw, refStr, allRefStrings);
+      if (quote) {
+        const chk = opts.kjvCheckFn(refStr, `"${quote}"`, true);
+        if (chk === 'ENGINE_FAULT') {
+          opts.engineFaults?.push(
+            `[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- LAYERS_SENDBACK ${kind} ${id} (${refStr}) skipped KJV penalty due to engine/DB fault]`,
+          );
+        } else if (chk === false || chk === 'MISMATCH') {
+          codes.push('KJV_MISMATCH');
+          reasons.push(`\`l1\` must be the whole verse as the KJV gives it: ${refStr}`);
+        }
+      }
+    }
+  }
+
+  return { codes, reason: reasons.join('; ') };
+}
+
+/**
+ * Inspects EVERY judge decision across `links[]`, `answer_checks[]`, and `collisions[]` and returns
+ * each decision missing required layers (`l1..l4`, >=2 lower layers, `l4 <= 240`, no `NO VERSE` on
+ * judge grades, KJV/round check) OR missing `layers.links` sentences.
+ */
+export function findJudgeDecisionsMissingLayers(
+  ledger: VerdictLedger | null | undefined,
+  opts?: FindJudgeDecisionsMissingLayersOptions,
+): JudgeLayersMissingItem[] {
+  if (!ledger) return [];
+  const roundVerseKeys = buildRoundVerseKeySet(opts?.rounds);
+  const targetFilter = opts?.targetIds ?? null;
+  const checkCtx = {
+    roundVerseKeys,
+    kjvCheckFn: opts?.kjvCheckFn,
+    engineFaults: opts?.engineFaults,
+  };
+  const missing: JudgeLayersMissingItem[] = [];
+
+  for (const l of ledger.links || []) {
+    const idUp = String(l.id || '').trim().toUpperCase();
+    if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
+    const res = inspectSingleDecisionLayers(l.id, 'link', l.layers, checkCtx);
+    if (res.codes.length > 0) {
+      missing.push({
+        id: l.id,
+        kind: 'link',
+        side: l.side,
+        grade: l.status,
+        codes: res.codes,
+        reason: res.reason,
+      });
+    }
+  }
+
+  for (const ac of ledger.answer_checks || []) {
+    const idUp = String(ac.id || '').trim().toUpperCase();
+    if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
+    const res = inspectSingleDecisionLayers(ac.id, 'answer_check', ac.layers, checkCtx);
+    if (res.codes.length > 0) {
+      missing.push({
+        id: ac.id,
+        kind: 'answer_check',
+        side: ac.side,
+        verse: ac.verse,
+        grade: ac.grade,
+        codes: res.codes,
+        reason: res.reason,
+      });
+    }
+  }
+
+  for (const col of ledger.collisions || []) {
+    const idUp = String(col.id || '').trim().toUpperCase();
+    if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
+    const res = inspectSingleDecisionLayers(col.id, 'collision', col.layers, checkCtx);
+    if (res.codes.length > 0) {
+      missing.push({
+        id: col.id,
+        kind: 'collision',
+        side: col.target_side,
+        verse: col.pressed_verse || col.verse,
+        grade: col.grade,
+        codes: res.codes,
+        reason: res.reason,
+      });
+    }
+  }
+
+  return missing;
+}
+
+/**
+ * Parses a judge's per-ID layers send-back reply, extracting ONLY `layers` keyed by uppercased ID.
+ * Accepts either `{"items":[{"id":"V1","layers":{...}}]}` or full-ledger arrays (`links`, `answer_checks`,
+ * `collisions`). Strictly ignores any `status`/`grade` fields so a judge's vote is NEVER altered.
+ */
+export function parseJudgeLayersSendBackReply(raw: string | null | undefined): Map<string, FourLayers> {
+  const out = new Map<string, FourLayers>();
+  if (!raw || typeof raw !== 'string') return out;
+  let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) cleaned = fence[1].trim();
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace < 0 || lastBrace <= firstBrace) return out;
+
+  let obj: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
+    obj = parsed as Record<string, unknown>;
+  } catch {
+    return out;
+  }
+
+  const collectArray = (arr: unknown) => {
+    if (!Array.isArray(arr)) return;
+    for (const rawItem of arr) {
+      if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+      const it = rawItem as Record<string, unknown>;
+      const idUp = String(it.id || '').trim().toUpperCase();
+      if (!idUp) continue;
+      const lyObj =
+        it.layers && typeof it.layers === 'object' && !Array.isArray(it.layers)
+          ? (it.layers as Record<string, unknown>)
+          : it;
+      const parsedLayers = parseLayersRecord({
+        ...lyObj,
+        ...(lyObj.links === undefined && it.links !== undefined && !Array.isArray(it.links)
+          ? { links: it.links }
+          : {}),
+      });
+      if (parsedLayers) out.set(idUp, parsedLayers);
+    }
+  };
+
+  collectArray(obj.items);
+  collectArray(obj.links);
+  collectArray(obj.answer_checks);
+  collectArray(obj.collisions);
+  return out;
+}
+
+/**
+ * Merges returned per-ID `layers` from the single send-back onto the judge's ledger WITHOUT EVER
+ * altering, flipping, or overriding ANY `status`, `grade`, or derived vote field (`WALL-17360 #5(b)`).
+ * Any target ID still missing valid layers/`links` after the single send-back stays as the judge's
+ * vote and is recorded in `report.violations`.
+ */
+export function applyJudgeLayersSendBackReply(params: {
+  seat: string;
+  ledger: VerdictLedger;
+  missingItems: JudgeLayersMissingItem[];
+  rawReply: string;
+  rounds?: Record<string, string | null | undefined> | null;
+  kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
+  engineFaults?: string[];
+  error?: string | null;
+}): { ledger: VerdictLedger; report: JudgeLayersSendBackReport } {
+  const working = JSON.parse(JSON.stringify(params.ledger)) as VerdictLedger;
+  const targetIds = params.missingItems.map(m => m.id);
+  const targetIdSet = new Set(targetIds.map(id => id.trim().toUpperCase()));
+  const returned = params.error ? new Map<string, FourLayers>() : parseJudgeLayersSendBackReply(params.rawReply);
+
+  const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers): FourLayers => {
+    // Preserve any existing valid fields only if the incoming object omitted them; incoming wins where provided.
+    const merged: FourLayers = {
+      ...(existing || {}),
+      ...(incoming.l1 !== undefined ? { l1: incoming.l1 } : {}),
+      ...(incoming.l2 !== undefined ? { l2: incoming.l2 } : {}),
+      ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
+      ...(incoming.links !== undefined ? { links: incoming.links } : {}),
+      ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
+    };
+    return merged;
+  };
+
+  for (const l of working.links || []) {
+    const idUp = l.id.trim().toUpperCase();
+    if (!targetIdSet.has(idUp)) continue;
+    const inc = returned.get(idUp);
+    if (inc) l.layers = mergeEntryLayers(l.layers, inc);
+  }
+  for (const ac of working.answer_checks || []) {
+    const idUp = ac.id.trim().toUpperCase();
+    if (!targetIdSet.has(idUp)) continue;
+    const inc = returned.get(idUp);
+    if (inc) ac.layers = mergeEntryLayers(ac.layers, inc);
+  }
+  for (const col of working.collisions || []) {
+    const idUp = col.id.trim().toUpperCase();
+    if (!targetIdSet.has(idUp)) continue;
+    const inc = returned.get(idUp);
+    if (inc) col.layers = mergeEntryLayers(col.layers, inc);
+  }
+
+  const remaining = findJudgeDecisionsMissingLayers(working, {
+    rounds: params.rounds,
+    kjvCheckFn: params.kjvCheckFn,
+    engineFaults: params.engineFaults,
+    targetIds: targetIdSet,
+  });
+  const remainingSet = new Set(remaining.map(r => r.id.trim().toUpperCase()));
+  const filledIds = targetIds.filter(id => !remainingSet.has(id.trim().toUpperCase()));
+  const stillMissingIds = remaining.map(r => r.id);
+  const violations: JudgeLayersSendBackViolation[] = remaining.map(r => ({
+    id: r.id,
+    kind: r.kind,
+    grade: r.grade,
+    codes: r.codes,
+    reason: r.reason,
+  }));
+
+  return {
+    ledger: working,
+    report: {
+      seat: params.seat,
+      sent: true,
+      target_ids: targetIds,
+      filled_ids: filledIds,
+      still_missing_ids: stillMissingIds,
+      violations,
+      raw_reply: params.rawReply || '',
+      ...(params.error ? { error: params.error } : {}),
+    },
+  };
+}
+
+export function formatJudgeLayersSendBackSection(
+  report: JudgeLayersSendBackReport | null | undefined,
+): string {
+  if (!report || !Array.isArray(report.violations) || report.violations.length === 0) return '';
+  const lines: string[] = ['LAYERS RULE VIOLATIONS (AFTER 1 SEND-BACK)'];
+  for (const v of report.violations) {
+    lines.push(`- ${v.id} (${v.kind}, grade=${v.grade}): ${v.codes.join(', ')} -- ${v.reason}`);
   }
   return lines.join('\n');
 }
