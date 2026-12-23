@@ -195,6 +195,9 @@ export function checkEnforcerPostureReply(rawText: string): {
   return { status: 'ACCEPT', placed: true, faults: [], lines };
 }
 
+/** The operator's line of 07:40 CST 2026-12-23: first line of the task for the judges, the Central Enforcer and Final Oversight. */
+export const COMPREHENSION_LINE = 'This is more about comprehension than word counting.';
+
 /**
  * Wave AJ (`W-AJ-7`): injects an Enforcer seat's accepted posture turns (`[user, assistant]`)
  * immediately after `messages[0]` (`role === 'system'`), keeping `messages[0..2]` 100% byte-identical
@@ -1171,6 +1174,7 @@ export function buildVerdictLedgerJudgeMessages(
     '',
     JUDGE_FOUR_LAYER_CORE,
     '',
+    COMPREHENSION_LINE,
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     '',
     'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):',
@@ -1493,6 +1497,7 @@ export function buildPhase2JudgeCall1Messages(
     '',
     JUDGE_FOUR_LAYER_CORE,
     '',
+    COMPREHENSION_LINE,
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     ...(ackRule ? ['', ackRule] : []),
     ...(cfg.concedeByCountEnabled
@@ -1556,6 +1561,7 @@ export function buildPhase2JudgeCall2UserPrompt(
   if (cfg.statementHeldAgainstGradesEnabled || sealedStatement.length > 0) {
     parts.push(sealedBlock, '');
   }
+  parts.push(COMPREHENSION_LINE, '');
   parts.push('ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):', ...rules1To4);
   if (cfg.concedeByCountEnabled) {
     parts.push(
@@ -1762,6 +1768,7 @@ export function buildCentralEnforcerMessages(
     '',
     ENFORCER_FOUR_LAYER_CORE,
     '',
+    COMPREHENSION_LINE,
     'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
     '1. Test substantive 4-layer soundness (`[L1]` primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses, `[L4]` inference from >=2 lower layers). The `[L4] <= 130` char cap and `[L3] <= 6 MAX` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check `UNFOOTED_L4` or `MISSES` for combatant `[L4]` character length or `[L3]` count. Never mark a link `NARROWED_SPARED` while breaking that same link in a collision.',
     '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
@@ -1844,6 +1851,7 @@ export function buildReconsiderationUserPrompt(
     '',
     JUDGE_FOUR_LAYER_CORE,
     '',
+    COMPREHENSION_LINE,
     'BOUNDED RECONSIDERATION (`E-RECON`): The blind Central Enforcer reached a different grade on the item(s) below. You keep the decision. Emit EXACTLY ONE reply (`ACCEPT` or `HOLD`) for EVERY listed item ID -- never omit a listed ID, and NEVER re-emit the full `{links, answer_checks, collisions}` ledger:',
     '- `ACCEPT`: change your grade to match the Central Enforcer\'s listed grade (`new_grade` MUST equal the Central Enforcer\'s grade for that item) with full 4-layer grounding (`layers.l1`..`layers.l4`).',
     '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
@@ -1943,6 +1951,7 @@ export function buildFinalOversightMessages(
     '',
     ENFORCER_FOUR_LAYER_CORE,
     '',
+    COMPREHENSION_LINE,
     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items, every "NARROWED_SPARED" link, and each side\'s keystone (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
     '- For each `(seat, item_id)`, emit `"APPROVE"` or `"VETO"` with full four-layer proof (`layers.l1`..`layers.l4`, at least two lower layers `[L1]-[L3]` + `[L4]`), or `"ENFORCE_CONCEDED"` with the proof that its rule below requires.',
     '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated.',

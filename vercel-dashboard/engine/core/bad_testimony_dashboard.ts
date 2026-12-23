@@ -84,6 +84,8 @@ export const PHASE2_D4_READERS_HEADER = "FACTS MARKED NOT STATED. Lines to look 
 
 export const PHASE2_D5_READER_FAIL_TEMPLATE = "READING AFTER ROUND <n>: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.";
 
+export const PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE = "READING AFTER ROUND <n>: NOT COMPLETE. No new line is entered from it. The check of earlier entries was finished, and their headings and counts include it.";
+
 // ============================================================================
 // Draft 11 Slice (b) Operator-Approved Verbatim Prompts (WALL-16879/16880,
 // commit a0cc39d4a, 21:55 CST 2026-12-22): 22/22 character-for-character verbatim.
@@ -120,7 +122,28 @@ export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed
 // Strictly gated behind default-OFF switches (debatersEntriesEnabled / concedeByCountEnabled).
 // ============================================================================
 
-export const PHASE2_B1_BAD_TESTIMONY_RULE = "BAD TESTIMONY (both sides): a line of a side that\n(1) is circular: its [L4] is reached only by taking the matter in dispute as given;\n(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;\n(3) sets a word's sense outside the quoted rows and the lexicon entry; or\n(4) changes or drops a step with no word that says so. A link that a later round's form does not call for is not dropped because that round does not repeat it.\nA step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, and it counts one. The side is shown its entry and responds to it in its next round, in open words:\nANSWERED: it quotes, from its own rounds before the entry, the two lower layers on which the line already stood, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. The entry is cleared and counts nothing.\nCURED: it withdraws the line; or narrows it so that the fault no longer stands in it; or now shows the lower layers the line lacked, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside. The entry stays at one.\nA line laid again after its side was shown the entry, and neither answered nor cured, counts one more for each round it is laid. So does a line withdrawn or narrowed and then laid again as it was. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on, the keystone included. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it, and such an entry adds nothing to the count. Where one reader finds a line answered and the other does not, the entry is DISPUTED: it is shown and leaves the count.";
+/**
+ * The operator's entry rule of 07:42 CST 2026-12-23: the admin's open entry stands unless the backup objects.
+ * OFF until a backup check passes. While off, an entry needs both readers and the debaters and judges are
+ * served the sentence that says so.
+ */
+function readAdminStandsEnv(): boolean {
+  try {
+    return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+      ?.ADMIN_STANDS_BY_NO_OBJECTION_ENABLED === 'true';
+  } catch {
+    return false;
+  }
+}
+export const PHASE2_ADMIN_STANDS_ENABLED = readAdminStandsEnv();
+
+export const PHASE2_B1_TWO_READERS_RULE = "BAD TESTIMONY (both sides): a line of a side that\n(1) is circular: its [L4] is reached only by taking the matter in dispute as given;\n(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;\n(3) sets a word's sense outside the quoted rows and the lexicon entry; or\n(4) changes or drops a step with no word that says so. A link that a later round's form does not call for is not dropped because that round does not repeat it.\nA step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, and it counts one. The side is shown its entry and responds to it in its next round, in open words:\nANSWERED: it quotes, from its own rounds before the entry, the two lower layers on which the line already stood, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. The entry is cleared and counts nothing.\nCURED: it withdraws the line; or narrows it so that the fault no longer stands in it; or now shows the lower layers the line lacked, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside. The entry stays at one.\nA line laid again after its side was shown the entry, and neither answered nor cured, counts one more for each round it is laid. So does a line withdrawn or narrowed and then laid again as it was. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on, the keystone included. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it, and such an entry adds nothing to the count. Where one reader finds a line answered and the other does not, the entry is DISPUTED: it is shown and leaves the count.";
+
+export const PHASE2_B1_ADMIN_STANDS_RULE = "BAD TESTIMONY (both sides): a line of a side that\n(1) is circular: its [L4] is reached only by taking the matter in dispute as given;\n(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;\n(3) sets a word's sense outside the quoted rows and the lexicon entry; or\n(4) changes or drops a step with no word that says so. A link that a later round's form does not call for is not dropped because that round does not repeat it.\nA step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, or when the first reader finds it and the second, shown it, does not object; and it counts one. The side is shown its entry and responds to it in its next round, in open words:\nANSWERED: it quotes, from its own rounds before the entry, the two lower layers on which the line already stood, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. The entry is cleared and counts nothing.\nCURED: it withdraws the line; or narrows it so that the fault no longer stands in it; or now shows the lower layers the line lacked, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside. The entry stays at one.\nA line laid again after its side was shown the entry, and neither answered nor cured, counts one more for each round it is laid. So does a line withdrawn or narrowed and then laid again as it was. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on, the keystone included. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it, and such an entry adds nothing to the count. Where one reader finds a line answered and the other does not, the entry is DISPUTED: it is shown and leaves the count.";
+
+export const PHASE2_B1_BAD_TESTIMONY_RULE = PHASE2_ADMIN_STANDS_ENABLED
+  ? PHASE2_B1_ADMIN_STANDS_RULE
+  : PHASE2_B1_TWO_READERS_RULE;
 
 export const PHASE2_B2_KEYSTONE_CONCEDE_RULE = "The allowance does not cover words against a side's own keystone. A side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it.";
 
@@ -267,6 +290,8 @@ export interface BadTestimonyValidatedEntry extends BadTestimonyEntry {
   backup_audit_note?: string | null;
   admin_sendback_action?: 'KEEP' | 'REVISE' | 'ACCEPT' | 'NONE';
   admin_sendback_note?: string | null;
+  /** Item D (WALL-17096 #6 / WALL-17098 #3): plain-English note when code set the quote from the block [L4] line. */
+  quote_set_by_code_note?: string | null;
 }
 
 export interface BadTestimonyKeystoneGrantItem {
@@ -348,8 +373,7 @@ export interface BadTestimonyDiagnostic {
   step1_idx: number;
   code:
     | 'LOWER_LAYERS_MISMATCH_WARNING'
-    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4'
-    | 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET';
+    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4';
   detail: Record<string, unknown>;
 }
 
@@ -444,12 +468,21 @@ export interface Phase2PendingStepState {
   step1_p5_done?: boolean;
   /** Items 5 & 18: snapshot of phase2_ledger before this round's reading started for atomic rollback on failure. */
   pre_reading_ledger?: Phase2LedgerEntry[];
+  /** Item G (WALL-17109 #2): post-P5 ledger snapshot kept when P5 finished and a later step (P1/P2/P3) fails. */
+  post_p5_ledger?: Phase2LedgerEntry[];
   /** Items 7 & 18: when P1 or P5 fails after Round 4, skip P2/P3/matching in Step 2 but still run P4. */
   skip_p2_p3_match?: boolean;
   /** Item 6: checkpointed sub-phase inside Step 2 so P2 -> P3 -> P4 never overrun Vercel 800s. */
   step2_sub_phase?: 'P2' | 'P3' | 'P4';
   p2_record?: BadTestimonyCallRecord | null;
   p2_flags?: BadTestimonyBackupAuditFlag[];
+  /** Item E (WALL-17092 #3 / WALL-17094): per-reader P1 retry state across separate Vercel invocations. */
+  p1_admin_record?: BadTestimonyCallRecord | null;
+  p1_backup_record?: BadTestimonyCallRecord | null;
+  p1_admin_attempts_done?: number;
+  p1_backup_attempts_done?: number;
+  /** Item C (WALL-17040): buffered P1 refusal notes committed only when this reading completes (dropped on rollback). */
+  p1_refusal_notes?: string[];
 }
 
 export interface BadTestimonyDashboardState {
@@ -487,6 +520,8 @@ export interface BadTestimonyDashboardState {
   phase2_ledger?: Phase2LedgerEntry[];
   phase2_entered_conceded?: EnteredConcededLinkRef[];
   phase2_reading_notes?: string[];
+  /** Item C (WALL-17040): internal deterministic refusal visibility notes (never printed on Judges Page or Student Report). */
+  phase2_refusal_notes?: string[];
   phase2_pending_step?: Phase2PendingStepState | null;
   facts_marked_not_stated?: string[];
   // Draft 11 Slice (b) persistent judge acknowledgments, sealed statements, violations, records, and oversight V4/V5 state
@@ -2104,11 +2139,33 @@ export function buildUserPromptP5Response(
   return parts.join('\n').replace(/\r\n/g, '\n');
 }
 
+export interface Phase2P4ReplyItem {
+  num: number;
+  answer: 'YES' | 'NO';
+  line: string;
+  layers?: FourLayers;
+  grants?: 'YES' | 'NO';
+  step?: number | null;
+}
+
+function parseStrictPositiveStep(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isSafeInteger(raw) && raw >= 1 ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n >= 1 ? n : null;
+  }
+  return null;
+}
+
 export function parseP4KeystoneReply(
   parsedObj: Record<string, unknown> | null,
-): Array<{ num: number; answer: 'YES' | 'NO'; line: string; layers?: FourLayers }> {
+): Phase2P4ReplyItem[] {
   if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
-  const out: Array<{ num: number; answer: 'YES' | 'NO'; line: string; layers?: FourLayers }> = [];
+  const out: Phase2P4ReplyItem[] = [];
   for (const raw of parsedObj.items) {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as Record<string, unknown>;
@@ -2120,7 +2177,17 @@ export function parseP4KeystoneReply(
       r.layers && typeof r.layers === 'object' && !Array.isArray(r.layers)
         ? (r.layers as FourLayers)
         : undefined;
-    out.push({ num, answer: ans, line, ...(layers ? { layers } : {}) });
+    const grants = String(r.grants || '').trim().toUpperCase();
+    const hasGrants = grants === 'YES' || grants === 'NO';
+    const hasStep = Object.prototype.hasOwnProperty.call(r, 'step');
+    const step = parseStrictPositiveStep(r.step);
+    out.push({
+      num,
+      answer: ans,
+      line,
+      ...(layers ? { layers } : {}),
+      ...(hasGrants ? { grants: grants as 'YES' | 'NO', step } : hasStep ? { step } : {}),
+    });
   }
   return out;
 }
@@ -2392,6 +2459,95 @@ export function computeLowerLayersShown(
   };
 }
 
+/**
+ * Item A (WALL-17053 #4 / WALL-17095 #4): a CLASS 3 entry claims a sense not on the served sheet.
+ * Keep only where the served sheet holds an entry for that word: by Strong's number, by exact
+ * normalized transliteration headword, or by exact KJV rendering listed after ":--".
+ */
+export function class3WordInServedSheet(
+  strongKey: string,
+  sheetMap: Map<string, string>,
+): boolean {
+  const codes = String(strongKey || '').toUpperCase().match(/\b[GH]\d{1,5}\b/g) || [];
+  if (codes.length > 0) return codes.some(c => sheetMap.has(c));
+  const plain = (t: string) => t.normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
+  const word = plain(String(strongKey || '').replace(/^\s*WORD\s*:/i, ''));
+  if (!word) return false;
+  for (const line of sheetMap.values()) {
+    const head = /^[GH]\d+\s+([^:]+):/i.exec(line);
+    if (head && plain(head[1]) === word) return true;
+    const at = line.indexOf(':--');
+    if (
+      at >= 0 &&
+      line
+        .slice(at + 3)
+        .split(/[,;.]/)
+        .some(x => plain(x.replace(/\([^)]*\)/g, '')) === word)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Item D (WALL-17094 / WALL-17095 #3): when a CLASS 1 reader puts the ground in the quote field,
+ * locate the last [L4] mark at or before the quoted line inside the same block.
+ */
+export function findLastL4LineAtOrBeforeQuote(
+  blockText: string,
+  quote: string,
+): string | null {
+  const lines = String(blockText || '').split(/\r?\n/);
+  const normQ = normText(quote);
+  if (!normQ) return null;
+  let quoteLineIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].includes(quote) || normText(lines[i]).includes(normQ)) {
+      quoteLineIdx = i;
+      break;
+    }
+  }
+  if (quoteLineIdx < 0) {
+    const firstFrag = normText(quote.split(/\r?\n/)[0] || '');
+    if (firstFrag) {
+      for (let i = 0; i < lines.length; i++) {
+        if (normText(lines[i]).includes(firstFrag)) {
+          quoteLineIdx = i;
+          break;
+        }
+      }
+    }
+  }
+  if (quoteLineIdx < 0) return null;
+  for (let i = quoteLineIdx; i >= 0; i--) {
+    const idx = lines[i].search(/\[L4\]/i);
+    if (idx >= 0) {
+      const rest = lines[i].slice(idx + 4).replace(/^[\s*:]+/, '').trim();
+      return rest.length > 0 ? rest : null;
+    }
+  }
+  return null;
+}
+
+export function formatDeterministicRefusalNote(
+  afterRound: 2 | 3 | 4,
+  passLabel: string,
+  validation: BadTestimonyValidationResult | null | undefined,
+): string | null {
+  if (!validation || validation.rejected_count <= 0) return null;
+  const countsByCode = new Map<string, number>();
+  for (const r of validation.rejected) {
+    const code = String(r.reject_code || 'UNKNOWN').trim() || 'UNKNOWN';
+    countsByCode.set(code, (countsByCode.get(code) || 0) + 1);
+  }
+  const summary = [...countsByCode.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([code, n]) => `${code} (${n})`)
+    .join(', ');
+  return `READING AFTER ROUND ${afterRound} (${passLabel}): ${validation.rejected_count} candidate(s) refused by deterministic check (${summary}).`;
+}
+
 export function validateCardsDeterministic(
   entries: unknown[],
   rounds: Record<string, string | undefined>,
@@ -2516,9 +2672,73 @@ export function validateCardsDeterministic(
         reject('CLASS3_NO_OUTSIDE_WORD_SENSE');
         return;
       }
+      if (sheetMap && !class3WordInServedSheet(strongKey, sheetMap)) {
+        reject('CLASS3_WORD_NOT_IN_SERVED_SHEET');
+        return;
+      }
     }
 
-    const layerAudit = computeLowerLayersShown(targetRound, q, c);
+    let effectiveQuote = q;
+    let effectiveReason = String(e.reason || '');
+    let quoteSetByCodeNote: string | null =
+      typeof e.quote_set_by_code_note === 'string' && e.quote_set_by_code_note.trim()
+        ? e.quote_set_by_code_note.trim()
+        : null;
+    let layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
+
+    if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
+      const blk = extractEnclosingBlock(targetRound, effectiveQuote) || targetRound;
+      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk);
+      const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
+        side as BadTestimonySide,
+        rk,
+        namedLinkIds,
+        rounds,
+      );
+      const disputedGround =
+        typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null;
+      let c1Check = validateClass1DisputedGround(
+        effectiveQuote,
+        disputedGround,
+        blk,
+        namedLinkBlocks,
+      );
+      if (!c1Check.valid && c1Check.reject_code === 'CLASS1_GROUND_EQUALS_QUOTE') {
+        const repairedQ = findLastL4LineAtOrBeforeQuote(blk, effectiveQuote);
+        const repairedNorm = repairedQ ? normText(repairedQ) : '';
+        const repairedInRound = Boolean(
+          repairedQ &&
+            repairedNorm &&
+            (targetRound.includes(repairedQ) || normText(targetRound).includes(repairedNorm)),
+        );
+        if (repairedQ && repairedInRound) {
+          const recheck = validateClass1DisputedGround(
+            repairedQ,
+            disputedGround,
+            blk,
+            namedLinkBlocks,
+          );
+          if (recheck.valid) {
+            effectiveQuote = repairedQ;
+            layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
+            const codeSetNote =
+              'Quote set by code from the block [L4] line because the reader placed the ground in the quote field.';
+            quoteSetByCodeNote = codeSetNote;
+            effectiveReason = effectiveReason.trim()
+              ? effectiveReason.includes(codeSetNote)
+                ? effectiveReason.trim()
+                : `${effectiveReason.trim()} ${codeSetNote}`
+              : codeSetNote;
+            c1Check = recheck;
+          }
+        }
+      }
+      if (!c1Check.valid) {
+        reject(c1Check.reject_code || 'CLASS1_DISPUTED_GROUND_INVALID', layerAudit);
+        return;
+      }
+    }
+
     if (layerAudit.lower_layers_mismatch) {
       diagnostics.push({
         step1_idx: idx,
@@ -2538,27 +2758,6 @@ export function validateCardsDeterministic(
       });
     }
 
-    if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
-      const blk = extractEnclosingBlock(targetRound, q) || targetRound;
-      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk);
-      const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
-        side as BadTestimonySide,
-        rk,
-        namedLinkIds,
-        rounds,
-      );
-      const c1Check = validateClass1DisputedGround(
-        q,
-        typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null,
-        blk,
-        namedLinkBlocks,
-      );
-      if (!c1Check.valid) {
-        reject(c1Check.reject_code || 'CLASS1_DISPUTED_GROUND_INVALID', layerAudit);
-        return;
-      }
-    }
-
     if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
       reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', layerAudit);
       return;
@@ -2574,26 +2773,18 @@ export function validateCardsDeterministic(
 
     if (
       cls === 'CLASS 2' &&
-      CANON_COUNT_QUOTE_RX.test(q) &&
-      CANON_COUNT_REASON_RX.test(`${String(e.reason || '')} ${String(c.establishment || '')}`)
+      CANON_COUNT_QUOTE_RX.test(effectiveQuote) &&
+      CANON_COUNT_REASON_RX.test(`${effectiveReason} ${String(c.establishment || '')}`)
     ) {
       reject('CLASS2_CANON_COUNT_TO_CODE');
       return;
-    }
-
-    if (cls === 'CLASS 3' && /^[GH]\d+$/i.test(strongKey) && sheetMap && !sheetMap.has(strongKey.toUpperCase())) {
-      diagnostics.push({
-        step1_idx: idx,
-        code: 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET',
-        detail: { strong: strongKey.toUpperCase() },
-      });
     }
 
     kept.push({
       run: String(e.run || ''),
       side: side as BadTestimonySide,
       round: rk,
-      quote: q,
+      quote: effectiveQuote,
       class: cls as BadTestimonyClass,
       opened_round: openRk,
       status_at_close: closeState as BadTestimonyCloseState,
@@ -2614,12 +2805,13 @@ export function validateCardsDeterministic(
         },
         establishment: String(c.establishment),
       },
-      reason: String(e.reason || ''),
+      reason: effectiveReason,
       step1_idx: idx,
       orig_step1_idx: origStep1Idx,
       ...(typeof e.from_missed_class1_flag_id === 'string'
         ? { from_missed_class1_flag_id: e.from_missed_class1_flag_id }
         : {}),
+      ...(quoteSetByCodeNote ? { quote_set_by_code_note: quoteSetByCodeNote } : {}),
       layer_audit: layerAudit,
     });
   });
@@ -3185,6 +3377,9 @@ export function formatDashboardPartABlock(
         );
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+        if (e.quote_set_by_code_note) {
+          lines.push(e.quote_set_by_code_note);
+        }
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
@@ -4214,6 +4409,9 @@ export function renderBadTestimonyDashboardTranscriptSection(
         `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
       );
       lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
+      if (e.quote_set_by_code_note) {
+        lines.push(`  - **Quote note:** ${e.quote_set_by_code_note}`);
+      }
       if (e.status === 'DISPUTED') {
         if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
         if (e.glm_reading) lines.push(`  - **GLM reading:** ${e.glm_reading}`);
@@ -4246,6 +4444,18 @@ export function renderBadTestimonyDashboardTranscriptSection(
     lines.push('');
     lines.push('### Phase II Reading Notices');
     for (const note of state.phase2_reading_notes) {
+      const clean = String(note || '').trim();
+      if (clean) lines.push(`- ${clean}`);
+    }
+  }
+  if (
+    Array.isArray(state.phase2_refusal_notes) &&
+    state.phase2_refusal_notes.length > 0 &&
+    (state.config.readingsEnabled || state.config.concedeByCountEnabled || state.config.acknowledgmentEnabled)
+  ) {
+    lines.push('');
+    lines.push('### Phase II Deterministic Refusal Notes');
+    for (const note of state.phase2_refusal_notes) {
       const clean = String(note || '').trim();
       if (clean) lines.push(`- ${clean}`);
     }
@@ -4360,6 +4570,8 @@ export interface Phase2LedgerEntry {
   glm_reading?: string | null;
   /** Draft 11 D2 (`#5291` Trap #3): verbatim Luna reader reading preserved for disputed entries. */
   luna_reading?: string | null;
+  /** Item D (WALL-17096 #6 / WALL-17098 #3): plain-English note when code set the quote from the block [L4] line. */
+  quote_set_by_code_note?: string | null;
 }
 
 export interface Phase2P5ResponseItem {
@@ -5057,9 +5269,17 @@ function resolveChallengerLinkFromDr3(
   return bestId;
 }
 
+export interface Phase2BackupReviewResult {
+  ok: boolean;
+  shownStep1Idxs: Set<number>;
+  flaggedStep1Idxs: Set<number>;
+}
+
 /**
- * Draft 11 Part Three #2, #3, #5, #12: merges GLM standing entries and Luna first-reading
- * entries into the persistent Phase II ledger for a debate without rebuilding or double-entering.
+ * Draft 11 Part Three #2, #3, #5, #12 + WALL-17047/17049/17053: merges GLM standing entries and
+ * Luna first-reading entries into the persistent Phase II ledger without rebuilding or double-entering.
+ * An open admin entry stands when Luna independently matched it in P1 OR when Luna reviewed it in P2
+ * without raising an objection (`backupReview.ok && shown && !flagged`).
  */
 export function matchDualReaderEntries(
   glmStanding: BadTestimonyEntry[],
@@ -5068,6 +5288,7 @@ export function matchDualReaderEntries(
   afterRound: 2 | 3 | 4,
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
+  backupReview?: Phase2BackupReviewResult | null,
 ): Phase2LedgerEntry[] {
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const ledger: Phase2LedgerEntry[] = existingLedger.map(e => ({
@@ -5243,11 +5464,49 @@ export function matchDualReaderEntries(
         quotesContainEachOther(g.quote, l.quote),
     );
 
-    if (lunaMatchIdx >= 0) {
-      matchedLunaIdxs.add(lunaMatchIdx);
-      const matchedLuna = lunaFirstReading[lunaMatchIdx];
+    const matchedLuna = lunaMatchIdx >= 0 ? lunaFirstReading[lunaMatchIdx] : null;
+    if (lunaMatchIdx >= 0) matchedLunaIdxs.add(lunaMatchIdx);
+
+    // D2 (`#5291` Trap #3): if Luna DID read the same line under a different class/state, preserve
+    // Luna's exact reading verbatim (and treat it as a disagreement, not no-objection).
+    const lunaDiffIdx = matchedLuna
+      ? -1
+      : lunaFirstReading.findIndex(
+          (l, idx) =>
+            !matchedLunaIdxs.has(idx) &&
+            l.side === g.side &&
+            quotesContainEachOther(g.quote, l.quote),
+        );
+    const diffLuna = lunaDiffIdx >= 0 ? lunaFirstReading[lunaDiffIdx] : null;
+    if (lunaDiffIdx >= 0) matchedLunaIdxs.add(lunaDiffIdx);
+
+    // WALL-17047 / WALL-17049 / WALL-17053 #5: admin's open entry stands unless Luna, shown it in P2,
+    // flags/objects to it (even if Luna's earlier blind P1 had it as CURED or different class, since P2
+    // provides FLAG_CLASS_OR_CURE for objecting to class/cure).
+    // Preserve explicit `orig_step1_idx: null` (e.g. P3-accepted missed_class1_candidates) as null.
+    const gIdx: number | null =
+      g.orig_step1_idx !== undefined
+        ? typeof g.orig_step1_idx === 'number'
+          ? g.orig_step1_idx
+          : null
+        : typeof g.step1_idx === 'number'
+          ? g.step1_idx
+          : null;
+    const adminStandsByNoObjection = Boolean(
+      PHASE2_ADMIN_STANDS_ENABLED &&
+        !matchedLuna &&
+        backupReview?.ok &&
+        typeof gIdx === 'number' &&
+        backupReview.shownStep1Idxs.has(gIdx) &&
+        !backupReview.flaggedStep1Idxs.has(gIdx),
+    );
+
+    if (matchedLuna || adminStandsByNoObjection) {
       const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
-      const lunaReadText = `${matchedLuna.status_at_close} (${matchedLuna.class}): ${matchedLuna.card?.establishment || matchedLuna.reason}`;
+      const lunaReadText = matchedLuna
+        ? `${matchedLuna.status_at_close} (${matchedLuna.class}): ${matchedLuna.card?.establishment || matchedLuna.reason}`
+        : 'REVIEWED IN P2: NO OBJECTION';
+      const quoteSetNote = g.quote_set_by_code_note || matchedLuna?.quote_set_by_code_note || null;
       const isNotShown = afterRound === 4;
       const existingMismatchForDual = findExistingMismatch(g.side, g.quote);
       if (existingMismatchForDual) {
@@ -5267,6 +5526,9 @@ export function matchDualReaderEntries(
         existingMismatchForDual.dispute_note = null;
         existingMismatchForDual.glm_reading = glmReadText;
         existingMismatchForDual.luna_reading = lunaReadText;
+        if (quoteSetNote) {
+          existingMismatchForDual.quote_set_by_code_note = quoteSetNote;
+        }
         existingMismatchForDual.count = isNotShown ? 0 : 1;
         existingMismatchForDual.laid_in_rounds = [g.round];
         existingMismatchForDual.laid_quotes = [g.quote];
@@ -5287,6 +5549,7 @@ export function matchDualReaderEntries(
           dispute_kind: null,
           glm_reading: glmReadText,
           luna_reading: lunaReadText,
+          ...(quoteSetNote ? { quote_set_by_code_note: quoteSetNote } : {}),
           count: isNotShown ? 0 : 1,
           laid_in_rounds: [g.round],
           laid_quotes: [g.quote],
@@ -5294,16 +5557,6 @@ export function matchDualReaderEntries(
         });
       }
     } else if (!hasExistingMismatch(g.side, g.quote)) {
-      // D2 (`#5291` Trap #3): if Luna DID read the same line under a different class/state, preserve
-      // Luna's exact reading verbatim instead of writing `'NOT ENTERED'` and dropping it.
-      const lunaDiffIdx = lunaFirstReading.findIndex(
-        (l, idx) =>
-          !matchedLunaIdxs.has(idx) &&
-          l.side === g.side &&
-          quotesContainEachOther(g.quote, l.quote),
-      );
-      const diffLuna = lunaDiffIdx >= 0 ? lunaFirstReading[lunaDiffIdx] : null;
-      if (lunaDiffIdx >= 0) matchedLunaIdxs.add(lunaDiffIdx);
       ledger.push({
         num: nextNum++,
         side: g.side,
@@ -5328,6 +5581,7 @@ export function matchDualReaderEntries(
         luna_reading: diffLuna
           ? `${diffLuna.status_at_close} (${diffLuna.class}): ${diffLuna.card?.establishment || diffLuna.reason}`
           : 'NOT ENTERED',
+        ...(g.quote_set_by_code_note ? { quote_set_by_code_note: g.quote_set_by_code_note } : {}),
       });
     }
   }
@@ -5359,6 +5613,7 @@ export function matchDualReaderEntries(
       dispute_note: 'Luna found entry; GLM did not match same side/line/class.',
       glm_reading: 'NOT ENTERED',
       luna_reading: `${l.status_at_close} (${l.class}): ${l.card?.establishment || l.reason}`,
+      ...(l.quote_set_by_code_note ? { quote_set_by_code_note: l.quote_set_by_code_note } : {}),
     });
   }
 
@@ -5582,7 +5837,13 @@ export function applyP5ResponseUpdates(
       return e;
     }
 
-    if (gEff === lEff) {
+    const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
+      r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
+
+    // Item F (WALL-17102 #3): when both readers name one of the three cure forms
+    // (WITHDRAWN, NARROWED, LAYERS SHOWN), update heading to the admin's form
+    // (even when the two cure forms differ) and leave count unchanged.
+    if (isCureForm(gEff) && isCureForm(lEff)) {
       if (gEff === 'WITHDRAWN') {
         e.status = 'WITHDRAWN';
         e.dispute_kind = null;
@@ -7822,6 +8083,7 @@ export interface StudentBadTestimonyReportItem {
   response_round?: BadTestimonyRoundKey | null;
   response_layers_round?: BadTestimonyRoundKey | null;
   response_carries?: string | null;
+  quote_set_by_code_note?: string | null;
 }
 
 export interface StudentBadTestimonyReportPayload {
@@ -8232,6 +8494,7 @@ export function buildStudentBadTestimonyReportJson(
       response_round: entry.response_round ?? null,
       response_layers_round: entry.response_layers_round ?? null,
       response_carries: entry.response_carries ?? null,
+      ...(entry.quote_set_by_code_note ? { quote_set_by_code_note: entry.quote_set_by_code_note } : {}),
     };
   });
 
@@ -8269,6 +8532,9 @@ export function renderStudentBadTestimonyReportSection(
       const it = report.items[i];
       if (i > 0) lines.push('');
       lines.push(`What was said: "${it.quote}" (${it.side_label}, Round ${it.round_num})`);
+      if (it.quote_set_by_code_note) {
+        lines.push(`Note: ${it.quote_set_by_code_note}`);
+      }
       if (it.disputed) {
         lines.push('DISPUTED');
         if (it.glm_reading) lines.push(`GLM reading: ${it.glm_reading}`);

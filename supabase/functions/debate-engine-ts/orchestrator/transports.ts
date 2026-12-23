@@ -448,6 +448,11 @@ export function applyProviderWireRules(
       const mt = out.max_tokens ?? genCfg?.maxOutputTokens ?? 8192;
       out.max_completion_tokens = mt;
     }
+    // Item H (WALL-17124 #2 / WALL-17125 #5): OpenAI direct rejects max_completion_tokens > 128000 with HTTP 400.
+    const clampedMct = Number(out.max_completion_tokens);
+    if (Number.isFinite(clampedMct) && clampedMct > 128_000) {
+      out.max_completion_tokens = 128_000;
+    }
     delete out.max_tokens;
     delete out.temperature;
   } else if (fam === 'minimax') {

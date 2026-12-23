@@ -15,15 +15,18 @@ import {
   diffMissedClass1Candidates,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
+  formatDeterministicRefusalNote,
   hasApprovedPartAPrompts,
   isOpenCloseState,
   matchDualReaderEntries,
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
   normalizeOverlapText,
+  normText,
   p4ReplyNamesPageLine,
   parseP4KeystoneReply,
   parseP5ResponseReply,
+  PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PHASE2_D5_READER_FAIL_TEMPLATE,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
@@ -158,6 +161,9 @@ interface DashboardModelCallSpec {
   systemPrompt: string;
   userPrompt: string;
   requiredArrayKey: 'entries' | 'flags' | 'decisions' | 'items';
+  /** Item E (WALL-17092 #3): optional per-invocation attempt cap (default 2) and prior attempt count offset (default 0). */
+  maxAttempts?: number;
+  attemptOffset?: number;
 }
 
 /** Item 6 (`WALL-16899` / `WALL-16901`): hard per-step budget inside Vercel Pro 800s ceiling (100s safety cushion). */
@@ -194,15 +200,18 @@ async function callDashboardModelWithRetry(
   let parsedObj: Record<string, unknown> | null = null;
   let lastError: string | null = null;
   const effectiveDeadlineMs = stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+  const maxAttempts = Math.max(1, spec.maxAttempts ?? 2);
+  const attemptOffset = Math.max(0, spec.attemptOffset ?? 0);
 
-  for (let attemptNum = 1; attemptNum <= 2; attemptNum++) {
+  for (let localAttempt = 1; localAttempt <= maxAttempts; localAttempt++) {
+    const attemptNum = attemptOffset + localAttempt;
     const t0 = Date.now();
     const { timeoutMs: boundedTimeoutMs, remainingMs } = computeBoundedAttemptTimeoutMs(
       spec.timeoutMs,
       effectiveDeadlineMs,
       t0,
     );
-    if (attemptNum > 1 && remainingMs < 30_000) {
+    if (localAttempt > 1 && remainingMs < 30_000) {
       lastError = `Skipped retry attempt ${attemptNum}: insufficient step budget remaining (${Math.max(0, remainingMs)}ms)`;
       break;
     }
@@ -348,20 +357,88 @@ async function callDashboardModelWithRetry(
   };
 }
 
-function parseBackupAuditFlags(
+/**
+ * Item H (WALL-17128 #5 / WALL-17130 #6): inspect a numbered P4 or P5 reader reply against
+ * `expectedNums`; if any requested numbers are omitted, send ONE bounded retry (`maxAttempts: 1`)
+ * for only the missing numbers and merge newly answered items without overwriting earlier answers.
+ */
+async function completeNumberedReaderReply<T extends { num: number }>(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  expectedNums: number[];
+  initialParsedObj: Record<string, unknown> | null;
+  parseReply: (obj: Record<string, unknown> | null) => T[];
+  buildMissingUserPrompt: (missingNums: number[]) => string;
+  retrySpec: Omit<DashboardModelCallSpec, 'userPrompt' | 'maxAttempts' | 'attemptOffset'>;
+  addedCosts: CallCostEntry[];
+  stepDeadlineMs: number;
+}): Promise<{ byNum: Map<number, T>; stillMissing: number[] }> {
+  const expectedSet = new Set(params.expectedNums);
+  const byNum = new Map<number, T>();
+  for (const item of params.parseReply(params.initialParsedObj)) {
+    if (expectedSet.has(item.num) && !byNum.has(item.num)) {
+      byNum.set(item.num, item);
+    }
+  }
+  const missingNums = params.expectedNums.filter(n => !byNum.has(n));
+  if (missingNums.length === 0) {
+    return { byNum, stillMissing: [] };
+  }
+  const retryRes = await callDashboardModelWithRetry(
+    params.cp,
+    params.transports,
+    {
+      ...params.retrySpec,
+      userPrompt: params.buildMissingUserPrompt(missingNums),
+      maxAttempts: 1,
+    },
+    params.addedCosts,
+    params.stepDeadlineMs,
+  );
+  if (retryRes.record.attempt_status === 'OK' && retryRes.parsedObj) {
+    for (const item of params.parseReply(retryRes.parsedObj)) {
+      if (expectedSet.has(item.num) && !byNum.has(item.num)) {
+        byNum.set(item.num, item);
+      }
+    }
+  }
+  const stillMissing = params.expectedNums.filter(n => !byNum.has(n));
+  return { byNum, stillMissing };
+}
+
+export function parseBackupAuditFlagsWithMeta(
   obj: Record<string, unknown> | null,
   rounds: Record<string, string | undefined>,
   dedupLexText: string,
-): BadTestimonyBackupAuditFlag[] {
-  const rawFlags = Array.isArray(obj?.flags) ? obj.flags : [];
+  validStep1Idxs?: Set<number>,
+): { flags: BadTestimonyBackupAuditFlag[]; droppedCount: number; hadUnreadableFlags: boolean } {
+  const hasArray = Array.isArray(obj?.flags);
+  const rawFlags = hasArray ? (obj!.flags as unknown[]) : [];
   const out: BadTestimonyBackupAuditFlag[] = [];
+  let droppedCount = 0;
   for (const item of rawFlags) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      droppedCount++;
+      continue;
+    }
     const rec = item as Record<string, unknown>;
-    const idx = Number(rec.step1_idx);
+    const rawIdx = rec.step1_idx;
+    const hasNumericIdx =
+      typeof rawIdx === 'number' || (typeof rawIdx === 'string' && rawIdx.trim() !== '');
+    const idx = hasNumericIdx ? Number(rawIdx) : NaN;
     const ft = String(rec.flag_type || '').toUpperCase().trim();
-    if (!Number.isInteger(idx)) continue;
-    if (ft !== 'FLAG_FALSE_POSITIVE' && ft !== 'FLAG_CLASS_OR_CURE') continue;
+    if (!Number.isInteger(idx) || idx < 0) {
+      droppedCount++;
+      continue;
+    }
+    if (validStep1Idxs && !validStep1Idxs.has(idx)) {
+      droppedCount++;
+      continue;
+    }
+    if (ft !== 'FLAG_FALSE_POSITIVE' && ft !== 'FLAG_CLASS_OR_CURE') {
+      droppedCount++;
+      continue;
+    }
     const evidenceQuote = String(rec.evidence_quote || '').trim();
     const verified = verifyBackupFlagEvidence(evidenceQuote, rounds, dedupLexText);
     out.push({
@@ -377,7 +454,19 @@ function parseBackupAuditFlags(
       evidence_verified: verified,
     });
   }
-  return out;
+  return {
+    flags: out,
+    droppedCount,
+    hadUnreadableFlags: !hasArray || droppedCount > 0,
+  };
+}
+
+function parseBackupAuditFlags(
+  obj: Record<string, unknown> | null,
+  rounds: Record<string, string | undefined>,
+  dedupLexText: string,
+): BadTestimonyBackupAuditFlag[] {
+  return parseBackupAuditFlagsWithMeta(obj, rounds, dedupLexText).flags;
 }
 
 function parseSendBackDecisions(obj: Record<string, unknown> | null): {
@@ -1228,6 +1317,7 @@ export async function stagePhase2ReadingsStep1(
   const preReadingLedger: Phase2LedgerEntry[] = prevPending?.pre_reading_ledger
     ? prevPending.pre_reading_ledger
     : [...(prevDash?.phase2_ledger || [])];
+  let postP5Ledger: Phase2LedgerEntry[] | undefined = prevPending?.post_p5_ledger;
   let ledger: Phase2LedgerEntry[] = [...(prevDash?.phase2_ledger || [])];
 
   const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
@@ -1237,6 +1327,7 @@ export async function stagePhase2ReadingsStep1(
       : prevDash?.keystone_grants_entries || [];
 
   const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
+  const failNoticeP5Kept = PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', String(afterRound));
 
   const buildAtomicFailCheckpoint = (
     wCp: DebateCheckpoint,
@@ -1244,9 +1335,12 @@ export async function stagePhase2ReadingsStep1(
     adminStep1Rec: BadTestimonyCallRecord | null,
     backupStep1Rec: BadTestimonyCallRecord | null,
   ): DebateCheckpoint => {
-    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+    const p5Finished = Array.isArray(postP5Ledger);
+    const rollbackLedger = postP5Ledger ?? preReadingLedger;
+    const activeFailNotice = p5Finished ? failNoticeP5Kept : failNotice;
+    if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
     warnings.push(reasonWarning);
-    const { entered_conceded_links } = computePhase2ConcedeCounts(preReadingLedger, [], {
+    const { entered_conceded_links } = computePhase2ConcedeCounts(rollbackLedger, [], {
       concedeByCountEnabled: cfg.concedeByCountEnabled,
       rounds: cappedRounds,
     });
@@ -1266,7 +1360,7 @@ export async function stagePhase2ReadingsStep1(
       admin_step1_validation: prevDash?.admin_step1_validation ?? null,
       backup_step1_validation: prevDash?.backup_step1_validation ?? null,
       missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
-      step2_skipped_reason: failNotice,
+      step2_skipped_reason: activeFailNotice,
       backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
       backup_audit_flags: prevDash?.backup_audit_flags ?? [],
       admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
@@ -1276,9 +1370,10 @@ export async function stagePhase2ReadingsStep1(
       final_entries: prevDash?.final_entries ?? [],
       warnings,
       sign_offs: prevDash?.sign_offs ?? [],
-      phase2_ledger: preReadingLedger,
+      phase2_ledger: rollbackLedger,
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1290,7 +1385,8 @@ export async function stagePhase2ReadingsStep1(
             p1_admin_validation: null,
             p1_backup_validation: null,
             missed_class1_candidates: [],
-            pre_reading_ledger: preReadingLedger,
+            pre_reading_ledger: rollbackLedger,
+            ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
             skip_p2_p3_match: true,
             step2_sub_phase: 'P4',
             ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
@@ -1335,6 +1431,7 @@ export async function stagePhase2ReadingsStep1(
       missed_class1_candidates: [],
       step1_p5_done: true,
       pre_reading_ledger: preReadingLedger,
+      ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
       ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
     };
     const afterP5State: BadTestimonyDashboardState = {
@@ -1362,6 +1459,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_ledger: ledger,
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1455,14 +1553,86 @@ export async function stagePhase2ReadingsStep1(
       );
     }
 
+    const expectedP5Nums = [...new Set(p5Targets.map(e => e.num))].sort((a, b) => a - b);
+    const buildMissingP5Prompt = (missingNums: number[]): string => {
+      const missingSet = new Set(missingNums);
+      return buildUserPromptP5Response(
+        p5Targets.filter(e => missingSet.has(e.num)),
+        afterRound as 3 | 4,
+        cappedRounds,
+        lex.text,
+      );
+    };
+    const [glmP5Completed, lunaP5Completed] = await Promise.all([
+      completeNumberedReaderReply({
+        cp: cappedCp,
+        transports,
+        expectedNums: expectedP5Nums,
+        initialParsedObj: glmP5.parsedObj,
+        parseReply: parseP5ResponseReply,
+        buildMissingUserPrompt: buildMissingP5Prompt,
+        retrySpec: {
+          role: 'ADMIN_STEP1',
+          stage: `BAD_TESTIMONY_P5_R${afterRound}_GLM_MISSING`,
+          seat: 'btd_admin',
+          model: cfg.adminModel,
+          fam: cfg.adminFam,
+          maxTokens: cfg.adminMaxTokens,
+          temperature: cfg.adminTemperature,
+          timeoutMs: cfg.adminTimeoutMs,
+          stream: cfg.adminFam === 'zai',
+          systemPrompt: String(prompts.responseP5Prompt || ''),
+          requiredArrayKey: 'items',
+        },
+        addedCosts,
+        stepDeadlineMs,
+      }),
+      completeNumberedReaderReply({
+        cp: cappedCp,
+        transports,
+        expectedNums: expectedP5Nums,
+        initialParsedObj: lunaP5.parsedObj,
+        parseReply: parseP5ResponseReply,
+        buildMissingUserPrompt: buildMissingP5Prompt,
+        retrySpec: {
+          role: 'BACKUP_STEP1',
+          stage: `BAD_TESTIMONY_P5_R${afterRound}_LUNA_MISSING`,
+          seat: 'btd_backup',
+          model: cfg.backupModel,
+          fam: cfg.backupFam,
+          maxTokens: cfg.backupMaxCompletionTokens,
+          temperature: null,
+          timeoutMs: cfg.backupTimeoutMs,
+          stream: false,
+          systemPrompt: String(prompts.responseP5Prompt || ''),
+          requiredArrayKey: 'items',
+        },
+        addedCosts,
+        stepDeadlineMs,
+      }),
+    ]);
+
+    const unreadP5Nums = expectedP5Nums.filter(
+      n => !glmP5Completed.byNum.has(n) || !lunaP5Completed.byNum.has(n),
+    );
+    if (unreadP5Nums.length > 0) {
+      const readCount = expectedP5Nums.length - unreadP5Nums.length;
+      const p5NotReadNote = `RESPONSE CHECK AFTER ROUND ${afterRound}: ${readCount} of ${expectedP5Nums.length} earlier entry number(s) read; entry number(s) ${unreadP5Nums.join(', ')} not read after retry.`;
+      if (!readingNotes.includes(p5NotReadNote)) readingNotes.push(p5NotReadNote);
+      warnings.push(
+        `P5 after Round ${afterRound}: ${readCount}/${expectedP5Nums.length} earlier entries read by both readers after retry; not read=[${unreadP5Nums.join(', ')}] (GLM missing=[${glmP5Completed.stillMissing.join(', ')}], Luna missing=[${lunaP5Completed.stillMissing.join(', ')}]).`,
+      );
+    }
+
     ledger = applyP5ResponseUpdates(
       ledger,
-      parseP5ResponseReply(glmP5.parsedObj),
-      parseP5ResponseReply(lunaP5.parsedObj),
+      [...glmP5Completed.byNum.values()],
+      [...lunaP5Completed.byNum.values()],
       afterRound as 3 | 4,
       cappedRounds,
       lex.text,
     );
+    postP5Ledger = ledger;
 
     return yieldToP1Step();
   }
@@ -1476,81 +1646,201 @@ export async function stagePhase2ReadingsStep1(
     return yieldToP1Step();
   }
 
-  // Step 1b: Run P1 dual readings in parallel (GLM + Luna) strictly capped to `<= afterRound`
+  // Step 1b: Run P1 dual readings in parallel (GLM + Luna) strictly capped to `<= afterRound`.
+  // Item E (WALL-17092 #3 / WALL-17094): each invocation runs at most 1 attempt per unfinished reader;
+  // if a reader fails attempt 1, persist any finished reader and yield back to step1Stage so attempt 2
+  // gets a fresh 700s Vercel invocation and the finished reader is never re-called or re-paid.
+  const mergeP1AttemptRecords = (
+    prevRec: BadTestimonyCallRecord | null | undefined,
+    curRec: BadTestimonyCallRecord,
+  ): BadTestimonyCallRecord => {
+    if (!prevRec || !Array.isArray(prevRec.attempts) || prevRec.attempts.length === 0) {
+      return curRec;
+    }
+    return {
+      ...curRec,
+      attempts: [...prevRec.attempts, ...curRec.attempts],
+    };
+  };
+
+  const prevAdminRec = prevPending?.p1_admin_record ?? null;
+  const prevBackupRec = prevPending?.p1_backup_record ?? null;
+  const prevAdminVal = prevPending?.p1_admin_validation ?? null;
+  const prevBackupVal = prevPending?.p1_backup_validation ?? null;
+  const prevAdminDone = prevPending?.p1_admin_attempts_done ?? (prevAdminRec?.attempts?.length || 0);
+  const prevBackupDone = prevPending?.p1_backup_attempts_done ?? (prevBackupRec?.attempts?.length || 0);
+  const adminAlreadyOk = prevAdminRec?.attempt_status === 'OK' && prevAdminVal !== null;
+  const backupAlreadyOk = prevBackupRec?.attempt_status === 'OK' && prevBackupVal !== null;
+
   const p1UserPrompt = buildUserPromptStep1(cappedCp, {
     maxRound: afterRound,
     factsMarkedNotStated,
   });
-  const [glmP1, lunaP1] = await Promise.all([
-    callDashboardModelWithRetry(
-      cappedCp,
-      transports,
-      {
-        role: 'ADMIN_STEP1',
-        stage: `BAD_TESTIMONY_P1_R${afterRound}_GLM`,
-        seat: 'btd_admin',
-        model: cfg.adminModel,
-        fam: cfg.adminFam,
-        maxTokens: cfg.adminMaxTokens,
-        temperature: cfg.adminTemperature,
-        timeoutMs: cfg.adminTimeoutMs,
-        stream: cfg.adminFam === 'zai',
-        systemPrompt: prompts.step1SystemPrompt,
-        userPrompt: p1UserPrompt,
-        requiredArrayKey: 'entries',
-      },
-      addedCosts,
-      stepDeadlineMs,
-    ),
-    callDashboardModelWithRetry(
-      cappedCp,
-      transports,
-      {
-        role: 'BACKUP_STEP1',
-        stage: `BAD_TESTIMONY_P1_R${afterRound}_LUNA`,
-        seat: 'btd_backup',
-        model: cfg.backupModel,
-        fam: cfg.backupFam,
-        maxTokens: cfg.backupMaxCompletionTokens,
-        temperature: null,
-        timeoutMs: cfg.backupTimeoutMs,
-        stream: false,
-        systemPrompt: prompts.step1SystemPrompt,
-        userPrompt: p1UserPrompt,
-        requiredArrayKey: 'entries',
-      },
-      addedCosts,
-      stepDeadlineMs,
-    ),
+  const [glmP1Call, lunaP1Call] = await Promise.all([
+    adminAlreadyOk
+      ? Promise.resolve(null)
+      : callDashboardModelWithRetry(
+          cappedCp,
+          transports,
+          {
+            role: 'ADMIN_STEP1',
+            stage: `BAD_TESTIMONY_P1_R${afterRound}_GLM`,
+            seat: 'btd_admin',
+            model: cfg.adminModel,
+            fam: cfg.adminFam,
+            maxTokens: cfg.adminMaxTokens,
+            temperature: cfg.adminTemperature,
+            timeoutMs: cfg.adminTimeoutMs,
+            stream: cfg.adminFam === 'zai',
+            systemPrompt: prompts.step1SystemPrompt,
+            userPrompt: p1UserPrompt,
+            requiredArrayKey: 'entries',
+            maxAttempts: 1,
+            attemptOffset: prevAdminDone,
+          },
+          addedCosts,
+          stepDeadlineMs,
+        ),
+    backupAlreadyOk
+      ? Promise.resolve(null)
+      : callDashboardModelWithRetry(
+          cappedCp,
+          transports,
+          {
+            role: 'BACKUP_STEP1',
+            stage: `BAD_TESTIMONY_P1_R${afterRound}_LUNA`,
+            seat: 'btd_backup',
+            model: cfg.backupModel,
+            fam: cfg.backupFam,
+            maxTokens: cfg.backupMaxCompletionTokens,
+            temperature: null,
+            timeoutMs: cfg.backupTimeoutMs,
+            stream: false,
+            systemPrompt: prompts.step1SystemPrompt,
+            userPrompt: p1UserPrompt,
+            requiredArrayKey: 'entries',
+            maxAttempts: 1,
+            attemptOffset: prevBackupDone,
+          },
+          addedCosts,
+          stepDeadlineMs,
+        ),
   ]);
 
-  if (
-    glmP1.record.attempt_status !== 'OK' ||
-    !glmP1.parsedObj ||
-    lunaP1.record.attempt_status !== 'OK' ||
-    !lunaP1.parsedObj
-  ) {
-    return buildAtomicFailCheckpoint(
-      workingCp,
-      `P1 after Round ${afterRound} incomplete (GLM=${glmP1.record.attempt_status}, Luna=${lunaP1.record.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
-      glmP1.record,
-      lunaP1.record,
+  const glmRecord: BadTestimonyCallRecord = adminAlreadyOk
+    ? prevAdminRec!
+    : mergeP1AttemptRecords(prevAdminRec, glmP1Call!.record);
+  const lunaRecord: BadTestimonyCallRecord = backupAlreadyOk
+    ? prevBackupRec!
+    : mergeP1AttemptRecords(prevBackupRec, lunaP1Call!.record);
+  const adminAttemptsDone = adminAlreadyOk ? prevAdminDone : prevAdminDone + 1;
+  const backupAttemptsDone = backupAlreadyOk ? prevBackupDone : prevBackupDone + 1;
+
+  let adminStep1Validation: BadTestimonyValidationResult | null = prevAdminVal;
+  if (!adminAlreadyOk && glmP1Call && glmP1Call.record.attempt_status === 'OK' && glmP1Call.parsedObj) {
+    adminStep1Validation = validateCardsDeterministic(
+      glmP1Call.parsedObj.entries as unknown[],
+      cappedRounds,
+      lex.map,
+      { enforceClass1DisputedGround: true },
+    );
+    // W4 WALL-17063 F1: ignore any model-supplied step1_idx/orig_step1_idx in raw P1 JSON so
+    // orig_step1_idx always matches the canonical Step 1 index shown to the backup in P2.
+    for (const e of adminStep1Validation.kept) {
+      e.orig_step1_idx = e.step1_idx;
+    }
+  }
+
+  let backupStep1Validation: BadTestimonyValidationResult | null = prevBackupVal;
+  if (!backupAlreadyOk && lunaP1Call && lunaP1Call.record.attempt_status === 'OK' && lunaP1Call.parsedObj) {
+    backupStep1Validation = validateCardsDeterministic(
+      lunaP1Call.parsedObj.entries as unknown[],
+      cappedRounds,
+      lex.map,
+      { enforceClass1DisputedGround: true },
     );
   }
 
-  const adminStep1Validation = validateCardsDeterministic(
-    glmP1.parsedObj.entries as unknown[],
-    cappedRounds,
-    lex.map,
-    { enforceClass1DisputedGround: true },
-  );
-  const backupStep1Validation = validateCardsDeterministic(
-    lunaP1.parsedObj.entries as unknown[],
-    cappedRounds,
-    lex.map,
-    { enforceClass1DisputedGround: true },
-  );
-  const missedClass1 = diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept);
+  const adminOk = glmRecord.attempt_status === 'OK' && adminStep1Validation !== null;
+  const backupOk = lunaRecord.attempt_status === 'OK' && backupStep1Validation !== null;
+
+  if (!adminOk || !backupOk) {
+    const adminExhausted = !adminOk && adminAttemptsDone >= 2;
+    const backupExhausted = !backupOk && backupAttemptsDone >= 2;
+    if (adminExhausted || backupExhausted) {
+      return buildAtomicFailCheckpoint(
+        workingCp,
+        `P1 after Round ${afterRound} incomplete (GLM=${glmRecord.attempt_status}, Luna=${lunaRecord.attempt_status}); ${
+          postP5Ledger ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
+        }`,
+        glmRecord,
+        lunaRecord,
+      );
+    }
+    const retryPending: Phase2PendingStepState = {
+      after_round: afterRound,
+      p1_admin_validation: adminStep1Validation,
+      p1_backup_validation: backupStep1Validation,
+      p1_admin_record: glmRecord,
+      p1_backup_record: lunaRecord,
+      p1_admin_attempts_done: adminAttemptsDone,
+      p1_backup_attempts_done: backupAttemptsDone,
+      missed_class1_candidates: [],
+      step1_p5_done: true,
+      pre_reading_ledger: preReadingLedger,
+      ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
+      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
+    };
+    const retryState: BadTestimonyDashboardState = {
+      enabled: true,
+      zero_verdict_authority: true,
+      prompts_status: promptsStatus,
+      status: prevDash?.status || 'PART_A_ONLY',
+      config: cfg,
+      keystone_grants_entries: keystoneGrantsEntries,
+      admin_step1: glmRecord,
+      backup_step1: lunaRecord,
+      admin_step1_validation: adminStep1Validation,
+      backup_step1_validation: backupStep1Validation,
+      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
+      step2_skipped_reason: null,
+      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
+      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
+      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
+      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
+      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
+      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
+      final_entries: prevDash?.final_entries ?? [],
+      warnings,
+      sign_offs: prevDash?.sign_offs ?? [],
+      phase2_ledger: ledger,
+      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
+      phase2_reading_notes: readingNotes,
+      phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(factsMarkedNotStated.length > 0
+        ? { facts_marked_not_stated: factsMarkedNotStated }
+        : prevDash?.facts_marked_not_stated
+          ? { facts_marked_not_stated: prevDash.facts_marked_not_stated }
+          : {}),
+      phase2_pending_step: retryPending,
+      completed_at: null,
+    };
+    return {
+      ...workingCp,
+      bad_testimony_dashboard: retryState,
+      call_costs: [...workingCp.call_costs, ...addedCosts],
+      stage_cursor: step1Stage,
+    };
+  }
+
+  const p1RefusalNotes: string[] = [];
+  for (const note of [
+    formatDeterministicRefusalNote(afterRound, 'P1 admin', adminStep1Validation),
+    formatDeterministicRefusalNote(afterRound, 'P1 backup', backupStep1Validation),
+  ]) {
+    if (note && !p1RefusalNotes.includes(note)) p1RefusalNotes.push(note);
+  }
+  const missedClass1 = diffMissedClass1Candidates(adminStep1Validation!.kept, backupStep1Validation!.kept);
 
   const pendingStep: Phase2PendingStepState = {
     after_round: afterRound,
@@ -1558,7 +1848,9 @@ export async function stagePhase2ReadingsStep1(
     p1_backup_validation: backupStep1Validation,
     missed_class1_candidates: missedClass1,
     pre_reading_ledger: preReadingLedger,
+    ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
     step2_sub_phase: 'P2',
+    ...(p1RefusalNotes.length > 0 ? { p1_refusal_notes: p1RefusalNotes } : {}),
     ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
   };
 
@@ -1569,8 +1861,8 @@ export async function stagePhase2ReadingsStep1(
     status: 'STEP1_COMPLETE',
     config: cfg,
     keystone_grants_entries: keystoneGrantsEntries,
-    admin_step1: glmP1.record,
-    backup_step1: lunaP1.record,
+    admin_step1: glmRecord,
+    backup_step1: lunaRecord,
     admin_step1_validation: adminStep1Validation,
     backup_step1_validation: backupStep1Validation,
     missed_class1_candidates: missedClass1,
@@ -1587,6 +1879,7 @@ export async function stagePhase2ReadingsStep1(
     phase2_ledger: ledger,
     phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
     phase2_reading_notes: readingNotes,
+    phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
     ...(factsMarkedNotStated.length > 0
       ? { facts_marked_not_stated: factsMarkedNotStated }
       : prevDash?.facts_marked_not_stated
@@ -1644,12 +1937,23 @@ export async function stagePhase2ReadingsStep2(
   const addedCosts: CallCostEntry[] = [];
   const warnings = [...(prevDash.warnings || [])];
   const readingNotes = [...(prevDash.phase2_reading_notes || [])];
+  const refusalNotes = [...(prevDash.phase2_refusal_notes || [])];
+  const commitRefusalNotes = (extraNotes: Array<string | null | undefined>): void => {
+    for (const note of [...(pending.p1_refusal_notes || []), ...extraNotes]) {
+      if (note && !refusalNotes.includes(note)) refusalNotes.push(note);
+    }
+  };
   const preReadingLedger: Phase2LedgerEntry[] = pending.pre_reading_ledger
     ? pending.pre_reading_ledger
     : [...(prevDash.phase2_ledger || [])];
+  const postP5Ledger: Phase2LedgerEntry[] | undefined = pending.post_p5_ledger;
+  const p5Finished = Array.isArray(postP5Ledger);
+  const rollbackLedger: Phase2LedgerEntry[] = postP5Ledger ?? preReadingLedger;
   let ledger: Phase2LedgerEntry[] = [...(prevDash.phase2_ledger || [])];
   const keystoneGrantsEntries = prevDash.keystone_grants_entries || [];
   const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
+  const failNoticeP5Kept = PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', String(afterRound));
+  const activeFailNotice = p5Finished ? failNoticeP5Kept : failNotice;
 
   const subPhase: 'P2' | 'P3' | 'P4' = pending.skip_p2_p3_match
     ? 'P4'
@@ -1694,6 +1998,7 @@ export async function stagePhase2ReadingsStep2(
       phase2_ledger: finalLedger,
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
+      phase2_refusal_notes: refusalNotes,
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
       completed_at: afterRound === 4 ? new Date().toISOString() : null,
@@ -1733,6 +2038,7 @@ export async function stagePhase2ReadingsStep2(
       warnings,
       phase2_ledger: currentLedger,
       phase2_reading_notes: readingNotes,
+      phase2_refusal_notes: refusalNotes,
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: nextPending,
       completed_at: null,
@@ -1750,21 +2056,21 @@ export async function stagePhase2ReadingsStep2(
     reasonWarning: string,
     overrides?: Partial<BadTestimonyDashboardState>,
   ): DebateCheckpoint => {
-    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+    if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
     warnings.push(reasonWarning);
     if (hasP4Work) {
       return yieldToSubPhase(
         {
           ...pending,
-          pre_reading_ledger: preReadingLedger,
+          pre_reading_ledger: rollbackLedger,
           skip_p2_p3_match: true,
           step2_sub_phase: 'P4',
         },
-        preReadingLedger,
-        { step2_skipped_reason: failNotice, ...overrides },
+        rollbackLedger,
+        { step2_skipped_reason: activeFailNotice, ...overrides },
       );
     }
-    return finalizeStep2(preReadingLedger, [], { step2_skipped_reason: failNotice, ...overrides });
+    return finalizeStep2(rollbackLedger, [], { step2_skipped_reason: activeFailNotice, ...overrides });
   };
 
   // Sub-phase P2: Luna backup check (in its own bounded step), yielding to P3 if send-back is needed.
@@ -1778,8 +2084,10 @@ export async function stagePhase2ReadingsStep2(
     }
     const missedClass1 = pending.missed_class1_candidates || [];
     const adminOpen = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
+    const shownStep1Idxs = new Set(adminOpen.map(e => e.step1_idx));
     let backupAuditStep2: BadTestimonyCallRecord | null = prevDash.backup_audit_step2 ?? null;
     let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
+    let p2OkThisRound = false;
 
     if (adminOpen.length >= 1 && prompts.backupAuditSystemPrompt.trim()) {
       const p2UserPrompt = buildBackupAuditUserPrompt(cappedCp, adminOpen, { maxRound: afterRound });
@@ -1806,11 +2114,28 @@ export async function stagePhase2ReadingsStep2(
       backupAuditStep2 = p2Res.record;
       if (p2Res.record.attempt_status !== 'OK' || !p2Res.parsedObj) {
         return abortOnReaderFailure(
-          `P2 after Round ${afterRound} incomplete (Luna=${p2Res.record.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
+          `P2 after Round ${afterRound} incomplete (Luna=${p2Res.record.attempt_status}); ${
+            p5Finished ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
+          }`,
           { backup_audit_step2: backupAuditStep2, backup_audit_flags: [] },
         );
       }
-      backupAuditFlags = parseBackupAuditFlags(p2Res.parsedObj, cappedRounds, lex.text);
+      const parsedP2Flags = parseBackupAuditFlagsWithMeta(
+        p2Res.parsedObj,
+        cappedRounds,
+        lex.text,
+        shownStep1Idxs,
+      );
+      backupAuditFlags = parsedP2Flags.flags;
+      // W4 WALL-17049 #3 / W1 WALL-17051 #2(3): if any P2 flag had an unreadable number,
+      // out-of-range step1_idx, or invalid type and was dropped, warn and allow no admin-only
+      // entry of this reading to enter by no-objection.
+      p2OkThisRound = !parsedP2Flags.hadUnreadableFlags;
+      if (parsedP2Flags.hadUnreadableFlags) {
+        warnings.push(
+          `P2 after Round ${afterRound} dropped ${parsedP2Flags.droppedCount} unreadable/out-of-range flag(s); admin-only no-objection promotion disabled for this reading.`,
+        );
+      }
     }
 
     const verifiedFlags = backupAuditFlags.filter(f => f.evidence_verified);
@@ -1825,7 +2150,7 @@ export async function stagePhase2ReadingsStep2(
           ...pending,
           pre_reading_ledger: preReadingLedger,
           step2_sub_phase: 'P3',
-          p2_record: backupAuditStep2,
+          p2_record: p2OkThisRound ? backupAuditStep2 : null,
           p2_flags: backupAuditFlags,
         },
         ledger,
@@ -1834,13 +2159,19 @@ export async function stagePhase2ReadingsStep2(
     }
 
     ledger = matchDualReaderEntries(
-      adminStep1Validation.kept,
+      adminStep1Validation.kept.map(e => ({ ...e, orig_step1_idx: e.step1_idx })),
       backupStep1Validation.kept,
       ledger,
       afterRound,
       cappedRounds,
       effectiveChecklist,
+      {
+        ok: p2OkThisRound,
+        shownStep1Idxs,
+        flaggedStep1Idxs: new Set(backupAuditFlags.map(f => f.step1_idx)),
+      },
     );
+    commitRefusalNotes([]);
 
     if (hasP4Work) {
       return yieldToSubPhase(
@@ -1917,7 +2248,9 @@ export async function stagePhase2ReadingsStep2(
     const adminSendBackStep2 = p3Res.record;
     if (p3Res.record.attempt_status !== 'OK' || !p3Res.parsedObj) {
       return abortOnReaderFailure(
-        `P3 after Round ${afterRound} incomplete (GLM=${p3Res.record.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
+        `P3 after Round ${afterRound} incomplete (GLM=${p3Res.record.attempt_status}); ${
+          p5Finished ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
+        }`,
         {
           backup_audit_step2: backupAuditStep2,
           backup_audit_flags: backupAuditFlags,
@@ -1937,6 +2270,29 @@ export async function stagePhase2ReadingsStep2(
     const adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.map, {
       enforceClass1DisputedGround: true,
     });
+    commitRefusalNotes([formatDeterministicRefusalNote(afterRound, 'P3 admin', adminStep2Validation)]);
+
+    const adminOpenStep1 = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
+    const adminOpenByIdx = new Map(adminOpenStep1.map(e => [e.step1_idx, e]));
+    const shownStep1Idxs = new Set<number>();
+    for (const e of adminStep2Validation.kept) {
+      const origIdx = typeof e.orig_step1_idx === 'number' ? e.orig_step1_idx : null;
+      if (origIdx === null) continue;
+      const shown = adminOpenByIdx.get(origIdx);
+      if (!shown) continue;
+      // W4 WALL-17049 #4: an entry changed in P3 to another line, side, or class was not the one
+      // the backup was shown (layers-only edits keep eligibility).
+      if (
+        shown.side === e.side &&
+        shown.class === e.class &&
+        shown.round === e.round &&
+        normText(shown.quote) === normText(e.quote)
+      ) {
+        shownStep1Idxs.add(origIdx);
+      }
+    }
+    const p2OkThisRound = pending.p2_record?.attempt_status === 'OK';
+    const p2FlagsThisRound = p2OkThisRound ? (pending.p2_flags ?? []) : [];
 
     ledger = matchDualReaderEntries(
       adminStep2Validation.kept,
@@ -1945,6 +2301,11 @@ export async function stagePhase2ReadingsStep2(
       afterRound,
       cappedRounds,
       effectiveChecklist,
+      {
+        ok: p2OkThisRound,
+        shownStep1Idxs,
+        flaggedStep1Idxs: new Set(p2FlagsThisRound.map(f => f.step1_idx)),
+      },
     );
 
     const p3Overrides: Partial<BadTestimonyDashboardState> = {
@@ -1978,20 +2339,23 @@ export async function stagePhase2ReadingsStep2(
   // Sub-phase P4 (after Round 4 only): runs in its own bounded step, including `other_side_called_grants` (Item 14).
   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
   if (hasP4Work) {
-    await Promise.all(
+    const p4SideResults = await Promise.all(
       keystoneGrantsEntries.map(async ke => {
+        const sideWarnings: string[] = [];
+        const sideReadingNotes: string[] = [];
+        let sideDecision: Phase2KeystoneConcedeDecision | null = null;
+        let sideFailed = false;
         const candidateLines = [
           ...ke.grants,
           ...ke.other_side_called_grants,
           ...ke.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
         ].sort((a, b) => a.num - b.num);
-        if (candidateLines.length === 0) return;
-        const p4UserPrompt = buildUserPromptP4Keystone(
-          ke.side,
-          ke,
-          cappedRounds,
-          keystoneGrantsEntries.find(o => o.side !== ke.side) || null,
-        );
+        if (candidateLines.length === 0) {
+          return { side: ke.side, sideDecision, sideReadingNotes, sideWarnings, sideFailed };
+        }
+        const expectedP4Nums = [...new Set(candidateLines.map(c => c.num))].sort((a, b) => a - b);
+        const otherKe = keystoneGrantsEntries.find(o => o.side !== ke.side) || null;
+        const p4UserPrompt = buildUserPromptP4Keystone(ke.side, ke, cappedRounds, otherKe);
         const [glmP4, lunaP4] = await Promise.all([
           callDashboardModelWithRetry(
             cappedCp,
@@ -2036,8 +2400,78 @@ export async function stagePhase2ReadingsStep2(
         ]);
 
         if (glmP4.record.attempt_status === 'OK' && lunaP4.record.attempt_status === 'OK') {
-          const gItems = parseP4KeystoneReply(glmP4.parsedObj);
-          const lByNum = new Map(parseP4KeystoneReply(lunaP4.parsedObj).map(x => [x.num, x]));
+          const buildMissingP4Prompt = (missingNums: number[]): string => {
+            const missingSet = new Set(missingNums);
+            const filteredKe = {
+              ...ke,
+              grants: ke.grants.filter(g => missingSet.has(g.num)),
+              other_side_called_grants: ke.other_side_called_grants.filter(g => missingSet.has(g.num)),
+              later_restated_keystone_lines: ke.later_restated_keystone_lines.filter(r => missingSet.has(r.num)),
+            };
+            return buildUserPromptP4Keystone(ke.side, filteredKe, cappedRounds, otherKe);
+          };
+          const [glmP4Completed, lunaP4Completed] = await Promise.all([
+            completeNumberedReaderReply({
+              cp: cappedCp,
+              transports,
+              expectedNums: expectedP4Nums,
+              initialParsedObj: glmP4.parsedObj,
+              parseReply: parseP4KeystoneReply,
+              buildMissingUserPrompt: buildMissingP4Prompt,
+              retrySpec: {
+                role: 'ADMIN_STEP1',
+                stage: `BAD_TESTIMONY_P4_${ke.side}_GLM_MISSING`,
+                seat: 'btd_admin',
+                model: cfg.adminModel,
+                fam: cfg.adminFam,
+                maxTokens: cfg.adminMaxTokens,
+                temperature: cfg.adminTemperature,
+                timeoutMs: cfg.adminTimeoutMs,
+                stream: cfg.adminFam === 'zai',
+                systemPrompt: String(prompts.keystoneP4Prompt || ''),
+                requiredArrayKey: 'items',
+              },
+              addedCosts,
+              stepDeadlineMs,
+            }),
+            completeNumberedReaderReply({
+              cp: cappedCp,
+              transports,
+              expectedNums: expectedP4Nums,
+              initialParsedObj: lunaP4.parsedObj,
+              parseReply: parseP4KeystoneReply,
+              buildMissingUserPrompt: buildMissingP4Prompt,
+              retrySpec: {
+                role: 'BACKUP_STEP1',
+                stage: `BAD_TESTIMONY_P4_${ke.side}_LUNA_MISSING`,
+                seat: 'btd_backup',
+                model: cfg.backupModel,
+                fam: cfg.backupFam,
+                maxTokens: cfg.backupMaxCompletionTokens,
+                temperature: null,
+                timeoutMs: cfg.backupTimeoutMs,
+                stream: false,
+                systemPrompt: String(prompts.keystoneP4Prompt || ''),
+                requiredArrayKey: 'items',
+              },
+              addedCosts,
+              stepDeadlineMs,
+            }),
+          ]);
+
+          const unreadP4Nums = expectedP4Nums.filter(
+            n => !glmP4Completed.byNum.has(n) || !lunaP4Completed.byNum.has(n),
+          );
+          if (unreadP4Nums.length > 0) {
+            const readCount = expectedP4Nums.length - unreadP4Nums.length;
+            sideReadingNotes.push(
+              `KEYSTONE CHECK AFTER ROUND ${afterRound} (${ke.side}): ${readCount} of ${expectedP4Nums.length} numbered line(s) read; line(s) ${unreadP4Nums.join(', ')} not read after retry.`,
+            );
+            sideWarnings.push(
+              `P4 after Round ${afterRound} (${ke.side}): ${readCount}/${expectedP4Nums.length} numbered lines read by both readers after retry; not read=[${unreadP4Nums.join(', ')}] (GLM missing=[${glmP4Completed.stillMissing.join(', ')}], Luna missing=[${lunaP4Completed.stillMissing.join(', ')}]).`,
+            );
+          }
+
           const yesNums: number[] = [];
           const ownKeys: BadTestimonyRoundKey[] =
             ke.side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
@@ -2046,20 +2480,22 @@ export async function stagePhase2ReadingsStep2(
           );
           const normKs = normalizeOverlapText(ke.keystone_line);
           const ksVerified = Boolean(normKs && ownSideTextNorm.includes(normKs));
-          for (const gi of gItems) {
-            const li = lByNum.get(gi.num);
-            if (gi.answer === 'YES' && li?.answer === 'YES') {
+          for (const num of expectedP4Nums) {
+            const gi = glmP4Completed.byNum.get(num);
+            const li = lunaP4Completed.byNum.get(num);
+            if (!gi || !li) continue;
+            if (gi.answer === 'YES' && li.answer === 'YES') {
               // The page's own line is looked up in the rounds, by its number: a reader copies it
               // back with the page's round tag and quotation marks, which no round holds.
-              const pageLine = candidateLines.find(c => c.num === gi.num)?.quote || '';
+              const pageLine = candidateLines.find(c => c.num === num)?.quote || '';
               const normLine = normalizeOverlapText(pageLine);
               const named =
                 p4ReplyNamesPageLine(gi.line, pageLine) && p4ReplyNamesPageLine(li.line, pageLine);
               if (named && normLine && ownSideTextNorm.includes(normLine)) {
-                yesNums.push(gi.num);
+                yesNums.push(num);
               } else {
-                warnings.push(
-                  `P4 after Round ${afterRound} (${ke.side}, line ${gi.num}): both readers answered YES, not entered: ${
+                sideWarnings.push(
+                  `P4 after Round ${afterRound} (${ke.side}, line ${num}): both readers answered YES, not entered: ${
                     named ? 'the line was not found in the rounds of its side' : 'a reader copied back a different line'
                   }.`,
                 );
@@ -2067,7 +2503,7 @@ export async function stagePhase2ReadingsStep2(
             }
           }
           if (yesNums.length > 0) {
-            keystoneDecisions.push({
+            sideDecision = {
               side: ke.side,
               keystone_id: ke.keystone_id,
               line_nums: yesNums,
@@ -2075,18 +2511,37 @@ export async function stagePhase2ReadingsStep2(
               luna_yes: true,
               line_verified_in_rounds: true,
               keystone_verified_in_rounds: ksVerified,
-            });
+            };
           }
         } else {
-          if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
-          warnings.push(
+          sideFailed = true;
+          sideWarnings.push(
             `P4 after Round ${afterRound} incomplete for ${ke.side} (GLM=${glmP4.record.attempt_status}: ${
               glmP4.record.error || 'no error'
             }; Luna=${lunaP4.record.attempt_status}: ${lunaP4.record.error || 'no error'}).`,
           );
         }
+        return { side: ke.side, sideDecision, sideReadingNotes, sideWarnings, sideFailed };
       }),
     );
+
+    const roundNotCompletePrefix = `READING AFTER ROUND ${afterRound}: NOT COMPLETE.`;
+    const entryReadingFailed = readingNotes.some(n => n.startsWith(roundNotCompletePrefix));
+    for (const r of p4SideResults) {
+      if (r.sideDecision) keystoneDecisions.push(r.sideDecision);
+      if (r.sideFailed) {
+        const p4FailNotice = entryReadingFailed
+          ? `KEYSTONE CHECK AFTER ROUND ${afterRound} (${r.side}): NOT COMPLETE. Nothing is conceded from it.`
+          : `KEYSTONE CHECK AFTER ROUND ${afterRound} (${r.side}): NOT COMPLETE. Nothing is conceded from it. The entries of that reading were entered, and their headings and counts include them.`;
+        if (!readingNotes.includes(p4FailNotice)) {
+          readingNotes.push(p4FailNotice);
+        }
+      }
+      for (const note of r.sideReadingNotes) {
+        if (!readingNotes.includes(note)) readingNotes.push(note);
+      }
+      warnings.push(...r.sideWarnings);
+    }
   }
 
   return finalizeStep2(ledger, keystoneDecisions);
@@ -2106,7 +2561,7 @@ export async function runPhase2DualReadingsAfterRound(
   const { step1: step1Stage, step2: step2Stage } = phase2NextStages(afterRound);
   let cur = await stagePhase2ReadingsStep1(cp, transports, afterRound, factsMarkedNotStated);
   let guard = 0;
-  while (cur.bad_testimony_dashboard?.phase2_pending_step?.after_round === afterRound && guard < 6) {
+  while (cur.bad_testimony_dashboard?.phase2_pending_step?.after_round === afterRound && guard < 8) {
     guard++;
     if (cur.stage_cursor === step1Stage) {
       cur = await stagePhase2ReadingsStep1(cur, transports, afterRound, factsMarkedNotStated);
