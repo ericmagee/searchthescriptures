@@ -1616,16 +1616,20 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
 };
 
 /**
- * Wave AI (`v0.45.0`, Operator `2026-12-13 21:44 CST` ruling) / Wave AJ (`v0.46.0`, `W-AJ-4`):
- * strict 130-character maximum on `[L4]` enforced across EVERY judge and enforcer stage.
+ * Wave AI (`v0.45.0`) / Wave AJ (`W-AJ-4`) + 2026-12-23 Operator Ruling (`WALL-17177` / `WALL-17184`):
+ * writer-based `[L4]` character caps:
+ * - `L4_MAX_CHARS = 130` for enforcers, Final Oversight, and dashboard readers.
+ * - `JUDGE_L4_MAX_CHARS = 240` for every Layer 4 a judge writes.
  */
 export const L4_MAX_CHARS = 130;
+export const JUDGE_L4_MAX_CHARS = 240;
 
 /**
- * Wave AM Stage 2 (`#2`/`#22`/`#23` + Operator Item 1): single shared rule constants
- * referenced across prompts, validators, and cap detectors so wording never drifts again.
+ * Wave AM Stage 2 (`#2`/`#22`/`#23` + Operator Item 1) + `WALL-17184` split:
+ * single shared rule constants referenced across prompts, validators, and cap detectors.
  */
 export const L4_MAX_CHARS_RULE = 'L4 field length MAX is 130 char.';
+export const JUDGE_L4_MAX_CHARS_RULE = 'L4 field length MAX is 240 char.';
 export const L3_MAX_VERSES_RULE = '[L3] MAX 6 verses.';
 export const L4_LAYER_DEFINITION_RULE =
   'Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
@@ -4654,7 +4658,7 @@ export function evaluateCureReplySubstance(
         rule,
         link,
         status: 'UNCURED',
-        why: `RETRACTED is not permitted on K-L4LEN. ${L4_MAX_CHARS_RULE}`,
+        why: `RETRACTED is not permitted on K-L4LEN. ${JUDGE_L4_MAX_CHARS_RULE}`,
         silent: false,
         trial_skipped: false,
         response_line: respLine,
@@ -5339,7 +5343,7 @@ export function evaluateCureReplySubstance(
             : tnlOk || noSurrenderOk
               ? 'answered: touches no declared link or listed premise, with reason'
               : 'answered NOT HELD with reason quoting flagged sentence'
-          : `K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim | [L2] Hebrew/Greek word when at issue | [L3] distinct supporting KJV verse(s), ${L3_MAX_VERSES_RULE} | [L4] ${L4_MAX_CHARS_RULE})`,
+          : `K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim | [L2] Hebrew/Greek word when at issue | [L3] distinct supporting KJV verse(s), ${L3_MAX_VERSES_RULE} | [L4] ${JUDGE_L4_MAX_CHARS_RULE})`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,
@@ -6066,7 +6070,7 @@ export function evaluateCureReplySubstance(
         l4Spans.length > 0 &&
         l4Spans.every(
           sp =>
-            sp.measured.length <= L4_MAX_CHARS &&
+            sp.measured.length <= JUDGE_L4_MAX_CHARS &&
             sp.measured.trim().length > 0 &&
             /[A-Za-z0-9]/.test(sp.measured),
         );
@@ -6075,10 +6079,10 @@ export function evaluateCureReplySubstance(
         link,
         status: hasValidTightL4 ? 'CURED' : 'UNCURED',
         why: hasValidTightL4
-          ? `CURED (K-L4LEN): tightened [L4] to ${maxMeasured} chars (<= ${L4_MAX_CHARS})`
+          ? `CURED (K-L4LEN): tightened [L4] to ${maxMeasured} chars (<= ${JUDGE_L4_MAX_CHARS})`
           : l4Spans.length === 0 || maxMeasured === 0
-            ? `K-L4LEN reply lacks [L4]. ${L4_MAX_CHARS_RULE}`
-            : `K-L4LEN reply [L4] is ${maxMeasured} chars. ${L4_MAX_CHARS_RULE}`,
+            ? `K-L4LEN reply lacks [L4]. ${JUDGE_L4_MAX_CHARS_RULE}`
+            : `K-L4LEN reply [L4] is ${maxMeasured} chars. ${JUDGE_L4_MAX_CHARS_RULE}`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

@@ -1187,9 +1187,15 @@ test('Rev 2 Test 6: #19..#23 Run 77 stored-page verification (portable embedded 
   const sol = panelJudgments.find(j => j.seat === 'sol');
   const chatgpt = panelJudgments.find(j => j.seat === 'chatgpt');
 
-  // Exact W1 h.ts assertions:
+  // Exact W1 h.ts assertions (updated for 240/130 writer split: Run 77 sol's 131-char judge l4 passes; 241-char fails):
   assert.deepEqual(defWeakCodes(baseStmt(spark)), ['PASSED_OVER_REQUIRED']);
-  assert.deepEqual(defWeakCodes(baseStmt(sol)), ['L4_TOO_LONG']);
+  assert.deepEqual(defWeakCodes(baseStmt(sol)), []);
+  const solOver240 = baseStmt(sol).map((e: any) =>
+    e.side === 'DEFENDER' && e.point === 'WEAKEST'
+      ? { ...e, layers: { ...e.layers, l4: 'A'.repeat(241) } }
+      : e,
+  );
+  assert.deepEqual(defWeakCodes(solOver240), ['L4_TOO_LONG']);
   assert.deepEqual(defWeakCodes(baseStmt(chatgpt)), []);
 
   const cr3GlossLine = rounds.CR3.split('\n').find(x => x.includes('were my gloss'))!.trim();

@@ -156,7 +156,7 @@ import type { EnforcerLogEntry, JudgeSeatOutcome, Rev45Flags } from '../orchestr
 const VALID_FRAMEWORK_VERDICTS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
 
 const PIPELINE_CAP_ONLY_RE =
-  /(?:\b(?:L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses)/i;
+  /(?:\b(?:L4\s+field\s+length\s+MAX\s+is\s+(?:130|240)\s+char|exceeds\s+(?:100|130|240|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses)/i;
 
 function formatPipelineFourLayerReject(prefix: string, reason: string): string {
   const kind = PIPELINE_CAP_ONLY_RE.test(String(reason || ''))

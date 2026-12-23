@@ -30,6 +30,8 @@ import {
   krulText,
   L4_MAX_CHARS,
   L4_MAX_CHARS_RULE,
+  JUDGE_L4_MAX_CHARS,
+  JUDGE_L4_MAX_CHARS_RULE,
   L3_MAX_VERSES_RULE,
   L4_LAYER_DEFINITION_RULE,
   mergeRevisedTallyForCureCheck,
@@ -49,6 +51,8 @@ export {
   extractLineL4Spans,
   L4_MAX_CHARS,
   L4_MAX_CHARS_RULE,
+  JUDGE_L4_MAX_CHARS,
+  JUDGE_L4_MAX_CHARS_RULE,
   L3_MAX_VERSES_RULE,
   L4_LAYER_DEFINITION_RULE,
   scanAnswerCheckContradictions,
@@ -1546,7 +1550,7 @@ export function runDeterministicCureAudit(
       continue;
     }
     const spans = extractLineL4Spans(clean);
-    const offending = spans.find(sp => sp.measured.length > L4_MAX_CHARS);
+    const offending = spans.find(sp => sp.measured.length > JUDGE_L4_MAX_CHARS);
     if (!offending) continue;
     l4LenSeq++;
     const pairM = clean.match(/\b(D\d+\s+vs\.?\s+C\d+)\b/i);
@@ -1565,9 +1569,9 @@ export function runDeterministicCureAudit(
         link: label,
         ...(pairM ? { pair: pairM[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ') } : {}),
         line: line.length <= 4000 ? line : line.slice(0, 4000),
-        why: `K-L4LEN: [L4] is ${offending.measured.length} chars. ${L4_MAX_CHARS_RULE}`,
+        why: `K-L4LEN: [L4] is ${offending.measured.length} chars. ${JUDGE_L4_MAX_CHARS_RULE}`,
       },
-      `[AUDIT v50: DEBATE RULE VIOLATION (K-L4LEN) -- ${label} is ${offending.measured.length} chars (> ${L4_MAX_CHARS})]`,
+      `[AUDIT v50: DEBATE RULE VIOLATION (K-L4LEN) -- ${label} is ${offending.measured.length} chars (> ${JUDGE_L4_MAX_CHARS})]`,
     );
   }
 
@@ -2395,14 +2399,14 @@ export function applyCureReplyEdits(
         /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:(?:CURED|CHANGE(?:\s+TO)?|RESTATED)\s*(?:--|\u2014|\u2013|:|\|\|)?\s*)?K-L4LEN(?:\s*\([^)\n]*\))?\s*(?::|--|\|\||\u2014|\u2013)\s*/i,
         '',
       );
-      const tightSpans = extractLineL4Spans(respSrc).filter(sp => sp.measured.length <= L4_MAX_CHARS);
+      const tightSpans = extractLineL4Spans(respSrc).filter(sp => sp.measured.length <= JUDGE_L4_MAX_CHARS);
       if (tightSpans.length === 0) continue;
       const origLine = String(it.line || '').trim();
       // Wave BE (`BUG-TS52-3`): never target or splice into a `RULE:` citation line.
       const isRuleQuoteLine = (ln: string): boolean =>
         /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULE[*_`]*\s*:/i.test(String(ln || ''));
       if (isRuleQuoteLine(origLine)) continue;
-      const origSpans = extractLineL4Spans(origLine).filter(sp => sp.measured.length > L4_MAX_CHARS);
+      const origSpans = extractLineL4Spans(origLine).filter(sp => sp.measured.length > JUDGE_L4_MAX_CHARS);
       const oldSpanNorm = origSpans.length > 0 ? normForL4Match(origSpans[0].raw) : '';
       const origLineNorm = normForL4Match(origLine);
       const newSpan = tightSpans[0].measured;
@@ -2411,7 +2415,7 @@ export function applyCureReplyEdits(
         if (!isSafeSingleLineTarget(ln) || isRuleQuoteLine(ln)) return false;
         if (oldSpanNorm && (ln.includes(origSpans[0].raw) || normForL4Match(ln).includes(oldSpanNorm))) return true;
         if (origLineNorm && origLineNorm.length >= 24 && normForL4Match(ln).startsWith(origLineNorm.slice(0, 120))) {
-          return extractLineL4Spans(ln).some(sp => sp.measured.length > L4_MAX_CHARS);
+          return extractLineL4Spans(ln).some(sp => sp.measured.length > JUDGE_L4_MAX_CHARS);
         }
         return false;
       });
@@ -2435,7 +2439,7 @@ export function applyCureReplyEdits(
             const normBody = normForL4Match(rawBody);
             const matchesOld =
               (oldSpanNorm && (normBody === oldSpanNorm || normBody.includes(oldSpanNorm))) ||
-              stripL4TrailingMetaForLength(normBody).length > L4_MAX_CHARS;
+              stripL4TrailingMetaForLength(normBody).length > JUDGE_L4_MAX_CHARS;
             if (!matchesOld) return full;
             didReplace = true;
             if (qOpen && qClose) {
@@ -3712,6 +3716,7 @@ export function checkSubstantiveL4Inference(
   l4Text: string,
   exhibitedVerseCount = 2,
   layers?: FourLayerWhy | null,
+  maxL4Chars: number = L4_MAX_CHARS,
 ): { ok: boolean; reason: string } {
   let s = String(l4Text || '')
     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
@@ -3889,10 +3894,10 @@ export function checkSubstantiveL4Inference(
     }
   }
   const lenMeasured = stripL4TrailingMetaForLength(s);
-  if (lenMeasured.length > L4_MAX_CHARS) {
+  if (lenMeasured.length > maxL4Chars) {
     return {
       ok: false,
-      reason: `[L4] is ${lenMeasured.length} chars. ${L4_MAX_CHARS_RULE}`,
+      reason: `[L4] is ${lenMeasured.length} chars. L4 field length MAX is ${maxL4Chars} char.`,
     };
   }
   return { ok: true, reason: '' };
@@ -3987,7 +3992,7 @@ function layL4Ok(
   const l3Refs = layTags(s, 3);
   const exhibitedCount = new Set([...l1Refs, ...l3Refs]).size;
   const parsed = parseFourLayerWhy(s);
-  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed);
+  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed, JUDGE_L4_MAX_CHARS);
   if (!sub.ok) return { ok: false, why: sub.reason };
   // Wave AE v3 (`WALL-15548` Item 1) + Wave AF (`WALL-15564` K1): verify `[L4]` actually draws on
   // `>= 2` shown lower layers AND every verse-bound quote in `[L4]` stands verbatim in `kjvMap`.

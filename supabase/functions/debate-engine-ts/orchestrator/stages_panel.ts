@@ -50,6 +50,8 @@ import {
   filterCurePromptItems,
   hasKsuCompanionInRound,
   isSoftCureQuestion,
+  JUDGE_L4_MAX_CHARS,
+  JUDGE_L4_MAX_CHARS_RULE,
   L3_MAX_VERSES_RULE,
   L4_MAX_CHARS_RULE,
   unwrapJudgeTextForDisplay,
@@ -1680,13 +1682,13 @@ async function parseAndValidateWaveBjPass1(
           (ly?.l1?.trim() ? 1 : 0) +
           (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
           (ly?.l3?.trim() ? 1 : 0);
-        if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > 130) {
+        if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) {
           validation.valid = false;
           validation.defects.push({
             item_id: `${pt.side}_${pt.point}`,
             code: 'MISSING_FOUR_PARTS',
             phase2_part: 'S4',
-            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT requires the link number, the grade, and Layers 1 to 4 with at least two lower layers and Layer 4 at most 130 characters.`,
+            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT requires the link number, the grade, and Layers 1 to 4 with at least two lower layers and Layer 4 at most ${JUDGE_L4_MAX_CHARS} characters.`,
           });
         }
       }
@@ -2003,12 +2005,12 @@ async function runWaveBjStep2RetryInFreshStep(
                 (ly?.l1?.trim() ? 1 : 0) +
                 (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
                 (ly?.l3?.trim() ? 1 : 0);
-              if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > 130) {
+              if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) {
                 defects.push({
                   item_id: `${pt.side}_${pt.point}`,
                   code: 'MISSING_FOUR_PARTS',
                   phase2_part: 'S4',
-                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT requires the link number, the grade, and Layers 1 to 4 with at least two lower layers and Layer 4 at most 130 characters.`,
+                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT requires the link number, the grade, and Layers 1 to 4 with at least two lower layers and Layer 4 at most ${JUDGE_L4_MAX_CHARS} characters.`,
                 });
               }
             }
@@ -2994,7 +2996,7 @@ async function runWaveBjCentralEnforcer(
           if (!ceChk.valid && (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)) {
             const sbT0 = Date.now();
             const sbLines = ceChk.defects.map(
-              d => formatPhase2ConcedeDefectLine(d),
+              d => formatPhase2ConcedeDefectLine(d, 'central_enforcer'),
             );
             const sbUserPrompt = buildPhase2ReviewerSendBackPrompt(
               sbLines,
@@ -4097,7 +4099,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         const needOvConcedeCheck = dashCfg.concedeByCountEnabled && ovEnteredConceded.length > 0;
         if (needOvAckCheck || needOvConcedeCheck) {
           let ovAckChk = needOvAckCheck
-            ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds)
+            ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
             : { valid: true, defects: [] as AcknowledgmentDefect[], missing_nums: [] as number[], same_reason_nums: [] as number[] };
           let ovConcedeChk = needOvConcedeCheck
             ? validateConcedeAnswersVsAcknowledgment(
@@ -4124,10 +4126,10 @@ async function runWaveBjOversightPhaseForOutcomes(
             const ovSbT0 = Date.now();
             const sbItems: string[] = [];
             for (const d of ovAckChk.defects) {
-              sbItems.push(formatPhase2Call1AckDefectLine(d));
+              sbItems.push(formatPhase2Call1AckDefectLine(d, 'final_oversight'));
             }
             for (const d of ovConcedeChk.defects) {
-              sbItems.push(formatPhase2ConcedeDefectLine(d));
+              sbItems.push(formatPhase2ConcedeDefectLine(d, 'final_oversight'));
             }
             const ovSbPrompt = buildPhase2ReviewerSendBackPrompt(
               sbItems,
@@ -4174,7 +4176,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 ovConcede = Array.from(byId.values());
               }
               ovAckChk = needOvAckCheck
-                ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds)
+                ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
                 : ovAckChk;
               ovConcedeChk = needOvConcedeCheck
                 ? validateConcedeAnswersVsAcknowledgment(
@@ -5354,7 +5356,7 @@ export function isMechanicalValidatorRejection(reason: string, rule?: string): b
   if (!r.trim()) return false;
   if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b|\bKEEP\s+rejected\b|\brouted\s+to\s+Gate\b/i.test(r)) return false;
   if (rl === 'E-HOLD-UNA' || rl === 'E-OOR' || rl === 'E-LAY') return true;
-  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
+  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|L4\s+field\s+length\s+MAX\s+is\s+(?:130|240)\s+char|exceeds\s+(?:100|130|240|\d+)-character\s+maximum|(?:100|130|240|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
     r,
   );
 }
@@ -5590,7 +5592,7 @@ export function overlayGradeLockedFormatRetry(
 export function isMechanicalCapOnlyRejection(reason: string): boolean {
   const r = String(reason || '');
   if (!r.trim()) return false;
-  return /\b(?:L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
+  return /\b(?:L4\s+field\s+length\s+MAX\s+is\s+(?:130|240)\s+char|exceeds\s+(?:100|130|240|\d+)-character\s+maximum|(?:100|130|240|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
     r,
   );
 }
@@ -5607,7 +5609,7 @@ export function buildMechanicalFormatRetryPrompt(
   const hasKeepCapOnly = failedItems.some(f => f.keepCapOnly === true);
   const hasUndOpen = failedItems.some(f => /\b(?:pkgUNA|UNDERDETERMINED|OPEN:)\b/i.test(f.reason));
   const keepCapClause = hasKeepCapOnly
-    ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap (${L3_MAX_VERSES_RULE} ${L4_MAX_CHARS_RULE}) -- do not change a grade over a length or verse-count cap.`
+    ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap (${L3_MAX_VERSES_RULE} ${JUDGE_L4_MAX_CHARS_RULE}) -- do not change a grade over a length or verse-count cap.`
     : '';
   const undOpenClause = hasUndOpen
     ? ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <what the record leaves open> with at least 6 quoted words from each side.'
@@ -6312,7 +6314,7 @@ async function cureSingleSeat(
             : '';
         const fumPrompt =
           'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 240 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
           mechBlock +
           buildPanelCureUserPrompt(
             fumGround.groundedItems.map(toCurePromptItemSpec),
@@ -8578,7 +8580,7 @@ async function applyV2ViolationReplyToSeat(
             (ly?.l1?.trim() ? 1 : 0) +
             (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
             (ly?.l3?.trim() ? 1 : 0);
-          if (!ly?.l1?.trim() || !ly?.l4?.trim() || lc < 2 || ly.l4.trim().length > 130) return false;
+          if (!ly?.l1?.trim() || !ly?.l4?.trim() || lc < 2 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) return false;
           if (dashCfg.concedeByCountEnabled && (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0) {
             const judgeAck =
               cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[j.seat] ||
@@ -8621,7 +8623,7 @@ async function applyV2ViolationReplyToSeat(
             (ly?.l1?.trim() ? 1 : 0) +
             (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
             (ly?.l3?.trim() ? 1 : 0);
-          return Boolean(sa.id && sa.grade && ly?.l1?.trim() && ly?.l4?.trim() && lc >= 2 && ly.l4.trim().length <= 130);
+          return Boolean(sa.id && sa.grade && ly?.l1?.trim() && ly?.l4?.trim() && lc >= 2 && ly.l4.trim().length <= JUDGE_L4_MAX_CHARS);
         },
       );
     }
@@ -12024,7 +12026,7 @@ async function runJudgeEnforcerForSeats(
           // (`E-ENF-FORMAT-RETRY-2`) for any `[L4] > 130c` item that still survived retry 1 HELD
           // (respects `shouldYield()` step budget; 0 extra calls when retry 1 recovered all items).
           const isL4LenHold = (reason: unknown): boolean =>
-            /\[L4\]\s+is\s+\d+\s+chars|L4\s+field\s+length\s+MAX\s+is\s+130/i.test(String(reason || ''));
+            /\[L4\]\s+is\s+\d+\s+chars|L4\s+field\s+length\s+MAX\s+is\s+(?:130|240)/i.test(String(reason || ''));
           const survivingL4Targets = e4lHeldTargets
             .filter(t => {
               if (recoveredItemIds.has(t.item.id)) return false;
@@ -15723,7 +15725,7 @@ export async function stageAltFum(
           : '';
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 240 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
         altMechBlock +
         buildPanelCureUserPrompt(
           altFumGround.groundedItems.map(toCurePromptItemSpec),

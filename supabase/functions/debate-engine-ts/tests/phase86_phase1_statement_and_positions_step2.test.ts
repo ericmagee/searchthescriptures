@@ -2012,10 +2012,13 @@ test('P86-11 (NON-WORDING FOUNDATION: BUG-TS77-1..3 + 32768 CAP + PARALLEL SIGNO
   assert.ok(!def77.grants.some(g => g.quote.includes('I hold this, and answer it')), 'BUG-TS77-2b: CR3 #6 "I hold this, and answer it" dropped');
   assert.ok(!def77.grants.some(g => g.quote.includes('This is plain, and I hold it.')), 'BUG-TS77-2b: CR3 #7 "This is plain, and I hold it." dropped');
 
-  // 2) BUG-TS77-3: validateJudgeStatement catches Run 77 OpenAI GPT-6.1 Sol 131-char l4
+  // 2) BUG-TS77-3 + 240/130 writer split (WALL-17177/17208): judge statement layers.l4 cap is 240 chars
+  //    (131 chars and 240 chars PASS for a judge; 241 chars FAILS with L4_TOO_LONG).
   const sol131L4 =
     "Romans 1:3 and Galatians 4:4 support descent and motherhood; assigning David's line through Mary depends on the conception reading.";
   assert.equal(sol131L4.length, 131);
+  const judge241L4 = (sol131L4 + ' ' + sol131L4).slice(0, 241);
+  assert.equal(judge241L4.length, 241);
   const ts76 = loadStoredCheckpoint('ts76');
   const baseLine = String(ts76.rounds.CR1 || '')
     .split(/\r?\n/)
@@ -2045,19 +2048,30 @@ test('P86-11 (NON-WORDING FOUNDATION: BUG-TS77-1..3 + 32768 CAP + PARALLEL SIGNO
   ];
   const val131 = validateJudgeStatement(stmt131, ts76.rounds as Record<string, string>);
   assert.ok(
-    val131.defects.some(d => d.slot === 'DEFENDER:WEAKEST' && d.code === 'L4_TOO_LONG'),
-    'BUG-TS77-3: 131-char layers.l4 must fail with L4_TOO_LONG',
+    !val131.defects.some(d => d.code === 'L4_TOO_LONG'),
+    '240/130 writer split: 131-char judge layers.l4 must pass L4_TOO_LONG check',
   );
-  const stmt130 = [
+  const stmt240 = [
     mkEntry('DEFENDER', 'STRONGEST', 'Short valid L4 summary.'),
-    mkEntry('DEFENDER', 'WEAKEST', sol131L4.slice(0, 130)),
+    mkEntry('DEFENDER', 'WEAKEST', judge241L4.slice(0, 240)),
     mkEntry('CHALLENGER', 'STRONGEST', 'Short valid L4 summary.'),
     mkEntry('CHALLENGER', 'WEAKEST', 'Short valid L4 summary.'),
   ];
-  const val130 = validateJudgeStatement(stmt130, ts76.rounds as Record<string, string>);
+  const val240 = validateJudgeStatement(stmt240, ts76.rounds as Record<string, string>);
   assert.ok(
-    !val130.defects.some(d => d.code === 'L4_TOO_LONG'),
-    'BUG-TS77-3: 130-char layers.l4 must pass L4_TOO_LONG check',
+    !val240.defects.some(d => d.code === 'L4_TOO_LONG'),
+    '240/130 writer split: 240-char judge layers.l4 must pass L4_TOO_LONG check',
+  );
+  const stmt241 = [
+    mkEntry('DEFENDER', 'STRONGEST', 'Short valid L4 summary.'),
+    mkEntry('DEFENDER', 'WEAKEST', judge241L4),
+    mkEntry('CHALLENGER', 'STRONGEST', 'Short valid L4 summary.'),
+    mkEntry('CHALLENGER', 'WEAKEST', 'Short valid L4 summary.'),
+  ];
+  const val241 = validateJudgeStatement(stmt241, ts76.rounds as Record<string, string>);
+  assert.ok(
+    val241.defects.some(d => d.slot === 'DEFENDER:WEAKEST' && d.code === 'L4_TOO_LONG'),
+    '240/130 writer split: 241-char judge layers.l4 must fail with L4_TOO_LONG',
   );
 
   // 3) Checkpointed parallel PANEL_DASHBOARD_SIGNOFF_RETRY + 32768 output ceiling:

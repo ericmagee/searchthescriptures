@@ -1,4 +1,5 @@
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
+import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import {
@@ -6468,6 +6469,7 @@ export function validateJudgeAcknowledgment(
   kjvCheckFn?: (verse: string, l1Text: string) => boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT',
   requiredNumsOverride?: number[],
   rounds?: Record<string, string | null | undefined>,
+  role: 'judge' | 'final_oversight' = 'judge',
 ): {
   valid: boolean;
   defects: AcknowledgmentDefect[];
@@ -6538,17 +6540,18 @@ export function validateJudgeAcknowledgment(
       const l3 = String(e.layers?.l3 || '').trim();
       const l4 = String(e.layers?.l4 || '').trim();
       const lowerCount = (l1 ? 1 : 0) + (l2 && l2.toUpperCase() !== 'NOT LAID' ? 1 : 0) + (l3 ? 1 : 0);
+      const ackMaxL4 = role === 'judge' ? JUDGE_L4_MAX_CHARS : L4_MAX_CHARS;
       if (!l1 || !l2 || !l4 || lowerCount < 2) {
         defects.push({
           num: e.num,
           code: 'MISSING_LAYERS',
           reason: `Line ${e.num}: requires all four layers (Layer 1, Layer 2 or NOT LAID, Layer 3, and Layer 4 resting on at least two lower layers).`,
         });
-      } else if (l4.length > 130) {
+      } else if (l4.length > ackMaxL4) {
         defects.push({
           num: e.num,
           code: 'L4_TOO_LONG',
-          reason: `Line ${e.num}: Layer 4 is ${l4.length} characters (maximum 130 characters).`,
+          reason: `Line ${e.num}: Layer 4 is ${l4.length} characters (maximum ${ackMaxL4} characters).`,
         });
       }
       // B-3: check ALL canonical KJV references in layers.l1 via extractAllCanonicalKjvRefs & surface ENGINE_FAULT telemetry.
@@ -6723,11 +6726,12 @@ export function validateConcedeAnswersVsAcknowledgment(
       (ly?.l1?.trim() ? 1 : 0) +
       (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
       (ly?.l3?.trim() ? 1 : 0);
-    if (!ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > 130) {
+    const concedeMaxL4 = role === 'judge' ? JUDGE_L4_MAX_CHARS : L4_MAX_CHARS;
+    if (!ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > concedeMaxL4) {
       defects.push({
         link_id: idUp,
         code: 'MISSING_CONCEDE_LAYERS',
-        reason: `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most 130 characters).`,
+        reason: `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most ${concedeMaxL4} characters).`,
       });
     }
 
@@ -7090,7 +7094,7 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
     .replace(/\(\s*l1\s*,\s*l2\s+or\s+NOT\s+LAID\s*,\s*l3\s*,\s*and\s+l4\b/gi, '(Layer 1, Layer 2 or NOT LAID, Layer 3, and Layer 4')
     .replace(/\bl1\.\.l4\b/gi, 'Layers 1 to 4')
     .replace(/`l4`|\bin\s+l4\b/gi, m => (m.toLowerCase().startsWith('in') ? 'in Layer 4' : 'Layer 4'))
-    .replace(/\bl4\s*<=\s*130\s*chars?\b/gi, 'Layer 4 at most 130 characters')
+    .replace(/\bl4\s*<=\s*(130|240)\s*chars?\b/gi, 'Layer 4 at most $1 characters')
     .replace(/\bconcede_answers\s+entry\b/gi, 'AGREE or OVERRIDE answer')
     .replace(/\bin\s+concede_answers\b/gi, 'in its AGREE or OVERRIDE answer')
     .replace(/\bconcede_answers\b/gi, 'AGREE or OVERRIDE answers')
@@ -7104,7 +7108,7 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
     .replace(/\bquoted_answer\b/gi, 'the quoted answer')
     .replace(/\bpressed_verse\b/gi, 'the pressed verse')
     .replace(/>=\s*2\b/g, 'at least two')
-    .replace(/<=\s*130\b/g, 'at most 130')
+    .replace(/<=\s*(130|240)\b/g, 'at most $1')
     .replace(/\b(\d+)\s+chars\b/gi, '$1 characters')
     .replace(/\s+/g, ' ')
     .trim();
@@ -7118,7 +7122,7 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
     case 'MISSING_FOUR_PARTS':
       return 'missing required parts of the four layers';
     case 'L4_TOO_LONG':
-      return 'Layer 4 exceeds 130 characters';
+      return 'Layer 4 exceeds its maximum character length';
     case 'KJV_MISMATCH':
       return 'the Layer 1 verse quote does not match the 1611 KJV text';
     case 'MISSING_REASON':

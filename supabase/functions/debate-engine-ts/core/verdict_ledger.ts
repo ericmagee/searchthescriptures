@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
 import { extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
 
@@ -1907,14 +1908,14 @@ export function validateJudgeStatement(
         code: 'MISSING_L4',
         reason: `${e.side} ${e.point}: Layer 4 is empty (state your conclusion why the point is strong or weak).`,
       });
-    } else if (l4.length > 130) {
-      // BUG-TS77-3 (`#5261 PASS` foundation): enforce statement layers.l4 <= 130 chars
+    } else if (l4.length > JUDGE_L4_MAX_CHARS) {
+      // BUG-TS77-3 + WALL-17184: enforce judge statement layers.l4 <= 240 chars
       defects.push({
         slot: slotKey,
         side: e.side,
         point: e.point,
         code: 'L4_TOO_LONG',
-        reason: `${e.side} ${e.point}: Layer 4 is ${l4.length} characters (maximum 130 characters).`,
+        reason: `${e.side} ${e.point}: Layer 4 is ${l4.length} characters (maximum ${JUDGE_L4_MAX_CHARS} characters).`,
       });
     }
 

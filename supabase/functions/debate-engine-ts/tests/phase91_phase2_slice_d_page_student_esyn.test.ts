@@ -1242,7 +1242,7 @@ test('Slice (d) T7: B1 reviewer answers checked/sent back once/printed whole, B2
         against: 'YES',
         line: '[CR2] "Defender circular claim in round 2."',
         ground: 'NONE STATED',
-        layers: { l1: 'Matthew 1:20', l2: 'NOT LAID', l3: 'Luke 1:35', l4: 'x'.repeat(145) },
+        layers: { l1: 'Matthew 1:20', l2: 'NOT LAID', l3: 'Luke 1:35', l4: 'x'.repeat(245) },
       },
     ],
     {

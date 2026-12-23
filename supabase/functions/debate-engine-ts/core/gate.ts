@@ -7,6 +7,7 @@ import {
   countVoidPremisesForSide,
   cureUnwrap,
   extractCountedUnexhibitedPremiseEntries,
+  JUDGE_L4_MAX_CHARS,
   type B7DiffItem,
   type B7Metadata,
   type DebateRoundsMap,
@@ -106,7 +107,7 @@ export interface GateCureResult {
 }
 
 const GATE_CAP_ONLY_RE =
-  /(?:\b(?:L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses)/i;
+  /(?:\b(?:L4\s+field\s+length\s+MAX\s+is\s+(?:130|240)\s+char|exceeds\s+(?:100|130|240|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses)/i;
 
 function formatGateFourLayerReject(prefix: string, reason: string): string {
   const kind = GATE_CAP_ONLY_RE.test(String(reason || '')) ? 'failed cap check (E-4L)' : 'failed four-layer check (E-4L)';
@@ -2612,7 +2613,7 @@ function gateLayCheckL4(
     }
   }
   if (!l4Text) return { ok: false, why: 'no [L4] step' };
-  const sub = checkSubstantiveL4Inference(l4Text, 2, parsed);
+  const sub = checkSubstantiveL4Inference(l4Text, 2, parsed, JUDGE_L4_MAX_CHARS);
   if (!sub.ok) return { ok: false, why: sub.reason };
   const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Text, kjvMap, parsed.l2);
   if (!k1Chk.ok) return { ok: false, why: k1Chk.reason };
