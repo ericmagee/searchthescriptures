@@ -168,10 +168,74 @@ function extractHttpStatus(err: unknown): number | null {
 
 function isTruncatedFinishReason(fr: string | null | undefined): boolean {
   const s = String(fr || '').trim().toLowerCase();
-  return s === 'length' || s === 'max_tokens';
+  return s === 'length' || s === 'max_tokens' || s === 'max_output_tokens' || s === 'incomplete';
 }
 
-interface DashboardModelCallSpec {
+/**
+ * WALL-17414..17418 agreed blank-tail closing-brace repair:
+ * Eligible ONLY on the 6 single-list steps (P1, P2, P4, P5, Order 7 Sort, Order 7 Keystone).
+ * P3 (`ADMIN_SENDBACK_STEP2` / `decisions` + `missed_class1_decisions`) and P6 (outside this runner)
+ * are strictly excluded.
+ */
+export const BLANK_TAIL_MIN_CHARS = 1000;
+export const BLANK_TAIL_REPAIR_NOTE = 'closing brace added by code';
+
+const BLANK_TAIL_REPAIR_ELIGIBLE_ROLES: ReadonlySet<BadTestimonyCallRecord['role']> = new Set([
+  'ADMIN_STEP1',
+  'BACKUP_STEP1',
+  'BACKUP_AUDIT_STEP2',
+  'ORDER7_SORT',
+  'ORDER7_KEYSTONE',
+]);
+
+const BLANK_TAIL_REPAIR_ELIGIBLE_KEYS: ReadonlySet<string> = new Set([
+  'entries',
+  'flags',
+  'items',
+]);
+
+export function isBlankTailRepairEligible(
+  role: BadTestimonyCallRecord['role'],
+  requiredArrayKey: DashboardModelCallSpec['requiredArrayKey'],
+): boolean {
+  return BLANK_TAIL_REPAIR_ELIGIBLE_ROLES.has(role) && BLANK_TAIL_REPAIR_ELIGIBLE_KEYS.has(requiredArrayKey);
+}
+
+export function tryRepairBlankTailClosingBrace(
+  rawText: string,
+  requiredArrayKey: string,
+  allowRepair: boolean,
+):
+  | { repaired: true; obj: Record<string, unknown>; repairedText: string; trailingBlanks: number }
+  | { repaired: false } {
+  if (!allowRepair) return { repaired: false };
+  if (!BLANK_TAIL_REPAIR_ELIGIBLE_KEYS.has(requiredArrayKey)) return { repaired: false };
+  const text = String(rawText || '');
+  const trimmed = text.trimEnd();
+  const trailingBlanks = text.length - trimmed.length;
+  if (trailingBlanks < BLANK_TAIL_MIN_CHARS) return { repaired: false };
+  if (!trimmed.endsWith(']')) return { repaired: false };
+  const candidate = `${trimmed}}`;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    const extracted = extractDashboardJsonObject(candidate);
+    if (!extracted) return { repaired: false };
+    parsed = extracted;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { repaired: false };
+  }
+  const obj = parsed as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (keys.length !== 1 || keys[0] !== requiredArrayKey || !Array.isArray(obj[requiredArrayKey])) {
+    return { repaired: false };
+  }
+  return { repaired: true, obj, repairedText: candidate, trailingBlanks };
+}
+
+export interface DashboardModelCallSpec {
   role: BadTestimonyCallRecord['role'];
   stage: string;
   seat: string;
@@ -213,12 +277,13 @@ export function computeBoundedAttemptTimeoutMs(
  * - Saves BOTH `attempts[]`; on 2nd fail marks `attempt_status: 'NO_RESULT'`
  *   and `parsed_count: null` (NEVER counted as `raised_count: 0`).
  */
-async function callDashboardModelWithRetry(
+export async function callDashboardModelWithRetry(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   spec: DashboardModelCallSpec,
   addedCosts: CallCostEntry[],
   stepDeadlineMs?: number,
+  warningsOut?: string[],
 ): Promise<{ record: BadTestimonyCallRecord; parsedObj: Record<string, unknown> | null }> {
   const attempts: BadTestimonyAttemptRecord[] = [];
   let parsedObj: Record<string, unknown> | null = null;
@@ -308,6 +373,41 @@ async function callDashboardModelWithRetry(
       const compTok = Number(res.completion_tokens || 0);
 
       if (isTruncatedFinishReason(fr)) {
+        const allowRepair = isBlankTailRepairEligible(spec.role, spec.requiredArrayKey);
+        const repaired = tryRepairBlankTailClosingBrace(rawText, spec.requiredArrayKey, allowRepair);
+        if (repaired.repaired) {
+          parsedObj = repaired.obj;
+          const repairWarn = `${req.stage} (${spec.seat}, ${spec.model}): ${BLANK_TAIL_REPAIR_NOTE} (finish_reason=${String(fr)}, trailing_blanks=${repaired.trailingBlanks})`;
+          warningsOut?.push(repairWarn);
+          console.log(
+            `[debate-engine-ts] stage=${req.stage} seat=${spec.seat} repair="${BLANK_TAIL_REPAIR_NOTE}" finish_reason=${String(fr)} trailing_blanks=${repaired.trailingBlanks}`,
+          );
+          attempts.push({
+            attempt_num: attemptNum,
+            status: 'OK',
+            error: null,
+            http_status: 200,
+            finish_reason: fr,
+            raw_text: repaired.repairedText,
+            elapsed_ms: elapsedMs,
+            prompt_tokens: promptTok,
+            completion_tokens: compTok,
+            repair_note: BLANK_TAIL_REPAIR_NOTE,
+          });
+          return {
+            record: {
+              role: spec.role,
+              model: spec.model,
+              fam: spec.fam,
+              attempt_status: 'OK',
+              attempts,
+              parsed_count: (repaired.obj[spec.requiredArrayKey] as unknown[]).length,
+              error: null,
+              repair_note: BLANK_TAIL_REPAIR_NOTE,
+            },
+            parsedObj,
+          };
+        }
         lastError = `Truncated output (finish_reason=${String(fr)})`;
         attempts.push({
           attempt_num: attemptNum,
@@ -428,6 +528,7 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
   retrySpec: Omit<DashboardModelCallSpec, 'userPrompt' | 'maxAttempts' | 'attemptOffset'>;
   addedCosts: CallCostEntry[];
   stepDeadlineMs: number;
+  warningsOut?: string[];
 }): Promise<{ byNum: Map<number, T>; stillMissing: number[] }> {
   const expectedSet = new Set(params.expectedNums);
   const byNum = new Map<number, T>();
@@ -450,6 +551,7 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
     },
     params.addedCosts,
     params.stepDeadlineMs,
+    params.warningsOut,
   );
   if (retryRes.record.attempt_status === 'OK' && retryRes.parsedObj) {
     for (const item of params.parseReply(retryRes.parsedObj)) {
@@ -1055,6 +1157,8 @@ export async function stageBadTestimonyDashboard(
         requiredArrayKey: 'entries',
       },
       addedCosts,
+      undefined,
+      warnings,
     ),
     callDashboardModelWithRetry(
       cp,
@@ -1074,6 +1178,8 @@ export async function stageBadTestimonyDashboard(
         requiredArrayKey: 'entries',
       },
       addedCosts,
+      undefined,
+      warnings,
     ),
   ]);
 
@@ -1251,6 +1357,8 @@ export async function stageBadTestimonyDashboardStep2(
         requiredArrayKey: 'flags',
       },
       addedCosts,
+      undefined,
+      warnings,
     );
     backupAuditStep2 = auditRes.record;
     if (auditRes.record.attempt_status === 'OK' && auditRes.parsedObj) {
@@ -1642,6 +1750,7 @@ export async function stagePhase2ReadingsStep1(
         },
         addedCosts,
         stepDeadlineMs,
+        warnings,
       ),
       callDashboardModelWithRetry(
         cappedCp,
@@ -1662,6 +1771,7 @@ export async function stagePhase2ReadingsStep1(
         },
         addedCosts,
         stepDeadlineMs,
+        warnings,
       ),
     ]);
     if (earlyAcxRes) {
@@ -1717,6 +1827,7 @@ export async function stagePhase2ReadingsStep1(
         },
         addedCosts,
         stepDeadlineMs,
+        warningsOut: warnings,
       }),
       completeNumberedReaderReply({
         cp: cappedCp,
@@ -1740,6 +1851,7 @@ export async function stagePhase2ReadingsStep1(
         },
         addedCosts,
         stepDeadlineMs,
+        warningsOut: warnings,
       }),
     ]);
 
@@ -1831,6 +1943,7 @@ export async function stagePhase2ReadingsStep1(
           },
           addedCosts,
           stepDeadlineMs,
+          warnings,
         ),
     backupAlreadyOk
       ? Promise.resolve(null)
@@ -1855,6 +1968,7 @@ export async function stagePhase2ReadingsStep1(
           },
           addedCosts,
           stepDeadlineMs,
+          warnings,
         ),
   ]);
 
@@ -2277,6 +2391,7 @@ export async function stagePhase2ReadingsStep2(
         },
         addedCosts,
         stepDeadlineMs,
+        warnings,
       );
       backupAuditStep2 = p2Res.record;
       if (p2Res.record.attempt_status !== 'OK' || !p2Res.parsedObj) {
@@ -2579,6 +2694,7 @@ export async function stagePhase2ReadingsStep2(
             },
             addedCosts,
             stepDeadlineMs,
+            sideWarnings,
           ),
           callDashboardModelWithRetry(
             cappedCp,
@@ -2599,6 +2715,7 @@ export async function stagePhase2ReadingsStep2(
             },
             addedCosts,
             stepDeadlineMs,
+            sideWarnings,
           ),
         ]);
 
@@ -2636,6 +2753,7 @@ export async function stagePhase2ReadingsStep2(
               },
               addedCosts,
               stepDeadlineMs,
+              warningsOut: sideWarnings,
             }),
             completeNumberedReaderReply({
               cp: cappedCp,
@@ -2659,6 +2777,7 @@ export async function stagePhase2ReadingsStep2(
               },
               addedCosts,
               stepDeadlineMs,
+              warningsOut: sideWarnings,
             }),
           ]);
 
@@ -2928,6 +3047,7 @@ export async function runOrder7PostureAndSort(params: {
       },
       addedCosts,
       effectiveDeadlineMs,
+      warnings,
     ),
     callDashboardModelWithRetry(
       cp,
@@ -2953,6 +3073,7 @@ export async function runOrder7PostureAndSort(params: {
       },
       addedCosts,
       effectiveDeadlineMs,
+      warnings,
     ),
   ]);
 
@@ -3182,6 +3303,7 @@ export async function runOrder7AfterRound4(params: {
           },
           addedCosts,
           effectiveDeadlineMs,
+          warnings,
         ),
         callDashboardModelWithRetry(
           cp,
@@ -3207,6 +3329,7 @@ export async function runOrder7AfterRound4(params: {
           },
           addedCosts,
           effectiveDeadlineMs,
+          warnings,
         ),
       ]);
 
@@ -3265,6 +3388,7 @@ export async function runOrder7AfterRound4(params: {
             },
             addedCosts,
             stepDeadlineMs: effectiveDeadlineMs,
+            warningsOut: warnings,
           }),
           completeNumberedReaderReply({
             cp,
@@ -3293,6 +3417,7 @@ export async function runOrder7AfterRound4(params: {
             },
             addedCosts,
             stepDeadlineMs: effectiveDeadlineMs,
+            warningsOut: warnings,
           }),
         ]);
         terraCItems = [...cCompleted.byNum.values()];

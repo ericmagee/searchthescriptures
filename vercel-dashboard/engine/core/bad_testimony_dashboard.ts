@@ -628,6 +628,7 @@ export interface BadTestimonyAttemptRecord {
   elapsed_ms: number;
   prompt_tokens: number;
   completion_tokens: number;
+  repair_note?: string | null;
 }
 
 export interface BadTestimonyCallRecord {
@@ -645,6 +646,7 @@ export interface BadTestimonyCallRecord {
   attempts: BadTestimonyAttemptRecord[];
   parsed_count: number | null;
   error: string | null;
+  repair_note?: string | null;
 }
 
 export interface Order7FourLayers {
