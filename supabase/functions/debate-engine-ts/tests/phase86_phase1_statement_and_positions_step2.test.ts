@@ -63,7 +63,7 @@ import type {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
 function loadStoredCheckpoint(
-  runKey: 'ts64' | 'ts65' | 'ts70' | 'ts74' | 'ts75' | 'ts76',
+  runKey: 'ts64' | 'ts65' | 'ts69' | 'ts70' | 'ts74' | 'ts75' | 'ts76',
 ): DebateCheckpoint {
   const p = path.join(REPO_ROOT, 'inputs', runKey, 'checkpoint.json');
   const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as unknown;
@@ -1671,4 +1671,277 @@ test('P86-9 (STEP 2 REV 5: Q1 + Q2 + Q3 + W4 ADDENDUM): Stored-defects transcrip
   } finally {
     Date.now = realDateNow;
   }
+});
+
+test('P86-10 (STEP 2 REV 6: U1 + U3 -- WALL-16789/16791/16793/16794): Optional Psalm verse-1 title, 7-stop trailing margin notes + Romans 11:7 fallback, in-body supplied words required (Isaiah 6:13 & Job 36:5), round-scoped bare ch:v (Run 69, Leviticus parens, 1 Cor 15:37), word-ordinal books, and Genesis 1:1 still faults on Run 76', () => {
+  const ts69 = loadStoredCheckpoint('ts69');
+  const ts76 = loadStoredCheckpoint('ts76');
+
+  const makeKjvFn = (entries: Record<string, string>) => {
+    const kjvMap = new Map<string, string>(
+      Object.entries(entries).map(([k, v]) => [k.toLowerCase(), v]),
+    );
+    return buildWaveBjKjvCheckFn(ts76, {
+      kjvMap,
+      hydrateFailed: false,
+      hydrateAttempted: true,
+      engineFaults: [],
+    })!;
+  };
+
+  const PS_110_1_KJV =
+    '[A Psalm of David.] The LORD said unto my Lord, Sit thou at my right hand, until I make thine enemies thy footstool.';
+  const PS_110_1_NO_TITLE =
+    'The LORD said unto my Lord, Sit thou at my right hand, until I make thine enemies thy footstool.';
+  const HEB_12_15_KJV =
+    'Looking diligently lest any man fail of the grace of God; lest any root of bitterness springing up trouble you, and thereby many be defiled; [fail...; or, fall from]';
+  const HEB_12_15_NO_NOTE =
+    'Looking diligently lest any man fail of the grace of God; lest any root of bitterness springing up trouble you, and thereby many be defiled;';
+  const COR1_5_7_KJV =
+    'Purge out therefore the old leaven, that ye may be a new lump, as ye are unleavened. For even Christ our passover is sacrificed for us: [is sacrificed; or, is slain]';
+  const COR1_5_7_NO_NOTE =
+    'Purge out therefore the old leaven, that ye may be a new lump, as ye are unleavened. For even Christ our passover is sacrificed for us:';
+  const MIC_5_4_KJV =
+    'And he shall stand and feed in the strength of the LORD, in the majesty of the name of the LORD his God; and they shall abide: for now shall he be great unto the ends of the earth. [feed or, rule]';
+  const MIC_5_4_NO_NOTE =
+    'And he shall stand and feed in the strength of the LORD, in the majesty of the name of the LORD his God; and they shall abide: for now shall he be great unto the ends of the earth.';
+  const LUKE_10_22_KJV =
+    'All things are delivered to me of my Father: and no man knoweth who the Son is, but the Father; and who the Father is, but the Son, and he to whom the Son will reveal him. [Many ancient copies add these words, And turning to his disciples, he said,]';
+  const LUKE_10_22_NO_NOTE =
+    'All things are delivered to me of my Father: and no man knoweth who the Son is, but the Father; and who the Father is, but the Son, and he to whom the Son will reveal him.';
+  const LUKE_17_36_KJV =
+    'Two men shall be in the field; the one shall be taken, and the other left. [This 36th verse is wanting in most of the Greek copies.]';
+  const LUKE_17_36_NO_NOTE =
+    'Two men shall be in the field; the one shall be taken, and the other left.';
+  const ROM_11_7_KJV =
+    'What then? Israel hath not obtained that which he seeketh for; but the election hath obtained it, and the rest were blinded [blinded: or, hardened]';
+  const ROM_11_7_NO_NOTE =
+    'What then? Israel hath not obtained that which he seeketh for; but the election hath obtained it, and the rest were blinded';
+  const ISA_6_13_KJV =
+    'But yet in it shall be a tenth, and it shall return, and shall be eaten: as a teil tree, and as an oak, whose substance [is] in them, when they cast [their leaves: so] the holy seed [shall be] the substance thereof.';
+  const ISA_6_13_NO_BRACKETS =
+    'But yet in it shall be a tenth, and it shall return, and shall be eaten: as a teil tree, and as an oak, whose substance is in them, when they cast their leaves: so the holy seed shall be the substance thereof.';
+  const ISA_6_13_OMIT_SUPPLIED =
+    'But yet in it shall be a tenth, and it shall return, and shall be eaten: as a teil tree, and as an oak, whose substance is in them, when they cast the holy seed shall be the substance thereof.';
+  const JOB_36_5_KJV =
+    'Behold, God [is] mighty, and despiseth not [any: he is] mighty in strength [and] wisdom.';
+  const JOB_36_5_NO_BRACKETS =
+    'Behold, God is mighty, and despiseth not any: he is mighty in strength and wisdom.';
+  const JOB_36_5_OMIT_SUPPLIED =
+    'Behold, God is mighty, and despiseth not mighty in strength and wisdom.';
+  const COR1_7_4_KJV =
+    'The wife hath not power of her own body, but the husband: and likewise also the husband hath not power of his own body, but the wife.';
+  const SAM1_2_20_KJV =
+    'And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home. [loan...: or, petition which she asked, etc.]';
+  const SAM1_2_20_NO_NOTE =
+    'And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.';
+  const LEV_18_23_KJV =
+    'Neither shalt thou lie with any beast to defile thyself therewith: neither shall any woman stand before a beast to lie down thereto: it is confusion.';
+  const LEV_19_19_KJV =
+    'Ye shall keep my statutes. Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed: neither shall a garment mingled of linen and woollen come upon thee.';
+  const LEV_20_16_KJV =
+    'And if a woman approach unto any beast, and lie down thereto, thou shalt kill the woman, and the beast: they shall surely be put to death; their blood shall be upon them.';
+  const COR1_15_37_KJV =
+    'And that which thou sowest, thou sowest not that body that shall be, but bare grain, it may chance of wheat, or of some other grain:';
+  const GEN_1_1_KJV = 'In the beginning God created the heaven and the earth.';
+
+  const u1KjvFn = makeKjvFn({
+    'psalms 110:1': PS_110_1_KJV,
+    'hebrews 12:15': HEB_12_15_KJV,
+    '1 corinthians 5:7': COR1_5_7_KJV,
+    'micah 5:4': MIC_5_4_KJV,
+    'luke 10:22': LUKE_10_22_KJV,
+    'luke 17:36': LUKE_17_36_KJV,
+    'romans 11:7': ROM_11_7_KJV,
+    'isaiah 6:13': ISA_6_13_KJV,
+    'job 36:5': JOB_36_5_KJV,
+    '1 corinthians 7:4': COR1_7_4_KJV,
+    '1 samuel 2:20': SAM1_2_20_KJV,
+    'leviticus 18:23': LEV_18_23_KJV,
+    'leviticus 19:19': LEV_19_19_KJV,
+    'leviticus 20:16': LEV_20_16_KJV,
+    '1 corinthians 15:37': COR1_15_37_KJV,
+    'genesis 1:1': GEN_1_1_KJV,
+  });
+
+  const checkSingleL1 = (roundLine: string, l1: string, roundsOverride?: Record<string, string>) => {
+    const rounds = roundsOverride || { CR1: roundLine };
+    const res = validateJudgeStatement(
+      [
+        {
+          side: 'DEFENDER',
+          point: 'STRONGEST',
+          round: 'CR1',
+          line: roundLine,
+          layers: {
+            l1,
+            l2: 'NOT LAID',
+            l3: 'Psalm 110:1',
+            l4: 'Grounded on L1.',
+          },
+        },
+      ],
+      rounds,
+      u1KjvFn,
+    );
+    return res.defects.filter(d => d.slot === 'DEFENDER:STRONGEST');
+  };
+
+  // =========================================================================
+  // U1 PASSING CASES (ALL MUST HAVE 0 DEFECTS ON DEFENDER:STRONGEST)
+  // =========================================================================
+  const u1PassCases: Array<[string, string, string]> = [
+    ['Psalm 110:1 WITH title', 'Psalm 110:1 is cited.', `Psalm 110:1 "${PS_110_1_KJV}"`],
+    ['Psalm 110:1 WITHOUT title', 'Psalm 110:1 is cited.', `Psalm 110:1 "${PS_110_1_NO_TITLE}"`],
+    ['Hebrews 12:15 WITH ellipsis margin note', 'Hebrews 12:15 is cited.', `Hebrews 12:15 "${HEB_12_15_KJV}"`],
+    ['Hebrews 12:15 WITHOUT margin note', 'Hebrews 12:15 is cited.', `Hebrews 12:15 "${HEB_12_15_NO_NOTE}"`],
+    ['1 Corinthians 5:7 WITH colon-less note after :', '1 Corinthians 5:7 is cited.', `1 Corinthians 5:7 "${COR1_5_7_KJV}"`],
+    ['1 Corinthians 5:7 WITHOUT margin note', '1 Corinthians 5:7 is cited.', `1 Corinthians 5:7 "${COR1_5_7_NO_NOTE}"`],
+    ['Micah 5:4 WITH colon-less note after .', 'Micah 5:4 is cited.', `Micah 5:4 "${MIC_5_4_KJV}"`],
+    ['Micah 5:4 WITHOUT margin note', 'Micah 5:4 is cited.', `Micah 5:4 "${MIC_5_4_NO_NOTE}"`],
+    ['Luke 10:22 WITH plain note after .', 'Luke 10:22 is cited.', `Luke 10:22 "${LUKE_10_22_KJV}"`],
+    ['Luke 10:22 WITHOUT note', 'Luke 10:22 is cited.', `Luke 10:22 "${LUKE_10_22_NO_NOTE}"`],
+    ['Luke 17:36 WITH plain note after .', 'Luke 17:36 is cited.', `Luke 17:36 "${LUKE_17_36_KJV}"`],
+    ['Luke 17:36 WITHOUT note', 'Luke 17:36 is cited.', `Luke 17:36 "${LUKE_17_36_NO_NOTE}"`],
+    ['Romans 11:7 WITH no-stop trailing colon note', 'Romans 11:7 is cited.', `Romans 11:7 "${ROM_11_7_KJV}"`],
+    ['Romans 11:7 WITHOUT no-stop trailing colon note', 'Romans 11:7 is cited.', `Romans 11:7 "${ROM_11_7_NO_NOTE}"`],
+    ['Isaiah 6:13 WITH supplied words and NO brackets', 'Isaiah 6:13 is cited.', `Isaiah 6:13 "${ISA_6_13_NO_BRACKETS}"`],
+    ['Isaiah 6:13 WITH supplied words and brackets', 'Isaiah 6:13 is cited.', `Isaiah 6:13 "${ISA_6_13_KJV}"`],
+    ['Job 36:5 WITH supplied words and NO brackets', 'Job 36:5 is cited.', `Job 36:5 "${JOB_36_5_NO_BRACKETS}"`],
+    ['Job 36:5 WITH supplied words and brackets', 'Job 36:5 is cited.', `Job 36:5 "${JOB_36_5_KJV}"`],
+  ];
+  for (const [label, line, l1] of u1PassCases) {
+    assert.deepEqual(checkSingleL1(line, l1), [], `U1 PASS (${label}) must have 0 defects`);
+  }
+
+  // =========================================================================
+  // U1 FAILING CASES (ALL MUST FAULT WITH L1_VERSE_TEXT_MISMATCH)
+  // =========================================================================
+  const u1FailCases: Array<[string, string, string]> = [
+    [
+      'Psalm 110:1 cut last words',
+      'Psalm 110:1 is cited.',
+      'Psalm 110:1 "The LORD said unto my Lord, Sit thou at my right hand."',
+    ],
+    [
+      'Psalm 110:1 title only (no verse body)',
+      'Psalm 110:1 is cited.',
+      'Psalm 110:1 "[A Psalm of David.]"',
+    ],
+    [
+      'Isaiah 6:13 omitting in-body supplied words "their leaves: so"',
+      'Isaiah 6:13 is cited.',
+      `Isaiah 6:13 "${ISA_6_13_OMIT_SUPPLIED}"`,
+    ],
+    [
+      'Job 36:5 omitting in-body supplied words "any: he is"',
+      'Job 36:5 is cited.',
+      `Job 36:5 "${JOB_36_5_OMIT_SUPPLIED}"`,
+    ],
+    [
+      'Hebrews 12:15 body ellipsis even with trailing note',
+      'Hebrews 12:15 is cited.',
+      'Hebrews 12:15 "Looking diligently ... and thereby many be defiled; [fail...; or, fall from]"',
+    ],
+  ];
+  for (const [label, line, l1] of u1FailCases) {
+    const defs = checkSingleL1(line, l1);
+    assert.ok(
+      defs.some(d => d.code === 'L1_VERSE_TEXT_MISMATCH'),
+      `U1 FAIL (${label}) must fault with L1_VERSE_TEXT_MISMATCH`,
+    );
+  }
+
+  // =========================================================================
+  // U3 PASSING & FAILING CASES (RUN 69, ORDINAL, PAREN, BARE CH:V, RUN 76)
+  // =========================================================================
+  // 1) Real stored Run 69 (`inputs/ts69/checkpoint.json`): 1 Corinthians 7:4 & 1 Samuel 2:20 whole -> PASS!
+  const ts69Refs = extractStatementRecordVerseRefs(ts69.rounds);
+  assert.equal(ts69Refs.has('1 corinthians 7:4'), true, 'U3: Run 69 must include 1 corinthians 7:4');
+  assert.equal(ts69Refs.has('1 samuel 2:20'), true, 'U3: Run 69 must include 1 samuel 2:20');
+  const cr2Line69 = String(ts69.rounds.CR2 || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.includes('7:4 carries'))!;
+  assert.ok(cr2Line69, 'Run 69 CR2 line with 7:4 must exist');
+  const run69Res = validateJudgeStatement(
+    [
+      {
+        side: 'DEFENDER',
+        point: 'STRONGEST',
+        round: 'CR2',
+        line: cr2Line69,
+        layers: {
+          l1: `1 Corinthians 7:4 "${COR1_7_4_KJV}"`,
+          l2: 'NOT LAID',
+          l3: '1 Corinthians 7:3',
+          l4: 'Grounded on L1.',
+        },
+      },
+      {
+        side: 'DEFENDER',
+        point: 'WEAKEST',
+        round: 'CR2',
+        line: cr2Line69,
+        layers: {
+          l1: `1 Samuel 2:20 "${SAM1_2_20_NO_NOTE}"`,
+          l2: 'NOT LAID',
+          l3: '1 Samuel 2:21',
+          l4: 'Grounded on L1.',
+        },
+      },
+    ],
+    ts69.rounds,
+    u1KjvFn,
+  );
+  assert.deepEqual(
+    run69Res.defects.filter(d => d.slot === 'DEFENDER:STRONGEST' || d.slot === 'DEFENDER:WEAKEST'),
+    [],
+    'U3 PASS: Run 69 1 Corinthians 7:4 and 1 Samuel 2:20 whole must pass with 0 defects',
+  );
+
+  // 2) Word-ordinal `"First Samuel 2:20"` -> PASS!
+  assert.deepEqual(
+    checkSingleL1('First Samuel 2:20 names her husband Elkanah.', `1 Samuel 2:20 "${SAM1_2_20_NO_NOTE}"`),
+    [],
+    'U3 PASS: "First Samuel 2:20" must pass',
+  );
+
+  // 3) Parenthesized `"Leviticus (18:23; 19:19; 20:16)"` -> all 3 PASS!
+  const levParenLine = 'Leviticus (18:23; 19:19; 20:16) lays down the rule.';
+  assert.deepEqual(checkSingleL1(levParenLine, `Leviticus 18:23 "${LEV_18_23_KJV}"`), []);
+  assert.deepEqual(checkSingleL1(levParenLine, `Leviticus 19:19 "${LEV_19_19_KJV}"`), []);
+  assert.deepEqual(checkSingleL1(levParenLine, `Leviticus 20:16 "${LEV_20_16_KJV}"`), []);
+
+  // 4) Parenthesized continuation `"1 Corinthians 15:38-39 (and 15:37"` -> 1 Corinthians 15:37 PASS!
+  assert.deepEqual(
+    checkSingleL1(
+      '1 Corinthians 15:38-39 (and 15:37 sets bare grain).',
+      `1 Corinthians 15:37 "${COR1_15_37_KJV}"`,
+    ),
+    [],
+    'U3 PASS: "1 Corinthians 15:38-39 (and 15:37" must pass for 1 Corinthians 15:37',
+  );
+
+  // 5) Genesis 1:1 in Run 76 -> STILL FAULT! (And book-attached `John 1:1` next to `Genesis 2:7` must NOT leak `genesis 1:1`!)
+  assert.equal(
+    extractStatementRecordVerseRefs(ts76.rounds).has('genesis 1:1'),
+    false,
+    'U3 FAIL GUARD: Run 76 must STILL NOT contain genesis 1:1',
+  );
+  const crossBookRefs = extractStatementRecordVerseRefs({ CR1: 'Genesis 2:7 and John 1:1.' });
+  assert.equal(
+    crossBookRefs.has('genesis 1:1'),
+    false,
+    'U3 FAIL GUARD: book-attached John 1:1 must NOT leak into genesis 1:1',
+  );
+  const gen76Line = String(ts76.rounds.CR1 || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.length > 30)!;
+  const gen76Defs = checkSingleL1(gen76Line, `Genesis 1:1 "${GEN_1_1_KJV}"`, ts76.rounds as Record<string, string>);
+  assert.ok(
+    gen76Defs.some(d => d.code === 'L1_VERSE_TEXT_MISMATCH'),
+    'U3 FAIL GUARD: Genesis 1:1 in Run 76 must STILL fault as L1_VERSE_TEXT_MISMATCH',
+  );
 });

@@ -1053,10 +1053,41 @@ function isWholeStatementLineInRound(roundText: string, quotedLine: string, expe
   return false;
 }
 
-function stripKjvMarginNotes(s: string): string {
-  // Strip 1611 KJV margin notes (`[conceived: Gr. begotten]`, `[they...: or, his name shall be called]`)
-  // while preserving translator-supplied italic words (`[is]`, `[man]`, `[to be]`).
-  return String(s || '').replace(/\[[^\]\n]*:[^\]\n]*\]/g, ' ');
+/**
+ * Step 2 Rev 6 (`WALL-16789` / `WALL-16791` / `WALL-16793` / `WALL-16794` U1):
+ * Strips an optional leading bracketed Psalm title (`[A Psalm of David.]`) ONLY when checking
+ * a Psalm verse 1 (`isPsalmVerse1 === true`).
+ */
+export function stripLeadingPsalmTitle(s: string, isPsalmVerse1 = false): string {
+  const raw = String(s || '').trim();
+  if (!isPsalmVerse1) return raw;
+  return raw.replace(/^\s*\[[^\]\n]+\]\s*/, '').trim();
+}
+
+/**
+ * Step 2 Rev 6 (`WALL-16789` / `WALL-16791` / `WALL-16793` / `WALL-16794` U1 -- whole-verse statement check ONLY):
+ * 1. Strips an optional leading bracketed Psalm title when `isPsalmVerse1 === true`.
+ * 2. Strips any trailing `[...]` margin-note bracket block(s) standing after the verse's last stop
+ *    (all 7 marks per `WALL-16794`: `. ? ! : ; , )`), so margin notes without colons (e.g. 1 Cor 5:7,
+ *    Micah 5:4, Luke 10:22, Luke 17:36) and notes containing `...` (e.g. Hebrews 12:15) are optional
+ *    and never trigger a false ellipsis fault.
+ * 3. Only where a row has no stop before a trailing bracket (e.g. Romans 11:7 `[blinded: or, hardened]`),
+ *    falls back to stripping trailing colon margin brackets while keeping all mid-verse translator-supplied
+ *    brackets (`[is]`, `[their leaves: so]` in Isaiah 6:13, `[any: he is]` in Job 36:5) strictly required.
+ */
+export function stripStatementOptionalVerseBrackets(s: string, isPsalmVerse1 = false): string {
+  let out = stripLeadingPsalmTitle(s, isPsalmVerse1);
+  const afterStop = out.replace(/([.?!:;,)]["'\u201D\u2019]*)(?:\s*\[[^\]\n]+\])+\s*$/, '$1');
+  if (afterStop !== out) {
+    out = afterStop.trim();
+  } else {
+    let prev: string;
+    do {
+      prev = out;
+      out = out.replace(/\s*\[[^\]\n]*:[^\]\n]*\]([.?!:;]?)\s*$/, '$1').trim();
+    } while (out !== prev);
+  }
+  return out;
 }
 
 function extractStatementL1QuoteSegment(l1: string): string {
@@ -1072,43 +1103,25 @@ function extractStatementL1QuoteSegment(l1: string): string {
 }
 
 /**
- * Step 2 Rev 5 (`WALL-16778` Q3 + `WALL-16780` + `WALL-16782`): collects every canonical KJV verse
- * reference laid anywhere in the debate rounds, building on `extractAllCanonicalKjvRefs` (ranges
- * like `Luke 1:31-34` and comma lists like `Judges 13:3, 5, 7`) and additionally propagating the
- * preceding book across follow-up `chapter:verse` continuations (`Hosea 1:3, 1:6`, `Acts 1:8; 8:24`,
- * `Leviticus 18:23 and 20:16`) and treating trailing `and <verse>` (`Exodus 22:16, 17 and 18`) as a comma.
+ * Step 2 Rev 5/6 (`WALL-16778` Q3 + `WALL-16780` + `WALL-16782` + `WALL-16791` U3):
+ * Collects every canonical KJV verse reference laid anywhere in the debate rounds without touching
+ * shared `extractAllCanonicalKjvRefs`. Processes each round independently:
+ * 1. Normalizes word-ordinals (`First`/`Second`/`Third`) before numbered books to `1`/`2`/`3`.
+ * 2. Treats trailing `and <verse>` (`Exodus 22:16, 17 and 18`) as a comma without digit backtracking
+ *    or mangling numbered books (`Acts 2:30 and 2 Samuel 7:12`).
+ * 3. Propagates the preceding canonical book across adjacent `ch:v` continuations (`Hosea 1:3, 1:6, 1:8`).
+ * 4. For any remaining bare `chapter:verse` (no adjacent book name, e.g. `1 Corinthians 7:3: ... and 7:4`,
+ *    `Leviticus (18:23; 19:19; 20:16)`, `1 Corinthians 15:38-39 (and 15:37`), counts it as laid for
+ *    every canonical book named in that same round (skipping clock times and chapter/verse 0).
  */
 export function extractStatementRecordVerseRefs(
   rounds: Record<string, string | null | undefined>,
 ): Set<string> {
-  const raw = Object.values(rounds || {})
-    .filter(Boolean)
-    .join('\n');
-  if (!raw.trim()) return new Set();
-
-  // 1) Treat `"and"` before a trailing verse number (`"Exodus 22:16, 17 and 18"`, `"Judges 13:3, 5, and 7 establish..."`)
-  //    as a comma, anchoring full digits `(?!\d)` so we NEVER backtrack digits (`"18:23 and 20:16"` -> never `18:2`),
-  //    skipping `ch:v` continuations (`after` starts with `:`), and skipping numbered books (`"Acts 2:30 and 2 Samuel 7:12"`).
-  let expanded = raw.replace(
-    /(\d{1,3})\s*,?\s+and\s+(\d{1,3})(?!\d)/gi,
-    (full, v1: string, v2: string, offset: number, src: string) => {
-      const after = src.slice(offset + full.length);
-      if (/^\s*:/.test(after)) return full;
-      if (/^[1-3]$/.test(v2)) {
-        const mBook = after.match(/^\s+([A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+\d{1,3}:\d{1,3}/);
-        if (mBook && extractAllCanonicalKjvRefs(`${v2} ${mBook[1]} 1:1`).some(r => r.book.startsWith(`${v2} `))) {
-          return full;
-        }
-      }
-      return `${v1}, ${v2}`;
-    },
-  );
-
-  // 2) Propagate preceding canonical book across follow-up `chapter:verse` continuations
-  //    separated by `,`, `;`, or `and` (without mutating `extractAllCanonicalKjvRefs`).
-  //    Each comma-verse item guards `(?!\d|\s*:)` so `, 1:8` in `"Hosea 1:3, 1:6, 1:8"` is NEVER
-  //    eaten as verse `1` of the prior `ch:v`!
-  const extraParts: string[] = [];
+  const WORD_ORDINAL_MAP: Readonly<Record<string, string>> = {
+    first: '1',
+    second: '2',
+    third: '3',
+  };
   const verseSpanAtom =
     '\\d{1,3}:\\d{1,3}(?:\\s*[-\\u2013]\\s*\\d{1,3})?(?:\\s*,\\s*\\d{1,3}(?!\\d|\\s*:)(?:\\s*[-\\u2013]\\s*\\d{1,3}(?!\\d|\\s*:))?)*';
   const contRe = new RegExp(
@@ -1116,26 +1129,115 @@ export function extractStatementRecordVerseRefs(
     'gi',
   );
   const spanRe = new RegExp(`(?:[,;]\\s*(?:and\\s+)?|\\band\\s+)(${verseSpanAtom})`, 'gi');
-  let cm: RegExpExecArray | null;
-  while ((cm = contRe.exec(expanded)) !== null) {
-    const probe = extractAllCanonicalKjvRefs(`${cm[1]} ${cm[2]}`);
-    if (probe.length === 0) continue;
-    const canonBook = probe[probe.length - 1].book;
-    const tail = cm[3];
-    spanRe.lastIndex = 0;
-    let sm: RegExpExecArray | null;
-    while ((sm = spanRe.exec(tail)) !== null) {
-      extraParts.push(`${canonBook} ${sm[1]}`);
-    }
-  }
-  if (extraParts.length > 0) {
-    expanded = `${expanded}\n${extraParts.join('\n')}`;
-  }
+  const bareSpanRe = new RegExp(`\\b(${verseSpanAtom})`, 'g');
+  const parenBookRe = /((?:[1-3]\s+)?(?:[A-Za-z]+\s+of\s+(?:the\s+)?[A-Za-z]+|[A-Za-z]+\.?))\s*\(\s*\d{1,3}:\d{1,3}/g;
+  const namedBookTokenRe = /\b(?:[1-3]\s+[A-Z][a-z]+\.?|Job|[A-Z][a-z]{3,}(?:\s+of\s+(?:the\s+)?[A-Z][a-z]+)?)\b/g;
 
   const set = new Set<string>();
-  for (const r of extractAllCanonicalKjvRefs(expanded)) {
-    if (r.key) set.add(r.key);
+
+  for (const roundVal of Object.values(rounds || {})) {
+    const raw = String(roundVal || '');
+    if (!raw.trim()) continue;
+
+    // 1) Word-ordinal numbered books (`"First Samuel 2:20"` -> `"1 Samuel 2:20"`).
+    const roundOrd = raw.replace(
+      /\b(first|second|third)\s+(?=(?:sam(?:uel)?|kings|kgs?|chr(?:on(?:icles)?)?|cor(?:inthians)?|thess(?:alonians)?|tim(?:othy)?|pet(?:er)?|john|jn|esdras|macc(?:abees)?)\.?\b)/gi,
+      (_full, ord: string) => `${WORD_ORDINAL_MAP[ord.toLowerCase()]} `,
+    );
+
+    // 2) Treat `"and"` before a trailing verse number as a comma (guarding `:` and numbered books).
+    let expanded = roundOrd.replace(
+      /(\d{1,3})\s*,?\s+and\s+(\d{1,3})(?!\d)/gi,
+      (full, v1: string, v2: string, offset: number, src: string) => {
+        const after = src.slice(offset + full.length);
+        if (/^\s*:/.test(after)) return full;
+        if (/^[1-3]$/.test(v2)) {
+          const mBook = after.match(/^\s+([A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+\d{1,3}:\d{1,3}/);
+          if (mBook && extractAllCanonicalKjvRefs(`${v2} ${mBook[1]} 1:1`).some(r => r.book.startsWith(`${v2} `))) {
+            return full;
+          }
+        }
+        return `${v1}, ${v2}`;
+      },
+    );
+
+    // 3) Propagate preceding canonical book across adjacent `chapter:verse` continuations, and
+    //    mask matched continuation spans out of `bareScanSource` so they stay bound to their own book.
+    const extraParts: string[] = [];
+    const contRanges: Array<[number, number]> = [];
+    contRe.lastIndex = 0;
+    let cm: RegExpExecArray | null;
+    while ((cm = contRe.exec(expanded)) !== null) {
+      const probe = extractAllCanonicalKjvRefs(`${cm[1]} ${cm[2]}`);
+      if (probe.length === 0) continue;
+      const canonBook = probe[probe.length - 1].book;
+      contRanges.push([cm.index, cm.index + cm[0].length]);
+      const tail = cm[3];
+      spanRe.lastIndex = 0;
+      let sm: RegExpExecArray | null;
+      while ((sm = spanRe.exec(tail)) !== null) {
+        extraParts.push(`${canonBook} ${sm[1]}`);
+      }
+    }
+
+    let bareScanSource = expanded;
+    if (contRanges.length > 0) {
+      const chars = bareScanSource.split('');
+      for (const [start, end] of contRanges) {
+        for (let i = start; i < end; i++) chars[i] = ' ';
+      }
+      bareScanSource = chars.join('');
+    }
+
+    if (extraParts.length > 0) {
+      expanded = `${expanded}\n${extraParts.join('\n')}`;
+    }
+
+    // 4) Collect explicit refs AND every canonical book named in this round.
+    const booksInRound = new Set<string>();
+    for (const r of extractAllCanonicalKjvRefs(expanded)) {
+      if (r.key) set.add(r.key);
+      if (r.book) booksInRound.add(r.book);
+    }
+    parenBookRe.lastIndex = 0;
+    let pm: RegExpExecArray | null;
+    while ((pm = parenBookRe.exec(roundOrd)) !== null) {
+      const probe = extractAllCanonicalKjvRefs(`${pm[1]} 1:1`);
+      if (probe.length > 0) booksInRound.add(probe[probe.length - 1].book);
+    }
+    namedBookTokenRe.lastIndex = 0;
+    let nm: RegExpExecArray | null;
+    while ((nm = namedBookTokenRe.exec(roundOrd)) !== null) {
+      const probe = extractAllCanonicalKjvRefs(`${nm[0]} 1:1`);
+      if (probe.length > 0) booksInRound.add(probe[probe.length - 1].book);
+    }
+
+    // 5) Round-scoped bare `chapter:verse` expansion (`WALL-16791` U3):
+    //    any `chapter:verse` with NO adjacent book name counts as laid for every book named in this round.
+    if (booksInRound.size > 0) {
+      bareSpanRe.lastIndex = 0;
+      let bm: RegExpExecArray | null;
+      while ((bm = bareSpanRe.exec(bareScanSource)) !== null) {
+        const span = bm[1];
+        if (/^0+:|\d+:0+(?!\d)/.test(span)) continue;
+        const before = bareScanSource.slice(Math.max(0, bm.index - 45), bm.index);
+        const after = bareScanSource.slice(bm.index + bm[0].length, bm.index + bm[0].length + 12);
+        // Skip HH:MM:SS timestamps and clock times (`18:47 CST`, `10:30 AM`).
+        if (/\d:\s*$/.test(before) || /^:\d/.test(after)) continue;
+        if (/^\s*(?:CST|CDT|EST|EDT|MST|MDT|PST|PDT|UTC|GMT|AM|PM|Z)\b/i.test(after)) continue;
+        // Skip if immediately preceded by a canonical book name (already book-attached, e.g. `John 1:1`).
+        const tailM = before.match(/([A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+){0,4})\s+$/);
+        if (tailM && extractAllCanonicalKjvRefs(`${tailM[1]} ${span}`).length > 0) continue;
+
+        for (const book of booksInRound) {
+          for (const r of extractAllCanonicalKjvRefs(`${book} ${span}`)) {
+            if (r.key) set.add(r.key);
+          }
+        }
+      }
+    }
   }
+
   return set;
 }
 
@@ -1237,7 +1339,8 @@ export function validateJudgeStatement(
         recordRefSet.size > 0 ? refsToCheck.filter(ref => !recordRefSet.has(ref)) : [];
 
       const l1SegRaw = extractStatementL1QuoteSegment(l1);
-      const l1SegNoMargin = stripKjvMarginNotes(l1SegRaw);
+      const isPsalmVerse1 = refsToCheck.some(r => /^psalms?\s+\d+:1$/i.test(r));
+      const l1SegNoMargin = stripStatementOptionalVerseBrackets(l1SegRaw, isPsalmVerse1);
       const l1SegNorm = normQuoteCompare(l1SegNoMargin);
       const hasEllipsis = /(?:\.{2,}|\u2026)/.test(l1SegNoMargin);
 

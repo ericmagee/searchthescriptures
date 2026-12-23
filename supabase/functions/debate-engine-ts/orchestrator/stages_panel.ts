@@ -106,6 +106,8 @@ import {
   parseStatementOnlyJson,
   renderLedgerMarkdown,
   resolveValidatedReconAcceptGrade,
+  stripLeadingPsalmTitle,
+  stripStatementOptionalVerseBrackets,
   validateJudgeLedger,
   validateJudgeStatement,
   type CanonicalChecklist,
@@ -1160,9 +1162,6 @@ export function buildWaveBjKjvCheckFn(
     return undefined;
   }
 
-  const stripMarginNotes = (s: string): string =>
-    String(s || '').replace(/\[[^\]\n]*:[^\]\n]*\]/g, ' ');
-
   const normKjv = (s: string) =>
     String(s || '')
       .replace(/[\[\]]/g, '')
@@ -1200,15 +1199,36 @@ export function buildWaveBjKjvCheckFn(
         );
 
     if (wholeVerse) {
-      // Q3 (`WALL-16776` T2 / `WALL-16778` Q3): statement `l1` requires the WHOLE exact KJV verse
-      // (1611 margin notes `[...: ...]` optional; bare ref, cut verse, and `...`/`…` splices faulted).
-      const segNoMargin = stripMarginNotes(primarySeg);
-      if (/(?:\.{2,}|\u2026)/.test(segNoMargin)) return 'MISMATCH';
-      const quotedNoMarginNorm = normKjv(segNoMargin);
-      const quotedWithMarginNorm = normKjv(primarySeg);
-      if (!quotedNoMarginNorm) return 'MISMATCH';
-      const kjvNoMarginNorm = normKjv(stripMarginNotes(joinedKjv));
-      if (quotedNoMarginNorm === kjvNoMarginNorm || quotedWithMarginNorm === kjvNorm) {
+      // Q3 + U1 (`WALL-16776` T2 / `WALL-16778` Q3 / `WALL-16789` / `WALL-16791` / `WALL-16793` / `WALL-16794`):
+      // statement `l1` requires the WHOLE exact KJV verse; optional leading Psalm verse-1 title and
+      // optional trailing margin notes (after any of the 7 stop marks `. ? ! : ; , )`, or trailing colon
+      // note when no stop precedes it) are accepted either included or omitted; in-body supplied words
+      // (`[is]`, `[their leaves: so]`, `[any: he is]`) remain strictly required; dots inside an optional
+      // margin note (e.g. Hebrews 12:15) are never treated as an omission.
+      const isPsalm1Ref = (r: { book: string; verse: number }): boolean =>
+        /^psalms?$/i.test(r.book) && r.verse === 1;
+      const anyPsalm1 = refs.some(isPsalm1Ref);
+      const segStripped = stripStatementOptionalVerseBrackets(primarySeg, anyPsalm1);
+      if (/(?:\.{2,}|\u2026)/.test(segStripped)) return 'MISMATCH';
+      const segStrippedNorm = normKjv(segStripped);
+      const quotedRawNorm = normKjv(primarySeg);
+      if (!segStrippedNorm || !quotedRawNorm) return 'MISMATCH';
+
+      const kjvNoTrailNorm = normKjv(
+        verseTexts.map(t => stripStatementOptionalVerseBrackets(t, false)).join(' '),
+      );
+      const kjvNoTitleNorm = anyPsalm1
+        ? normKjv(verseTexts.map((t, i) => stripLeadingPsalmTitle(t, isPsalm1Ref(refs[i]))).join(' '))
+        : kjvNorm;
+      const kjvStrippedNorm = normKjv(
+        verseTexts.map((t, i) => stripStatementOptionalVerseBrackets(t, isPsalm1Ref(refs[i]))).join(' '),
+      );
+      if (
+        quotedRawNorm === kjvNorm ||
+        quotedRawNorm === kjvNoTrailNorm ||
+        quotedRawNorm === kjvNoTitleNorm ||
+        quotedRawNorm === kjvStrippedNorm
+      ) {
         return 'OK';
       }
       return 'MISMATCH';
