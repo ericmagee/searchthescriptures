@@ -830,3 +830,139 @@ test('P93-5 (STORED RAW-REPLY REPLAY ACROSS ALL 11 PAID-TEST READINGS): Exact ma
   assert.equal(r73Dr3.status, 'DISPUTED');
   assert.equal(r73Dr3.count, 0);
 });
+
+test('P93-6 (W4 WALL-17063 F1 REGRESSION): Model-supplied shifted/reversed step1_idx in raw P1 JSON never misroutes P2 flags when no P3 runs', async () => {
+  const q1 = 'Without any human father, Mary herself carries the Davidic flesh line straight from Judah into Christ.';
+  const q2 = 'Because no man begat him, therefore Davidic flesh reaches Christ strictly through his mother alone in this step.';
+  const q3 = 'Alternate unshown line claiming Mary held the throne oath independently of Joseph.';
+
+  const makeThreeShiftedEntries = (rawIdxs: [number, number, number]) => [
+    mkEntry('DEFENDER', 'CR1', q1, 'CLASS 1', {
+      step1_idx: rawIdxs[0],
+      card: {
+        l1_verse: 'Luke 1:27',
+        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l3_support: 'NONE_CITED',
+        l4_footing: {
+          tagged_l4: true,
+          lower_layers_shown: 1,
+          presupposes_final_answer: true,
+          disputed_ground_used: 'Without any human father',
+        },
+        establishment: 'Entry 1.',
+      },
+    }),
+    mkEntry('DEFENDER', 'CR2', q2, 'CLASS 1', {
+      step1_idx: rawIdxs[1],
+      card: {
+        l1_verse: 'Galatians 4:4',
+        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l3_support: 'NONE_CITED',
+        l4_footing: {
+          tagged_l4: true,
+          lower_layers_shown: 2,
+          presupposes_final_answer: true,
+          disputed_ground_used: 'Because no man begat him',
+        },
+        establishment: 'Entry 2 (Mary step).',
+      },
+    }),
+    mkEntry('DEFENDER', 'CR2', q3, 'CLASS 2', {
+      step1_idx: rawIdxs[2],
+      card: {
+        l1_verse: 'Matthew 1:18',
+        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l3_support: 'NONE_CITED',
+        l4_footing: {
+          tagged_l4: false,
+          lower_layers_shown: 1,
+          presupposes_final_answer: false,
+          disputed_ground_used: null,
+        },
+        establishment: 'Entry 3 (flagged by backup).',
+      },
+    }),
+  ];
+
+  // Case A: Raw P1 JSON carries 1-based step1_idx [1, 2, 3]; backup flags canonical step1_idx=2 (3rd entry, unverified so no P3 runs).
+  // Entry 0 (q1) and Entry 1 (q2, Mary step) MUST stay OPEN count=1; Entry 2 (q3) MUST be DISPUTED count=0!
+  {
+    const transports = makeMockTransports(async req => {
+      if (req.stage === 'BAD_TESTIMONY_P1_R2_GLM') {
+        return { text: JSON.stringify({ entries: makeThreeShiftedEntries([1, 2, 3]) }), finish_reason: 'stop' };
+      }
+      if (req.stage === 'BAD_TESTIMONY_P1_R2_LUNA') {
+        return { text: JSON.stringify({ entries: [] }), finish_reason: 'stop' };
+      }
+      if (req.stage === 'BAD_TESTIMONY_P2_R2_LUNA') {
+        return {
+          text: JSON.stringify({
+            flags: [
+              {
+                step1_idx: 2,
+                flag_type: 'FLAG_FALSE_POSITIVE',
+                reason_code: 'NOT_A_FAULT',
+                evidence_quote: 'UNVERIFIED QUOTE SO NO P3 RUNS',
+                explanation: 'Objecting to 3rd entry only.',
+              },
+            ],
+          }),
+          finish_reason: 'stop',
+        };
+      }
+      throw new Error(`Unexpected stage: ${req.stage}`);
+    });
+
+    const s1 = await stagePhase2ReadingsStep1(makeBaseCp(), transports, 2, []);
+    const s2 = await stagePhase2ReadingsStep2(s1, transports, 2);
+    const ledger = s2.bad_testimony_dashboard?.phase2_ledger || [];
+    assert.equal(ledger.length, 3);
+    assert.equal(ledger.find(e => e.quote === q1)!.status, 'OPEN');
+    assert.equal(ledger.find(e => e.quote === q1)!.count, 1);
+    assert.equal(ledger.find(e => e.quote === q2)!.status, 'OPEN', 'F1: Mary step (canonical idx 1) must NOT be falsely DISPUTED by flag on idx 2');
+    assert.equal(ledger.find(e => e.quote === q2)!.count, 1);
+    assert.equal(ledger.find(e => e.quote === q3)!.status, 'DISPUTED', 'F1: flagged 3rd entry (canonical idx 2) must stay DISPUTED');
+    assert.equal(ledger.find(e => e.quote === q3)!.count, 0);
+  }
+
+  // Case B: Raw P1 JSON carries reversed step1_idx [2, 1, 0]; backup flags canonical step1_idx=0 (1st entry).
+  // Objection on 1st entry (q1) MUST NOT be hidden; q1 MUST stay DISPUTED while q2 and q3 stand OPEN!
+  {
+    const transports = makeMockTransports(async req => {
+      if (req.stage === 'BAD_TESTIMONY_P1_R2_GLM') {
+        return { text: JSON.stringify({ entries: makeThreeShiftedEntries([2, 1, 0]) }), finish_reason: 'stop' };
+      }
+      if (req.stage === 'BAD_TESTIMONY_P1_R2_LUNA') {
+        return { text: JSON.stringify({ entries: [] }), finish_reason: 'stop' };
+      }
+      if (req.stage === 'BAD_TESTIMONY_P2_R2_LUNA') {
+        return {
+          text: JSON.stringify({
+            flags: [
+              {
+                step1_idx: 0,
+                flag_type: 'FLAG_FALSE_POSITIVE',
+                reason_code: 'NOT_A_FAULT',
+                evidence_quote: 'UNVERIFIED QUOTE SO NO P3 RUNS',
+                explanation: 'Objecting to 1st entry only.',
+              },
+            ],
+          }),
+          finish_reason: 'stop',
+        };
+      }
+      throw new Error(`Unexpected stage: ${req.stage}`);
+    });
+
+    const s1 = await stagePhase2ReadingsStep1(makeBaseCp(), transports, 2, []);
+    const s2 = await stagePhase2ReadingsStep2(s1, transports, 2);
+    const ledger = s2.bad_testimony_dashboard?.phase2_ledger || [];
+    assert.equal(ledger.length, 3);
+    assert.equal(ledger.find(e => e.quote === q1)!.status, 'DISPUTED', 'F1: reversed raw step1_idx must NEVER hide objection on canonical idx 0');
+    assert.equal(ledger.find(e => e.quote === q1)!.count, 0);
+    assert.equal(ledger.find(e => e.quote === q2)!.status, 'OPEN');
+    assert.equal(ledger.find(e => e.quote === q2)!.count, 1);
+    assert.equal(ledger.find(e => e.quote === q3)!.status, 'OPEN');
+    assert.equal(ledger.find(e => e.quote === q3)!.count, 1);
+  }
+});

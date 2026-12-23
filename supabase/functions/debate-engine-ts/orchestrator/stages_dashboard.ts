@@ -1576,6 +1576,11 @@ export async function stagePhase2ReadingsStep1(
     lex.map,
     { enforceClass1DisputedGround: true },
   );
+  // W4 WALL-17063 F1: ignore any model-supplied step1_idx/orig_step1_idx in raw P1 JSON so
+  // orig_step1_idx always matches the canonical Step 1 index shown to the backup in P2.
+  for (const e of adminStep1Validation.kept) {
+    e.orig_step1_idx = e.step1_idx;
+  }
   const backupStep1Validation = validateCardsDeterministic(
     lunaP1.parsedObj.entries as unknown[],
     cappedRounds,
@@ -1883,7 +1888,7 @@ export async function stagePhase2ReadingsStep2(
     }
 
     ledger = matchDualReaderEntries(
-      adminStep1Validation.kept,
+      adminStep1Validation.kept.map(e => ({ ...e, orig_step1_idx: e.step1_idx })),
       backupStep1Validation.kept,
       ledger,
       afterRound,
