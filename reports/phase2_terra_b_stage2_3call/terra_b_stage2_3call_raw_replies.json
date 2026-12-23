@@ -1,0 +1,97 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "terra_b": "51f09c441",
+    "p2_arm_one": "6b24fd11f",
+    "stage1_raw": "ff880c57c",
+    "engine_validator": "29bf724e6"
+  },
+  "generated_at": "2026-12-23T19:00:06.980Z",
+  "model_sent": "gpt-6.1-terra",
+  "posture_d6_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+  "posture_d6_newlines": 59,
+  "p2_md5": "6cd3e51b4a2cde661f708454ff554036",
+  "inputs_md5": "d36c9f24eca3469ceabad8c541e42dd0",
+  "signing_call": {
+    "stage": "ACCEPT_READER_POSTURE_TERRA_B_S2",
+    "model": "gpt-6.1-terra",
+    "model_sent": "gpt-6.1-terra",
+    "model_returned": "gpt-6.1-terra",
+    "posture_sent_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+    "posture_sent_newlines": 59,
+    "posture_md5_ok": true,
+    "accepted": true,
+    "fallback_system_head_used": false,
+    "elapsed_ms": 3860,
+    "output_chars": 503,
+    "raw_text": "R1. I will use only the permitted sources.\nR2. I will read each line in context, not count words alone.\nR3. I will apply the four layers as defined.\nR4. I will not make up or fill gaps in the record.\nR5. I will apply only the rules given.\nR6. I will scrutinize both sides equally.\nR7. I will give no verdict or preference.\nR8. I will resolve reader disagreements by the words provided.\nR9. I will complete every requested item in the specified form.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+    "usage": {
+      "input_tokens": 1470,
+      "output_tokens": 186,
+      "cache_read_tokens": 0,
+      "reasoning_tokens": 48,
+      "provider_cost_usd": null,
+      "estimated_cost_usd": 0.0024,
+      "cost_source": "estimated_from_rate"
+    }
+  },
+  "calls": [
+    {
+      "id": "P2_P1_RUN72_R4_REP1",
+      "stage": "P2_P1_RUN72_R4_REP1_TERRA_A",
+      "requiredArrayKey": "flags",
+      "model": "gpt-6.1-terra",
+      "model_sent": "gpt-6.1-terra",
+      "model_returned": "gpt-6.1-terra",
+      "posture_sent_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+      "posture_md5_ok": true,
+      "posture_injected_turns": true,
+      "elapsed_ms": 3037,
+      "finish_reason": "stop",
+      "output_chars": 12,
+      "raw_text": "{\"flags\":[]}",
+      "parsed_ok": true,
+      "parse_error": null,
+      "item_count": 0,
+      "usage": {
+        "input_tokens": 50755,
+        "output_tokens": 79,
+        "cache_read_tokens": 0,
+        "reasoning_tokens": 63,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.05115,
+        "cost_source": "estimated_from_rate"
+      },
+      "error": null
+    },
+    {
+      "id": "P2_P1_RUN72_R4_REP2",
+      "stage": "P2_P1_RUN72_R4_REP2_TERRA_A",
+      "requiredArrayKey": "flags",
+      "model": "gpt-6.1-terra",
+      "model_sent": "gpt-6.1-terra",
+      "model_returned": "gpt-6.1-terra",
+      "posture_sent_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+      "posture_md5_ok": true,
+      "posture_injected_turns": true,
+      "elapsed_ms": 6285,
+      "finish_reason": "stop",
+      "output_chars": 12,
+      "raw_text": "{\"flags\":[]}",
+      "parsed_ok": true,
+      "parse_error": null,
+      "item_count": 0,
+      "usage": {
+        "input_tokens": 51144,
+        "output_tokens": 196,
+        "cache_read_tokens": 0,
+        "reasoning_tokens": 180,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.052124,
+        "cost_source": "estimated_from_rate"
+      },
+      "error": null
+    }
+  ]
+}

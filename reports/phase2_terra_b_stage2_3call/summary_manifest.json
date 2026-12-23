@@ -1,0 +1,46 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "terra_b": "51f09c441",
+    "p2_arm_one": "6b24fd11f",
+    "stage1_raw": "ff880c57c",
+    "engine_validator": "29bf724e6"
+  },
+  "generated_at": "2026-12-23T19:00:07.004Z",
+  "live_paid_calls_made": 3,
+  "model_sent": "gpt-6.1-terra",
+  "counts": {
+    "SIGNING": 1,
+    "P2": 2
+  },
+  "posture_sent_md5_match": "2/2",
+  "rates_used_per_1m_usd": {
+    "in": 1,
+    "cache_read": 0.1,
+    "out": 5
+  },
+  "costs_usd": {
+    "SIGNING": 0.0024,
+    "P2": 0.103274,
+    "TOTAL": 0.105674
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks or counts computed.",
+  "written_files": [
+    {
+      "file": "terra_b_stage2_3call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_b_stage2_3call\\terra_b_stage2_3call_raw_replies.json",
+      "bytes": 3395,
+      "md5": "00bf1a057d6212b9fc03471517e856f9"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_terra_b_stage2_3call\\sent_payload_samples.json",
+      "bytes": 362768,
+      "md5": "8b3bd9aba5408a46bbfd0dcd68953642"
+    }
+  ]
+}
