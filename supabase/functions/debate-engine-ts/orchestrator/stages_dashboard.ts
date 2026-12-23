@@ -2351,7 +2351,7 @@ export async function stagePhase2ReadingsStep2(
           ...ke.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
         ].sort((a, b) => a.num - b.num);
         if (candidateLines.length === 0) {
-          return { sideDecision, sideReadingNotes, sideWarnings, sideFailed };
+          return { side: ke.side, sideDecision, sideReadingNotes, sideWarnings, sideFailed };
         }
         const expectedP4Nums = [...new Set(candidateLines.map(c => c.num))].sort((a, b) => a - b);
         const otherKe = keystoneGrantsEntries.find(o => o.side !== ke.side) || null;
@@ -2521,15 +2521,21 @@ export async function stagePhase2ReadingsStep2(
             }; Luna=${lunaP4.record.attempt_status}: ${lunaP4.record.error || 'no error'}).`,
           );
         }
-        return { sideDecision, sideReadingNotes, sideWarnings, sideFailed };
+        return { side: ke.side, sideDecision, sideReadingNotes, sideWarnings, sideFailed };
       }),
     );
 
     const roundNotCompletePrefix = `READING AFTER ROUND ${afterRound}: NOT COMPLETE.`;
+    const entryReadingFailed = readingNotes.some(n => n.startsWith(roundNotCompletePrefix));
     for (const r of p4SideResults) {
       if (r.sideDecision) keystoneDecisions.push(r.sideDecision);
-      if (r.sideFailed && !readingNotes.some(n => n.startsWith(roundNotCompletePrefix))) {
-        readingNotes.push(failNotice);
+      if (r.sideFailed) {
+        const p4FailNotice = entryReadingFailed
+          ? `KEYSTONE CHECK AFTER ROUND ${afterRound} (${r.side}): NOT COMPLETE. Nothing is conceded from it.`
+          : `KEYSTONE CHECK AFTER ROUND ${afterRound} (${r.side}): NOT COMPLETE. Nothing is conceded from it. The entries of that reading were entered, and their headings and counts include them.`;
+        if (!readingNotes.includes(p4FailNotice)) {
+          readingNotes.push(p4FailNotice);
+        }
       }
       for (const note of r.sideReadingNotes) {
         if (!readingNotes.includes(note)) readingNotes.push(note);

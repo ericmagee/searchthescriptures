@@ -1690,3 +1690,158 @@ test('P94-10 (ITEM H -- WALL-17128 #5 / WALL-17130 #6): P4 and P5 missing-number
   assert.equal(p5CompleteStages.filter(s => s.endsWith('_MISSING')).length, 0, 'Case 5 (P5): ZERO retries when complete');
   assert.equal((resP5Complete.bad_testimony_dashboard?.phase2_reading_notes || []).length, 0, 'Case 5 (P5): ZERO not-read notes');
 });
+
+test('P94-11 (ITEM M1 -- WALL-17186 #2 / WALL-17190 / WALL-17192 #5): P4 failure after completed entry reading emits full kept-entries notice; when entry reading also failed omits kept-entries sentence', async () => {
+  const grantQuote = 'I grant that Joseph is called husband in Matthew 1:19.';
+  const makeM1Cp = (priorNotes: string[], enteredLedger: Phase2LedgerEntry[]): DebateCheckpoint => {
+    const cr1 =
+      '## DECLARED CHAIN\n1. D1: Isaiah 7:14 uses parthenos.\n2. DK: Jesus had no biological father.\n' +
+      SAMPLE_ROUNDS.CR1;
+    const dr1 =
+      '## DECLARED CHAIN\n1. C1: Seed proceeds out of David loins.\n2. CK: Joseph was the biological father.\n' +
+      SAMPLE_ROUNDS.DR1;
+    const base = makeBaseCp({
+      stage_cursor: 'BAD_TESTIMONY_DASHBOARD_STEP2',
+      rounds: {
+        CR1: cr1,
+        CR2: `${SAMPLE_ROUNDS.CR2}\n${grantQuote}`,
+        CR3: '## LINK D1\nStanding on declared chain.',
+        CR4: '## LINK D1\nDefender Round 4.',
+        DR1: dr1,
+        DR2: '## LINK C1\nStanding on seed rows.',
+        DR3: '## LINK C1\nStanding on seed rows.',
+        DR4: '## LINK C1\nChallenger Round 4.',
+      },
+    });
+    return {
+      ...base,
+      bad_testimony_dashboard: {
+        enabled: true,
+        zero_verdict_authority: true,
+        prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+        status: 'STEP1_COMPLETE',
+        config: {
+          ...DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG,
+          enabled: true,
+          partAEnabled: true,
+          readingsEnabled: true,
+          concedeByCountEnabled: true,
+        },
+        keystone_grants_entries: [
+          {
+            side: 'DEFENDER',
+            keystone_id: 'DK',
+            keystone_round: 'CR1',
+            keystone_line: 'Jesus had no biological father.',
+            grants: [
+              { num: 1, round: 'CR2', quote: grantQuote },
+            ],
+            other_side_called_grants: [],
+            later_restated_keystone_lines: [],
+            contradiction_charges: [],
+          },
+        ],
+        admin_step1: null,
+        backup_step1: null,
+        admin_step1_validation: null,
+        backup_step1_validation: null,
+        missed_class1_candidates: [],
+        step2_skipped_reason: null,
+        backup_audit_step2: null,
+        backup_audit_flags: [],
+        admin_sendback_step2: null,
+        admin_sendback_decisions: [],
+        admin_sendback_missed_class1_decisions: [],
+        admin_step2_validation: null,
+        final_entries: [],
+        warnings: [],
+        sign_offs: [],
+        phase2_ledger: enteredLedger,
+        phase2_entered_conceded: [],
+        phase2_reading_notes: priorNotes,
+        phase2_refusal_notes: [],
+        phase2_pending_step: {
+          after_round: 4,
+          p1_admin_validation: null,
+          p1_backup_validation: null,
+          missed_class1_candidates: [],
+          pre_reading_ledger: [],
+          skip_p2_p3_match: true,
+          step2_sub_phase: 'P4',
+        },
+        completed_at: null,
+      },
+    };
+  };
+
+  const enteredEntry: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR4',
+    entered_after_round: 4,
+    line_pos_in_round: 10,
+    link_id: 'D1',
+    quote: 'Defender Round 4.',
+    class: 'CLASS 3',
+    card: {
+      l1_verse: 'Isaiah 7:14',
+      l2_lexicon: { strong: 'G3933', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
+      l3_support: 'Matthew 1:23',
+      l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: false, disputed_ground_used: null },
+      establishment: 'Entered after Round 4.',
+    },
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR4'],
+    laid_quotes: ['Defender Round 4.'],
+    laid_line_positions: [10],
+    glm_reading: 'CLASS 3.',
+    luna_reading: 'CLASS 3.',
+    dispute_note: null,
+    response_round: null,
+    response_quote: null,
+    response_layers_round: null,
+    response_carries: null,
+  };
+
+  const failingP4Transport = makeMockTransports(async req => {
+    if (req.stage.startsWith('BAD_TESTIMONY_P4_DEFENDER_GLM')) {
+      throw new Error('Simulated P4 GLM failure');
+    }
+    return {
+      text: JSON.stringify({
+        items: [{ num: 1, line: 'I grant that Joseph is called husband in Matthew 1:19.', answer: 'NO', why: 'Does not concede keystone.' }],
+      }),
+    };
+  });
+
+  // Case 1: ONLY the Round 4 keystone check failed (entry reading completed cleanly)
+  const resOnlyP4 = await stagePhase2ReadingsStep2(makeM1Cp([], [enteredEntry]), failingP4Transport, 4);
+  const notesOnlyP4 = resOnlyP4.bad_testimony_dashboard?.phase2_reading_notes || [];
+  assert.deepEqual(notesOnlyP4, [
+    'KEYSTONE CHECK AFTER ROUND 4 (DEFENDER): NOT COMPLETE. Nothing is conceded from it. The entries of that reading were entered, and their headings and counts include them.',
+  ]);
+  assert.equal(
+    notesOnlyP4.some(n => n.includes('Nothing is entered or counted from it')),
+    false,
+    'Case 1: must NOT emit false "Nothing is entered or counted from it" when entries were entered',
+  );
+  assert.equal(resOnlyP4.bad_testimony_dashboard?.phase2_ledger?.length, 1, 'Case 1: entered entry stays in ledger');
+  assert.equal(resOnlyP4.bad_testimony_dashboard?.phase2_entered_conceded?.length, 0, 'Case 1: nothing conceded from failed P4');
+
+  // Case 2: Entry reading ALSO failed before P4 failed -> must NOT claim entries of that reading were entered
+  const priorEntryFail = 'READING AFTER ROUND 4: NOT COMPLETE. Nothing is entered or counted from it.';
+  const resBothFailed = await stagePhase2ReadingsStep2(makeM1Cp([priorEntryFail], []), failingP4Transport, 4);
+  const notesBothFailed = resBothFailed.bad_testimony_dashboard?.phase2_reading_notes || [];
+  assert.deepEqual(notesBothFailed, [
+    priorEntryFail,
+    'KEYSTONE CHECK AFTER ROUND 4 (DEFENDER): NOT COMPLETE. Nothing is conceded from it.',
+  ]);
+  assert.equal(
+    notesBothFailed.some(n => n.includes('The entries of that reading were entered')),
+    false,
+    'Case 2: must NOT claim entries were entered when entry reading also failed',
+  );
+  assert.equal(resBothFailed.bad_testimony_dashboard?.phase2_entered_conceded?.length, 0, 'Case 2: nothing conceded from failed P4');
+});
