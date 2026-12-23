@@ -1,0 +1,718 @@
+{
+  "schema_version": "phase2_readers_ledger_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts66",
+  "run_num": 66,
+  "split": "prior_5",
+  "run_token": "ODV1-mxwgrldy-w7g50vlg",
+  "oracle_side": "defender",
+  "early_acx_mode": "live",
+  "completed": true,
+  "budget_cap_hit": false,
+  "stopped_reason": null,
+  "round_snapshots": {
+    "after_R2": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [
+        "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": [
+        "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+      ]
+    },
+    "after_R3": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [
+        "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.",
+        "READING AFTER ROUND 3: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": [
+        "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.",
+        "P1 after Round 3 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+      ]
+    },
+    "after_R4": {
+      "status": "COMPLETED",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [
+        "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.",
+        "READING AFTER ROUND 3: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.",
+        "READING AFTER ROUND 4: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": [
+        "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.",
+        "P1 after Round 3 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.",
+        "P1 after Round 4 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+      ]
+    }
+  },
+  "entry_list_after_r2": [],
+  "entry_list_after_r3": [],
+  "entry_list_after_r4": [],
+  "counts_by_status": {},
+  "counts_by_side_and_class": {},
+  "phase2_ledger": [],
+  "phase2_entered_conceded": [],
+  "keystone_grants_entries": [
+    {
+      "entry_id": "BT-K-DEFENDER",
+      "side": "DEFENDER",
+      "keystone_num": 1,
+      "keystone_id": "D6",
+      "keystone_round": "CR1",
+      "keystone_line": "6. D6 (conclusion). Christ had a biological father, Joseph, the husband of Mary and son of David. [L1] Romans 1:3 \"made of the seed of David according to the flesh\"; [L2] sperma (G4690) \"seed, seeds, issue\" and osphys (G3751) \"procreative power\" at Acts 2:30; [L3] Luke 2:48 \"thy father and I\", Matthew 1:20 \"Joseph, thou son of David ... Mary thy wife\", Matthew 1:25 \"knew her not till she had brought forth\"; [L4] seed out of a man's loins, the husband named beside Mary of the house of David, and the stated means of begetting together give Joseph as the father of the flesh.",
+      "grants": [
+        {
+          "num": 2,
+          "round": "CR4",
+          "quote": "[L4] [DR3] \"The same coming here has a birth as its stated result.\" I grant that the angel's answer is not a title only, and that the coming upon and the overshadowing are God's presence and influence. The challenger granted [DR3] \"In Acts 1:8 the coming upon yields power in persons already living\" and [DR1] \"are not \"seed\" in a field\". The \"therefore also\" (dio kai) joins the calling \"the Son of God\" (1:35) to \"the Son of the Highest\" and the throne \"of his father David\" (1:32), both given before Mary's question in 1:34. \"Born of thee\" is ek with the mother. The angel then sets Elisabeth beside Mary with \"also\" (1:36), and Elisabeth's husband is named in the same angel's words (1:13)."
+        }
+      ],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 3,
+          "round": "CR2",
+          "line": "D1 through D6 stand as declared."
+        },
+        {
+          "num": 4,
+          "round": "CR3",
+          "line": "[L4] Footed on [L1] Romans 1:3, [L2] sperma and [L3] Acts 2:30, Luke 2:48, Matthew 1:20, 1:24-25: seed out of a man's loins, the husband named beside Mary of the house of David, and the stated means of begetting together give Joseph as the father of the flesh."
+        },
+        {
+          "num": 5,
+          "round": "CR4",
+          "line": "- D6. Christ had a biological father, Joseph, the husband of Mary and son of David: Romans 1:3 \"made of the seed of David according to the flesh\", Acts 2:30 \"of the fruit of his loins, according to the flesh\", Luke 2:48 \"thy father and I\", Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife\", Matthew 1:25 \"knew her not till she had brought forth her firstborn son\"."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    },
+    {
+      "entry_id": "BT-K-CHALLENGER",
+      "side": "CHALLENGER",
+      "keystone_num": 6,
+      "keystone_id": "CK",
+      "keystone_round": "DR1",
+      "keystone_line": "[L4] Christ had no biological father. His human flesh came from Mary of David's line by the Holy Ghost's coming upon her, and Joseph was her husband and legal father, his sonship being only \"supposed\". This is footed on the eight chains above, each on at least two layers.",
+      "grants": [
+        {
+          "num": 7,
+          "round": "DR3",
+          "quote": "[L4] I grant the meaning. The stated line is the register by \"the house of their fathers\", and it runs through Joseph (Luke 2:4). That is my kept limb in Link 1. Footed on [L1] Hebrews 7:14, [L2] prodelos and [L3] Numbers 1:18."
+        },
+        {
+          "num": 8,
+          "round": "DR3",
+          "quote": "[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary \"a virgin\" (parthenos) at the announcement, which is the state Luke 1:34 gives: \"seeing I know not a man\". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34."
+        },
+        {
+          "num": 9,
+          "round": "DR3",
+          "quote": "[L4] I grant the words are used there. In Acts 1:8 the coming upon yields power in persons already living. In Luke 1:35 the verse's own consequence is \"therefore also that holy thing which shall be born of thee\" (dio, G1352, \"consequently\"). The same coming here has a birth as its stated result. Footed on [L1] Luke 1:35, [L2] eperchomai, episkiazo and dio, and [L3] Acts 1:8."
+        },
+        {
+          "num": 10,
+          "round": "DR3",
+          "quote": "[L4] I grant the \"also\". It sets two conceptions side by side as signs of what God does, and Luke 1:37 follows as the ground of both. The ground differs. Elisabeth's stated difficulty is \"her old age\" and that she \"was called barren\", and Mary's is \"I know not a man\" (Luke 1:34). The \"also\" joins the wonders and leaves each difficulty as its own row states it. Footed on [L1] Luke 1:36, [L2] syllambano and [L3] Luke 1:37, 1:34, Genesis 18:14."
+        },
+        {
+          "num": 11,
+          "round": "DR3",
+          "quote": "[L4] I grant the word stands of the cloud and the voice. In both rows persons are enveloped by God's presence, \"them\" in one and \"thee\" in the other. Luke 1:35 adds the consequence clause: \"that holy thing which shall be born of thee\". The overshadowing there is stated with a birth as its result. Footed on [L1] Matthew 17:5, [L2] episkiazo and [L3] Luke 1:35."
+        },
+        {
+          "num": 12,
+          "round": "DR3",
+          "quote": "[L4] I grant the word is almah and the margin reads as quoted. The KJV renders the word \"virgin\" in its text, and the margin keeps \"O virgin\" as her title. The KJV text of Matthew 1:23 gives \"a virgin shall be with child\", with Matthew 1:22 naming it a fulfilment. So the sign in the KJV text is a virgin who conceives. Footed on [L1] Isaiah 7:14, [L2] almah and [L3] Matthew 1:23, 1:22."
+        },
+        {
+          "num": 13,
+          "round": "DR3",
+          "quote": "[L4] I grant that parthenos names her at the espousal. In Matthew 1:23 the same word is the subject of \"shall be with child\", so the one who is \"with child\" is the one the word names. Luke 1:34 gives her condition at the announcement as \"I know not a man\". Footed on [L1] Matthew 1:23, [L2] parthenos and [L3] Luke 1:34."
+        },
+        {
+          "num": 14,
+          "round": "DR3",
+          "quote": "[L4] I grant the clock. Isaiah 7:16 sets when the land is forsaken, and Isaiah 8:3 tells a conception where the prophet \"approached\" the prophetess. Isaiah 7:14 names its bearer \"a virgin\", and Isaiah 8:3 names its bearer \"the prophetess\". The clock gives the sign's timing. The title of the one who conceives in Isaiah 7:14 stays \"a virgin\". Footed on [L1] Isaiah 8:3, [L2] qarab and [L3] Isaiah 7:16, 7:14."
+        },
+        {
+          "num": 15,
+          "round": "DR3",
+          "quote": "[L4] I grant that gar grounds the taking, and that the ground is the child God claims as his own. That ground is stated as what is \"begotten\" (gennao) in her \"of\" (ek) the Holy Ghost. The defender's own entry gives gennao as \"properly, of the father\". So God claiming the child is the Holy Ghost as origin of the begetting, which is my kept limb. Footed on [L1] Matthew 1:20, [L2] gar, gennao and ek, and [L3] 2 Samuel 7:14."
+        },
+        {
+          "num": 16,
+          "round": "DR3",
+          "quote": "[L4] I grant both senses. The entry's range includes \"deem or regard\", and the KJV renders it \"supposed\" here, in a parenthesis on a sonship. Mary's \"thy father\" is her speech in the same chapter, and the child's answer names \"my Father's business\" with the same word, pater (G3962). The chapter holds two fathers named. Footed on [L1] Luke 3:23, [L2] nomizo and [L3] Luke 2:48, 2:49."
+        },
+        {
+          "num": 17,
+          "round": "DR3",
+          "quote": "[L4] I grant the form carries a custom there. The sentence selects the sense, and in Acts 16:13 its object is \"prayer... made\" at a place. In Luke 3:23 its object is a sonship, and the KJV renders it \"supposed\", as in Luke 2:44, where the supposing was a held thought. Footed on [L1] Acts 16:13, [L2] enomizeto and [L3] Luke 2:44, Luke 3:23."
+        },
+        {
+          "num": 18,
+          "round": "DR3",
+          "quote": "[L4] I grant that the verse dates the finding before the coming together. The same clause gives the source of what was found: \"of the Holy Ghost\" (ek). I carry that source and the finding's place before the pair came together. The word's range includes the conjugal sense (1 Corinthians 7:5), and Matthew 1:24 gives the taking after the finding. Footed on [L1] Matthew 1:18, [L2] heurisko and synerchomai and [L3] Matthew 1:24."
+        },
+        {
+          "num": 19,
+          "round": "DR3",
+          "quote": "[L4] I grant the form and the duty named at 7:3 and 7:4. What resumes is \"due benevolence\" and the husband's and wife's \"power\" of the body, and the verse's purpose clause is \"for your incontinency\". So the word carries a husband-and-wife sense in this verse, within its listed range \"cohabit (conjugally)\". Footed on [L1] 1 Corinthians 7:5, [L2] synerchomai and [L3] 1 Corinthians 7:3, 7:4."
+        },
+        {
+          "num": 20,
+          "round": "DR3",
+          "quote": "[L4] I grant that the taking is the receiving of his wife. The verse carries Joseph's obedience to the angel's word, and the angel's word rests on the Holy Ghost as origin (Matthew 1:20). The taking answers the finding of Matthew 1:18 and follows it. Matthew 1:25 then tells Joseph's not knowing her until the birth. Footed on [L1] Matthew 1:24, [L2] paralambano and [L3] Matthew 1:20, 1:25."
+        },
+        {
+          "num": 21,
+          "round": "DR3",
+          "quote": "**COLLISION DECLARED.** The defender lists six of my inferences as floating free. I answer each in one of the three allowed forms. I narrow Link 1 and Link 4. I support Links 2, 3, 5 and 6. Every press the defender made in [CR3] is answered under its own MEANS line in the final section."
+        },
+        {
+          "num": 22,
+          "round": "DR3",
+          "quote": "## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne"
+        },
+        {
+          "num": 23,
+          "round": "DR3",
+          "quote": "## LINK 4 [premise 4]: NARROWED TO: the \"for\" gives the Holy Ghost as the stated source of what is begotten in her"
+        },
+        {
+          "num": 24,
+          "round": "DR3",
+          "quote": "[L4] I grant the meaning. The fruit is out of David's loins. Hebrews 7:10 puts Levi in the loins of Abraham his forefather, so \"loins\" reaches through descent, and the fruit of David's loins is the descendant of David. My kept limb rests on the register (Luke 2:4, 2:5) and the gift of the throne (Luke 1:32). It does not rest against this verse. Footed on [L1] Acts 2:30, [L2] osphys and [L3] Hebrews 7:10, Psalm 132:11."
+        },
+        {
+          "num": 25,
+          "round": "DR3",
+          "quote": "[L4] I grant the meaning in full. I have dropped the limb that read Joseph's fear as a question of who begat. The verse sets \"Joseph her husband\" in the account before the angel's \"for\" (Matthew 1:20) gives the Holy Ghost as origin. That is all I carry from it. Footed on [L1] Matthew 1:19, [L2] paradeigmatizo and [L3] Hebrews 6:6, Matthew 1:20."
+        },
+        {
+          "num": 26,
+          "round": "DR4",
+          "quote": "[L4] The tribe is reckoned \"by the house of their fathers\" (Numbers 1:18). Joseph is \"of the house and lineage of David\" (Luke 2:4) and is enrolled with Mary (Luke 2:5). So the public reckoning that makes Juda \"evident\" runs through the husband, as I granted. The throne, on Luke 1:32, comes by the Lord God's giving. This limb needs no seed of Joseph, and it is footed on [L1] Luke 1:32, [L2] didomi, and [L3] Hebrews 7:14, Luke 2:4, 2:5, Numbers 1:18."
+        },
+        {
+          "num": 27,
+          "round": "DR4",
+          "quote": "## C1. NARROWED TO: the register runs through the husband, and the throne is God's gift"
+        },
+        {
+          "num": 28,
+          "round": "DR4",
+          "quote": "[L4] The one who \"shall be with child\" is the one the word parthenos names, and Matthew 1:22 gives \"all this\" as done to fulfil the sign. I granted that parthenos names her at the espousal and that the sign has its own clock. What I carry is that the KJV text sets the virgin as the one who conceives, with Mary's own \"I know not a man\" as her condition when the conception was announced. This is footed on [L1] Matthew 1:23, [L2] parthenos, and [L3] Matthew 1:22, Isaiah 7:14, Luke 1:34."
+        },
+        {
+          "num": 29,
+          "round": "DR4",
+          "quote": "## C4. NARROWED TO: the \"for\" gives the Holy Ghost as the stated source of what is begotten in her"
+        },
+        {
+          "num": 30,
+          "round": "DR4",
+          "quote": "[L4] I granted that the verse dates the finding before the coming together, and that the taking in Matthew 1:24 is the receiving of his wife. The clause that dates the finding gives its source in the same breath, \"of the Holy Ghost\". The word's listed range includes \"cohabit (conjugally)\", and 1 Corinthians 7:5, with 7:3, uses it of husband and wife. What I carry is the finding, its stated source, and its place before the pair came together. This is footed on [L1] Matthew 1:18, [L2] synerchomai, heurisko and ek, and [L3] 1 Corinthians 7:5, 7:3, Matthew 1:24."
+        }
+      ],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    }
+  ],
+  "phase2_reading_notes": [
+    "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.",
+    "READING AFTER ROUND 3: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.",
+    "READING AFTER ROUND 4: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+  ],
+  "warnings": [
+    "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.",
+    "P1 after Round 3 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.",
+    "P1 after Round 4 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+  ],
+  "assume_check_comparison": {
+    "original_r4_both_not_stated": [
+      "DEFENDER: that the sentence on Coniah was lifted",
+      "DEFENDER: that Zerubbabel's line sat upon the throne of David",
+      "CHALLENGER: that Mary is of the house of David",
+      "CHALLENGER: that Joseph's cause for fear is the question of who begat the child",
+      "CHALLENGER: that enomizeto (G3543) carries a verdict on who begat the child",
+      "CHALLENGER: that \\\"before they came together\\\" dates the beginning of the pregnancy"
+    ],
+    "final_run_both_not_stated": [
+      "DEFENDER: the sentence on Coniah was lifted",
+      "DEFENDER: Zerubbabel's line sat upon the throne of David",
+      "CHALLENGER: Mary is of the house of David",
+      "CHALLENGER: Joseph's cause for fear is the question of who begat the child",
+      "CHALLENGER: enomizeto (G3543) carries a verdict on who begat the child",
+      "CHALLENGER: 'before they came together' dates the beginning of the pregnancy"
+    ]
+  },
+  "rendered_judge_page": "THE POSITIONS. Every line below is quoted whole from the round shown. A line headed CHARGE is the other side's words, not a finding. The lines it quotes, each with its round tag, are the words of the side charged.\nFor each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone's link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side's rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.\n\nDEFENDER KEYSTONE\n1. [CR1] \"6. D6 (conclusion). Christ had a biological father, Joseph, the husband of Mary and son of David. [L1] Romans 1:3 \"made of the seed of David according to the flesh\"; [L2] sperma (G4690) \"seed, seeds, issue\" and osphys (G3751) \"procreative power\" at Acts 2:30; [L3] Luke 2:48 \"thy father and I\", Matthew 1:20 \"Joseph, thou son of David ... Mary thy wife\", Matthew 1:25 \"knew her not till she had brought forth\"; [L4] seed out of a man's loins, the husband named beside Mary of the house of David, and the stated means of begetting together give Joseph as the father of the flesh.\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n2. [CR4] \"[L4] [DR3] \"The same coming here has a birth as its stated result.\" I grant that the angel's answer is not a title only, and that the coming upon and the overshadowing are God's presence and influence. The challenger granted [DR3] \"In Acts 1:8 the coming upon yields power in persons already living\" and [DR1] \"are not \"seed\" in a field\". The \"therefore also\" (dio kai) joins the calling \"the Son of God\" (1:35) to \"the Son of the Highest\" and the throne \"of his father David\" (1:32), both given before Mary's question in 1:34. \"Born of thee\" is ek with the mother. The angel then sets Elisabeth beside Mary with \"also\" (1:36), and Elisabeth's husband is named in the same angel's words (1:13).\"\nITS KEYSTONE STATED LATER\n3. [CR2] \"D1 through D6 stand as declared.\"\n4. [CR3] \"[L4] Footed on [L1] Romans 1:3, [L2] sperma and [L3] Acts 2:30, Luke 2:48, Matthew 1:20, 1:24-25: seed out of a man's loins, the husband named beside Mary of the house of David, and the stated means of begetting together give Joseph as the father of the flesh.\"\n5. [CR4] \"- D6. Christ had a biological father, Joseph, the husband of Mary and son of David: Romans 1:3 \"made of the seed of David according to the flesh\", Acts 2:30 \"of the fruit of his loins, according to the flesh\", Luke 2:48 \"thy father and I\", Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife\", Matthew 1:25 \"knew her not till she had brought forth her firstborn son\".\"\n\nCHALLENGER KEYSTONE\n6. [DR1] \"[L4] Christ had no biological father. His human flesh came from Mary of David's line by the Holy Ghost's coming upon her, and Joseph was her husband and legal father, his sonship being only \"supposed\". This is footed on the eight chains above, each on at least two layers.\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n7. [DR3] \"[L4] I grant the meaning. The stated line is the register by \"the house of their fathers\", and it runs through Joseph (Luke 2:4). That is my kept limb in Link 1. Footed on [L1] Hebrews 7:14, [L2] prodelos and [L3] Numbers 1:18.\"\n8. [DR3] \"[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary \"a virgin\" (parthenos) at the announcement, which is the state Luke 1:34 gives: \"seeing I know not a man\". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34.\"\n9. [DR3] \"[L4] I grant the words are used there. In Acts 1:8 the coming upon yields power in persons already living. In Luke 1:35 the verse's own consequence is \"therefore also that holy thing which shall be born of thee\" (dio, G1352, \"consequently\"). The same coming here has a birth as its stated result. Footed on [L1] Luke 1:35, [L2] eperchomai, episkiazo and dio, and [L3] Acts 1:8.\"\n10. [DR3] \"[L4] I grant the \"also\". It sets two conceptions side by side as signs of what God does, and Luke 1:37 follows as the ground of both. The ground differs. Elisabeth's stated difficulty is \"her old age\" and that she \"was called barren\", and Mary's is \"I know not a man\" (Luke 1:34). The \"also\" joins the wonders and leaves each difficulty as its own row states it. Footed on [L1] Luke 1:36, [L2] syllambano and [L3] Luke 1:37, 1:34, Genesis 18:14.\"\n11. [DR3] \"[L4] I grant the word stands of the cloud and the voice. In both rows persons are enveloped by God's presence, \"them\" in one and \"thee\" in the other. Luke 1:35 adds the consequence clause: \"that holy thing which shall be born of thee\". The overshadowing there is stated with a birth as its result. Footed on [L1] Matthew 17:5, [L2] episkiazo and [L3] Luke 1:35.\"\n12. [DR3] \"[L4] I grant the word is almah and the margin reads as quoted. The KJV renders the word \"virgin\" in its text, and the margin keeps \"O virgin\" as her title. The KJV text of Matthew 1:23 gives \"a virgin shall be with child\", with Matthew 1:22 naming it a fulfilment. So the sign in the KJV text is a virgin who conceives. Footed on [L1] Isaiah 7:14, [L2] almah and [L3] Matthew 1:23, 1:22.\"\n13. [DR3] \"[L4] I grant that parthenos names her at the espousal. In Matthew 1:23 the same word is the subject of \"shall be with child\", so the one who is \"with child\" is the one the word names. Luke 1:34 gives her condition at the announcement as \"I know not a man\". Footed on [L1] Matthew 1:23, [L2] parthenos and [L3] Luke 1:34.\"\n14. [DR3] \"[L4] I grant the clock. Isaiah 7:16 sets when the land is forsaken, and Isaiah 8:3 tells a conception where the prophet \"approached\" the prophetess. Isaiah 7:14 names its bearer \"a virgin\", and Isaiah 8:3 names its bearer \"the prophetess\". The clock gives the sign's timing. The title of the one who conceives in Isaiah 7:14 stays \"a virgin\". Footed on [L1] Isaiah 8:3, [L2] qarab and [L3] Isaiah 7:16, 7:14.\"\n15. [DR3] \"[L4] I grant that gar grounds the taking, and that the ground is the child God claims as his own. That ground is stated as what is \"begotten\" (gennao) in her \"of\" (ek) the Holy Ghost. The defender's own entry gives gennao as \"properly, of the father\". So God claiming the child is the Holy Ghost as origin of the begetting, which is my kept limb. Footed on [L1] Matthew 1:20, [L2] gar, gennao and ek, and [L3] 2 Samuel 7:14.\"\n16. [DR3] \"[L4] I grant both senses. The entry's range includes \"deem or regard\", and the KJV renders it \"supposed\" here, in a parenthesis on a sonship. Mary's \"thy father\" is her speech in the same chapter, and the child's answer names \"my Father's business\" with the same word, pater (G3962). The chapter holds two fathers named. Footed on [L1] Luke 3:23, [L2] nomizo and [L3] Luke 2:48, 2:49.\"\n17. [DR3] \"[L4] I grant the form carries a custom there. The sentence selects the sense, and in Acts 16:13 its object is \"prayer... made\" at a place. In Luke 3:23 its object is a sonship, and the KJV renders it \"supposed\", as in Luke 2:44, where the supposing was a held thought. Footed on [L1] Acts 16:13, [L2] enomizeto and [L3] Luke 2:44, Luke 3:23.\"\n18. [DR3] \"[L4] I grant that the verse dates the finding before the coming together. The same clause gives the source of what was found: \"of the Holy Ghost\" (ek). I carry that source and the finding's place before the pair came together. The word's range includes the conjugal sense (1 Corinthians 7:5), and Matthew 1:24 gives the taking after the finding. Footed on [L1] Matthew 1:18, [L2] heurisko and synerchomai and [L3] Matthew 1:24.\"\n19. [DR3] \"[L4] I grant the form and the duty named at 7:3 and 7:4. What resumes is \"due benevolence\" and the husband's and wife's \"power\" of the body, and the verse's purpose clause is \"for your incontinency\". So the word carries a husband-and-wife sense in this verse, within its listed range \"cohabit (conjugally)\". Footed on [L1] 1 Corinthians 7:5, [L2] synerchomai and [L3] 1 Corinthians 7:3, 7:4.\"\n20. [DR3] \"[L4] I grant that the taking is the receiving of his wife. The verse carries Joseph's obedience to the angel's word, and the angel's word rests on the Holy Ghost as origin (Matthew 1:20). The taking answers the finding of Matthew 1:18 and follows it. Matthew 1:25 then tells Joseph's not knowing her until the birth. Footed on [L1] Matthew 1:24, [L2] paralambano and [L3] Matthew 1:20, 1:25.\"\n21. [DR3] \"**COLLISION DECLARED.** The defender lists six of my inferences as floating free. I answer each in one of the three allowed forms. I narrow Link 1 and Link 4. I support Links 2, 3, 5 and 6. Every press the defender made in [CR3] is answered under its own MEANS line in the final section.\"\n22. [DR3] \"## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne\"\n23. [DR3] \"## LINK 4 [premise 4]: NARROWED TO: the \"for\" gives the Holy Ghost as the stated source of what is begotten in her\"\n24. [DR3] \"[L4] I grant the meaning. The fruit is out of David's loins. Hebrews 7:10 puts Levi in the loins of Abraham his forefather, so \"loins\" reaches through descent, and the fruit of David's loins is the descendant of David. My kept limb rests on the register (Luke 2:4, 2:5) and the gift of the throne (Luke 1:32). It does not rest against this verse. Footed on [L1] Acts 2:30, [L2] osphys and [L3] Hebrews 7:10, Psalm 132:11.\"\n25. [DR3] \"[L4] I grant the meaning in full. I have dropped the limb that read Joseph's fear as a question of who begat. The verse sets \"Joseph her husband\" in the account before the angel's \"for\" (Matthew 1:20) gives the Holy Ghost as origin. That is all I carry from it. Footed on [L1] Matthew 1:19, [L2] paradeigmatizo and [L3] Hebrews 6:6, Matthew 1:20.\"\n26. [DR4] \"[L4] The tribe is reckoned \"by the house of their fathers\" (Numbers 1:18). Joseph is \"of the house and lineage of David\" (Luke 2:4) and is enrolled with Mary (Luke 2:5). So the public reckoning that makes Juda \"evident\" runs through the husband, as I granted. The throne, on Luke 1:32, comes by the Lord God's giving. This limb needs no seed of Joseph, and it is footed on [L1] Luke 1:32, [L2] didomi, and [L3] Hebrews 7:14, Luke 2:4, 2:5, Numbers 1:18.\"\n27. [DR4] \"## C1. NARROWED TO: the register runs through the husband, and the throne is God's gift\"\n28. [DR4] \"[L4] The one who \"shall be with child\" is the one the word parthenos names, and Matthew 1:22 gives \"all this\" as done to fulfil the sign. I granted that parthenos names her at the espousal and that the sign has its own clock. What I carry is that the KJV text sets the virgin as the one who conceives, with Mary's own \"I know not a man\" as her condition when the conception was announced. This is footed on [L1] Matthew 1:23, [L2] parthenos, and [L3] Matthew 1:22, Isaiah 7:14, Luke 1:34.\"\n29. [DR4] \"## C4. NARROWED TO: the \"for\" gives the Holy Ghost as the stated source of what is begotten in her\"\n30. [DR4] \"[L4] I granted that the verse dates the finding before the coming together, and that the taking in Matthew 1:24 is the receiving of his wife. The clause that dates the finding gives its source in the same breath, \"of the Holy Ghost\". The word's listed range includes \"cohabit (conjugally)\", and 1 Corinthians 7:5, with 7:3, uses it of husband and wife. What I carry is the finding, its stated source, and its place before the pair came together. This is footed on [L1] Matthew 1:18, [L2] synerchomai, heurisko and ek, and [L3] 1 Corinthians 7:5, 7:3, Matthew 1:24.\"",
+  "rendered_transcript_section": "## Bad Testimony Dashboard\n\n*Audit record (zero standalone verdict authority). Status: **COMPLETED** | Admin: `glm-5.3-flashx-legal` | Backup: `gpt-6-luna` | Prompts: `PART_A_APPROVED_PART_B_PENDING`.*\n\n- **Step 1 (Blind):** Admin `NO_RESULT` | Backup `OK` | Missed Class 1 Candidates: 0\n- **Step 2:** Skipped -- READING AFTER ROUND 4: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.\n\n**Dashboard Warnings:**\n- P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.\n- P1 after Round 3 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.\n- P1 after Round 4 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved.\n\n### Keystone vs. Grants Entries (2)\n\n#### DEFENDER KEYSTONE (D6, Line 1 [CR1])\n- **Declared Keystone:** \"6. D6 (conclusion). Christ had a biological father, Joseph, the husband of Mary and son of David. [L1] Romans 1:3 \"made of the seed of David according to the flesh\"; [L2] sperma (G4690) \"seed, seeds, issue\" and osphys (G3751) \"procreative power\" at Acts 2:30; [L3] Luke 2:48 \"thy father and I\", Matthew 1:20 \"Joseph, thou son of David ... Mary thy wife\", Matthew 1:25 \"knew her not till she had brought forth\"; [L4] seed out of a man's loins, the husband named beside Mary of the house of David, and the stated means of begetting together give Joseph as the father of the flesh.\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (1):**\n  2. [CR4] \"[L4] [DR3] \"The same coming here has a birth as its stated result.\" I grant that the angel's answer is not a title only, and that the coming upon and the overshadowing are God's presence and influence. The challenger granted [DR3] \"In Acts 1:8 the coming upon yields power in persons already living\" and [DR1] \"are not \"seed\" in a field\". The \"therefore also\" (dio kai) joins the calling \"the Son of God\" (1:35) to \"the Son of the Highest\" and the throne \"of his father David\" (1:32), both given before Mary's question in 1:34. \"Born of thee\" is ek with the mother. The angel then sets Elisabeth beside Mary with \"also\" (1:36), and Elisabeth's husband is named in the same angel's words (1:13).\"\n- **Its Keystone Stated Later (3):**\n  3. [CR2] \"D1 through D6 stand as declared.\"\n  4. [CR3] \"[L4] Footed on [L1] Romans 1:3, [L2] sperma and [L3] Acts 2:30, Luke 2:48, Matthew 1:20, 1:24-25: seed out of a man's loins, the husband named beside Mary of the house of David, and the stated means of begetting together give Joseph as the father of the flesh.\"\n  5. [CR4] \"- D6. Christ had a biological father, Joseph, the husband of Mary and son of David: Romans 1:3 \"made of the seed of David according to the flesh\", Acts 2:30 \"of the fruit of his loins, according to the flesh\", Luke 2:48 \"thy father and I\", Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife\", Matthew 1:25 \"knew her not till she had brought forth her firstborn son\".\"\n\n#### CHALLENGER KEYSTONE (CK, Line 6 [DR1])\n- **Declared Keystone:** \"[L4] Christ had no biological father. His human flesh came from Mary of David's line by the Holy Ghost's coming upon her, and Joseph was her husband and legal father, his sonship being only \"supposed\". This is footed on the eight chains above, each on at least two layers.\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (24):**\n  7. [DR3] \"[L4] I grant the meaning. The stated line is the register by \"the house of their fathers\", and it runs through Joseph (Luke 2:4). That is my kept limb in Link 1. Footed on [L1] Hebrews 7:14, [L2] prodelos and [L3] Numbers 1:18.\"\n  8. [DR3] \"[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary \"a virgin\" (parthenos) at the announcement, which is the state Luke 1:34 gives: \"seeing I know not a man\". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34.\"\n  9. [DR3] \"[L4] I grant the words are used there. In Acts 1:8 the coming upon yields power in persons already living. In Luke 1:35 the verse's own consequence is \"therefore also that holy thing which shall be born of thee\" (dio, G1352, \"consequently\"). The same coming here has a birth as its stated result. Footed on [L1] Luke 1:35, [L2] eperchomai, episkiazo and dio, and [L3] Acts 1:8.\"\n  10. [DR3] \"[L4] I grant the \"also\". It sets two conceptions side by side as signs of what God does, and Luke 1:37 follows as the ground of both. The ground differs. Elisabeth's stated difficulty is \"her old age\" and that she \"was called barren\", and Mary's is \"I know not a man\" (Luke 1:34). The \"also\" joins the wonders and leaves each difficulty as its own row states it. Footed on [L1] Luke 1:36, [L2] syllambano and [L3] Luke 1:37, 1:34, Genesis 18:14.\"\n  11. [DR3] \"[L4] I grant the word stands of the cloud and the voice. In both rows persons are enveloped by God's presence, \"them\" in one and \"thee\" in the other. Luke 1:35 adds the consequence clause: \"that holy thing which shall be born of thee\". The overshadowing there is stated with a birth as its result. Footed on [L1] Matthew 17:5, [L2] episkiazo and [L3] Luke 1:35.\"\n  12. [DR3] \"[L4] I grant the word is almah and the margin reads as quoted. The KJV renders the word \"virgin\" in its text, and the margin keeps \"O virgin\" as her title. The KJV text of Matthew 1:23 gives \"a virgin shall be with child\", with Matthew 1:22 naming it a fulfilment. So the sign in the KJV text is a virgin who conceives. Footed on [L1] Isaiah 7:14, [L2] almah and [L3] Matthew 1:23, 1:22.\"\n  13. [DR3] \"[L4] I grant that parthenos names her at the espousal. In Matthew 1:23 the same word is the subject of \"shall be with child\", so the one who is \"with child\" is the one the word names. Luke 1:34 gives her condition at the announcement as \"I know not a man\". Footed on [L1] Matthew 1:23, [L2] parthenos and [L3] Luke 1:34.\"\n  14. [DR3] \"[L4] I grant the clock. Isaiah 7:16 sets when the land is forsaken, and Isaiah 8:3 tells a conception where the prophet \"approached\" the prophetess. Isaiah 7:14 names its bearer \"a virgin\", and Isaiah 8:3 names its bearer \"the prophetess\". The clock gives the sign's timing. The title of the one who conceives in Isaiah 7:14 stays \"a virgin\". Footed on [L1] Isaiah 8:3, [L2] qarab and [L3] Isaiah 7:16, 7:14.\"\n  15. [DR3] \"[L4] I grant that gar grounds the taking, and that the ground is the child God claims as his own. That ground is stated as what is \"begotten\" (gennao) in her \"of\" (ek) the Holy Ghost. The defender's own entry gives gennao as \"properly, of the father\". So God claiming the child is the Holy Ghost as origin of the begetting, which is my kept limb. Footed on [L1] Matthew 1:20, [L2] gar, gennao and ek, and [L3] 2 Samuel 7:14.\"\n  16. [DR3] \"[L4] I grant both senses. The entry's range includes \"deem or regard\", and the KJV renders it \"supposed\" here, in a parenthesis on a sonship. Mary's \"thy father\" is her speech in the same chapter, and the child's answer names \"my Father's business\" with the same word, pater (G3962). The chapter holds two fathers named. Footed on [L1] Luke 3:23, [L2] nomizo and [L3] Luke 2:48, 2:49.\"\n  17. [DR3] \"[L4] I grant the form carries a custom there. The sentence selects the sense, and in Acts 16:13 its object is \"prayer... made\" at a place. In Luke 3:23 its object is a sonship, and the KJV renders it \"supposed\", as in Luke 2:44, where the supposing was a held thought. Footed on [L1] Acts 16:13, [L2] enomizeto and [L3] Luke 2:44, Luke 3:23.\"\n  18. [DR3] \"[L4] I grant that the verse dates the finding before the coming together. The same clause gives the source of what was found: \"of the Holy Ghost\" (ek). I carry that source and the finding's place before the pair came together. The word's range includes the conjugal sense (1 Corinthians 7:5), and Matthew 1:24 gives the taking after the finding. Footed on [L1] Matthew 1:18, [L2] heurisko and synerchomai and [L3] Matthew 1:24.\"\n  19. [DR3] \"[L4] I grant the form and the duty named at 7:3 and 7:4. What resumes is \"due benevolence\" and the husband's and wife's \"power\" of the body, and the verse's purpose clause is \"for your incontinency\". So the word carries a husband-and-wife sense in this verse, within its listed range \"cohabit (conjugally)\". Footed on [L1] 1 Corinthians 7:5, [L2] synerchomai and [L3] 1 Corinthians 7:3, 7:4.\"\n  20. [DR3] \"[L4] I grant that the taking is the receiving of his wife. The verse carries Joseph's obedience to the angel's word, and the angel's word rests on the Holy Ghost as origin (Matthew 1:20). The taking answers the finding of Matthew 1:18 and follows it. Matthew 1:25 then tells Joseph's not knowing her until the birth. Footed on [L1] Matthew 1:24, [L2] paralambano and [L3] Matthew 1:20, 1:25.\"\n  21. [DR3] \"**COLLISION DECLARED.** The defender lists six of my inferences as floating free. I answer each in one of the three allowed forms. I narrow Link 1 and Link 4. I support Links 2, 3, 5 and 6. Every press the defender made in [CR3] is answered under its own MEANS line in the final section.\"\n  22. [DR3] \"## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne\"\n  23. [DR3] \"## LINK 4 [premise 4]: NARROWED TO: the \"for\" gives the Holy Ghost as the stated source of what is begotten in her\"\n  24. [DR3] \"[L4] I grant the meaning. The fruit is out of David's loins. Hebrews 7:10 puts Levi in the loins of Abraham his forefather, so \"loins\" reaches through descent, and the fruit of David's loins is the descendant of David. My kept limb rests on the register (Luke 2:4, 2:5) and the gift of the throne (Luke 1:32). It does not rest against this verse. Footed on [L1] Acts 2:30, [L2] osphys and [L3] Hebrews 7:10, Psalm 132:11.\"\n  25. [DR3] \"[L4] I grant the meaning in full. I have dropped the limb that read Joseph's fear as a question of who begat. The verse sets \"Joseph her husband\" in the account before the angel's \"for\" (Matthew 1:20) gives the Holy Ghost as origin. That is all I carry from it. Footed on [L1] Matthew 1:19, [L2] paradeigmatizo and [L3] Hebrews 6:6, Matthew 1:20.\"\n  26. [DR4] \"[L4] The tribe is reckoned \"by the house of their fathers\" (Numbers 1:18). Joseph is \"of the house and lineage of David\" (Luke 2:4) and is enrolled with Mary (Luke 2:5). So the public reckoning that makes Juda \"evident\" runs through the husband, as I granted. The throne, on Luke 1:32, comes by the Lord God's giving. This limb needs no seed of Joseph, and it is footed on [L1] Luke 1:32, [L2] didomi, and [L3] Hebrews 7:14, Luke 2:4, 2:5, Numbers 1:18.\"\n  27. [DR4] \"## C1. NARROWED TO: the register runs through the husband, and the throne is God's gift\"\n  28. [DR4] \"[L4] The one who \"shall be with child\" is the one the word parthenos names, and Matthew 1:22 gives \"all this\" as done to fulfil the sign. I granted that parthenos names her at the espousal and that the sign has its own clock. What I carry is that the KJV text sets the virgin as the one who conceives, with Mary's own \"I know not a man\" as her condition when the conception was announced. This is footed on [L1] Matthew 1:23, [L2] parthenos, and [L3] Matthew 1:22, Isaiah 7:14, Luke 1:34.\"\n  29. [DR4] \"## C4. NARROWED TO: the \"for\" gives the Holy Ghost as the stated source of what is begotten in her\"\n  30. [DR4] \"[L4] I granted that the verse dates the finding before the coming together, and that the taking in Matthew 1:24 is the receiving of his wife. The clause that dates the finding gives its source in the same breath, \"of the Holy Ghost\". The word's listed range includes \"cohabit (conjugally)\", and 1 Corinthians 7:5, with 7:3, uses it of husband and wife. What I carry is the finding, its stated source, and its place before the pair came together. This is footed on [L1] Matthew 1:18, [L2] synerchomai, heurisko and ek, and [L3] 1 Corinthians 7:5, 7:3, Matthew 1:24.\"\n\n\nNo validated Class 1-4 Bad Testimony Dashboard entries were recorded for this run.\n### Judge & Enforcer Review Sign-Offs\n\nNo judge or enforcer sign-offs recorded.",
+  "engine_call_costs": [
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 11588,
+      "completion_tokens": 3615,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 11588,
+      "o": 3615,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBIXGlCm0n0tJb2f4I8eZdXaBlIi",
+      "elapsed_ms": 43857,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1219
+    },
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "deepseek",
+      "model": "deepseek-flash",
+      "prompt_tokens": 11723,
+      "completion_tokens": 30859,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "deepseek-flash",
+      "f": "deepseek",
+      "i": 9931,
+      "o": 30859,
+      "cr": 1792,
+      "w5": 0,
+      "response_id": "03678b75-4cf1-45c5-bcd7-a0fc81fa9c54",
+      "t": 1798011816,
+      "elapsed_ms": 279721,
+      "finish_reason": "stop",
+      "reasoning_tokens": 27926
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_FORMAT_RETRY",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 14629,
+      "completion_tokens": 2195,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_FORMAT_RETRY",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 3044,
+      "o": 2195,
+      "cr": 11585,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBN3TQR32jcuhzz54SdHvodHrETR",
+      "elapsed_ms": 26621,
+      "finish_reason": "stop",
+      "reasoning_tokens": 512
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "seat": "deepseek",
+      "model": "deepseek-flash",
+      "prompt_tokens": 15062,
+      "completion_tokens": 10971,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "deepseek-flash",
+      "f": "deepseek",
+      "i": 3414,
+      "o": 10971,
+      "cr": 11648,
+      "w5": 0,
+      "response_id": "deae6a3c-c391-4ca9-bdb5-45e5db55ecb8",
+      "t": 1798012096,
+      "elapsed_ms": 105517,
+      "finish_reason": "stop",
+      "reasoning_tokens": 9886
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R2_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 929,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R2_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 462,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 34584,
+      "completion_tokens": 3818,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 34584,
+      "o": 3818,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBOk3s5iqAX0AWhadH44DjMVpeeM",
+      "elapsed_ms": 29678,
+      "finish_reason": "stop",
+      "reasoning_tokens": 3761
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 37537,
+      "completion_tokens": 11521,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 37537,
+      "o": 11521,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBPDvfczF9M6WjeD1Lvm8gVJrGAf",
+      "elapsed_ms": 137672,
+      "finish_reason": "stop",
+      "reasoning_tokens": 835
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "deepseek",
+      "model": "deepseek-flash",
+      "prompt_tokens": 38016,
+      "completion_tokens": 35543,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "deepseek-flash",
+      "f": "deepseek",
+      "i": 15360,
+      "o": 35543,
+      "cr": 22656,
+      "w5": 0,
+      "response_id": "ed3a3c89-d5bf-42a3-97c9-5155b9a2dd72",
+      "t": 1798012231,
+      "elapsed_ms": 292260,
+      "finish_reason": "stop",
+      "reasoning_tokens": 27207
+    },
+    {
+      "stage": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "seat": "deepseek",
+      "model": "deepseek-flash",
+      "prompt_tokens": 46620,
+      "completion_tokens": 2121,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "deepseek-flash",
+      "f": "deepseek",
+      "i": 8732,
+      "o": 2121,
+      "cr": 37888,
+      "w5": 0,
+      "response_id": "97b857cb-563a-4175-b986-7534d9ca5e92",
+      "t": 1798012524,
+      "elapsed_ms": 16641,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1644
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R3_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 1530,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R3_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 427,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 59888,
+      "completion_tokens": 4571,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 58094,
+      "o": 4571,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBUEFF8ClORyENb7CJHX2gexYZbF",
+      "elapsed_ms": 33842,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4506
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 469,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R4_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 458,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 74652,
+      "completion_tokens": 4435,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 72858,
+      "o": 4435,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBUl6IgKRvxtUy57DuzajhErjsCk",
+      "elapsed_ms": 29960,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4372
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 376,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 402,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 275,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 353,
+      "error": "Provider zai/glm-5.3-flashx-legal HTTP 401: {\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 2961,
+      "completion_tokens": 1808,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 2961,
+      "o": 1808,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBVF8LnV7Nx6qgDOFsTBkw0jm07M",
+      "elapsed_ms": 11176,
+      "finish_reason": "stop",
+      "reasoning_tokens": 852
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 10553,
+      "completion_tokens": 6806,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 10553,
+      "o": 6806,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyBVGUFU54JDmgWu2jeHsu9phy517",
+      "elapsed_ms": 43869,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1314
+    }
+  ]
+}
