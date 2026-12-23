@@ -1,4 +1,9 @@
-import { stageBadTestimonyDashboard } from './stages_dashboard.ts';
+import {
+  stageBadTestimonyDashboard,
+  stageBadTestimonyDashboardStep2,
+  stagePhase2ReadingsStep1,
+  stagePhase2ReadingsStep2,
+} from './stages_dashboard.ts';
 import {
   DEFAULT_REV45_FLAGS,
   stageAcceptPosture,
@@ -24,6 +29,7 @@ import {
   stageLateGate,
   stagePanelBuild,
   stagePanelCuring,
+  stagePanelDashboardSignOffRetry,
   stagePanelJudging,
   stagePanelReserveSub,
   stagePanelStatementRetry,
@@ -86,6 +92,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PRE_PANEL_CLOSE_CHAL',
   'EARLY_SAVE',
   'BAD_TESTIMONY_DASHBOARD',
+  'BAD_TESTIMONY_DASHBOARD_STEP2',
   'PANEL_BUILD',
   'QR_ROUND',
   'EARLY_ALTERNATE',
@@ -94,6 +101,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'JUDGE_CONTRADICTION',
   'PANEL_CURING',
   'PANEL_STATEMENT_RETRY',
+  'PANEL_DASHBOARD_SIGNOFF_RETRY',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
   'SENDBACK_ONLY',
@@ -320,8 +328,20 @@ export async function stepDebate(
         case 'MID_DEBATE_GRANTS_R2':
           next = await stageMidDebateGrants(cp, transports, 'R2');
           break;
+        case 'PHASE2_READINGS_R2_STEP1':
+          next = await stagePhase2ReadingsStep1(cp, transports, 2);
+          break;
+        case 'PHASE2_READINGS_R2_STEP2':
+          next = await stagePhase2ReadingsStep2(cp, transports, 2);
+          break;
         case 'MID_DEBATE_GRANTS_R3':
           next = await stageMidDebateGrants(cp, transports, 'R3');
+          break;
+        case 'PHASE2_READINGS_R3_STEP1':
+          next = await stagePhase2ReadingsStep1(cp, transports, 3);
+          break;
+        case 'PHASE2_READINGS_R3_STEP2':
+          next = await stagePhase2ReadingsStep2(cp, transports, 3);
           break;
         case 'SYNTHESIS':
           next = await stageSynthesis(cp, transports);
@@ -344,6 +364,9 @@ export async function stepDebate(
           break;
         case 'BAD_TESTIMONY_DASHBOARD':
           next = await stageBadTestimonyDashboard(cp, transports);
+          break;
+        case 'BAD_TESTIMONY_DASHBOARD_STEP2':
+          next = await stageBadTestimonyDashboardStep2(cp, transports);
           break;
         case 'PANEL_BUILD':
           next = await runStageCompat(stagePanelBuild, cp, transports);
@@ -368,6 +391,9 @@ export async function stepDebate(
           break;
         case 'PANEL_STATEMENT_RETRY':
           next = await stagePanelStatementRetry(cp, transports);
+          break;
+        case 'PANEL_DASHBOARD_SIGNOFF_RETRY':
+          next = await stagePanelDashboardSignOffRetry(cp, transports);
           break;
         case 'ENFORCERS':
           next = await runStageCompat(stageEnforcers, cp, transports);

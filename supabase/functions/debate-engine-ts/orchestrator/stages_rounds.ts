@@ -1,4 +1,7 @@
-import { isBadTestimonyDashboardEnabled } from '../core/bad_testimony_dashboard.ts';
+import {
+  isBadTestimonyDashboardEnabled,
+  resolveBadTestimonyDashboardConfig,
+} from '../core/bad_testimony_dashboard.ts';
 import {
   buildCloseEnforcerSkippedRecord,
   checkCloseClaimInPriorRounds,
@@ -4491,7 +4494,15 @@ export async function stageMidDebateGrants(
   opts?: { timeoutMs?: number },
 ): Promise<DebateCheckpoint> {
   const stageId: StageId = phase === 'R2' ? 'MID_DEBATE_GRANTS_R2' : 'MID_DEBATE_GRANTS_R3';
-  const nextStage: StageId = phase === 'R2' ? 'ROUND_D3' : 'ROUND_D4';
+  const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const nextStage: StageId =
+    btdCfg.enabled && btdCfg.readingsEnabled
+      ? phase === 'R2'
+        ? 'PHASE2_READINGS_R2_STEP1'
+        : 'PHASE2_READINGS_R3_STEP1'
+      : phase === 'R2'
+        ? 'ROUND_D3'
+        : 'ROUND_D4';
   const ergoSeat = cp.seats?.enforcer2 || cp.seats?.enforcer || null;
   const prevState = defaultEnforcerState(cp);
   const prevMdg: MidDebateGrantsCheckpoint = cp.mid_debate_grants || {};
@@ -8818,6 +8829,156 @@ async function callCloseGroupWithRetry(
  * Synthesis Enforcer (`NEW-TS1-8`, `seat_role: 'synthesis'`) concurrently, then checkpoints
  * before `PRE_PANEL_CLOSE_DEF`.
  */
+/**
+ * Draft 11 Part Three #11 & D4:
+ * - After Round 2 (`afterRound === 2`): runs short ASSUMES-only `runAssumeCheckBuild({ assumes_only_r2: true })`
+ *   over Rounds 1 & 2 (`CR1..CR2`, `DR1..DR2`) and returns dual-agreed `NOT STATED` lines for the R2 readers.
+ * - After Round 3 (`afterRound === 3`): runs full `ASSUME_CHECK` over Rounds 1..3 (`CR1..CR3`, `DR1..DR3`)
+ *   and stores `cp.assume_check` so `stagePrePanelAssumeAndSyn` reuses it after Round 4 at `$0` added cost.
+ */
+export async function runEarlyAssumeCheckForPhase2(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  afterRound: 2 | 3,
+): Promise<{ cp: DebateCheckpoint; notStatedLines: string[] }> {
+  const enfSeat = cp.seats?.enforcer;
+  if (!enfSeat) return { cp, notStatedLines: [] };
+
+  const acxBuild = runAssumeCheckBuild({
+    init_seats: { run_token: cp.run_token },
+    resolve_seats: { enforcer: { api_model: enfSeat.api_model, max_tokens: enfSeat.max_tokens } },
+    rounds: {
+      gr1: cp.rounds.DR1,
+      gr2: cp.rounds.DR2,
+      ...(afterRound === 3 ? { dr3: cp.rounds.DR3 } : {}),
+      cr1: cp.rounds.CR1,
+      cr2: cp.rounds.CR2,
+      ...(afterRound === 3 ? { cr3: cp.rounds.CR3 } : {}),
+    },
+    l2_sheets: cp.l2_sheets,
+    ...(afterRound === 2 ? { assumes_only_r2: true } : {}),
+  })[0];
+
+  if (acxBuild.acx_skip) {
+    if (afterRound === 3) {
+      return {
+        cp: {
+          ...cp,
+          assume_check: {
+            skipped: true,
+            advisory_only: !cp.flags.assume_enforce,
+            both_not_stated: [],
+            press_checks: [],
+            m524_vq: [],
+          },
+        },
+        notStatedLines: [],
+      };
+    }
+    return { cp, notStatedLines: [] };
+  }
+
+  const acxCopy2Seat = cp.seats?.enforcer2 || enfSeat;
+  const acxDualFam = Boolean(
+    cp.seats?.enforcer2 &&
+      String(cp.seats.enforcer2.fam || '').toLowerCase() !== String(enfSeat.fam || '').toLowerCase(),
+  );
+  const stageTag = afterRound === 2 ? 'ASSUME_CHECK_R2' : 'ASSUME_CHECK';
+  const acxCacheKey1 = `${cp.run_token}:${stageTag.toLowerCase()}:${enfSeat.seat}:c1`;
+  const acxCacheKey2 = `${cp.run_token}:${stageTag.toLowerCase()}:${acxCopy2Seat.seat}:c2`;
+  const acxMsgs1 = injectEnforcerPostureTurns(
+    acxBuild.body.messages,
+    cp.enforcer_posture_exchanges?.[enfSeat.seat],
+  );
+  const acxMsgs2 = injectEnforcerPostureTurns(
+    acxBuild.body.messages,
+    cp.enforcer_posture_exchanges?.[acxCopy2Seat.seat],
+  );
+
+  const [r1, r2] = await Promise.all([
+    transports.llm.call({
+      stage: stageTag,
+      seat: enfSeat.seat,
+      fam: enfSeat.fam,
+      model: enfSeat.api_model,
+      max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
+      temperature: 0,
+      cache_key: acxCacheKey1,
+      conv_id: acxCacheKey1,
+      messages: acxMsgs1,
+    }),
+    transports.llm.call({
+      stage: stageTag,
+      seat: acxCopy2Seat.seat,
+      fam: acxCopy2Seat.fam,
+      model: acxCopy2Seat.api_model,
+      max_tokens: Math.max(Number(acxCopy2Seat.max_tokens || 0), 8000),
+      temperature: acxDualFam ? 0 : 0.6,
+      cache_key: acxCacheKey2,
+      conv_id: acxCacheKey2,
+      messages: acxMsgs2,
+    }),
+  ]);
+
+  const addedCosts: CallCostEntry[] = [
+    toCallCostEntry(stageTag, enfSeat.seat, enfSeat.api_model, r1),
+    toCallCostEntry(stageTag, acxCopy2Seat.seat, acxCopy2Seat.api_model, r2),
+  ];
+  const parsed1 = parseAssumeAndPressReply(r1.text, r1.normalized_finish_reason || r1.finish_reason);
+  const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
+  const ns2Keys = new Set(
+    parsed2.assume_facts
+      .filter(f => f.status === 'NOT STATED')
+      .map(f => `${f.side}|${f.premise_num}|${f.fact_num}`),
+  );
+  const bothNotStated = parsed1.assume_facts.filter(
+    f => f.status === 'NOT STATED' && ns2Keys.has(`${f.side}|${f.premise_num}|${f.fact_num}`),
+  );
+  const notStatedLines = bothNotStated.map(f => `${f.side}: ${f.fact}`);
+
+  const mergedCosts = [...cp.call_costs, ...addedCosts];
+  if (afterRound === 3) {
+    const prevState = defaultEnforcerState(cp);
+    const pressChecksOut = parsed1.press_checks.map(pc => ({
+      side: pc.side,
+      premise_num: pc.premise_num,
+      ref: pc.ref,
+      status: pc.status,
+      fact: pc.fact,
+      reason: pc.reason,
+    }));
+    return {
+      cp: {
+        ...cp,
+        assume_check: {
+          skipped: false,
+          advisory_only: !cp.flags.assume_enforce,
+          both_not_stated: bothNotStated,
+          press_checks: pressChecksOut,
+          m524_vq: acxBuild.press_vq || [],
+        },
+        enforcer_state: {
+          ...prevState,
+          press_checks: pressChecksOut,
+          m524_vq: acxBuild.press_vq || [],
+        },
+        call_costs: mergedCosts,
+        enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+      },
+      notStatedLines,
+    };
+  }
+
+  return {
+    cp: {
+      ...cp,
+      call_costs: mergedCosts,
+      enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+    },
+    notStatedLines,
+  };
+}
+
 export async function stagePrePanelAssumeAndSyn(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -8845,6 +9006,11 @@ export async function stagePrePanelAssumeAndSyn(
 
   const [acxResult, synLogs] = await Promise.all([
     (async () => {
+      // Draft 11 Part Three #11: if full ASSUME_CHECK already executed after Round 3 under `readingsEnabled`,
+      // reuse its stored result directly at $0 added cost instead of re-running after Round 4.
+      if (cp.assume_check && !cp.assume_check.skipped) {
+        return cp.assume_check;
+      }
       if (acxBuild.acx_skip || !enfSeat) {
         return {
           skipped: true,

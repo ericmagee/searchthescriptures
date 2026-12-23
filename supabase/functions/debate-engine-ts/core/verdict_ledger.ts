@@ -105,6 +105,20 @@ export interface JudgeStatementEntry {
   layers: FourLayers;
 }
 
+export interface JudgeConcedeAnswer {
+  id: string;
+  answer: 'AGREE' | 'OVERRIDE';
+  lines?: string[];
+  layers?: FourLayers;
+}
+
+export interface EnteredConcededLinkRef {
+  side: LedgerSide;
+  id: string;
+  source?: 'COUNT' | 'KEYSTONE_SELF_CONCEDE';
+  line_nums?: number[];
+}
+
 export interface StatementDefect {
   slot: string;
   side?: LedgerSide;
@@ -120,6 +134,7 @@ export interface StatementDefect {
     | 'MISSING_L2'
     | 'MISSING_L3'
     | 'MISSING_L4'
+    | 'L4_TOO_LONG'
     | 'MALFORMED_STATEMENT_JSON';
   reason: string;
 }
@@ -133,6 +148,7 @@ export interface StatementValidationResult {
 
 export interface VerdictLedger {
   statement?: JudgeStatementEntry[];
+  concede_answers?: JudgeConcedeAnswer[];
   links: LedgerLinkEntry[];
   answer_checks: LedgerAnswerCheck[];
   collisions: LedgerCollisionEntry[];
@@ -149,6 +165,8 @@ export interface SideBreakdown {
 
 export interface DeriveSeatOptions {
   cfo_sides?: string[] | null;
+  entered_conceded_links?: EnteredConcededLinkRef[] | null;
+  concede_answers?: JudgeConcedeAnswer[] | null;
 }
 
 export interface DerivedSeatOutcome {
@@ -930,8 +948,31 @@ export function parseJudgeLedgerJson(
       };
     });
 
+  const concedeAnswers: JudgeConcedeAnswer[] | undefined = Array.isArray(obj.concede_answers)
+    ? obj.concede_answers
+        .filter(x => x && typeof x === 'object' && !Array.isArray(x))
+        .map(rawItem => {
+          const it = rawItem as Record<string, unknown>;
+          const id = String(it.id || '').trim().toUpperCase();
+          const ansRaw = String(it.answer || '').trim().toUpperCase();
+          const answer: 'AGREE' | 'OVERRIDE' = ansRaw === 'OVERRIDE' ? 'OVERRIDE' : 'AGREE';
+          const linesArr = Array.isArray(it.lines)
+            ? it.lines.map(l => String(l ?? '').trim()).filter(Boolean)
+            : undefined;
+          const ly = normLayers(it.layers);
+          return {
+            id,
+            answer,
+            ...(linesArr && linesArr.length > 0 ? { lines: linesArr } : {}),
+            ...(ly ? { layers: ly } : {}),
+          };
+        })
+        .filter(x => Boolean(x.id))
+    : undefined;
+
   return {
     ...(statement !== undefined ? { statement } : {}),
+    ...(concedeAnswers !== undefined ? { concede_answers: concedeAnswers } : {}),
     links,
     answer_checks,
     collisions,
@@ -1412,6 +1453,15 @@ export function validateJudgeStatement(
         point: e.point,
         code: 'MISSING_L4',
         reason: `${e.side} ${e.point} layers.l4 is empty (state your conclusion why the point is strong or weak).`,
+      });
+    } else if (l4.length > 130) {
+      // BUG-TS77-3 (`#5261 PASS` foundation): enforce statement layers.l4 <= 130 chars
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'L4_TOO_LONG',
+        reason: `${e.side} ${e.point} layers.l4 is ${l4.length} chars (maximum 130 characters).`,
       });
     }
   }
@@ -1921,9 +1971,28 @@ export function deriveSeatOutcome(
     }
   }
 
+  // Draft 11 Part Three #8: links headed ENTERED CONCEDED stand CONCEDED on this judge's
+  // sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`).
+  const overriddenLinkIds = new Set<string>();
+  const allConcedeAnswers = opts?.concede_answers ?? ledger.concede_answers ?? [];
+  for (const ca of allConcedeAnswers) {
+    if (ca && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers) && ca.id) {
+      overriddenLinkIds.add(String(ca.id).trim().toUpperCase());
+    }
+  }
+  const enteredConcededDef = new Set<string>();
+  const enteredConcededChal = new Set<string>();
+  for (const ec of opts?.entered_conceded_links || []) {
+    const id = String(ec.id || '').trim().toUpperCase();
+    if (!id || overriddenLinkIds.has(id)) continue;
+    if (ec.side === 'DEFENDER') enteredConcededDef.add(id);
+    else if (ec.side === 'CHALLENGER') enteredConcededChal.add(id);
+  }
+
   const computeSide = (
     side: LedgerSide,
     brokenSet: Set<string>,
+    enteredConcededSet: Set<string>,
   ): { bd: SideBreakdown; concededSet: Set<string> } => {
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
     const unfootedSet = new Set<string>();
@@ -1932,6 +2001,10 @@ export function deriveSeatOutcome(
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
+      if (enteredConcededSet.has(id)) {
+        if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
+        continue;
+      }
       if (l.status === 'UNFOOTED_L4') {
         if (!brokenSet.has(id)) unfootedSet.add(id);
       } else if (l.status === 'CONCEDED') {
@@ -1940,6 +2013,9 @@ export function deriveSeatOutcome(
         // F2: exclude links already broken in a collision so a link is never double-counted
         if (!brokenSet.has(id)) narrowedSpared++;
       }
+    }
+    for (const ecId of enteredConcededSet) {
+      if (!brokenSet.has(ecId) && !unfootedSet.has(ecId)) concededSet.add(ecId);
     }
 
     const narrowCap = Math.max(0, narrowedSpared - 2);
@@ -1950,8 +2026,8 @@ export function deriveSeatOutcome(
     return { bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total }, concededSet };
   };
 
-  const defCalc = computeSide('DEFENDER', brokenDef);
-  const chalCalc = computeSide('CHALLENGER', brokenChal);
+  const defCalc = computeSide('DEFENDER', brokenDef, enteredConcededDef);
+  const chalCalc = computeSide('CHALLENGER', brokenChal, enteredConcededChal);
 
   // F1 (`WALL-15804` / `Q2`): keystone breaks ONLY on explicit collision break (`DEFENDER_LINK_BROKEN`),
   // explicit `CONCEDED` (Commitment 15), or `cfoDef` -- NEVER for `UNFOOTED_L4` or `NARROWED_SPARED`.

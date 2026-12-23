@@ -1,22 +1,32 @@
 import {
+  applyP5ResponseUpdates,
   attachDashboardDisplayMetadata,
   buildAdminSendBackUserPrompt,
   buildBackupAuditUserPrompt,
   buildDashboardSignOffRetryMessage,
   buildKeystoneVsGrantsEntries,
+  buildUserPromptP4Keystone,
+  buildUserPromptP5Response,
   buildUserPromptStep1,
+  computePhase2ConcedeCounts,
   dedupServedLexiconSheet,
   diffMissedClass1Candidates,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
   hasApprovedPartAPrompts,
   isOpenCloseState,
+  matchDualReaderEntries,
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
+  normalizeOverlapText,
+  parseP4KeystoneReply,
+  parseP5ResponseReply,
+  PHASE2_D5_READER_FAIL_TEMPLATE,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
   ROUND_ORDER,
+  sliceRoundsUpTo,
   validateCardsDeterministic,
   validateDashboardSignOffCoverage,
   verifyBackupFlagEvidence,
@@ -25,18 +35,24 @@ import {
   type BadTestimonyCallRecord,
   type BadTestimonyDashboardState,
   type BadTestimonyMissedClass1Decision,
+  type BadTestimonyRoundKey,
   type BadTestimonySendBackDecision,
   type BadTestimonySignOffRole,
   type BadTestimonySignOffScope,
   type BadTestimonyValidationResult,
+  type Phase2KeystoneConcedeDecision,
+  type Phase2LedgerEntry,
+  type Phase2PendingStepState,
 } from '../core/bad_testimony_dashboard.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
+import { runEarlyAssumeCheckForPhase2 } from './stages_rounds.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
   LlmCallRequest,
   LlmCallResponse,
   OrchestratorTransports,
+  StageId,
 } from './types.ts';
 
 function toDashboardCallCostEntry(
@@ -137,7 +153,7 @@ interface DashboardModelCallSpec {
   stream: boolean;
   systemPrompt: string;
   userPrompt: string;
-  requiredArrayKey: 'entries' | 'flags' | 'decisions';
+  requiredArrayKey: 'entries' | 'flags' | 'decisions' | 'items';
 }
 
 /**
@@ -380,6 +396,139 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
 }
 
 /**
+ * Deterministic initial sign-off evaluation (`0` LLM calls).
+ * Used in `PANEL_JUDGING` so sequential retry LLM calls never stack onto `PANEL_JUDGING`'s 800s budget;
+ * retries run in parallel in dedicated `PANEL_DASHBOARD_SIGNOFF_RETRY` when enabled.
+ */
+export function evaluateDashboardSignOffInitial(
+  state: BadTestimonyDashboardState | null | undefined,
+  params: {
+    seat: string;
+    role: BadTestimonySignOffRole;
+    model: string;
+    stage: string;
+    firstReplyText: string;
+    scope?: BadTestimonySignOffScope;
+  },
+): BadTestimonyDashboardState | null {
+  if (!state || !state.enabled) return state ?? null;
+  const scope: BadTestimonySignOffScope = params.scope || 'BOTH';
+  const firstRecord = extractDashboardSignOffFromReply(
+    params.firstReplyText,
+    params.seat,
+    params.role,
+    params.model,
+    params.stage,
+    state,
+    false,
+    scope,
+  );
+  return recordDashboardSignOff(state, firstRecord);
+}
+
+/**
+ * Parallel-safe 1-shot sign-off retry runner for a single seat (called via `Promise.all` inside
+ * dedicated `PANEL_DASHBOARD_SIGNOFF_RETRY` step so Vercel 800s caps are never stacked).
+ * Fails closed (`0` LLM calls) when `enforceSignOffRetry=false` or retry prompt slot is empty (`Ruling 77`).
+ */
+export async function runDashboardSignOffRetryForSeat(
+  cp: DebateCheckpoint,
+  state: BadTestimonyDashboardState,
+  transports: OrchestratorTransports | undefined,
+  params: {
+    seat: string;
+    role: BadTestimonySignOffRole;
+    fam: ProviderFamily;
+    model: string;
+    stage: string;
+    baseMessages: Array<{ role: string; content: string }>;
+    firstReplyText: string;
+    maxTokens: number;
+    timeoutMs: number;
+    stepDeadlineMs?: number;
+    scope?: BadTestimonySignOffScope;
+  },
+): Promise<{ record: ReturnType<typeof extractDashboardSignOffFromReply>; costs: CallCostEntry[] } | null> {
+  if (!state.enabled || !state.config.enforceSignOffRetry || state.config.maxSignOffRetries < 1 || !transports?.llm) {
+    return null;
+  }
+  const { prompts } = resolveBadTestimonyPrompts(state.config);
+  if (!prompts.signOffRetryPrompt.trim()) {
+    return null;
+  }
+  const scope: BadTestimonySignOffScope = params.scope || 'BOTH';
+  const existing = (state.sign_offs || []).find(
+    r => r.seat === params.seat && r.stage === params.stage,
+  );
+  const firstRecord =
+    existing ||
+    extractDashboardSignOffFromReply(
+      params.firstReplyText,
+      params.seat,
+      params.role,
+      params.model,
+      params.stage,
+      state,
+      false,
+      scope,
+    );
+  if (firstRecord.retry_used) return null;
+  const cov = validateDashboardSignOffCoverage(state, firstRecord, scope);
+  if (cov.complete) return null;
+
+  const costs: CallCostEntry[] = [];
+  const retryStage = `${params.stage}_DASHBOARD_SIGNOFF_RETRY`;
+  const retryPrompt = buildDashboardSignOffRetryMessage(cov.missing_entry_ids, state);
+  const retryMsgs: Array<{ role: string; content: string }> = [
+    ...params.baseMessages,
+    { role: 'assistant', content: params.firstReplyText },
+    { role: 'user', content: retryPrompt },
+  ];
+  const t0 = Date.now();
+  try {
+    const retryRes = await transports.llm.call({
+      stage: retryStage,
+      seat: params.seat,
+      fam: params.fam,
+      model: params.model,
+      max_tokens: params.maxTokens,
+      timeout_ms: params.timeoutMs,
+      ...(params.stepDeadlineMs ? { stepDeadlineMs: params.stepDeadlineMs } : {}),
+      cache_key: `${cp.run_token}:btd_signoff:${params.seat}:${params.stage}`,
+      conv_id: `${cp.run_token}:btd_signoff:${params.seat}`,
+      messages: retryMsgs,
+    });
+    costs.push(toDashboardCallCostEntry(retryStage, params.seat, params.model, retryRes));
+    const retryRec = extractDashboardSignOffFromReply(
+      retryRes.text,
+      params.seat,
+      params.role,
+      params.model,
+      params.stage,
+      state,
+      true,
+      scope,
+    );
+    const merged = mergeDashboardSignOffRetry(firstRecord, retryRec, state, scope);
+    return { record: merged, costs };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    costs.push(
+      toDashboardFailedCallCostEntry(retryStage, params.seat, params.model, Date.now() - t0, msg),
+    );
+    return {
+      record: {
+        ...firstRecord,
+        retry_used: true,
+        status: 'UNANSWERED',
+        note: `UNANSWERED after retry error (${msg.slice(0, 160)}): missing=[${cov.missing_entry_ids.join(',')}]`,
+      },
+      costs,
+    };
+  }
+}
+
+/**
  * In-code sign-off & passive `PASSED OVER` evaluator (`WALL-16695` #4 + `WALL-16698` #6):
  * - Always records passive `PASSED OVER` + sign-off coverage when `state.enabled === true` (`0` LLM calls in Phase I).
  * - When `state.config.enforceSignOffRetry === true` (Phase II) and required entries are missing,
@@ -540,6 +689,19 @@ export async function stageBadTestimonyDashboard(
     cfg.partAEnabled && partASlotsPopulated
       ? buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist)
       : [];
+
+  // Draft 11 Slice (a) (`readingsEnabled=true`): run Step 1 (P5 + P1) in this step and hand off
+  // Step 2 (P2 + P3 + P4) to `BAD_TESTIMONY_DASHBOARD_STEP2` so every step stays well under Vercel 800s.
+  if (cfg.readingsEnabled && transports?.llm) {
+    const notStatedLines = (cp.assume_check?.both_not_stated || [])
+      .map(x => {
+        const side = String((x as { side?: string }).side || '').toUpperCase();
+        const fact = String((x as { fact?: string }).fact || '').trim();
+        return fact ? `${side ? `${side}: ` : ''}${fact}` : '';
+      })
+      .filter(Boolean);
+    return stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines);
+  }
 
   if (!cfg.partBEnabled) {
     if (cfg.partAEnabled && !partASlotsPopulated) {
@@ -766,12 +928,79 @@ export async function stageBadTestimonyDashboard(
   const missedClass1Candidates = backupStep1Validation
     ? diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept)
     : [];
+
+  // Sub-phase checkpoint split (`#5221` / Vercel Pro 800s safety): persist Step 1 results
+  // immediately and hand off to dedicated `BAD_TESTIMONY_DASHBOARD_STEP2` step so Step 1
+  // (Admin 720s + Backup 480s) and Step 2 (Backup Audit 480s + Admin Send-Back 720s) never
+  // stack in a single 800s Fluid Compute invocation.
+  const step1State: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: promptsStatus,
+    status: 'STEP1_COMPLETE',
+    config: cfg,
+    keystone_grants_entries: keystoneGrantsEntries,
+    admin_step1: adminStep1Res.record,
+    backup_step1: backupStep1Res.record,
+    admin_step1_validation: adminStep1Validation,
+    backup_step1_validation: backupStep1Validation,
+    missed_class1_candidates: missedClass1Candidates,
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings,
+    sign_offs: [],
+    completed_at: null,
+  };
+
+  return {
+    ...cp,
+    bad_testimony_dashboard: step1State,
+    call_costs: [...cp.call_costs, ...addedCosts],
+    stage_cursor: 'BAD_TESTIMONY_DASHBOARD_STEP2',
+  };
+}
+
+/**
+ * Dedicated Step 2 checkpointed sub-phase (`BAD_TESTIMONY_DASHBOARD_STEP2`):
+ * Runs conditional Backup Audit Pass (Step 2a) + conditional Admin Send-Back Pass (Step 2b, max 1 pass),
+ * attaches display metadata, marks `status: 'COMPLETED'`, and advances to `PANEL_BUILD`.
+ * Clean `0`-call no-op pass-through to `PANEL_BUILD` when Step 1 is not `STEP1_COMPLETE`.
+ */
+export async function stageBadTestimonyDashboardStep2(
+  cp: DebateCheckpoint,
+  transports?: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const prev = cp.bad_testimony_dashboard;
+  if (prev?.enabled && prev.phase2_pending_step?.after_round === 4 && transports?.llm) {
+    return stagePhase2ReadingsStep2(cp, transports, 4);
+  }
+  if (!prev || !prev.enabled || prev.status !== 'STEP1_COMPLETE' || !prev.admin_step1_validation) {
+    return {
+      ...cp,
+      stage_cursor: 'PANEL_BUILD',
+    };
+  }
+
+  const cfg = prev.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const { prompts } = resolveBadTestimonyPrompts(cfg);
+  const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
+  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const addedCosts: CallCostEntry[] = [];
+  const warnings = [...(prev.warnings || [])];
+  const adminStep1Validation = prev.admin_step1_validation;
+  const missedClass1Candidates = prev.missed_class1_candidates || [];
   const adminOpenEntries = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
 
   // Step 2a: Conditional Backup Audit Pass (fires ONLY if Admin Step 1 has >= 1 validated OPEN entry and slot populated).
   let backupAuditStep2: BadTestimonyCallRecord | null = null;
   let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
-  if (adminOpenEntries.length >= 1 && prompts.backupAuditSystemPrompt.trim()) {
+  if (adminOpenEntries.length >= 1 && prompts.backupAuditSystemPrompt.trim() && transports?.llm) {
     const auditUserPrompt = buildBackupAuditUserPrompt(cp, adminOpenEntries);
     const auditRes = await callDashboardModelWithRetry(
       cp,
@@ -808,6 +1037,7 @@ export async function stageBadTestimonyDashboard(
 
   const verifiedBackupFlags = backupAuditFlags.filter(f => f.evidence_verified);
   const shouldRunSendBack =
+    Boolean(transports?.llm) &&
     cfg.maxSendBackPasses >= 1 &&
     Boolean(prompts.adminSendBackSystemPrompt.trim()) &&
     (verifiedBackupFlags.length >= 1 ||
@@ -820,7 +1050,7 @@ export async function stageBadTestimonyDashboard(
   let adminSendBackMissedC1Decisions: BadTestimonyMissedClass1Decision[] = [];
   let adminStep2Validation: BadTestimonyValidationResult | null = null;
 
-  if (shouldRunSendBack) {
+  if (shouldRunSendBack && transports?.llm) {
     const sendBackUserPrompt = buildAdminSendBackUserPrompt(
       cp,
       adminStep1Validation.kept,
@@ -880,18 +1110,8 @@ export async function stageBadTestimonyDashboard(
   }
 
   const state: BadTestimonyDashboardState = {
-    enabled: true,
-    zero_verdict_authority: true,
-    prompts_status: promptsStatus,
+    ...prev,
     status: 'COMPLETED',
-    config: cfg,
-    keystone_grants_entries: keystoneGrantsEntries,
-    admin_step1: adminStep1Res.record,
-    backup_step1: backupStep1Res.record,
-    admin_step1_validation: adminStep1Validation,
-    backup_step1_validation: backupStep1Validation,
-    missed_class1_candidates: missedClass1Candidates,
-    step2_skipped_reason: null,
     backup_audit_step2: backupAuditStep2,
     backup_audit_flags: backupAuditFlags,
     admin_sendback_step2: adminSendBackStep2,
@@ -900,7 +1120,6 @@ export async function stageBadTestimonyDashboard(
     admin_step2_validation: adminStep2Validation,
     final_entries: finalEntries,
     warnings,
-    sign_offs: [],
     completed_at: new Date().toISOString(),
   };
 
@@ -910,4 +1129,593 @@ export async function stageBadTestimonyDashboard(
     call_costs: [...cp.call_costs, ...addedCosts],
     stage_cursor: 'PANEL_BUILD',
   };
+}
+
+function phase2NextStages(afterRound: 2 | 3 | 4): { step2: StageId; done: StageId } {
+  if (afterRound === 2) return { step2: 'PHASE2_READINGS_R2_STEP2', done: 'ROUND_D3' };
+  if (afterRound === 3) return { step2: 'PHASE2_READINGS_R3_STEP2', done: 'ROUND_D4' };
+  return { step2: 'BAD_TESTIMONY_DASHBOARD_STEP2', done: 'PANEL_BUILD' };
+}
+
+/**
+ * Draft 11 Slice (a) Checkpointed Step 1 (`PHASE2_READINGS_R2_STEP1` / `PHASE2_READINGS_R3_STEP1`
+ * / `BAD_TESTIMONY_DASHBOARD` when `readingsEnabled=true`):
+ * - For R2/R3 (unless `factsMarkedNotStatedOverride` is explicitly passed): runs early `ASSUME_CHECK`
+ *   (short ASSUMES-only for R2; full R3 stored in `cp.assume_check` for $0 reuse after R4).
+ * - For R3/R4: runs `P5` (GLM + Luna in parallel) over eligible entered entries ONLY (never
+ *   `ENTRY_MISMATCH` rows), capped strictly to `<= afterRound`.
+ * - Runs `P1` (GLM + Luna in parallel) capped strictly to `<= afterRound` with `D4` header.
+ * - Persists `phase2_pending_step` and hands off to Step 2 so no Vercel Pro 800s step stacks
+ *   `MID_DEBATE_GRANTS` or `P2`/`P3`/`P4` with `P1`/`P5`.
+ */
+export async function stagePhase2ReadingsStep1(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  afterRound: 2 | 3 | 4,
+  factsMarkedNotStatedOverride?: string[],
+): Promise<DebateCheckpoint> {
+  const { step2: step2Stage, done: doneStage } = phase2NextStages(afterRound);
+  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!cfg.enabled || !cfg.readingsEnabled || !transports?.llm) {
+    return {
+      ...cp,
+      stage_cursor: doneStage,
+    };
+  }
+
+  const { prompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  if (!prompts.step1SystemPrompt.trim()) {
+    return {
+      ...cp,
+      stage_cursor: doneStage,
+    };
+  }
+
+  const fullRoundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
+  const cappedRounds = sliceRoundsUpTo(fullRoundsRec, afterRound);
+  const cappedCp: DebateCheckpoint = {
+    ...cp,
+    rounds: cappedRounds as DebateCheckpoint['rounds'],
+  };
+  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const addedCosts: CallCostEntry[] = [];
+  const prevDash = cp.bad_testimony_dashboard;
+  const warnings = [...(prevDash?.warnings || [])];
+  const readingNotes = [...(prevDash?.phase2_reading_notes || [])];
+  let ledger: Phase2LedgerEntry[] = [...(prevDash?.phase2_ledger || [])];
+
+  const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
+  const keystoneGrantsEntries =
+    cfg.partAEnabled && partASlotsPopulated
+      ? buildKeystoneVsGrantsEntries(cappedRounds, cp.canonical_checklist)
+      : prevDash?.keystone_grants_entries || [];
+
+  const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
+
+  // Eligible P5 targets: ONLY entered entries (never never-entered ENTRY_MISMATCH DISPUTED rows!)
+  const p5Targets = ledger.filter(
+    e =>
+      e.entered_after_round < afterRound &&
+      (e.status === 'OPEN' ||
+        e.status === 'WITHDRAWN' ||
+        e.status === 'NARROWED' ||
+        (e.status === 'DISPUTED' && e.dispute_kind === 'ANSWER_DISPUTED')),
+  );
+
+  // Run early ASSUME_CHECK (R2/R3 when not overridden) in parallel with P5 (R3/R4) to minimize wall time
+  let workingCp = cp;
+  let factsMarkedNotStated: string[] = factsMarkedNotStatedOverride || [];
+
+  const runEarlyAcxTask = async (): Promise<{ cp: DebateCheckpoint; notStatedLines: string[] } | null> => {
+    if (factsMarkedNotStatedOverride !== undefined || afterRound === 4) return null;
+    return runEarlyAssumeCheckForPhase2(cp, transports, afterRound);
+  };
+
+  const runP5Task = async (): Promise<void> => {
+    if (!((afterRound === 3 || afterRound === 4) && p5Targets.length > 0 && String(prompts.responseP5Prompt || '').trim())) {
+      return;
+    }
+    const p5UserPrompt = buildUserPromptP5Response(p5Targets, afterRound, cappedRounds);
+    const [glmP5, lunaP5] = await Promise.all([
+      callDashboardModelWithRetry(
+        cappedCp,
+        transports,
+        {
+          role: 'ADMIN_STEP1',
+          stage: `BAD_TESTIMONY_P5_R${afterRound}_GLM`,
+          seat: 'btd_admin',
+          model: cfg.adminModel,
+          fam: cfg.adminFam,
+          maxTokens: cfg.adminMaxTokens,
+          temperature: cfg.adminTemperature,
+          timeoutMs: cfg.adminTimeoutMs,
+          stream: cfg.adminFam === 'zai',
+          systemPrompt: String(prompts.responseP5Prompt || ''),
+          userPrompt: p5UserPrompt,
+          requiredArrayKey: 'items',
+        },
+        addedCosts,
+      ),
+      callDashboardModelWithRetry(
+        cappedCp,
+        transports,
+        {
+          role: 'BACKUP_STEP1',
+          stage: `BAD_TESTIMONY_P5_R${afterRound}_LUNA`,
+          seat: 'btd_backup',
+          model: cfg.backupModel,
+          fam: cfg.backupFam,
+          maxTokens: cfg.backupMaxCompletionTokens,
+          temperature: null,
+          timeoutMs: cfg.backupTimeoutMs,
+          stream: false,
+          systemPrompt: String(prompts.responseP5Prompt || ''),
+          userPrompt: p5UserPrompt,
+          requiredArrayKey: 'items',
+        },
+        addedCosts,
+      ),
+    ]);
+
+    if (glmP5.record.attempt_status === 'OK' && lunaP5.record.attempt_status === 'OK') {
+      ledger = applyP5ResponseUpdates(
+        ledger,
+        parseP5ResponseReply(glmP5.parsedObj),
+        parseP5ResponseReply(lunaP5.parsedObj),
+        afterRound,
+        cappedRounds,
+      );
+    } else {
+      if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+      warnings.push(`P5 after Round ${afterRound} incomplete (GLM=${glmP5.record.attempt_status}, Luna=${lunaP5.record.attempt_status}).`);
+    }
+  };
+
+  const [earlyAcxRes] = await Promise.all([runEarlyAcxTask(), runP5Task()]);
+  if (earlyAcxRes) {
+    workingCp = earlyAcxRes.cp;
+    factsMarkedNotStated = earlyAcxRes.notStatedLines;
+  }
+
+  // Step B: Run P1 dual readings in parallel (GLM + Luna) strictly capped to `<= afterRound`
+  const p1UserPrompt = buildUserPromptStep1(cappedCp, {
+    maxRound: afterRound,
+    factsMarkedNotStated,
+  });
+  const [glmP1, lunaP1] = await Promise.all([
+    callDashboardModelWithRetry(
+      cappedCp,
+      transports,
+      {
+        role: 'ADMIN_STEP1',
+        stage: `BAD_TESTIMONY_P1_R${afterRound}_GLM`,
+        seat: 'btd_admin',
+        model: cfg.adminModel,
+        fam: cfg.adminFam,
+        maxTokens: cfg.adminMaxTokens,
+        temperature: cfg.adminTemperature,
+        timeoutMs: cfg.adminTimeoutMs,
+        stream: cfg.adminFam === 'zai',
+        systemPrompt: prompts.step1SystemPrompt,
+        userPrompt: p1UserPrompt,
+        requiredArrayKey: 'entries',
+      },
+      addedCosts,
+    ),
+    callDashboardModelWithRetry(
+      cappedCp,
+      transports,
+      {
+        role: 'BACKUP_STEP1',
+        stage: `BAD_TESTIMONY_P1_R${afterRound}_LUNA`,
+        seat: 'btd_backup',
+        model: cfg.backupModel,
+        fam: cfg.backupFam,
+        maxTokens: cfg.backupMaxCompletionTokens,
+        temperature: null,
+        timeoutMs: cfg.backupTimeoutMs,
+        stream: false,
+        systemPrompt: prompts.step1SystemPrompt,
+        userPrompt: p1UserPrompt,
+        requiredArrayKey: 'entries',
+      },
+      addedCosts,
+    ),
+  ]);
+
+  if (
+    glmP1.record.attempt_status !== 'OK' ||
+    !glmP1.parsedObj ||
+    lunaP1.record.attempt_status !== 'OK' ||
+    !lunaP1.parsedObj
+  ) {
+    // D5: reader failed after 1 retry -> emit NOT COMPLETE notice, enter/count nothing from this reading,
+    // preserve earlier ledger entries, and skip Step 2 cleanly.
+    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+    warnings.push(
+      `P1 after Round ${afterRound} incomplete (GLM=${glmP1.record.attempt_status}, Luna=${lunaP1.record.attempt_status}); earlier ledger entries preserved.`,
+    );
+    const { entered_conceded_links } = computePhase2ConcedeCounts(ledger, [], {
+      concedeByCountEnabled: cfg.concedeByCountEnabled,
+      rounds: cappedRounds,
+    });
+    const failedState: BadTestimonyDashboardState = {
+      enabled: true,
+      zero_verdict_authority: true,
+      prompts_status: promptsStatus,
+      status: afterRound === 4 ? 'COMPLETED' : 'PART_A_ONLY',
+      config: cfg,
+      keystone_grants_entries: keystoneGrantsEntries,
+      admin_step1: glmP1.record,
+      backup_step1: lunaP1.record,
+      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
+      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
+      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
+      step2_skipped_reason: failNotice,
+      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
+      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
+      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
+      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
+      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
+      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
+      final_entries: prevDash?.final_entries ?? [],
+      warnings,
+      sign_offs: prevDash?.sign_offs ?? [],
+      phase2_ledger: ledger,
+      phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
+      phase2_reading_notes: readingNotes,
+      phase2_pending_step: null,
+      completed_at: afterRound === 4 ? new Date().toISOString() : null,
+    };
+    return {
+      ...workingCp,
+      bad_testimony_dashboard: failedState,
+      call_costs: [...workingCp.call_costs, ...addedCosts],
+      stage_cursor: doneStage,
+    };
+  }
+
+  const adminStep1Validation = validateCardsDeterministic(
+    glmP1.parsedObj.entries as unknown[],
+    cappedRounds,
+    lex.map,
+    { enforceClass1DisputedGround: true },
+  );
+  const backupStep1Validation = validateCardsDeterministic(
+    lunaP1.parsedObj.entries as unknown[],
+    cappedRounds,
+    lex.map,
+    { enforceClass1DisputedGround: true },
+  );
+  const missedClass1 = diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept);
+
+  const pendingStep: Phase2PendingStepState = {
+    after_round: afterRound,
+    p1_admin_validation: adminStep1Validation,
+    p1_backup_validation: backupStep1Validation,
+    missed_class1_candidates: missedClass1,
+    ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
+  };
+
+  const step1State: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: promptsStatus,
+    status: 'STEP1_COMPLETE',
+    config: cfg,
+    keystone_grants_entries: keystoneGrantsEntries,
+    admin_step1: glmP1.record,
+    backup_step1: lunaP1.record,
+    admin_step1_validation: adminStep1Validation,
+    backup_step1_validation: backupStep1Validation,
+    missed_class1_candidates: missedClass1,
+    step2_skipped_reason: null,
+    backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
+    backup_audit_flags: prevDash?.backup_audit_flags ?? [],
+    admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
+    admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
+    admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
+    admin_step2_validation: prevDash?.admin_step2_validation ?? null,
+    final_entries: prevDash?.final_entries ?? [],
+    warnings,
+    sign_offs: prevDash?.sign_offs ?? [],
+    phase2_ledger: ledger,
+    phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
+    phase2_reading_notes: readingNotes,
+    phase2_pending_step: pendingStep,
+    completed_at: null,
+  };
+
+  return {
+    ...workingCp,
+    bad_testimony_dashboard: step1State,
+    call_costs: [...workingCp.call_costs, ...addedCosts],
+    stage_cursor: step2Stage,
+  };
+}
+
+/**
+ * Draft 11 Slice (a) Checkpointed Step 2 (`PHASE2_READINGS_R2_STEP2` / `PHASE2_READINGS_R3_STEP2`
+ * / `BAD_TESTIMONY_DASHBOARD_STEP2` for R4):
+ * - Runs `P2` (Luna backup check, capped `<= afterRound`), `P3` (GLM send-back, capped `<= afterRound`),
+ *   `matchDualReaderEntries`, `P4` (after Round 4 only, DEFENDER + CHALLENGER in parallel with strict
+ *   own-side full normalized verification), and `computePhase2ConcedeCounts`.
+ */
+export async function stagePhase2ReadingsStep2(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  afterRound: 2 | 3 | 4,
+): Promise<DebateCheckpoint> {
+  const { done: doneStage } = phase2NextStages(afterRound);
+  const prevDash = cp.bad_testimony_dashboard;
+  const pending = prevDash?.phase2_pending_step;
+  if (!prevDash || !prevDash.enabled || !pending || pending.after_round !== afterRound || !transports?.llm) {
+    return {
+      ...cp,
+      stage_cursor: doneStage,
+    };
+  }
+
+  const cfg = prevDash.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const { prompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const fullRoundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
+  const cappedRounds = sliceRoundsUpTo(fullRoundsRec, afterRound);
+  const cappedCp: DebateCheckpoint = {
+    ...cp,
+    rounds: cappedRounds as DebateCheckpoint['rounds'],
+  };
+  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const addedCosts: CallCostEntry[] = [];
+  const warnings = [...(prevDash.warnings || [])];
+  const readingNotes = [...(prevDash.phase2_reading_notes || [])];
+  let ledger: Phase2LedgerEntry[] = [...(prevDash.phase2_ledger || [])];
+  const keystoneGrantsEntries = prevDash.keystone_grants_entries || [];
+  const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
+
+  const adminStep1Validation = pending.p1_admin_validation;
+  const backupStep1Validation = pending.p1_backup_validation;
+  const missedClass1 = pending.missed_class1_candidates || [];
+  const adminOpen = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
+
+  // Step C: Luna P2 backup check + GLM P3 send-back (max 1 pass), strictly capped to `<= afterRound`
+  let backupAuditStep2: BadTestimonyCallRecord | null = prevDash.backup_audit_step2 ?? null;
+  let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
+  if (adminOpen.length >= 1 && prompts.backupAuditSystemPrompt.trim()) {
+    const p2UserPrompt = buildBackupAuditUserPrompt(cappedCp, adminOpen, { maxRound: afterRound });
+    const p2Res = await callDashboardModelWithRetry(
+      cappedCp,
+      transports,
+      {
+        role: 'BACKUP_AUDIT_STEP2',
+        stage: `BAD_TESTIMONY_P2_R${afterRound}_LUNA`,
+        seat: 'btd_backup',
+        model: cfg.backupModel,
+        fam: cfg.backupFam,
+        maxTokens: cfg.backupMaxCompletionTokens,
+        temperature: null,
+        timeoutMs: cfg.backupTimeoutMs,
+        stream: false,
+        systemPrompt: prompts.backupAuditSystemPrompt,
+        userPrompt: p2UserPrompt,
+        requiredArrayKey: 'flags',
+      },
+      addedCosts,
+    );
+    backupAuditStep2 = p2Res.record;
+    if (p2Res.record.attempt_status === 'OK' && p2Res.parsedObj) {
+      backupAuditFlags = parseBackupAuditFlags(p2Res.parsedObj, cappedRounds, lex.text);
+    }
+  }
+
+  let adminSendBackStep2: BadTestimonyCallRecord | null = prevDash.admin_sendback_step2 ?? null;
+  let adminSendBackDecisions: BadTestimonySendBackDecision[] = [];
+  let adminSendBackMissedC1Decisions: BadTestimonyMissedClass1Decision[] = [];
+  let adminStep2Validation: BadTestimonyValidationResult | null = null;
+
+  const verifiedFlags = backupAuditFlags.filter(f => f.evidence_verified);
+  if (
+    cfg.maxSendBackPasses >= 1 &&
+    prompts.adminSendBackSystemPrompt.trim() &&
+    (verifiedFlags.length >= 1 || missedClass1.length >= 1 || adminStep1Validation.diagnostics.length >= 1)
+  ) {
+    const p3UserPrompt = buildAdminSendBackUserPrompt(
+      cappedCp,
+      adminStep1Validation.kept,
+      adminStep1Validation.diagnostics,
+      verifiedFlags,
+      missedClass1,
+      { maxRound: afterRound },
+    );
+    const p3Res = await callDashboardModelWithRetry(
+      cappedCp,
+      transports,
+      {
+        role: 'ADMIN_SENDBACK_STEP2',
+        stage: `BAD_TESTIMONY_P3_R${afterRound}_GLM`,
+        seat: 'btd_admin',
+        model: cfg.adminModel,
+        fam: cfg.adminFam,
+        maxTokens: cfg.adminMaxTokens,
+        temperature: cfg.adminTemperature,
+        timeoutMs: cfg.adminTimeoutMs,
+        stream: cfg.adminFam === 'zai',
+        systemPrompt: prompts.adminSendBackSystemPrompt,
+        userPrompt: p3UserPrompt,
+        requiredArrayKey: 'decisions',
+      },
+      addedCosts,
+    );
+    adminSendBackStep2 = p3Res.record;
+    if (p3Res.record.attempt_status === 'OK' && p3Res.parsedObj) {
+      const parsed = parseSendBackDecisions(p3Res.parsedObj);
+      adminSendBackDecisions = parsed.decisions;
+      adminSendBackMissedC1Decisions = parsed.missedClass1Decisions;
+      const merged = mergeStep2Decisions(
+        adminStep1Validation.kept,
+        adminSendBackDecisions,
+        adminSendBackMissedC1Decisions,
+      );
+      adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.map, {
+        enforceClass1DisputedGround: true,
+      });
+    }
+  }
+
+  const glmStanding = adminStep2Validation ? adminStep2Validation.kept : adminStep1Validation.kept;
+  ledger = matchDualReaderEntries(
+    glmStanding,
+    backupStep1Validation.kept,
+    ledger,
+    afterRound,
+    cappedRounds,
+    cp.canonical_checklist,
+  );
+
+  // Step D: After Round 4, run P4 keystone self-contradiction check (GLM + Luna independently,
+  // both sides in parallel, strict own-side full normalized verification!).
+  const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
+  if (afterRound === 4 && String(prompts.keystoneP4Prompt || '').trim() && keystoneGrantsEntries.length > 0) {
+    await Promise.all(
+      keystoneGrantsEntries.map(async ke => {
+        const candidateLines = [
+          ...ke.grants,
+          ...ke.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
+        ];
+        if (candidateLines.length === 0) return;
+        const p4UserPrompt = buildUserPromptP4Keystone(ke.side, ke, cappedRounds);
+        const [glmP4, lunaP4] = await Promise.all([
+          callDashboardModelWithRetry(
+            cappedCp,
+            transports,
+            {
+              role: 'ADMIN_STEP1',
+              stage: `BAD_TESTIMONY_P4_${ke.side}_GLM`,
+              seat: 'btd_admin',
+              model: cfg.adminModel,
+              fam: cfg.adminFam,
+              maxTokens: cfg.adminMaxTokens,
+              temperature: cfg.adminTemperature,
+              timeoutMs: cfg.adminTimeoutMs,
+              stream: cfg.adminFam === 'zai',
+              systemPrompt: String(prompts.keystoneP4Prompt || ''),
+              userPrompt: p4UserPrompt,
+              requiredArrayKey: 'items',
+            },
+            addedCosts,
+          ),
+          callDashboardModelWithRetry(
+            cappedCp,
+            transports,
+            {
+              role: 'BACKUP_STEP1',
+              stage: `BAD_TESTIMONY_P4_${ke.side}_LUNA`,
+              seat: 'btd_backup',
+              model: cfg.backupModel,
+              fam: cfg.backupFam,
+              maxTokens: cfg.backupMaxCompletionTokens,
+              temperature: null,
+              timeoutMs: cfg.backupTimeoutMs,
+              stream: false,
+              systemPrompt: String(prompts.keystoneP4Prompt || ''),
+              userPrompt: p4UserPrompt,
+              requiredArrayKey: 'items',
+            },
+            addedCosts,
+          ),
+        ]);
+
+        if (glmP4.record.attempt_status === 'OK' && lunaP4.record.attempt_status === 'OK') {
+          const gItems = parseP4KeystoneReply(glmP4.parsedObj);
+          const lByNum = new Map(parseP4KeystoneReply(lunaP4.parsedObj).map(x => [x.num, x]));
+          const yesNums: number[] = [];
+          const ownKeys: BadTestimonyRoundKey[] =
+            ke.side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
+          const ownSideTextNorm = normalizeOverlapText(
+            ownKeys.map(k => String(cappedRounds[k] || '')).filter(Boolean).join('\n'),
+          );
+          const normKs = normalizeOverlapText(ke.keystone_line);
+          const ksVerified = Boolean(normKs && ownSideTextNorm.includes(normKs));
+          for (const gi of gItems) {
+            const li = lByNum.get(gi.num);
+            if (gi.answer === 'YES' && li?.answer === 'YES') {
+              const normLine = normalizeOverlapText(gi.line);
+              if (normLine && ownSideTextNorm.includes(normLine)) {
+                yesNums.push(gi.num);
+              }
+            }
+          }
+          if (yesNums.length > 0) {
+            keystoneDecisions.push({
+              side: ke.side,
+              keystone_id: ke.keystone_id,
+              line_nums: yesNums,
+              glm_yes: true,
+              luna_yes: true,
+              line_verified_in_rounds: true,
+              keystone_verified_in_rounds: ksVerified,
+            });
+          }
+        } else {
+          if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+        }
+      }),
+    );
+  }
+
+  // Step E: Compute chronological counts & ENTERED CONCEDED links
+  const { entered_conceded_links } = computePhase2ConcedeCounts(ledger, keystoneDecisions, {
+    concedeByCountEnabled: cfg.concedeByCountEnabled,
+    rounds: cappedRounds,
+  });
+
+  const updatedState: BadTestimonyDashboardState = {
+    ...prevDash,
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: promptsStatus,
+    status: afterRound === 4 ? 'COMPLETED' : 'PART_A_ONLY',
+    config: cfg,
+    keystone_grants_entries: keystoneGrantsEntries,
+    admin_step1_validation: adminStep1Validation,
+    backup_step1_validation: backupStep1Validation,
+    missed_class1_candidates: missedClass1,
+    backup_audit_step2: backupAuditStep2,
+    backup_audit_flags: backupAuditFlags,
+    admin_sendback_step2: adminSendBackStep2,
+    admin_sendback_decisions: adminSendBackDecisions,
+    admin_sendback_missed_class1_decisions: adminSendBackMissedC1Decisions,
+    admin_step2_validation: adminStep2Validation,
+    warnings,
+    phase2_ledger: ledger,
+    phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash.phase2_entered_conceded ?? [],
+    phase2_reading_notes: readingNotes,
+    phase2_pending_step: null,
+    completed_at: afterRound === 4 ? new Date().toISOString() : null,
+  };
+
+  return {
+    ...cp,
+    bad_testimony_dashboard: updatedState,
+    call_costs: [...cp.call_costs, ...addedCosts],
+    stage_cursor: doneStage,
+  };
+}
+
+/**
+ * Convenience composition running both checkpointed steps (`stagePhase2ReadingsStep1` ->
+ * `stagePhase2ReadingsStep2`) sequentially while preserving the caller's `stage_cursor`.
+ */
+export async function runPhase2DualReadingsAfterRound(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  afterRound: 2 | 3 | 4,
+  factsMarkedNotStated?: string[],
+): Promise<DebateCheckpoint> {
+  const originalCursor = cp.stage_cursor;
+  const afterStep1 = await stagePhase2ReadingsStep1(cp, transports, afterRound, factsMarkedNotStated);
+  if (afterStep1.bad_testimony_dashboard?.phase2_pending_step?.after_round === afterRound) {
+    const afterStep2 = await stagePhase2ReadingsStep2(afterStep1, transports, afterRound);
+    return { ...afterStep2, stage_cursor: originalCursor };
+  }
+  return { ...afterStep1, stage_cursor: originalCursor };
 }

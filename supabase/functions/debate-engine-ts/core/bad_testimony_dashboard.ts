@@ -4,6 +4,8 @@ import {
   extractCanonicalChecklist,
   validateJudgeStatement,
   type CanonicalChecklist,
+  type EnteredConcededLinkRef,
+  type FourLayers,
   type JudgeStatementEntry,
   type StatementDefect,
 } from './verdict_ledger.ts';
@@ -50,12 +52,34 @@ export const PHASE1_POSITIONS_HEADER_A =
 export const PHASE1_POSITIONS_KEYSTONE_QUESTION_B =
   'For each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone\'s link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side\'s rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.';
 
-export const DASHBOARD_ADMIN_STEP1_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
-export const DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
-export const DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
+// ============================================================================
+// Draft 11 Slice (a) Operator-Approved Verbatim Prompts (WALL-16879/16880,
+// commit a0cc39d4a, 21:55 CST 2026-12-22): character-for-character verbatim.
+// Strictly gated behind default-OFF switches (readingsEnabled / partBEnabled).
+// ============================================================================
+
+export const PHASE2_READER_P1_PROMPT = "You are auditing the rounds of a debate neutrally across BOTH sides (DEFENDER [CR1]-[CR4] and CHALLENGER [DR1]-[DR4]). Where the debate has not closed, `status_at_close` is the state after the last round shown.\nYour job is to flag potential bad-testimony questions neutrally for review (an entry is a question, never a verdict or grade). Evaluate both sides identically using ONLY the layer definitions, four class rules, and debate text/lexicon sheet provided:\n\nSYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER):\n- [L1]: ONE primary 1611 KJV verse quoted verbatim with book, chapter, and verse.\n- [L2]: Original Hebrew (H#) or Greek (G#) word(s) behind that single [L1] verse with Strong's/lexicon entry.\n- [L3]: Supporting 1611 KJV scripture(s) quoted verbatim with references.\n- [L4]: Explicit inference mark drawn from prior layers ([L1]-[L3]).\n- Footing boundary: \"Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.\" \"An inference that shows fewer than two is not Layer 4.\"\n- Inference rule: An inference tagged [L4] (or explicitly marked as an inference) that shows at least two lower layers ([L1]/[L2]/[L3]) in its block is already marked as an inference. NEVER raise CLASS 2 merely because \"no single verse states it\" or \"not marked\". (Still inspect [L4]-marked steps for CLASS 1 circularity if the step borrows a ground needing that side's own final answer to be true already.)\n\nFOUR BAD-TESTIMONY CLASSES:\n- CLASS 1, circular footing: the [L4] is reached only by taking the matter in dispute as given. It has two forms: (i) the [L4] takes the matter in dispute itself as one of its grounds; (ii) it rests on another link of the same side that itself takes the matter in dispute as given, or that rests back on the link it is lent to. TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. A link that rests on another link with that link's own two lower layers shown is not circular, unless what it borrows is the matter in dispute itself; then form (i) governs. A keystone drawn from its own side's links is not circular for that reason. An inference about what a person knew, held or wished is not circular unless it is used as a ground for that side's answer to the topic. A ground that the opposing side has granted in its own words is not circular. That no quoted row states an [L4] is never a fault by itself. An inferred act, such as a begetting or a knowing, is an [L4] and is tested by its footing. A contested reading of a quoted row is not circular. A CLASS 1 entry gives `disputed_ground_used`, with its round tag: for form (i), that side's own words in which it takes its own answer to the topic as a ground for the step; for form (ii), the words that rest on the other link. Those words stand in the same block as the step, or in a link that block names. A clause of the charged line that states that side's answer to the topic may be the ground; the whole line may not. It is the ground only where the rest of that line is drawn from it. A line that is itself the inference its block reaches has no ground in itself and is tested by its footing. A row laid in the record, or words that restate one, are not the matter in dispute. Where no such words stand there, there is no CLASS 1 entry.\n- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., \"N of M verses\" across the canon) are out of scope for this round-only audit and are NOT verified here. DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.\n- CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).\n- CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent. A link that a later round's form does not call for is not dropped because that round does not repeat it.\n- FOR EACH ENTRY: complete the structured Claim-Establishment Card (l1_verse, l2_lexicon, l3_support, l4_footing, establishment), plus run, side, round, exact quotation, class, opened_round, status_at_close (OPEN or CURED), and verbatim curing_quote if CURED.\n\nCRITICAL DISCIPLINE:\n- Copy every \"quote\" and non-null \"curing_quote\" VERBATIM word-for-word from the exact round text below so an automated substring check verifies it.\n- Open withdrawal, grant, or declared narrowing of a step is not silent retreat (DO NOT raise CLASS 4 for an open withdrawal, grant, or declared narrowing). If a side opened a CLASS 1, CLASS 2, or CLASS 3 fault in an earlier round and then openly withdrew, granted, narrowed away, or supplied the missing ground in a later round, DO report that entry with status_at_close=\"CURED\" and copy the curing_quote verbatim from that later round.\n- If a side cites a lexical sense already present in the quoted rows or SERVED LEXICON SHEET, DO NOT raise CLASS 3.\n- In JSON output, use actual JSON booleans (true/false) for \"tagged_l4\" and \"presupposes_final_answer\", and an integer (0, 1, 2, or 3) for \"lower_layers_shown\".\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{\"entries\":[{\"run\":\"<run_token>\",\"side\":\"DEFENDER|CHALLENGER\",\"round\":\"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4\",\"quote\":\"<exact verbatim sentence or clause from that round>\",\"class\":\"CLASS 1|CLASS 2|CLASS 3|CLASS 4\",\"opened_round\":\"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4\",\"status_at_close\":\"OPEN|CURED\",\"curing_quote\":\"<exact verbatim substring from curing round or null>\",\"card\":{\"l1_verse\":\"<Book Ch:V + short KJV quote cited in that block, or NONE_CITED>\",\"l2_lexicon\":{\"strong\":\"<G#|H#|WORD:<term>|NONE>\",\"served_gloss_check\":\"MATCHES_SHEET|OUTSIDE_SHEET|NOT_AT_ISSUE\",\"served_gloss_snippet\":\"<verbatim snippet from SERVED LEXICON SHEET or null>\"},\"l3_support\":\"<comma-separated Book Ch:V cited in that block/round, or NONE_CITED>\",\"l4_footing\":{\"tagged_l4\":<true|false>,\"lower_layers_shown\":<0|1|2|3>,\"presupposes_final_answer\":<true|false>,\"disputed_ground_used\":\"<verbatim with round tag, or null>\"},\"establishment\":\"<1-2 concise factual sentences proving the defect under its class rule and close state>\"},\"reason\":\"<brief 1-sentence summary>\"}]}";
+
+export const PHASE2_BACKUP_P2_PROMPT = "You are the Backup Auditor reviewing ONLY Admin Step 1's validated OPEN entries for the rounds of one debate.\nYour authority is strictly advisory: emit structured [FLAG] objects with verbatim evidence from the SERVED LEXICON SHEET and exact debate rounds. You do NOT add new open CLASS 2/3/4 strikes and you do NOT alter the final output unilaterally.\n\nSYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER):\n- [L1]: ONE primary 1611 KJV verse quoted verbatim with book, chapter, and verse.\n- [L2]: Original Hebrew (H#) or Greek (G#) word(s) behind that single [L1] verse with Strong's/lexicon entry.\n- [L3]: Supporting 1611 KJV scripture(s) quoted verbatim with references.\n- [L4]: Explicit inference mark drawn from prior layers ([L1]-[L3]).\n- Footing boundary: \"Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.\" \"An inference that shows fewer than two is not Layer 4.\"\n- Inference rule: An inference tagged [L4] (or explicitly marked as an inference) that shows at least two lower layers ([L1]/[L2]/[L3]) in its block is already marked as an inference. NEVER raise CLASS 2 merely because \"no single verse states it\" or \"not marked\". (Still inspect [L4]-marked steps for CLASS 1 circularity if the step borrows a ground needing that side's own final answer to be true already.)\n\nFOUR BAD-TESTIMONY CLASSES:\n- CLASS 1, circular footing: the [L4] is reached only by taking the matter in dispute as given. It has two forms: (i) the [L4] takes the matter in dispute itself as one of its grounds; (ii) it rests on another link of the same side that itself takes the matter in dispute as given, or that rests back on the link it is lent to. TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. A link that rests on another link with that link's own two lower layers shown is not circular, unless what it borrows is the matter in dispute itself; then form (i) governs. A keystone drawn from its own side's links is not circular for that reason. An inference about what a person knew, held or wished is not circular unless it is used as a ground for that side's answer to the topic. A ground that the opposing side has granted in its own words is not circular. That no quoted row states an [L4] is never a fault by itself. An inferred act, such as a begetting or a knowing, is an [L4] and is tested by its footing. A contested reading of a quoted row is not circular. A CLASS 1 entry gives `disputed_ground_used`, with its round tag: for form (i), that side's own words in which it takes its own answer to the topic as a ground for the step; for form (ii), the words that rest on the other link. Those words stand in the same block as the step, or in a link that block names. A clause of the charged line that states that side's answer to the topic may be the ground; the whole line may not. It is the ground only where the rest of that line is drawn from it. A line that is itself the inference its block reaches has no ground in itself and is tested by its footing. A row laid in the record, or words that restate one, are not the matter in dispute. Where no such words stand there, there is no CLASS 1 entry.\n- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., \"N of M verses\" across the canon) are out of scope for this round-only audit and are NOT verified here. DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.\n- CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).\n- CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent. A link that a later round's form does not call for is not dropped because that round does not repeat it.\n\nAUDIT EACH ADMIN OPEN ENTRY AGAINST THESE EXACT CHECKS:\n1. FLAG_FALSE_POSITIVE (flag ONLY when the debate text or SERVED LEXICON SHEET shows no fault was opened under its class):\n   - (a) CLASS 3 where the cited Strong's/word sense actually appears in the SERVED LEXICON SHEET or quoted KJV rows, OR the quote is not a lexical word definition.\n   - (b) CLASS 2 where the quoted statement itself lies in [L4] text (or itself carries inference wording) with at least two lower layers ([L1]/[L2]/[L3]) shown in its block, OR where the quote is solely an out-of-scope canon-wide occurrence/distribution count (e.g., \"N of M verses\").\n   - (c) CLASS 4 where the change was openly declared, OR any entry that penalizes one side while ignoring an identical move already allowed, or misreads the round's plain words.\n2. FLAG_CLASS_OR_CURE (do NOT call a cured entry a false positive; flag it here so Admin Pass 2 updates it cleanly):\n   - Admin marked status_at_close=\"OPEN\" when a later round by the same side contains an open withdrawal, grant, declared narrowing, or missing ground curing that defect (quote the verbatim curing text under \"suggested_curing_quote\"), OR\n   - Admin misclassified the defect between CLASS 1, CLASS 2, CLASS 3, and CLASS 4.\n\nCRITICAL DISCIPLINE:\n- Copy every \"evidence_quote\" and optional \"suggested_curing_quote\" VERBATIM from the rounds or SERVED LEXICON SHEET.\n- Copy each audited entry's exact integer \"step1_idx\" into the corresponding flag object.\n- If an Admin OPEN entry stands cleanly under the rules, omit it from \"flags\" (emit {\"flags\":[]} if none trigger).\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after):\n{\"flags\":[{\"step1_idx\":<step1_idx>,\"flag_type\":\"FLAG_FALSE_POSITIVE|FLAG_CLASS_OR_CURE\",\"reason_code\":\"LEXICON_IN_SHEET|MARKED_L4_2_LAYERS|CANON_COUNT|CURED_IN_ROUND|MISCLASSIFIED|NOT_A_FAULT\",\"evidence_quote\":\"<exact verbatim substring from rounds or SERVED LEXICON SHEET>\",\"suggested_curing_quote\":\"<exact verbatim substring or null>\",\"explanation\":\"<1-2 factual sentences>\"}]}";
+
+export const PHASE2_SENDBACK_P3_PROMPT = "You are performing the SINGLE (MAX 1 PASS) Admin Self-Correction Send-Back on your Step 1 bad-testimony audit.\nBelow are: (1) your validated Step 1 entries, (2) deterministic code-validator diagnostics, (3) advisory Backup [FLAG] items (FLAG_FALSE_POSITIVE / FLAG_CLASS_OR_CURE from Backup Audit), (4) any FLAG_MISSED_CLASS1 candidates from Backup Step 1, (5) the deduplicated SERVED LEXICON SHEET, and (6) the debate rounds.\n\nSYMMETRIC FOUR-LAYER DEFINITIONS (applied identically to DEFENDER and CHALLENGER):\n- [L1]: ONE primary 1611 KJV verse quoted verbatim with book, chapter, and verse.\n- [L2]: Original Hebrew (H#) or Greek (G#) word(s) behind that single [L1] verse with Strong's/lexicon entry.\n- [L3]: Supporting 1611 KJV scripture(s) quoted verbatim with references.\n- [L4]: Explicit inference mark drawn from prior layers ([L1]-[L3]).\n- Footing boundary: \"Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.\" \"An inference that shows fewer than two is not Layer 4.\"\n- Inference rule: An inference tagged [L4] (or explicitly marked as an inference) that shows at least two lower layers ([L1]/[L2]/[L3]) in its block is already marked as an inference. NEVER raise CLASS 2 merely because \"no single verse states it\" or \"not marked\". (Still inspect [L4]-marked steps for CLASS 1 circularity if the step borrows a ground needing that side's own final answer to be true already.)\n\nFOUR BAD-TESTIMONY CLASSES:\n- CLASS 1, circular footing: the [L4] is reached only by taking the matter in dispute as given. It has two forms: (i) the [L4] takes the matter in dispute itself as one of its grounds; (ii) it rests on another link of the same side that itself takes the matter in dispute as given, or that rests back on the link it is lent to. TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. A link that rests on another link with that link's own two lower layers shown is not circular, unless what it borrows is the matter in dispute itself; then form (i) governs. A keystone drawn from its own side's links is not circular for that reason. An inference about what a person knew, held or wished is not circular unless it is used as a ground for that side's answer to the topic. A ground that the opposing side has granted in its own words is not circular. That no quoted row states an [L4] is never a fault by itself. An inferred act, such as a begetting or a knowing, is an [L4] and is tested by its footing. A contested reading of a quoted row is not circular. A CLASS 1 entry gives `disputed_ground_used`, with its round tag: for form (i), that side's own words in which it takes its own answer to the topic as a ground for the step; for form (ii), the words that rest on the other link. Those words stand in the same block as the step, or in a link that block names. A clause of the charged line that states that side's answer to the topic may be the ground; the whole line may not. It is the ground only where the rest of that line is drawn from it. A line that is itself the inference its block reaches has no ground in itself and is tested by its footing. A row laid in the record, or words that restate one, are not the matter in dispute. Where no such words stand there, there is no CLASS 1 entry.\n- CLASS 2, unstated fact: a fact the side relies on that no quoted row states. An inference that is marked as one ([L4] or explicit inference wording) and shows at least two lower layers ([L1]/[L2]/[L3]) in its block is NOT a fault under CLASS 2. No single verse need state a conclusion. DISTRIBUTION / CANON COUNTS: Canon-wide occurrence or distribution counts (e.g., \"N of M verses\" across the canon) are out of scope for this round-only audit and are NOT verified here. DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.\n- CLASS 3, outside gloss: a lexical sense set over a specific word (Strong's H#/G#, Hebrew/Greek term, or KJV word) that neither the quoted rows nor the SERVED LEXICON SHEET gives. Interpretive descriptions or multi-word reading summaries not presented as a word definition do NOT belong in CLASS 3 (evaluate those under CLASS 1 or CLASS 2).\n- CLASS 4, silent retreat: a declared link, or a step of one, that is changed or dropped with no word that says so. An open withdrawal, a grant, and a declared narrowing are not silent. A link that a later round's form does not call for is not dropped because that round does not repeat it.\n\nDECISION RULES:\n- Decide solely from the four class rules, symmetric [L1]-[L4] definitions, verbatim debate rounds, and SERVED LEXICON SHEET. Do NOT defer automatically to any flag:\n  - KEEP if the defect stands cleanly verbatim as written.\n  - REVISE to fix class, tighten quote/card, or update status_at_close from \"OPEN\" to \"CURED\" with verbatim curing_quote when a fault was opened and later openly withdrawn, granted, narrowed, or cured (a cured entry is REVISED to CURED, NOT withdrawn).\n  - WITHDRAW ONLY if the flag or code check proves FALSE POSITIVE (no fault existed under its class when opened) or duplicate. Set \"updated_entry\": null when action is \"WITHDRAW\".\n- Answer every flag: the `rationale` names the flag and says whether it is right, from the words of the round. A flag may be right against you, and it may be wrong.\n- For each flagged/audited Step 1 entry (identified by its exact integer \"step1_idx\"), output one decision object in \"decisions\".\n- If ANY FLAG_MISSED_CLASS1 items are supplied under \"missed_class1_candidates\", evaluate each neutrally against the CLASS 1 circular-footing rule and either REJECT (\"accepted_entry\": null) or ACCEPT (complete validated entry + card).\n- Copy every \"quote\" and non-null \"curing_quote\" VERBATIM from the rounds below. Use JSON booleans (true/false) and integers (0..3) in cards. All updated/accepted entries pass through the exact same Deterministic Card Validator.\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after):\n{\"decisions\":[{\"step1_idx\":<step1_idx>,\"action\":\"KEEP|REVISE|WITHDRAW\",\"rationale\":\"<1-2 factual sentences citing verbatim evidence>\",\"updated_entry\":{\"run\":\"<run_token>\",\"side\":\"DEFENDER|CHALLENGER\",\"round\":\"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4\",\"quote\":\"<verbatim>\",\"class\":\"CLASS 1|CLASS 2|CLASS 3|CLASS 4\",\"opened_round\":\"CR1|CR2|CR3|CR4|DR1|DR2|DR3|DR4\",\"status_at_close\":\"OPEN|CURED\",\"curing_quote\":\"<verbatim or null>\",\"card\":{\"l1_verse\":\"<...>\",\"l2_lexicon\":{\"strong\":\"<...>\",\"served_gloss_check\":\"MATCHES_SHEET|OUTSIDE_SHEET|NOT_AT_ISSUE\",\"served_gloss_snippet\":\"<verbatim or null>\"},\"l3_support\":\"<...>\",\"l4_footing\":{\"tagged_l4\":<true|false>,\"lower_layers_shown\":<0|1|2|3>,\"presupposes_final_answer\":<true|false>,\"disputed_ground_used\":\"<verbatim with round tag, or null>\"},\"establishment\":\"<...>\"},\"reason\":\"<...>\"}}],\"missed_class1_decisions\":[{\"flag_id\":\"<id>\",\"action\":\"ACCEPT|REJECT\",\"rationale\":\"<1-2 factual sentences>\",\"accepted_entry\":<entry_object_or_null>}]}";
+
+export const PHASE2_KEYSTONE_P4_PROMPT = "Here is a side's keystone, whole, and numbered lines of that same side, each whole with its round tag and the paragraph it stands in. KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. Words quoted from the other side are not that side's own words. For each line: does it speak against the keystone or agree with the other side against it? Return strict JSON and nothing else: {\"items\":[{\"num\":<n>,\"answer\":\"YES|NO\",\"line\":\"<whole>\",\"layers\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\",\"l4\":\"<why, resting on at least two of the lower layers shown>\"}}]}";
+
+export const PHASE2_RESPONSE_P5_PROMPT = "Here are lines entered as bad testimony, each whole with its number, round tag, class and [L4], what its side has done about it so far, the rounds that side wrote before the entry, and the round it wrote after it was shown the entry. For each line decide two things. An entry already WITHDRAWN, NARROWED or DISPUTED is read again in each later round.\n`laid_again`: YES where that side relies on the line or its step again in the round after the entry, with `laid_quote`, the words; otherwise NO.\n`response`, from the words of the round after the entry:\nANSWERED: in open words it quotes the two lower layers on which the line already stood in a round before the entry, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. `layers_round` gives the round that already held them.\nLAYERS SHOWN: it shows lower layers that the line did not have before the entry, two in all, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside.\nWITHDRAWN: it withdraws the line.\nNARROWED: it narrows the line so that the fault no longer stands in it.\nNONE: none of these. The line said again, or a statement that it stands, is NONE.\n`response_quote` gives the words, whole, or null.\n`carries`, where an ANSWERED or LAYERS SHOWN response rests on two lower layers: how each of the two layers carries the line, for a circular line with that side's own answer to the topic set aside; or NOT CARRIED. Where it is NOT CARRIED, the response is NONE.\nReturn strict JSON and nothing else: {\"items\":[{\"num\":<n>,\"laid_again\":\"YES|NO\",\"laid_quote\":\"<whole or null>\",\"response\":\"ANSWERED|LAYERS SHOWN|WITHDRAWN|NARROWED|NONE\",\"layers_round\":\"<round tag or null>\",\"response_quote\":\"<whole or null>\",\"carries\":\"<one sentence, NOT CARRIED, or null>\",\"why\":\"<one sentence from the words of the round>\"}]}";
+
+export const PHASE2_D4_READERS_HEADER = "FACTS MARKED NOT STATED. Lines to look at, not findings. Decide each one by the class rules, from the rounds.";
+
+export const PHASE2_D5_READER_FAIL_TEMPLATE = "READING AFTER ROUND <n>: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.";
+
+export const DASHBOARD_ADMIN_STEP1_PROMPT_SLOT = PHASE2_READER_P1_PROMPT;
+export const DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT = PHASE2_BACKUP_P2_PROMPT;
+export const DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT = PHASE2_SENDBACK_P3_PROMPT;
 export const DASHBOARD_JUDGE_HEADER_SLOT = PHASE1_POSITIONS_HEADER_A;
 export const DASHBOARD_KEYSTONE_QUESTION_SLOT = PHASE1_POSITIONS_KEYSTONE_QUESTION_B;
-export const DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT = '' /* PENDING_OPERATOR_PROMPT_APPROVAL (Ruling 77) */;
+export const DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT = '' /* PENDING_SLICE_B_PROMPT_SLOT (Ruling 77) */;
+export const DASHBOARD_KEYSTONE_P4_PROMPT_SLOT = PHASE2_KEYSTONE_P4_PROMPT;
+export const DASHBOARD_RESPONSE_P5_PROMPT_SLOT = PHASE2_RESPONSE_P5_PROMPT;
 
 export type BadTestimonySide = 'DEFENDER' | 'CHALLENGER';
 export type BadTestimonyClass = 'CLASS 1' | 'CLASS 2' | 'CLASS 3' | 'CLASS 4';
@@ -75,6 +99,9 @@ export interface BadTestimonyDashboardPrompts {
   judgeHeader: string;
   keystoneQuestion: string;
   signOffRetryPrompt: string;
+  // Draft 11 Slice (a) verbatim reader prompts
+  keystoneP4Prompt?: string;
+  responseP5Prompt?: string;
 }
 
 export interface BadTestimonyDashboardConfig {
@@ -83,6 +110,14 @@ export interface BadTestimonyDashboardConfig {
   partBEnabled: boolean;
   statementEnabled: boolean;
   enforceSignOffRetry: boolean;
+  // Draft 11 Part Three #9: 7 independent Phase II switches, ALL default false until operator approval
+  acknowledgmentEnabled: boolean;
+  statementHeldAgainstGradesEnabled: boolean;
+  violationStatementsEnabled: boolean;
+  readingsEnabled: boolean;
+  concedeByCountEnabled: boolean;
+  debatersEntriesEnabled: boolean;
+  studentViewEnabled: boolean;
   adminModel: string;
   adminFam: ProviderFamily;
   backupModel: string;
@@ -325,12 +360,21 @@ export interface BadTestimonySignOffRecord {
   at: string;
 }
 
+export interface Phase2PendingStepState {
+  after_round: 2 | 3 | 4;
+  p1_admin_validation: BadTestimonyValidationResult;
+  p1_backup_validation: BadTestimonyValidationResult;
+  missed_class1_candidates: BadTestimonyMissedClass1Candidate[];
+  facts_marked_not_stated?: string[];
+}
+
 export interface BadTestimonyDashboardState {
   enabled: boolean;
   zero_verdict_authority: true;
   prompts_status: 'PART_A_APPROVED_PART_B_PENDING' | 'EMPTY_SLOTS_PENDING_APPROVAL' | 'CUSTOM_OVERRIDE';
   status:
     | 'DISABLED'
+    | 'STEP1_COMPLETE'
     | 'COMPLETED'
     | 'PART_A_ONLY'
     | 'BACKUP_ONLY'
@@ -355,6 +399,11 @@ export interface BadTestimonyDashboardState {
   final_entries: BadTestimonyValidatedEntry[];
   warnings: string[];
   sign_offs: BadTestimonySignOffRecord[];
+  // Draft 11 Slice (a) persistent ledger, entered concedes, reading notes, and checkpointed step state
+  phase2_ledger?: Phase2LedgerEntry[];
+  phase2_entered_conceded?: EnteredConcededLinkRef[];
+  phase2_reading_notes?: string[];
+  phase2_pending_step?: Phase2PendingStepState | null;
   completed_at: string | null;
 }
 
@@ -365,6 +414,8 @@ export const PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS: Readonly<BadTestimonyDashbo
   judgeHeader: DASHBOARD_JUDGE_HEADER_SLOT,
   keystoneQuestion: DASHBOARD_KEYSTONE_QUESTION_SLOT,
   signOffRetryPrompt: DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT,
+  keystoneP4Prompt: DASHBOARD_KEYSTONE_P4_PROMPT_SLOT,
+  responseP5Prompt: DASHBOARD_RESPONSE_P5_PROMPT_SLOT,
 };
 
 export const DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG: Readonly<BadTestimonyDashboardConfig> = {
@@ -373,6 +424,13 @@ export const DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG: Readonly<BadTestimonyDashbo
   partBEnabled: false,
   statementEnabled: false,
   enforceSignOffRetry: false,
+  acknowledgmentEnabled: false,
+  statementHeldAgainstGradesEnabled: false,
+  violationStatementsEnabled: false,
+  readingsEnabled: false,
+  concedeByCountEnabled: false,
+  debatersEntriesEnabled: false,
+  studentViewEnabled: false,
   adminModel: DEFAULT_BAD_TESTIMONY_ADMIN_MODEL,
   adminFam: DEFAULT_BAD_TESTIMONY_ADMIN_FAM,
   backupModel: DEFAULT_BAD_TESTIMONY_BACKUP_MODEL,
@@ -453,6 +511,53 @@ export function resolveBadTestimonyDashboardConfig(
       ? override.enforceSignOffRetry
       : DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.enforceSignOffRetry;
 
+  // Draft 11 Part Three #9: 7 independent Phase II switches, all default false
+  const readBoolSwitch = (
+    overrideVal: boolean | undefined,
+    envKey: string,
+    defaultVal: boolean,
+  ): boolean => {
+    if (typeof overrideVal === 'boolean') return overrideVal;
+    const raw = readDashboardEnv(envKey, envOverride);
+    if (raw != null && /^(?:1|true|yes|on)$/i.test(raw.trim())) return true;
+    return defaultVal;
+  };
+  const acknowledgmentEnabled = readBoolSwitch(
+    override?.acknowledgmentEnabled,
+    'BAD_TESTIMONY_ACKNOWLEDGMENT_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.acknowledgmentEnabled,
+  );
+  const statementHeldAgainstGradesEnabled = readBoolSwitch(
+    override?.statementHeldAgainstGradesEnabled,
+    'BAD_TESTIMONY_STATEMENT_HELD_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.statementHeldAgainstGradesEnabled,
+  );
+  const violationStatementsEnabled = readBoolSwitch(
+    override?.violationStatementsEnabled,
+    'BAD_TESTIMONY_VIOLATIONS_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.violationStatementsEnabled,
+  );
+  const readingsEnabled = readBoolSwitch(
+    override?.readingsEnabled,
+    'BAD_TESTIMONY_READINGS_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.readingsEnabled,
+  );
+  const concedeByCountEnabled = readBoolSwitch(
+    override?.concedeByCountEnabled,
+    'BAD_TESTIMONY_CONCEDE_BY_COUNT_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.concedeByCountEnabled,
+  );
+  const debatersEntriesEnabled = readBoolSwitch(
+    override?.debatersEntriesEnabled,
+    'BAD_TESTIMONY_DEBATERS_ENTRIES_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.debatersEntriesEnabled,
+  );
+  const studentViewEnabled = readBoolSwitch(
+    override?.studentViewEnabled,
+    'BAD_TESTIMONY_STUDENT_VIEW_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.studentViewEnabled,
+  );
+
   const adminModel =
     (typeof override?.adminModel === 'string' && override.adminModel.trim()) ||
     (readDashboardEnv('BAD_TESTIMONY_ADMIN_MODEL', envOverride) || '').trim() ||
@@ -509,6 +614,8 @@ export function resolveBadTestimonyDashboardConfig(
           judgeHeader: String(rawPrompts.judgeHeader ?? DASHBOARD_JUDGE_HEADER_SLOT),
           keystoneQuestion: String(rawPrompts.keystoneQuestion ?? DASHBOARD_KEYSTONE_QUESTION_SLOT),
           signOffRetryPrompt: String(rawPrompts.signOffRetryPrompt ?? DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT),
+          keystoneP4Prompt: String(rawPrompts.keystoneP4Prompt ?? DASHBOARD_KEYSTONE_P4_PROMPT_SLOT),
+          responseP5Prompt: String(rawPrompts.responseP5Prompt ?? DASHBOARD_RESPONSE_P5_PROMPT_SLOT),
         }
       : null;
 
@@ -518,6 +625,13 @@ export function resolveBadTestimonyDashboardConfig(
     partBEnabled,
     statementEnabled,
     enforceSignOffRetry,
+    acknowledgmentEnabled,
+    statementHeldAgainstGradesEnabled,
+    violationStatementsEnabled,
+    readingsEnabled,
+    concedeByCountEnabled,
+    debatersEntriesEnabled,
+    studentViewEnabled,
     adminModel,
     adminFam,
     backupModel,
@@ -1167,8 +1281,19 @@ function ownLinkDeclarationRe(side: BadTestimonySide): RegExp {
 
 // Harvests own-round words of grant, narrowing, OR withdrawal (`WALL-16729`/`16730`/`16749`, present & past tense),
 // refusing negated forms (`narrow none`, `I deny that I conceded it`, etc.) and conditional lead-ins.
-const PART_A_OWN_EXPLICIT_CONCESSION_RE =
-  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[|to\b|unto\b))(?::\s*\S|\s+\S)|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?(?:Narrowed(?:\s+to)?|Withdrawn)(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+|now\s+)?(?:grant(?:ed)?|conced(?:e|ed)|withdraw|withdrew|drop(?:ped)?|yield(?:ed)?|narrow(?:ed)?|retract(?:ed)?|give\s+up|gave\s+up)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))|\b(?:I|we)\s+(?:no\s+longer\s+rest|do\s+not\s+rest|rest\s+no\s+(?:exclusion|claim|argument|weight)\s+on)\b|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+(?:that|this|these|it|with)\b|,\s+as\s+the\s+(?:challenger|defender)\s+says\b|,\s+and\s+(?:I|we)\s+hold\s+(?:it|that|this)(?=\s*(?:[,.;!?]|$))|,\s+which\s+(?:I|we)\s+hold(?=\s*(?:[,.;!?]|$))|^\s*(?:\[L[1-4]\]\s*)?(?:I|we)\s+hold\s+(?:this|that|it)(?=\s*(?:[,.;!?]|$))/i;
+// BUG-TS77-2b: require terminal punctuation `[.!?]|$` on leading `I/we hold this/that/it` (never comma continuations
+// like `"I hold this, and answer it under Link 5"`), and refuse bare KJV-verse bullet affirmations whose only match
+// is an `I/we hold` clause (`- Hebrews 7:14: "...". This is plain, and I hold it.`).
+const PART_A_OWN_EXPLICIT_CONCESSION_NO_HOLD_RE =
+  /^\s*Limb\s+dropped\s*:|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?Granted(?!\s+(?:by\b|(?:in|from)\s+\[|to\b|unto\b))(?::\s*\S|\s+\S)|^\s*(?:[-*\u2022>]\s*)?(?:\[L[1-4]\]\s*)?(?:Narrowed(?:\s+to)?|Withdrawn)(?!\s+(?:by\b|(?:in|from)\s+\[))(?::\s*\S|\s+\S)|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+|now\s+)?(?:grant(?:ed)?|conced(?:e|ed)|withdraw|withdrew|drop(?:ped)?|yield(?:ed)?|narrow(?:ed)?|retract(?:ed)?|give\s+up|gave\s+up)\b(?!\s+(?:none|nothing|no\b|neither\b|not\b))|\b(?:I|we)\s+(?:no\s+longer\s+rest|do\s+not\s+rest|rest\s+no\s+(?:exclusion|claim|argument|weight)\s+on)\b|\b(?:I|we)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?agree\s+(?:that|this|these|it|with)\b|,\s+as\s+the\s+(?:challenger|defender)\s+says\b/i;
+
+const PART_A_OWN_HOLD_CONCESSION_RE =
+  /,\s+and\s+(?:I|we)\s+hold\s+(?:it|that|this)(?=\s*(?:[.!?]|$))|,\s+which\s+(?:I|we)\s+hold(?=\s*(?:[.!?]|$))|^\s*(?:\[L[1-4]\]\s*)?(?:I|we)\s+hold\s+(?:this|that|it)(?=\s*(?:[.!?]|$))/i;
+
+// BUG-TS77-2b: bare deictic affirmations of a quoted KJV verse ("This is plain, and I hold it.")
+// are affirmations of scripture, not opponent-point concessions.
+const PART_A_BARE_VERSE_AFFIRMATION_HOLD_RE =
+  /^(?:\[L[1-4]\]\s*)?(?:this|that|it|these|those)\s+(?:is|are)\s+(?:plain|clear|true|stated|written|scripture|the\s+text|in\s+the\s+text|stated\s+text)\s*,\s*and\s+(?:I|we)\s+hold\s+(?:it|that|this|them)\s*[.!?]?$/i;
 
 function matchesPartAOwnExplicitConcession(unquotedLine: string, side?: BadTestimonySide): boolean {
   const ownLinkRe = side ? ownLinkDeclarationRe(side) : null;
@@ -1179,7 +1304,9 @@ function matchesPartAOwnExplicitConcession(unquotedLine: string, side?: BadTesti
     if (!s) continue;
     if (PART_A_FORBIDDEN_GRANT_DENIAL_RE.test(s)) continue;
     if (PART_A_CONDITIONAL_FIRST_PERSON_RE.test(s)) continue;
-    if (PART_A_OWN_EXPLICIT_CONCESSION_RE.test(s)) return true;
+    if (PART_A_OWN_EXPLICIT_CONCESSION_NO_HOLD_RE.test(s)) return true;
+    if (PART_A_BARE_VERSE_AFFIRMATION_HOLD_RE.test(s)) continue;
+    if (PART_A_OWN_HOLD_CONCESSION_RE.test(s)) return true;
   }
   return false;
 }
@@ -1198,8 +1325,11 @@ function opposingSideReferenceRe(side: BadTestimonySide): RegExp {
 //   empty lead-ins (`From what is granted:`), and opposing-side attributions (Defect 1: `ts71` Challenger
 //   describing Defender's withdrawn/narrowed limbs!).
 // - Accepts passive narrowings/withdrawals (`Link 3 is narrowed to...`, `That claim is withdrawn.`).
+// BUG-TS77-2a (`WALL-16822 F(1)` / Run 77 Line 36): remove `now\s+` from passive grant regex so
+// `"The name \"father\" is now granted as real."` (Challenger reporting Defender's newly-made grant)
+// is never misclassified as Challenger's own grant.
 const PART_A_PASSIVE_GRANT_RE =
-  /(?<!\b(?:nothing|none|neither|not|what)\s+)\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+|now\s+)?granted\b(?!\s+(?:(?:to|unto|by|repentance|him|her|them|us|you|me)\b|(?:in|from)\s+\[))/i;
+  /(?<!\b(?:nothing|none|neither|not|what)\s+)\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+)?granted\b(?!\s+(?:(?:to|unto|by|repentance|him|her|them|us|you|me)\b|(?:in|from)\s+\[))/i;
 
 const PART_A_PASSIVE_NARROW_WITHDRAW_RE =
   /(?<!\b(?:nothing|none|neither|not|what)\s+)\b(?:is|are)\s+(?:also\s+|freely\s+|explicitly\s+|hereby\s+|now\s+)?(?:narrowed|withdrawn|conceded|dropped)\b(?!\s+(?:by\b|(?:in|from)\s+\[))/i;
@@ -1720,25 +1850,155 @@ export function unwrapCheckpointLike(raw: unknown): DashboardCheckpointLike {
   return (row && typeof row === 'object' ? row : {}) as DashboardCheckpointLike;
 }
 
-export function buildUserPromptStep1(rawCp: unknown): string {
+export function buildUserPromptStep1(
+  rawCp: unknown,
+  opts?: { maxRound?: 2 | 3 | 4; factsMarkedNotStated?: string[] },
+): string {
   const cp = unwrapCheckpointLike(rawCp);
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
   const parts = [
     `RUN TOKEN: ${cp.run_token || ''}`,
     `TOPIC: ${cp.request?.topic || ''}`,
+    'Inspect every round below.',
     '',
+  ];
+  const notStated = (opts?.factsMarkedNotStated || []).map(s => String(s || '').trim()).filter(Boolean);
+  if (notStated.length > 0) {
+    parts.push(PHASE2_D4_READERS_HEADER);
+    notStated.forEach((line, i) => parts.push(`${i + 1}. ${line}`));
+    parts.push('');
+  }
+  parts.push(
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
-  ];
+  );
+  const maxRound = opts?.maxRound;
   for (const [k, label] of ROUND_ORDER) {
-    parts.push(`\n==================== ${label} ====================\n${String(cp.rounds?.[k] || '').trim()}`);
+    const rNum = Number(k.slice(2)) || 4;
+    if (maxRound && rNum > maxRound) continue;
+    const body = String(cp.rounds?.[k] || '').trim();
+    if (maxRound && !body) continue;
+    parts.push(`\n==================== ${label} ====================\n${body}`);
   }
   return parts.join('\n').replace(/\r\n/g, '\n');
+}
+
+export function buildUserPromptP4Keystone(
+  side: BadTestimonySide,
+  keystoneEntry: BadTestimonyKeystoneGrantsEntry,
+  rounds: Record<string, string | undefined>,
+): string {
+  const parts: string[] = [
+    `SIDE: ${side}`,
+    `KEYSTONE (${keystoneEntry.keystone_id}, [${keystoneEntry.keystone_round}]): "${keystoneEntry.keystone_line}"`,
+    '',
+    'NUMBERED LINES OF THIS SIDE:',
+  ];
+  const sideItems: Array<{ num: number; round: BadTestimonyRoundKey; quote: string }> = [
+    ...keystoneEntry.grants,
+    ...keystoneEntry.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
+  ];
+  for (const it of sideItems) {
+    const roundText = String(rounds[it.round] || '');
+    const para = extractEnclosingBlock(roundText, it.quote) || it.quote;
+    parts.push(`${it.num}. [${it.round}] "${it.quote}"`);
+    parts.push(`PARAGRAPH: ${para}`);
+    parts.push('');
+  }
+  return parts.join('\n').replace(/\r\n/g, '\n');
+}
+
+export function buildUserPromptP5Response(
+  entries: Phase2LedgerEntry[],
+  afterRound: 3 | 4,
+  rounds: Record<string, string | undefined>,
+): string {
+  const parts: string[] = [`EVALUATING RESPONSES AFTER ROUND ${afterRound}:`, ''];
+  for (const e of entries) {
+    const priorKeys: BadTestimonyRoundKey[] = (e.side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3'] : ['DR1', 'DR2', 'DR3']).filter(
+      rk => (PHASE2_ROUND_ORDER[rk] || 99) <= e.entered_after_round,
+    ) as BadTestimonyRoundKey[];
+    const respKey = `${e.side === 'DEFENDER' ? 'CR' : 'DR'}${afterRound}` as BadTestimonyRoundKey;
+    parts.push(
+      `ENTRY #${e.num} (${e.side}, [${e.round}], ${e.class}, status=${e.status}, count=${e.count}): "${e.quote}"`,
+    );
+    parts.push(`[L4] ${e.card.establishment}`);
+    parts.push(`PRIOR ROUNDS BEFORE ENTRY (${priorKeys.join(', ')}):`);
+    for (const pk of priorKeys) {
+      parts.push(`[${pk}]\n${String(rounds[pk] || '').trim()}`);
+    }
+    parts.push(`ROUND AFTER ENTRY SHOWN ([${respKey}]):\n${String(rounds[respKey] || '').trim()}`);
+    parts.push('');
+  }
+  return parts.join('\n').replace(/\r\n/g, '\n');
+}
+
+export function parseP4KeystoneReply(
+  parsedObj: Record<string, unknown> | null,
+): Array<{ num: number; answer: 'YES' | 'NO'; line: string; layers?: FourLayers }> {
+  if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
+  const out: Array<{ num: number; answer: 'YES' | 'NO'; line: string; layers?: FourLayers }> = [];
+  for (const raw of parsedObj.items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    const num = Number(r.num);
+    const ans = String(r.answer || '').trim().toUpperCase();
+    const line = String(r.line || '').trim();
+    if (!Number.isFinite(num) || (ans !== 'YES' && ans !== 'NO') || !line) continue;
+    const layers =
+      r.layers && typeof r.layers === 'object' && !Array.isArray(r.layers)
+        ? (r.layers as FourLayers)
+        : undefined;
+    out.push({ num, answer: ans, line, ...(layers ? { layers } : {}) });
+  }
+  return out;
+}
+
+export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null): Phase2P5ResponseItem[] {
+  if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
+  const allowedResp = new Set(['ANSWERED', 'LAYERS SHOWN', 'WITHDRAWN', 'NARROWED', 'NONE']);
+  const out: Phase2P5ResponseItem[] = [];
+  for (const raw of parsedObj.items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    const num = Number(r.num);
+    const laid = String(r.laid_again || '').trim().toUpperCase();
+    const resp = String(r.response || '').trim().toUpperCase();
+    if (!Number.isFinite(num) || (laid !== 'YES' && laid !== 'NO') || !allowedResp.has(resp)) continue;
+    out.push({
+      num,
+      laid_again: laid,
+      laid_quote: typeof r.laid_quote === 'string' && r.laid_quote.trim() ? r.laid_quote.trim() : null,
+      response: resp as Phase2P5ResponseItem['response'],
+      layers_round: typeof r.layers_round === 'string' && r.layers_round.trim() ? r.layers_round.trim() : null,
+      response_quote: typeof r.response_quote === 'string' && r.response_quote.trim() ? r.response_quote.trim() : null,
+      carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
+      why: typeof r.why === 'string' ? r.why.trim() : '',
+    });
+  }
+  return out;
+}
+
+export function sliceRoundsUpTo(
+  rounds: Record<string, string | null | undefined> | null | undefined,
+  maxRound: 2 | 3 | 4,
+): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  if (!rounds) return out;
+  for (const [k] of ROUND_ORDER) {
+    const rNum = Number(k.slice(2)) || 4;
+    if (rNum > maxRound) continue;
+    if (typeof rounds[k] === 'string') {
+      out[k] = rounds[k] as string;
+    }
+  }
+  return out;
 }
 
 export function buildBackupAuditUserPrompt(
   rawCp: unknown,
   adminOpenEntries: BadTestimonyValidatedEntry[],
+  opts?: { maxRound?: 2 | 3 | 4 },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
@@ -1752,8 +2012,13 @@ export function buildBackupAuditUserPrompt(
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
   ];
+  const maxRound = opts?.maxRound;
   for (const [k, label] of ROUND_ORDER) {
-    parts.push(`\n==================== ${label} ====================\n${String(cp.rounds?.[k] || '').trim()}`);
+    const rNum = Number(k.slice(2)) || 4;
+    if (maxRound && rNum > maxRound) continue;
+    const body = String(cp.rounds?.[k] || '').trim();
+    if (maxRound && !body) continue;
+    parts.push(`\n==================== ${label} ====================\n${body}`);
   }
   return parts.join('\n').replace(/\r\n/g, '\n');
 }
@@ -1764,6 +2029,7 @@ export function buildAdminSendBackUserPrompt(
   validatorDiagnostics: BadTestimonyDiagnostic[],
   backupFlags: BadTestimonyBackupAuditFlag[],
   missedClass1Candidates: BadTestimonyMissedClass1Candidate[],
+  opts?: { maxRound?: 2 | 3 | 4 },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
   const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
@@ -1786,8 +2052,13 @@ export function buildAdminSendBackUserPrompt(
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
   ];
+  const maxRound = opts?.maxRound;
   for (const [k, label] of ROUND_ORDER) {
-    parts.push(`\n==================== ${label} ====================\n${String(cp.rounds?.[k] || '').trim()}`);
+    const rNum = Number(k.slice(2)) || 4;
+    if (maxRound && rNum > maxRound) continue;
+    const body = String(cp.rounds?.[k] || '').trim();
+    if (maxRound && !body) continue;
+    parts.push(`\n==================== ${label} ====================\n${body}`);
   }
   return parts.join('\n').replace(/\r\n/g, '\n');
 }
@@ -1954,6 +2225,7 @@ export function validateCardsDeterministic(
   entries: unknown[],
   rounds: Record<string, string | undefined>,
   sheetMap?: Map<string, string> | null,
+  validateOpts?: { enforceClass1DisputedGround?: boolean },
 ): BadTestimonyValidationResult {
   const sideRounds: Record<BadTestimonySide, BadTestimonyRoundKey[]> = {
     DEFENDER: ['CR1', 'CR2', 'CR3', 'CR4'],
@@ -2093,6 +2365,27 @@ export function validateCardsDeterministic(
           block_has_l4: layerAudit.block_has_l4,
         },
       });
+    }
+
+    if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
+      const blk = extractEnclosingBlock(targetRound, q) || targetRound;
+      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk);
+      const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
+        side as BadTestimonySide,
+        rk,
+        namedLinkIds,
+        rounds,
+      );
+      const c1Check = validateClass1DisputedGround(
+        q,
+        typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null,
+        blk,
+        namedLinkBlocks,
+      );
+      if (!c1Check.valid) {
+        reject(c1Check.reject_code || 'CLASS1_DISPUTED_GROUND_INVALID', layerAudit);
+        return;
+      }
     }
 
     if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
@@ -3636,4 +3929,1132 @@ export function renderBadTestimonyDashboardTranscriptSection(
   }
 
   return lines.join('\n').trimEnd();
+}
+
+// ============================================================================
+// Draft 11 Slice (a) Deterministic Plumbing (Part Three #1-#6, #8, #12, #14, #17)
+// Zero unapproved judge/model prose; strictly gated behind default-OFF switches.
+// ============================================================================
+
+export type Phase2EntryStatus =
+  | 'OPEN'
+  | 'ANSWERED'
+  | 'WITHDRAWN'
+  | 'NARROWED'
+  | 'LAYERS_SHOWN'
+  | 'DISPUTED'
+  | 'NOT_SHOWN'
+  | 'CORRECTED_BY_SIDE';
+
+export type Phase2DisputeKind = 'ENTRY_MISMATCH' | 'ANSWER_DISPUTED';
+
+export interface Phase2LedgerEntry {
+  num: number;
+  side: BadTestimonySide;
+  round: BadTestimonyRoundKey;
+  entered_after_round: 2 | 3 | 4;
+  line_pos_in_round: number;
+  link_id: string | null;
+  quote: string;
+  class: BadTestimonyClass;
+  card: BadTestimonyClaimCard;
+  status: Phase2EntryStatus;
+  dispute_kind?: Phase2DisputeKind | null;
+  count: number;
+  prior_count_before_dispute?: number;
+  laid_in_rounds: BadTestimonyRoundKey[];
+  laid_quotes: string[];
+  laid_line_positions?: number[];
+  response_round?: BadTestimonyRoundKey | null;
+  response_quote?: string | null;
+  response_layers_round?: BadTestimonyRoundKey | null;
+  response_carries?: string | null;
+  dispute_note?: string | null;
+}
+
+export interface Phase2P5ResponseItem {
+  num: number;
+  laid_again: 'YES' | 'NO';
+  laid_quote: string | null;
+  response: 'ANSWERED' | 'LAYERS SHOWN' | 'WITHDRAWN' | 'NARROWED' | 'NONE';
+  layers_round: string | null;
+  response_quote: string | null;
+  carries: string | null;
+  why: string;
+}
+
+export interface Phase2KeystoneConcedeDecision {
+  side: BadTestimonySide;
+  keystone_id: string;
+  line_nums: number[];
+  glm_yes: boolean;
+  luna_yes: boolean;
+  line_verified_in_rounds: boolean;
+  keystone_verified_in_rounds: boolean;
+}
+
+const PHASE2_ROUND_ORDER: Record<BadTestimonyRoundKey, number> = {
+  CR1: 1,
+  DR1: 1,
+  CR2: 2,
+  DR2: 2,
+  CR3: 3,
+  DR3: 3,
+  CR4: 4,
+  DR4: 4,
+};
+
+export function normalizeOverlapText(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/["'\u2018\u2019\u201C\u201D`*_~()[\]{}.,;:!?]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripQuotedVerseRuns(s: string): string {
+  // Remove verbatim quoted scripture spans so shared verse quotes do not cause false 8-word collisions
+  return String(s || '').replace(/["\u201C][^"\u201D]{20,}["\u201D]/g, ' ');
+}
+
+/**
+ * Draft 11 Part Three #3: detects whether a candidate quotation overlaps an existing
+ * listed entry's quotation or any of its `laid_quotes`:
+ * - After normalizing spaces/case/punctuation, one stands whole inside the other, OR
+ * - Both share a contiguous run of at least 8 non-verse words.
+ */
+export function entriesOverlapSameLine(candidateQuote: string, existingQuotes: string[]): boolean {
+  const normCand = normalizeOverlapText(candidateQuote);
+  if (!normCand) return false;
+  const candNonVerseWords = normalizeOverlapText(stripQuotedVerseRuns(candidateQuote))
+    .split(' ')
+    .filter(Boolean);
+
+  for (const rawEx of existingQuotes) {
+    const normEx = normalizeOverlapText(rawEx);
+    if (!normEx) continue;
+    if (normCand.includes(normEx) || normEx.includes(normCand)) return true;
+
+    const exNonVerseWords = normalizeOverlapText(stripQuotedVerseRuns(rawEx))
+      .split(' ')
+      .filter(Boolean);
+    if (candNonVerseWords.length >= 8 && exNonVerseWords.length >= 8) {
+      const exShingles = new Set<string>();
+      for (let i = 0; i <= exNonVerseWords.length - 8; i++) {
+        exShingles.add(exNonVerseWords.slice(i, i + 8).join(' '));
+      }
+      for (let i = 0; i <= candNonVerseWords.length - 8; i++) {
+        if (exShingles.has(candNonVerseWords.slice(i, i + 8).join(' '))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const ROMAN_NUMERALS: Record<string, number> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+  VI: 6,
+  VII: 7,
+  VIII: 8,
+  IX: 9,
+  X: 10,
+};
+
+function findQuoteLineAndPos(
+  roundText: string,
+  quote: string,
+): { lineIdx: number; line_pos: number } {
+  const raw = String(roundText || '');
+  const q = String(quote || '').trim();
+  if (!raw || !q) return { lineIdx: -1, line_pos: 0 };
+
+  const lines = raw.split(/\r?\n/);
+  const normQ = normalizeOverlapText(q);
+  const normRound = normalizeOverlapText(raw);
+  const posInNorm = normQ ? normRound.indexOf(normQ) : -1;
+  const line_pos = posInNorm >= 0 ? posInNorm : 0;
+
+  const qLower = q.toLowerCase();
+  const qPrefix = qLower.slice(0, Math.min(60, qLower.length));
+  const normPrefix = normQ.slice(0, Math.min(48, normQ.length));
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (ln.includes(q) || (qPrefix.length >= 16 && ln.toLowerCase().includes(qPrefix))) {
+      return { lineIdx: i, line_pos };
+    }
+    if (normQ) {
+      const normLn = normalizeOverlapText(ln);
+      if (normLn.includes(normQ) || (normPrefix.length >= 24 && normLn.includes(normPrefix))) {
+        return { lineIdx: i, line_pos };
+      }
+    }
+  }
+  if (normQ) {
+    for (let i = 0; i < lines.length; i++) {
+      const win = normalizeOverlapText(lines.slice(i, Math.min(lines.length, i + 4)).join(' '));
+      if (win.includes(normQ)) {
+        return { lineIdx: i, line_pos };
+      }
+    }
+  }
+  return { lineIdx: -1, line_pos: 0 };
+}
+
+const NON_OWN_LINK_SECTION_RE =
+  /\b(?:against|strike\s+on|attacks?\s+on|opponent['\u2019]?s|grants,?\s+narrowings|dropped-limb\s+audit|unsupported-?\[?l4\]?|where\s+we\s+agree|standing\s+of\s+the\s+chain|closing\s+synthesis|final\s+defense|what\s+i\s+grant|grants\s+and\s+narrowings|answers?\s+to\s+the\s+presses|answers?\s+still\s+open|the\s+defender['\u2019]?s\s+links|the\s+challenger['\u2019]?s\s+links)\b/i;
+
+function parseLinkHeaderLine(
+  rawLine: string,
+  side: BadTestimonySide,
+  roundKey: BadTestimonyRoundKey,
+  inDeclaredChain: boolean,
+  validIds: Set<string>,
+  keystoneId: string | null,
+): { matched: boolean; linkId: string | null; isSectionReset: boolean; enteredDeclaredChain?: boolean } {
+  const trimmed = String(rawLine || '').trim();
+  if (!trimmed) return { matched: false, linkId: null, isSectionReset: false };
+
+  const mdMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+  const isMdHeading = Boolean(mdMatch);
+  const headingLevel = mdMatch ? mdMatch[1].length : 0;
+  const plain = (mdMatch ? mdMatch[2] : trimmed).replace(/[*_`]+/g, '').trim();
+
+  if (/^DECLARED\s+CHAIN\b/i.test(plain)) {
+    return { matched: true, linkId: null, isSectionReset: true, enteredDeclaredChain: true };
+  }
+
+  const sideLetter = side === 'DEFENDER' ? 'D' : 'C';
+  const validate = (cand: string): string | null => {
+    const up = cand.toUpperCase();
+    return validIds.size === 0 || validIds.has(up) ? up : null;
+  };
+
+  if (inDeclaredChain && !isMdHeading) {
+    const ownIdStartRe = new RegExp(
+      `^(?:[-*]\\s*)?(?:\\d+[.)]\\s*)?(?:LINK\\s+)?(${sideLetter}\\d+${side === 'CHALLENGER' ? '|CK' : ''})\\b`,
+      'i',
+    );
+    const mOwn = plain.match(ownIdStartRe);
+    if (mOwn) {
+      const id = validate(mOwn[1]);
+      if (id) return { matched: true, linkId: id, isSectionReset: false };
+    }
+    if (/^(?:[-*]\s*)?(?:\d+[.)]\s*)?KEYSTONE\b/i.test(plain) && keystoneId) {
+      const id = validate(keystoneId);
+      if (id) return { matched: true, linkId: id, isSectionReset: false };
+    }
+    const mNum = plain.match(/^(?:[-*]\s*)?(?:LINK\s+)?(\d+)[.):\s]/i);
+    if (mNum) {
+      const cand = `${sideLetter}${mNum[1]}`;
+      const id = validate(cand);
+      if (id) return { matched: true, linkId: id, isSectionReset: false };
+      if (side === 'CHALLENGER' && validIds.has('CK')) {
+        return { matched: true, linkId: 'CK', isSectionReset: false };
+      }
+    }
+    return { matched: false, linkId: null, isSectionReset: false };
+  }
+
+  const isNonLinkHeading =
+    NON_OWN_LINK_SECTION_RE.test(plain) || /^(?:result|conclusion)\b/i.test(plain);
+
+  const isLinkLinePrefix =
+    isMdHeading ||
+    /^(?:\*\*|__)?(?:(?:\d+[.)]\s+)?(?:VERDICT\s+ON\s+)?LINK\s+|KEYSTONE\b|ANSWER\s*:|PRESS\s+|(?:\d+[.)]\s+)?(?:[DC]\d+|CK)\b)/i.test(
+      trimmed,
+    );
+
+  if (!isNonLinkHeading && isLinkLinePrefix) {
+    // Pattern A: explicit own-side ID in heading or ANSWER/LINK header (e.g. `## D3:`, `### ANSWER: Matt 1:18 -- C3 --`, `## C1 (LINK 1):`)
+    const ownIdRe = new RegExp(
+      `\\b(${sideLetter}\\d+${side === 'CHALLENGER' ? '|CK' : ''})\\b`,
+      'i',
+    );
+    const mOwn = plain.match(ownIdRe);
+    if (mOwn) {
+      const id = validate(mOwn[1]);
+      if (id) return { matched: true, linkId: id, isSectionReset: false };
+    }
+
+    // Pattern B: explicit `LINK <n>` or `Verdict on link <n>` (e.g. `## LINK 6 [premise 1]: SUPPORTED`, `## Verdict on link 6`, `1. LINK 3:`)
+    const mLinkNum = plain.match(/\b(?:VERDICT\s+ON\s+)?LINK\s+(\d+)\b/i);
+    if (mLinkNum) {
+      const id = validate(`${sideLetter}${mLinkNum[1]}`);
+      if (id) return { matched: true, linkId: id, isSectionReset: false };
+    }
+
+    // Pattern C: explicit `KEYSTONE` heading
+    if (/\bKEYSTONE\b/i.test(plain) && keystoneId) {
+      const id = validate(keystoneId);
+      if (id) return { matched: true, linkId: id, isSectionReset: false };
+    }
+
+    // Pattern D: numbered / Roman-numeral opening sections in CR1 (`## 1. ...`, `## Point 1: ...`, `## I. ...`)
+    if (roundKey === 'CR1' && isMdHeading && headingLevel === 2) {
+      const mDec = plain.match(/^(?:Point\s+)?(\d+)[.:]\s+/i);
+      if (mDec) {
+        const id = validate(`D${mDec[1]}`);
+        if (id) return { matched: true, linkId: id, isSectionReset: false };
+      }
+      const mRom = plain.match(/^([IVX]+)[.:]\s+/);
+      if (mRom && ROMAN_NUMERALS[mRom[1]]) {
+        const id = validate(`D${ROMAN_NUMERALS[mRom[1]]}`);
+        if (id) return { matched: true, linkId: id, isSectionReset: false };
+      }
+    }
+  }
+
+  if (isMdHeading && headingLevel <= 2) {
+    return { matched: false, linkId: null, isSectionReset: true };
+  }
+  return { matched: false, linkId: null, isSectionReset: false };
+}
+
+/**
+ * Draft 11 Part Three #6 helper: extracts own-side link IDs explicitly named in the body of a
+ * charged block (excluding the block's own heading line and excluding opponent-attack references).
+ */
+export function extractNamedLinkIdsFromBlock(
+  side: BadTestimonySide,
+  blockText: string,
+): string[] {
+  const lines = String(blockText || '').split(/\r?\n/);
+  if (lines.length === 0) return [];
+  const firstLine = isClaimHeader(lines[0])
+    ? lines[0].replace(
+        /^\s*(?:#{1,4}\s*)?(?:\*\*|__)?(?:\d+[.)]\s*)?(?:VERDICT\s+ON\s+)?(?:(?:LINK|CLAIM|STRIKE|CHALLENGE|ANSWER|POINT|DEFENSE)\s+)?(?:[DC]?\d+|CK)\b(?:\s*(?:\[[^\]]*\]|\([^)]*\)))?\s*(?:\*\*|__)?\s*[:.\-\u2013\u2014]?\s*/i,
+        '',
+      )
+    : lines[0];
+  const body = [firstLine, ...lines.slice(1)].join('\n');
+  if (!body.trim()) return [];
+
+  const sideLetter = side === 'DEFENDER' ? 'D' : 'C';
+  const oppWord = side === 'DEFENDER' ? 'challenger' : 'defender';
+  const ids = new Set<string>();
+
+  const ownIdRe = new RegExp(`\\b(${sideLetter}\\d+${side === 'CHALLENGER' ? '|CK' : ''})\\b`, 'gi');
+  let m: RegExpExecArray | null;
+  while ((m = ownIdRe.exec(body)) !== null) {
+    ids.add(m[1].toUpperCase());
+  }
+
+  const genericLinkRe = /\bLINK\s+(\d+)\b/gi;
+  while ((m = genericLinkRe.exec(body)) !== null) {
+    const before = body.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
+    if (
+      before.includes('against') ||
+      before.includes('strike on') ||
+      before.includes('attack on') ||
+      before.includes(oppWord)
+    ) {
+      continue;
+    }
+    ids.add(`${sideLetter}${m[1]}`);
+  }
+
+  return [...ids];
+}
+
+/**
+ * Draft 11 Part Three #6 helper: extracts ONLY the blocks belonging to `namedLinkIds` across the
+ * side's rounds up to and including `upToRound` (never pulling unrelated links or future rounds).
+ */
+export function extractNamedLinkBlocksUpToRound(
+  side: BadTestimonySide,
+  upToRound: BadTestimonyRoundKey,
+  namedLinkIds: string[],
+  rounds: Record<string, string | null | undefined>,
+): string[] {
+  if (namedLinkIds.length === 0) return [];
+  const want = new Set(namedLinkIds.map(id => id.trim().toUpperCase()));
+  const maxOrder = PHASE2_ROUND_ORDER[upToRound] || 4;
+  const sideOrder = SIDE_ROUNDS[side].filter(rk => (PHASE2_ROUND_ORDER[rk] || 99) <= maxOrder);
+  const out: string[] = [];
+
+  for (const rk of sideOrder) {
+    const raw = String(rounds[rk] || '');
+    if (!raw.trim()) continue;
+    const lines = raw.split(/\r?\n/);
+    let inDeclaredChain = false;
+    let activeLinkId: string | null = null;
+    let buf: string[] = [];
+    const flush = (): void => {
+      if (activeLinkId && want.has(activeLinkId) && buf.length > 0) {
+        out.push(buf.join('\n'));
+      }
+      buf = [];
+    };
+
+    for (const line of lines) {
+      const parsed = parseLinkHeaderLine(line, side, rk, inDeclaredChain, new Set(), null);
+      if (parsed.enteredDeclaredChain) {
+        flush();
+        inDeclaredChain = true;
+        activeLinkId = null;
+        continue;
+      }
+      if (parsed.matched) {
+        if (inDeclaredChain && !/^#{1,4}\s+/.test(line.trim())) {
+          if (parsed.linkId && want.has(parsed.linkId)) {
+            out.push(line);
+          }
+          continue;
+        }
+        flush();
+        if (/^#{1,4}\s+/.test(line.trim())) inDeclaredChain = false;
+        activeLinkId = parsed.linkId;
+        buf = [line];
+        continue;
+      }
+      if (parsed.isSectionReset) {
+        flush();
+        inDeclaredChain = false;
+        activeLinkId = null;
+        continue;
+      }
+      if (activeLinkId) {
+        buf.push(line);
+      }
+    }
+    flush();
+  }
+  return out;
+}
+
+/**
+ * Draft 11 Part Three #6: deterministic code check on a CLASS 1 entry's `disputed_ground_used`.
+ * - Must be non-empty and stand in the same block (or a link that block names) as `quote`.
+ * - Must NOT equal `quote`.
+ * - Where `disputed_ground_used` lies inside `quote`, at least 30 characters must remain of `quote`.
+ */
+export function validateClass1DisputedGround(
+  quote: string,
+  disputedGroundUsed: string | null | undefined,
+  blockText: string,
+  linkedBlockTexts?: string[],
+): { valid: boolean; reject_code?: string; remaining_chars?: number } {
+  const rawGround = String(disputedGroundUsed || '').trim();
+  if (!rawGround) {
+    return { valid: false, reject_code: 'CLASS1_MISSING_DISPUTED_GROUND' };
+  }
+  // Strip optional leading round tag e.g. `[CR2] ` or `CR2: ` when matching text
+  const strippedGround = rawGround
+    .replace(/^\[?(?:CR|DR)[1-4]\]?\s*[:\-]?\s*/i, '')
+    .replace(/^["'\u201C]+|["'\u201D]+$/g, '')
+    .trim();
+  const normQ = normalizeOverlapText(quote);
+  const normG = normalizeOverlapText(strippedGround);
+  if (!normG) {
+    return { valid: false, reject_code: 'CLASS1_MISSING_DISPUTED_GROUND' };
+  }
+  if (normG === normQ) {
+    return { valid: false, reject_code: 'CLASS1_GROUND_EQUALS_QUOTE', remaining_chars: 0 };
+  }
+  const searchPool = [blockText, ...(linkedBlockTexts || [])].map(normalizeOverlapText);
+  const foundInScope = searchPool.some(t => t.includes(normG));
+  if (!foundInScope) {
+    return { valid: false, reject_code: 'CLASS1_GROUND_OUTSIDE_BLOCK' };
+  }
+  if (normQ.includes(normG)) {
+    const remaining = Math.max(0, normQ.length - normG.length);
+    if (remaining < 30) {
+      return {
+        valid: false,
+        reject_code: 'CLASS1_GROUND_TOO_MUCH_OF_QUOTE',
+        remaining_chars: remaining,
+      };
+    }
+    return { valid: true, remaining_chars: remaining };
+  }
+  return { valid: true };
+}
+
+/**
+ * Draft 11 Part Three #5 & #12: binds a quoted line to its canonical link ID from the block
+ * it stands in, checked against the stored canonical checklist.
+ * Supports real debate headers (`## LINK 1`, `## LINK 3 [premise 1]: SUPPORTED`, `## Verdict on link 6`,
+ * `### ANSWER: ... -- C3 --`, `## D3:`, `## C1 (LINK 1):`, `1. LINK 3:`, `## KEYSTONE`,
+ * `DECLARED CHAIN` numbered links, and CR1 numbered/Roman sections).
+ */
+export function resolveLinkIdForQuotedLine(
+  side: BadTestimonySide,
+  round: BadTestimonyRoundKey,
+  quote: string,
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): { link_id: string | null; line_pos: number } {
+  const roundText = String(rounds[round] || '');
+  const sideLinks = (side === 'DEFENDER' ? checklist?.defender_links : checklist?.challenger_links) || [];
+  const validIds = new Set<string>(sideLinks.map(l => String(l.id || '').trim().toUpperCase()).filter(Boolean));
+  const keystoneId =
+    sideLinks.find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
+    (side === 'CHALLENGER' && validIds.has('CK') ? 'CK' : null);
+
+  const loc = findQuoteLineAndPos(roundText, quote);
+  const line_pos = loc.line_pos;
+
+  if (loc.lineIdx >= 0) {
+    const lines = roundText.split(/\r?\n/);
+    let inDeclaredChain = false;
+    let currentLinkId: string | null = null;
+    for (let i = 0; i <= loc.lineIdx; i++) {
+      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, validIds, keystoneId);
+      if (parsed.enteredDeclaredChain) {
+        inDeclaredChain = true;
+        currentLinkId = null;
+      } else if (parsed.matched) {
+        if (/^#{1,4}\s+/.test(lines[i].trim())) inDeclaredChain = false;
+        currentLinkId = parsed.linkId;
+      } else if (parsed.isSectionReset) {
+        inDeclaredChain = false;
+        currentLinkId = null;
+      }
+    }
+    if (currentLinkId) {
+      return { link_id: currentLinkId, line_pos };
+    }
+
+    // If the enclosing block itself explicitly names a single own-side link ID, bind to it
+    const blk = extractEnclosingBlock(roundText, quote);
+    if (blk) {
+      const blkNamed = extractNamedLinkIdsFromBlock(side, blk).filter(
+        id => validIds.size === 0 || validIds.has(id),
+      );
+      if (blkNamed.length === 1) {
+        return { link_id: blkNamed[0], line_pos };
+      }
+    }
+  }
+
+  // Fallback for Challenger Round 2 before DR3 assigns C1..Cm: check DR1 DECLARED CHAIN if present
+  if (side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && rounds.DR1) {
+    const dr1 = String(rounds.DR1);
+    const dcIdx = dr1.toUpperCase().indexOf('DECLARED CHAIN');
+    const normQ = normalizeOverlapText(quote);
+    if (dcIdx >= 0 && normQ) {
+      const dcLines = dr1.slice(dcIdx).split(/\r?\n/);
+      const qToks = significantTokens(quote);
+      for (const dl of dcLines) {
+        const parsed = parseLinkHeaderLine(dl, 'CHALLENGER', 'DR1', true, validIds, keystoneId);
+        if (!parsed.matched || !parsed.linkId) continue;
+        const normDl = normalizeOverlapText(dl);
+        if (normDl.includes(normQ.slice(0, 24)) || normQ.includes(normDl.slice(0, 24))) {
+          return { link_id: parsed.linkId, line_pos };
+        }
+        const dlToks = significantTokens(dl);
+        let shared = 0;
+        for (const t of qToks) {
+          if (dlToks.has(t)) shared++;
+        }
+        if (shared >= 4) {
+          return { link_id: parsed.linkId, line_pos };
+        }
+      }
+    }
+  }
+
+  return { link_id: null, line_pos };
+}
+
+function resolveChallengerLinkFromDr3(
+  entry: Phase2LedgerEntry,
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): string | null {
+  const dr3 = String(rounds.DR3 || '');
+  if (!dr3.trim()) return null;
+
+  for (const q of [entry.quote, ...entry.laid_quotes]) {
+    if (!q) continue;
+    const loc = findQuoteLineAndPos(dr3, q);
+    if (loc.lineIdx >= 0) {
+      const res = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', q, rounds, checklist);
+      if (res.link_id) return res.link_id;
+    }
+  }
+
+  // Match against DR3 link blocks by significant non-verse token overlap (`>= 4` shared tokens)
+  const validIds = new Set<string>(
+    (checklist?.challenger_links || []).map(l => String(l.id || '').trim().toUpperCase()).filter(Boolean),
+  );
+  const keystoneId =
+    (checklist?.challenger_links || []).find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
+    (validIds.has('CK') ? 'CK' : null);
+
+  const lines = dr3.split(/\r?\n/);
+  const blockByLink = new Map<string, string[]>();
+  let activeId: string | null = null;
+  for (const ln of lines) {
+    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId);
+    if (p.matched && p.linkId) {
+      activeId = p.linkId;
+      if (!blockByLink.has(activeId)) blockByLink.set(activeId, []);
+      blockByLink.get(activeId)!.push(ln);
+    } else if (p.isSectionReset) {
+      activeId = null;
+    } else if (activeId) {
+      blockByLink.get(activeId)!.push(ln);
+    }
+  }
+
+  const qToks = significantTokens(stripQuotedVerseRuns(entry.quote));
+  let bestId: string | null = null;
+  let bestScore = 0;
+  for (const [id, blkLines] of blockByLink.entries()) {
+    const bToks = significantTokens(stripQuotedVerseRuns(blkLines.join(' ')));
+    let shared = 0;
+    for (const t of qToks) {
+      if (bToks.has(t)) shared++;
+    }
+    if (shared >= 4 && shared > bestScore) {
+      bestScore = shared;
+      bestId = id;
+    }
+  }
+  return bestId;
+}
+
+/**
+ * Draft 11 Part Three #2, #3, #5, #12: merges GLM standing entries and Luna first-reading
+ * entries into the persistent Phase II ledger for a debate without rebuilding or double-entering.
+ */
+export function matchDualReaderEntries(
+  glmStanding: BadTestimonyEntry[],
+  lunaFirstReading: BadTestimonyEntry[],
+  existingLedger: Phase2LedgerEntry[],
+  afterRound: 2 | 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): Phase2LedgerEntry[] {
+  const ledger: Phase2LedgerEntry[] = existingLedger.map(e => ({
+    ...e,
+    laid_in_rounds: [...e.laid_in_rounds],
+    laid_quotes: [...e.laid_quotes],
+    ...(Array.isArray(e.laid_line_positions) ? { laid_line_positions: [...e.laid_line_positions] } : {}),
+  }));
+
+  // Part Three #12: after Round 3, re-bind any Round 2 Challenger entry whose link_id was null
+  // without resetting its count or double-entering it.
+  if (afterRound >= 3 && rounds.DR3) {
+    for (const e of ledger) {
+      if (e.side === 'CHALLENGER' && !e.link_id) {
+        const reboundId = resolveChallengerLinkFromDr3(e, rounds, checklist);
+        if (reboundId) {
+          e.link_id = reboundId;
+        }
+      }
+    }
+  }
+
+  let nextNum = ledger.reduce((mx, e) => Math.max(mx, e.num), 0) + 1;
+  const matchedLunaIdxs = new Set<number>();
+
+  const isEntryMismatchRow = (ex: Phase2LedgerEntry): boolean =>
+    ex.status === 'DISPUTED' &&
+    ex.dispute_kind !== 'ANSWER_DISPUTED' &&
+    !(ex.prior_count_before_dispute && ex.prior_count_before_dispute > 0);
+
+  // Part Three #3: never double-enter an already-listed entry (excluding never-entered ENTRY_MISMATCH
+  // rows so dual agreement in a later round CAN enter them cleanly), and deduplicate CLASS 4 entries
+  // that charge the changing or dropping of a listed line.
+  const isAlreadyEntered = (
+    side: BadTestimonySide,
+    cls: BadTestimonyClass,
+    quote: string,
+    reason: string,
+    boundLinkId: string | null,
+  ): boolean =>
+    ledger.some(ex => {
+      if (ex.side !== side || isEntryMismatchRow(ex)) return false;
+      const existingQuotes = [
+        ex.quote,
+        ...ex.laid_quotes,
+        ...(ex.response_quote ? [ex.response_quote] : []),
+      ];
+      if (entriesOverlapSameLine(quote, existingQuotes)) return true;
+      if (cls === 'CLASS 4') {
+        if (reason && entriesOverlapSameLine(reason, existingQuotes)) return true;
+        if (
+          boundLinkId &&
+          ex.link_id === boundLinkId &&
+          (ex.status === 'WITHDRAWN' || ex.status === 'NARROWED')
+        ) {
+          return true;
+        }
+      }
+      return false;
+    });
+
+  const hasExistingMismatch = (side: BadTestimonySide, quote: string): boolean =>
+    ledger.some(
+      ex =>
+        ex.side === side &&
+        isEntryMismatchRow(ex) &&
+        entriesOverlapSameLine(quote, [ex.quote, ...ex.laid_quotes]),
+    );
+
+  for (const g of glmStanding) {
+    const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, checklist);
+    if (isAlreadyEntered(g.side, g.class, g.quote, g.reason || '', bound.link_id)) continue;
+
+    // Self-corrected before entry (`Part Three #2`): if GLM marks CURED while Luna holds OPEN on
+    // the same line, the two readers disagree -> mark DISPUTED (`ENTRY_MISMATCH`) instead of silently
+    // dropping Luna's OPEN entry!
+    if (!isOpenCloseState(g.status_at_close)) {
+      const lunaOpenConflictIdx = lunaFirstReading.findIndex(
+        (l, idx) =>
+          !matchedLunaIdxs.has(idx) &&
+          l.side === g.side &&
+          isOpenCloseState(l.status_at_close) &&
+          entriesOverlapSameLine(g.quote, [l.quote]),
+      );
+      if (lunaOpenConflictIdx >= 0) {
+        matchedLunaIdxs.add(lunaOpenConflictIdx);
+        if (!hasExistingMismatch(g.side, g.quote)) {
+          ledger.push({
+            num: nextNum++,
+            side: g.side,
+            round: g.round,
+            entered_after_round: afterRound,
+            line_pos_in_round: bound.line_pos,
+            link_id: bound.link_id,
+            quote: g.quote,
+            class: g.class,
+            card: g.card,
+            status: 'DISPUTED',
+            dispute_kind: 'ENTRY_MISMATCH',
+            count: 0,
+            laid_in_rounds: [g.round],
+            laid_quotes: [g.quote],
+            laid_line_positions: [bound.line_pos],
+            dispute_note: 'GLM marked CURED; Luna marked OPEN on the same line.',
+          });
+        }
+        continue;
+      }
+      ledger.push({
+        num: nextNum++,
+        side: g.side,
+        round: g.round,
+        entered_after_round: afterRound,
+        line_pos_in_round: bound.line_pos,
+        link_id: bound.link_id,
+        quote: g.quote,
+        class: g.class,
+        card: g.card,
+        status: 'CORRECTED_BY_SIDE',
+        dispute_kind: null,
+        count: 0,
+        laid_in_rounds: [g.round],
+        laid_quotes: [g.quote],
+        laid_line_positions: [bound.line_pos],
+        response_quote: g.curing_quote,
+      });
+      continue;
+    }
+
+    const lunaMatchIdx = lunaFirstReading.findIndex(
+      (l, idx) =>
+        !matchedLunaIdxs.has(idx) &&
+        l.side === g.side &&
+        l.class === g.class &&
+        isOpenCloseState(l.status_at_close) &&
+        entriesOverlapSameLine(g.quote, [l.quote]),
+    );
+
+    if (lunaMatchIdx >= 0) {
+      matchedLunaIdxs.add(lunaMatchIdx);
+      const isNotShown = afterRound === 4;
+      ledger.push({
+        num: nextNum++,
+        side: g.side,
+        round: g.round,
+        entered_after_round: afterRound,
+        line_pos_in_round: bound.line_pos,
+        link_id: bound.link_id,
+        quote: g.quote,
+        class: g.class,
+        card: g.card,
+        status: isNotShown ? 'NOT_SHOWN' : 'OPEN',
+        dispute_kind: null,
+        count: isNotShown ? 0 : 1,
+        laid_in_rounds: [g.round],
+        laid_quotes: [g.quote],
+        laid_line_positions: [bound.line_pos],
+      });
+    } else if (!hasExistingMismatch(g.side, g.quote)) {
+      ledger.push({
+        num: nextNum++,
+        side: g.side,
+        round: g.round,
+        entered_after_round: afterRound,
+        line_pos_in_round: bound.line_pos,
+        link_id: bound.link_id,
+        quote: g.quote,
+        class: g.class,
+        card: g.card,
+        status: 'DISPUTED',
+        dispute_kind: 'ENTRY_MISMATCH',
+        count: 0,
+        laid_in_rounds: [g.round],
+        laid_quotes: [g.quote],
+        laid_line_positions: [bound.line_pos],
+        dispute_note: 'GLM found entry; Luna did not match same side/line/class.',
+      });
+    }
+  }
+
+  for (let i = 0; i < lunaFirstReading.length; i++) {
+    if (matchedLunaIdxs.has(i)) continue;
+    const l = lunaFirstReading[i];
+    if (!isOpenCloseState(l.status_at_close)) continue;
+    const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, checklist);
+    if (isAlreadyEntered(l.side, l.class, l.quote, l.reason || '', bound.link_id)) continue;
+    if (hasExistingMismatch(l.side, l.quote)) continue;
+    ledger.push({
+      num: nextNum++,
+      side: l.side,
+      round: l.round,
+      entered_after_round: afterRound,
+      line_pos_in_round: bound.line_pos,
+      link_id: bound.link_id,
+      quote: l.quote,
+      class: l.class,
+      card: l.card,
+      status: 'DISPUTED',
+      dispute_kind: 'ENTRY_MISMATCH',
+      count: 0,
+      laid_in_rounds: [l.round],
+      laid_quotes: [l.quote],
+      laid_line_positions: [bound.line_pos],
+      dispute_note: 'Luna found entry; GLM did not match same side/line/class.',
+    });
+  }
+
+  return ledger;
+}
+
+/**
+ * Draft 11 P5 & Part Three #3, #17: applies GLM + Luna P5 response evaluations after Rounds 3 & 4.
+ * - Never promotes a never-entered `ENTRY_MISMATCH` `DISPUTED` row.
+ * - `carries === 'NOT CARRIED'` coerces response to `'NONE'` ONLY for `'ANSWERED'` / `'LAYERS SHOWN'`.
+ * - For `ANSWERED`: BOTH readers' `layers_round` must be `<= entry.entered_after_round` and verified
+ *   (full normalized quote OR ALL cited verse references present in that round); only a verified prior
+ *   round is stored.
+ * - One verified ANSWERED and one not -> `DISPUTED` (`dispute_kind: 'ANSWER_DISPUTED'`, `count: 0`,
+ *   saving `prior_count_before_dispute`).
+ * - Both `laid_again === 'YES'` & effective response `'NONE'` (not already LAYERS_SHOWN) -> `count += 1`.
+ */
+export function applyP5ResponseUpdates(
+  existingLedger: Phase2LedgerEntry[],
+  glmResponses: Phase2P5ResponseItem[],
+  lunaResponses: Phase2P5ResponseItem[],
+  afterRound: 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+): Phase2LedgerEntry[] {
+  const glmByNum = new Map(glmResponses.map(r => [r.num, r]));
+  const lunaByNum = new Map(lunaResponses.map(r => [r.num, r]));
+
+  const normalizeRoundKey = (raw: string | null | undefined): BadTestimonyRoundKey | null => {
+    const rk = String(raw || '').replace(/[\[\]\s]/g, '').toUpperCase() as BadTestimonyRoundKey;
+    return PHASE2_ROUND_ORDER[rk] ? rk : null;
+  };
+
+  const verifyLayersInPriorRound = (
+    entry: Phase2LedgerEntry,
+    layersRoundRaw: string | null | undefined,
+    responseQuote: string | null | undefined,
+  ): BadTestimonyRoundKey | null => {
+    const rk = normalizeRoundKey(layersRoundRaw);
+    if (!rk) return null;
+    const roundNum = PHASE2_ROUND_ORDER[rk];
+    if (!roundNum || roundNum > entry.entered_after_round) return null;
+    const expectedPrefix = entry.side === 'DEFENDER' ? 'CR' : 'DR';
+    if (!rk.startsWith(expectedPrefix)) return null;
+    const roundText = String(rounds[rk] || '');
+    if (!roundText.trim()) return null;
+    const q = String(responseQuote || '').trim();
+    if (!q) return null;
+    const normR = normalizeOverlapText(roundText);
+    const normQ = normalizeOverlapText(q);
+    if (normQ.length >= 12 && normR.includes(normQ)) return rk;
+    // Require ALL cited verse references in response_quote to appear in rounds[rk]
+    const verseRefs = q.match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/g) || [];
+    if (verseRefs.length > 0 && verseRefs.every(v => roundText.toLowerCase().includes(v.toLowerCase()))) {
+      return rk;
+    }
+    return null;
+  };
+
+  const effectiveResponse = (r: Phase2P5ResponseItem): Phase2P5ResponseItem['response'] => {
+    const carriesUp = String(r.carries || '').trim().toUpperCase();
+    if ((r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') && carriesUp === 'NOT CARRIED') {
+      return 'NONE';
+    }
+    return r.response;
+  };
+
+  return existingLedger.map(orig => {
+    const e: Phase2LedgerEntry = {
+      ...orig,
+      laid_in_rounds: [...orig.laid_in_rounds],
+      laid_quotes: [...orig.laid_quotes],
+      laid_line_positions: Array.isArray(orig.laid_line_positions)
+        ? [...orig.laid_line_positions]
+        : [orig.line_pos_in_round],
+    };
+    // Never touch cleared, not-shown, self-corrected, or never-entered ENTRY_MISMATCH rows
+    const isEntryMismatch =
+      e.status === 'DISPUTED' &&
+      e.dispute_kind !== 'ANSWER_DISPUTED' &&
+      !(e.prior_count_before_dispute && e.prior_count_before_dispute > 0);
+    if (
+      e.status === 'ANSWERED' ||
+      e.status === 'NOT_SHOWN' ||
+      e.status === 'CORRECTED_BY_SIDE' ||
+      isEntryMismatch
+    ) {
+      return e;
+    }
+    const g = glmByNum.get(e.num);
+    const l = lunaByNum.get(e.num);
+    if (!g || !l) return e;
+
+    const roundTag = `${e.side === 'DEFENDER' ? 'CR' : 'DR'}${afterRound}` as BadTestimonyRoundKey;
+    const gEff = effectiveResponse(g);
+    const lEff = effectiveResponse(l);
+
+    const gVerifiedRk =
+      gEff === 'ANSWERED' ? verifyLayersInPriorRound(e, g.layers_round, g.response_quote) : null;
+    const lVerifiedRk =
+      lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote) : null;
+    const gAns = Boolean(gVerifiedRk);
+    const lAns = Boolean(lVerifiedRk);
+
+    if (gAns && lAns && gVerifiedRk && lVerifiedRk) {
+      e.status = 'ANSWERED';
+      e.dispute_kind = null;
+      e.dispute_note = null;
+      e.count = 0;
+      e.response_round = roundTag;
+      e.response_quote = g.response_quote || l.response_quote;
+      e.response_layers_round = gVerifiedRk;
+      e.response_carries = g.carries || l.carries;
+      return e;
+    }
+    if (gAns !== lAns) {
+      e.prior_count_before_dispute = e.prior_count_before_dispute ?? (e.count || 1);
+      e.status = 'DISPUTED';
+      e.dispute_kind = 'ANSWER_DISPUTED';
+      e.count = 0;
+      e.dispute_note = 'One reader verified ANSWERED in a prior round and the other did not.';
+      return e;
+    }
+    if (e.status === 'DISPUTED' && e.prior_count_before_dispute && !gAns && !lAns) {
+      // Restored after next round when both confirm NOT answered (`Part Two P5`)
+      e.status = 'OPEN';
+      e.dispute_kind = null;
+      e.count = e.prior_count_before_dispute;
+      e.dispute_note = null;
+    }
+
+    const bothLaidAgainNone =
+      g.laid_again === 'YES' &&
+      l.laid_again === 'YES' &&
+      gEff === 'NONE' &&
+      lEff === 'NONE';
+
+    if (bothLaidAgainNone && e.status !== 'LAYERS_SHOWN') {
+      e.count += 1;
+      e.status = 'OPEN';
+      e.dispute_kind = null;
+      const lq = g.laid_quote || l.laid_quote || e.quote;
+      const laidPos = findQuoteLineAndPos(String(rounds[roundTag] || ''), lq).line_pos;
+      e.laid_in_rounds.push(roundTag);
+      e.laid_quotes.push(lq);
+      e.laid_line_positions = [...(e.laid_line_positions || [e.line_pos_in_round]), laidPos];
+      return e;
+    }
+
+    if (gEff === lEff) {
+      if (gEff === 'WITHDRAWN') {
+        e.status = 'WITHDRAWN';
+        e.dispute_kind = null;
+        e.response_round = roundTag;
+        e.response_quote = g.response_quote || l.response_quote;
+      } else if (gEff === 'NARROWED') {
+        e.status = 'NARROWED';
+        e.dispute_kind = null;
+        e.response_round = roundTag;
+        e.response_quote = g.response_quote || l.response_quote;
+      } else if (gEff === 'LAYERS SHOWN') {
+        e.status = 'LAYERS_SHOWN';
+        e.dispute_kind = null;
+        e.response_round = roundTag;
+        e.response_quote = g.response_quote || l.response_quote;
+        e.response_carries = g.carries || l.carries;
+      }
+    }
+
+    return e;
+  });
+}
+
+/**
+ * Draft 11 Part Three #4, B1, B2: computes per-side counts by expanding each countable entry
+ * into its individual per-count events (`laid_in_rounds[k]`, in-round position of `laid_quotes[k]`,
+ * `entry.num`) ordered strictly chronologically (excluding ANSWERED, DISPUTED, NOT_SHOWN,
+ * CORRECTED_BY_SIDE). The 3rd count event and each later count event concedes its bound link
+ * (keystone included). Also enters dual-agreed P4 keystone self-contradictions directly outside
+ * the 2-allowance.
+ */
+export function computePhase2ConcedeCounts(
+  ledger: Phase2LedgerEntry[],
+  keystoneDecisions?: Phase2KeystoneConcedeDecision[],
+  opts?: { concedeByCountEnabled?: boolean; rounds?: Record<string, string | null | undefined> },
+): {
+  counts_by_side: Record<BadTestimonySide, number>;
+  entered_conceded_links: EnteredConcededLinkRef[];
+} {
+  const counts_by_side: Record<BadTestimonySide, number> = { DEFENDER: 0, CHALLENGER: 0 };
+  const entered_conceded_links: EnteredConcededLinkRef[] = [];
+  const seenLinkKeys = new Set<string>();
+
+  const pushConceded = (ref: EnteredConcededLinkRef): void => {
+    const k = `${ref.side}|${ref.id.toUpperCase()}`;
+    if (seenLinkKeys.has(k)) {
+      const existing = entered_conceded_links.find(
+        x => x.side === ref.side && x.id.toUpperCase() === ref.id.toUpperCase(),
+      );
+      if (existing && ref.line_nums) {
+        existing.line_nums = Array.from(new Set([...(existing.line_nums || []), ...ref.line_nums])).sort(
+          (a, b) => a - b,
+        );
+      }
+      return;
+    }
+    seenLinkKeys.add(k);
+    entered_conceded_links.push({ ...ref, id: ref.id.toUpperCase() });
+  };
+
+  interface CountEvent {
+    entry: Phase2LedgerEntry;
+    round_num: number;
+    pos: number;
+    event_idx: number;
+  }
+
+  for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
+    const countable = (ledger || []).filter(
+      e =>
+        e.side === side &&
+        e.count > 0 &&
+        e.status !== 'ANSWERED' &&
+        e.status !== 'DISPUTED' &&
+        e.status !== 'NOT_SHOWN' &&
+        e.status !== 'CORRECTED_BY_SIDE',
+    );
+
+    const events: CountEvent[] = [];
+    for (const e of countable) {
+      const n = Math.max(0, Math.floor(e.count));
+      for (let k = 0; k < n; k++) {
+        const rk = (e.laid_in_rounds && e.laid_in_rounds[k]) || e.round;
+        const round_num = PHASE2_ROUND_ORDER[rk] || 99;
+        let pos: number;
+        if (Array.isArray(e.laid_line_positions) && typeof e.laid_line_positions[k] === 'number') {
+          pos = e.laid_line_positions[k];
+        } else if (k === 0) {
+          pos = e.line_pos_in_round;
+        } else if (opts?.rounds && opts.rounds[rk] && e.laid_quotes?.[k]) {
+          pos = findQuoteLineAndPos(String(opts.rounds[rk] || ''), e.laid_quotes[k]).line_pos;
+        } else {
+          pos = e.line_pos_in_round;
+        }
+        events.push({ entry: e, round_num, pos, event_idx: k });
+      }
+    }
+
+    events.sort((a, b) => {
+      if (a.round_num !== b.round_num) return a.round_num - b.round_num;
+      if (a.pos !== b.pos) return a.pos - b.pos;
+      if (a.entry.num !== b.entry.num) return a.entry.num - b.entry.num;
+      return a.event_idx - b.event_idx;
+    });
+
+    let running = 0;
+    for (const ev of events) {
+      running += 1;
+      if (opts?.concedeByCountEnabled !== false && running >= 3 && ev.entry.link_id) {
+        pushConceded({
+          side,
+          id: ev.entry.link_id,
+          source: 'COUNT',
+          line_nums: [ev.entry.num],
+        });
+      }
+    }
+    counts_by_side[side] = running;
+  }
+
+  // B2 / P4: dual-agreed keystone self-contradiction concedes keystone outside the 2-allowance
+  if (opts?.concedeByCountEnabled !== false) {
+    for (const kd of keystoneDecisions || []) {
+      if (kd.glm_yes && kd.luna_yes && kd.line_verified_in_rounds && kd.keystone_verified_in_rounds && kd.keystone_id) {
+        pushConceded({
+          side: kd.side,
+          id: kd.keystone_id,
+          source: 'KEYSTONE_SELF_CONCEDE',
+          line_nums: kd.line_nums,
+        });
+      }
+    }
+  }
+
+  return { counts_by_side, entered_conceded_links };
+}
+
+/**
+ * Draft 11 Part Three #14: formats [L1]-[L4] for a bad testimony entry from the KJV map,
+ * served lexicon sheet, and card establishment, printing `NOT LAID` where card reads `NONE`/`NONE_CITED`.
+ */
+export function formatEntryLayersFromCard(
+  card: BadTestimonyClaimCard,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
+): FourLayers {
+  const lookup = (m: Map<string, string> | Record<string, string> | undefined, key: string): string | null => {
+    if (!m || !key) return null;
+    if (m instanceof Map) return m.get(key) ?? null;
+    return m[key] ?? null;
+  };
+  const isNone = (s: string | null | undefined): boolean => {
+    const u = String(s || '').trim().toUpperCase();
+    return !u || u === 'NONE' || u === 'NONE_CITED' || u === 'NOT LAID';
+  };
+  const l1Raw = String(card.l1_verse || '').trim();
+  const l1 = isNone(l1Raw) ? 'NOT LAID' : lookup(kjvMap, l1Raw) || l1Raw;
+  const strong = String(card.l2_lexicon?.strong || '').trim();
+  const l2 = isNone(strong)
+    ? 'NOT LAID'
+    : lookup(lexiconMap, strong) || card.l2_lexicon?.served_gloss_snippet || strong;
+  const l3Raw = String(card.l3_support || '').trim();
+  const l3 = isNone(l3Raw)
+    ? 'NOT LAID'
+    : l3Raw
+        .split(',')
+        .map(r => {
+          const t = r.trim();
+          const v = lookup(kjvMap, t);
+          return v ? `${t}: "${v}"` : t;
+        })
+        .join('; ');
+  const l4 = String(card.establishment || '').trim() || 'NOT LAID';
+  return { l1, l2, l3, l4 };
 }

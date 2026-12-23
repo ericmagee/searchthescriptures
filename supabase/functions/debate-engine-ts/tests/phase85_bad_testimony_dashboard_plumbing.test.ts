@@ -11,7 +11,9 @@ import {
   DASHBOARD_ADMIN_STEP1_PROMPT_SLOT,
   DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT,
   DASHBOARD_JUDGE_HEADER_SLOT,
+  DASHBOARD_KEYSTONE_P4_PROMPT_SLOT,
   DASHBOARD_KEYSTONE_QUESTION_SLOT,
+  DASHBOARD_RESPONSE_P5_PROMPT_SLOT,
   DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT,
   dedupServedLexiconSheet,
   DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG,
@@ -30,6 +32,11 @@ import {
   PART_A_KEYSTONE_NOT_FOUND_LABEL,
   PHASE1_POSITIONS_HEADER_A,
   PHASE1_POSITIONS_KEYSTONE_QUESTION_B,
+  PHASE2_BACKUP_P2_PROMPT,
+  PHASE2_KEYSTONE_P4_PROMPT,
+  PHASE2_READER_P1_PROMPT,
+  PHASE2_RESPONSE_P5_PROMPT,
+  PHASE2_SENDBACK_P3_PROMPT,
   renderBadTestimonyDashboardTranscriptSection,
   resolveBadTestimonyDashboardConfig,
   validateCardsDeterministic,
@@ -96,20 +103,29 @@ function makeMockTransports(
   };
 }
 
-test('P85-1: Default config is disabled, Phase II retry is off, Part A slots carry approved WALL-16732 A/B, and all 4 Part B/Sign-Off slots remain empty strings', () => {
+test('P85-1: Default config is disabled, all 7 Phase II switches default OFF, Part A A/B and Draft 11 P1..P5 carry operator-approved verbatim strings, and Slice (b) Sign-Off slot stays empty', () => {
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.enabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.partAEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.partBEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.statementEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.enforceSignOffRetry, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.acknowledgmentEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.statementHeldAgainstGradesEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.violationStatementsEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.readingsEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.concedeByCountEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.debatersEntriesEnabled, false);
+  assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.studentViewEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.adminModel, 'glm-5.3-flashx-legal');
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.backupModel, 'gpt-6-luna');
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.maxSendBackPasses, 1);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.maxSignOffRetries, 1);
 
-  assert.equal(DASHBOARD_ADMIN_STEP1_PROMPT_SLOT, '');
-  assert.equal(DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT, '');
-  assert.equal(DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT, '');
+  assert.equal(DASHBOARD_ADMIN_STEP1_PROMPT_SLOT, PHASE2_READER_P1_PROMPT);
+  assert.equal(DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT, PHASE2_BACKUP_P2_PROMPT);
+  assert.equal(DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT, PHASE2_SENDBACK_P3_PROMPT);
+  assert.equal(DASHBOARD_KEYSTONE_P4_PROMPT_SLOT, PHASE2_KEYSTONE_P4_PROMPT);
+  assert.equal(DASHBOARD_RESPONSE_P5_PROMPT_SLOT, PHASE2_RESPONSE_P5_PROMPT);
   assert.equal(DASHBOARD_JUDGE_HEADER_SLOT, PHASE1_POSITIONS_HEADER_A);
   assert.equal(DASHBOARD_KEYSTONE_QUESTION_SLOT, PHASE1_POSITIONS_KEYSTONE_QUESTION_B);
   assert.equal(DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT, '');
@@ -690,7 +706,10 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
     },
   };
 
-  const cpAfterDash = await stepDebate(cpIn, transports);
+  const cpAfterStep1 = await stepDebate(cpIn, transports);
+  assert.equal(cpAfterStep1.stage_cursor, 'BAD_TESTIMONY_DASHBOARD_STEP2');
+  assert.equal(cpAfterStep1.bad_testimony_dashboard?.status, 'STEP1_COMPLETE');
+  const cpAfterDash = await stepDebate(cpAfterStep1, transports);
   assert.equal(cpAfterDash.stage_cursor, 'PANEL_BUILD');
   const dash = cpAfterDash.bad_testimony_dashboard;
   assert.ok(dash);
@@ -849,7 +868,12 @@ test('P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1
       ...ts75,
       request: {
         ...ts75.request,
-        bad_testimony_dashboard: { enabled: true, partAEnabled: true, partBEnabled: true },
+        bad_testimony_dashboard: {
+          enabled: true,
+          partAEnabled: true,
+          partBEnabled: true,
+          prompts: { ...makeMockPrompts(), step1SystemPrompt: '' },
+        },
       },
     },
     zeroTransports,

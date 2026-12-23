@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  buildKeystoneVsGrantsEntries,
   DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT,
   DASHBOARD_ADMIN_STEP1_PROMPT_SLOT,
   DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT,
@@ -16,6 +17,9 @@ import {
   formatDashboardPartBBlock,
   PHASE1_POSITIONS_HEADER_A,
   PHASE1_POSITIONS_KEYSTONE_QUESTION_B,
+  PHASE2_BACKUP_P2_PROMPT,
+  PHASE2_READER_P1_PROMPT,
+  PHASE2_SENDBACK_P3_PROMPT,
   renderBadTestimonyDashboardTranscriptSection,
   resolveBadTestimonyDashboardConfig,
 } from '../core/bad_testimony_dashboard.ts';
@@ -50,7 +54,9 @@ import {
   stageAltCure,
   stagePanelBuild,
   stagePanelCuring,
+  stagePanelDashboardSignOffRetry,
   stagePanelJudging,
+  stagePanelReserveSub,
   stagePanelStatementRetry,
 } from '../orchestrator/stages_panel.ts';
 import type {
@@ -241,12 +247,12 @@ test('P86-1 (WALL-16732 CHAR-FOR-CHAR): Exact operator-approved S1..S5 and A, B,
   assert.equal(PHASE1_POSITIONS_KEYSTONE_QUESTION_B, EXACT_B);
   assert.equal(PHASE1_POSITIONS_REASON_RULE_C, EXACT_C);
 
-  // Part A slots carry A & B; Part B & Sign-Off slots remain strictly empty pending Ruling 77 approval!
+  // Part A slots carry A & B; Draft 11 Slice (a) slots carry operator-approved P1..P3; Slice (b) Sign-Off slot stays ''!
   assert.equal(DASHBOARD_JUDGE_HEADER_SLOT, EXACT_A);
   assert.equal(DASHBOARD_KEYSTONE_QUESTION_SLOT, EXACT_B);
-  assert.equal(DASHBOARD_ADMIN_STEP1_PROMPT_SLOT, '');
-  assert.equal(DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT, '');
-  assert.equal(DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT, '');
+  assert.equal(DASHBOARD_ADMIN_STEP1_PROMPT_SLOT, PHASE2_READER_P1_PROMPT);
+  assert.equal(DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT, PHASE2_BACKUP_P2_PROMPT);
+  assert.equal(DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT, PHASE2_SENDBACK_P3_PROMPT);
   assert.equal(DASHBOARD_SIGNOFF_RETRY_PROMPT_SLOT, '');
 
   // All switches default strictly OFF
@@ -1979,5 +1985,434 @@ test('P86-10 (STEP 2 REV 6: U1 + U3 -- WALL-16789/16791/16793/16794): Optional P
   assert.ok(
     gen76Defs.some(d => d.code === 'L1_VERSE_TEXT_MISMATCH'),
     'U3 FAIL GUARD: Genesis 1:1 in Run 76 must STILL fault as L1_VERSE_TEXT_MISMATCH',
+  );
+});
+
+test('P86-11 (NON-WORDING FOUNDATION: BUG-TS77-1..3 + 32768 CAP + PARALLEL SIGNOFF RETRY): Line 36 & I-hold Part A fixes, L4<=130 statement cap, 0/0 recon guard, 32768 output ceiling, and checkpointed parallel PANEL_DASHBOARD_SIGNOFF_RETRY', async () => {
+  // 1) BUG-TS77-2a & 2b: exact Run 77 failing lines
+  const run77SampleRounds = {
+    CR1: '## DECLARED CHAIN\n1. Christ had no human biological father.\n2. Therefore no man begat him.',
+    CR2: '**[L4]** I grant that Genesis 4:1 joins "knew" with "conceived".',
+    CR3: [
+      '- Luke 2:48: "thy father and I have sought thee sorrowing." His mother calls Joseph his father, and I grant it.',
+      '- Romans 1:3: "made of the seed of David according to the flesh". I hold this, and answer it under Link 5.',
+      '- Hebrews 7:14: "For [it is] evident that our Lord sprang out of Juda". This is plain, and I hold it. anatello states the tribe he sprang from.',
+    ].join('\n'),
+    CR4: '[L4] The name is real, as I granted.',
+    DR1: '## DECLARED CHAIN\n1. Joseph was the biological father of Christ.\n2. Therefore Christ had a biological father.',
+    DR2: 'Opponent D5 takes the disputed matter as given.',
+    DR3: '[L4] The name "father" is now granted as real. The limb "not of begetting" therefore rests wholly on the conception rows that are in dispute.',
+    DR4: 'Summary close.',
+  };
+  const partA77 = buildKeystoneVsGrantsEntries(run77SampleRounds, null);
+  const def77 = partA77.find(e => e.side === 'DEFENDER')!;
+  const chal77 = partA77.find(e => e.side === 'CHALLENGER')!;
+  assert.equal(chal77.grants.length, 0, 'BUG-TS77-2a: Run 77 Challenger Line 36 ("is now granted") must NOT be harvested as Challenger own grant');
+  assert.equal(def77.grants.length, 3, 'BUG-TS77-2b: Run 77 Defender keeps 3 real grants and drops both CR3 "I hold" affirmations');
+  assert.ok(!def77.grants.some(g => g.quote.includes('I hold this, and answer it')), 'BUG-TS77-2b: CR3 #6 "I hold this, and answer it" dropped');
+  assert.ok(!def77.grants.some(g => g.quote.includes('This is plain, and I hold it.')), 'BUG-TS77-2b: CR3 #7 "This is plain, and I hold it." dropped');
+
+  // 2) BUG-TS77-3: validateJudgeStatement catches Run 77 OpenAI GPT-6.1 Sol 131-char l4
+  const sol131L4 =
+    "Romans 1:3 and Galatians 4:4 support descent and motherhood; assigning David's line through Mary depends on the conception reading.";
+  assert.equal(sol131L4.length, 131);
+  const ts76 = loadStoredCheckpoint('ts76');
+  const baseLine = String(ts76.rounds.CR1 || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.length > 30)!;
+  const baseChalLine = String(ts76.rounds.DR1 || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.length > 30)!;
+  const mkEntry = (side: 'DEFENDER' | 'CHALLENGER', point: 'STRONGEST' | 'WEAKEST', l4: string): JudgeStatementEntry => ({
+    side,
+    point,
+    round: side === 'DEFENDER' ? 'CR1' : 'DR1',
+    line: side === 'DEFENDER' ? baseLine : baseChalLine,
+    layers: {
+      l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+      l2: 'NOT LAID',
+      l3: 'Galatians 4:4',
+      l4,
+    },
+  });
+  const stmt131 = [
+    mkEntry('DEFENDER', 'STRONGEST', 'Short valid L4 summary.'),
+    mkEntry('DEFENDER', 'WEAKEST', sol131L4),
+    mkEntry('CHALLENGER', 'STRONGEST', 'Short valid L4 summary.'),
+    mkEntry('CHALLENGER', 'WEAKEST', 'Short valid L4 summary.'),
+  ];
+  const val131 = validateJudgeStatement(stmt131, ts76.rounds as Record<string, string>);
+  assert.ok(
+    val131.defects.some(d => d.slot === 'DEFENDER:WEAKEST' && d.code === 'L4_TOO_LONG'),
+    'BUG-TS77-3: 131-char layers.l4 must fail with L4_TOO_LONG',
+  );
+  const stmt130 = [
+    mkEntry('DEFENDER', 'STRONGEST', 'Short valid L4 summary.'),
+    mkEntry('DEFENDER', 'WEAKEST', sol131L4.slice(0, 130)),
+    mkEntry('CHALLENGER', 'STRONGEST', 'Short valid L4 summary.'),
+    mkEntry('CHALLENGER', 'WEAKEST', 'Short valid L4 summary.'),
+  ];
+  const val130 = validateJudgeStatement(stmt130, ts76.rounds as Record<string, string>);
+  assert.ok(
+    !val130.defects.some(d => d.code === 'L4_TOO_LONG'),
+    'BUG-TS77-3: 130-char layers.l4 must pass L4_TOO_LONG check',
+  );
+
+  // 3) Checkpointed parallel PANEL_DASHBOARD_SIGNOFF_RETRY + 32768 output ceiling:
+  //    (a) Default OFF / empty retry prompt slot -> 0-call no-op pass-through!
+  let offCalls = 0;
+  const offTransports = makeMockTransports(async () => {
+    offCalls++;
+    return { text: '{}' };
+  });
+  const cpDash = await stageBadTestimonyDashboard({
+    ...ts76,
+    done: false,
+    cancelled: false,
+    stage_cursor: 'BAD_TESTIMONY_DASHBOARD',
+    request: {
+      ...ts76.request,
+      bad_testimony_dashboard: {
+        enabled: true,
+        partAEnabled: true,
+        partBEnabled: false,
+        statementEnabled: false,
+        enforceSignOffRetry: false,
+      },
+    },
+  });
+  const noOpRes = await stagePanelDashboardSignOffRetry(
+    { ...cpDash, stage_cursor: 'PANEL_DASHBOARD_SIGNOFF_RETRY' },
+    offTransports,
+  );
+  assert.equal(offCalls, 0, 'PANEL_DASHBOARD_SIGNOFF_RETRY must fire 0 LLM calls when enforceSignOffRetry=false');
+  assert.notEqual(noOpRes.stage_cursor, 'PANEL_DASHBOARD_SIGNOFF_RETRY');
+
+  //    (b) Enabled with mock retry prompt + 2 incomplete seats -> runs BOTH retries in parallel with max_tokens >= 32768!
+  const dashState = cpDash.bad_testimony_dashboard!;
+  const reqCharges = dashState.keystone_grants_entries
+    .flatMap(e => e.opponent_contradiction_charges)
+    .map(c => `CHARGE ${c.num}`);
+  assert.ok(reqCharges.length >= 1);
+  const capturedMaxTokens: number[] = [];
+  const retriedSeats: string[] = [];
+  const retryTransports = makeMockTransports(async req => {
+    capturedMaxTokens.push(Number(req.max_tokens || 0));
+    retriedSeats.push(String(req.seat || ''));
+    return {
+      text: `Acknowledged ${reqCharges.join(', ')}.`,
+      finish_reason: 'stop',
+    };
+  });
+  const cpForRetry: DebateCheckpoint = {
+    ...cpDash,
+    done: false,
+    cancelled: false,
+    stage_cursor: 'PANEL_DASHBOARD_SIGNOFF_RETRY',
+    panel_judgments: (ts76.panel_judgments || []).slice(0, 2).map(j => ({
+      ...j,
+      removed: false,
+      conversation_messages: [
+        { role: 'system', content: 'sys' },
+        { role: 'user', content: 'prompt' },
+        { role: 'assistant', content: 'Skipped all charges.' },
+      ],
+    })),
+    bad_testimony_dashboard: {
+      ...dashState,
+      config: {
+        ...dashState.config,
+        enforceSignOffRetry: true,
+        prompts: { signOffRetryPrompt: 'MOCK_APPROVED_RETRY_PROMPT' },
+      },
+      sign_offs: (ts76.panel_judgments || []).slice(0, 2).map(j => ({
+        seat: j.seat,
+        role: 'blind_judge' as const,
+        model: j.api_model,
+        stage: 'PANEL_JUDGING',
+        reviewed: false,
+        retry_used: false,
+        required_entry_ids: reqCharges,
+        acknowledged_entry_ids: [],
+        missing_entry_ids: reqCharges,
+        passed_over_lines: [],
+        status: 'UNANSWERED' as const,
+        note: 'missing',
+        at: new Date().toISOString(),
+      })),
+    },
+  };
+  const afterParallelRetry = await stagePanelDashboardSignOffRetry(cpForRetry, retryTransports);
+  assert.equal(retriedSeats.length, 2, 'Parallel PANEL_DASHBOARD_SIGNOFF_RETRY must retry both incomplete seats');
+  assert.ok(
+    capturedMaxTokens.every(mt => mt >= 32768),
+    `DEFAULT_PANEL_MAX_TOKENS floor must be >= 32768 (got ${JSON.stringify(capturedMaxTokens)})`,
+  );
+  assert.ok(
+    (afterParallelRetry.bad_testimony_dashboard?.sign_offs || []).every(s => s.status === 'SIGNED_OFF' && s.retry_used),
+    'Parallel PANEL_DASHBOARD_SIGNOFF_RETRY must cure both seats to SIGNED_OFF with retry_used=true',
+  );
+});
+
+test('P86-12: #5249 DEFECT-PART2-1 (reserve-seated sign-off) and DEFECT-PART2-2 (Step-2 retry sign-off refresh)', async () => {
+  const ts76 = loadStoredCheckpoint('ts76');
+  const cpDashBase = await stageBadTestimonyDashboard({
+    ...ts76,
+    done: false,
+    cancelled: false,
+    stage_cursor: 'BAD_TESTIMONY_DASHBOARD',
+    request: {
+      ...ts76.request,
+      bad_testimony_dashboard: {
+        enabled: true,
+        partAEnabled: true,
+        partBEnabled: false,
+        statementEnabled: false,
+        enforceSignOffRetry: true,
+        prompts: { signOffRetryPrompt: 'MOCK_APPROVED_RETRY_PROMPT' },
+      },
+    },
+  });
+  const dashBase = cpDashBase.bad_testimony_dashboard!;
+  const reqCharges = dashBase.keystone_grants_entries
+    .flatMap(e => e.opponent_contradiction_charges)
+    .map(c => `CHARGE ${c.num}`);
+  assert.ok(reqCharges.length >= 1, 'ts76 must have at least 1 Part A CHARGE for sign-off tests');
+
+  const panel3 = (ts76.panel_judgments || []).slice(0, 3).map(j => ({
+    ...j,
+    removed: false,
+    step2_pending_defects: [],
+    statement_retry_used: true,
+    statement_defects: [],
+  }));
+  assert.equal(panel3.length, 3);
+  const templateLedger = panel3[0].verdict_ledger!;
+  assert.ok(templateLedger, 'ts76 judge 0 must have a stored Wave BJ verdict_ledger');
+
+  const stripCharges = (obj: unknown): unknown =>
+    JSON.parse(JSON.stringify(obj).replace(/\bCHARGE\s+\d+\b/gi, 'ITEM_X'));
+
+  const withCharges = (ledger: typeof templateLedger): typeof templateLedger => {
+    const clone = JSON.parse(JSON.stringify(ledger)) as typeof templateLedger;
+    const ackLine = ` Acknowledged ${reqCharges.join(', ')}.`;
+    if (Array.isArray(clone.links) && clone.links.length > 0) {
+      clone.links[0].reason = `${clone.links[0].reason || 'Reason'}${ackLine}`;
+    }
+    return clone;
+  };
+
+  const makeSignedOffRecord = (j: (typeof panel3)[number]) => ({
+    seat: j.seat,
+    role: 'blind_judge' as const,
+    model: j.api_model,
+    stage: 'PANEL_JUDGING',
+    reviewed: true,
+    retry_used: false,
+    required_entry_ids: reqCharges,
+    acknowledged_entry_ids: reqCharges,
+    missing_entry_ids: [],
+    passed_over_lines: [],
+    status: 'SIGNED_OFF' as const,
+    note: 'complete',
+    at: new Date().toISOString(),
+  });
+
+  // (a) DEFECT-PART2-1: Reserve judge seated in PANEL_RESERVE_SUB gets deterministic Part A sign-off recorded
+  //     and enters PANEL_DASHBOARD_SIGNOFF_RETRY via PANEL_CURING when it skips required CHARGEs.
+  const reserveCand = ts76.seats!.reserve || ts76.seats!.alternates[0];
+  assert.ok(reserveCand && reserveCand.seat, 'ts76 must have a reserve/alternate candidate');
+  const reserveNoChargeJson = JSON.stringify(stripCharges(panel3[2].verdict_ledger!));
+  let reserveCalls = 0;
+  const reserveTransports = makeMockTransports(async () => {
+    reserveCalls++;
+    return { text: reserveNoChargeJson, finish_reason: 'stop' };
+  });
+
+  const cpAtReserve: DebateCheckpoint = {
+    ...cpDashBase,
+    done: false,
+    cancelled: false,
+    stage_cursor: 'PANEL_RESERVE_SUB',
+    panel_judgments: [panel3[0], panel3[1]],
+    posture_accepted: {
+      ...(ts76.posture_accepted || {}),
+      [reserveCand.seat]: true,
+    },
+    posture_exchanges: {
+      ...(ts76.posture_exchanges || {}),
+      [reserveCand.seat]: {
+        seat: reserveCand.seat,
+        status: 'PLACED',
+        placed: true,
+        prompt: 'posture',
+        reply: 'ACCEPTED',
+        lines: [],
+        at: new Date().toISOString(),
+      },
+    },
+    pending_panel_sub: {
+      failed_slot_idx: 2,
+      failed_seat: panel3[2].seat,
+      failed_reason: 'TEST_PRIMARY_TIMEOUT',
+      succeeded_outcomes: [panel3[0], panel3[1]],
+      slot_outcomes: [panel3[0], panel3[1], null],
+      remaining_failed_slots: [],
+      tried_seats: [],
+      rejected_subs: [],
+    },
+    bad_testimony_dashboard: {
+      ...dashBase,
+      sign_offs: [makeSignedOffRecord(panel3[0]), makeSignedOffRecord(panel3[1])],
+    },
+  };
+
+  const afterReserve = await stagePanelReserveSub(cpAtReserve, reserveTransports);
+  assert.equal(reserveCalls, 1, 'stagePanelReserveSub must execute 1 judge call for the reserve seat');
+  assert.equal(afterReserve.stage_cursor, 'PANEL_CURING');
+  const reserveSignOffs = (afterReserve.bad_testimony_dashboard?.sign_offs || []).filter(
+    r => r.seat === reserveCand.seat && r.stage === 'PANEL_JUDGING',
+  );
+  assert.equal(
+    reserveSignOffs.length,
+    1,
+    `DEFECT-PART2-1: reserve seat ${reserveCand.seat} must have a recorded PANEL_JUDGING sign-off`,
+  );
+  assert.equal(
+    reserveSignOffs[0].missing_entry_ids.length,
+    reqCharges.length,
+    'DEFECT-PART2-1: reserve seat skipping all CHARGEs must record all required entries as missing',
+  );
+  assert.notEqual(reserveSignOffs[0].status, 'SIGNED_OFF');
+
+  let curingCallsAfterReserve = 0;
+  const noCallTransports = makeMockTransports(async () => {
+    curingCallsAfterReserve++;
+    return { text: '{}', finish_reason: 'stop' };
+  });
+  const afterReserveCuring = await stagePanelCuring(afterReserve, noCallTransports);
+  assert.equal(curingCallsAfterReserve, 0);
+  assert.equal(
+    afterReserveCuring.stage_cursor,
+    'PANEL_DASHBOARD_SIGNOFF_RETRY',
+    'DEFECT-PART2-1: reserve-seated judge with incomplete sign-off must route to PANEL_DASHBOARD_SIGNOFF_RETRY',
+  );
+
+  // (b1) DEFECT-PART2-2 (cure direction): Pass-1 incomplete judge that cures all CHARGEs during Step-2 retry
+  //      must have its sign-off refreshed to SIGNED_OFF and SKIP PANEL_DASHBOARD_SIGNOFF_RETRY.
+  const curedStep2Json = JSON.stringify(withCharges(templateLedger));
+  let step2CureCalls = 0;
+  const step2CureTransports = makeMockTransports(async () => {
+    step2CureCalls++;
+    return { text: curedStep2Json, finish_reason: 'stop' };
+  });
+  const cpStep2Cure: DebateCheckpoint = {
+    ...cpDashBase,
+    done: false,
+    cancelled: false,
+    stage_cursor: 'PANEL_CURING',
+    contradiction_checked: false,
+    panel_judgments: [
+      {
+        ...panel3[0],
+        step2_pending_defects: [
+          { item_id: 'D-L1', code: 'MISSING_FOUR_PARTS', reason: 'test step2 cure' },
+        ],
+      },
+      panel3[1],
+      panel3[2],
+    ],
+    bad_testimony_dashboard: {
+      ...dashBase,
+      sign_offs: [
+        {
+          seat: panel3[0].seat,
+          role: 'blind_judge',
+          model: panel3[0].api_model,
+          stage: 'PANEL_JUDGING',
+          reviewed: false,
+          retry_used: false,
+          required_entry_ids: reqCharges,
+          acknowledged_entry_ids: [],
+          missing_entry_ids: reqCharges,
+          passed_over_lines: [],
+          status: 'UNANSWERED',
+          note: 'pass1 missed all charges',
+          at: new Date().toISOString(),
+        },
+        makeSignedOffRecord(panel3[1]),
+        makeSignedOffRecord(panel3[2]),
+      ],
+    },
+  };
+  const afterStep2Cure = await stagePanelCuring(cpStep2Cure, step2CureTransports);
+  assert.equal(step2CureCalls, 1, 'Step-2 retry must execute once for seat 0');
+  const seat0CuredSignOffs = (afterStep2Cure.bad_testimony_dashboard?.sign_offs || []).filter(
+    r => r.seat === panel3[0].seat && r.stage === 'PANEL_JUDGING',
+  );
+  assert.equal(seat0CuredSignOffs.length, 1, 'DEFECT-PART2-2: sign_offs must replace in place with 0 duplicates');
+  assert.equal(
+    seat0CuredSignOffs[0].status,
+    'SIGNED_OFF',
+    'DEFECT-PART2-2: Step-2 retry that adds all CHARGEs must refresh sign-off to SIGNED_OFF',
+  );
+  assert.equal(seat0CuredSignOffs[0].missing_entry_ids.length, 0);
+  assert.equal(
+    afterStep2Cure.stage_cursor,
+    'JUDGE_CONTRADICTION',
+    'DEFECT-PART2-2: cured Step-2 sign-off must skip unnecessary PANEL_DASHBOARD_SIGNOFF_RETRY',
+  );
+
+  // (b2) DEFECT-PART2-2 (drop direction): Pass-1 SIGNED_OFF judge that DROPS CHARGEs during Step-2 retry
+  //      must have its sign-off refreshed to incomplete and ENTER PANEL_DASHBOARD_SIGNOFF_RETRY.
+  const droppedStep2Json = JSON.stringify(stripCharges(templateLedger));
+  let step2DropCalls = 0;
+  const step2DropTransports = makeMockTransports(async () => {
+    step2DropCalls++;
+    return { text: droppedStep2Json, finish_reason: 'stop' };
+  });
+  const cpStep2Drop: DebateCheckpoint = {
+    ...cpDashBase,
+    done: false,
+    cancelled: false,
+    stage_cursor: 'PANEL_CURING',
+    contradiction_checked: false,
+    panel_judgments: [
+      {
+        ...panel3[0],
+        step2_pending_defects: [
+          { item_id: 'D-L1', code: 'MISSING_FOUR_PARTS', reason: 'test step2 drop' },
+        ],
+      },
+      panel3[1],
+      panel3[2],
+    ],
+    bad_testimony_dashboard: {
+      ...dashBase,
+      sign_offs: [
+        makeSignedOffRecord(panel3[0]),
+        makeSignedOffRecord(panel3[1]),
+        makeSignedOffRecord(panel3[2]),
+      ],
+    },
+  };
+  const afterStep2Drop = await stagePanelCuring(cpStep2Drop, step2DropTransports);
+  assert.equal(step2DropCalls, 1, 'Step-2 retry must execute once for seat 0');
+  const seat0DroppedSignOffs = (afterStep2Drop.bad_testimony_dashboard?.sign_offs || []).filter(
+    r => r.seat === panel3[0].seat && r.stage === 'PANEL_JUDGING',
+  );
+  assert.equal(seat0DroppedSignOffs.length, 1, 'DEFECT-PART2-2: sign_offs must replace in place with 0 duplicates');
+  assert.equal(
+    seat0DroppedSignOffs[0].missing_entry_ids.length,
+    reqCharges.length,
+    'DEFECT-PART2-2: Step-2 retry dropping all CHARGEs must refresh missing_entry_ids',
+  );
+  assert.notEqual(seat0DroppedSignOffs[0].status, 'SIGNED_OFF');
+  assert.equal(
+    afterStep2Drop.stage_cursor,
+    'PANEL_DASHBOARD_SIGNOFF_RETRY',
+    'DEFECT-PART2-2: dropped Step-2 CHARGEs must route to PANEL_DASHBOARD_SIGNOFF_RETRY',
   );
 });

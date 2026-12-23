@@ -30,6 +30,8 @@ export interface AssumeCheckBuildInput {
   rounds?: RoundSet | null;
   /** Wave BJ Hotfix 14 (`BUG-TS73-1`): live `[L2]` lexical sheets keyed by round (`C2..D4`). */
   l2_sheets?: Record<string, string | null | undefined> | null;
+  /** Draft 11 Part Three #11 & D4: when true, runs ASSUMES-only over Rounds 1 & 2 (no R3/presses). */
+  assumes_only_r2?: boolean;
 }
 
 export interface Vp4AllItem {
@@ -379,30 +381,44 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
 
     if (!S) throw new Error('Cannot read properties of undefined (reading \'run_token\')');
 
+    const assumesOnlyR2 = input.assumes_only_r2 === true;
     const P0 = F
-      ? parser
-          .vp4List(F.gr2, 'DEFENDER')
-          .concat(parser.vp4G1(F.gr1, F.gr2))
-          .concat(parser.vp4List(F.cr3, 'CHALLENGER'))
+      ? assumesOnlyR2
+        ? parser.vp4List(F.gr2, 'DEFENDER').concat(parser.vp4G1(F.gr1, F.gr2))
+        : parser
+            .vp4List(F.gr2, 'DEFENDER')
+            .concat(parser.vp4G1(F.gr1, F.gr2))
+            .concat(parser.vp4List(F.cr3, 'CHALLENGER'))
       : [];
     const P = F
       ? P0.concat(
-          parser.vp525R2(F.cr2, F.cr3, new Set(P0.filter(p => p.side === 'CHALLENGER').map(p => p.n))),
+          parser.vp525R2(
+            F.cr2,
+            assumesOnlyR2 ? '' : F.cr3,
+            new Set(P0.filter(p => p.side === 'CHALLENGER').map(p => p.n)),
+          ),
         )
       : [];
 
     const vp524Case = F
       ? {
-          DEFENDER: vp524Verses([F.cr1, F.cr2, F.cr3]),
-          CHALLENGER: vp524Verses([F.gr1, F.gr2, F.dr3]),
+          DEFENDER: vp524Verses(assumesOnlyR2 ? [F.cr1, F.cr2] : [F.cr1, F.cr2, F.cr3]),
+          CHALLENGER: vp524Verses(assumesOnlyR2 ? [F.gr1, F.gr2] : [F.gr1, F.gr2, F.dr3]),
         }
       : { DEFENDER: [] as VerseQuote[], CHALLENGER: [] as VerseQuote[] };
 
     const prem = P.map(p => {
-      const blk = p.link == null ? '' : vp4Block(p.side === 'DEFENDER' ? F!.cr3 : F!.dr3, p.link, p.n);
+      const targetRoundText = assumesOnlyR2
+        ? p.side === 'DEFENDER'
+          ? F!.cr2
+          : F!.gr2
+        : p.side === 'DEFENDER'
+          ? F!.cr3
+          : F!.dr3;
+      const blk = p.link == null ? '' : vp4Block(targetRoundText, p.link, p.n);
       return {
         ...p,
-        answer_round: p.side === 'DEFENDER' ? 'CR3' : 'DR3',
+        answer_round: assumesOnlyR2 ? (p.side === 'DEFENDER' ? 'CR2' : 'DR2') : p.side === 'DEFENDER' ? 'CR3' : 'DR3',
         block: blk,
         quotes: vp4Quotes(blk),
         case_quotes: vp524Case[p.side].map(v => v.w),
@@ -412,7 +428,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
     let presses: PressItem[] = [];
     let press_error: string | null = null;
     try {
-      if (F) {
+      if (F && !assumesOnlyR2) {
         const RD: Record<'DEFENDER' | 'CHALLENGER', unknown> = { DEFENDER: F.gr2, CHALLENGER: F.cr3 };
         for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
           const t = String(RD[side] || '');

@@ -3,12 +3,20 @@ import {
   appendDashboardPartAToUserMessages,
   appendDashboardPartBToUserMessages,
   formatDashboardPartBBlock,
+  getRequiredDashboardSignOffIds,
   hasApprovedPartAPrompts,
+  recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
+  resolveBadTestimonyPrompts,
+  validateDashboardSignOffCoverage,
   type BadTestimonyDashboardState,
 } from '../core/bad_testimony_dashboard.ts';
 import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.ts';
-import { evaluateDashboardSignOffWithOptionalRetry } from './stages_dashboard.ts';
+import {
+  evaluateDashboardSignOffInitial,
+  evaluateDashboardSignOffWithOptionalRetry,
+  runDashboardSignOffRetryForSeat,
+} from './stages_dashboard.ts';
 import {
   buildCureCacheKey,
   extractLineL4Spans,
@@ -111,6 +119,7 @@ import {
   validateJudgeLedger,
   validateJudgeStatement,
   type CanonicalChecklist,
+  type DeriveSeatOptions,
   type EnforcerReferenceItem,
   type EnforcerReferenceTable,
   type JudgeStatementEntry,
@@ -169,7 +178,9 @@ import type {
   VerseRef,
 } from './types.ts';
 
-const DEFAULT_PANEL_MAX_TOKENS = 16000;
+// WALL-16830 agreed output ceiling (`32768` vs `16000` after spark hit `15680/16000` in Run 77;
+// output limit ONLY, zero reasoning/effort fields touched per `engine_manual 04.0`).
+const DEFAULT_PANEL_MAX_TOKENS = 32768;
 /**
  * Wave L (`v0.21.0`, `BUG-TS9-ENFORCER-FOUR-LAYERS`): stored/forwarded Enforcer reason slice for
  * E-REREAD log rows and pkgDLU Gate reasons (was 500 chars), so a four-layer reason is never cut
@@ -307,7 +318,7 @@ function toCurePromptItemSpec(it: CureRuleItemLike) {
 
 function seatMaxTokens(seatCfg?: Pick<ModelSeatConfig, 'max_tokens'> | null): number {
   const n = Number(seatCfg?.max_tokens || 0);
-  return n > 0 ? n : DEFAULT_PANEL_MAX_TOKENS;
+  return Math.max(n > 0 ? n : 0, DEFAULT_PANEL_MAX_TOKENS);
 }
 
 function findSeatConfig(cp: DebateCheckpoint, seat: string): ModelSeatConfig | null {
@@ -1254,6 +1265,26 @@ export function buildWaveBjKjvCheckFn(
   };
 }
 
+function buildWaveBjDeriveSeatOptions(
+  cp: DebateCheckpoint,
+  ledger?: VerdictLedger | null,
+): DeriveSeatOptions {
+  const cfo_sides = collectWaveBjCfoSides(cp);
+  const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!cfg.concedeByCountEnabled) {
+    return { cfo_sides };
+  }
+  const entered = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
+  if (entered.length === 0) {
+    return { cfo_sides };
+  }
+  return {
+    cfo_sides,
+    entered_conceded_links: entered,
+    concede_answers: ledger?.concede_answers || [],
+  };
+}
+
 function buildWaveBjSeatOutcome(
   cp: DebateCheckpoint,
   seatCfg: ModelSeatConfig,
@@ -1276,7 +1307,7 @@ function buildWaveBjSeatOutcome(
     finalStatement !== null && finalStatement.length > 0
       ? { ...ledger, statement: finalStatement }
       : ledger;
-  const derived = deriveSeatOutcome(ledgerWithStmt, { cfo_sides: collectWaveBjCfoSides(cp) });
+  const derived = deriveSeatOutcome(ledgerWithStmt, buildWaveBjDeriveSeatOptions(cp, ledgerWithStmt));
   const rendered = renderLedgerMarkdown(seatCfg.seat, ledgerWithStmt, derived);
   return {
     seat: seatCfg.seat,
@@ -1334,7 +1365,9 @@ async function parseAndValidateWaveBjPass1(
   const t0 = Date.now();
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
   const rawLedger = parseJudgeLedgerJson(rawText, checklist);
-  const statementEnabled = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard).statementEnabled;
+  const statementEnabled = resolveBadTestimonyDashboardConfig(
+    cp.request?.bad_testimony_dashboard,
+  ).statementEnabled;
   // W4 polish: when `statementEnabled=false`, ignore and strip any unrequested `"statement"` so switch-OFF stays 100% untouched.
   const ledger: VerdictLedger | null = rawLedger
     ? statementEnabled
@@ -1936,20 +1969,80 @@ export async function runWaveBjStatementRetryForOutcomes(
 }
 
 /**
+ * Extracts the judge's authoritative latest verdict reply text for deterministic Part A
+ * Dashboard sign-off evaluation (`0` LLM calls). Prefers the latest assistant turn in
+ * `conversation_messages` (covering Pass 1, Reserve seating, and Step-2 retry), falling back
+ * to `step2_retry_raw_text`, `raw_text`, or serialized `verdict_ledger`.
+ */
+function getJudgeSignOffReplyText(j: JudgeSeatOutcome): string {
+  if (Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0) {
+    for (let i = j.conversation_messages.length - 1; i >= 0; i--) {
+      const msg = j.conversation_messages[i];
+      if (msg && msg.role === 'assistant' && typeof msg.content === 'string' && msg.content.trim().length > 0) {
+        return msg.content;
+      }
+    }
+    const last = j.conversation_messages[j.conversation_messages.length - 1];
+    if (last && typeof last.content === 'string' && last.content.trim().length > 0) {
+      return last.content;
+    }
+  }
+  if (typeof j.step2_retry_raw_text === 'string' && j.step2_retry_raw_text.trim().length > 0) {
+    return j.step2_retry_raw_text;
+  }
+  if (typeof j.raw_text === 'string' && j.raw_text.trim().length > 0) {
+    return j.raw_text;
+  }
+  return j.verdict_ledger ? JSON.stringify(j.verdict_ledger) : '';
+}
+
+/**
+ * Returns true ONLY when the dedicated parallel `PANEL_DASHBOARD_SIGNOFF_RETRY` stage should run:
+ * - Dashboard enabled, `enforceSignOffRetry=true`, `maxSignOffRetries >= 1`,
+ * - Operator-approved `signOffRetryPrompt` slot is non-empty (`Ruling 77`), and
+ * - At least one active panel judge has an incomplete `PART_A` sign-off with `!retry_used`.
+ */
+function needsDashboardSignOffRetryStage(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+): boolean {
+  const dash = cp.bad_testimony_dashboard;
+  if (!dash || !dash.enabled) return false;
+  const cfg = dash.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!cfg.enforceSignOffRetry || cfg.maxSignOffRetries < 1) return false;
+  const { prompts } = resolveBadTestimonyPrompts(cfg);
+  if (!prompts.signOffRetryPrompt.trim()) return false;
+  const required = getRequiredDashboardSignOffIds(dash, 'PART_A');
+  if (required.length === 0) return false;
+  return outcomes.some(j => {
+    if (j.removed) return false;
+    const rec = (dash.sign_offs || []).find(
+      r => r.seat === j.seat && r.stage === 'PANEL_JUDGING',
+    );
+    if (!rec || rec.retry_used) return false;
+    return !validateDashboardSignOffCoverage(dash, rec, 'PART_A').complete;
+  });
+}
+
+/**
  * Step 2 Rev 3 (`WALL-16761`/`16762` S-d): dedicated `PANEL_STATEMENT_RETRY` stage running in its
- * OWN step right after `PANEL_CURING` and before `JUDGE_CONTRADICTION`/`ENFORCERS` (Reconsideration).
+ * OWN step right after `PANEL_CURING` and before `PANEL_DASHBOARD_SIGNOFF_RETRY` / `JUDGE_CONTRADICTION` / `ENFORCERS`.
  * Clean no-op pass-through when `statementEnabled=false`. Never disqualifies a judge or alters grades.
  */
 export async function stagePanelStatementRetry(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const nextStage = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const afterRetryStage = needsDashboardSignOffRetryStage(cp, cp.panel_judgments)
+    ? 'PANEL_DASHBOARD_SIGNOFF_RETRY'
+    : cp.contradiction_checked
+      ? 'ENFORCERS'
+      : 'JUDGE_CONTRADICTION';
   const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.statementEnabled || !isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
     return {
       ...cp,
-      stage_cursor: nextStage,
+      stage_cursor: afterRetryStage,
     };
   }
   const stmtStepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
@@ -1965,6 +2058,72 @@ export async function stagePanelStatementRetry(
     panel_judgments: stmtRetry.updatedOutcomes,
     call_costs: [...cp.call_costs, ...stmtRetry.costs],
     enforcer_log: [...cp.enforcer_log, ...stmtRetry.logs],
+    stage_cursor: needsDashboardSignOffRetryStage(cp, stmtRetry.updatedOutcomes)
+      ? 'PANEL_DASHBOARD_SIGNOFF_RETRY'
+      : cp.contradiction_checked
+        ? 'ENFORCERS'
+        : 'JUDGE_CONTRADICTION',
+  };
+}
+
+/**
+ * Dedicated checkpointed parallel `PANEL_DASHBOARD_SIGNOFF_RETRY` stage (`#5221` / Vercel 800s safety):
+ * Runs 1-shot Dashboard acknowledgment retries across all incomplete active panel judges IN PARALLEL
+ * inside a fresh step budget. Clean `0`-call no-op pass-through when `enforceSignOffRetry=false` or
+ * the retry prompt slot is empty (`Ruling 77`).
+ */
+export async function stagePanelDashboardSignOffRetry(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const nextStage = cp.contradiction_checked ? 'ENFORCERS' : 'JUDGE_CONTRADICTION';
+  const dash = cp.bad_testimony_dashboard;
+  if (!dash || !dash.enabled || !needsDashboardSignOffRetryStage(cp, cp.panel_judgments)) {
+    return {
+      ...cp,
+      stage_cursor: nextStage,
+    };
+  }
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const active = cp.panel_judgments.filter(j => !j.removed);
+  const results = await Promise.all(
+    active.map(async j => {
+      const seatCfg = findSeatConfig(cp, j.seat);
+      const baseMsgs =
+        Array.isArray(j.conversation_messages) && j.conversation_messages.length >= 2
+          ? j.conversation_messages.slice(0, -1)
+          : [];
+      const firstReply =
+        Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
+          ? j.conversation_messages[j.conversation_messages.length - 1].content
+          : j.raw_text;
+      return runDashboardSignOffRetryForSeat(cp, dash, transports, {
+        seat: j.seat,
+        role: 'blind_judge',
+        fam: j.fam,
+        model: j.api_model,
+        stage: 'PANEL_JUDGING',
+        baseMessages: baseMsgs,
+        firstReplyText: firstReply,
+        maxTokens: seatMaxTokens(seatCfg),
+        timeoutMs: PANEL_CALL_TIMEOUT_MS,
+        stepDeadlineMs,
+        scope: 'PART_A',
+      });
+    }),
+  );
+
+  let updatedDashboard: BadTestimonyDashboardState = dash;
+  const addedCosts: CallCostEntry[] = [];
+  for (const res of results) {
+    if (!res) continue;
+    addedCosts.push(...res.costs);
+    updatedDashboard = recordDashboardSignOff(updatedDashboard, res.record);
+  }
+  return {
+    ...cp,
+    bad_testimony_dashboard: updatedDashboard,
+    call_costs: [...cp.call_costs, ...addedCosts],
     stage_cursor: nextStage,
   };
 }
@@ -2604,7 +2763,14 @@ async function runWaveBjReconPhaseForOutcomes(
   );
 
   let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
-  if (updatedDashboard?.enabled && reconRepliesRaw.length > 0) {
+  // BUG-TS77-1a (`WALL-16823` D): emit NO `WAVE_BJ_RECONSIDERATION` sign-off row when Part B is OFF
+  // or 0 Part B items are required (stops bogus `SIGNED_OFF (0/0)` rows masking Pass 1 `PASSED_OVER`).
+  const hasRequiredPartBItems = Boolean(
+    updatedDashboard?.enabled &&
+      updatedDashboard.config?.partBEnabled &&
+      getRequiredDashboardSignOffIds(updatedDashboard, 'PART_B').length > 0,
+  );
+  if (hasRequiredPartBItems && reconRepliesRaw.length > 0) {
     for (const rr of reconRepliesRaw) {
       updatedDashboard = await evaluateDashboardSignOffWithOptionalRetry(
         cp,
@@ -3083,7 +3249,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         at: new Date().toISOString(),
       });
     }
-    const derived = deriveSeatOutcome(applied.ledger, { cfo_sides: collectWaveBjCfoSides(cp) });
+    const derived = deriveSeatOutcome(applied.ledger, buildWaveBjDeriveSeatOptions(cp, applied.ledger));
     const rendered = renderLedgerMarkdown(j.seat, applied.ledger, derived);
     return {
       ...j,
@@ -3101,7 +3267,12 @@ async function runWaveBjOversightPhaseForOutcomes(
     };
   });
 
-  return { updatedOutcomes, costs: addedCosts, logs: addedLogs, badTestimonyDashboard: updatedDashboard };
+  return {
+    updatedOutcomes,
+    costs: addedCosts,
+    logs: addedLogs,
+    badTestimonyDashboard: updatedDashboard,
+  };
 }
 
 /**
@@ -5471,6 +5642,26 @@ export async function stagePanelJudging(
   const succeededOutcomes = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null);
   const failedSlots = slotResults.filter(r => !r.ok);
 
+  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  if (updatedDashboard?.enabled && succeededOutcomes.length > 0) {
+    for (const j of succeededOutcomes) {
+      // Purely deterministic initial sign-off evaluation (`0` LLM calls inside `PANEL_JUDGING`);
+      // when `enforceSignOffRetry=true`, retries run in parallel in `PANEL_DASHBOARD_SIGNOFF_RETRY`.
+      updatedDashboard = evaluateDashboardSignOffInitial(updatedDashboard, {
+        seat: j.seat,
+        role: 'blind_judge',
+        model: j.api_model,
+        stage: 'PANEL_JUDGING',
+        firstReplyText: getJudgeSignOffReplyText(j),
+        scope: 'PART_A',
+      });
+    }
+  }
+  const dashPatch =
+    updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
+      ? { bad_testimony_dashboard: updatedDashboard }
+      : {};
+
   if (failedSlots.length > 0) {
     const enforcerSeatsUsed = collectEnforcerSeatsUsed(cp);
     const alreadyInPanel = new Set<string>(cp.seats.judges.map(j => j.seat));
@@ -5511,6 +5702,7 @@ export async function stagePanelJudging(
       );
       return {
         ...cp,
+        ...dashPatch,
         posture_exchanges: updatedPostureExchanges,
         posture_accepted: updatedPostureAccepted,
         panel_judgments: succeededOutcomes.length > 0 ? succeededOutcomes : failedParseOutcomes,
@@ -5541,6 +5733,7 @@ export async function stagePanelJudging(
     logSlotProgress('PANEL_JUDGING', 'all', 'fail', Date.now() - stageT0, false, `failed=${failedSlots.length} no_bench`);
     return {
       ...cp,
+      ...dashPatch,
       posture_exchanges: updatedPostureExchanges,
       posture_accepted: updatedPostureAccepted,
       panel_judgments: preservedOutcomes,
@@ -5555,43 +5748,9 @@ export async function stagePanelJudging(
   }
 
   logSlotProgress('PANEL_JUDGING', 'all', 'done', Date.now() - stageT0, true, `seated=${succeededOutcomes.length}`);
-  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
-  if (updatedDashboard?.enabled) {
-    for (const j of succeededOutcomes) {
-      const seatCfg = findSeatConfig(cp, j.seat);
-      const baseMsgs = Array.isArray(j.conversation_messages) && j.conversation_messages.length >= 2
-        ? j.conversation_messages.slice(0, -1)
-        : [];
-      const firstReply =
-        Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
-          ? j.conversation_messages[j.conversation_messages.length - 1].content
-          : j.raw_text;
-      updatedDashboard = await evaluateDashboardSignOffWithOptionalRetry(
-        cp,
-        updatedDashboard,
-        transports,
-        {
-          seat: j.seat,
-          role: 'blind_judge',
-          fam: j.fam,
-          model: j.api_model,
-          stage: 'PANEL_JUDGING',
-          baseMessages: baseMsgs,
-          firstReplyText: firstReply,
-          maxTokens: seatMaxTokens(seatCfg),
-          timeoutMs: PANEL_CALL_TIMEOUT_MS,
-          stepDeadlineMs: stageDeadlineMs,
-          addedCosts: newCosts,
-          scope: 'PART_A',
-        },
-      );
-    }
-  }
   return {
     ...cp,
-    ...(updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
-      ? { bad_testimony_dashboard: updatedDashboard }
-      : {}),
+    ...dashPatch,
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
     panel_judgments: succeededOutcomes,
@@ -5988,6 +6147,34 @@ export async function stagePanelReserveSub(
   const cleanNow = slotOutcomes.filter((x): x is JudgeSeatOutcome => x !== null);
   logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'done', Date.now() - stageT0, true, `seated=${cleanNow.length}`);
 
+  // DEFECT-PART2-1 (`#5249`): deterministically record Part A Dashboard sign-off (`0` LLM calls)
+  // for the newly seated reserve judge (and any already-seated active judge lacking a record)
+  // so reserve-seated judges participate identically in passive `PASSED_OVER` and `PANEL_DASHBOARD_SIGNOFF_RETRY`.
+  let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  if (updatedDashboard?.enabled) {
+    const existingSeats = new Set(
+      (updatedDashboard.sign_offs || [])
+        .filter(r => r.stage === 'PANEL_JUDGING')
+        .map(r => r.seat),
+    );
+    for (const j of cleanNow) {
+      if (j.removed) continue;
+      if (j.seat !== targetCand.seat && existingSeats.has(j.seat)) continue;
+      updatedDashboard = evaluateDashboardSignOffInitial(updatedDashboard, {
+        seat: j.seat,
+        role: 'blind_judge',
+        model: j.api_model,
+        stage: 'PANEL_JUDGING',
+        firstReplyText: getJudgeSignOffReplyText(j),
+        scope: 'PART_A',
+      });
+    }
+  }
+  const reserveDashPatch =
+    updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
+      ? { bad_testimony_dashboard: updatedDashboard }
+      : {};
+
   // Hotfix 2 (`v0.73.2`): replace failed_seat in `syncedSeats.judges` and `panel_expected` so checkpoint
   // roster never retains stale timed-out seats and seated Reserve is never re-picked as an Enforcer!
   const syncedJudges = Array.isArray(cp.seats?.judges) ? [...cp.seats!.judges] : [];
@@ -6056,6 +6243,7 @@ export async function stagePanelReserveSub(
     if (hasMoreBench) {
       return {
         ...cp,
+        ...reserveDashPatch,
         seats: syncedSeats,
         panel_prompts: existingPanelPrompts,
         panel_meta: syncedPanelMeta,
@@ -6082,6 +6270,7 @@ export async function stagePanelReserveSub(
     return finishWhenBenchExhausted(
       `PANEL_RESERVE_SUB: bench exhausted with remaining failed slot ${nextFailed.slot_idx} (${nextFailed.seat})`,
       {
+        ...reserveDashPatch,
         seats: syncedSeats,
         panel_prompts: existingPanelPrompts,
         panel_meta: syncedPanelMeta,
@@ -6093,6 +6282,7 @@ export async function stagePanelReserveSub(
 
   return {
     ...cp,
+    ...reserveDashPatch,
     seats: syncedSeats,
     panel_prompts: existingPanelPrompts,
     panel_meta: syncedPanelMeta,
@@ -6124,6 +6314,34 @@ export async function stagePanelCuring(
     const step2 = await runWaveBjStep2RetryInFreshStep(cp, cp.panel_judgments, transports, 'PANEL_CURING');
     const mergedCosts = [...cp.call_costs, ...step2.costs];
     const mergedLogs = [...cp.enforcer_log, ...step2.logs];
+
+    // DEFECT-PART2-2 (`#5249`): refresh deterministic Part A Dashboard sign-off (`0` LLM calls)
+    // for every active seat whose reply/ledger was replaced by Step-2 retry before deciding whether
+    // `PANEL_DASHBOARD_SIGNOFF_RETRY` is needed.
+    let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+    if (updatedDashboard?.enabled && step2.ranRetryCount > 0) {
+      const retriedSeats = new Set(step2.costs.map(c => c.seat));
+      for (const j of step2.updatedOutcomes) {
+        if (j.removed || !retriedSeats.has(j.seat)) continue;
+        updatedDashboard = evaluateDashboardSignOffInitial(updatedDashboard, {
+          seat: j.seat,
+          role: 'blind_judge',
+          model: j.api_model,
+          stage: 'PANEL_JUDGING',
+          firstReplyText: getJudgeSignOffReplyText(j),
+          scope: 'PART_A',
+        });
+      }
+    }
+    const curingDashPatch =
+      updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
+        ? { bad_testimony_dashboard: updatedDashboard }
+        : {};
+    const cpWithDash: DebateCheckpoint =
+      updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
+        ? { ...cp, bad_testimony_dashboard: updatedDashboard }
+        : cp;
+
     if (step2.disqualifiedSlots.length > 0 && cp.seats) {
       const slotOutcomes: Array<JudgeSeatOutcome | null> = step2.updatedOutcomes.map(j =>
         j.removed ? null : j,
@@ -6156,6 +6374,7 @@ export async function stagePanelCuring(
         const [firstDisq, ...restDisq] = step2.disqualifiedSlots;
         return {
           ...cp,
+          ...curingDashPatch,
           panel_judgments: cleanSeats,
           call_costs: mergedCosts,
           enforcer_log: mergedLogs,
@@ -6188,6 +6407,7 @@ export async function stagePanelCuring(
       };
       return {
         ...cp,
+        ...curingDashPatch,
         panel_judgments: step2.updatedOutcomes,
         call_costs: mergedCosts,
         enforcer_log: mergedLogs,
@@ -6212,16 +6432,20 @@ export async function stagePanelCuring(
           (j.statement_defects === undefined || j.statement_defects === null || j.statement_defects.length > 0),
       );
     // WALL-16036 F4: Step-2 retry runs BEFORE JUDGE_CONTRADICTION, never in place of it!
+    const needsSignOffRetry = needsDashboardSignOffRetryStage(cpWithDash, step2.updatedOutcomes);
     return {
       ...cp,
+      ...curingDashPatch,
       panel_judgments: step2.updatedOutcomes,
       call_costs: mergedCosts,
       enforcer_log: mergedLogs,
       stage_cursor: needsStmtStage
         ? 'PANEL_STATEMENT_RETRY'
-        : cp.contradiction_checked
-          ? 'ENFORCERS'
-          : 'JUDGE_CONTRADICTION',
+        : needsSignOffRetry
+          ? 'PANEL_DASHBOARD_SIGNOFF_RETRY'
+          : cp.contradiction_checked
+            ? 'ENFORCERS'
+            : 'JUDGE_CONTRADICTION',
     };
   }
   const stageT0 = Date.now();
