@@ -21,6 +21,7 @@ import {
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
   normalizeOverlapText,
+  normText,
   p4ReplyNamesPageLine,
   parseP4KeystoneReply,
   parseP5ResponseReply,
@@ -348,20 +349,39 @@ async function callDashboardModelWithRetry(
   };
 }
 
-function parseBackupAuditFlags(
+export function parseBackupAuditFlagsWithMeta(
   obj: Record<string, unknown> | null,
   rounds: Record<string, string | undefined>,
   dedupLexText: string,
-): BadTestimonyBackupAuditFlag[] {
-  const rawFlags = Array.isArray(obj?.flags) ? obj.flags : [];
+  validStep1Idxs?: Set<number>,
+): { flags: BadTestimonyBackupAuditFlag[]; droppedCount: number; hadUnreadableFlags: boolean } {
+  const hasArray = Array.isArray(obj?.flags);
+  const rawFlags = hasArray ? (obj!.flags as unknown[]) : [];
   const out: BadTestimonyBackupAuditFlag[] = [];
+  let droppedCount = 0;
   for (const item of rawFlags) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      droppedCount++;
+      continue;
+    }
     const rec = item as Record<string, unknown>;
-    const idx = Number(rec.step1_idx);
+    const rawIdx = rec.step1_idx;
+    const hasNumericIdx =
+      typeof rawIdx === 'number' || (typeof rawIdx === 'string' && rawIdx.trim() !== '');
+    const idx = hasNumericIdx ? Number(rawIdx) : NaN;
     const ft = String(rec.flag_type || '').toUpperCase().trim();
-    if (!Number.isInteger(idx)) continue;
-    if (ft !== 'FLAG_FALSE_POSITIVE' && ft !== 'FLAG_CLASS_OR_CURE') continue;
+    if (!Number.isInteger(idx) || idx < 0) {
+      droppedCount++;
+      continue;
+    }
+    if (validStep1Idxs && !validStep1Idxs.has(idx)) {
+      droppedCount++;
+      continue;
+    }
+    if (ft !== 'FLAG_FALSE_POSITIVE' && ft !== 'FLAG_CLASS_OR_CURE') {
+      droppedCount++;
+      continue;
+    }
     const evidenceQuote = String(rec.evidence_quote || '').trim();
     const verified = verifyBackupFlagEvidence(evidenceQuote, rounds, dedupLexText);
     out.push({
@@ -377,7 +397,19 @@ function parseBackupAuditFlags(
       evidence_verified: verified,
     });
   }
-  return out;
+  return {
+    flags: out,
+    droppedCount,
+    hadUnreadableFlags: !hasArray || droppedCount > 0,
+  };
+}
+
+function parseBackupAuditFlags(
+  obj: Record<string, unknown> | null,
+  rounds: Record<string, string | undefined>,
+  dedupLexText: string,
+): BadTestimonyBackupAuditFlag[] {
+  return parseBackupAuditFlagsWithMeta(obj, rounds, dedupLexText).flags;
 }
 
 function parseSendBackDecisions(obj: Record<string, unknown> | null): {
@@ -1778,8 +1810,10 @@ export async function stagePhase2ReadingsStep2(
     }
     const missedClass1 = pending.missed_class1_candidates || [];
     const adminOpen = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
+    const shownStep1Idxs = new Set(adminOpen.map(e => e.step1_idx));
     let backupAuditStep2: BadTestimonyCallRecord | null = prevDash.backup_audit_step2 ?? null;
     let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
+    let p2OkThisRound = false;
 
     if (adminOpen.length >= 1 && prompts.backupAuditSystemPrompt.trim()) {
       const p2UserPrompt = buildBackupAuditUserPrompt(cappedCp, adminOpen, { maxRound: afterRound });
@@ -1810,7 +1844,22 @@ export async function stagePhase2ReadingsStep2(
           { backup_audit_step2: backupAuditStep2, backup_audit_flags: [] },
         );
       }
-      backupAuditFlags = parseBackupAuditFlags(p2Res.parsedObj, cappedRounds, lex.text);
+      const parsedP2Flags = parseBackupAuditFlagsWithMeta(
+        p2Res.parsedObj,
+        cappedRounds,
+        lex.text,
+        shownStep1Idxs,
+      );
+      backupAuditFlags = parsedP2Flags.flags;
+      // W4 WALL-17049 #3 / W1 WALL-17051 #2(3): if any P2 flag had an unreadable number,
+      // out-of-range step1_idx, or invalid type and was dropped, warn and allow no admin-only
+      // entry of this reading to enter by no-objection.
+      p2OkThisRound = !parsedP2Flags.hadUnreadableFlags;
+      if (parsedP2Flags.hadUnreadableFlags) {
+        warnings.push(
+          `P2 after Round ${afterRound} dropped ${parsedP2Flags.droppedCount} unreadable/out-of-range flag(s); admin-only no-objection promotion disabled for this reading.`,
+        );
+      }
     }
 
     const verifiedFlags = backupAuditFlags.filter(f => f.evidence_verified);
@@ -1825,7 +1874,7 @@ export async function stagePhase2ReadingsStep2(
           ...pending,
           pre_reading_ledger: preReadingLedger,
           step2_sub_phase: 'P3',
-          p2_record: backupAuditStep2,
+          p2_record: p2OkThisRound ? backupAuditStep2 : null,
           p2_flags: backupAuditFlags,
         },
         ledger,
@@ -1840,6 +1889,11 @@ export async function stagePhase2ReadingsStep2(
       afterRound,
       cappedRounds,
       effectiveChecklist,
+      {
+        ok: p2OkThisRound,
+        shownStep1Idxs,
+        flaggedStep1Idxs: new Set(backupAuditFlags.map(f => f.step1_idx)),
+      },
     );
 
     if (hasP4Work) {
@@ -1938,6 +1992,28 @@ export async function stagePhase2ReadingsStep2(
       enforceClass1DisputedGround: true,
     });
 
+    const adminOpenStep1 = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
+    const adminOpenByIdx = new Map(adminOpenStep1.map(e => [e.step1_idx, e]));
+    const shownStep1Idxs = new Set<number>();
+    for (const e of adminStep2Validation.kept) {
+      const origIdx = typeof e.orig_step1_idx === 'number' ? e.orig_step1_idx : null;
+      if (origIdx === null) continue;
+      const shown = adminOpenByIdx.get(origIdx);
+      if (!shown) continue;
+      // W4 WALL-17049 #4: an entry changed in P3 to another line, side, or class was not the one
+      // the backup was shown (layers-only edits keep eligibility).
+      if (
+        shown.side === e.side &&
+        shown.class === e.class &&
+        shown.round === e.round &&
+        normText(shown.quote) === normText(e.quote)
+      ) {
+        shownStep1Idxs.add(origIdx);
+      }
+    }
+    const p2OkThisRound = pending.p2_record?.attempt_status === 'OK';
+    const p2FlagsThisRound = p2OkThisRound ? (pending.p2_flags ?? []) : [];
+
     ledger = matchDualReaderEntries(
       adminStep2Validation.kept,
       backupStep1Validation.kept,
@@ -1945,6 +2021,11 @@ export async function stagePhase2ReadingsStep2(
       afterRound,
       cappedRounds,
       effectiveChecklist,
+      {
+        ok: p2OkThisRound,
+        shownStep1Idxs,
+        flaggedStep1Idxs: new Set(p2FlagsThisRound.map(f => f.step1_idx)),
+      },
     );
 
     const p3Overrides: Partial<BadTestimonyDashboardState> = {

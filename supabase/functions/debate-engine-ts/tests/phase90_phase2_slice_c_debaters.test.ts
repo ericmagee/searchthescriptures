@@ -203,7 +203,7 @@ function makeBaseCheckpoint(
 
 test('Slice (c) Test 1: all 5 verbatim Slice (c) constants + A6 match Draft 11 manifest MD5s byte-for-byte & switches default OFF', () => {
   const expected: Array<[string, string, number, string]> = [
-    ['B1', PHASE2_B1_BAD_TESTIMONY_RULE, 2064, '2ba10d93c9fa2ecdb69092c545d60444'],
+    ['B1', PHASE2_B1_BAD_TESTIMONY_RULE, 2141, '9d6d5c9dd757b4b28ce8ab1b793529ac'],
     ['B2', PHASE2_B2_KEYSTONE_CONCEDE_RULE, 191, '1771f2e50d1f4c8fc359674e61df35f3'],
     ['C1_DEBATERS_ADD', PHASE2_C1_DEBATERS_ADD, 111, '5ebe87db0524f983aaaa4b174d40cf4f'],
     ['C2_OPEN_ENTRIES', PHASE2_C2_OPEN_ENTRIES_TEMPLATE, 1357, '879fca1c81cafbddd415ae6d096ce31e'],

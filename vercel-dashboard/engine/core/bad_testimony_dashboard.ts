@@ -119,7 +119,7 @@ export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed
 // Strictly gated behind default-OFF switches (debatersEntriesEnabled / concedeByCountEnabled).
 // ============================================================================
 
-export const PHASE2_B1_BAD_TESTIMONY_RULE = "BAD TESTIMONY (both sides): a line of a side that\n(1) is circular: its [L4] is reached only by taking the matter in dispute as given;\n(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;\n(3) sets a word's sense outside the quoted rows and the lexicon entry; or\n(4) changes or drops a step with no word that says so. A link that a later round's form does not call for is not dropped because that round does not repeat it.\nA step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, and it counts one. The side is shown its entry and responds to it in its next round, in open words:\nANSWERED: it quotes, from its own rounds before the entry, the two lower layers on which the line already stood, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. The entry is cleared and counts nothing.\nCURED: it withdraws the line; or narrows it so that the fault no longer stands in it; or now shows the lower layers the line lacked, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside. The entry stays at one.\nA line laid again after its side was shown the entry, and neither answered nor cured, counts one more for each round it is laid. So does a line withdrawn or narrowed and then laid again as it was. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on, the keystone included. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it, and such an entry adds nothing to the count. Where one reader finds a line answered and the other does not, the entry is DISPUTED: it is shown and leaves the count.";
+export const PHASE2_B1_BAD_TESTIMONY_RULE = "BAD TESTIMONY (both sides): a line of a side that\n(1) is circular: its [L4] is reached only by taking the matter in dispute as given;\n(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;\n(3) sets a word's sense outside the quoted rows and the lexicon entry; or\n(4) changes or drops a step with no word that says so. A link that a later round's form does not call for is not dropped because that round does not repeat it.\nA step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, or when the first reader finds it and the second, shown it, does not object; and it counts one. The side is shown its entry and responds to it in its next round, in open words:\nANSWERED: it quotes, from its own rounds before the entry, the two lower layers on which the line already stood, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. The entry is cleared and counts nothing.\nCURED: it withdraws the line; or narrows it so that the fault no longer stands in it; or now shows the lower layers the line lacked, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside. The entry stays at one.\nA line laid again after its side was shown the entry, and neither answered nor cured, counts one more for each round it is laid. So does a line withdrawn or narrowed and then laid again as it was. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on, the keystone included. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it, and such an entry adds nothing to the count. Where one reader finds a line answered and the other does not, the entry is DISPUTED: it is shown and leaves the count.";
 
 export const PHASE2_B2_KEYSTONE_CONCEDE_RULE = "The allowance does not cover words against a side's own keystone. A side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it.";
 
@@ -5056,9 +5056,17 @@ function resolveChallengerLinkFromDr3(
   return bestId;
 }
 
+export interface Phase2BackupReviewResult {
+  ok: boolean;
+  shownStep1Idxs: Set<number>;
+  flaggedStep1Idxs: Set<number>;
+}
+
 /**
- * Draft 11 Part Three #2, #3, #5, #12: merges GLM standing entries and Luna first-reading
- * entries into the persistent Phase II ledger for a debate without rebuilding or double-entering.
+ * Draft 11 Part Three #2, #3, #5, #12 + WALL-17047/17049/17053: merges GLM standing entries and
+ * Luna first-reading entries into the persistent Phase II ledger without rebuilding or double-entering.
+ * An open admin entry stands when Luna independently matched it in P1 OR when Luna reviewed it in P2
+ * without raising an objection (`backupReview.ok && shown && !flagged`).
  */
 export function matchDualReaderEntries(
   glmStanding: BadTestimonyEntry[],
@@ -5067,6 +5075,7 @@ export function matchDualReaderEntries(
   afterRound: 2 | 3 | 4,
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
+  backupReview?: Phase2BackupReviewResult | null,
 ): Phase2LedgerEntry[] {
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const ledger: Phase2LedgerEntry[] = existingLedger.map(e => ({
@@ -5242,11 +5251,47 @@ export function matchDualReaderEntries(
         quotesContainEachOther(g.quote, l.quote),
     );
 
-    if (lunaMatchIdx >= 0) {
-      matchedLunaIdxs.add(lunaMatchIdx);
-      const matchedLuna = lunaFirstReading[lunaMatchIdx];
+    const matchedLuna = lunaMatchIdx >= 0 ? lunaFirstReading[lunaMatchIdx] : null;
+    if (lunaMatchIdx >= 0) matchedLunaIdxs.add(lunaMatchIdx);
+
+    // D2 (`#5291` Trap #3): if Luna DID read the same line under a different class/state, preserve
+    // Luna's exact reading verbatim (and treat it as a disagreement, not no-objection).
+    const lunaDiffIdx = matchedLuna
+      ? -1
+      : lunaFirstReading.findIndex(
+          (l, idx) =>
+            !matchedLunaIdxs.has(idx) &&
+            l.side === g.side &&
+            quotesContainEachOther(g.quote, l.quote),
+        );
+    const diffLuna = lunaDiffIdx >= 0 ? lunaFirstReading[lunaDiffIdx] : null;
+    if (lunaDiffIdx >= 0) matchedLunaIdxs.add(lunaDiffIdx);
+
+    // WALL-17047 / WALL-17049 / WALL-17053 #5: admin's open entry stands unless Luna, shown it in P2,
+    // flags/objects to it (even if Luna's earlier blind P1 had it as CURED or different class, since P2
+    // provides FLAG_CLASS_OR_CURE for objecting to class/cure).
+    // Preserve explicit `orig_step1_idx: null` (e.g. P3-accepted missed_class1_candidates) as null.
+    const gIdx: number | null =
+      g.orig_step1_idx !== undefined
+        ? typeof g.orig_step1_idx === 'number'
+          ? g.orig_step1_idx
+          : null
+        : typeof g.step1_idx === 'number'
+          ? g.step1_idx
+          : null;
+    const adminStandsByNoObjection = Boolean(
+      !matchedLuna &&
+        backupReview?.ok &&
+        typeof gIdx === 'number' &&
+        backupReview.shownStep1Idxs.has(gIdx) &&
+        !backupReview.flaggedStep1Idxs.has(gIdx),
+    );
+
+    if (matchedLuna || adminStandsByNoObjection) {
       const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
-      const lunaReadText = `${matchedLuna.status_at_close} (${matchedLuna.class}): ${matchedLuna.card?.establishment || matchedLuna.reason}`;
+      const lunaReadText = matchedLuna
+        ? `${matchedLuna.status_at_close} (${matchedLuna.class}): ${matchedLuna.card?.establishment || matchedLuna.reason}`
+        : 'REVIEWED IN P2: NO OBJECTION';
       const isNotShown = afterRound === 4;
       const existingMismatchForDual = findExistingMismatch(g.side, g.quote);
       if (existingMismatchForDual) {
@@ -5293,16 +5338,6 @@ export function matchDualReaderEntries(
         });
       }
     } else if (!hasExistingMismatch(g.side, g.quote)) {
-      // D2 (`#5291` Trap #3): if Luna DID read the same line under a different class/state, preserve
-      // Luna's exact reading verbatim instead of writing `'NOT ENTERED'` and dropping it.
-      const lunaDiffIdx = lunaFirstReading.findIndex(
-        (l, idx) =>
-          !matchedLunaIdxs.has(idx) &&
-          l.side === g.side &&
-          quotesContainEachOther(g.quote, l.quote),
-      );
-      const diffLuna = lunaDiffIdx >= 0 ? lunaFirstReading[lunaDiffIdx] : null;
-      if (lunaDiffIdx >= 0) matchedLunaIdxs.add(lunaDiffIdx);
       ledger.push({
         num: nextNum++,
         side: g.side,
