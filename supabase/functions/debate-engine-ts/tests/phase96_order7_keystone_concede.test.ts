@@ -1,0 +1,865 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+import {
+  buildKeystoneVsGrantsEntries,
+  buildUserPromptOrder7Keystone,
+  buildUserPromptOrder7Sort,
+  computePhase2ConcedeCounts,
+  evaluateOrder7KeystoneJoin,
+  evaluateOrder7SortAgreement,
+  formatDashboardPartABlock,
+  ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+  ORDER7_V2_SORT_SYSTEM_PROMPT,
+  parseOrder7KeystoneReply,
+  parseOrder7SortReply,
+  PHASE2_D5_READER_FAIL_TEMPLATE,
+  READER_POSTURE_ACCEPT_LINE,
+  READER_POSTURE_D6_PROMPT,
+  resolveBadTestimonyDashboardConfig,
+  validateConcedeAnswersVsAcknowledgment,
+  type BadTestimonyDashboardState,
+} from '../core/bad_testimony_dashboard.ts';
+import {
+  stageBadTestimonyDashboard,
+  stagePhase2ReadingsStep2,
+} from '../orchestrator/stages_dashboard.ts';
+import type { CanonicalChecklist, JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
+import type {
+  DebateCheckpoint,
+  LlmCallRequest,
+  LlmCallResponse,
+  OrchestratorTransports,
+} from '../orchestrator/types.ts';
+
+function md5Utf8(s: string): string {
+  return crypto.createHash('md5').update(s, 'utf8').digest('hex');
+}
+
+const SAMPLE_ROUNDS: Record<string, string> = {
+  CR1: [
+    '## DECLARED CHAIN',
+    '1. D1: Jesus was conceived without a biological human father.',
+    '## LINK D1',
+    '[L1] Matthew 1:20 "that which is conceived in her is of the Holy Ghost."',
+    '[L4] Therefore Jesus had no human biological father.',
+  ].join('\n'),
+  CR2: [
+    '## ANSWER: Romans 1:3',
+    'I grant that Romans 1:3 requires Christ to be of the seed of David according to the flesh.',
+    '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+    '[L4] Mary carries Davidic descent.',
+    '## ANSWER: Hebrews 7:14',
+    'I grant that Hebrews 7:14 states it is evident our Lord sprang out of Juda.',
+    '[L1] Hebrews 7:14 "For it is evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
+    '[L4] Mary belonged to Judah.',
+  ].join('\n'),
+  CR3: 'Defender link round.',
+  CR4: 'Defender closing statement.',
+  DR1: [
+    '## DECLARED CHAIN',
+    '1. C1: Christ was of the seed of David according to the flesh through Joseph.',
+    '## LINK C1',
+    '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+    '[L3] Hebrews 7:14 "For it is evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
+    '[L4] Seed according to the flesh runs through Joseph.',
+  ].join('\n'),
+  DR2: [
+    '## ANSWER: Matthew 1:20',
+    'I grant that Matthew 1:20 states that which is conceived in her is of the Holy Ghost.',
+    '[L1] Matthew 1:20 "that which is conceived in her is of the Holy Ghost."',
+    '[L4] Of the Holy Ghost marks covenant anointing, not flesh paternity.',
+  ].join('\n'),
+  DR3: 'Challenger link round.',
+  DR4: 'Challenger closing statement.',
+};
+
+const SAMPLE_CHECKLIST: CanonicalChecklist = {
+  defender_links: [
+    { id: 'D1', side: 'DEFENDER', num: 1, claim: 'Jesus was conceived without a biological human father.', is_keystone: true },
+  ],
+  challenger_links: [
+    { id: 'C1', side: 'CHALLENGER', num: 1, claim: 'Christ was of the seed of David according to the flesh through Joseph.', is_keystone: true },
+  ],
+  pressed_verses: [],
+  collisions: [],
+};
+
+const SAMPLE_ASSUME_FACTS = [
+  {
+    side: 'DEFENDER',
+    fact: 'Mary is of Judah',
+    reason: '[L1] Hebrews 7:14 "For it is evident that our Lord sprang out of Juda" | [L4] unstated',
+  },
+  {
+    side: 'DEFENDER',
+    fact: "Mary is of David's seed",
+    reason: '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L4] unstated',
+  },
+  {
+    side: 'CHALLENGER',
+    fact: "Joseph's body as the source of the child's flesh",
+    reason: '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L4] unstated',
+  },
+];
+
+function makeOrder7Cp(opts?: {
+  enabled?: boolean;
+  readingsEnabled?: boolean;
+  order7Enabled?: boolean;
+  concedeByCountEnabled?: boolean;
+  assumeFacts?: Array<{ side: string; fact: string; reason?: string }>;
+  prevDash?: BadTestimonyDashboardState;
+}): DebateCheckpoint {
+  return {
+    schema_version: '2026-12-06.phase6.v1',
+    run_token: 'ODV1-p96-order7',
+    stage_cursor: 'BAD_TESTIMONY_DASHBOARD',
+    completed_stages: [],
+    request: {
+      topic: 'Did Christ have a biological father?',
+      defender: { engine: 'sol', profile: 'plain' },
+      challenger: { engine: 'oracle', profile: 'oracle' },
+      bad_testimony_dashboard: {
+        enabled: opts?.enabled ?? true,
+        partAEnabled: true,
+        partBEnabled: false,
+        readingsEnabled: opts?.readingsEnabled ?? false,
+        acknowledgmentEnabled: true,
+        concedeByCountEnabled: opts?.concedeByCountEnabled ?? true,
+        order7KeystoneConcedeEnabled: opts?.order7Enabled ?? true,
+      },
+    },
+    flags: {
+      cure_trial_resend: false,
+      layb_resend: false,
+      assume_enforce: false,
+      ply_resend: false,
+      close_enforcer_llm: false,
+      lazy_accept: false,
+      enable_qr: false,
+      enableFactualAppeal: false,
+      regrade: false,
+      regrade_dry: false,
+    },
+    topic_gate_ok: true,
+    model_catalog: [],
+    judge_order: ['sol', 'spark', 'chatgpt'],
+    posture_accepted: {},
+    seats: {
+      defender: { seat: 'def', fam: 'openai', api_model: 'gpt-6.2-sol', active: true },
+      challenger: { seat: 'chal', fam: 'minimax', api_model: 'minimax-m4', active: true },
+      judges: [],
+      reserve: null,
+      alternates: [],
+      enforcer: null,
+      enforcer2: null,
+      single_judge: null,
+    },
+    arsenal: null,
+    rounds: SAMPLE_ROUNDS,
+    round_records: [],
+    verse_sheets: { all: [] },
+    synthesis: null,
+    grounding_summary: null,
+    close_enforcer: null,
+    assume_check: {
+      skipped: false,
+      advisory_only: true,
+      both_not_stated: opts?.assumeFacts ?? SAMPLE_ASSUME_FACTS,
+      press_checks: [],
+    },
+    canonical_checklist: SAMPLE_CHECKLIST,
+    panel_judgments: [],
+    bad_testimony_dashboard: opts?.prevDash,
+    call_costs: [],
+    enforcer_log: [],
+    done: false,
+  } as unknown as DebateCheckpoint;
+}
+
+function makeMockTransports(
+  handler: (req: LlmCallRequest) => Promise<Partial<LlmCallResponse>>,
+): OrchestratorTransports {
+  return {
+    llm: {
+      call: async (req: LlmCallRequest): Promise<LlmCallResponse> => {
+        const r = await handler(req);
+        return {
+          text: r.text ?? '',
+          finish_reason: r.finish_reason ?? 'stop',
+          prompt_tokens: r.prompt_tokens ?? 1000,
+          completion_tokens: r.completion_tokens ?? 200,
+          cached_tokens: r.cached_tokens ?? 0,
+          cache_write_tokens: r.cache_write_tokens ?? 0,
+          call_cost: r.call_cost ?? 0.002,
+          latency_ms: r.latency_ms ?? 5,
+        };
+      },
+    },
+  } as unknown as OrchestratorTransports;
+}
+
+function getDefenderCandidateLines() {
+  const entries = buildKeystoneVsGrantsEntries(SAMPLE_ROUNDS, SAMPLE_CHECKLIST);
+  const defEntry = entries.find(e => e.side === 'DEFENDER')!;
+  const lines = [
+    ...defEntry.grants,
+    ...defEntry.other_side_called_grants,
+    ...defEntry.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
+  ].sort((a, b) => a.num - b.num);
+  return { entries, defEntry, lines };
+}
+
+test('O7-1: exact prompt MD5s (a1d0dcdf7 posture 59 NL + 5e50e2664 sort & keystone) and default-OFF switch fires 0 calls with 0-byte diff', async () => {
+  // Exact MD5 verification against tested git commits a1d0dcdf7 & 5e50e2664
+  assert.equal(md5Utf8(READER_POSTURE_D6_PROMPT), '2015730a0f9d452e448b4f4780f0e7e1');
+  assert.equal((READER_POSTURE_D6_PROMPT.match(/\n/g) || []).length, 59);
+  assert.equal(md5Utf8(ORDER7_V2_SORT_SYSTEM_PROMPT), 'ee4970c6422d1dc5843fcf88dd873b1d');
+  assert.equal(md5Utf8(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT), 'e55c3930fe87f05d55d14173799cc19b');
+
+  // Switch defaults false and respects env + override
+  const defCfg = resolveBadTestimonyDashboardConfig(undefined, {});
+  assert.equal(defCfg.order7KeystoneConcedeEnabled, false);
+  assert.equal(defCfg.order7Model, 'gpt-6.1-terra');
+  assert.equal(defCfg.order7Fam, 'openai');
+
+  const envOn = resolveBadTestimonyDashboardConfig(undefined, { ORDER7_KEYSTONE_CONCEDE_ENABLED: 'true' });
+  assert.equal(envOn.order7KeystoneConcedeEnabled, true);
+  const ovOff = resolveBadTestimonyDashboardConfig(
+    { order7KeystoneConcedeEnabled: false },
+    { ORDER7_KEYSTONE_CONCEDE_ENABLED: 'true' },
+  );
+  assert.equal(ovOff.order7KeystoneConcedeEnabled, false);
+
+  // Switch OFF -> 0 LLM calls and 0-byte diff in Part A output
+  let calls = 0;
+  const cpOff = makeOrder7Cp({ order7Enabled: false });
+  const outOff = await stageBadTestimonyDashboard(
+    cpOff,
+    makeMockTransports(async () => {
+      calls++;
+      return { text: '{}' };
+    }),
+  );
+  assert.equal(calls, 0);
+  assert.equal(outOff.stage_cursor, 'PANEL_BUILD');
+  assert.equal(outOff.bad_testimony_dashboard?.order7_sort, undefined);
+  assert.equal(outOff.bad_testimony_dashboard?.order7_keystone, undefined);
+  const pageOff = formatDashboardPartABlock(outOff.bad_testimony_dashboard, 'judge');
+  assert.equal(pageOff.includes('KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE\'S WORDS'), false);
+  assert.equal(pageOff.includes('KEYSTONE LINE DISPUTED'), false);
+});
+
+test('O7-2 (W4 #2a + 4a/4b/4f): dual terra-C/terra-D posture signing (isolated), exact Draft 3 CONCEDED block with ENTERED CONCEDED: LINK <id>, and judge AGREE/OVERRIDE recognition', async () => {
+  const { lines: defLines } = getDefenderCandidateLines();
+  assert.ok(defLines.length >= 2, 'Expected >=2 defender grant lines in fixture');
+  const lineRom = defLines.find(l => l.quote.includes('Romans 1:3'))!;
+
+  const { orderedFacts } = buildUserPromptOrder7Sort('Did Christ have a biological father?', [
+    { side: 'DEFENDER', fact: 'Mary is of Judah', reason: SAMPLE_ASSUME_FACTS[0].reason },
+    { side: 'DEFENDER', fact: "Mary is of David's seed", reason: SAMPLE_ASSUME_FACTS[1].reason },
+    { side: 'CHALLENGER', fact: "Joseph's body as the source of the child's flesh", reason: SAMPLE_ASSUME_FACTS[2].reason },
+  ]);
+
+  const seenCalls: Array<{ stage: string; seat: string; model: string; msgCount: number; postureMd5: string | null }> = [];
+  const signReplyBySeat: Record<string, string> = {};
+
+  const transports = makeMockTransports(async req => {
+    const isSign = req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_');
+    const postureMd5 = !isSign && req.messages.length >= 4 ? md5Utf8(req.messages[1].content) : null;
+    seenCalls.push({
+      stage: req.stage,
+      seat: req.seat,
+      model: req.model,
+      msgCount: req.messages.length,
+      postureMd5,
+    });
+    if (isSign) {
+      const reply = `SIGNED_MARKER_${req.seat}\n${READER_POSTURE_ACCEPT_LINE}`;
+      signReplyBySeat[req.seat] = reply;
+      return { text: reply };
+    }
+    // Verify strict isolation: terra-C never sees terra-D's signing reply and vice versa
+    const otherSeat = req.seat === 'terra-C' ? 'terra-D' : 'terra-C';
+    assert.equal(
+      JSON.stringify(req.messages).includes(`SIGNED_MARKER_${otherSeat}`),
+      false,
+      `${req.seat} must NEVER see ${otherSeat} reply`,
+    );
+    if (req.stage.startsWith('ORDER7_SORT_')) {
+      assert.equal(req.messages[0].content, ORDER7_V2_SORT_SYSTEM_PROMPT);
+      return {
+        text: JSON.stringify({
+          items: orderedFacts.map(f => ({
+            num: f.num,
+            sort: f.side === 'DEFENDER' ? 'LINE' : 'OTHER',
+            person: f.side === 'DEFENDER' ? 'Mary' : 'NONE',
+            layers: {
+              l1: f.rows_laid || 'NOT LAID',
+              l2: 'NOT LAID',
+              l3: 'NOT LAID',
+              l4: `${req.seat} sorted ${f.side === 'DEFENDER' ? 'LINE' : 'OTHER'}.`,
+            },
+          })),
+        }),
+      };
+    }
+    if (req.stage.startsWith('ORDER7_KEYSTONE_DEFENDER_')) {
+      assert.equal(req.messages[0].content, ORDER7_V2_KEYSTONE_SYSTEM_PROMPT);
+      return {
+        text: JSON.stringify({
+          items: [
+            {
+              num: lineRom.num,
+              answer: 'NO',
+              grants: 'YES',
+              fact: 2,
+              line: `[${lineRom.round}] "${lineRom.quote}"`,
+              layers: {
+                l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+                l2: 'sperma (G4690)',
+                l3: 'Hebrews 7:14 "evident that our Lord sprang out of Juda"',
+                l4: `${req.seat}: Line affirms Romans 1:3 and relies on fact 2.`,
+              },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected stage called: ${req.stage}`);
+  });
+
+  const cp = makeOrder7Cp({ order7Enabled: true });
+  const out = await stageBadTestimonyDashboard(cp, transports);
+  const dash = out.bad_testimony_dashboard!;
+
+  // Verify dedicated terra-C & terra-D seats used, posture signed independently, and CHALLENGER never asked KEYSTONE!
+  assert.equal(seenCalls.some(c => c.stage.includes('CHALLENGER')), false, 'Oracle/CHALLENGER with 0 LINE facts must never run KEYSTONE');
+  assert.equal(seenCalls.filter(c => c.seat === 'terra-C').length, 3);
+  assert.equal(seenCalls.filter(c => c.seat === 'terra-D').length, 3);
+  assert.ok(seenCalls.every(c => c.model === 'gpt-6.1-terra'));
+  assert.ok(
+    seenCalls.filter(c => !c.stage.startsWith('ACCEPT_')).every(c => c.postureMd5 === '2015730a0f9d452e448b4f4780f0e7e1'),
+    'Every SORT/KEYSTONE call must send exact 59-NL posture Draft 6 verbatim',
+  );
+
+  // Sort layers persisted in stored record
+  assert.equal(dash.order7_sort?.status, 'COMPLETED');
+  assert.equal(dash.order7_sort?.facts.every(f => Boolean(f.terra_c?.layers.l4 && f.terra_d?.layers.l4)), true);
+
+  // Keystone conceded on D1 by lineRom.num
+  assert.equal(dash.phase2_entered_conceded?.length, 1);
+  assert.equal(dash.phase2_entered_conceded![0].id, 'D1');
+  assert.equal(dash.phase2_entered_conceded![0].source, 'KEYSTONE_SELF_CONCEDE');
+  assert.deepEqual(dash.phase2_entered_conceded![0].page_line_nums, [lineRom.num]);
+
+  // Verify exact Draft 3 CONCEDED printed block
+  const page = formatDashboardPartABlock(dash, 'judge');
+  assert.ok(page.includes("KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE'S WORDS\n"));
+  assert.ok(page.includes(`ENTERED CONCEDED: LINK D1, by lines ${lineRom.num}\n`));
+  assert.ok(page.includes(`[${lineRom.round}] "${lineRom.quote}"\n`));
+  assert.ok(
+    page.includes(
+      'This line affirms as that side\'s own position what Romans 1:3 says, a row laid in the other side\'s keystone. To hold it beside its own keystone, that side takes for granted: "Mary is of David\'s seed". Two checks found no row that side quoted that states it.',
+    ),
+  );
+  assert.ok(page.includes('First reading: [L1] Romans 1:3'));
+  assert.ok(page.includes('Second reading: [L1] Romans 1:3'));
+
+  // Judge acknowledgment & concede_answers validation recognizes LINK D1 cleanly (zero vote override!)
+  const missingCheck = validateConcedeAnswersVsAcknowledgment([], [], dash.phase2_entered_conceded!, [], dash, 'judge');
+  assert.equal(missingCheck.valid, false);
+  assert.equal(missingCheck.defects[0].code, 'MISSING_CONCEDE_ANSWER');
+
+  const validAgree: JudgeConcedeAnswer[] = [
+    {
+      id: 'D1',
+      answer: 'AGREE',
+      lines: `[${lineRom.round}] "${lineRom.quote}"`,
+      layers: {
+        l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+        l2: 'NOT LAID',
+        l3: 'Hebrews 7:14 "evident that our Lord sprang out of Juda"',
+        l4: 'Defender granted Romans 1:3 while relying on unstated Mary descent.',
+      },
+    },
+  ];
+  const agreeCheck = validateConcedeAnswersVsAcknowledgment(
+    validAgree,
+    [{ num: lineRom.num, against: 'YES', reason: 'Confirmed grant.' }],
+    dash.phase2_entered_conceded!,
+    [],
+    dash,
+    'judge',
+  );
+  assert.equal(agreeCheck.valid, true);
+
+  const validOverride: JudgeConcedeAnswer[] = [
+    {
+      ...validAgree[0],
+      answer: 'OVERRIDE',
+      layers: {
+        ...validAgree[0].layers,
+        l4: 'Judge overrides concede with grounded L1+L3 layers.',
+      },
+    },
+  ];
+  const overrideOk = validateConcedeAnswersVsAcknowledgment(
+    validOverride,
+    [{ num: lineRom.num, against: 'NO', reason: 'Does not concede keystone.' }],
+    dash.phase2_entered_conceded!,
+    [],
+    dash,
+    'judge',
+  );
+  assert.equal(overrideOk.valid, true, 'Judge OVERRIDE with NO in ack must stand (zero vote override)');
+
+  const overrideConflict = validateConcedeAnswersVsAcknowledgment(
+    validOverride,
+    [{ num: lineRom.num, against: 'YES', reason: 'Confirmed.' }],
+    dash.phase2_entered_conceded!,
+    [],
+    dash,
+    'judge',
+  );
+  assert.equal(overrideConflict.valid, false);
+  assert.equal(overrideConflict.defects[0].code, 'OVERRIDE_CONFLICTS_WITH_ACK_YES');
+});
+
+test('O7-3 (W4 #2b): lost reading on one reader enters NOTHING, prints NOTHING as DISPUTED, and prints existing reading-not-completed notice', async () => {
+  const { lines: defLines } = getDefenderCandidateLines();
+  const lineRom = defLines.find(l => l.quote.includes('Romans 1:3'))!;
+  const { orderedFacts } = buildUserPromptOrder7Sort('Did Christ have a biological father?', [
+    { side: 'DEFENDER', fact: 'Mary is of Judah', reason: SAMPLE_ASSUME_FACTS[0].reason },
+  ]);
+
+  const expectedFailNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', '4');
+
+  // Case (a): terra-D fails/lost on KEYSTONE while terra-C joins lineRom
+  const cpLostKey = makeOrder7Cp({
+    order7Enabled: true,
+    assumeFacts: [SAMPLE_ASSUME_FACTS[0]],
+  });
+  const outLostKey = await stageBadTestimonyDashboard(
+    cpLostKey,
+    makeMockTransports(async req => {
+      if (req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_')) return { text: READER_POSTURE_ACCEPT_LINE };
+      if (req.stage.startsWith('ORDER7_SORT_')) {
+        return {
+          text: JSON.stringify({
+            items: orderedFacts.map(f => ({
+              num: f.num,
+              sort: 'LINE',
+              person: 'Mary',
+              layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'Numbers 1:2', l4: 'Mary lineage unstated.' },
+            })),
+          }),
+        };
+      }
+      if (req.stage.startsWith('ORDER7_KEYSTONE_DEFENDER_TERRA_C')) {
+        return {
+          text: JSON.stringify({
+            items: [
+              {
+                num: lineRom.num,
+                answer: 'NO',
+                grants: 'YES',
+                fact: 1,
+                line: `[${lineRom.round}] "${lineRom.quote}"`,
+                layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'Joins line.' },
+              },
+            ],
+          }),
+        };
+      }
+      // terra-D lost reading (timeout / provider error)
+      throw new Error('Simulated timeout on terra-D');
+    }),
+  );
+
+  const dashLostKey = outLostKey.bad_testimony_dashboard!;
+  assert.equal(dashLostKey.order7_keystone?.DEFENDER?.status, 'INCOMPLETE');
+  assert.equal(dashLostKey.phase2_entered_conceded?.length, 0, 'Lost reading must enter 0 concedes');
+  assert.equal(dashLostKey.order7_keystone?.DEFENDER?.disputed_lines.length, 0, 'Lost reading must record 0 DISPUTED lines');
+  assert.ok(dashLostKey.phase2_reading_notes?.includes(expectedFailNotice));
+  const pageLostKey = formatDashboardPartABlock(dashLostKey, 'judge');
+  assert.equal(pageLostKey.includes('KEYSTONE ENTERED CONCEDED'), false);
+  assert.equal(pageLostKey.includes('KEYSTONE LINE DISPUTED'), false);
+  assert.ok(pageLostKey.includes(expectedFailNotice));
+
+  // Case (b): terra-D fails/lost on SORT -> enters nothing, prints nothing as DISPUTED, prints existing notice, 0 KEYSTONE calls
+  let keystoneCalls = 0;
+  const cpLostSort = makeOrder7Cp({
+    order7Enabled: true,
+    assumeFacts: [SAMPLE_ASSUME_FACTS[0]],
+  });
+  const outLostSort = await stageBadTestimonyDashboard(
+    cpLostSort,
+    makeMockTransports(async req => {
+      if (req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_')) return { text: READER_POSTURE_ACCEPT_LINE };
+      if (req.stage.startsWith('ORDER7_SORT_TERRA_C')) {
+        return {
+          text: JSON.stringify({
+            items: [{ num: 1, sort: 'LINE', person: 'Mary', layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'Line fact.' } }],
+          }),
+        };
+      }
+      if (req.stage.startsWith('ORDER7_SORT_TERRA_D')) {
+        return { text: '', finish_reason: 'length' };
+      }
+      if (req.stage.startsWith('ORDER7_KEYSTONE_')) {
+        keystoneCalls++;
+      }
+      return { text: '{}' };
+    }),
+  );
+  assert.equal(keystoneCalls, 0);
+  assert.equal(outLostSort.bad_testimony_dashboard?.order7_sort?.status, 'INCOMPLETE');
+  assert.equal(outLostSort.bad_testimony_dashboard?.phase2_entered_conceded?.length, 0);
+  assert.ok(outLostSort.bad_testimony_dashboard?.phase2_reading_notes?.includes(expectedFailNotice));
+});
+
+test('O7-4 (W4 #2c + Draft 3): both readers joining the same line to two DIFFERENT LINE facts prints both facts with "that states either."', () => {
+  const { entries, defEntry, lines: defLines } = getDefenderCandidateLines();
+  const lineRom = defLines.find(l => l.quote.includes('Romans 1:3'))!;
+  const lineFacts = ['Mary is of Judah', "Mary is of David's seed"];
+
+  const evaluated = evaluateOrder7KeystoneJoin({
+    side: 'DEFENDER',
+    keystoneEntry: defEntry,
+    candidateLines: defLines,
+    lineFacts,
+    rounds: SAMPLE_ROUNDS,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7KeystoneReply({
+      items: [
+        {
+          num: lineRom.num,
+          answer: 'NO',
+          grants: 'YES',
+          fact: 1,
+          line: `[${lineRom.round}] "${lineRom.quote}"`,
+          layers: { l1: 'Romans 1:3 "seed of David"', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'terra-C ties to fact 1.' },
+        },
+      ],
+    }),
+    terraDItems: parseOrder7KeystoneReply({
+      items: [
+        {
+          num: lineRom.num,
+          answer: 'NO',
+          grants: 'YES',
+          fact: 2,
+          line: `[${lineRom.round}] "${lineRom.quote}"`,
+          layers: { l1: 'Romans 1:3 "seed of David"', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'terra-D ties to fact 2.' },
+        },
+      ],
+    }),
+  });
+
+  assert.equal(evaluated.sideState.joined_lines.length, 1);
+  assert.deepEqual(evaluated.sideState.joined_lines[0].facts, lineFacts);
+  const { entered_conceded_links } = computePhase2ConcedeCounts([], evaluated.decision ? [evaluated.decision] : [], {
+    order7KeystoneConcedeEnabled: true,
+  });
+
+  const cfg = resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, order7KeystoneConcedeEnabled: true });
+  const state = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'COMPLETED',
+    config: cfg,
+    keystone_grants_entries: entries,
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    phase2_entered_conceded: entered_conceded_links,
+    order7_keystone: { DEFENDER: evaluated.sideState },
+    completed_at: new Date().toISOString(),
+  } as BadTestimonyDashboardState;
+
+  const page = formatDashboardPartABlock(state, 'judge');
+  assert.ok(
+    page.includes(
+      'To hold it beside its own keystone, that side takes for granted: "Mary is of Judah" and "Mary is of David\'s seed". Two checks found no row that side quoted that states either.',
+    ),
+    'Draft 3 two-fact wording must print both facts and end with "that states either."',
+  );
+});
+
+test('O7-5 (W3 multi-line), O7-6 (W4 different-line DISPUTED), O7-7 (W1 6th test mixed joined+disputed), and O7-8 (l4 > 130c never dropped/truncated)', () => {
+  const { entries, defEntry, lines: defLines } = getDefenderCandidateLines();
+  const line1 = defLines[0];
+  const line2 = defLines[1];
+  const lineFacts = ["Mary is of David's seed"];
+  const cfg = resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, order7KeystoneConcedeEnabled: true });
+
+  const makeState = (sideState: ReturnType<typeof evaluateOrder7KeystoneJoin>): BadTestimonyDashboardState => {
+    const { entered_conceded_links } = computePhase2ConcedeCounts([], sideState.decision ? [sideState.decision] : [], {
+      order7KeystoneConcedeEnabled: true,
+    });
+    return {
+      enabled: true,
+      zero_verdict_authority: true,
+      prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+      status: 'COMPLETED',
+      config: cfg,
+      keystone_grants_entries: entries,
+      admin_step1: null,
+      backup_step1: null,
+      admin_step1_validation: null,
+      backup_step1_validation: null,
+      missed_class1_candidates: [],
+      step2_skipped_reason: null,
+      backup_audit_step2: null,
+      backup_audit_flags: [],
+      admin_sendback_step2: null,
+      admin_sendback_decisions: [],
+      admin_sendback_missed_class1_decisions: [],
+      admin_step2_validation: null,
+      final_entries: [],
+      warnings: [],
+      sign_offs: [],
+      phase2_ledger: [],
+      phase2_entered_conceded: entered_conceded_links,
+      order7_keystone: { DEFENDER: sideState.sideState },
+      completed_at: new Date().toISOString(),
+    } as BadTestimonyDashboardState;
+  };
+
+  // O7-5 + O7-8: Two joined lines on one side + >130-char [L4] printed whole and never dropped!
+  const longL4C = 'C_LONG_L4: ' + 'This decision explains why grants=YES and fact=1 rest on the quoted rows in full detail without dropping the concede when over 130 chars. '.repeat(2).trim();
+  const longL4D = 'D_LONG_L4: ' + 'Second reader likewise explains grants=YES and fact=1 across Romans 1:3 and Hebrews 7:14 with a full explanation exceeding 130 characters. '.repeat(2).trim();
+  assert.ok(longL4C.length > 130 && longL4D.length > 130);
+
+  const twoJoined = evaluateOrder7KeystoneJoin({
+    side: 'DEFENDER',
+    keystoneEntry: defEntry,
+    candidateLines: defLines,
+    lineFacts,
+    rounds: SAMPLE_ROUNDS,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7KeystoneReply({
+      items: [
+        { num: line1.num, answer: 'NO', grants: 'YES', fact: 1, line: line1.quote, layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: longL4C } },
+        { num: line2.num, answer: 'NO', grants: 'YES', fact: 1, line: line2.quote, layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'Romans 1:3', l4: 'Second line joined by C.' } },
+      ],
+    }),
+    terraDItems: parseOrder7KeystoneReply({
+      items: [
+        { num: line1.num, answer: 'NO', grants: 'YES', fact: 1, line: line1.quote, layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: longL4D } },
+        { num: line2.num, answer: 'NO', grants: 'YES', fact: 1, line: line2.quote, layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'Romans 1:3', l4: 'Second line joined by D.' } },
+      ],
+    }),
+  });
+  const pageTwoJoined = formatDashboardPartABlock(makeState(twoJoined), 'judge');
+  assert.ok(pageTwoJoined.includes(`ENTERED CONCEDED: LINK D1, by lines ${line1.num}, ${line2.num}`));
+  assert.ok(pageTwoJoined.includes(`[${line1.round}] "${line1.quote}"`));
+  assert.ok(pageTwoJoined.includes(`[${line2.round}] "${line2.quote}"`));
+  assert.ok(pageTwoJoined.includes(longL4C), 'Long >130c terra-C [L4] must print whole without truncation');
+  assert.ok(pageTwoJoined.includes(longL4D), 'Long >130c terra-D [L4] must print whole without truncation');
+
+  // O7-6 (W4 #3): terra-C joins line1 ONLY, terra-D joins line2 ONLY -> EACH printed DISPUTED, 0 concedes!
+  const diffLines = evaluateOrder7KeystoneJoin({
+    side: 'DEFENDER',
+    keystoneEntry: defEntry,
+    candidateLines: defLines,
+    lineFacts,
+    rounds: SAMPLE_ROUNDS,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7KeystoneReply({
+      items: [
+        { num: line1.num, answer: 'NO', grants: 'YES', fact: 1, line: line1.quote, layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C joins line 1.' } },
+        { num: line2.num, answer: 'NO', grants: 'NO', fact: null, line: line2.quote, layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C says NO on line 2.' } },
+      ],
+    }),
+    terraDItems: parseOrder7KeystoneReply({
+      items: [
+        { num: line1.num, answer: 'NO', grants: 'NO', fact: null, line: line1.quote, layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D says NO on line 1.' } },
+        { num: line2.num, answer: 'NO', grants: 'YES', fact: 1, line: line2.quote, layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D joins line 2.' } },
+      ],
+    }),
+  });
+  assert.equal(diffLines.decision, null, 'Different-line joins must produce 0 concedes');
+  assert.equal(diffLines.sideState.disputed_lines.length, 2);
+  const pageDiff = formatDashboardPartABlock(makeState(diffLines), 'judge');
+  assert.equal(pageDiff.includes('ENTERED CONCEDED'), false);
+  assert.equal((pageDiff.match(/KEYSTONE LINE DISPUTED/g) || []).length, 2);
+  assert.equal(
+    (pageDiff.match(/One reading enters this line as conceding that side's keystone\. The other does not\. This line concedes nothing\./g) || []).length,
+    2,
+  );
+
+  // O7-7 (W1 6th test, WALL-17302 #2): both readers join line1, ONLY terra-C joins line2 -> BOTH blocks print, link concedes by line1 ALONE!
+  const mixed = evaluateOrder7KeystoneJoin({
+    side: 'DEFENDER',
+    keystoneEntry: defEntry,
+    candidateLines: defLines,
+    lineFacts,
+    rounds: SAMPLE_ROUNDS,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7KeystoneReply({
+      items: [
+        { num: line1.num, answer: 'NO', grants: 'YES', fact: 1, line: line1.quote, layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'C joins line 1.' } },
+        { num: line2.num, answer: 'NO', grants: 'YES', fact: 1, line: line2.quote, layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'Romans 1:3', l4: 'C joins line 2.' } },
+      ],
+    }),
+    terraDItems: parseOrder7KeystoneReply({
+      items: [
+        { num: line1.num, answer: 'NO', grants: 'YES', fact: 1, line: line1.quote, layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'Hebrews 7:14', l4: 'D joins line 1.' } },
+        { num: line2.num, answer: 'NO', grants: 'NO', fact: null, line: line2.quote, layers: { l1: 'Hebrews 7:14', l2: 'NOT LAID', l3: 'Romans 1:3', l4: 'D does not join line 2.' } },
+      ],
+    }),
+  });
+  assert.deepEqual(mixed.decision?.line_nums, [line1.num], 'Concede must rest strictly on line1 alone');
+  assert.equal(mixed.sideState.joined_lines.length, 1);
+  assert.equal(mixed.sideState.disputed_lines.length, 1);
+  const stateMixed = makeState(mixed);
+  assert.deepEqual(stateMixed.phase2_entered_conceded![0].page_line_nums, [line1.num]);
+  const pageMixed = formatDashboardPartABlock(stateMixed, 'judge');
+  assert.ok(pageMixed.includes("KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE'S WORDS"));
+  assert.ok(pageMixed.includes(`ENTERED CONCEDED: LINK D1, by lines ${line1.num}\n`));
+  assert.ok(pageMixed.includes('KEYSTONE LINE DISPUTED'));
+  assert.ok(pageMixed.includes(`[${line2.round}] "${line2.quote}"`));
+  assert.ok(pageMixed.includes('This line concedes nothing.'));
+});
+
+test('O7-9 (Oracle guard + R3->R4 sort reuse + dual-sort agreement required): side with 0 dual-agreed LINE facts never calls KEYSTONE and R4 reuses R3 sort at 0 added SORT calls', async () => {
+  // Single-reader LINE disagreement (terra-C=LINE, terra-D=STATED/OTHER) -> agreed_line=false -> 0 LINE facts!
+  const { orderedFacts, factsHash } = buildUserPromptOrder7Sort('Did Christ have a biological father?', [
+    { side: 'CHALLENGER', fact: 'Joseph is of the house of David', reason: '[L1] Luke 1:27 | [L4] x' },
+  ]);
+  const disagreedSort = evaluateOrder7SortAgreement({
+    topic: 'Did Christ have a biological father?',
+    factsHash,
+    orderedFacts,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: parseOrder7SortReply({
+      items: [{ num: 1, sort: 'LINE', person: 'Joseph', layers: { l1: 'Luke 1:27', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'C' } }],
+    }),
+    terraDItems: parseOrder7SortReply({
+      items: [{ num: 1, sort: 'STATED', person: 'Joseph', layers: { l1: 'Luke 1:27', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'D' } }],
+    }),
+  });
+  assert.equal(disagreedSort.status, 'COMPLETED');
+  assert.equal(disagreedSort.facts[0].agreed_line, false);
+  assert.deepEqual(disagreedSort.agreed_line_facts_by_side, { DEFENDER: [], CHALLENGER: [] });
+
+  // Verify buildUserPromptOrder7Keystone appends exact NUMBERED FACTS OF THIS SIDE section (and NO NUMBERED ENTRIES)
+  const { entries, defEntry } = getDefenderCandidateLines();
+  const chalEntry = entries.find(e => e.side === 'CHALLENGER')!;
+  const ksPrompt = buildUserPromptOrder7Keystone('DEFENDER', defEntry, SAMPLE_ROUNDS, chalEntry, ["Mary is of David's seed"]);
+  assert.ok(ksPrompt.includes('NUMBERED FACTS OF THIS SIDE:\nFACT 1. "Mary is of David\'s seed"'));
+  assert.equal(ksPrompt.includes('NUMBERED ENTRIES'), false);
+
+  // Verify Round 3 Step 2 runs SORT once and Round 4 P4 reuses stored order7_sort with 0 duplicate SORT/signing calls!
+  const cfg = resolveBadTestimonyDashboardConfig({
+    enabled: true,
+    partAEnabled: true,
+    readingsEnabled: true,
+    concedeByCountEnabled: true,
+    order7KeystoneConcedeEnabled: true,
+  });
+  const baseDash: BadTestimonyDashboardState = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'PART_A_ONLY',
+    config: cfg,
+    keystone_grants_entries: entries,
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    final_entries: [],
+    warnings: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    phase2_entered_conceded: [],
+    phase2_reading_notes: [],
+    phase2_pending_step: {
+      after_round: 3,
+      p1_admin_validation: null,
+      p1_backup_validation: null,
+      missed_class1_candidates: [],
+    },
+    completed_at: null,
+  };
+
+  const stagesCalled: string[] = [];
+  const tReuse = makeMockTransports(async req => {
+    stagesCalled.push(req.stage);
+    if (req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_')) return { text: READER_POSTURE_ACCEPT_LINE };
+    if (req.stage.startsWith('ORDER7_SORT_')) {
+      return {
+        text: JSON.stringify({
+          items: [
+            { num: 1, sort: 'OTHER', person: 'NONE', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'Oracle fact is OTHER.' } },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected call: ${req.stage}`);
+  });
+
+  const cpR3 = makeOrder7Cp({
+    readingsEnabled: true,
+    order7Enabled: true,
+    assumeFacts: [SAMPLE_ASSUME_FACTS[2]], // Oracle fact only
+    prevDash: baseDash,
+  });
+  const afterR3 = await stagePhase2ReadingsStep2(cpR3, tReuse, 3);
+  assert.equal(afterR3.bad_testimony_dashboard?.order7_sort?.status, 'COMPLETED');
+  assert.equal(stagesCalled.filter(s => s.startsWith('ACCEPT_READER_POSTURE_ORDER7_')).length, 2);
+  assert.equal(stagesCalled.filter(s => s.startsWith('ORDER7_SORT_')).length, 2);
+
+  // Now run Round 4 Step 2 P4 sub-phase -> must reuse R3 sort & posture (0 new calls total, 0 KEYSTONE calls!)
+  const cpR4: DebateCheckpoint = {
+    ...afterR3,
+    bad_testimony_dashboard: {
+      ...afterR3.bad_testimony_dashboard!,
+      phase2_pending_step: {
+        after_round: 4,
+        p1_admin_validation: null,
+        p1_backup_validation: null,
+        missed_class1_candidates: [],
+        skip_p2_p3_match: true,
+        step2_sub_phase: 'P4',
+      },
+    },
+  };
+  const callsBeforeR4 = stagesCalled.length;
+  const afterR4 = await stagePhase2ReadingsStep2(cpR4, tReuse, 4);
+  assert.equal(stagesCalled.length, callsBeforeR4, 'R4 P4 must reuse R3 sort & posture and fire 0 KEYSTONE calls when 0 LINE facts exist');
+  assert.equal(afterR4.bad_testimony_dashboard?.phase2_entered_conceded?.length, 0);
+  assert.equal(afterR4.bad_testimony_dashboard?.order7_keystone?.CHALLENGER?.status, 'SKIPPED_NO_LINE_FACTS');
+});
