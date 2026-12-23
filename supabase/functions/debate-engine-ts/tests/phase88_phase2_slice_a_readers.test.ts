@@ -20,6 +20,7 @@ import {
   matchDualReaderEntries,
   PHASE2_BACKUP_P2_PROMPT,
   PHASE2_D4_READERS_HEADER,
+  PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PHASE2_D5_READER_FAIL_TEMPLATE,
   PHASE2_KEYSTONE_P4_PROMPT,
   PHASE2_READER_P1_PROMPT,
@@ -1147,12 +1148,22 @@ test('P88-8 (ITEMS 5, 7, 18): Atomic rollback on P5/P1/P2/P3 failure, R4 P4 surv
     if (failStage === 'P5') {
       assert.equal(sawP1AfterP5Fail, false, 'Item 18: P1 must NOT run/enter when P5 already failed');
     }
+    const expectedNotice =
+      failStage === 'P5'
+        ? PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', '4')
+        : PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', '4');
     assert.ok(
-      (dash.phase2_reading_notes || []).some(n => n.includes('READING AFTER ROUND 4: NOT COMPLETE.')),
-      `Items 5/18: NOT COMPLETE notice must be emitted when ${failStage} fails`,
+      (dash.phase2_reading_notes || []).includes(expectedNotice),
+      `Items 5/18/G: expected exact NOT COMPLETE notice when ${failStage} fails`,
     );
-    assert.equal(dash.phase2_ledger?.length, 1, `Items 5/18: 0 new entries may enter when ${failStage} fails`);
-    assert.equal(dash.phase2_ledger?.[0].count, 1, `Items 5/18: seeded entry count must stay rolled back at 1 when ${failStage} fails`);
+    assert.equal(dash.phase2_ledger?.length, 1, `Items 5/18/G: 0 new entries may enter when ${failStage} fails`);
+    assert.equal(
+      dash.phase2_ledger?.[0].count,
+      failStage === 'P5' ? 1 : 2,
+      failStage === 'P5'
+        ? 'Item G: seeded entry count stays 1 when P5 itself fails'
+        : `Item G: finished P5 laid_again count (2) is kept when ${failStage} fails`,
+    );
   }
 });
 

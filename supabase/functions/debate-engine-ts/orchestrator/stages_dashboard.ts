@@ -26,6 +26,7 @@ import {
   p4ReplyNamesPageLine,
   parseP4KeystoneReply,
   parseP5ResponseReply,
+  PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PHASE2_D5_READER_FAIL_TEMPLATE,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
@@ -1267,6 +1268,7 @@ export async function stagePhase2ReadingsStep1(
   const preReadingLedger: Phase2LedgerEntry[] = prevPending?.pre_reading_ledger
     ? prevPending.pre_reading_ledger
     : [...(prevDash?.phase2_ledger || [])];
+  let postP5Ledger: Phase2LedgerEntry[] | undefined = prevPending?.post_p5_ledger;
   let ledger: Phase2LedgerEntry[] = [...(prevDash?.phase2_ledger || [])];
 
   const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
@@ -1276,6 +1278,7 @@ export async function stagePhase2ReadingsStep1(
       : prevDash?.keystone_grants_entries || [];
 
   const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
+  const failNoticeP5Kept = PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', String(afterRound));
 
   const buildAtomicFailCheckpoint = (
     wCp: DebateCheckpoint,
@@ -1283,9 +1286,12 @@ export async function stagePhase2ReadingsStep1(
     adminStep1Rec: BadTestimonyCallRecord | null,
     backupStep1Rec: BadTestimonyCallRecord | null,
   ): DebateCheckpoint => {
-    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+    const p5Finished = Array.isArray(postP5Ledger);
+    const rollbackLedger = postP5Ledger ?? preReadingLedger;
+    const activeFailNotice = p5Finished ? failNoticeP5Kept : failNotice;
+    if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
     warnings.push(reasonWarning);
-    const { entered_conceded_links } = computePhase2ConcedeCounts(preReadingLedger, [], {
+    const { entered_conceded_links } = computePhase2ConcedeCounts(rollbackLedger, [], {
       concedeByCountEnabled: cfg.concedeByCountEnabled,
       rounds: cappedRounds,
     });
@@ -1305,7 +1311,7 @@ export async function stagePhase2ReadingsStep1(
       admin_step1_validation: prevDash?.admin_step1_validation ?? null,
       backup_step1_validation: prevDash?.backup_step1_validation ?? null,
       missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
-      step2_skipped_reason: failNotice,
+      step2_skipped_reason: activeFailNotice,
       backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
       backup_audit_flags: prevDash?.backup_audit_flags ?? [],
       admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
@@ -1315,7 +1321,7 @@ export async function stagePhase2ReadingsStep1(
       final_entries: prevDash?.final_entries ?? [],
       warnings,
       sign_offs: prevDash?.sign_offs ?? [],
-      phase2_ledger: preReadingLedger,
+      phase2_ledger: rollbackLedger,
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
@@ -1330,7 +1336,8 @@ export async function stagePhase2ReadingsStep1(
             p1_admin_validation: null,
             p1_backup_validation: null,
             missed_class1_candidates: [],
-            pre_reading_ledger: preReadingLedger,
+            pre_reading_ledger: rollbackLedger,
+            ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
             skip_p2_p3_match: true,
             step2_sub_phase: 'P4',
             ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
@@ -1375,6 +1382,7 @@ export async function stagePhase2ReadingsStep1(
       missed_class1_candidates: [],
       step1_p5_done: true,
       pre_reading_ledger: preReadingLedger,
+      ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
       ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
     };
     const afterP5State: BadTestimonyDashboardState = {
@@ -1504,6 +1512,7 @@ export async function stagePhase2ReadingsStep1(
       cappedRounds,
       lex.text,
     );
+    postP5Ledger = ledger;
 
     return yieldToP1Step();
   }
@@ -1641,7 +1650,9 @@ export async function stagePhase2ReadingsStep1(
     if (adminExhausted || backupExhausted) {
       return buildAtomicFailCheckpoint(
         workingCp,
-        `P1 after Round ${afterRound} incomplete (GLM=${glmRecord.attempt_status}, Luna=${lunaRecord.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
+        `P1 after Round ${afterRound} incomplete (GLM=${glmRecord.attempt_status}, Luna=${lunaRecord.attempt_status}); ${
+          postP5Ledger ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
+        }`,
         glmRecord,
         lunaRecord,
       );
@@ -1657,6 +1668,7 @@ export async function stagePhase2ReadingsStep1(
       missed_class1_candidates: [],
       step1_p5_done: true,
       pre_reading_ledger: preReadingLedger,
+      ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
       ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
     };
     const retryState: BadTestimonyDashboardState = {
@@ -1716,6 +1728,7 @@ export async function stagePhase2ReadingsStep1(
     p1_backup_validation: backupStep1Validation,
     missed_class1_candidates: missedClass1,
     pre_reading_ledger: preReadingLedger,
+    ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
     step2_sub_phase: 'P2',
     ...(p1RefusalNotes.length > 0 ? { p1_refusal_notes: p1RefusalNotes } : {}),
     ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
@@ -1813,9 +1826,14 @@ export async function stagePhase2ReadingsStep2(
   const preReadingLedger: Phase2LedgerEntry[] = pending.pre_reading_ledger
     ? pending.pre_reading_ledger
     : [...(prevDash.phase2_ledger || [])];
+  const postP5Ledger: Phase2LedgerEntry[] | undefined = pending.post_p5_ledger;
+  const p5Finished = Array.isArray(postP5Ledger);
+  const rollbackLedger: Phase2LedgerEntry[] = postP5Ledger ?? preReadingLedger;
   let ledger: Phase2LedgerEntry[] = [...(prevDash.phase2_ledger || [])];
   const keystoneGrantsEntries = prevDash.keystone_grants_entries || [];
   const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
+  const failNoticeP5Kept = PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', String(afterRound));
+  const activeFailNotice = p5Finished ? failNoticeP5Kept : failNotice;
 
   const subPhase: 'P2' | 'P3' | 'P4' = pending.skip_p2_p3_match
     ? 'P4'
@@ -1918,21 +1936,21 @@ export async function stagePhase2ReadingsStep2(
     reasonWarning: string,
     overrides?: Partial<BadTestimonyDashboardState>,
   ): DebateCheckpoint => {
-    if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+    if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
     warnings.push(reasonWarning);
     if (hasP4Work) {
       return yieldToSubPhase(
         {
           ...pending,
-          pre_reading_ledger: preReadingLedger,
+          pre_reading_ledger: rollbackLedger,
           skip_p2_p3_match: true,
           step2_sub_phase: 'P4',
         },
-        preReadingLedger,
-        { step2_skipped_reason: failNotice, ...overrides },
+        rollbackLedger,
+        { step2_skipped_reason: activeFailNotice, ...overrides },
       );
     }
-    return finalizeStep2(preReadingLedger, [], { step2_skipped_reason: failNotice, ...overrides });
+    return finalizeStep2(rollbackLedger, [], { step2_skipped_reason: activeFailNotice, ...overrides });
   };
 
   // Sub-phase P2: Luna backup check (in its own bounded step), yielding to P3 if send-back is needed.
@@ -1976,7 +1994,9 @@ export async function stagePhase2ReadingsStep2(
       backupAuditStep2 = p2Res.record;
       if (p2Res.record.attempt_status !== 'OK' || !p2Res.parsedObj) {
         return abortOnReaderFailure(
-          `P2 after Round ${afterRound} incomplete (Luna=${p2Res.record.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
+          `P2 after Round ${afterRound} incomplete (Luna=${p2Res.record.attempt_status}); ${
+            p5Finished ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
+          }`,
           { backup_audit_step2: backupAuditStep2, backup_audit_flags: [] },
         );
       }
@@ -2108,7 +2128,9 @@ export async function stagePhase2ReadingsStep2(
     const adminSendBackStep2 = p3Res.record;
     if (p3Res.record.attempt_status !== 'OK' || !p3Res.parsedObj) {
       return abortOnReaderFailure(
-        `P3 after Round ${afterRound} incomplete (GLM=${p3Res.record.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
+        `P3 after Round ${afterRound} incomplete (GLM=${p3Res.record.attempt_status}); ${
+          p5Finished ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
+        }`,
         {
           backup_audit_step2: backupAuditStep2,
           backup_audit_flags: backupAuditFlags,
@@ -2297,7 +2319,10 @@ export async function stagePhase2ReadingsStep2(
             });
           }
         } else {
-          if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+          const roundNotCompletePrefix = `READING AFTER ROUND ${afterRound}: NOT COMPLETE.`;
+          if (!readingNotes.some(n => n.startsWith(roundNotCompletePrefix))) {
+            readingNotes.push(failNotice);
+          }
           warnings.push(
             `P4 after Round ${afterRound} incomplete for ${ke.side} (GLM=${glmP4.record.attempt_status}: ${
               glmP4.record.error || 'no error'

@@ -6,6 +6,8 @@ import {
   DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG,
   PHASE2_B1_BAD_TESTIMONY_RULE,
   PHASE2_BACKUP_P2_PROMPT,
+  PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
+  PHASE2_D5_READER_FAIL_TEMPLATE,
   PHASE2_KEYSTONE_P4_PROMPT,
   PHASE2_READER_P1_PROMPT,
   PHASE2_RESPONSE_P5_PROMPT,
@@ -918,4 +920,315 @@ test('P94-7 (ITEM F -- WALL-17102 #3): mixed P5 cure forms (WITHDRAWN / NARROWED
   assert.equal(updated[4].count, 1);
   assert.equal(updated[5].status, 'OPEN', 'admin LAYERS SHOWN (NOT CARRIED -> NONE) + backup WITHDRAWN must stay OPEN');
   assert.equal(updated[5].count, 1);
+});
+
+test('P94-8 (ITEM G -- WALL-17109 #2(a)/(b)/(c) + WALL-17111 #2): finished P5 ledger kept on P1/P2/P3 failure with exact notice; P5 fail or no P5 target keeps present sentence', async () => {
+  const mkSeededEntry = (overrides: Partial<Phase2LedgerEntry> = {}): Phase2LedgerEntry => ({
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR1',
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: 'D1',
+    quote: 'H5959 almah and G3933 parthenos mean a woman who has never known a man.',
+    class: 'CLASS 3',
+    card: {
+      l1_verse: 'Isaiah 7:14',
+      l2_lexicon: { strong: 'G3933', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
+      l3_support: 'Matthew 1:23',
+      l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: false, disputed_ground_used: null },
+      establishment: 'Added gloss outside sheet.',
+    },
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR1'],
+    laid_quotes: ['H5959 almah and G3933 parthenos mean a woman who has never known a man.'],
+    laid_line_positions: [10],
+    glm_reading: 'CLASS 3: Added gloss.',
+    luna_reading: 'CLASS 3: Added gloss.',
+    dispute_note: null,
+    response_round: null,
+    response_quote: null,
+    response_layers_round: null,
+    response_carries: null,
+    ...overrides,
+  });
+
+  const makeSeededCp = (
+    afterRound: 3 | 4,
+    seededLedger: Phase2LedgerEntry[],
+  ): DebateCheckpoint => {
+    const cr1 =
+      '## DECLARED CHAIN\n1. D1: Isaiah 7:14 uses parthenos.\n2. DK: Jesus had no biological father.\n' +
+      SAMPLE_ROUNDS.CR1;
+    const dr1 =
+      '## DECLARED CHAIN\n1. C1: Seed proceeds out of David loins.\n2. CK: Joseph was the biological father.\n' +
+      SAMPLE_ROUNDS.DR1;
+    const base = makeBaseCp({
+      stage_cursor: afterRound === 3 ? 'PHASE2_READINGS_R3_STEP1' : 'BAD_TESTIMONY_DASHBOARD',
+      rounds: {
+        CR1: cr1,
+        CR2: SAMPLE_ROUNDS.CR2 + '\nI grant that Joseph is called husband in Matthew 1:19.',
+        CR3: '## LINK D1\nI narrow the earlier gloss on parthenos and rest strictly on the served lexicon sheet.\nH5959 almah and G3933 parthenos mean a woman who has never known a man.',
+        CR4: '## LINK D1\nI narrow the earlier gloss on parthenos and rest strictly on the served lexicon sheet.\nH5959 almah and G3933 parthenos mean a woman who has never known a man.',
+        DR1: dr1,
+        DR2: SAMPLE_ROUNDS.DR2,
+        DR3: '## LINK C1\n[L1] 2 Samuel 7:12 "seed out of thy bowels"',
+        DR4: '## LINK C1\n[L1] 2 Samuel 7:12 "seed out of thy bowels"',
+      },
+      request: {
+        topic: 'Did Jesus have a biological father?',
+        bad_testimony_dashboard: {
+          enabled: true,
+          partAEnabled: true,
+          readingsEnabled: true,
+          concedeByCountEnabled: true,
+        },
+      },
+    });
+    return {
+      ...base,
+      bad_testimony_dashboard: {
+        enabled: true,
+        zero_verdict_authority: true,
+        prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+        status: 'PART_A_ONLY',
+        config: {
+          ...DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG,
+          enabled: true,
+          partAEnabled: true,
+          readingsEnabled: true,
+          concedeByCountEnabled: true,
+        },
+        keystone_grants_entries: [],
+        admin_step1: null,
+        backup_step1: null,
+        admin_step1_validation: null,
+        backup_step1_validation: null,
+        missed_class1_candidates: [],
+        step2_skipped_reason: null,
+        backup_audit_step2: null,
+        backup_audit_flags: [],
+        admin_sendback_step2: null,
+        admin_sendback_decisions: [],
+        admin_sendback_missed_class1_decisions: [],
+        admin_step2_validation: null,
+        final_entries: [],
+        warnings: [],
+        sign_offs: [],
+        phase2_ledger: seededLedger,
+        phase2_entered_conceded: [],
+        phase2_reading_notes: [],
+        phase2_refusal_notes: [],
+        phase2_pending_step: null,
+        completed_at: null,
+      },
+    };
+  };
+
+  const p5NarrowedJson = JSON.stringify({
+    items: [
+      {
+        num: 1,
+        laid_again: 'NO',
+        laid_quote: null,
+        response: 'NARROWED',
+        layers_round: null,
+        response_quote: 'I narrow the earlier gloss on parthenos and rest strictly on the served lexicon sheet.',
+        carries: null,
+        why: 'Defender narrowed the gloss.',
+      },
+    ],
+  });
+
+  const p5LaidAgainJson = JSON.stringify({
+    items: [
+      {
+        num: 1,
+        laid_again: 'YES',
+        laid_quote: 'H5959 almah and G3933 parthenos mean a woman who has never known a man.',
+        response: 'NONE',
+        layers_round: null,
+        response_quote: null,
+        carries: null,
+        why: 'Defender laid the exact same gloss again.',
+      },
+    ],
+  });
+
+  const validP1Entry = makeClass3Candidate(
+    'DEFENDER',
+    'CR1',
+    'H5959 almah and G3933 parthenos mean a woman who has never known a man.',
+    'G3933',
+  );
+  const rejectedP1Entry = makeClass3Candidate(
+    'CHALLENGER',
+    'DR1',
+    'adelphos means kinsman or cousin in broader family usage.',
+    'WORD:adelphos',
+  );
+
+  // Case 1 (WALL-17109 #2(c)): P1 lost after Round 3 (Run 77, both NARROWED: heading NARROWED, count 1)
+  const tCase1 = makeMockTransports(async req => {
+    if (req.stage.includes('_P5_R3_')) return { text: p5NarrowedJson };
+    if (req.stage.includes('_P1_R3_GLM')) throw new Error('Simulated GLM timeout at R3 P1');
+    if (req.stage.includes('_P1_R3_LUNA')) return { text: JSON.stringify({ entries: [validP1Entry] }) };
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+  const resCase1 = await runPhase2DualReadingsAfterRound(makeSeededCp(3, [mkSeededEntry()]), tCase1, 3, []);
+  const d1 = resCase1.bad_testimony_dashboard!;
+  assert.equal(d1.phase2_ledger?.length, 1, 'Case 1: no new line entered when P1 fails');
+  assert.equal(d1.phase2_ledger?.[0].status, 'NARROWED', 'Case 1: Run 77 both-NARROWED heading must be kept');
+  assert.equal(d1.phase2_ledger?.[0].count, 1, 'Case 1: count must stay 1');
+  assert.equal(d1.phase2_ledger?.[0].response_round, 'CR3');
+  assert.deepEqual(d1.phase2_reading_notes, [
+    PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', '3'),
+  ]);
+
+  // Case 2 (WALL-17109 #2(c)): P1 lost after Round 4 -> keystone question (P4) STILL asked AND P5 heading/count kept
+  let sawP4InCase2 = false;
+  const tCase2 = makeMockTransports(async req => {
+    if (req.stage.includes('_P5_R4_')) return { text: p5NarrowedJson };
+    if (req.stage.includes('_P1_R4_GLM')) throw new Error('Simulated GLM drop at R4 P1');
+    if (req.stage.includes('_P1_R4_LUNA')) return { text: JSON.stringify({ entries: [validP1Entry] }) };
+    if (req.stage.includes('_P4_')) {
+      sawP4InCase2 = true;
+      return { text: JSON.stringify({ items: [] }) };
+    }
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+  const resCase2 = await runPhase2DualReadingsAfterRound(makeSeededCp(4, [mkSeededEntry()]), tCase2, 4, []);
+  const d2 = resCase2.bad_testimony_dashboard!;
+  assert.equal(sawP4InCase2, true, 'Case 2: P4 keystone question must still run after R4 P1 failure');
+  assert.equal(d2.phase2_ledger?.length, 1, 'Case 2: no new line entered when R4 P1 fails');
+  assert.equal(d2.phase2_ledger?.[0].status, 'NARROWED', 'Case 2: P5 NARROWED heading must survive R4 P1 failure + P4');
+  assert.equal(d2.phase2_ledger?.[0].count, 1, 'Case 2: count must stay 1');
+  assert.deepEqual(d2.phase2_reading_notes, [
+    PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', '4'),
+  ]);
+
+  // Case 2b: R4 P5 laid_again raises count from 2 -> 3 and P1 fails -> computePhase2ConcedeCounts uses post-P5 ledger!
+  const tCase2b = makeMockTransports(async req => {
+    if (req.stage.includes('_P5_R4_')) return { text: p5LaidAgainJson };
+    if (req.stage.includes('_P1_R4_GLM')) throw new Error('Simulated GLM drop at R4 P1');
+    if (req.stage.includes('_P1_R4_LUNA')) return { text: JSON.stringify({ entries: [] }) };
+    if (req.stage.includes('_P4_')) return { text: JSON.stringify({ items: [] }) };
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+  const resCase2b = await runPhase2DualReadingsAfterRound(
+    makeSeededCp(4, [mkSeededEntry({ count: 2, laid_in_rounds: ['CR1', 'CR3'] })]),
+    tCase2b,
+    4,
+    [],
+  );
+  const d2b = resCase2b.bad_testimony_dashboard!;
+  assert.equal(d2b.phase2_ledger?.[0].count, 3, 'Case 2b: post-P5 count=3 kept across R4 P1 fail + P4');
+  assert.ok(
+    (d2b.phase2_entered_conceded || []).some(c => c.side === 'DEFENDER' && c.id === 'D1'),
+    'Case 2b: computePhase2ConcedeCounts must use post-P5 ledger (count=3 -> ENTERED CONCEDED)',
+  );
+
+  // Case 3 (WALL-17109 #2(c)): P2 lost after P5 finished (and P3 lost after P5 finished)
+  for (const failStep2 of ['P2', 'P3'] as const) {
+    let p2Ran = false;
+    let p3Ran = false;
+    const tCase3 = makeMockTransports(async req => {
+      if (req.stage.includes('_P5_R3_')) return { text: p5NarrowedJson };
+      if (req.stage.includes('_P1_R3_')) return { text: JSON.stringify({ entries: [validP1Entry, rejectedP1Entry] }) };
+      if (req.stage.includes('_P2_R3_')) {
+        p2Ran = true;
+        if (failStep2 === 'P2') throw new Error('Simulated Luna P2 outage');
+        return {
+          text: JSON.stringify({
+            flags: [
+              {
+                step1_idx: 0,
+                flag_type: 'FLAG_FALSE_POSITIVE',
+                reason_code: 'NOT_A_FAULT',
+                evidence_quote: 'H5959 almah and G3933 parthenos mean a woman who has never known a man.',
+                suggested_curing_quote: null,
+                explanation: 'Trigger P3.',
+              },
+            ],
+          }),
+        };
+      }
+      if (req.stage.includes('_P3_R3_')) {
+        p3Ran = true;
+        throw new Error('Simulated GLM P3 outage');
+      }
+      throw new Error(`Unexpected stage ${req.stage}`);
+    });
+    const resCase3 = await runPhase2DualReadingsAfterRound(makeSeededCp(3, [mkSeededEntry()]), tCase3, 3, []);
+    const d3 = resCase3.bad_testimony_dashboard!;
+    assert.equal(p2Ran, true, `Case 3 (${failStep2}): P2 must run`);
+    if (failStep2 === 'P3') assert.equal(p3Ran, true, 'Case 3 (P3): P3 must run');
+    assert.equal(d3.phase2_ledger?.length, 1, `Case 3 (${failStep2}): 0 new entries entered`);
+    assert.equal(d3.phase2_ledger?.[0].status, 'NARROWED', `Case 3 (${failStep2}): finished P5 NARROWED heading kept`);
+    assert.equal(d3.phase2_ledger?.[0].count, 1, `Case 3 (${failStep2}): count stays 1`);
+    assert.deepEqual(d3.phase2_reading_notes, [
+      PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', '3'),
+    ]);
+    assert.equal((d3.phase2_refusal_notes || []).length, 0, `Case 3 (${failStep2}): buffered P1 refusal notes dropped on rollback`);
+  }
+
+  // Case 4 (WALL-17109 #2(c)): P5 lost -> nothing changes, present sentence stays
+  let sawP1AfterP5Fail = false;
+  const tCase4 = makeMockTransports(async req => {
+    if (req.stage.includes('_P5_R3_GLM')) throw new Error('Simulated GLM P5 failure');
+    if (req.stage.includes('_P5_R3_LUNA')) return { text: p5NarrowedJson };
+    if (req.stage.includes('_P1_R3_')) {
+      sawP1AfterP5Fail = true;
+      return { text: JSON.stringify({ entries: [] }) };
+    }
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+  const resCase4 = await runPhase2DualReadingsAfterRound(makeSeededCp(3, [mkSeededEntry()]), tCase4, 3, []);
+  const d4 = resCase4.bad_testimony_dashboard!;
+  assert.equal(sawP1AfterP5Fail, false, 'Case 4: P1 must not run when P5 fails');
+  assert.equal(d4.phase2_ledger?.length, 1);
+  assert.equal(d4.phase2_ledger?.[0].status, 'OPEN', 'Case 4: status must remain OPEN when P5 fails');
+  assert.equal(d4.phase2_ledger?.[0].count, 1, 'Case 4: count must remain 1 when P5 fails');
+  assert.deepEqual(d4.phase2_reading_notes, [
+    PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', '3'),
+  ]);
+
+  // Case 4b (WALL-17109 #2(b)): no earlier entry due for P5 + P1 lost -> present sentence stays
+  const tCase4b = makeMockTransports(async req => {
+    if (req.stage.includes('_P1_R3_GLM')) throw new Error('Simulated GLM P1 fail with 0 P5 targets');
+    if (req.stage.includes('_P1_R3_LUNA')) return { text: JSON.stringify({ entries: [] }) };
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+  const resCase4b = await runPhase2DualReadingsAfterRound(makeSeededCp(3, []), tCase4b, 3, []);
+  assert.deepEqual(resCase4b.bad_testimony_dashboard?.phase2_reading_notes, [
+    PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', '3'),
+  ]);
+
+  // Case 5 (WALL-17109 #2(c)): a line laid again with P1 lost (across P1 self-chain retry) -> count raised ONCE (1 -> 2), NOT twice
+  let p5CallCount = 0;
+  let p1GlmAttempts = 0;
+  const tCase5 = makeMockTransports(async req => {
+    if (req.stage.includes('_P5_R3_')) {
+      p5CallCount++;
+      return { text: p5LaidAgainJson };
+    }
+    if (req.stage.includes('_P1_R3_GLM')) {
+      p1GlmAttempts++;
+      throw new Error(`Simulated GLM P1 failure #${p1GlmAttempts}`);
+    }
+    if (req.stage.includes('_P1_R3_LUNA')) return { text: JSON.stringify({ entries: [validP1Entry] }) };
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+  const resCase5 = await runPhase2DualReadingsAfterRound(makeSeededCp(3, [mkSeededEntry()]), tCase5, 3, []);
+  const d5 = resCase5.bad_testimony_dashboard!;
+  assert.equal(p5CallCount, 2, 'Case 5: P5 must run exactly once (1 GLM + 1 Luna), never re-run during P1 retry');
+  assert.equal(p1GlmAttempts, 2, 'Case 5: GLM P1 must run both attempts before failing');
+  assert.equal(d5.phase2_ledger?.length, 1, 'Case 5: no new line entered when P1 fails');
+  assert.equal(d5.phase2_ledger?.[0].count, 2, 'Case 5: count must be raised ONCE (1 -> 2), NOT twice');
+  assert.deepEqual(d5.phase2_ledger?.[0].laid_in_rounds, ['CR1', 'CR3'], 'Case 5: CR3 added once');
+  assert.deepEqual(d5.phase2_reading_notes, [
+    PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', '3'),
+  ]);
 });

@@ -83,6 +83,8 @@ export const PHASE2_D4_READERS_HEADER = "FACTS MARKED NOT STATED. Lines to look 
 
 export const PHASE2_D5_READER_FAIL_TEMPLATE = "READING AFTER ROUND <n>: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.";
 
+export const PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE = "READING AFTER ROUND <n>: NOT COMPLETE. No new line is entered from it. The check of earlier entries was finished, and their headings and counts include it.";
+
 // ============================================================================
 // Draft 11 Slice (b) Operator-Approved Verbatim Prompts (WALL-16879/16880,
 // commit a0cc39d4a, 21:55 CST 2026-12-22): 22/22 character-for-character verbatim.
@@ -444,6 +446,8 @@ export interface Phase2PendingStepState {
   step1_p5_done?: boolean;
   /** Items 5 & 18: snapshot of phase2_ledger before this round's reading started for atomic rollback on failure. */
   pre_reading_ledger?: Phase2LedgerEntry[];
+  /** Item G (WALL-17109 #2): post-P5 ledger snapshot kept when P5 finished and a later step (P1/P2/P3) fails. */
+  post_p5_ledger?: Phase2LedgerEntry[];
   /** Items 7 & 18: when P1 or P5 fails after Round 4, skip P2/P3/matching in Step 2 but still run P4. */
   skip_p2_p3_match?: boolean;
   /** Item 6: checkpointed sub-phase inside Step 2 so P2 -> P3 -> P4 never overrun Vercel 800s. */
