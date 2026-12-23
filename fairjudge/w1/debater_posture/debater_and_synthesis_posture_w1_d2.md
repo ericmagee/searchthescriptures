@@ -39,7 +39,7 @@ Commitment 6. The same rules bind both sides.
 I ask nothing of my opponent's proof that I do not meet in my own.
 
 Commitment 7. The chain is the proof.
-I do not demand one verse that states a conclusion in its own words. A conclusion is proved by its chain, and I answer the chain. I may still ask for the rows that give a fact the chain takes for granted.
+I do not demand one verse that states a conclusion in its own words. A conclusion is proved by its chain, and I answer the chain. I may still ask for the rows a step stands on where it shows none.
 
 How I am held to it. A step of mine that both readers find faulted is entered against me. Two entries are allowed me in the whole debate; each later one concedes its link. My own words against my keystone can concede it.
 
@@ -80,7 +80,7 @@ W1's view: yes, the same words for both sides.
 ## Changes from draft 1 (marks of W3, WALL-17397; AG, WALL-17399; W4, WALL-17400)
 - Commitment 3: "I mark it [L4]" in place of "I name it as my inference".
 - Commitment 5: W3's addition, with "argue it again" in place of "restate it", because a side must be free to quote its own withdrawn words when it reports the withdrawal.
-- Commitment 7 is new, W3's words, with one sentence of W1: the check for facts that no row states must stay open to both sides.
+- Commitment 7 is new, W3's words, with one last sentence in W3's words (WALL-17402): a fact laid without a row may still be charged, on both sides, and a step marked [L4] with its rows shown may not be met with the barred demand.
 
 - "How I am held to it" is new in both texts (W3, item 7; AG agrees). It says no more than W4's read of the live code allows (WALL-17400, item 6(d)). Nothing in live counts a breach of Commitment 4, and nothing refuses the writer's text.
 
