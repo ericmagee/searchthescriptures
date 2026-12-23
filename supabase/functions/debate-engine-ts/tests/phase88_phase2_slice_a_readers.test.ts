@@ -138,14 +138,14 @@ function mkEntry(
 }
 
 test('P88-1 (SLICE A VERBATIM PARITY & 7 DEFAULT-OFF SWITCHES): Exact Draft 11 a0cc39d4a MD5s for P1..P5, D4, D5 and all 7 Phase II switches default OFF', () => {
-  assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 6844);
-  assert.equal(md5(PHASE2_READER_P1_PROMPT), '258df02bc371d363c89980624ed1fe65');
-  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6495);
-  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), '7d444b4e8889fbdcf3a065642bd3576e');
-  assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7005);
-  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), '2e728672af846d695980d3c99988cad5');
-  assert.equal(Buffer.byteLength(PHASE2_KEYSTONE_P4_PROMPT, 'utf8'), 654);
-  assert.equal(md5(PHASE2_KEYSTONE_P4_PROMPT), '45355e45247ed69e41fa237f93c4f716');
+  assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 6968);
+  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
+  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6729);
+  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
+  assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7129);
+  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
+  assert.equal(Buffer.byteLength(PHASE2_KEYSTONE_P4_PROMPT, 'utf8'), 688);
+  assert.equal(md5(PHASE2_KEYSTONE_P4_PROMPT), '65070f7e1084f9f9ef3572d7bb2626e3');
   assert.equal(Buffer.byteLength(PHASE2_RESPONSE_P5_PROMPT, 'utf8'), 1998);
   assert.equal(md5(PHASE2_RESPONSE_P5_PROMPT), '4e6b38e7f3276f16894f4807c48622b6');
   assert.equal(Buffer.byteLength(PHASE2_D4_READERS_HEADER, 'utf8'), 109);
@@ -1422,6 +1422,15 @@ test('P88-12 (ITEMS 14, 15a, 15b & WALL-16906): Exact stored-run Part A & P4 che
   assert.equal(ks73[1].other_side_called_grants.length, 12, 'Item 14: Run 73 Challenger other_side_called_grants === 12');
   assert.equal(ks74[0].other_side_called_grants.length, 15, 'Item 14: Run 74 Defender other_side_called_grants === 15');
 
+  // The keystone question carries the OTHER side's keystone, whole, for each side.
+  for (const [own, other] of [[ks72[0], ks72[1]], [ks72[1], ks72[0]]]) {
+    const p = buildUserPromptP4Keystone(own.side, own, ts72.rounds, other);
+    assert.ok(
+      p.includes(`OTHER SIDE'S KEYSTONE (${other.keystone_id}, [${other.keystone_round}]): "${other.keystone_line}"`),
+      `P4 for ${own.side} must carry the other side's keystone`,
+    );
+  }
+  assert.ok(buildUserPromptP4Keystone('DEFENDER', ks72[0], ts72.rounds, null).includes("OTHER SIDE'S KEYSTONE: "));
   const p4Prompt72 = buildUserPromptP4Keystone('DEFENDER', ks72[0], ts72.rounds);
   for (const og of ks72[0].other_side_called_grants) {
     assert.ok(p4Prompt72.includes(`${og.num}. [${og.round}]`), `Item 14: P4 prompt must include other_side_called_grant #${og.num}`);

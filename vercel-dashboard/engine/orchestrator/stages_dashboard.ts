@@ -1986,7 +1986,12 @@ export async function stagePhase2ReadingsStep2(
           ...ke.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
         ].sort((a, b) => a.num - b.num);
         if (candidateLines.length === 0) return;
-        const p4UserPrompt = buildUserPromptP4Keystone(ke.side, ke, cappedRounds);
+        const p4UserPrompt = buildUserPromptP4Keystone(
+          ke.side,
+          ke,
+          cappedRounds,
+          keystoneGrantsEntries.find(o => o.side !== ke.side) || null,
+        );
         const [glmP4, lunaP4] = await Promise.all([
           callDashboardModelWithRetry(
             cappedCp,
