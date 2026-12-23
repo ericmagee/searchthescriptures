@@ -25,6 +25,8 @@ import {
   PHASE2_A2_REASON_NEW,
   PHASE2_A3_COMPACTNESS_NEW,
   PHASE2_A4_SEND_BACK_TAIL,
+  PHASE2_B1_BAD_TESTIMONY_RULE,
+  PHASE2_B2_KEYSTONE_CONCEDE_RULE,
   PHASE2_B3_CONCEDE_ANSWERS_RULE,
   PHASE2_N5_INSPECTION_ADDITION,
   PHASE2_S1_STATEMENT_ADDITION,
@@ -245,19 +247,27 @@ export function buildJudgesInspectionBlock(n5Active = false): string {
   return n5Active ? `${JUDGES_INSPECTION} ${PHASE2_N5_INSPECTION_ADDITION}` : JUDGES_INSPECTION;
 }
 
+export interface Phase2CommitmentFlags {
+  statementHeldAgainstGradesEnabled?: boolean;
+  concedeByCountEnabled?: boolean;
+  acknowledgmentEnabled?: boolean;
+}
+
 /**
- * Draft 11 S6 + A6 (Part Three #13 / M-1): returns `POSTURE_PART2` unchanged when all Phase II
- * switches are OFF (0-byte diff); when ON, appends verbatim S6 at Commitment 4 and verbatim A6
- * at Commitments 1, 9, and 15 so code never cites an unsigned sentence.
+ * Shared Draft 11 S6 + A6 commitment patcher used for BOTH `POSTURE_PART2` (judges) and
+ * `JUDGE_ENFORCER_JAGR` (enforcers). Returns `baseText` unchanged when all switches are OFF
+ * (0-byte diff). Uses the unique Commitment 15 tail anchor so `A6_COMMITMENT15_ADD` lands
+ * strictly at the end of Commitment 15 (never Commitment 14).
  */
-export function getPhase2CommitmentsText(
+function applyPhase2CommitmentEdits(
+  baseText: string,
   statementHeldAgainstGradesEnabled = false,
   concedeByCountEnabled = false,
   acknowledgmentEnabled = false,
 ): string {
-  let out = POSTURE_PART2;
+  let out = baseText;
   if (statementHeldAgainstGradesEnabled) {
-    const c4Anchor = 'A test you apply to one side\'s link you apply to the other side\'s link on the same collision line.';
+    const c4Anchor = "A test you apply to one side's link you apply to the other side's link on the same collision line.";
     if (out.includes(c4Anchor)) {
       out = out.replace(c4Anchor, `${c4Anchor} ${PHASE2_S6_COMMITMENT4_ADD}`);
     }
@@ -267,7 +277,7 @@ export function getPhase2CommitmentsText(
     if (out.includes(c1Anchor)) {
       out = out.replace(c1Anchor, `${c1Anchor} ${PHASE2_A6_COMMITMENT1_ADD}`);
     }
-    const c15Anchor = 'This binds both sides alike.';
+    const c15Anchor = 'this is a concession, not a broken link. This binds both sides alike.';
     if (out.includes(c15Anchor)) {
       out = out.replace(c15Anchor, `${c15Anchor} ${PHASE2_A6_COMMITMENT15_ADD}`);
     }
@@ -278,6 +288,42 @@ export function getPhase2CommitmentsText(
     }
   }
   return out;
+}
+
+/**
+ * Draft 11 S6 + A6 (Part Three #13 / M-1): returns `POSTURE_PART2` unchanged when all Phase II
+ * switches are OFF (0-byte diff); when ON, appends verbatim S6 at Commitment 4 and verbatim A6
+ * at Commitments 1, 9, and 15 so code never cites an unsigned sentence.
+ */
+export function getPhase2CommitmentsText(
+  statementHeldAgainstGradesEnabled = false,
+  concedeByCountEnabled = false,
+  acknowledgmentEnabled = false,
+): string {
+  return applyPhase2CommitmentEdits(
+    POSTURE_PART2,
+    statementHeldAgainstGradesEnabled,
+    concedeByCountEnabled,
+    acknowledgmentEnabled,
+  );
+}
+
+/**
+ * Draft 11 S6 + A6 for `JUDGE_ENFORCER_JAGR`: returns `JUDGE_ENFORCER_JAGR` unchanged when all
+ * Phase II switches are OFF (0-byte diff); when ON, mirrors S6 (Commitment 4) and A6
+ * (Commitments 1, 9, 15) into the Enforcer's copy of the Judges' Agreement.
+ */
+export function getPhase2EnforcerJagrText(
+  statementHeldAgainstGradesEnabled = false,
+  concedeByCountEnabled = false,
+  acknowledgmentEnabled = false,
+): string {
+  return applyPhase2CommitmentEdits(
+    JUDGE_ENFORCER_JAGR,
+    statementHeldAgainstGradesEnabled,
+    concedeByCountEnabled,
+    acknowledgmentEnabled,
+  );
 }
 
 /**
@@ -785,12 +831,20 @@ export function buildJudgeEnforcerRoundsPrefix(
  */
 export function buildEnforcerSystemPrefix(
   rounds: Record<string, string | null | undefined>,
+  phase2Flags?: Phase2CommitmentFlags,
 ): string {
   // Wave BI (`v0.72.0` / Part B6): `JUDGE_ENFORCER_SYS` already starts with
   // `JUDGE_ENFORCER_OPERATOR_MANTRA + '\n\n'`, so emit it 1x cleanly (removing the 2x dupe).
+  const jagr = phase2Flags
+    ? getPhase2EnforcerJagrText(
+        Boolean(phase2Flags.statementHeldAgainstGradesEnabled),
+        Boolean(phase2Flags.concedeByCountEnabled),
+        Boolean(phase2Flags.acknowledgmentEnabled),
+      )
+    : JUDGE_ENFORCER_JAGR;
   return (
     JUDGE_ENFORCER_SYS +
-    JUDGE_ENFORCER_JAGR +
+    jagr +
     '\n\n' +
     JUDGE_ENFORCER_RULES +
     '\n\n' +
@@ -807,10 +861,11 @@ export function buildJudgeEnforcerMessages(
   rounds: Record<string, string | null | undefined>,
   itemsText: string,
   pointsAtIssue?: string | null,
+  phase2Flags?: Phase2CommitmentFlags,
 ): Array<{ role: string; content: string }> {
   const pai = pointsAtIssue && pointsAtIssue.trim() ? `POINTS AT ISSUE:\n${pointsAtIssue.trim()}\n\n` : '';
   return [
-    { role: 'system', content: buildEnforcerSystemPrefix(rounds) },
+    { role: 'system', content: buildEnforcerSystemPrefix(rounds, phase2Flags) },
     { role: 'user', content: JUDGE_ENFORCER_USER_ROLE_REMINDER + '\n\n' + pai + itemsText },
   ];
 }
@@ -820,9 +875,17 @@ export function buildJudgeEnforcerMessages(
  */
 export function buildEnforcerFollowupMessages(
   itemsText: string,
+  phase2Flags?: Phase2CommitmentFlags,
 ): Array<{ role: string; content: string }> {
+  const jagr = phase2Flags
+    ? getPhase2EnforcerJagrText(
+        Boolean(phase2Flags.statementHeldAgainstGradesEnabled),
+        Boolean(phase2Flags.concedeByCountEnabled),
+        Boolean(phase2Flags.acknowledgmentEnabled),
+      )
+    : JUDGE_ENFORCER_JAGR;
   return [
-    { role: 'system', content: ENFORCER_FOLLOWUP_SYS + JUDGE_ENFORCER_JAGR },
+    { role: 'system', content: ENFORCER_FOLLOWUP_SYS + jagr },
     { role: 'user', content: ENFORCER_FOLLOWUP_RULES + '\n\n' + itemsText },
   ];
 }
@@ -873,9 +936,10 @@ export function buildSendBackUserPrompt(
 export function buildRereadMessages(
   rounds: Record<string, string | null | undefined>,
   itemsBlock: string,
+  phase2Flags?: Phase2CommitmentFlags,
 ): Array<{ role: string; content: string }> {
   return [
-    { role: 'system', content: buildEnforcerSystemPrefix(rounds) },
+    { role: 'system', content: buildEnforcerSystemPrefix(rounds, phase2Flags) },
     { role: 'user', content: REREAD_HEAD + '\n\n' + itemsBlock },
   ];
 }
@@ -1274,6 +1338,9 @@ export function buildPhase2JudgeCall1Messages(
     '',
     'CALL 1 (BEFORE ANY GRADE): Write ONLY THE ACKNOWLEDGMENT and THE STATEMENT in strict JSON. Do NOT write grades yet; your statement will be sealed and served back to you in Call 2.',
     ...(ackRule ? ['', ackRule] : []),
+    ...(cfg.concedeByCountEnabled
+      ? ['', PHASE2_B1_BAD_TESTIMONY_RULE, '', PHASE2_B2_KEYSTONE_CONCEDE_RULE]
+      : []),
     '',
     stmtRule,
     '',
@@ -1344,7 +1411,14 @@ export function buildPhase2JudgeCall2UserPrompt(
     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
   ];
   if (cfg.concedeByCountEnabled) {
-    parts.push('', buildPhase2B3RuleText('judge'));
+    parts.push(
+      '',
+      PHASE2_B1_BAD_TESTIMONY_RULE,
+      '',
+      PHASE2_B2_KEYSTONE_CONCEDE_RULE,
+      '',
+      buildPhase2B3RuleText('judge'),
+    );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
     parts.push('', PHASE2_S4_STATEMENT_ANSWERS_RULE);
@@ -1467,7 +1541,12 @@ export function buildCentralEnforcerMessages(
     '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.',
     '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
     '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
-    ...(p2Concede ? ['5d. ' + buildPhase2B3RuleText('central_enforcer')] : []),
+    ...(p2Concede
+      ? [
+          '5d. ' + PHASE2_B1_BAD_TESTIMONY_RULE + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
+          '5e. ' + buildPhase2B3RuleText('central_enforcer'),
+        ]
+      : []),
     '6. STRICT ALLOWED GRADES BY `kind` (never mix enums across kinds):',
     '   - `kind: "link"`: `STANDS | NARROWED_SPARED | CONCEDED | UNFOOTED_L4`',
     '   - `kind: "answer_check"`: `MEETS | MISSES | UNANSWERED` (NEVER emit `UNDERDETERMINED` on an `answer_check`)',
@@ -1643,7 +1722,12 @@ export function buildFinalOversightMessages(
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`): When a judge silently omitted a Central Enforcer disagreement in Reconsideration without a four-layer `HOLD` refutation, verify its adverse grade strictly against the transcript and VETO if ungrounded.',
     '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with a Central Enforcer reversal -- including any `0/3`-blind `answer_check` `MISSES` reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding. Before approving any `blind_majority_disagreed` `MISSES` or break reversal, verify the answering side\'s full laid block in the transcript and VETO if `quoted_answer` or the rationale omits laid `[L1]-[L3]` witnesses that answer the charge or applies an asymmetric standard across Defender and Challenger.',
     ...(p2Ack ? ['- ' + buildPhase2A1RuleText('final_oversight')] : []),
-    ...(p2Concede ? ['- ' + buildPhase2B3RuleText('final_oversight')] : []),
+    ...(p2Concede
+      ? [
+          '- ' + PHASE2_B1_BAD_TESTIMONY_RULE + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
+          '- ' + buildPhase2B3RuleText('final_oversight'),
+        ]
+      : []),
     ...(p2Viol && (phase2Opts?.readingViolationsToReview?.length || 0) > 0
       ? [
           '- READING-BASED VIOLATION REVIEW (V4): For each reading-based statement of violation below (with the judge\'s answer), emit UPHELD or NOT UPHELD in `violation_reviews` by `seat` and `num`, with your `reason` from the judge\'s words. A statement proved by code is not put to you.',

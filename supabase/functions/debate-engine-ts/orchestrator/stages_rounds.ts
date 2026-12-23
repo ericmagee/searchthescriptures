@@ -1,6 +1,11 @@
 import {
+  applyPhase2DebaterRoundUserPrompt,
+  applyPhase2DebaterSystemPrompt,
+  dedupServedLexiconSheet,
+  formatDebaterOpenEntriesBlock,
   isBadTestimonyDashboardEnabled,
   resolveBadTestimonyDashboardConfig,
+  type BadTestimonySide,
 } from '../core/bad_testimony_dashboard.ts';
 import {
   buildCloseEnforcerSkippedRecord,
@@ -17,6 +22,7 @@ import {
 import {
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
+  extractAllCanonicalKjvRefs,
   extractFourLayerVerseRefs,
 } from '../core/panel_pipeline.ts';
 import { isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
@@ -69,6 +75,7 @@ import {
   formatL2Sheet,
   formatVerseSheet,
   MEMBER_SYNTHESIS_SYS,
+  ORACLE_OPERATOR_ANCHOR,
   type CloseEnforcerCandidate,
 } from '../prompts/intake_prompts.ts';
 import {
@@ -77,6 +84,7 @@ import {
   injectEnforcerPostureTurns,
   JUDGE_ENFORCER_OPERATOR_MANTRA,
   JUDGE_ENFORCER_SYS,
+  type Phase2CommitmentFlags,
 } from '../prompts/panel_prompts.ts';
 import { runErgoOversightGate } from './stages_panel.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
@@ -2571,6 +2579,23 @@ export function resolveBioFatherTopicGate(
   };
 }
 
+function getPhase2CommitmentFlagsForRoundsCp(cp: DebateCheckpoint): Phase2CommitmentFlags | undefined {
+  const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!btdCfg.enabled) return undefined;
+  if (
+    !btdCfg.statementHeldAgainstGradesEnabled &&
+    !btdCfg.concedeByCountEnabled &&
+    !btdCfg.acknowledgmentEnabled
+  ) {
+    return undefined;
+  }
+  return {
+    statementHeldAgainstGradesEnabled: btdCfg.statementHeldAgainstGradesEnabled,
+    concedeByCountEnabled: btdCfg.concedeByCountEnabled,
+    acknowledgmentEnabled: btdCfg.acknowledgmentEnabled,
+  };
+}
+
 function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
   const formatted = cp.arsenal_raw
     ? {
@@ -2580,8 +2605,10 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
       }
     : formatArsenalBlocks(cp.arsenal);
   const topicGate = resolveBioFatherTopicGate(cp);
+  const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const debatersEntriesEnabled = Boolean(btdCfg.enabled && btdCfg.debatersEntriesEnabled);
 
-  return buildInitSystemPrompts({
+  const built = buildInitSystemPrompts({
     topic: cp.request.topic,
     defenderProfile: cp.request.defender.profile,
     challengerProfile: cp.request.challenger.profile,
@@ -2594,6 +2621,12 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
     includeRev49SummaryTag: true,
     isBioFatherTopic: topicGate.serve,
   });
+  if (!debatersEntriesEnabled) return built;
+  return {
+    ...built,
+    dsys: applyPhase2DebaterSystemPrompt(built.dsys, cp.request.defender.profile, true, ORACLE_OPERATOR_ANCHOR),
+    csys: applyPhase2DebaterSystemPrompt(built.csys, cp.request.challenger.profile, true, ORACLE_OPERATOR_ANCHOR),
+  };
 }
 
 /**
@@ -2738,7 +2771,63 @@ export async function stageSingleRound(
     cp.mid_debate_grants,
   );
 
-  const userPrompt = buildRoundUserPrompt({
+  // Draft 11 Slice (c) C2 (`YOUR OPEN ENTRIES`): strictly gated behind default-OFF
+  // `enabled && debatersEntriesEnabled` for Rounds 3 & 4 ONLY (`D3`, `C3`, `D4`, `C4`).
+  // Strictly own-side OPEN entries only; zero opponent entries, zero corpus rows.
+  let openEntriesBlock = '';
+  if (roundKey === 'D3' || roundKey === 'C3' || roundKey === 'D4' || roundKey === 'C4') {
+    const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+    if (btdCfg.enabled && btdCfg.debatersEntriesEnabled) {
+      const sideUpper: BadTestimonySide = spec.side === 'defender' ? 'DEFENDER' : 'CHALLENGER';
+      const roundNum: 3 | 4 = roundKey === 'D3' || roundKey === 'C3' ? 3 : 4;
+      const kjvMap = new Map<string, string>();
+      for (const row of sheetRows) {
+        if (row && row.book && row.text) {
+          kjvMap.set(`${row.book} ${row.chapter}:${row.verse}`, row.text);
+        }
+      }
+      const ownOpenEntries = (cp.bad_testimony_dashboard?.phase2_ledger || []).filter(
+        e => e.side === sideUpper && e.status === 'OPEN',
+      );
+      if (ownOpenEntries.length > 0 && transports.db.readVersesByRefs) {
+        const missingRefs: VerseRef[] = [];
+        const seenMissing = new Set<string>();
+        for (const e of ownOpenEntries) {
+          const cardText = `${e.card?.l1_verse || ''} ${e.card?.l3_support || ''}`;
+          for (const ref of extractAllCanonicalKjvRefs(cardText)) {
+            const key = `${ref.book} ${ref.chapter}:${ref.verse}`;
+            if (!kjvMap.has(key) && !seenMissing.has(key)) {
+              seenMissing.add(key);
+              missingRefs.push({ book: ref.book, chapter: ref.chapter, verse: ref.verse });
+            }
+          }
+        }
+        if (missingRefs.length > 0) {
+          const extraRows = await transports.db.readVersesByRefs(missingRefs);
+          for (const row of extraRows) {
+            if (row && row.book && row.text) {
+              kjvMap.set(`${row.book} ${row.chapter}:${row.verse}`, row.text);
+            }
+          }
+        }
+      }
+      const mergedL2Sheets: Record<string, string> = {
+        ...(cp.l2_sheets || {}),
+        ...(l2SheetText ? { [roundKey]: l2SheetText } : {}),
+      };
+      const lexMap = dedupServedLexiconSheet(mergedL2Sheets).map;
+      openEntriesBlock = formatDebaterOpenEntriesBlock(
+        cp.bad_testimony_dashboard,
+        sideUpper,
+        roundNum,
+        kjvMap,
+        lexMap,
+        cp.rounds,
+      );
+    }
+  }
+
+  const rawUserPrompt = buildRoundUserPrompt({
     roundKey,
     topic: cp.request.topic,
     dpos: initPrompts.dpos,
@@ -2750,6 +2839,9 @@ export async function stageSingleRound(
     l2SheetText,
     extras,
   });
+  const userPrompt = openEntriesBlock
+    ? applyPhase2DebaterRoundUserPrompt(rawUserPrompt, roundKey, openEntriesBlock)
+    : rawUserPrompt;
 
   // Provider-aware __ZH multi-turn history per side (non-system turns; trims overly long legacy histories cleanly)
   const hist = cp.conversation_history || { defender: [], challenger: [] };
@@ -4257,7 +4349,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
 
   const messages = injectEnforcerPostureTurns(
     [
-      { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+      { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds, getPhase2CommitmentFlagsForRoundsCp(cp)) },
       { role: 'user', content: userPrompt },
     ],
     cp.enforcer_posture_exchanges?.[primarySeat.seat],
@@ -9503,7 +9595,7 @@ export async function stagePrePanelAssumeAndSyn(
       // `buildEnforcerSystemPrefix(cp.rounds)` on the shared `judge_enforcer` warm-cache key
       // so `sol62` has full KJV verse text from the rounds in context (`85939-85941`) and hits warm cache.
       const synCacheKey = `${cp.run_token}:judge_enforcer:${enfSeat.seat}`;
-      const synSysPrompt = buildEnforcerSystemPrefix(cp.rounds);
+      const synSysPrompt = buildEnforcerSystemPrefix(cp.rounds, getPhase2CommitmentFlagsForRoundsCp(cp));
       const synBaseMsgs = injectEnforcerPostureTurns(
         [
           { role: 'system', content: synSysPrompt },

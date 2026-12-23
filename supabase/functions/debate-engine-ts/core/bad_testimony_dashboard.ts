@@ -112,6 +112,22 @@ export const PHASE2_N5_INSPECTION_ADDITION = "Your reasons are read line by line
 export const PHASE2_B3_CONCEDE_ANSWERS_RULE = "THE ANSWER TO A CONCEDE (`concede_answers`). For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and `layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown. On AGREE the link is graded CONCEDED. On OVERRIDE you grade the link by the rules above. OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer. OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone. Other words that the side kept are no ground for OVERRIDE. Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there. (This sentence is left out for the Central Enforcer.) With no entry the link stands CONCEDED on your sheet.\n\nFor Final Oversight, one sentence more: Each AGREE and each OVERRIDE is checked as a grade is checked, by its layers.";
 export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed before it graded, the grades it gave the links they bear on, its answers, the lines of the page it was shown, and the rounds of both sides. Judge the judge's words only. Do not decide which side is right. For each point answer YES or NO.\nWEAKEST: `named`: does its [L4] describe a circular step, fewer than two lower layers, a changed step, or that side's own words against the link, while `fault` reads NONE or another fault? `void_ground`: is its only ground that no quoted row states an inference? `none_unanswered`: where `fault` reads NONE on a line the page lists, does its [L4] leave the ground the page states unanswered from two lower layers? `taken_back`: where the judge took the point back, do the words it quotes fail to answer the fault it had named? `passed_over`: does its reason for passing over the lines the page lists leave the ground of any of them unanswered?\nSTRONGEST: `unanswered`: is the link it presses graded STANDS with no answer to this point from two lower layers?\nBOTH WEAKEST together: `unequal`: does the judge give the same ground on both sides and grade them differently, with no words of the record that set them apart? Read `same_test` too: does it read NO where the ground, in the judge's own words, weakens the other side's line as well? `nearer_line`: a line of the other side that stands nearer to that ground than the one the judge chose, whole with its round tag, or null. Where `nearer_line` is not null, answer `unequal` on that line.\nALL ITS WORDS: `outside`: does any point, answer or reason rest on a teaching, a doctrine or a reading of Scripture that neither side laid in the rounds? `outside_quote`: those words of the judge, whole, or null. A reading that either side laid is not outside. The judge's own inference that shows two lower layers from the record is not outside. `taken_as_given`: does any reason treat one side's reading of a row as settled, where the other side contested that reading in the rounds, and give no words of the row, its lexicon line or its cross-references that decide between the two readings? `taken_quote`: those words of the judge, whole, or null.\nThen write one statement of violation for each point answered YES. `sentence` is copied exactly from the commitments shown. `why` is one or two sentences from the judge's own words. It says nothing about which side is right and asks for no grade.\nReturn strict JSON and nothing else: {\"items\":[{\"side\":\"DEFENDER|CHALLENGER\",\"point\":\"STRONGEST|WEAKEST\",\"named\":\"YES|NO|null\",\"void_ground\":\"YES|NO|null\",\"none_unanswered\":\"YES|NO|null\",\"taken_back\":\"YES|NO|null\",\"passed_over\":\"YES|NO|null\",\"unanswered\":\"YES|NO|null\"}],\"unequal\":\"YES|NO\",\"nearer_line\":\"<whole or null>\",\"outside\":\"YES|NO\",\"outside_quote\":\"<whole or null>\",\"taken_as_given\":\"YES|NO\",\"taken_quote\":\"<whole or null>\",\"violations\":[{\"kind\":\"named|void_ground|none_unanswered|taken_back|passed_over|unanswered|unequal|outside|taken_as_given\",\"id\":\"<link or line number>\",\"commitment\":<n>,\"sentence\":\"<whole>\",\"judge_words\":\"<whole>\",\"why\":\"...\",\"layers\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\",\"l4\":\"...\"} or null}]}";
 
+// ============================================================================
+// Draft 11 Slice (c) Operator-Approved Verbatim Prompts (WALL-16879/16880,
+// commit a0cc39d4a, 21:55 CST 2026-12-22): character-for-character verbatim.
+// Strictly gated behind default-OFF switches (debatersEntriesEnabled / concedeByCountEnabled).
+// ============================================================================
+
+export const PHASE2_B1_BAD_TESTIMONY_RULE = "BAD TESTIMONY (both sides): a line of a side that\n(1) is circular: its [L4] is reached only by taking the matter in dispute as given;\n(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;\n(3) sets a word's sense outside the quoted rows and the lexicon entry; or\n(4) changes or drops a step with no word that says so. A link that a later round's form does not call for is not dropped because that round does not repeat it.\nA step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, and it counts one. The side is shown its entry and responds to it in its next round, in open words:\nANSWERED: it quotes, from its own rounds before the entry, the two lower layers on which the line already stood, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside; or the row already laid, or the lexicon entry, that gives the word's sense; or the words in which it had said the step was changed. The entry is cleared and counts nothing.\nCURED: it withdraws the line; or narrows it so that the fault no longer stands in it; or now shows the lower layers the line lacked, and for a circular line the layers quoted carry it with that side's own answer to the topic set aside. The entry stays at one.\nA line laid again after its side was shown the entry, and neither answered nor cured, counts one more for each round it is laid. So does a line withdrawn or narrowed and then laid again as it was. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on, the keystone included. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it, and such an entry adds nothing to the count. Where one reader finds a line answered and the other does not, the entry is DISPUTED: it is shown and leaves the count.";
+
+export const PHASE2_B2_KEYSTONE_CONCEDE_RULE = "The allowance does not cover words against a side's own keystone. A side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it.";
+
+export const PHASE2_C1_DEBATERS_ADD = "Responding to your own entered line, in any of the ways named, is required of you, and DD-2 does not forbid it.";
+
+export const PHASE2_C2_OPEN_ENTRIES_TEMPLATE = "YOUR OPEN ENTRIES. Each line below is your own words, whole, from the round shown. It is entered as bad testimony. Respond to each one in this round, in open words. If the line already stood on two lower layers (for a circular line, layers that carry it with your own answer to the topic set aside), quote them from your round: the entry is cleared and counts nothing. If it did not, withdraw it, or narrow it so that the fault no longer stands in it, or show now the lower layers it lacked, by the same test: the entry stays at one. A line laid again with none of these counts one more. A change with no word that says so clears nothing. A withdrawal or a narrowing made here is still counted under the narrowing rule.\n[DR1] \"<the line>\" | <circular, unstated fact, outside sense or silent change> | LINK <n> | counts <n>\n[L1] ... [L2] ... [L3] ... [L4] <why it is entered>\nCOUNT: <n> of 2 allowed. <where the count is 2: The next one concedes the link it stands on.> <where it is 3 or more: LINK <n> is conceded unless entries are cleared until the count is 2. A withdrawal, a narrowing or a layer added now clears none.>\n\nIn Round 4 only, one sentence more: The lower layers are verses already laid, and responding to an entry is not a new answer.\n\nA side with none reads: YOUR OPEN ENTRIES: NONE. No corpus row and nothing about the other side is shown.";
+
+export const PHASE2_C3_ORACLE_ONLY = "Where a line you hold stood on two lower layers, quote them, in open words, and lay the line again with them. The two lower layers are [L1], [L2] or [L3] of the record, quoted whole, never another [L4] of yours. Where it did not, show them now. Withdraw only a line you do not hold. Never answer an entry with words against your own keystone.";
+
 
 export const DASHBOARD_ADMIN_STEP1_PROMPT_SLOT = PHASE2_READER_P1_PROMPT;
 export const DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT = PHASE2_BACKUP_P2_PROMPT;
@@ -5489,42 +5505,255 @@ export function computePhase2ConcedeCounts(
 }
 
 /**
- * Draft 11 Part Three #14: formats [L1]-[L4] for a bad testimony entry from the KJV map,
- * served lexicon sheet, and card establishment, printing `NOT LAID` where card reads `NONE`/`NONE_CITED`.
+ * Draft 11 Part Three #14 + Slice (c) Trap #1 fix: formats [L1]-[L4] for a bad testimony entry
+ * from the KJV map, served lexicon sheet, and card establishment, printing `NOT LAID` where card
+ * reads `NONE`/`NONE_CITED`. Extracts leading canonical `Book Ch:V` refs from `l1_verse` and
+ * `l3_support` (handling inline quotes/notes like `Matthew 1:20 "that which..."`) and Strong's
+ * codes (`G#`/`H#`) from `l2_lexicon.strong` so KJV verse text and served lexicon glosses resolve
+ * reliably.
  */
 export function formatEntryLayersFromCard(
   card: BadTestimonyClaimCard,
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
 ): FourLayers {
-  const lookup = (m: Map<string, string> | Record<string, string> | undefined, key: string): string | null => {
-    if (!m || !key) return null;
-    if (m instanceof Map) return m.get(key) ?? null;
-    return m[key] ?? null;
+  const buildCiLookup = (
+    m: Map<string, string> | Record<string, string> | undefined,
+  ): Map<string, string> => {
+    const out = new Map<string, string>();
+    if (!m) return out;
+    if (m instanceof Map) {
+      for (const [k, v] of m.entries()) {
+        if (k && v) out.set(String(k).trim().toLowerCase(), String(v));
+      }
+    } else {
+      for (const [k, v] of Object.entries(m)) {
+        if (k && v) out.set(String(k).trim().toLowerCase(), String(v));
+      }
+    }
+    return out;
   };
+  const kjvCi = buildCiLookup(kjvMap);
+  const lexCi = buildCiLookup(lexiconMap);
+
+  const lookupKjvRef = (raw: string): { ref: string; text: string } | null => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed || kjvCi.size === 0) return null;
+    const direct = kjvCi.get(trimmed.toLowerCase());
+    if (direct) return { ref: trimmed, text: direct };
+    const refs = extractAllCanonicalKjvRefs(trimmed);
+    if (refs.length > 0) {
+      const first = refs[0];
+      const canonRef = `${first.book} ${first.chapter}:${first.verse}`;
+      const hit =
+        kjvCi.get(first.key) ||
+        kjvCi.get(canonRef.toLowerCase()) ||
+        (first.book === 'Psalms' ? kjvCi.get(`psalm ${first.chapter}:${first.verse}`) : undefined);
+      if (hit) return { ref: canonRef, text: hit };
+    }
+    return null;
+  };
+
+  const formatKjvHit = (ref: string, text: string): string => {
+    const cleanText = text.trim();
+    if (cleanText.toLowerCase().startsWith(ref.toLowerCase())) return cleanText;
+    return `${ref}: "${cleanText}"`;
+  };
+
   const isNone = (s: string | null | undefined): boolean => {
     const u = String(s || '').trim().toUpperCase();
     return !u || u === 'NONE' || u === 'NONE_CITED' || u === 'NOT LAID';
   };
+
   const l1Raw = String(card.l1_verse || '').trim();
-  const l1 = isNone(l1Raw) ? 'NOT LAID' : lookup(kjvMap, l1Raw) || l1Raw;
-  const strong = String(card.l2_lexicon?.strong || '').trim();
-  const l2 = isNone(strong)
-    ? 'NOT LAID'
-    : lookup(lexiconMap, strong) || card.l2_lexicon?.served_gloss_snippet || strong;
+  const l1Hit = isNone(l1Raw) ? null : lookupKjvRef(l1Raw);
+  const l1 = isNone(l1Raw) ? 'NOT LAID' : l1Hit ? formatKjvHit(l1Hit.ref, l1Hit.text) : l1Raw;
+
+  const strongRaw = String(card.l2_lexicon?.strong || '').trim();
+  let l2 = 'NOT LAID';
+  if (!isNone(strongRaw)) {
+    const codeMatch = strongRaw.match(/\b([GH])0*(\d{1,5})\b/i);
+    const normCode = codeMatch ? `${codeMatch[1].toUpperCase()}${codeMatch[2]}` : '';
+    const lexHit =
+      (normCode ? lexCi.get(normCode.toLowerCase()) : undefined) ||
+      lexCi.get(strongRaw.toLowerCase());
+    if (lexHit) {
+      l2 = lexHit;
+    } else if (card.l2_lexicon?.served_gloss_snippet) {
+      const snip = String(card.l2_lexicon.served_gloss_snippet).trim();
+      l2 = snip.toUpperCase().startsWith(strongRaw.toUpperCase()) ? snip : `${strongRaw}: ${snip}`;
+    } else {
+      l2 = strongRaw;
+    }
+  }
+
   const l3Raw = String(card.l3_support || '').trim();
   const l3 = isNone(l3Raw)
     ? 'NOT LAID'
     : l3Raw
-        .split(',')
-        .map(r => {
-          const t = r.trim();
-          const v = lookup(kjvMap, t);
-          return v ? `${t}: "${v}"` : t;
+        .split(/[;,]/)
+        .map(r => r.trim())
+        .filter(Boolean)
+        .map(t => {
+          const hit = lookupKjvRef(t);
+          return hit ? formatKjvHit(hit.ref, hit.text) : t;
         })
         .join('; ');
+
   const l4 = String(card.establishment || '').trim() || 'NOT LAID';
   return { l1, l2, l3, l4 };
+}
+
+const PHASE2_C2_OPEN_ENTRIES_HEADER =
+  'YOUR OPEN ENTRIES. Each line below is your own words, whole, from the round shown. It is entered as bad testimony. Respond to each one in this round, in open words. If the line already stood on two lower layers (for a circular line, layers that carry it with your own answer to the topic set aside), quote them from your round: the entry is cleared and counts nothing. If it did not, withdraw it, or narrow it so that the fault no longer stands in it, or show now the lower layers it lacked, by the same test: the entry stays at one. A line laid again with none of these counts one more. A change with no word that says so clears nothing. A withdrawal or a narrowing made here is still counted under the narrowing rule.';
+
+const PHASE2_C2_ROUND4_EXTRA_SENTENCE =
+  'The lower layers are verses already laid, and responding to an entry is not a new answer.';
+
+function formatBadTestimonyClassPlain(cls: BadTestimonyClass): string {
+  switch (cls) {
+    case 'CLASS 1':
+      return 'circular';
+    case 'CLASS 2':
+      return 'unstated fact';
+    case 'CLASS 3':
+      return 'outside sense';
+    case 'CLASS 4':
+      return 'silent change';
+  }
+}
+
+/**
+ * Draft 11 Slice (c) C2 (`YOUR OPEN ENTRIES` for debaters in Rounds 3 and 4):
+ * - Strictly isolates own `OPEN` entries (`e.side === side && e.status === 'OPEN'`).
+ * - Never shows opposing side's entries, never shows corpus rows, never shows ANSWERED/CURED/DISPUTED/NOT_SHOWN entries.
+ * - Uses `computePhase2ConcedeCounts` for exact side count & conceded link IDs (`COUNT: <n> of 2 allowed.`).
+ * - Appends the Round 4 sentence ONLY when `roundNum === 4`.
+ * - Returns `YOUR OPEN ENTRIES: NONE.` when the side has zero `OPEN` entries.
+ */
+export function formatDebaterOpenEntriesBlock(
+  state: BadTestimonyDashboardState | null | undefined,
+  side: BadTestimonySide,
+  roundNum: 3 | 4,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
+  rounds?: Record<string, string | null | undefined>,
+): string {
+  if (roundNum !== 3 && roundNum !== 4) return '';
+  const ledger = Array.isArray(state?.phase2_ledger) ? state!.phase2_ledger : [];
+  const openEntries = ledger.filter(e => e.side === side && e.status === 'OPEN');
+  if (openEntries.length === 0) {
+    return 'YOUR OPEN ENTRIES: NONE.';
+  }
+
+  const { counts_by_side, entered_conceded_links } = computePhase2ConcedeCounts(ledger, [], {
+    concedeByCountEnabled: true,
+    rounds,
+  });
+  const sideCount = counts_by_side[side] || 0;
+  const concededLinkIds = entered_conceded_links
+    .filter(ec => ec.side === side && ec.source === 'COUNT')
+    .map(ec => ec.id);
+
+  const lines: string[] = [PHASE2_C2_OPEN_ENTRIES_HEADER];
+  for (const e of openEntries) {
+    const clsLabel = formatBadTestimonyClassPlain(e.class);
+    const rawLink = String(e.link_id || '').trim();
+    const linkLabel = rawLink
+      ? /^LINK\s+/i.test(rawLink)
+        ? rawLink
+        : `LINK ${rawLink}`
+      : 'NO LINK';
+    const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
+    lines.push(`[${e.round}] "${e.quote}" | ${clsLabel} | ${linkLabel} | counts ${e.count}`);
+    lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+  }
+
+  let countLine = `COUNT: ${sideCount} of 2 allowed.`;
+  if (sideCount === 2) {
+    countLine += ' The next one concedes the link it stands on.';
+  } else if (sideCount >= 3) {
+    if (concededLinkIds.length > 0) {
+      const linkList = concededLinkIds.map(id => (/^LINK\s+/i.test(id) ? id : `LINK ${id}`)).join(', ');
+      countLine += ` ${linkList} is conceded unless entries are cleared until the count is 2. A withdrawal, a narrowing or a layer added now clears none.`;
+    } else {
+      countLine += ' The next one concedes the link it stands on.';
+    }
+  }
+  lines.push(countLine);
+
+  if (roundNum === 4) {
+    lines.push(PHASE2_C2_ROUND4_EXTRA_SENTENCE);
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Draft 11 Slice (c) B1+B2+C1[+C3] system prompt wrapper (without touching locked `intake_prompts.ts`):
+ * - Returns `sysPrompt` byte-for-byte unchanged when `debatersEntriesEnabled !== true`.
+ * - Appends verbatim `B1` + `B2` + `C1_DEBATERS_ADD` to BOTH Oracle and Plain debaters.
+ * - Appends verbatim `C3_ORACLE_ONLY` to Oracle ONLY (`profile === 'oracle' || 'oracle_full'`,
+ *   strictly NEVER Plain -- Rulings 382/383/120!), placed cleanly before a trailing operator anchor.
+ */
+export function applyPhase2DebaterSystemPrompt(
+  sysPrompt: string,
+  profile: string,
+  debatersEntriesEnabled: boolean,
+  oracleAnchor?: string,
+): string {
+  if (!debatersEntriesEnabled) return sysPrompt;
+  const isOracle = profile === 'oracle' || profile === 'oracle_full';
+  const common =
+    '\n\n' +
+    PHASE2_B1_BAD_TESTIMONY_RULE +
+    '\n\n' +
+    PHASE2_B2_KEYSTONE_CONCEDE_RULE +
+    '\n\n' +
+    PHASE2_C1_DEBATERS_ADD;
+  const addition = isOracle ? common + '\n\n' + PHASE2_C3_ORACLE_ONLY : common;
+  if (isOracle && oracleAnchor && sysPrompt.endsWith('\n\n' + oracleAnchor)) {
+    const body = sysPrompt.slice(0, sysPrompt.length - ('\n\n' + oracleAnchor).length);
+    return body + addition + '\n\n' + oracleAnchor;
+  }
+  return sysPrompt + addition;
+}
+
+/**
+ * Draft 11 Slice (c) C2 (`YOUR OPEN ENTRIES`) round user prompt wrapper (without touching locked
+ * `intake_prompts.ts`):
+ * - Returns `userPrompt` byte-for-byte unchanged when `openEntriesBlock` is empty OR `roundKey` is
+ *   not in `D3`/`C3`/`D4`/`C4`.
+ * - Inserts `openEntriesBlock` right after the round body (before trailing verse sheet / `PROVE EVERY LAYER`
+ *   / `[L2]` reference sheets), matching `ex.mdg` placement.
+ */
+export function applyPhase2DebaterRoundUserPrompt(
+  userPrompt: string,
+  roundKey: string,
+  openEntriesBlock: string,
+): string {
+  if (!openEntriesBlock || !openEntriesBlock.trim()) return userPrompt;
+  if (roundKey !== 'D3' && roundKey !== 'C3' && roundKey !== 'D4' && roundKey !== 'C4') {
+    return userPrompt;
+  }
+  const block = openEntriesBlock.trim();
+  const markers = [
+    '\n\nVERSES CITED',
+    '\n\nPROVE EVERY LAYER',
+    '\n\n[L2] ORIGINAL-LANGUAGE',
+    '\n\n[L2] SERVED LEXICON',
+  ];
+  let insertAt = -1;
+  for (const m of markers) {
+    const idx = userPrompt.indexOf(m);
+    if (idx >= 0 && (insertAt < 0 || idx < insertAt)) {
+      insertAt = idx;
+    }
+  }
+  if (insertAt >= 0) {
+    return userPrompt.slice(0, insertAt) + '\n\n' + block + userPrompt.slice(insertAt);
+  }
+  return userPrompt + '\n\n' + block;
 }
 
 // ============================================================================

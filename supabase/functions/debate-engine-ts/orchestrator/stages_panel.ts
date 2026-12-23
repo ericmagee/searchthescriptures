@@ -190,6 +190,7 @@ import {
   buildStatementRetryUserPrompt,
   buildVerdictLedgerJudgeMessages,
   getPhase2CommitmentsText,
+  type Phase2CommitmentFlags,
   JUDGES_NOTICE,
   JUDGES_INSPECTION,
   buildVerdictLedgerRetryUserPrompt,
@@ -8992,8 +8993,20 @@ export async function runErgoOversightGate(
     '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>\n\n' +
     itemsText;
 
+  const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
+    const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+    if (!btdCfg.enabled) return undefined;
+    if (!btdCfg.statementHeldAgainstGradesEnabled && !btdCfg.concedeByCountEnabled && !btdCfg.acknowledgmentEnabled) {
+      return undefined;
+    }
+    return {
+      statementHeldAgainstGradesEnabled: btdCfg.statementHeldAgainstGradesEnabled,
+      concedeByCountEnabled: btdCfg.concedeByCountEnabled,
+      acknowledgmentEnabled: btdCfg.acknowledgmentEnabled,
+    };
+  })();
   const baseMessages = [
-    { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+    { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds, p2CommitFlags) },
     { role: 'user', content: userPrompt },
   ];
 
@@ -9566,8 +9579,20 @@ export async function groundSendBackCandidatesWithEnforcer(
     '- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\n' +
     itemsText;
 
+  const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
+    const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+    if (!btdCfg.enabled) return undefined;
+    if (!btdCfg.statementHeldAgainstGradesEnabled && !btdCfg.concedeByCountEnabled && !btdCfg.acknowledgmentEnabled) {
+      return undefined;
+    }
+    return {
+      statementHeldAgainstGradesEnabled: btdCfg.statementHeldAgainstGradesEnabled,
+      concedeByCountEnabled: btdCfg.concedeByCountEnabled,
+      acknowledgmentEnabled: btdCfg.acknowledgmentEnabled,
+    };
+  })();
   const messages = [
-    { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+    { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds, p2CommitFlags) },
     { role: 'user', content: userPrompt },
   ];
 
@@ -10360,7 +10385,19 @@ async function runJudgeEnforcerForSeats(
           return `ITEM K${idx + 1}.1 (K-S3; seat ${e.seat}):\n${parts.join('\n')}`;
         })
         .join('\n\n');
-      const msgs = buildEnforcerFollowupMessages(itemsText);
+      const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
+        const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+        if (!btdCfg.enabled) return undefined;
+        if (!btdCfg.statementHeldAgainstGradesEnabled && !btdCfg.concedeByCountEnabled && !btdCfg.acknowledgmentEnabled) {
+          return undefined;
+        }
+        return {
+          statementHeldAgainstGradesEnabled: btdCfg.statementHeldAgainstGradesEnabled,
+          concedeByCountEnabled: btdCfg.concedeByCountEnabled,
+          acknowledgmentEnabled: btdCfg.acknowledgmentEnabled,
+        };
+      })();
+      const msgs = buildEnforcerFollowupMessages(itemsText, p2CommitFlags);
       ks3MsgsSent = msgs;
       let called: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
       try {
@@ -10560,7 +10597,17 @@ async function runJudgeEnforcerForSeats(
         .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
         .join('\n\n');
       const pointsAtIssue = collectBatchPointsAtIssue(batch);
-      const msgs = buildJudgeEnforcerMessages(cp.rounds, itemsText, pointsAtIssue);
+      const btdCfgJe = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+      const jeP2Flags: Phase2CommitmentFlags | undefined =
+        btdCfgJe.enabled &&
+        (btdCfgJe.statementHeldAgainstGradesEnabled || btdCfgJe.concedeByCountEnabled || btdCfgJe.acknowledgmentEnabled)
+          ? {
+              statementHeldAgainstGradesEnabled: btdCfgJe.statementHeldAgainstGradesEnabled,
+              concedeByCountEnabled: btdCfgJe.concedeByCountEnabled,
+              acknowledgmentEnabled: btdCfgJe.acknowledgmentEnabled,
+            }
+          : undefined;
+      const msgs = buildJudgeEnforcerMessages(cp.rounds, itemsText, pointsAtIssue, jeP2Flags);
       return {
         ids: batch.map(it => ({
           id: it.id,
@@ -10676,7 +10723,17 @@ async function runJudgeEnforcerForSeats(
                 .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
                 .join('\n\n');
               const retryPointsAtIssue = collectBatchPointsAtIssue(chunk);
-              const retryMsgs = buildJudgeEnforcerMessages(cp.rounds, retryText, retryPointsAtIssue);
+              const btdCfgRetry = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+              const retryP2Flags: Phase2CommitmentFlags | undefined =
+                btdCfgRetry.enabled &&
+                (btdCfgRetry.statementHeldAgainstGradesEnabled || btdCfgRetry.concedeByCountEnabled || btdCfgRetry.acknowledgmentEnabled)
+                  ? {
+                      statementHeldAgainstGradesEnabled: btdCfgRetry.statementHeldAgainstGradesEnabled,
+                      concedeByCountEnabled: btdCfgRetry.concedeByCountEnabled,
+                      acknowledgmentEnabled: btdCfgRetry.acknowledgmentEnabled,
+                    }
+                  : undefined;
+              const retryMsgs = buildJudgeEnforcerMessages(cp.rounds, retryText, retryPointsAtIssue, retryP2Flags);
               const stageTag = retryChunks.length > 1 ? `${enfStage}_RETRY_${chunkIdx + 1}` : `${enfStage}_RETRY`;
               try {
                 const rCall = await callEnforcerWithFailover(cp, transports, stageTag, 'judge_enforcer', retryMsgs);
@@ -10797,8 +10854,18 @@ async function runJudgeEnforcerForSeats(
           `Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE ENFORCER: <id> line per listed ID:\n\n` +
           (fmtPointsAtIssue ? `POINTS AT ISSUE:\n${fmtPointsAtIssue}\n\n` : '') +
           fmtErrorList;
+        const btdCfgFmt = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+        const fmtP2Flags: Phase2CommitmentFlags | undefined =
+          btdCfgFmt.enabled &&
+          (btdCfgFmt.statementHeldAgainstGradesEnabled || btdCfgFmt.concedeByCountEnabled || btdCfgFmt.acknowledgmentEnabled)
+            ? {
+                statementHeldAgainstGradesEnabled: btdCfgFmt.statementHeldAgainstGradesEnabled,
+                concedeByCountEnabled: btdCfgFmt.concedeByCountEnabled,
+                acknowledgmentEnabled: btdCfgFmt.acknowledgmentEnabled,
+              }
+            : undefined;
         const fmtRetryMsgs = [
-          { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+          { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds, fmtP2Flags) },
           { role: 'user', content: fmtRetryUser },
         ];
         try {
@@ -10927,7 +10994,7 @@ async function runJudgeEnforcerForSeats(
               `Keep your substantive ruling, [L1], [L2], and [L3] unchanged; ${L4_MAX_CHARS_RULE} Fix any listed OPEN/quote violation (use single quotes inside double quotes), replying with ONE ENFORCER: <id> line per listed ID:\n\n` +
               fmt2ErrorList;
             const fmt2Msgs = [
-              { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+              { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds, fmtP2Flags) },
               { role: 'user', content: fmt2User },
             ];
             try {
@@ -11680,7 +11747,17 @@ async function runSeatRereadAndGateFromPending(
             `THE REPLACED LINE: ${x.to}`,
         )
         .join('\n\n');
-    const rrMsgs = buildRereadMessages(cp.rounds, rrBlock);
+    const btdCfgRr = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+    const rrP2Flags: Phase2CommitmentFlags | undefined =
+      btdCfgRr.enabled &&
+      (btdCfgRr.statementHeldAgainstGradesEnabled || btdCfgRr.concedeByCountEnabled || btdCfgRr.acknowledgmentEnabled)
+        ? {
+            statementHeldAgainstGradesEnabled: btdCfgRr.statementHeldAgainstGradesEnabled,
+            concedeByCountEnabled: btdCfgRr.concedeByCountEnabled,
+            acknowledgmentEnabled: btdCfgRr.acknowledgmentEnabled,
+          }
+        : undefined;
+    const rrMsgs = buildRereadMessages(cp.rounds, rrBlock, rrP2Flags);
     const rrT0 = Date.now();
     let rrCalled: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
     try {
@@ -11768,7 +11845,7 @@ async function runSeatRereadAndGateFromPending(
           transports,
           `${stagePrefix}_REREAD_RETRY`,
           'judge_enforcer',
-          buildRereadMessages(cp.rounds, retryRrBlock),
+          buildRereadMessages(cp.rounds, retryRrBlock, rrP2Flags),
         );
         for (const c of rrRetryCall.costs) costs.push(c);
         rrFullReply = `${rrRes.text}\n\n[REREAD RETRY]\n${rrRetryCall.res.text}`;
