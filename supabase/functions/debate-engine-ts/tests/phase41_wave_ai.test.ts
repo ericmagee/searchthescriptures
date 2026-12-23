@@ -134,21 +134,28 @@ test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock unt
     'Plain Challenger csys sha256_16 must stay dccd71ee307d4073',
   );
 
-  const surfaces: Array<[string, string]> = [
+  const judgeSurfaces: Array<[string, string]> = [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
     ['POSTURE_PART2', POSTURE_PART2],
     ['PANEL_POSTURE_PROMPT', PANEL_POSTURE_PROMPT],
     ['CURE_RULE_GENERAL', CURE_RULE_GENERAL],
-    ['ENFORCER_FOLLOWUP_RULES', ENFORCER_FOLLOWUP_RULES],
     ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
-    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
-    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
-    ['REREAD_HEAD', REREAD_HEAD],
     ['SendBack', buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'test', four_layer_ok: true }])],
     ['Gate', buildGateUserPrompt([{ gid: 'G1', kind: 'K', src: 'S', why: 'W', four_layer_ok: true }], true)],
   ];
-  for (const [label, txt] of surfaces) {
+  for (const [label, txt] of judgeSurfaces) {
+    assert.ok(txt.includes('L4 field length MAX is 240 char.'), `${label} must carry L4 field length MAX is 240 char.`);
+    assert.ok(!txt.includes('100 characters MAX'), `${label} must NOT retain stale 100 characters MAX`);
+    assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX`);
+  }
+  const enforcerSurfaces: Array<[string, string]> = [
+    ['ENFORCER_FOLLOWUP_RULES', ENFORCER_FOLLOWUP_RULES],
+    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
+    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
+    ['REREAD_HEAD', REREAD_HEAD],
+  ];
+  for (const [label, txt] of enforcerSurfaces) {
     assert.ok(txt.includes('L4 field length MAX is 130 char.'), `${label} must carry L4 field length MAX is 130 char.`);
     assert.ok(!txt.includes('100 characters MAX'), `${label} must NOT retain stale 100 characters MAX`);
     assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX`);
@@ -189,7 +196,7 @@ test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock unt
       },
     } as unknown as OrchestratorTransports,
   );
-  assert.ok(captured.includes('L4 field length MAX is 130 char.') && captured.includes('6 verses MAX'));
+  assert.ok(captured.includes('L4 field length MAX is 240 char.') && captured.includes('6 verses MAX'));
 });
 
 // ============================================================================

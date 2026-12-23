@@ -411,21 +411,27 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
   //    carry BOTH 130 characters MAX ([L4]) and 6 verses MAX ([L3]).
   assert.equal(L4_MAX_CHARS, 130);
   assert.equal(L3_MAX_VERSES, 6);
-  const promptChecks: Array<[string, string]> = [
+  const judgePromptChecks: Array<[string, string]> = [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
     ['POSTURE_PART2', POSTURE_PART2],
     ['PANEL_POSTURE_PROMPT', PANEL_POSTURE_PROMPT],
     ['CURE_RULE_GENERAL', CURE_RULE_GENERAL],
-    ['ENFORCER_FOLLOWUP_RULES', ENFORCER_FOLLOWUP_RULES],
     ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
-    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
-    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
-    ['REREAD_HEAD', REREAD_HEAD],
     ['SendBack', buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-RES', reason: 'x', four_layer_ok: true }])],
     ['Gate', buildGateUserPrompt([{ gid: 'G1', kind: 'K', src: 'S', why: 'W', four_layer_ok: true }], true)],
   ];
-  for (const [label, txt] of promptChecks) {
+  for (const [label, txt] of judgePromptChecks) {
+    assert.ok(txt.includes('L4 field length MAX is 240 char.'), `${label} must carry L4 field length MAX is 240 char.`);
+    assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX`);
+  }
+  const enforcerPromptChecks: Array<[string, string]> = [
+    ['ENFORCER_FOLLOWUP_RULES', ENFORCER_FOLLOWUP_RULES],
+    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
+    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
+    ['REREAD_HEAD', REREAD_HEAD],
+  ];
+  for (const [label, txt] of enforcerPromptChecks) {
     assert.ok(txt.includes('L4 field length MAX is 130 char.'), `${label} must carry L4 field length MAX is 130 char.`);
     assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX`);
   }
@@ -486,8 +492,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     } as unknown as OrchestratorTransports,
   );
   assert.ok(
-    capturedPostureSent.includes('L4 field length MAX is 130 char.') && capturedPostureSent.includes('6 verses MAX'),
-    'Live acceptPostureForSeat prompt must carry both L4 field length MAX is 130 char. and 6 verses MAX',
+    capturedPostureSent.includes('L4 field length MAX is 240 char.') && capturedPostureSent.includes('6 verses MAX'),
+    'Live acceptPostureForSeat prompt must carry both L4 field length MAX is 240 char. and 6 verses MAX',
   );
 
   // 1. Exact 130-char boundary check: <= 130 chars PASSES, 131 chars FAILS and routes into mechanical retry!

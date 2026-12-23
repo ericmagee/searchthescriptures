@@ -148,7 +148,7 @@ test('WAQ-1: SERVICE_VERSION 0.53.0, all 24 approved L4 surfaces clean, [L3] & a
     true,
   );
   const curePrompt = buildPanelCureUserPrompt(
-    [{ rule: 'K-L4LEN', link: 'D1', line: 'D1 vs C1: [L4] overlong', why: L4_MAX_CHARS_RULE, four_layer_ok: true }],
+    [{ rule: 'K-L4LEN', link: 'D1', line: 'D1 vs C1: [L4] overlong', why: 'L4 field length MAX is 240 char.', four_layer_ok: true }],
     'K-L4LEN',
   );
   const closeNorm = injectEnforcerFourLayerCoreIntoMessages(
@@ -171,21 +171,29 @@ test('WAQ-1: SERVICE_VERSION 0.53.0, all 24 approved L4 surfaces clean, [L3] & a
   assert.equal(acxFirst.acx_skip, false, 'runAssumeCheckBuild must build payload');
   const acxUser = acxFirst.acx_skip ? '' : String(acxFirst.body.messages[1]?.content || '');
 
-  const mustCarryConciseL4: Array<[string, string]> = [
-    ['ENFORCER_FOUR_LAYER_CORE', ENFORCER_FOUR_LAYER_CORE],
-    ['ENFORCER_POSTURE_PROMPT', ENFORCER_POSTURE_PROMPT],
+  const mustCarryJudgeL4: Array<[string, string]> = [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
     ['POSTURE_PART2', POSTURE_PART2],
     ['CURE_RULE_GENERAL', CURE_RULE_GENERAL],
-    ['ENFORCER_FOLLOWUP_RULES', ENFORCER_FOLLOWUP_RULES],
     ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
-    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
-    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
-    ['REREAD_HEAD', REREAD_HEAD],
     ['buildSendBackUserPrompt', sbPrompt],
     ['buildGateUserPrompt', gatePrompt],
     ['buildPanelCureUserPrompt', curePrompt],
+  ];
+  for (const [name, txt] of mustCarryJudgeL4) {
+    assert.ok(
+      txt.includes('L4 field length MAX is 240 char.'),
+      `${name} must carry exact approved concise judge L4 rule (240 char)`,
+    );
+  }
+  const mustCarryEnforcerL4: Array<[string, string]> = [
+    ['ENFORCER_FOUR_LAYER_CORE', ENFORCER_FOUR_LAYER_CORE],
+    ['ENFORCER_POSTURE_PROMPT', ENFORCER_POSTURE_PROMPT],
+    ['ENFORCER_FOLLOWUP_RULES', ENFORCER_FOLLOWUP_RULES],
+    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
+    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
+    ['REREAD_HEAD', REREAD_HEAD],
     ['buildEnforcerSystemPrefix', buildEnforcerSystemPrefix({ CR1: 'c1', DR1: 'd1' })],
     ['injectEnforcerFourLayerCoreIntoMessages', closeNorm],
     ['qr_and_contradiction.ts', nonCommentLines(readEngineRel('core/qr_and_contradiction.ts'))],
@@ -193,23 +201,23 @@ test('WAQ-1: SERVICE_VERSION 0.53.0, all 24 approved L4 surfaces clean, [L3] & a
     ['stages_rounds.ts', nonCommentLines(readEngineRel('orchestrator/stages_rounds.ts'))],
     ['assume_check_build.user', acxUser],
   ];
-  for (const [name, txt] of mustCarryConciseL4) {
+  for (const [name, txt] of mustCarryEnforcerL4) {
     assert.ok(
       txt.includes('L4 field length MAX is 130 char.'),
-      `${name} must carry exact approved concise L4 rule`,
+      `${name} must carry exact approved concise enforcer L4 rule (130 char)`,
     );
   }
 
   // Surface 24: K-L4LEN retract rejection message in core/cure.ts
   const retractEval = evaluateCureReplySubstance(
-    [{ rule: 'K-L4LEN', link: 'D1', line: 'D1: ...', why: 'L4 over 130 chars' }],
+    [{ rule: 'K-L4LEN', link: 'D1', line: 'D1: ...', why: 'L4 over 240 chars' }],
     'K-L4LEN (D1): RETRACTED',
     {},
   );
   assert.equal(retractEval.items[0].status, 'UNCURED');
   assert.equal(
     retractEval.items[0].why,
-    'RETRACTED is not permitted on K-L4LEN. L4 field length MAX is 130 char.',
+    'RETRACTED is not permitted on K-L4LEN. L4 field length MAX is 240 char.',
   );
 
   // [L3] wording strictly unchanged per WAVE_AQ_L4_RULE_REVIEW.md
@@ -219,7 +227,7 @@ test('WAQ-1: SERVICE_VERSION 0.53.0, all 24 approved L4 surfaces clean, [L3] & a
     ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
   ] as const) {
     assert.ok(
-      txt.includes('Keep [L3] to at most 6 supporting KJV verses (6 verses MAX). L4 field length MAX is 130 char.'),
+      txt.includes('Keep [L3] to at most 6 supporting KJV verses (6 verses MAX). L4 field length MAX is 240 char.'),
       `${name} must keep [L3] wording unchanged`,
     );
   }

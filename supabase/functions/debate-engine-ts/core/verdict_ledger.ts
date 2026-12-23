@@ -4349,6 +4349,7 @@ export interface TempLayerStatementCoupledResult {
   final_grade: string;
   applied: boolean;
   rejected_reason: string | null;
+  flags?: string[];
 }
 
 export interface TempLayerStatementSeatReport {
@@ -4982,9 +4983,9 @@ export function applyTempLayerStatementReply(params: {
     if (finalGrade === 'MEETS' && qCheck.isNone) {
       flags.push('MEETS WITH NO ANSWER QUOTED');
     }
-    if (finalGrade === 'MEETS' && lowerCount < 2) {
+    if (lowerCount < 2) {
       flags.push('STATEMENT MISSING TWO LOWER LAYERS');
-    } else if (finalGrade === 'MEETS' && !l4Text) {
+    } else if (!l4Text) {
       flags.push('STATEMENT MISSING L4 DECISION');
     }
 
@@ -5119,9 +5120,9 @@ export function applyTempLayerStatementReply(params: {
       }
     }
 
-    if (finalGrade === 'UNDERDETERMINED' && lowerCount < 2) {
+    if (lowerCount < 2) {
       flags.push('STATEMENT MISSING TWO LOWER LAYERS');
-    } else if (finalGrade === 'UNDERDETERMINED' && !l4Text) {
+    } else if (!l4Text) {
       flags.push('STATEMENT MISSING L4 DECISION');
     }
 
@@ -5272,6 +5273,8 @@ export function applyTempLayerStatementReply(params: {
             f !== 'STATEMENT MISSING TWO LOWER LAYERS' &&
             f !== 'STATEMENT MISSING L4 DECISION',
         );
+        if (ccLower < 2) updatedFlags.push('STATEMENT MISSING TWO LOWER LAYERS');
+        else if (!ccL4) updatedFlags.push('STATEMENT MISSING L4 DECISION');
         entryById.set(k, {
           ...existingEntry,
           proposed_grade: normGrade,
@@ -5297,6 +5300,7 @@ export function applyTempLayerStatementReply(params: {
         final_grade: normGrade,
         applied: true,
         rejected_reason: null,
+        ...(ccLower < 2 ? { flags: ['STATEMENT MISSING TWO LOWER LAYERS'] } : !ccL4 ? { flags: ['STATEMENT MISSING L4 DECISION'] } : {}),
       });
     } else {
       coupledResults.push({
@@ -5342,6 +5346,18 @@ export function applyTempLayerStatementReply(params: {
       continue;
     }
     const clL4 = String(cl.layers?.l4 || '').trim();
+    if ((normStatus === 'UNFOOTED_L4' || normStatus === 'CONCEDED') && (countSubstantiveLowerLayers(cl.layers) < 2 || !clL4)) {
+      coupledResults.push({
+        id: existingLink.id,
+        kind: 'link',
+        first_grade: firstGrade,
+        proposed_grade: normStatus,
+        final_grade: firstGrade,
+        applied: false,
+        rejected_reason: `MISSING_TWO_LOWER_LAYERS: changing ${existingLink.id} to ${normStatus} requires >=2 lower layers and non-empty l4`,
+      });
+      continue;
+    }
     if (clL4.length > TEMP_LAYER_STATEMENT_L4_MAX_CHARS) {
       coupledResults.push({
         id: existingLink.id,
@@ -5390,6 +5406,7 @@ export function applyTempLayerStatementReply(params: {
         final_grade: normStatus,
         applied: true,
         rejected_reason: null,
+        ...(countSubstantiveLowerLayers(cl.layers) < 2 ? { flags: ['STATEMENT MISSING TWO LOWER LAYERS'] } : !clL4 ? { flags: ['STATEMENT MISSING L4 DECISION'] } : {}),
       });
     } else {
       coupledResults.push({
@@ -5468,7 +5485,7 @@ export function formatTempLayerStatementsSection(
       ? 'APPLIED'
       : `REJECTED: ${cc.rejected_reason || 'failed ledger checks'}`;
     lines.push(
-      `- COUPLED CHANGE (${cc.kind} ${cc.id}): FIRST GRADE: ${cc.first_grade} -> PROPOSED: ${cc.proposed_grade} | FINAL GRADE: ${cc.final_grade} (${statusText})`,
+      `- COUPLED CHANGE (${cc.kind} ${cc.id}): FIRST GRADE: ${cc.first_grade} -> PROPOSED: ${cc.proposed_grade} | FINAL GRADE: ${cc.final_grade} (${statusText})${cc.flags?.length ? ` [${cc.flags.join('; ')}]` : ''}`,
     );
   }
   return lines.join('\n');

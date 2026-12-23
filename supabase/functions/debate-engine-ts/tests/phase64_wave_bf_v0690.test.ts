@@ -129,7 +129,7 @@ test('WBF-1: v0.69.0 Rev 3 prompt edits, Ruling 171 countermeasures, and Rulings
   assert.equal(stagesPanelSrc.includes('<= 120'), false, 'stages_panel.ts Spot 3F must not contain stale <= 120');
   assert.ok(stagesPanelSrc.includes('Keep your substantive ruling, [L1], [L2], and [L3] unchanged; ${L4_MAX_CHARS_RULE}'), 'stages_panel.ts Spot 3F must use L4_MAX_CHARS_RULE');
   assert.ok(stagesPanelSrc.includes('RIGHT: RE-EVALUATE'), 'stages_panel.ts Spot 3E must allow RIGHT: RE-EVALUATE for E-LAY');
-  assert.ok(POSTURE_PART2.includes('L4 field length MAX is 130 char.'), 'Spot 1B: POSTURE_PART2 Commitment 7 uses 130 char cap');
+  assert.ok(POSTURE_PART2.includes('L4 field length MAX is 240 char.'), 'Spot 1B: POSTURE_PART2 Commitment 7 uses 240 char judge cap');
   assert.ok(JUDGE_ENFORCER_JAGR.endsWith(POSTURE_PART2), 'JUDGE_ENFORCER_JAGR must stay 100% synced with POSTURE_PART2');
   assert.ok(applyDraftRulebookPatches(PANEL_JUDGE_SYS_BASE).length > PANEL_JUDGE_SYS_BASE.length);
 

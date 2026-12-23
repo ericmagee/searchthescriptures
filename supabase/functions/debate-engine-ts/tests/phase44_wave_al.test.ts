@@ -1204,10 +1204,10 @@ test('WAL-5c (B7 / R6 + N1): numbered-book comma list yields 6 L3 verses (no pha
   // N1: early mid-sentence ": " inside trailing [L4]. MUST NOT undercount
   const w4Trailing =
     '[L1] Matthew 1:18 "found with child" | [L3] Luke 1:35 "overshadow thee" | ' +
-    'The record establishes two clear points: first that the conception precedes the household union and second that the angel grounds Josephs duty in the Holy Ghosts direct act before birth [L4].';
+    'The record establishes two clear points: first that the conception precedes the household union and second that the angel grounds Josephs duty in the Holy Ghosts direct act before birth, leaving no textual room for a prior marital union anywhere in the quoted verses [L4].';
   const spans = extractLineL4Spans(w4Trailing);
   assert.equal(spans.length, 1);
-  assert.ok(spans[0].measured.length >= 180, `N1: expected >= 180c across early ": ", got ${spans[0].measured.length}`);
+  assert.ok(spans[0].measured.length > 240, `N1: expected > 240c across early ": ", got ${spans[0].measured.length}`);
   assert.equal(runDeterministicCureAudit(w4Trailing, {}).items.filter(it => it.rule === 'K-L4LEN').length, 1);
 
   // N1 negative control: known field label GROUND: does NOT bleed into measured span

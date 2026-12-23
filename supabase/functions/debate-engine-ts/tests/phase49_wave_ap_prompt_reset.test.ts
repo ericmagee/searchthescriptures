@@ -252,7 +252,7 @@ test('WAP-2 (updated Wave BF v0.69.0): Commitment 8 text harmonized with Ruling 
   const run31Bullets =
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages).\n' +
     '- [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.\n' +
-    'Keep [L3] to at most 6 supporting KJV verses (6 verses MAX). L4 field length MAX is 130 char.';
+    'Keep [L3] to at most 6 supporting KJV verses (6 verses MAX). L4 field length MAX is 240 char.';
   assert.ok(PANEL_METHOD_TOP.includes(run31Bullets), 'PANEL_METHOD_TOP must carry Run 31 L3/L4 bullets');
   assert.ok(POSTURE_PART2.includes(run31Bullets), 'POSTURE_PART2 must carry Run 31 L3/L4 bullets');
 });

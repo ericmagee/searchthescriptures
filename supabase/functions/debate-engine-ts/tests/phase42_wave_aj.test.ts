@@ -618,8 +618,8 @@ test('WAJ-3 (W-AJ-3): applyCureReplyEdits applies Run 31 sol 85530, chatgpt 8559
 
 test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, fails if still >130c, cures & rewrites when <=130c', () => {
   const longL4 =
-    'Matthew 1:20 explicitly names the Holy Ghost as the source of what is conceived in Mary while Luke 1:35 confirms the Spirit overshadows her without human paternal agency anywhere in the cited verses.';
-  assert.ok(longL4.length > 130);
+    'Matthew 1:20 explicitly names the Holy Ghost as the source of what is conceived in Mary while Luke 1:35 confirms the Spirit overshadows her without human paternal agency anywhere in the cited verses, and neither witness names any human father in the conception clause.';
+  assert.ok(longL4.length > 240);
 
   const judgeRaw = [
     'D1 vs C4 (Matthew 1:20): CHALLENGER LINK BROKEN -- POINT: P1 -- GROUND: [L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L3] Luke 1:35 "The Holy Ghost shall come upon thee" | [L4] ' + longL4,
@@ -635,7 +635,7 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
   // it must instruct the judge to keep [L1]-[L3] and keep trimmed [L4] standing on >=2 shown lower layers.
   assert.equal((l4Items[0] as { four_layer_ok?: boolean }).four_layer_ok, undefined);
   assert.equal(/MECHANICAL FORMAT ONLY/i.test(String(l4Items[0].why || '')), false);
-  assert.ok(String(l4Items[0].why || '').includes('L4 field length MAX is 130 char.'));
+  assert.ok(String(l4Items[0].why || '').includes('L4 field length MAX is 240 char.'));
 
   const outcome: JudgeSeatOutcome = {
     seat: 'sol',
@@ -1848,6 +1848,7 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
   }
   assert.ok(MID_DEBATE_GRANTS_SYS.startsWith(JUDGE_ENFORCER_OPERATOR_MANTRA));
   assert.ok(CLOSE_ENFORCER_SYS.startsWith(JUDGE_ENFORCER_OPERATOR_MANTRA));
+  const L4_NOT_L1_JUDGE = 'L4 field length MAX is 240 char.';
   for (const [name, txt] of [
     ['MID_DEBATE_GRANTS runtime system', mdgMsgs[0].content],
     ['CLOSE_ENFORCER runtime system', closeMsgs[0].content],
@@ -1857,6 +1858,11 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
     ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
     ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
     ['REREAD_HEAD', REREAD_HEAD],
+  ] as const) {
+    assert.ok(txt.includes(L4_NOT_L1) || name === 'ENFORCER_FOLLOWUP_SYS' || name === 'JUDGE_ENFORCER_SYS', `${name} missing 130 characters MAX`);
+    assert.equal(txt.includes(HOLD_TENSION), false, `${name} must NOT contain removed Wave AJ anti-harmonization shield`);
+  }
+  for (const [name, txt] of [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['POSTURE_PART2', POSTURE_PART2],
     [
@@ -1872,7 +1878,7 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
       buildGateUserPrompt([{ gid: 'G1', kind: 'K-CNT', src: 'K-CNT', why: 'test', four_layer_ok: true }], true),
     ],
   ] as const) {
-    assert.ok(txt.includes(L4_NOT_L1) || name === 'ENFORCER_FOLLOWUP_SYS' || name === 'JUDGE_ENFORCER_SYS' || name === 'buildPanelCureUserPrompt', `${name} missing 130 characters MAX`);
+    assert.ok(txt.includes(L4_NOT_L1_JUDGE) || name === 'buildPanelCureUserPrompt', `${name} missing 240 characters MAX`);
     assert.equal(txt.includes(HOLD_TENSION), false, `${name} must NOT contain removed Wave AJ anti-harmonization shield`);
   }
 

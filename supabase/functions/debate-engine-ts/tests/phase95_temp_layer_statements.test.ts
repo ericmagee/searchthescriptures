@@ -1098,3 +1098,277 @@ test('P95-11 (Grader Defect 3): Place 2 UNDERDETERMINED with target_side=CHALLEN
   assert.equal(solOut.verdict_ledger?.collisions.find(c => c.id === 'P1')?.grade, 'DEFENDER_LINK_BROKEN');
   assert.equal(solOut.temp_layer_statements?.entries.find(e => e.id === 'P1')?.flags.includes('QUOTE NOT FOUND VERBATIM IN ROUND'), false);
 });
+
+test('P95-12 (W1 6d + W4 WALL-17249 A.4 a/b/c + W1 A.2): link refusal on adverse moves, notice flags on all non-adverse/statement lines lacking layers, Place 2 recompute, and explicit coupled_changes schema', () => {
+  // (iv) W4 A.4(c) + W1 A.2: buildTempLayerStatementPrompt names explicit coupled_changes fields + empty-list line
+  const promptTargets = findTempLayerStatementTargets(makeBareLedger(), DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const prompt = buildTempLayerStatementPrompt(promptTargets, false);
+  assert.ok(
+    prompt.includes(
+      '"coupled_changes":{"collisions":[{"id":"<id>","grade":"<grade>","pressed_verse":"<if BROKEN>","quoted_answer":"<if BROKEN>","why_not_fit":"<if BROKEN>","reason":"<one sentence>","layers":{"l1":"","l2":"","l3":"","l4":""}}],"links":[{"id":"<id>","status":"<STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4>","reason":"<one sentence>","layers":{"l1":"","l2":"","l3":"","l4":""}}]}',
+    ),
+    'W4 A.4(c): prompt schema must name explicit coupled_changes collision and link fields including layers',
+  );
+  assert.ok(
+    prompt.includes('In coupled_changes, collisions and links are [] where you change no tied grade.'),
+    'W1 A.2: prompt must include empty-list instruction for unchanged coupled_changes',
+  );
+
+  // (i) W1 6(d): coupled link UNFOOTED_L4 and CONCEDED without >=2 lower layers or without l4 must be REJECTED
+  const ledger1 = makeBareLedger();
+  const targets1 = findTempLayerStatementTargets(ledger1, DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const v1Flip = {
+    id: 'V1',
+    quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+    layers: {
+      l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+      l2: 'NOT LAID',
+      l3: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+      links: { l1: 'Evident Judah descent.', l3: 'House of fathers.' },
+      l4: 'Maternal lineage is unfooted in the quoted rows.',
+    },
+    grade: 'MISSES',
+  };
+
+  // (i-a) UNFOOTED_L4 with only 1 lower layer -> REJECTED
+  const rejUnfooted1Layer = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger: ledger1,
+    targets: targets1,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply: JSON.stringify({
+      statements: [v1Flip],
+      coupled_changes: {
+        links: [
+          {
+            id: 'D1',
+            status: 'UNFOOTED_L4',
+            reason: 'Only one lower layer provided.',
+            layers: {
+              l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+              l4: 'D1 fails without second lower layer.',
+            },
+          },
+        ],
+      },
+    }),
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+  assert.equal(rejUnfooted1Layer.ledger.links.find(l => l.id === 'D1')!.status, 'STANDS');
+  assert.equal(rejUnfooted1Layer.report.coupled_changes[0].applied, false);
+  assert.ok(rejUnfooted1Layer.report.coupled_changes[0].rejected_reason?.includes('MISSING_TWO_LOWER_LAYERS'));
+
+  // (i-b) CONCEDED with 2 lower layers but empty l4 -> REJECTED
+  const rejConcededNoL4 = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger: ledger1,
+    targets: targets1,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply: JSON.stringify({
+      statements: [v1Flip],
+      coupled_changes: {
+        links: [
+          {
+            id: 'D1',
+            status: 'CONCEDED',
+            reason: 'Missing l4 text.',
+            layers: {
+              l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+              l3: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+              l4: '',
+            },
+          },
+        ],
+      },
+    }),
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+  assert.equal(rejConcededNoL4.ledger.links.find(l => l.id === 'D1')!.status, 'STANDS');
+  assert.equal(rejConcededNoL4.report.coupled_changes[0].applied, false);
+  assert.ok(rejConcededNoL4.report.coupled_changes[0].rejected_reason?.includes('MISSING_TWO_LOWER_LAYERS'));
+
+  // (ii) & (iii) W4 A.4(a) + A.4(b):
+  // - Applied non-adverse coupled link NARROWED_SPARED without 2 lower layers is NOT refused and prints STATEMENT MISSING TWO LOWER LAYERS
+  // - Applied non-adverse coupled link STANDS with 2 lower layers but no l4 is NOT refused and prints STATEMENT MISSING L4 DECISION
+  // - Applied non-adverse coupled collision STANDS updating Place 2 target P1 without 2 lower layers is NOT refused,
+  //   prints STATEMENT MISSING TWO LOWER LAYERS on coupled change AND recomputes that flag on Place 2 entry P1 (A.4(b))!
+  // - Applied non-adverse coupled collision STANDS updating Place 2 target P2 with 2 lower layers but empty l4 recomputes STATEMENT MISSING L4 DECISION on P2 (A.4(b))!
+  // - Statement line P1/V2 changed to non-MEETS/non-UNDERDETERMINED without layers still carries notice flag (A.4(a))!
+  const ledger2 = makeBareLedger();
+  ledger2.links.find(l => l.id === 'C1')!.status = 'NARROWED_SPARED';
+  const targets2 = findTempLayerStatementTargets(ledger2, DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const v3Flip = {
+    id: 'V3',
+    quoted_answer: '[DR2] "Pedigrees were explicitly declared by the house of their fathers."',
+    layers: {
+      l1: `Numbers 1:18 "${NUM_1_18_KJV}"`,
+      l2: 'NOT LAID',
+      l3: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+      links: { l1: 'Pedigrees by fathers.', l3: 'House of fathers.' },
+      l4: 'Re-evaluated V3 to MISSES.',
+    },
+    grade: 'MISSES',
+  };
+
+  const appliedW4 = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger: ledger2,
+    targets: targets2,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply: JSON.stringify({
+      statements: [
+        v1Flip,
+        v3Flip,
+        {
+          // Place 1 kept grade with 2 lower layers but empty l4 -> STATEMENT MISSING L4 DECISION
+          id: 'V2',
+          quoted_answer: '[CR2] "Paternal-house reckoning does not exclude maternal descent."',
+          layers: {
+            l1: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+            l3: `Numbers 1:18 "${NUM_1_18_KJV}"`,
+            l4: '',
+          },
+          grade: 'MEETS',
+        },
+        {
+          // Place 2 kept grade with only 1 lower layer -> starts with STATEMENT MISSING TWO LOWER LAYERS,
+          // then coupled_changes.collisions updates P2 to STANDS with 2 lower layers + empty l4 -> recomputes STATEMENT MISSING L4 DECISION (A.4(b))!
+          id: 'P2',
+          quoted_answer: '[CR2] "Paternal-house reckoning does not exclude maternal descent."',
+          layers: {
+            l1: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+            l4: 'Kept open without a second lower layer.',
+          },
+          grade: 'UNDERDETERMINED',
+        },
+      ],
+      coupled_changes: {
+        collisions: [
+          {
+            // Updates Place 2 target P1 (omitted from statements[]) to STANDS with 0 layers -> applied + STATEMENT MISSING TWO LOWER LAYERS on BOTH coupled_changes and P1 entry (A.4(b))
+            id: 'P1',
+            grade: 'STANDS',
+            reason: 'Re-graded to STANDS without layers.',
+          },
+          {
+            // Updates Place 2 target P2 (kept in statements[] with 1 layer) to STANDS with 2 lower layers and empty l4 -> recomputes STATEMENT MISSING L4 DECISION (A.4(b))
+            id: 'P2',
+            grade: 'STANDS',
+            reason: 'Re-graded to STANDS with 2 lower layers but empty l4.',
+            layers: {
+              l1: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+              l3: `Numbers 1:18 "${NUM_1_18_KJV}"`,
+              l4: '',
+            },
+          },
+        ],
+        links: [
+          {
+            // Non-adverse NARROWED_SPARED with 0 layers -> NOT refused, carries STATEMENT MISSING TWO LOWER LAYERS
+            id: 'D1',
+            status: 'NARROWED_SPARED',
+            reason: 'Narrowed after V1 flip.',
+          },
+          {
+            // Non-adverse STANDS with 2 lower layers and empty l4 -> NOT refused, carries STATEMENT MISSING L4 DECISION
+            id: 'C1',
+            status: 'STANDS',
+            reason: 'Restored to STANDS with 2 lower layers and no l4.',
+            layers: {
+              l1: `Numbers 1:18 "${NUM_1_18_KJV}"`,
+              l3: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+              l4: '',
+            },
+          },
+        ],
+      },
+    }),
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+
+  // Verify non-adverse coupled link changes were APPLIED (not refused) with exact W4 A.4(a) notice flags
+  assert.equal(appliedW4.ledger.links.find(l => l.id === 'D1')!.status, 'NARROWED_SPARED');
+  assert.equal(appliedW4.ledger.links.find(l => l.id === 'C1')!.status, 'STANDS');
+  const ccD1 = appliedW4.report.coupled_changes.find(c => c.kind === 'link' && c.id === 'D1')!;
+  assert.equal(ccD1.applied, true);
+  assert.deepEqual(ccD1.flags, ['STATEMENT MISSING TWO LOWER LAYERS']);
+  const ccC1 = appliedW4.report.coupled_changes.find(c => c.kind === 'link' && c.id === 'C1')!;
+  assert.equal(ccC1.applied, true);
+  assert.deepEqual(ccC1.flags, ['STATEMENT MISSING L4 DECISION']);
+
+  // Verify coupled collision changes were APPLIED with exact W4 A.4(a) + A.4(b) flags on BOTH coupled_changes and Place 2 entries
+  assert.equal(appliedW4.ledger.collisions.find(c => c.id === 'P1')!.grade, 'STANDS');
+  assert.equal(appliedW4.ledger.collisions.find(c => c.id === 'P2')!.grade, 'STANDS');
+  const ccP1 = appliedW4.report.coupled_changes.find(c => c.kind === 'collision' && c.id === 'P1')!;
+  assert.equal(ccP1.applied, true);
+  assert.deepEqual(ccP1.flags, ['STATEMENT MISSING TWO LOWER LAYERS']);
+  const entryP1 = appliedW4.report.entries.find(e => e.id === 'P1')!;
+  assert.equal(entryP1.final_grade, 'STANDS');
+  assert.equal(entryP1.flags.includes('NO STATEMENT GIVEN'), false, 'W4 A.4(b): P1 updated by coupled change drops NO STATEMENT GIVEN');
+  assert.ok(entryP1.flags.includes('STATEMENT MISSING TWO LOWER LAYERS'), 'W4 A.4(b): P1 Place 2 entry must recompute STATEMENT MISSING TWO LOWER LAYERS');
+
+  const ccP2 = appliedW4.report.coupled_changes.find(c => c.kind === 'collision' && c.id === 'P2')!;
+  assert.equal(ccP2.applied, true);
+  assert.deepEqual(ccP2.flags, ['STATEMENT MISSING L4 DECISION']);
+  const entryP2 = appliedW4.report.entries.find(e => e.id === 'P2')!;
+  assert.equal(entryP2.final_grade, 'STANDS');
+  assert.equal(entryP2.flags.includes('STATEMENT MISSING TWO LOWER LAYERS'), false, 'W4 A.4(b): P2 updated with 2 lower layers must drop MISSING TWO LOWER LAYERS');
+  assert.ok(entryP2.flags.includes('STATEMENT MISSING L4 DECISION'), 'W4 A.4(b): P2 updated with empty l4 must gain STATEMENT MISSING L4 DECISION');
+
+  // Verify V2 kept grade with empty l4 got STATEMENT MISSING L4 DECISION
+  const entryV2 = appliedW4.report.entries.find(e => e.id === 'V2')!;
+  assert.ok(entryV2.flags.includes('STATEMENT MISSING L4 DECISION'));
+
+  // Verify markdown section prints the flags beside each applied coupled change
+  const mdW4 = formatTempLayerStatementsSection(appliedW4.report);
+  assert.ok(mdW4.includes('COUPLED CHANGE (link D1): FIRST GRADE: STANDS -> PROPOSED: NARROWED_SPARED | FINAL GRADE: NARROWED_SPARED (APPLIED) [STATEMENT MISSING TWO LOWER LAYERS]'));
+  assert.ok(mdW4.includes('COUPLED CHANGE (link C1): FIRST GRADE: NARROWED_SPARED -> PROPOSED: STANDS | FINAL GRADE: STANDS (APPLIED) [STATEMENT MISSING L4 DECISION]'));
+  assert.ok(mdW4.includes('COUPLED CHANGE (collision P1): FIRST GRADE: UNDERDETERMINED -> PROPOSED: STANDS | FINAL GRADE: STANDS (APPLIED) [STATEMENT MISSING TWO LOWER LAYERS]'));
+  assert.ok(mdW4.includes('COUPLED CHANGE (collision P2): FIRST GRADE: UNDERDETERMINED -> PROPOSED: STANDS | FINAL GRADE: STANDS (APPLIED) [STATEMENT MISSING L4 DECISION]'));
+
+  // Also check Place 2 statement line directly graded STANDS without 2 lower layers (without coupled override) gets STATEMENT MISSING TWO LOWER LAYERS (A.4(a))
+  const ledger3 = makeBareLedger();
+  const targets3 = findTempLayerStatementTargets(ledger3, DEFAULT_TEMP_LAYER_STATEMENT_VERSES);
+  const directStands = applyTempLayerStatementReply({
+    seat: 'sol',
+    ledger: ledger3,
+    targets: targets3,
+    targetVerses: [...DEFAULT_TEMP_LAYER_STATEMENT_VERSES],
+    rawReply: JSON.stringify({
+      statements: [
+        {
+          id: 'P1',
+          quoted_answer: '[CR2] "Mary belonged to Judah, so maternal descent suffices for Judah lineage."',
+          layers: {
+            l1: `Hebrews 7:14 "${HEB_7_14_KJV}"`,
+            l4: 'Graded STANDS with only 1 lower layer.',
+          },
+          grade: 'STANDS',
+        },
+        {
+          id: 'P2',
+          quoted_answer: '[CR2] "Paternal-house reckoning does not exclude maternal descent."',
+          layers: {
+            l1: `Numbers 1:2 "${NUM_1_2_KJV}"`,
+            l3: `Numbers 1:18 "${NUM_1_18_KJV}"`,
+            l4: '',
+          },
+          grade: 'STANDS',
+        },
+      ],
+    }),
+    rounds: SAMPLE_ROUNDS,
+    kjvCheckFn: makeKjvCheckFn(),
+    checklist: SAMPLE_CHECKLIST,
+  });
+  assert.equal(directStands.ledger.collisions.find(c => c.id === 'P1')!.grade, 'STANDS');
+  assert.ok(directStands.report.entries.find(e => e.id === 'P1')!.flags.includes('STATEMENT MISSING TWO LOWER LAYERS'));
+  assert.equal(directStands.ledger.collisions.find(c => c.id === 'P2')!.grade, 'STANDS');
+  assert.ok(directStands.report.entries.find(e => e.id === 'P2')!.flags.includes('STATEMENT MISSING L4 DECISION'));
+});

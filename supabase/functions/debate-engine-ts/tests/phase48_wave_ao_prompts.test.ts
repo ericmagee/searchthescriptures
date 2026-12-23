@@ -333,10 +333,10 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
 
   check(
     'AO-PROT-D119',
-    'D1-19 (K-L4LEN) stays strictly L4 field length MAX is 130 char. (Ruling 75)',
-    auditSrc.includes('K-L4LEN: [L4] is ${offending.measured.length} chars. ${L4_MAX_CHARS_RULE}') &&
+    'D1-19 (K-L4LEN) uses JUDGE_L4_MAX_CHARS_RULE (240 char) while enforcer L4_MAX_CHARS_RULE stays 130 char.',
+    auditSrc.includes('K-L4LEN: [L4] is ${offending.measured.length} chars. ${JUDGE_L4_MAX_CHARS_RULE}') &&
       L4_MAX_CHARS_RULE === 'L4 field length MAX is 130 char.',
-    'K-L4LEN untouched',
+    'K-L4LEN 240 judge / 130 enforcer split intact',
   );
   check(
     'AO-PROT-D2B',
