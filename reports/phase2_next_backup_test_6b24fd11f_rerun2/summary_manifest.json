@@ -1,0 +1,105 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commit": "d93847490",
+  "generated_at": "2026-12-23T17:22:55.843Z",
+  "live_paid_calls_made": 49,
+  "counts": {
+    "SIGNING": 1,
+    "ARM_ONE": 24,
+    "ARM_TWO": 24
+  },
+  "costs_usd": {
+    "SIGNING": 0.000147,
+    "ARM_ONE": 0.117052,
+    "ARM_TWO": 0.138332,
+    "TOTAL": 0.255531
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks computed or posted per WALL-17161 Part A #7.",
+  "arm_one_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "output_chars": {
+      "min": 12,
+      "median": 477.5,
+      "max": 3092,
+      "mean": 503.08,
+      "total": 12074
+    },
+    "output_tokens": {
+      "min": 289,
+      "median": 1205,
+      "max": 3369,
+      "mean": 1397.92,
+      "total": 33550
+    },
+    "reasoning_tokens_total": 30137,
+    "input_tokens_total": 1044729,
+    "cache_read_tokens_total": 44184,
+    "elapsed_ms": {
+      "min": 3231,
+      "median": 8583.5,
+      "max": 22124,
+      "mean": 10037.21,
+      "total": 240893
+    },
+    "cost_usd_total": 0.117052
+  },
+  "arm_two_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "output_chars": {
+      "min": 951,
+      "median": 2112,
+      "max": 10256,
+      "mean": 3125.38,
+      "total": 75009
+    },
+    "output_tokens": {
+      "min": 1431,
+      "median": 2888,
+      "max": 7318,
+      "mean": 3166.33,
+      "total": 75992
+    },
+    "reasoning_tokens_total": 55631,
+    "input_tokens_total": 1056825,
+    "cache_read_tokens_total": 56280,
+    "elapsed_ms": {
+      "min": 10587,
+      "median": 19455,
+      "max": 46508,
+      "mean": 20808.92,
+      "total": 499414
+    },
+    "cost_usd_total": 0.138332,
+    "arm_two_structural": {
+      "total_decisions": 48,
+      "decisions_missing_layers_obj": 0,
+      "decisions_with_blank_layer_field": 0,
+      "decisions_missing_links_obj": 0,
+      "decisions_l4_over_130_chars": 7,
+      "max_l4_chars": 144
+    }
+  },
+  "written_files": [
+    {
+      "file": "next_backup_test_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_next_backup_test_6b24fd11f_rerun2\\next_backup_test_raw_replies.json",
+      "bytes": 132694,
+      "md5": "a824dcc5e3cee931fd41a21c8ae9266a"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_next_backup_test_6b24fd11f_rerun2\\sent_payload_samples.json",
+      "bytes": 2566509,
+      "md5": "efa88c9bdcbc42e195639bdda7a22c86"
+    }
+  ]
+}
