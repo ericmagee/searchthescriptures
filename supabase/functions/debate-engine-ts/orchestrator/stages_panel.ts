@@ -1142,7 +1142,7 @@ export async function hydrateWaveBjKjvMap(
 export function buildWaveBjKjvCheckFn(
   cp: DebateCheckpoint,
   hydrated?: HydratedWaveBjKjv,
-): ((verseRef: string, quotedText: string) => KjvCheckOutcome) | undefined {
+): ((verseRef: string, quotedText: string, wholeVerse?: boolean) => KjvCheckOutcome) | undefined {
   const kjvMapLower = new Map<string, string>();
   if (hydrated?.kjvMap) {
     for (const [k, v] of hydrated.kjvMap.entries()) {
@@ -1160,6 +1160,9 @@ export function buildWaveBjKjvCheckFn(
     return undefined;
   }
 
+  const stripMarginNotes = (s: string): string =>
+    String(s || '').replace(/\[[^\]\n]*:[^\]\n]*\]/g, ' ');
+
   const normKjv = (s: string) =>
     String(s || '')
       .replace(/[\[\]]/g, '')
@@ -1169,7 +1172,7 @@ export function buildWaveBjKjvCheckFn(
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
 
-  return (verseRef: string, quotedText: string): KjvCheckOutcome => {
+  return (verseRef: string, quotedText: string, wholeVerse = false): KjvCheckOutcome => {
     // Expand 80-book canonical refs (including multi-verse ranges like Matthew 1:24-25)
     const refs = extractAllCanonicalKjvRefs(verseRef);
     if (refs.length === 0) {
@@ -1183,7 +1186,8 @@ export function buildWaveBjKjvCheckFn(
       }
       verseTexts.push(kjv);
     }
-    const kjvNorm = normKjv(verseTexts.join(' '));
+    const joinedKjv = verseTexts.join(' ');
+    const kjvNorm = normKjv(joinedKjv);
 
     // Check ONLY the first primary quote (avoiding false fails if a gloss quote follows in [L1])
     const raw = String(quotedText || '').trim();
@@ -1194,6 +1198,21 @@ export function buildWaveBjKjvCheckFn(
           /^(?:\[L\d\]\s*)?(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]*\.?\s+\d+:\d+(?:-\d+)?\s*(?:--|[\u2014\u2013:-])?\s*/i,
           '',
         );
+
+    if (wholeVerse) {
+      // Q3 (`WALL-16776` T2 / `WALL-16778` Q3): statement `l1` requires the WHOLE exact KJV verse
+      // (1611 margin notes `[...: ...]` optional; bare ref, cut verse, and `...`/`…` splices faulted).
+      const segNoMargin = stripMarginNotes(primarySeg);
+      if (/(?:\.{2,}|\u2026)/.test(segNoMargin)) return 'MISMATCH';
+      const quotedNoMarginNorm = normKjv(segNoMargin);
+      const quotedWithMarginNorm = normKjv(primarySeg);
+      if (!quotedNoMarginNorm) return 'MISMATCH';
+      const kjvNoMarginNorm = normKjv(stripMarginNotes(joinedKjv));
+      if (quotedNoMarginNorm === kjvNoMarginNorm || quotedWithMarginNorm === kjvNorm) {
+        return 'OK';
+      }
+      return 'MISMATCH';
+    }
 
     const chunks = primarySeg.split(/\.{2,}|\u2026/).map(normKjv).filter(Boolean);
     for (const ch of chunks) {
@@ -11076,17 +11095,45 @@ export async function stageAltCure(
       };
     }
     if (active.wave_bj_phase !== 'RECON_DONE') {
-      const stmtRetry = await runWaveBjStatementRetryForOutcomes(
-        cp,
-        active.outcomes,
-        transports,
-        `${active.stage_name}_CURE`,
-        altStepDeadlineMs,
-      );
-      const outcomesAfterStmt = stmtRetry.updatedOutcomes;
-      const recon = await runWaveBjReconPhaseForOutcomes(cp, outcomesAfterStmt, transports, altStepDeadlineMs);
-      const mergedCosts = [...cp.call_costs, ...stmtRetry.costs, ...recon.costs];
-      const mergedLogs = [...cp.enforcer_log, ...stmtRetry.logs, ...recon.logs];
+      // Q2 (`WALL-16778` / `WALL-16780`): give alternate statement retry its OWN dedicated pass of
+      // `ALT_CURE` (returning with `wave_bj_phase: 'STMT_DONE'`) so it NEVER shares an 800s step
+      // with Reconsideration or Final Oversight (and Recon gets the exact same time budget whether
+      // `statementEnabled` is `true` or `false`; 0 extra passes when OFF or no seat needs S5).
+      let outcomesForRecon = active.outcomes;
+      let stmtCosts: CallCostEntry[] = [];
+      let stmtLogs: EnforcerLogEntry[] = [];
+      const altDashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+      if (altDashCfg.statementEnabled && active.wave_bj_phase !== 'STMT_DONE') {
+        const stmtRetry = await runWaveBjStatementRetryForOutcomes(
+          cp,
+          active.outcomes,
+          transports,
+          `${active.stage_name}_CURE`,
+          altStepDeadlineMs,
+        );
+        outcomesForRecon = stmtRetry.updatedOutcomes;
+        stmtCosts = stmtRetry.costs;
+        stmtLogs = stmtRetry.logs;
+        if (stmtRetry.ranCount > 0) {
+          const mergedCosts = [...cp.call_costs, ...stmtCosts];
+          return {
+            ...cp,
+            call_costs: mergedCosts,
+            enforcer_log: [...cp.enforcer_log, ...stmtLogs],
+            enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+            active_alt_pass: {
+              ...active,
+              outcomes: outcomesForRecon,
+              wave_bj_phase: 'STMT_DONE',
+            },
+            stage_cursor: 'ALT_CURE',
+          };
+        }
+      }
+      const reconStepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+      const recon = await runWaveBjReconPhaseForOutcomes(cp, outcomesForRecon, transports, reconStepDeadlineMs);
+      const mergedCosts = [...cp.call_costs, ...stmtCosts, ...recon.costs];
+      const mergedLogs = [...cp.enforcer_log, ...stmtLogs, ...recon.logs];
       const cpAfterRecon: DebateCheckpoint =
         recon.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
           ? { ...cp, bad_testimony_dashboard: recon.badTestimonyDashboard }

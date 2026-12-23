@@ -3269,20 +3269,22 @@ export function evaluatePhase1StatementReport(
         }
       }
     }
-    const defects: StatementDefect[] =
-      Array.isArray(j.statement_defects) && j.statement_defects.length > 0
-        ? j.statement_defects
-        : rounds
-          ? validateJudgeStatement(stmt, rounds).defects
-          : !Array.isArray(stmt) || stmt.length < 4
-            ? [
-                {
-                  slot: 'STATEMENT',
-                  code: 'MISSING_STATEMENT',
-                  reason: `Expected 4 statement entries (got ${Array.isArray(stmt) ? stmt.length : 0}).`,
-                },
-              ]
-            : [];
+    // Q1 (`WALL-16776` T1 / `WALL-16778` Q1): trust stored `j.statement_defects` whenever it is an
+    // array (empty `[]` after DB pass or DB fault, or non-empty). Re-check against rounds ONLY when
+    // `statement_defects` was never stored (`null`/`undefined`).
+    const defects: StatementDefect[] = Array.isArray(j.statement_defects)
+      ? j.statement_defects
+      : rounds
+        ? validateJudgeStatement(stmt, rounds).defects
+        : !Array.isArray(stmt) || stmt.length < 4
+          ? [
+              {
+                slot: 'STATEMENT',
+                code: 'MISSING_STATEMENT',
+                reason: `Expected 4 statement entries (got ${Array.isArray(stmt) ? stmt.length : 0}).`,
+              },
+            ]
+          : [];
 
     if (defects.length > 0) {
       findings.push({

@@ -23,6 +23,7 @@ import {
   applyReconsiderationAndOversight,
   deriveSeatOutcome,
   extractCanonicalChecklist,
+  extractStatementRecordVerseRefs,
   mergeStatementEntries,
   parseJudgeLedgerJson,
   parseStatementOnlyJson,
@@ -44,7 +45,9 @@ import {
 import { stepDebate } from '../orchestrator/runner.ts';
 import { stageBadTestimonyDashboard } from '../orchestrator/stages_dashboard.ts';
 import {
+  buildWaveBjKjvCheckFn,
   runWaveBjStatementRetryForOutcomes,
+  stageAltCure,
   stagePanelBuild,
   stagePanelCuring,
   stagePanelJudging,
@@ -59,9 +62,14 @@ import type {
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
-function loadStoredCheckpoint(runKey: 'ts74' | 'ts75' | 'ts76'): DebateCheckpoint {
+function loadStoredCheckpoint(
+  runKey: 'ts64' | 'ts65' | 'ts70' | 'ts74' | 'ts75' | 'ts76',
+): DebateCheckpoint {
   const p = path.join(REPO_ROOT, 'inputs', runKey, 'checkpoint.json');
-  const raw = JSON.parse(fs.readFileSync(p, 'utf8')) as DebateCheckpoint & { checkpoint?: DebateCheckpoint };
+  const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as unknown;
+  const raw = (Array.isArray(parsed) ? parsed[0] : parsed) as DebateCheckpoint & {
+    checkpoint?: DebateCheckpoint;
+  };
   return (raw && typeof raw === 'object' && raw.checkpoint ? raw.checkpoint : raw) as DebateCheckpoint;
 }
 
@@ -123,7 +131,7 @@ function buildValidStatementForCheckpoint(cp: DebateCheckpoint, variant = 0): Ju
       round: variant === 0 ? 'CR1' : 'CR2',
       line: variant === 0 ? cr1LineA : cr2LineA,
       layers: {
-        l1: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost."',
+        l1: 'Matthew 1:20 "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost."',
         l2: 'G1080 gennao as laid in the record.',
         l3: 'Luke 1:35 "The Holy Ghost shall come upon thee"',
         l4: 'Grounded on L1-L3 laid in the debate record.',
@@ -135,7 +143,7 @@ function buildValidStatementForCheckpoint(cp: DebateCheckpoint, variant = 0): Ju
       round: 'CR2',
       line: variant === 0 ? cr2LineA : cr2LineB,
       layers: {
-        l1: 'Romans 1:3 "made of the seed of David according to the flesh;"',
+        l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
         l2: 'NOT LAID',
         l3: 'Acts 2:30 "of the fruit of his loins, according to the flesh"',
         l4: 'Pressed hardest by the opposing side; evaluated strictly on L1 and L3.',
@@ -147,7 +155,7 @@ function buildValidStatementForCheckpoint(cp: DebateCheckpoint, variant = 0): Ju
       round: variant === 0 ? 'DR1' : 'DR2',
       line: variant === 0 ? dr1LineA : dr2LineA,
       layers: {
-        l1: 'Romans 1:3 "made of the seed of David according to the flesh;"',
+        l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
         l2: 'G4690 sperma as laid in the record.',
         l3: '2 Samuel 7:12 "which shall proceed out of thy bowels"',
         l4: 'Strongest textual anchor raised in Challenger rounds from L1-L3.',
@@ -159,7 +167,7 @@ function buildValidStatementForCheckpoint(cp: DebateCheckpoint, variant = 0): Ju
       round: 'DR2',
       line: variant === 0 ? dr2LineA : dr2LineB,
       layers: {
-        l1: 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son:"',
+        l1: 'Matthew 1:25 "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."',
         l2: 'NOT LAID',
         l3: 'Matthew 1:18 "before they came together, she was found with child"',
         l4: 'Weakest point because L1 and L3 leave the sequence contested.',
@@ -1181,5 +1189,486 @@ test('P86-8 (STEP 2 REV 3: S-a..S-f + W4 POLISH 2/3): Verbatim S1 retry clauses,
       !(msgs[i - 1].role === 'user' && msgs[i].role === 'user'),
       `W4 Polish 3: failed S5 retry must never leave consecutive user messages (index ${i - 1}, ${i})`,
     );
+  }
+});
+
+test('P86-9 (STEP 2 REV 5: Q1 + Q2 + Q3 + W4 ADDENDUM): Stored-defects transcript parity (Run 75 Matt 1:22 & DB fault), dedicated ALT_CURE STMT_DONE pass with mock clock, whole-verse KJV check (margin optional; bare/cut/ellipsis faulted), and rounds range/list/continuation ref checks across ts64/ts65/ts70/ts75/ts76', async () => {
+  const ts64 = loadStoredCheckpoint('ts64');
+  const ts65 = loadStoredCheckpoint('ts65');
+  const ts70 = loadStoredCheckpoint('ts70');
+  const ts75 = loadStoredCheckpoint('ts75');
+  const ts76 = loadStoredCheckpoint('ts76');
+
+  const MATT_1_20_NO_MARGIN =
+    'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.';
+  const MATT_1_20_WITH_MARGIN = `${MATT_1_20_NO_MARGIN} [conceived: Gr. begotten]`;
+  const MATT_1_22_WHOLE =
+    'Now all this was done, that it might be fulfilled which was spoken of the Lord by the prophet, saying,';
+  const MATT_1_23_WITH_MARGIN =
+    'Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]';
+  const MATT_1_25_WHOLE =
+    'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.';
+  const LUKE_1_33_WHOLE =
+    'And he shall reign over the house of Jacob for ever; and of his kingdom there shall be no end.';
+  const JUDGES_13_5_WHOLE =
+    'For, lo, thou shalt conceive, and bear a son; and no rasor shall come on his head: for the child shall be a Nazarite unto God from the womb: and he shall begin to deliver Israel out of the hand of the Philistines.';
+  const JUDGES_13_7_WHOLE =
+    'But he said unto me, Behold, thou shalt conceive, and bear a son; and now drink no wine nor strong drink, neither eat any unclean thing: for the child shall be a Nazarite to God from the womb to the day of his death.';
+  const EXODUS_22_17_WHOLE =
+    'If her father utterly refuse to give her unto him, he shall pay money according to the dowry of virgins.';
+  const HOSEA_1_6_WHOLE =
+    'And she conceived again, and bare a daughter. And God said unto him, Call her name Loruhamah: for I will no more have mercy upon the house of Israel; but I will utterly take them away.';
+  const LEV_20_16_WHOLE =
+    'And if a woman approach unto any beast, and lie down thereto, thou shalt kill the woman, and the beast: they shall surely be put to death; their blood shall be upon them.';
+  const GEN_1_1_WHOLE = 'In the beginning God created the heaven and the earth.';
+
+  // =========================================================================
+  // Q1 (WALL-16776 T1 / WALL-16778 Q1 / WALL-16780):
+  // (1) Run 75 Matthew 1:22 quoted whole (debater laid only part in rounds):
+  //     PASS in stage (`statement_defects: []`) AND 0 faults in transcript!
+  // =========================================================================
+  const stmt75 = buildValidStatementForCheckpoint(ts75, 0).map(e => ({
+    ...e,
+    layers: { ...e.layers, l1: `Matthew 1:22 "${MATT_1_22_WHOLE}"` },
+  }));
+  const kjv75 = buildWaveBjKjvCheckFn(ts75);
+  assert.ok(kjv75, 'ts75 verse_sheets must provide live KJV map');
+  const val75Stage = validateJudgeStatement(stmt75, ts75.rounds, kjv75);
+  assert.equal(val75Stage.valid, true, 'Q1/Q3 PASS: Run 75 Matthew 1:22 whole must pass stage KJV validation');
+  assert.deepEqual(val75Stage.defects, []);
+
+  const rep75Transcript = evaluatePhase1StatementReport(
+    [{ seat: 'spark', judge_statement: stmt75, statement_defects: val75Stage.defects }],
+    ts75.rounds,
+  );
+  assert.equal(
+    rep75Transcript.findings.some(f => f.kind === 'MISSING_OR_FAULTY_STATEMENT'),
+    false,
+    'Q1 PASS: transcript MUST trust stored empty statement_defects=[] and NOT falsely charge L1_VERSE_TEXT_MISMATCH on Run 75 Matt 1:22',
+  );
+  const md75Transcript = renderBadTestimonyDashboardTranscriptSection(
+    null,
+    [{ seat: 'spark', judge_statement: stmt75, statement_defects: val75Stage.defects }],
+    ts75.rounds,
+  );
+  assert.ok(!md75Transcript.includes('L1_VERSE_TEXT_MISMATCH'));
+
+  // (2) Q1 DB fault: after KJV-ENGINE-FAULT (`statement_defects: []`), 0 charges in transcript!
+  const dbFaultTransports: OrchestratorTransports = {
+    ...makeMockTransports(async () => ({ text: '{}' })),
+    db: {
+      ...makeMockTransports(async () => ({ text: '{}' })).db,
+      readVersesByRefs: async () => {
+        throw new Error('simulated DB read timeout');
+      },
+    },
+  };
+  const dbFaultCp75: DebateCheckpoint = {
+    ...ts75,
+    verse_sheets: undefined,
+    request: {
+      ...ts75.request,
+      bad_testimony_dashboard: { enabled: true, partAEnabled: false, partBEnabled: false, statementEnabled: true },
+    },
+  };
+  const dbFaultLedger75 = parseJudgeLedgerJson(JSON.stringify(buildCleanLedgerPayload(ts75, stmt75)))!;
+  const dbFaultRes75 = await runWaveBjStatementRetryForOutcomes(
+    dbFaultCp75,
+    [
+      {
+        seat: 'spark',
+        fam: 'meta',
+        api_model: 'meta/muse-spark-1.3',
+        role: 'panel',
+        raw_text: '',
+        verdict_tag: 'HELD',
+        framework_verdict: 'HELD',
+        defense_standing: 'HELD',
+        challenge_standing: 'BROKEN',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        drv_items: [],
+        drv_uncured: 0,
+        cure_skipped_trial_only: false,
+        cure_llm_called: false,
+        fum_called: false,
+        removed: false,
+        verdict_ledger: dbFaultLedger75,
+        derived_outcome: deriveSeatOutcome(dbFaultLedger75, 'DEFENDER'),
+        judge_statement: stmt75,
+        statement_defects: undefined,
+        conversation_messages: [],
+      },
+    ],
+    dbFaultTransports,
+    'PANEL_STATEMENT_RETRY',
+  );
+  assert.equal(dbFaultRes75.ranCount, 0);
+  assert.deepEqual(dbFaultRes75.updatedOutcomes[0].statement_defects, []);
+  assert.ok(dbFaultRes75.logs.some(l => l.rule === 'KJV-ENGINE-FAULT' && l.cure_status === 'RECORD-ONLY'));
+  const repDbFaultTranscript = evaluatePhase1StatementReport(dbFaultRes75.updatedOutcomes, ts75.rounds);
+  assert.equal(
+    repDbFaultTranscript.findings.some(f => f.kind === 'MISSING_OR_FAULTY_STATEMENT'),
+    false,
+    'Q1 DB FAULT PASS: transcript must NOT charge judge after DB fault when statement_defects=[] is stored',
+  );
+
+  // (3) Q1 FAILING CONTROL: unstored `statement_defects: undefined` with bad quote STILL caught in transcript!
+  const badStmt75 = [
+    { ...stmt75[0], layers: { ...stmt75[0].layers, l1: 'Matthew 1:22 "fabricated words not in KJV or rounds"' } },
+    stmt75[1],
+    stmt75[2],
+    stmt75[3],
+  ];
+  const repUnstoredBad = evaluatePhase1StatementReport(
+    [{ seat: 'spark', judge_statement: badStmt75, statement_defects: undefined }],
+    ts75.rounds,
+  );
+  assert.ok(
+    repUnstoredBad.findings.some(
+      f => f.kind === 'MISSING_OR_FAULTY_STATEMENT' && f.detail.includes('L1_VERSE_TEXT_MISMATCH'),
+    ),
+    'Q1 CONTROL: unstored statement_defects=undefined with bad quote must still be caught in transcript',
+  );
+
+  // =========================================================================
+  // Q3 + W1 + W4 ADDENDUM (WALL-16776 T2 / 16778 Q3 / 16780 / 16782):
+  // =========================================================================
+  const makeCustomKjvFn = (extraRows: Record<string, string>) => {
+    const kjvMap = new Map<string, string>();
+    for (const [k, v] of Object.entries(extraRows)) {
+      kjvMap.set(k.toLowerCase(), v);
+    }
+    return buildWaveBjKjvCheckFn(ts76, {
+      kjvMap,
+      hydrateFailed: false,
+      hydrateAttempted: true,
+      engineFaults: [],
+    })!;
+  };
+
+  const baseStmt76 = buildValidStatementForCheckpoint(ts76, 0);
+  const fullMap = {
+    'matthew 1:20': MATT_1_20_WITH_MARGIN,
+    'matthew 1:22': MATT_1_22_WHOLE,
+    'matthew 1:23': MATT_1_23_WITH_MARGIN,
+    'matthew 1:25': MATT_1_25_WHOLE,
+    'romans 1:3':
+      'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
+    'luke 1:33': LUKE_1_33_WHOLE,
+    'judges 13:5': JUDGES_13_5_WHOLE,
+    'judges 13:7': JUDGES_13_7_WHOLE,
+    'exodus 22:17': EXODUS_22_17_WHOLE,
+    'hosea 1:6': HOSEA_1_6_WHOLE,
+    'leviticus 20:16': LEV_20_16_WHOLE,
+    'genesis 1:1': GEN_1_1_WHOLE,
+  };
+  const fullKjvFn = makeCustomKjvFn(fullMap);
+
+  // (a) Matthew 1:20 whole WITHOUT margin AND WITH margin, plus Matthew 1:23 WITH margin containing `...` -> ALL PASS!
+  for (const [label, l1Val] of [
+    ['Matt 1:20 whole no-margin', `Matthew 1:20 "${MATT_1_20_NO_MARGIN}"`],
+    ['Matt 1:20 whole with-margin', `Matthew 1:20 "${MATT_1_20_WITH_MARGIN}"`],
+    ['Matt 1:23 whole with-margin-ellipsis', `Matthew 1:23 "${MATT_1_23_WITH_MARGIN}"`],
+  ]) {
+    const s = [{ ...baseStmt76[0], layers: { ...baseStmt76[0].layers, l1: l1Val } }, ...baseStmt76.slice(1)];
+    const r = validateJudgeStatement(s, ts76.rounds, fullKjvFn);
+    assert.equal(r.valid, true, `Q3 PASS (${label}): ${JSON.stringify(r.defects)}`);
+  }
+
+  // (b) Range & list & continuation stored-round PASS cases:
+  //   - Run 65: Luke 1:33 inside "Luke 1:31-34"
+  //   - Run 70: Judges 13:5, Judges 13:7 inside "Judges 13:3, 5, 7"; Exodus 22:17 inside "Exodus 22:16, 17"
+  //   - Run 76: Hosea 1:6 inside "Hosea 1:3, 1:6"
+  //   - Run 64: Leviticus 20:16 inside "Leviticus 18:23 and 20:16"
+  //   - Synthetic "Matthew 1:18, 20 and 25" -> Matthew 1:25
+  for (const [label, cpTarget, l1Val] of [
+    ['Run 65 Luke 1:33 (range)', ts65, `Luke 1:33 "${LUKE_1_33_WHOLE}"`],
+    ['Run 70 Judges 13:5 (list)', ts70, `Judges 13:5 "${JUDGES_13_5_WHOLE}"`],
+    ['Run 70 Judges 13:7 (list)', ts70, `Judges 13:7 "${JUDGES_13_7_WHOLE}"`],
+    ['Run 70 Exodus 22:17 (list)', ts70, `Exodus 22:17 "${EXODUS_22_17_WHOLE}"`],
+    ['Run 76 Hosea 1:6 (same-book ch:v)', ts76, `Hosea 1:6 "${HOSEA_1_6_WHOLE}"`],
+    ['Run 64 Leviticus 20:16 (and ch:v)', ts64, `Leviticus 20:16 "${LEV_20_16_WHOLE}"`],
+  ] as const) {
+    const st = buildValidStatementForCheckpoint(cpTarget, 0).map((e, idx) =>
+      idx === 0 ? { ...e, layers: { ...e.layers, l1: l1Val } } : e,
+    );
+    // Keep slots 1..3 valid on cpTarget's own refs by checking slot 0 specifically!
+    const r = validateJudgeStatement(st, cpTarget.rounds, fullKjvFn);
+    const slot0Defects = r.defects.filter(d => d.slot === 'DEFENDER:STRONGEST');
+    assert.deepEqual(slot0Defects, [], `Q3 PASS (${label}) must have 0 defects on DEFENDER:STRONGEST`);
+  }
+  const andListRefs = extractStatementRecordVerseRefs({ CR1: 'Matthew 1:18, 20 and 25.' });
+  assert.equal(andListRefs.has('matthew 1:25'), true, 'W4 addendum: "Matthew 1:18, 20 and 25" must include matthew 1:25');
+  // Grader #5175 regressions (3+ comma ch:v lists, prose-followed single-digit trailing verses, zero digit-backtracking hallucinations):
+  // 1) Real stored Run 76 `"Hosea 1:3, 1:6, 1:8"` -> hosea 1:8 PASSES and hosea 1:1 is NOT hallucinated!
+  const ts76Refs = extractStatementRecordVerseRefs(ts76.rounds);
+  assert.equal(ts76Refs.has('hosea 1:3'), true, '#5175: ts76 must include hosea 1:3');
+  assert.equal(ts76Refs.has('hosea 1:6'), true, '#5175: ts76 must include hosea 1:6');
+  assert.equal(ts76Refs.has('hosea 1:8'), true, '#5175: ts76 must include hosea 1:8 from "Hosea 1:3, 1:6, 1:8"');
+  assert.equal(ts76Refs.has('hosea 1:1'), false, '#5175: ts76 must NOT hallucinate hosea 1:1');
+  const hosea3Refs = extractStatementRecordVerseRefs({ CR1: 'Hosea 1:3, 1:6, 1:8.' });
+  assert.deepEqual([...hosea3Refs].sort(), ['hosea 1:3', 'hosea 1:6', 'hosea 1:8']);
+  // 2) 4-item comma ch:v list `"Matthew 1:18, 1:20, 1:24, 1:25"` -> all 4 extracted, 1:1 absent!
+  const matt4Refs = extractStatementRecordVerseRefs({ CR1: 'Matthew 1:18, 1:20, 1:24, 1:25.' });
+  assert.deepEqual([...matt4Refs].sort(), ['matthew 1:18', 'matthew 1:20', 'matthew 1:24', 'matthew 1:25']);
+  // 3) Prose-followed single-digit trailing verses!
+  const judgesProseRefs = extractStatementRecordVerseRefs({ CR1: 'Judges 13:3, 5, and 7 establish the pattern.' });
+  assert.deepEqual([...judgesProseRefs].sort(), ['judges 13:3', 'judges 13:5', 'judges 13:7']);
+  const actsProseRefs = extractStatementRecordVerseRefs({ CR1: 'Acts 1:1 and 8 prove it.' });
+  assert.deepEqual([...actsProseRefs].sort(), ['acts 1:1', 'acts 1:8']);
+  // 4) Zero digit-backtracking hallucinations on `ch:v and ch:v`!
+  const levRefs = extractStatementRecordVerseRefs({ CR1: 'Leviticus 18:23 and 20:16.' });
+  assert.deepEqual([...levRefs].sort(), ['leviticus 18:23', 'leviticus 20:16']);
+  const mattPairRefs = extractStatementRecordVerseRefs({ CR1: 'Matthew 1:18 and 10:28.' });
+  assert.deepEqual([...mattPairRefs].sort(), ['matthew 10:28', 'matthew 1:18']);
+  const lukePairRefs = extractStatementRecordVerseRefs({ CR1: 'Luke 1:35 and 11:22.' });
+  assert.deepEqual([...lukePairRefs].sort(), ['luke 11:22', 'luke 1:35']);
+  const samPairRefs = extractStatementRecordVerseRefs({ CR1: '2 Samuel 7:12 and 12:11.' });
+  assert.deepEqual([...samPairRefs].sort(), ['2 samuel 12:11', '2 samuel 7:12']);
+  // 5) W1 WALL-16784: numbered book after "and" MUST keep its own name and NEVER be mangled into the prior book!
+  const numberedBookRefs = extractStatementRecordVerseRefs({ CR1: 'Acts 2:30 and 2 Samuel 7:12.' });
+  assert.deepEqual([...numberedBookRefs].sort(), ['2 samuel 7:12', 'acts 2:30']);
+  const numberedBookKjvFn = makeCustomKjvFn({
+    '2 samuel 7:12':
+      'And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.',
+  });
+  const numberedBookRes = validateJudgeStatement(
+    [
+      {
+        side: 'DEFENDER',
+        point: 'STRONGEST',
+        round: 'CR1',
+        line: 'Acts 2:30 and 2 Samuel 7:12.',
+        layers: {
+          l1: '2 Samuel 7:12 "And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom."',
+          l2: 'NOT LAID',
+          l3: 'Acts 2:30',
+          l4: 'Grounded on L1.',
+        },
+      },
+    ],
+    { CR1: 'Acts 2:30 and 2 Samuel 7:12.' },
+    numberedBookKjvFn,
+  );
+  assert.deepEqual(
+    numberedBookRes.defects.filter(d => d.slot === 'DEFENDER:STRONGEST'),
+    [],
+    'WALL-16784 PASS: 2 Samuel 7:12 in "Acts 2:30 and 2 Samuel 7:12" quoted whole must pass',
+  );
+  const andListRes = validateJudgeStatement(
+    [
+      {
+        side: 'DEFENDER',
+        point: 'STRONGEST',
+        round: 'CR1',
+        line: 'Matthew 1:18, 20 and 25.',
+        layers: {
+          l1: `Matthew 1:25 "${MATT_1_25_WHOLE}"`,
+          l2: 'NOT LAID',
+          l3: 'Matthew 1:18',
+          l4: 'Grounded on L1.',
+        },
+      },
+    ],
+    { CR1: 'Matthew 1:18, 20 and 25.' },
+    fullKjvFn,
+  );
+  assert.deepEqual(
+    andListRes.defects.filter(d => d.slot === 'DEFENDER:STRONGEST'),
+    [],
+    'W4 addendum PASS: "Matthew 1:18, 20 and 25" -> Matt 1:25 whole must pass',
+  );
+
+  // (c) Q3 FAILING cases (ALL must fault as L1_VERSE_TEXT_MISMATCH, mapping to exact S1 l1 clause):
+  for (const [label, badL1] of [
+    ['Genesis 1:1 not laid in Run 76', `Genesis 1:1 "${GEN_1_1_WHOLE}"`],
+    ['Bare reference Matthew 1:20 with no words', 'Matthew 1:20'],
+    ['Cut/partial Matthew 1:20', 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost."'],
+    [
+      'Ellipsis-spliced Matthew 1:20',
+      'Matthew 1:20 "But while he thought on these things ... is of the Holy Ghost."',
+    ],
+  ]) {
+    const s = [{ ...baseStmt76[0], layers: { ...baseStmt76[0].layers, l1: badL1 } }, ...baseStmt76.slice(1)];
+    const r = validateJudgeStatement(s, ts76.rounds, fullKjvFn);
+    assert.equal(r.valid, false, `Q3 FAIL (${label}): must be rejected`);
+    const def0 = r.defects.find(d => d.slot === 'DEFENDER:STRONGEST' && d.code === 'L1_VERSE_TEXT_MISMATCH');
+    assert.ok(def0, `Q3 FAIL (${label}): must fault with L1_VERSE_TEXT_MISMATCH`);
+    const retryPrompt = buildStatementRetryUserPrompt([def0]);
+    assert.ok(
+      retryPrompt.includes('`l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole'),
+      `Q3 FAIL (${label}): must map to exact S1 l1 clause`,
+    );
+  }
+
+  // =========================================================================
+  // Q2 (WALL-16778 Q2 / WALL-16780):
+  // Dedicated `ALT_CURE` pass (`wave_bj_phase: 'STMT_DONE'`) with mock transport + controlled clock!
+  // =========================================================================
+  const realDateNow = Date.now;
+  let fakeNow = 1_700_000_000_000;
+  Date.now = () => fakeNow;
+  try {
+    const cleanLedger76 = parseJudgeLedgerJson(JSON.stringify(buildCleanLedgerPayload(ts76)))!;
+    const cl76 = ts76.canonical_checklist || extractCanonicalChecklist(ts76.rounds);
+    const altSeat = ts76.seats?.judges?.[0] || {
+      seat: 'spark',
+      fam: 'meta' as const,
+      api_model: 'meta/muse-spark-1.3',
+    };
+    const makeAltCp = (statementEnabled: boolean, withReconDisagree: boolean): DebateCheckpoint => {
+      // If `withReconDisagree=true`, give Central Enforcer a differing grade on link D1 so Recon fires a real LLM call!
+      const refItems = withReconDisagree
+        ? [
+            {
+              id: cl76.defender_links?.[0]?.id || 'D1',
+              kind: 'link' as const,
+              grade: 'CONCEDED',
+              layers: { l1: 'Matthew 1:20', l2: 'G1080', l3: 'Luke 1:35', l4: 'Test disagree.' },
+              reason: 'Simulated enforcer disagreement for Recon timing test.',
+            },
+          ]
+        : [];
+      return {
+        ...ts76,
+        canonical_checklist: cl76,
+        call_costs: [],
+        enforcer_log: [],
+        central_enforcer_ref: { items: refItems },
+        request: {
+          ...ts76.request,
+          bad_testimony_dashboard: {
+            enabled: statementEnabled,
+            partAEnabled: false,
+            partBEnabled: false,
+            statementEnabled,
+          },
+        },
+        stage_cursor: 'ALT_CURE',
+        active_alt_pass: {
+          pass_num: 1,
+          stage_name: 'ALTERNATE_PASS_1',
+          seats: [altSeat],
+          outcomes: [
+            {
+              seat: altSeat.seat,
+              fam: altSeat.fam,
+              api_model: altSeat.api_model,
+              role: 'alternate',
+              raw_text: '',
+              verdict_tag: 'HELD',
+              framework_verdict: 'HELD',
+              defense_standing: 'HELD',
+              challenge_standing: 'BROKEN',
+              conceded_links: 0,
+              challenger_conceded_links: 0,
+              drv_items: [],
+              drv_uncured: 0,
+              cure_skipped_trial_only: false,
+              cure_llm_called: false,
+              fum_called: false,
+              removed: false,
+              verdict_ledger: cleanLedger76,
+              derived_outcome: {
+                ...deriveSeatOutcome(cleanLedger76, 'DEFENDER'),
+                dual_self_supported_alarm: false,
+              },
+              // Missing statement triggers S5 when statementEnabled=true
+              judge_statement: statementEnabled ? null : undefined,
+              statement_defects: statementEnabled
+                ? [{ slot: 'STATEMENT', code: 'MISSING_STATEMENT', reason: 'missing' }]
+                : undefined,
+              conversation_messages: [
+                { role: 'system', content: 'sys' },
+                { role: 'user', content: 'prompt' },
+                { role: 'assistant', content: '{}' },
+              ],
+            },
+          ],
+          enforcer_seats_used: [],
+          pending_late: [],
+          completed_sub_stages: ['ALT_JUDGE'],
+          wave_bj_phase: null,
+        },
+      };
+    };
+
+    // (1) Q2 FAILING-CASE REGRESSION (W4 exact scenario: 500s statement retry, recon asks nothing, Oversight runs):
+    //     Pass 1 MUST run ONLY statement retry and return `wave_bj_phase: 'STMT_DONE'` (elapsed = 500s < 800s);
+    //     Pass 2 runs Recon (0 calls) + Final Oversight in its OWN fresh step (never stacked with 500s statement retry!).
+    const step1Stages: string[] = [];
+    const step2Stages: string[] = [];
+    let activeStepLog = step1Stages;
+    const altTransports = makeMockTransports(async req => {
+      activeStepLog.push(req.stage);
+      if (req.stage.includes('STATEMENT_RETRY')) {
+        fakeNow += 500_000; // W4's exact 500s slow statement retry!
+        return { text: JSON.stringify({ statement: baseStmt76 }) };
+      }
+      if (req.stage.includes('OVERSIGHT')) {
+        fakeNow += 500_000; // W4's exact 500s Oversight call!
+        return {
+          text: JSON.stringify({
+            decisions: [{ seat: altSeat.seat, item_id: 'D6', verdict: 'APPROVE', reason: 'Keystone stands.' }],
+          }),
+        };
+      }
+      return { text: JSON.stringify({ responses: [] }) };
+    });
+
+    const t0Pass1 = fakeNow;
+    const afterAltPass1 = await stageAltCure(makeAltCp(true, false), altTransports);
+    const pass1Elapsed = fakeNow - t0Pass1;
+    assert.equal(afterAltPass1.stage_cursor, 'ALT_CURE', 'Q2: slow alt statement retry must checkpoint back to ALT_CURE');
+    assert.equal(afterAltPass1.active_alt_pass?.wave_bj_phase, 'STMT_DONE', 'Q2: must stamp wave_bj_phase=STMT_DONE');
+    assert.ok(step1Stages.every(s => s.includes('STATEMENT_RETRY')), 'Q2: Pass 1 must run ONLY statement retry, NEVER Oversight');
+    assert.equal(pass1Elapsed, 500_000, 'Q2: Pass 1 stays within 800s ceiling (500s, not 1000s+)');
+
+    activeStepLog = step2Stages;
+    const t0Pass2 = fakeNow;
+    const afterAltPass2 = await stageAltCure(afterAltPass1, altTransports);
+    const pass2Elapsed = fakeNow - t0Pass2;
+    assert.equal(afterAltPass2.stage_cursor, 'ALT_FINALIZE', 'Q2: Pass 2 completes Recon (0 calls) + Oversight cleanly');
+    assert.ok(!step2Stages.some(s => s.includes('STATEMENT_RETRY')), 'Q2: Pass 2 must NOT re-run statement retry');
+    assert.ok(pass2Elapsed < 800_000, 'Q2: Pass 2 stays cleanly within its own 800s step ceiling');
+
+    // (2) Q2 PASSING-CASE TEST (W4 exact requirement):
+    //     When Recon DOES have a question, Recon receives the EXACT same time budget with switch ON as with switch OFF!
+    let reconBudgetSwitchOff = -1;
+    let reconBudgetSwitchOn = -1;
+    const offAltTransports = makeMockTransports(async req => {
+      if (req.stage.includes('RECON')) {
+        reconBudgetSwitchOff = (req.stepDeadlineMs || 0) - fakeNow;
+        return { text: JSON.stringify({ responses: [] }) };
+      }
+      return { text: JSON.stringify({ rulings: [] }) };
+    });
+    const offAltRes = await stageAltCure(makeAltCp(false, true), offAltTransports);
+    assert.equal(offAltRes.active_alt_pass?.wave_bj_phase, 'RECON_DONE', 'Q2 OFF: goes straight to RECON_DONE with 0 extra passes');
+
+    const onAltTransports = makeMockTransports(async req => {
+      if (req.stage.includes('STATEMENT_RETRY')) {
+        fakeNow += 500_000;
+        return { text: JSON.stringify({ statement: baseStmt76 }) };
+      }
+      if (req.stage.includes('RECON')) {
+        reconBudgetSwitchOn = (req.stepDeadlineMs || 0) - fakeNow;
+        return { text: JSON.stringify({ responses: [] }) };
+      }
+      return { text: JSON.stringify({ rulings: [] }) };
+    });
+    const onAltPass1 = await stageAltCure(makeAltCp(true, true), onAltTransports);
+    assert.equal(onAltPass1.active_alt_pass?.wave_bj_phase, 'STMT_DONE');
+    const onAltPass2 = await stageAltCure(onAltPass1, onAltTransports);
+    assert.equal(onAltPass2.active_alt_pass?.wave_bj_phase, 'RECON_DONE');
+    assert.ok(reconBudgetSwitchOff > 0 && reconBudgetSwitchOn > 0);
+    assert.equal(
+      reconBudgetSwitchOn,
+      reconBudgetSwitchOff,
+      'Q2 PASS: Reconsideration MUST receive the exact same time budget with statementEnabled=true as with false!',
+    );
+  } finally {
+    Date.now = realDateNow;
   }
 });

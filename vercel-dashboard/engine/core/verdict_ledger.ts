@@ -1053,19 +1053,109 @@ function isWholeStatementLineInRound(roundText: string, quotedLine: string, expe
   return false;
 }
 
+function stripKjvMarginNotes(s: string): string {
+  // Strip 1611 KJV margin notes (`[conceived: Gr. begotten]`, `[they...: or, his name shall be called]`)
+  // while preserving translator-supplied italic words (`[is]`, `[man]`, `[to be]`).
+  return String(s || '').replace(/\[[^\]\n]*:[^\]\n]*\]/g, ' ');
+}
+
+function extractStatementL1QuoteSegment(l1: string): string {
+  const raw = String(l1 || '').trim();
+  const firstQuoteM = raw.match(/["\u201C]([^"\u201D]+)["\u201D]/);
+  if (firstQuoteM) return firstQuoteM[1].trim();
+  return raw
+    .replace(
+      /^(?:\[L\d\]\s*)?(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]*\.?\s+\d+:\d+(?:-\d+)?\s*(?:--|[\u2014\u2013:-])?\s*/i,
+      '',
+    )
+    .trim();
+}
+
+/**
+ * Step 2 Rev 5 (`WALL-16778` Q3 + `WALL-16780` + `WALL-16782`): collects every canonical KJV verse
+ * reference laid anywhere in the debate rounds, building on `extractAllCanonicalKjvRefs` (ranges
+ * like `Luke 1:31-34` and comma lists like `Judges 13:3, 5, 7`) and additionally propagating the
+ * preceding book across follow-up `chapter:verse` continuations (`Hosea 1:3, 1:6`, `Acts 1:8; 8:24`,
+ * `Leviticus 18:23 and 20:16`) and treating trailing `and <verse>` (`Exodus 22:16, 17 and 18`) as a comma.
+ */
+export function extractStatementRecordVerseRefs(
+  rounds: Record<string, string | null | undefined>,
+): Set<string> {
+  const raw = Object.values(rounds || {})
+    .filter(Boolean)
+    .join('\n');
+  if (!raw.trim()) return new Set();
+
+  // 1) Treat `"and"` before a trailing verse number (`"Exodus 22:16, 17 and 18"`, `"Judges 13:3, 5, and 7 establish..."`)
+  //    as a comma, anchoring full digits `(?!\d)` so we NEVER backtrack digits (`"18:23 and 20:16"` -> never `18:2`),
+  //    skipping `ch:v` continuations (`after` starts with `:`), and skipping numbered books (`"Acts 2:30 and 2 Samuel 7:12"`).
+  let expanded = raw.replace(
+    /(\d{1,3})\s*,?\s+and\s+(\d{1,3})(?!\d)/gi,
+    (full, v1: string, v2: string, offset: number, src: string) => {
+      const after = src.slice(offset + full.length);
+      if (/^\s*:/.test(after)) return full;
+      if (/^[1-3]$/.test(v2)) {
+        const mBook = after.match(/^\s+([A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+\d{1,3}:\d{1,3}/);
+        if (mBook && extractAllCanonicalKjvRefs(`${v2} ${mBook[1]} 1:1`).some(r => r.book.startsWith(`${v2} `))) {
+          return full;
+        }
+      }
+      return `${v1}, ${v2}`;
+    },
+  );
+
+  // 2) Propagate preceding canonical book across follow-up `chapter:verse` continuations
+  //    separated by `,`, `;`, or `and` (without mutating `extractAllCanonicalKjvRefs`).
+  //    Each comma-verse item guards `(?!\d|\s*:)` so `, 1:8` in `"Hosea 1:3, 1:6, 1:8"` is NEVER
+  //    eaten as verse `1` of the prior `ch:v`!
+  const extraParts: string[] = [];
+  const verseSpanAtom =
+    '\\d{1,3}:\\d{1,3}(?:\\s*[-\\u2013]\\s*\\d{1,3})?(?:\\s*,\\s*\\d{1,3}(?!\\d|\\s*:)(?:\\s*[-\\u2013]\\s*\\d{1,3}(?!\\d|\\s*:))?)*';
+  const contRe = new RegExp(
+    `((?:[1-3]\\s+)?[A-Za-z][A-Za-z.\\s()]{1,28}?)\\s+(${verseSpanAtom})((?:\\s*(?:[,;]\\s*(?:and\\s+)?|\\band\\s+)${verseSpanAtom})+)`,
+    'gi',
+  );
+  const spanRe = new RegExp(`(?:[,;]\\s*(?:and\\s+)?|\\band\\s+)(${verseSpanAtom})`, 'gi');
+  let cm: RegExpExecArray | null;
+  while ((cm = contRe.exec(expanded)) !== null) {
+    const probe = extractAllCanonicalKjvRefs(`${cm[1]} ${cm[2]}`);
+    if (probe.length === 0) continue;
+    const canonBook = probe[probe.length - 1].book;
+    const tail = cm[3];
+    spanRe.lastIndex = 0;
+    let sm: RegExpExecArray | null;
+    while ((sm = spanRe.exec(tail)) !== null) {
+      extraParts.push(`${canonBook} ${sm[1]}`);
+    }
+  }
+  if (extraParts.length > 0) {
+    expanded = `${expanded}\n${extraParts.join('\n')}`;
+  }
+
+  const set = new Set<string>();
+  for (const r of extractAllCanonicalKjvRefs(expanded)) {
+    if (r.key) set.add(r.key);
+  }
+  return set;
+}
+
 /**
  * Dedicated passive validator for Phase I `THE STATEMENT` (`WALL-16719` / `WALL-16732` / `WALL-16713`):
  * - Checks all 4 required slots (`DEFENDER`/`CHALLENGER` x `STRONGEST`/`WEAKEST`), side-round match,
  *   whole-line quote presence in that side's named round (stripping a matching leading `[ROUND]` tag, `S-b`),
  *   and `l1..l4` presence (`l2 === "NOT LAID"` explicitly allowed when no Hebrew/Greek is laid).
- * - `S-f(1)`: verifies `l1` KJV quote text via `kjvCheckFn` when provided (or against quoted text in `rounds`),
- *   rejecting altered/fabricated KJV quotes as `L1_VERSE_TEXT_MISMATCH`.
+ * - `S-f(1)` + `Q3` (`WALL-16776` T2 / `WALL-16778` Q3 / `WALL-16780` / `WALL-16782`):
+ *   (a) requires the cited `l1` verse ref to appear in the debate rounds (expanding ranges, comma/`and`
+ *       lists, and same-book chapter continuations),
+ *   (b) rejects bare references (no verse words), cut/partial verses, and `...`/`…` elisions,
+ *   (c) verifies whole exact 1611 KJV verse text via `kjvCheckFn(ref, l1, true)` when provided
+ *       (margin notes optional; DB faults recorded in `engine_faults[]` and never charged to judge).
  * - Never disqualifies a judge.
  */
 export function validateJudgeStatement(
   statement: JudgeStatementEntry[] | null | undefined,
   rounds: Record<string, string | null | undefined>,
-  kjvCheckFn?: (verse: string, l1Text: string) => KjvCheckOutcome,
+  kjvCheckFn?: (verse: string, l1Text: string, wholeVerse?: boolean) => KjvCheckOutcome,
 ): StatementValidationResult {
   const entries = Array.isArray(statement) ? statement : [];
   const defects: StatementDefect[] = [];
@@ -1080,11 +1170,11 @@ export function validateJudgeStatement(
     return { valid: false, entries: [], defects };
   }
 
-  const allRoundsNorm = normQuoteCompare(
-    Object.values(rounds || {})
-      .filter(Boolean)
-      .join('\n'),
-  );
+  const allRoundsRaw = Object.values(rounds || {})
+    .filter(Boolean)
+    .join('\n');
+  const allRoundsNorm = normQuoteCompare(allRoundsRaw);
+  const recordRefSet = extractStatementRecordVerseRefs(rounds);
 
   const slotCounts = new Map<string, number>();
   for (const e of entries) {
@@ -1137,11 +1227,38 @@ export function validateJudgeStatement(
         reason: `${e.side} ${e.point} layers.l1 must quote one KJV verse with Book Ch:V from the debate record.`,
       });
     } else {
-      // S-f(1): verify exact KJV text in `l1` via `kjvCheckFn` (when hydrated) or against the debate record.
-      const l1QuoteM = l1.match(/["\u201C]([^"\u201D]+)["\u201D]/);
-      if (kjvCheckFn) {
-        const l1RefSpan = l1.replace(/["\u201C][^"\u201D]*["\u201D]/g, '').trim() || l1Refs[0];
-        const res = kjvCheckFn(l1RefSpan, l1);
+      // S-f(1) + Q3 (`WALL-16778` / `WALL-16780` / `WALL-16782`):
+      // (1) Cited verse reference MUST appear in the debate rounds (expanding ranges, lists, and
+      //     same-book chapter continuations; rounds need not quote the verse whole).
+      const l1RefSpan = l1.replace(/["\u201C][^"\u201D]*["\u201D]/g, '').trim() || l1Refs[0];
+      const l1PrimaryRefs = extractVerseRefs(l1RefSpan);
+      const refsToCheck = l1PrimaryRefs.length > 0 ? l1PrimaryRefs : [l1Refs[0]];
+      const missingFromRounds =
+        recordRefSet.size > 0 ? refsToCheck.filter(ref => !recordRefSet.has(ref)) : [];
+
+      const l1SegRaw = extractStatementL1QuoteSegment(l1);
+      const l1SegNoMargin = stripKjvMarginNotes(l1SegRaw);
+      const l1SegNorm = normQuoteCompare(l1SegNoMargin);
+      const hasEllipsis = /(?:\.{2,}|\u2026)/.test(l1SegNoMargin);
+
+      if (missingFromRounds.length > 0) {
+        defects.push({
+          slot: slotKey,
+          side: e.side,
+          point: e.point,
+          code: 'L1_VERSE_TEXT_MISMATCH',
+          reason: `${e.side} ${e.point} layers.l1 cites ${missingFromRounds.join(', ')}, which was not laid in the debate record.`,
+        });
+      } else if (!l1SegNorm || hasEllipsis) {
+        defects.push({
+          slot: slotKey,
+          side: e.side,
+          point: e.point,
+          code: 'L1_VERSE_TEXT_MISMATCH',
+          reason: `${e.side} ${e.point} layers.l1 must quote ${l1Refs[0]} whole without omission or ellipsis.`,
+        });
+      } else if (kjvCheckFn) {
+        const res = kjvCheckFn(l1RefSpan, l1, true);
         if (res === 'ENGINE_FAULT') {
           engineFaults.push(
             `[AUDIT: KJV_ENGINE_FAULT -- statement ${slotKey} ${l1Refs[0]} unavailable in KJV DB; not charged to judge]`,
@@ -1152,12 +1269,11 @@ export function validateJudgeStatement(
             side: e.side,
             point: e.point,
             code: 'L1_VERSE_TEXT_MISMATCH',
-            reason: `${e.side} ${e.point} layers.l1 KJV verse quote does not match 1611 KJV text for ${l1Refs[0]}.`,
+            reason: `${e.side} ${e.point} layers.l1 KJV verse quote does not match the whole 1611 KJV text for ${l1Refs[0]}.`,
           });
         }
-      } else if (l1QuoteM && allRoundsNorm) {
-        const quotedNorm = normQuoteCompare(l1QuoteM[1]);
-        if (quotedNorm.length >= 12 && !allRoundsNorm.includes(quotedNorm)) {
+      } else if (allRoundsNorm) {
+        if (l1SegNorm.length >= 12 && !allRoundsNorm.includes(l1SegNorm)) {
           defects.push({
             slot: slotKey,
             side: e.side,

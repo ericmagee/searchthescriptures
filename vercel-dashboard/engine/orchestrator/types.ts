@@ -525,8 +525,8 @@ export interface ActiveAlternatePassState {
   pending_sb: PendingSendbackSeatResult[];
   pending_late: PendingLateGateSeat[];
   completed_sub_stages?: string[];
-  /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageAltCure` (`STEP2_DONE` -> `RECON_DONE`). */
-  wave_bj_phase?: 'STEP2_DONE' | 'RECON_DONE' | null;
+  /** Wave BJ Hotfix 1 (`v0.73.1`) + Step 2 Rev 5 (`Q2`): single-LLM-phase checkpointing inside `stageAltCure` (`STEP2_DONE` -> `STMT_DONE` -> `RECON_DONE`). */
+  wave_bj_phase?: 'STEP2_DONE' | 'STMT_DONE' | 'RECON_DONE' | null;
   wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;
   wave_bj_blind_majority_disagreed?: string[];
 }
