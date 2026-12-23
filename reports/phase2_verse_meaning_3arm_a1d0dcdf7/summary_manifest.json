@@ -1,0 +1,154 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "source_commits": {
+    "posture": "a1d0dcdf7",
+    "arm_zero": "6b24fd11f",
+    "verse_meaning": "4cbe1acbc"
+  },
+  "generated_at": "2026-12-23T17:47:26.380Z",
+  "live_paid_calls_made": 73,
+  "counts": {
+    "SIGNING": 1,
+    "ARM_ZERO": 24,
+    "ARM_A": 24,
+    "ARM_B": 24
+  },
+  "posture_sent_md5_match": "24/24",
+  "costs_usd": {
+    "SIGNING": 0.000276,
+    "ARM_ZERO": 0.121824,
+    "ARM_A": 0.143047,
+    "ARM_B": 0.145054,
+    "TOTAL": 0.410201
+  },
+  "sign_accepted": true,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "telemetry_note": "Operational telemetry only. No correctness marks computed or posted.",
+  "arm_zero_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 24,
+    "output_chars": {
+      "min": 12,
+      "median": 514.5,
+      "max": 1461,
+      "mean": 453.58,
+      "total": 10886
+    },
+    "output_tokens": {
+      "min": 480,
+      "median": 1328.5,
+      "max": 2966,
+      "mean": 1440.54,
+      "total": 34573
+    },
+    "reasoning_tokens_total": 31444,
+    "input_tokens_total": 1045401,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 4483,
+      "median": 9585,
+      "max": 19616,
+      "mean": 10668.67,
+      "total": 256048
+    },
+    "cost_usd_total": 0.121824
+  },
+  "arm_a_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 24,
+    "output_chars": {
+      "min": 642,
+      "median": 2201,
+      "max": 7315,
+      "mean": 2426.17,
+      "total": 58228
+    },
+    "output_tokens": {
+      "min": 887,
+      "median": 3005,
+      "max": 5732,
+      "mean": 3161.54,
+      "total": 75877
+    },
+    "reasoning_tokens_total": 59827,
+    "input_tokens_total": 1051089,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 7026,
+      "median": 22438,
+      "max": 39384,
+      "mean": 22485.13,
+      "total": 539643
+    },
+    "cost_usd_total": 0.143047,
+    "readings_structural": {
+      "total_readings": 48,
+      "total_verses": 306,
+      "readings_missing_verses_array": 0,
+      "verses_with_blank_says": 0,
+      "verses_marked_not_laid": 0,
+      "readings_missing_decision": 0
+    }
+  },
+  "arm_b_telemetry": {
+    "count": 24,
+    "parsed_ok_count": 24,
+    "error_count": 0,
+    "finish_length_count": 0,
+    "posture_md5_ok_count": 24,
+    "output_chars": {
+      "min": 681,
+      "median": 1930.5,
+      "max": 5996,
+      "mean": 2306.67,
+      "total": 55360
+    },
+    "output_tokens": {
+      "min": 1323,
+      "median": 2942.5,
+      "max": 7427,
+      "mean": 3321.46,
+      "total": 79715
+    },
+    "reasoning_tokens_total": 64198,
+    "input_tokens_total": 1051977,
+    "cache_read_tokens_total": 0,
+    "elapsed_ms": {
+      "min": 11106,
+      "median": 22027,
+      "max": 50361,
+      "mean": 24459.58,
+      "total": 587030
+    },
+    "cost_usd_total": 0.145054,
+    "readings_structural": {
+      "total_readings": 48,
+      "total_verses": 313,
+      "readings_missing_verses_array": 0,
+      "verses_with_blank_says": 0,
+      "verses_marked_not_laid": 0,
+      "readings_missing_decision": 0
+    }
+  },
+  "written_files": [
+    {
+      "file": "verse_meaning_3arm_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_verse_meaning_3arm_a1d0dcdf7\\verse_meaning_3arm_raw_replies.json",
+      "bytes": 200275,
+      "md5": "56714b0435e68a4d5b10d4471527bad5"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_verse_meaning_3arm_a1d0dcdf7\\sent_payload_samples.json",
+      "bytes": 3849434,
+      "md5": "997af2b4f7ae4a6682b72ece4bc60dc4"
+    }
+  ]
+}
