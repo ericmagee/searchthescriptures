@@ -1,0 +1,1010 @@
+diff --git a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+index a869a9f..298fcba 100644
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -499,9 +499,11 @@ export interface BadTestimonyDashboardState {
+   phase2_oversight_ack_missing?: number[];
+   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
+   phase2_oversight_concede_missing?: string[];
++  phase2_oversight_sendback_not_reached?: boolean;
+   phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
+   phase2_central_concede_answers?: JudgeConcedeAnswer[];
+   phase2_central_concede_missing?: string[];
++  phase2_central_sendback_not_reached?: boolean;
+   phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
+   phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
+   /** Draft 11 Slice (d) G1: hydrated student report snapshot persisted after Rounds 2/3/4 and final persist ONLY when studentViewEnabled is true. */
+@@ -4245,10 +4247,11 @@ export function renderBadTestimonyDashboardTranscriptSection(
+       roleLabel: string,
+       answers: JudgeConcedeAnswer[] | undefined,
+       missing: string[] | undefined,
++      notReached?: boolean,
+     ): string[] => {
+       const outLines: string[] = [];
+       if (Array.isArray(missing) && missing.length > 0) {
+-        outLines.push(`DID NOT ANSWER (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
++        outLines.push(`${notReached ? 'NOT REACHED' : 'DID NOT ANSWER'} (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
+       }
+       for (const ca of answers || []) {
+         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
+@@ -4264,6 +4267,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
+       'central_enforcer',
+       state.phase2_central_concede_answers,
+       state.phase2_central_concede_missing,
++      state.phase2_central_sendback_not_reached,
+     );
+     if (ceLines.length > 0) {
+       lines.push('');
+@@ -4278,6 +4282,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
+       'final_oversight',
+       state.phase2_oversight_concede_answers,
+       state.phase2_oversight_concede_missing,
++      state.phase2_oversight_sendback_not_reached,
+     );
+     if (hasOvAck || ovConcedeLines.length > 0) {
+       lines.push('');
+@@ -4287,6 +4292,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
+           'final_oversight',
+           state.phase2_oversight_ack || [],
+           state.phase2_oversight_ack_missing || [],
++          state.phase2_oversight_sendback_not_reached ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE',
+         );
+         if (ackText) lines.push(ackText);
+       }
+@@ -4378,6 +4384,22 @@ const PHASE2_ROUND_ORDER: Record<BadTestimonyRoundKey, number> = {
+   DR4: 4,
+ };
+ 
++/**
++ * Draft 11 P4: a reader names a page line by its number and copies it back, often with the page's
++ * round tag and quotation marks. True where the copy is the page's line, tag and marks set aside.
++ */
++export function p4ReplyNamesPageLine(replyLine: string, pageLine: string): boolean {
++  const bare = (s: string): string =>
++    String(s || '')
++      .trim()
++      .replace(/^\[(?:CR|DR)[1-4]\]\s*/i, '')
++      .toLowerCase()
++      .replace(/[^\p{L}\p{N}]+/gu, '');
++  const r = bare(replyLine);
++  const p = bare(pageLine);
++  return Boolean(r && p) && (r === p || r.includes(p) || (p.includes(r) && r.length * 2 >= p.length));
++}
++
+ export function normalizeOverlapText(s: string): string {
+   return String(s || '')
+     .toLowerCase()
+@@ -7994,7 +8016,9 @@ function formatAnsweredEntryLayers(
+   if (l1RefsFromBlock.length > 0) {
+     const b1 = dedupRefs(l1RefsFromBlock);
+     l1Canon = b1[0];
+-    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs, ...blockAllRefs]).filter(
++    // Only verses the side laid at [L3], or cited in its answer, print as [L3]. A verse cited only
++    // under [L2] or [L4] of the block is not one.
++    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs]).filter(
+       ref => ref.toLowerCase() !== l1Canon.toLowerCase(),
+     );
+     l3Canons = combinedL3;
+diff --git a/supabase/functions/debate-engine-ts/core/verdict_ledger.ts b/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
+index 628a2b2..f087e53 100644
+--- a/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
++++ b/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
+@@ -294,6 +294,8 @@ export interface LedgerDefect {
+   reason: string;
+   /** Internal routing tag for Phase II A4 send-backs (never printed to judges). */
+   phase2_part?: 'A1' | 'S1' | 'S4' | 'B3';
++  /** Draft 11 A4: the line the send-back prints for a B3 defect, in B3's own words. */
++  send_line?: string;
+ }
+ 
+ export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
+@@ -2624,13 +2626,13 @@ export function validateJudgeLedger(
+       defects.push({
+         item_id: c.id,
+         code: 'MISSING_FOUR_PARTS',
+-        reason: `${c.id} (${c.grade}) requires the pressed verse, the quoted answer (unless truly unanswered), why the answer does not fit (or Layer 4), and Layer 4 backed by at least two lower layers`,
++        reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
+       });
+     } else if (hasBareMeetsWithoutRefutation(whyNotFit)) {
+       defects.push({
+         item_id: c.id,
+         code: 'MISSING_FOUR_PARTS',
+-        reason: `${c.id} (${c.grade}): the explanation of why the answer does not fit lists MEETS steps without any refutation clause explaining why the answer fails`,
++        reason: `${c.id} (${c.grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
+       });
+     }
+ 
+@@ -2650,7 +2652,7 @@ export function validateJudgeLedger(
+         defects.push({
+           item_id: c.id,
+           code: 'L1_NOT_PRESSED_VERSE',
+-          reason: `${c.id}: Layer 1 ${l1Detail} instead of strictly quoting the pressed verse ${pressedRef} (supporting verses belong in Layer 3)`,
++          reason: `${c.id} layers.l1 ${l1Detail} instead of strictly quoting pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
+         });
+       }
+     }
+@@ -2702,7 +2704,7 @@ export function validateJudgeLedger(
+             defects.push({
+               item_id: c.id,
+               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+-              reason: `${c.id} quoted answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
++              reason: `${c.id} quoted_answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
+             });
+           }
+         } else {
+@@ -2717,7 +2719,7 @@ export function validateJudgeLedger(
+             defects.push({
+               item_id: c.id,
+               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+-              reason: `${c.id} quoted answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
++              reason: `${c.id} quoted_answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
+             });
+           }
+         }
+diff --git a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+index 286f3fc..908216d 100644
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -21,6 +21,7 @@ import {
+   mergeDashboardSignOffRetry,
+   mergeStep2Decisions,
+   normalizeOverlapText,
++  p4ReplyNamesPageLine,
+   parseP4KeystoneReply,
+   parseP5ResponseReply,
+   PHASE2_D5_READER_FAIL_TEMPLATE,
+@@ -2043,9 +2044,20 @@ export async function stagePhase2ReadingsStep2(
+           for (const gi of gItems) {
+             const li = lByNum.get(gi.num);
+             if (gi.answer === 'YES' && li?.answer === 'YES') {
+-              const normLine = normalizeOverlapText(gi.line);
+-              if (normLine && ownSideTextNorm.includes(normLine)) {
++              // The page's own line is looked up in the rounds, by its number: a reader copies it
++              // back with the page's round tag and quotation marks, which no round holds.
++              const pageLine = candidateLines.find(c => c.num === gi.num)?.quote || '';
++              const normLine = normalizeOverlapText(pageLine);
++              const named =
++                p4ReplyNamesPageLine(gi.line, pageLine) && p4ReplyNamesPageLine(li.line, pageLine);
++              if (named && normLine && ownSideTextNorm.includes(normLine)) {
+                 yesNums.push(gi.num);
++              } else {
++                warnings.push(
++                  `P4 after Round ${afterRound} (${ke.side}, line ${gi.num}): both readers answered YES, not entered: ${
++                    named ? 'the line was not found in the rounds of its side' : 'a reader copied back a different line'
++                  }.`,
++                );
+               }
+             }
+           }
+@@ -2062,6 +2074,11 @@ export async function stagePhase2ReadingsStep2(
+           }
+         } else {
+           if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
++          warnings.push(
++            `P4 after Round ${afterRound} incomplete for ${ke.side} (GLM=${glmP4.record.attempt_status}: ${
++              glmP4.record.error || 'no error'
++            }; Luna=${lunaP4.record.attempt_status}: ${lunaP4.record.error || 'no error'}).`,
++          );
+         }
+       }),
+     );
+diff --git a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+index fc7b081..2abdea1 100644
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+@@ -188,6 +188,8 @@ import {
+   buildPanelCureUserPrompt,
+   buildPhase2Call1SendBackPrompt,
+   buildPhase2Call2SendBackPrompt,
++  buildPhase2ReviewerSendBackPrompt,
++  formatPhase2ConcedeDefectLine,
+   buildPhase2JudgeCall1Messages,
+   buildPhase2JudgeCall2UserPrompt,
+   buildPhase2OversightFindingPrompt,
+@@ -1175,7 +1177,9 @@ function renderSeatLedgerWithPhase2Extras(
+     call1SendbackPass !== undefined
+       ? call1SendbackPass
+       : ((cp.panel_judgments || []).find(o => o.seat === seat) ||
+-          (cp.alt_judgments || []).find(o => o.seat === seat))?.phase2_call1_sendback_pass;
++          [...(cp.alt1_judgments || []), ...(cp.alt2_judgments || []), ...(cp.alt3_judgments || [])].find(
++            o => o.seat === seat,
++          ))?.phase2_call1_sendback_pass;
+   const missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' =
+     resolvedPass === 0 ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE';
+   const ackBlock =
+@@ -1631,6 +1635,7 @@ async function parseAndValidateWaveBjPass1(
+           code: 'MISSING_FOUR_PARTS',
+           phase2_part: 'B3',
+           reason: cd.reason,
++          send_line: formatPhase2ConcedeDefectLine(cd),
+         });
+       }
+     }
+@@ -1842,7 +1847,7 @@ async function runWaveBjStep2RetryInFreshStep(
+         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
+       const retryPrompt = onlyPhase2AnswerDefects
+         ? buildPhase2Call2SendBackPrompt(
+-            j.step2_pending_defects.map(d => d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
++            j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
+             n5Active,
+             dashCfg,
+           )
+@@ -1957,6 +1962,7 @@ async function runWaveBjStep2RetryInFreshStep(
+               code: 'MISSING_FOUR_PARTS',
+               phase2_part: 'B3',
+               reason: cd.reason,
++              send_line: formatPhase2ConcedeDefectLine(cd),
+             });
+           }
+         }
+@@ -2705,6 +2711,7 @@ async function runWaveBjCentralEnforcer(
+           ? parseConcedeAnswersArray(obj.concede_answers)
+           : [];
+         let ceConcedeMissing: string[] = [];
++        let ceSendbackReached = true;
+         if (enteredConceded.length > 0) {
+           let ceChk = validateConcedeAnswersVsAcknowledgment(
+             centralConcede,
+@@ -2716,17 +2723,22 @@ async function runWaveBjCentralEnforcer(
+           );
+           // Draft 11 B1 (A4 / B3): validate Central Enforcer concede answers and send back ONCE in
+           // its own JSON form if any required ENTERED CONCEDED link is missing or defective.
++          // Until a send-back arrives, a missing answer is recorded as NOT REACHED, never dropped.
++          if (!ceChk.valid) {
++            ceSendbackReached = false;
++            ceConcedeMissing = ceChk.defects
++              .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
++              .map(d => d.link_id);
++          }
+           if (!ceChk.valid && (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)) {
+             const sbT0 = Date.now();
+             const sbLines = ceChk.defects.map(
+-              d => `- LINK ${d.link_id}: ${toPlainEnglishV3Fault(d.code, d.reason)}`,
++              d => formatPhase2ConcedeDefectLine(d),
++            );
++            const sbUserPrompt = buildPhase2ReviewerSendBackPrompt(
++              sbLines,
++              '{"concede_answers":[...],"items":[...]}',
+             );
+-            const sbUserPrompt =
+-              'Your previous reply left the following ENTERED CONCEDED item(s) unmet:\n' +
+-              sbLines.join('\n') +
+-              '\n\n' +
+-              PHASE2_A4_SEND_BACK_TAIL +
+-              '\n\nReply in your own JSON form with ONLY the repaired entries: {"concede_answers":[{"id":"...","answer":"AGREE|OVERRIDE","lines":["..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}.';
+             try {
+               const sbRes = await transports.llm.call({
+                 stage: 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK',
+@@ -2747,6 +2759,7 @@ async function runWaveBjCentralEnforcer(
+               newCosts.push(
+                 toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', enfSeat.seat, enfSeat.api_model, sbRes),
+               );
++              ceSendbackReached = true;
+               const sbObj = parseWaveBjJsonObject(sbRes.text);
+               const sbParsed = Array.isArray(sbObj?.concede_answers)
+                 ? parseConcedeAnswersArray(sbObj.concede_answers)
+@@ -2787,6 +2800,7 @@ async function runWaveBjCentralEnforcer(
+             ...updatedDashboard,
+             ...(centralConcede.length > 0 ? { phase2_central_concede_answers: centralConcede } : {}),
+             ...(ceConcedeMissing.length > 0 ? { phase2_central_concede_missing: ceConcedeMissing } : {}),
++            ...(ceConcedeMissing.length > 0 && !ceSendbackReached ? { phase2_central_sendback_not_reached: true } : {}),
+           };
+         }
+       }
+@@ -3812,6 +3826,7 @@ async function runWaveBjOversightPhaseForOutcomes(
+             : [];
+         let ovAckMissing: number[] = [];
+         let ovConcedeMissing: string[] = [];
++        let ovSendbackReached = true;
+ 
+         // Draft 11 B1 (A4 / A5 / B3): validate Final Oversight's acknowledgment (on differingAckNums)
+         // and concede answers (on enteredConceded), sending back ONCE in Final Oversight's own JSON
+@@ -3834,6 +3849,13 @@ async function runWaveBjOversightPhaseForOutcomes(
+               )
+             : { valid: true, defects: [] };
+ 
++          if (!ovAckChk.valid || !ovConcedeChk.valid) {
++            ovSendbackReached = false;
++            ovAckMissing = ovAckChk.missing_nums;
++            ovConcedeMissing = ovConcedeChk.defects
++              .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
++              .map(d => d.link_id);
++          }
+           if (
+             (!ovAckChk.valid || !ovConcedeChk.valid) &&
+             (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)
+@@ -3841,20 +3863,15 @@ async function runWaveBjOversightPhaseForOutcomes(
+             const ovSbT0 = Date.now();
+             const sbItems: string[] = [];
+             for (const d of ovAckChk.defects) {
+-              sbItems.push(`- Line ${d.num}: ${toPlainEnglishV3Fault(d.code, d.reason)}`);
++              sbItems.push(formatPhase2Call1AckDefectLine(d));
+             }
+             for (const d of ovConcedeChk.defects) {
+-              sbItems.push(`- LINK ${d.link_id}: ${toPlainEnglishV3Fault(d.code, d.reason)}`);
++              sbItems.push(formatPhase2ConcedeDefectLine(d));
+             }
+-            const requiredKeys: string[] = [];
+-            if (!ovAckChk.valid) requiredKeys.push('"dashboard_acknowledgment":[...]');
+-            if (!ovConcedeChk.valid) requiredKeys.push('"concede_answers":[...]');
+-            const ovSbPrompt =
+-              'Your previous reply left the following required acknowledgment or ENTERED CONCEDED item(s) unmet:\n' +
+-              sbItems.join('\n') +
+-              '\n\n' +
+-              PHASE2_A4_SEND_BACK_TAIL +
+-              `\n\nReply in your own JSON form with ONLY the repaired entries: {${requiredKeys.join(', ')}}.`;
++            const ovSbPrompt = buildPhase2ReviewerSendBackPrompt(
++              sbItems,
++              '{"dashboard_acknowledgment":[...],"concede_answers":[...],"decisions":[...]}',
++            );
+             try {
+               const ovSbRes = await transports.llm.call({
+                 stage: 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
+@@ -3880,6 +3897,7 @@ async function runWaveBjOversightPhaseForOutcomes(
+                   ovSbRes,
+                 ),
+               );
++              ovSendbackReached = true;
+               const ovSbObj = parseWaveBjJsonObject(ovSbRes.text);
+               if (Array.isArray(ovSbObj?.dashboard_acknowledgment)) {
+                 const sbAck = parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment);
+@@ -3926,6 +3944,9 @@ async function runWaveBjOversightPhaseForOutcomes(
+           }
+         }
+ 
++        if ((ovAckMissing.length > 0 || ovConcedeMissing.length > 0) && !ovSendbackReached) {
++          nextDash.phase2_oversight_sendback_not_reached = true;
++        }
+         if (dashCfg.acknowledgmentEnabled && (ovAck.length > 0 || ovAckMissing.length > 0)) {
+           nextDash.phase2_oversight_ack = ovAck;
+           if (ovAckMissing.length > 0) nextDash.phase2_oversight_ack_missing = ovAckMissing;
+diff --git a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts b/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
+index aa49232..9a2ab6d 100644
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
+@@ -8830,6 +8830,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
+       extraBulletGroups.push(group);
+     }
+     for (const bl of group.bullets) {
++      // A bullet with no side of its own and none from its heading is emitted by no group:
++      // leave it to the sentence reader ("On *ek*, the Defender granted [CR3], ...", Run 66).
++      const ownSide = /^(?:Defender|Challenger)\b/i.test(bl.replace(/^[-*\u2022]\s+/, '').replace(/[*_`]+/g, '').trim());
++      if (!group.defaultSide && !ownSide) continue;
+       consumedBulletSentences.add(bl);
+       for (const subSent of splitSynSentencesQuoteAware(bl)) {
+         const st = subSent.trim();
+@@ -8894,7 +8898,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
+       if (grantSecM && !grantSecNegated) {
+         inGrantSection = true;
+         grantSectionLevel = hashLvl > 0 ? hashLvl : 2;
+-        currentSectionSide = null;
++        const headSides = new Set(
++          [...trimmed.matchAll(/\b(defender|challenger)\b(?!['\u2019]s\s+(?:points?|side))/gi)].map(x => x[1].toUpperCase()),
++        );
++        currentSectionSide = headSides.size === 1 ? ([...headSides][0] as 'DEFENDER' | 'CHALLENGER') : null;
+         currentSectionVerb = grantSecM[0].toLowerCase();
+         currentGroupHeading = trimmed;
+         continue;
+diff --git a/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts b/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
+index 6006317..33b5ddf 100644
+--- a/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
++++ b/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
+@@ -39,6 +39,7 @@ import {
+   PHASE2_V5_OVERSIGHT_EDITS,
+   type AcknowledgmentDefect,
+   type BadTestimonyDashboardConfig,
++  type ConcedeAnswerDefect,
+   type Phase2ViolationStatement,
+ } from '../core/bad_testimony_dashboard.ts';
+ import type {
+@@ -1204,6 +1205,7 @@ export function buildVerdictLedgerRetryUserPrompt(
+   const list = defects
+     .map((d, i) => {
+       if (phase2Notice) {
++        if (d.send_line) return `${i + 1}. ${d.send_line}`;
+         const cleanReason = String(d.reason || '').replace(/^\[[^\]]+\]\s*/, '').trim();
+         return `${i + 1}. ${d.item_id}: ${cleanReason}`;
+       }
+@@ -1373,6 +1375,29 @@ export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'fina
+   return cleanPara1;
+ }
+ 
++/** Draft 11 A4: the part of B3 a faulty AGREE or OVERRIDE did not meet, each a verbatim piece of the approved text. */
++const B3_LAYERS_PART =
++  "`layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown.";
++const B3_ENTRY_PART =
++  "For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and " +
++  B3_LAYERS_PART;
++const B3_ACK_PART =
++  'Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there.';
++const B3_COUNT_PART =
++  'OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer.';
++
++export function formatPhase2ConcedeDefectLine(d: ConcedeAnswerDefect): string {
++  const clause =
++    d.code === 'MISSING_CONCEDE_ANSWER'
++      ? B3_ENTRY_PART
++      : d.code === 'MISSING_CONCEDE_LAYERS'
++        ? `${B3_LAYERS_PART} L4 field length MAX is 130 char.`
++        : d.code === 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
++          ? B3_ACK_PART
++          : `${B3_COUNT_PART} ${B3_ACK_PART}`;
++  return `LINK ${d.link_id}: ${clause}`;
++}
++
+ export function buildPhase2StatementRuleText(): string {
+   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
+   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
+@@ -1602,6 +1627,27 @@ export function buildPhase2Call2SendBackPrompt(
+   ].join('\n');
+ }
+ 
++/**
++ * Draft 11 A4 for the two reviewers: the notice and the inspection text (N2, N5), one line for each
++ * faulty entry, the A4 tail, then the reviewer's own object.
++ */
++export function buildPhase2ReviewerSendBackPrompt(
++  faultLines: string[],
++  objectForm: string,
++  n5Active = false,
++): string {
++  return [
++    JUDGES_NOTICE,
++    '',
++    buildJudgesInspectionBlock(n5Active),
++    '',
++    ...faultLines,
++    '',
++    PHASE2_A4_SEND_BACK_TAIL,
++    objectForm,
++  ].join('\n');
++}
++
+ /**
+  * Draft 11 V2: second send-back carrying verbatim `PHASE2_V2_SENDBACK_TEMPLATE` + each V1 statement whole,
+  * with `$`-safe replacement (Rev 2 Item 7) and switch-gated A4 list form (Rev 2 Item 18).
+diff --git a/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts b/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts
+new file mode 100644
+index 0000000..edd00e5
+--- /dev/null
++++ b/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts
+@@ -0,0 +1,74 @@
++/**
++ * Phase 92: P4 (keystone concede). A reader copies a page line back with the page's round tag and
++ * quotation marks. The YES of both readers is entered on the page's own line.
++ */
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { p4ReplyNamesPageLine } from '../core/bad_testimony_dashboard.ts';
++import { stagePhase2ReadingsStep2 } from '../orchestrator/stages_dashboard.ts';
++
++const KEYSTONE = 'Christ had no biological father. His human flesh came from Mary of David\'s line.';
++const LINE = 'I lay no claim that Mary was of the house of David.';
++
++function mkCp(): any {
++  return {
++    stage_cursor: 'BAD_TESTIMONY_DASHBOARD_STEP2',
++    rounds: { CR1: 'x', DR1: KEYSTONE, DR3: `**[L4]** ${LINE}` },
++    request: {},
++    call_costs: [],
++    enforcer_log: [],
++    bad_testimony_dashboard: {
++      enabled: true,
++      warnings: [],
++      phase2_ledger: [],
++      phase2_reading_notes: [],
++      config: { enabled: true, partAEnabled: true, readingsEnabled: true, concedeByCountEnabled: true, adminFam: 'zai', backupFam: 'openai', adminTimeoutMs: 1000, backupTimeoutMs: 1000 },
++      keystone_grants_entries: [
++        {
++          side: 'CHALLENGER',
++          keystone_id: 'CK',
++          keystone_line: KEYSTONE,
++          grants: [{ num: 8, round: 'DR3', quote: LINE }],
++          other_side_called_grants: [],
++          later_restated_keystone_lines: [],
++        },
++      ],
++      phase2_pending_step: { after_round: 4, skip_p2_p3_match: true, pre_reading_ledger: [], step2_sub_phase: 'P4' },
++    },
++  };
++}
++const run = async (glm: string | null, luna: string | null, lunaAnswer = 'YES') => {
++  const transports: any = {
++    llm: {
++      call: async (req: any) => {
++        const isLuna = /LUNA/.test(req.stage);
++        const line = isLuna ? luna : glm;
++        if (line === null) throw new Error('stub: no reply');
++        return { text: JSON.stringify({ items: [{ num: 8, line, answer: isLuna ? lunaAnswer : 'YES' }] }), finish_reason: 'stop', usage: {} };
++      },
++    },
++  };
++  return (await stagePhase2ReadingsStep2(mkCp(), transports, 4)).bad_testimony_dashboard as any;
++};
++
++test('P92-1: a line copied back with its round tag and marks is entered', async () => {
++  for (const echo of [LINE, `[DR3] "${LINE}"`, `[DR3] ${LINE}`]) {
++    const d = await run(echo, `[DR3] "${LINE}"`);
++    assert.deepEqual(d.phase2_entered_conceded.map((x: any) => [x.id, x.source]), [['CK', 'KEYSTONE_SELF_CONCEDE']], echo);
++  }
++});
++
++test('P92-2: one NO, or a different line copied back, enters nothing; the second is warned', async () => {
++  assert.deepEqual((await run(LINE, LINE, 'NO')).phase2_entered_conceded, []);
++  const d = await run('He is of the tribe of Juda by the register of his fathers.', LINE);
++  assert.deepEqual(d.phase2_entered_conceded, []);
++  assert.ok(d.warnings.some((w: string) => /line 8/.test(w)));
++  assert.equal(p4ReplyNamesPageLine('', LINE), false);
++});
++
++test('P92-3: a reader that fails leaves a warning naming the side and both readers', async () => {
++  const d = await run(LINE, null);
++  assert.deepEqual(d.phase2_entered_conceded, []);
++  assert.ok(d.warnings.some((w: string) => /CHALLENGER/.test(w) && /GLM=OK/.test(w) && /Luna=NO_RESULT/.test(w)));
++  assert.ok(d.phase2_reading_notes.some((n: string) => /NOT COMPLETE/.test(n)));
++});
+diff --git a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+index a869a9f..298fcba 100644
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -499,9 +499,11 @@ export interface BadTestimonyDashboardState {
+   phase2_oversight_ack_missing?: number[];
+   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
+   phase2_oversight_concede_missing?: string[];
++  phase2_oversight_sendback_not_reached?: boolean;
+   phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
+   phase2_central_concede_answers?: JudgeConcedeAnswer[];
+   phase2_central_concede_missing?: string[];
++  phase2_central_sendback_not_reached?: boolean;
+   phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
+   phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
+   /** Draft 11 Slice (d) G1: hydrated student report snapshot persisted after Rounds 2/3/4 and final persist ONLY when studentViewEnabled is true. */
+@@ -4245,10 +4247,11 @@ export function renderBadTestimonyDashboardTranscriptSection(
+       roleLabel: string,
+       answers: JudgeConcedeAnswer[] | undefined,
+       missing: string[] | undefined,
++      notReached?: boolean,
+     ): string[] => {
+       const outLines: string[] = [];
+       if (Array.isArray(missing) && missing.length > 0) {
+-        outLines.push(`DID NOT ANSWER (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
++        outLines.push(`${notReached ? 'NOT REACHED' : 'DID NOT ANSWER'} (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
+       }
+       for (const ca of answers || []) {
+         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
+@@ -4264,6 +4267,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
+       'central_enforcer',
+       state.phase2_central_concede_answers,
+       state.phase2_central_concede_missing,
++      state.phase2_central_sendback_not_reached,
+     );
+     if (ceLines.length > 0) {
+       lines.push('');
+@@ -4278,6 +4282,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
+       'final_oversight',
+       state.phase2_oversight_concede_answers,
+       state.phase2_oversight_concede_missing,
++      state.phase2_oversight_sendback_not_reached,
+     );
+     if (hasOvAck || ovConcedeLines.length > 0) {
+       lines.push('');
+@@ -4287,6 +4292,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
+           'final_oversight',
+           state.phase2_oversight_ack || [],
+           state.phase2_oversight_ack_missing || [],
++          state.phase2_oversight_sendback_not_reached ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE',
+         );
+         if (ackText) lines.push(ackText);
+       }
+@@ -4378,6 +4384,22 @@ const PHASE2_ROUND_ORDER: Record<BadTestimonyRoundKey, number> = {
+   DR4: 4,
+ };
+ 
++/**
++ * Draft 11 P4: a reader names a page line by its number and copies it back, often with the page's
++ * round tag and quotation marks. True where the copy is the page's line, tag and marks set aside.
++ */
++export function p4ReplyNamesPageLine(replyLine: string, pageLine: string): boolean {
++  const bare = (s: string): string =>
++    String(s || '')
++      .trim()
++      .replace(/^\[(?:CR|DR)[1-4]\]\s*/i, '')
++      .toLowerCase()
++      .replace(/[^\p{L}\p{N}]+/gu, '');
++  const r = bare(replyLine);
++  const p = bare(pageLine);
++  return Boolean(r && p) && (r === p || r.includes(p) || (p.includes(r) && r.length * 2 >= p.length));
++}
++
+ export function normalizeOverlapText(s: string): string {
+   return String(s || '')
+     .toLowerCase()
+@@ -7994,7 +8016,9 @@ function formatAnsweredEntryLayers(
+   if (l1RefsFromBlock.length > 0) {
+     const b1 = dedupRefs(l1RefsFromBlock);
+     l1Canon = b1[0];
+-    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs, ...blockAllRefs]).filter(
++    // Only verses the side laid at [L3], or cited in its answer, print as [L3]. A verse cited only
++    // under [L2] or [L4] of the block is not one.
++    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs]).filter(
+       ref => ref.toLowerCase() !== l1Canon.toLowerCase(),
+     );
+     l3Canons = combinedL3;
+diff --git a/vercel-dashboard/engine/core/verdict_ledger.ts b/vercel-dashboard/engine/core/verdict_ledger.ts
+index 628a2b2..f087e53 100644
+--- a/vercel-dashboard/engine/core/verdict_ledger.ts
++++ b/vercel-dashboard/engine/core/verdict_ledger.ts
+@@ -294,6 +294,8 @@ export interface LedgerDefect {
+   reason: string;
+   /** Internal routing tag for Phase II A4 send-backs (never printed to judges). */
+   phase2_part?: 'A1' | 'S1' | 'S4' | 'B3';
++  /** Draft 11 A4: the line the send-back prints for a B3 defect, in B3's own words. */
++  send_line?: string;
+ }
+ 
+ export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
+@@ -2624,13 +2626,13 @@ export function validateJudgeLedger(
+       defects.push({
+         item_id: c.id,
+         code: 'MISSING_FOUR_PARTS',
+-        reason: `${c.id} (${c.grade}) requires the pressed verse, the quoted answer (unless truly unanswered), why the answer does not fit (or Layer 4), and Layer 4 backed by at least two lower layers`,
++        reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
+       });
+     } else if (hasBareMeetsWithoutRefutation(whyNotFit)) {
+       defects.push({
+         item_id: c.id,
+         code: 'MISSING_FOUR_PARTS',
+-        reason: `${c.id} (${c.grade}): the explanation of why the answer does not fit lists MEETS steps without any refutation clause explaining why the answer fails`,
++        reason: `${c.id} (${c.grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
+       });
+     }
+ 
+@@ -2650,7 +2652,7 @@ export function validateJudgeLedger(
+         defects.push({
+           item_id: c.id,
+           code: 'L1_NOT_PRESSED_VERSE',
+-          reason: `${c.id}: Layer 1 ${l1Detail} instead of strictly quoting the pressed verse ${pressedRef} (supporting verses belong in Layer 3)`,
++          reason: `${c.id} layers.l1 ${l1Detail} instead of strictly quoting pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
+         });
+       }
+     }
+@@ -2702,7 +2704,7 @@ export function validateJudgeLedger(
+             defects.push({
+               item_id: c.id,
+               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+-              reason: `${c.id} quoted answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
++              reason: `${c.id} quoted_answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
+             });
+           }
+         } else {
+@@ -2717,7 +2719,7 @@ export function validateJudgeLedger(
+             defects.push({
+               item_id: c.id,
+               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+-              reason: `${c.id} quoted answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
++              reason: `${c.id} quoted_answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
+             });
+           }
+         }
+diff --git a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+index 286f3fc..908216d 100644
+--- a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+@@ -21,6 +21,7 @@ import {
+   mergeDashboardSignOffRetry,
+   mergeStep2Decisions,
+   normalizeOverlapText,
++  p4ReplyNamesPageLine,
+   parseP4KeystoneReply,
+   parseP5ResponseReply,
+   PHASE2_D5_READER_FAIL_TEMPLATE,
+@@ -2043,9 +2044,20 @@ export async function stagePhase2ReadingsStep2(
+           for (const gi of gItems) {
+             const li = lByNum.get(gi.num);
+             if (gi.answer === 'YES' && li?.answer === 'YES') {
+-              const normLine = normalizeOverlapText(gi.line);
+-              if (normLine && ownSideTextNorm.includes(normLine)) {
++              // The page's own line is looked up in the rounds, by its number: a reader copies it
++              // back with the page's round tag and quotation marks, which no round holds.
++              const pageLine = candidateLines.find(c => c.num === gi.num)?.quote || '';
++              const normLine = normalizeOverlapText(pageLine);
++              const named =
++                p4ReplyNamesPageLine(gi.line, pageLine) && p4ReplyNamesPageLine(li.line, pageLine);
++              if (named && normLine && ownSideTextNorm.includes(normLine)) {
+                 yesNums.push(gi.num);
++              } else {
++                warnings.push(
++                  `P4 after Round ${afterRound} (${ke.side}, line ${gi.num}): both readers answered YES, not entered: ${
++                    named ? 'the line was not found in the rounds of its side' : 'a reader copied back a different line'
++                  }.`,
++                );
+               }
+             }
+           }
+@@ -2062,6 +2074,11 @@ export async function stagePhase2ReadingsStep2(
+           }
+         } else {
+           if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
++          warnings.push(
++            `P4 after Round ${afterRound} incomplete for ${ke.side} (GLM=${glmP4.record.attempt_status}: ${
++              glmP4.record.error || 'no error'
++            }; Luna=${lunaP4.record.attempt_status}: ${lunaP4.record.error || 'no error'}).`,
++          );
+         }
+       }),
+     );
+diff --git a/vercel-dashboard/engine/orchestrator/stages_panel.ts b/vercel-dashboard/engine/orchestrator/stages_panel.ts
+index fc7b081..2abdea1 100644
+--- a/vercel-dashboard/engine/orchestrator/stages_panel.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_panel.ts
+@@ -188,6 +188,8 @@ import {
+   buildPanelCureUserPrompt,
+   buildPhase2Call1SendBackPrompt,
+   buildPhase2Call2SendBackPrompt,
++  buildPhase2ReviewerSendBackPrompt,
++  formatPhase2ConcedeDefectLine,
+   buildPhase2JudgeCall1Messages,
+   buildPhase2JudgeCall2UserPrompt,
+   buildPhase2OversightFindingPrompt,
+@@ -1175,7 +1177,9 @@ function renderSeatLedgerWithPhase2Extras(
+     call1SendbackPass !== undefined
+       ? call1SendbackPass
+       : ((cp.panel_judgments || []).find(o => o.seat === seat) ||
+-          (cp.alt_judgments || []).find(o => o.seat === seat))?.phase2_call1_sendback_pass;
++          [...(cp.alt1_judgments || []), ...(cp.alt2_judgments || []), ...(cp.alt3_judgments || [])].find(
++            o => o.seat === seat,
++          ))?.phase2_call1_sendback_pass;
+   const missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' =
+     resolvedPass === 0 ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE';
+   const ackBlock =
+@@ -1631,6 +1635,7 @@ async function parseAndValidateWaveBjPass1(
+           code: 'MISSING_FOUR_PARTS',
+           phase2_part: 'B3',
+           reason: cd.reason,
++          send_line: formatPhase2ConcedeDefectLine(cd),
+         });
+       }
+     }
+@@ -1842,7 +1847,7 @@ async function runWaveBjStep2RetryInFreshStep(
+         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
+       const retryPrompt = onlyPhase2AnswerDefects
+         ? buildPhase2Call2SendBackPrompt(
+-            j.step2_pending_defects.map(d => d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
++            j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
+             n5Active,
+             dashCfg,
+           )
+@@ -1957,6 +1962,7 @@ async function runWaveBjStep2RetryInFreshStep(
+               code: 'MISSING_FOUR_PARTS',
+               phase2_part: 'B3',
+               reason: cd.reason,
++              send_line: formatPhase2ConcedeDefectLine(cd),
+             });
+           }
+         }
+@@ -2705,6 +2711,7 @@ async function runWaveBjCentralEnforcer(
+           ? parseConcedeAnswersArray(obj.concede_answers)
+           : [];
+         let ceConcedeMissing: string[] = [];
++        let ceSendbackReached = true;
+         if (enteredConceded.length > 0) {
+           let ceChk = validateConcedeAnswersVsAcknowledgment(
+             centralConcede,
+@@ -2716,17 +2723,22 @@ async function runWaveBjCentralEnforcer(
+           );
+           // Draft 11 B1 (A4 / B3): validate Central Enforcer concede answers and send back ONCE in
+           // its own JSON form if any required ENTERED CONCEDED link is missing or defective.
++          // Until a send-back arrives, a missing answer is recorded as NOT REACHED, never dropped.
++          if (!ceChk.valid) {
++            ceSendbackReached = false;
++            ceConcedeMissing = ceChk.defects
++              .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
++              .map(d => d.link_id);
++          }
+           if (!ceChk.valid && (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)) {
+             const sbT0 = Date.now();
+             const sbLines = ceChk.defects.map(
+-              d => `- LINK ${d.link_id}: ${toPlainEnglishV3Fault(d.code, d.reason)}`,
++              d => formatPhase2ConcedeDefectLine(d),
++            );
++            const sbUserPrompt = buildPhase2ReviewerSendBackPrompt(
++              sbLines,
++              '{"concede_answers":[...],"items":[...]}',
+             );
+-            const sbUserPrompt =
+-              'Your previous reply left the following ENTERED CONCEDED item(s) unmet:\n' +
+-              sbLines.join('\n') +
+-              '\n\n' +
+-              PHASE2_A4_SEND_BACK_TAIL +
+-              '\n\nReply in your own JSON form with ONLY the repaired entries: {"concede_answers":[{"id":"...","answer":"AGREE|OVERRIDE","lines":["..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}.';
+             try {
+               const sbRes = await transports.llm.call({
+                 stage: 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK',
+@@ -2747,6 +2759,7 @@ async function runWaveBjCentralEnforcer(
+               newCosts.push(
+                 toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', enfSeat.seat, enfSeat.api_model, sbRes),
+               );
++              ceSendbackReached = true;
+               const sbObj = parseWaveBjJsonObject(sbRes.text);
+               const sbParsed = Array.isArray(sbObj?.concede_answers)
+                 ? parseConcedeAnswersArray(sbObj.concede_answers)
+@@ -2787,6 +2800,7 @@ async function runWaveBjCentralEnforcer(
+             ...updatedDashboard,
+             ...(centralConcede.length > 0 ? { phase2_central_concede_answers: centralConcede } : {}),
+             ...(ceConcedeMissing.length > 0 ? { phase2_central_concede_missing: ceConcedeMissing } : {}),
++            ...(ceConcedeMissing.length > 0 && !ceSendbackReached ? { phase2_central_sendback_not_reached: true } : {}),
+           };
+         }
+       }
+@@ -3812,6 +3826,7 @@ async function runWaveBjOversightPhaseForOutcomes(
+             : [];
+         let ovAckMissing: number[] = [];
+         let ovConcedeMissing: string[] = [];
++        let ovSendbackReached = true;
+ 
+         // Draft 11 B1 (A4 / A5 / B3): validate Final Oversight's acknowledgment (on differingAckNums)
+         // and concede answers (on enteredConceded), sending back ONCE in Final Oversight's own JSON
+@@ -3834,6 +3849,13 @@ async function runWaveBjOversightPhaseForOutcomes(
+               )
+             : { valid: true, defects: [] };
+ 
++          if (!ovAckChk.valid || !ovConcedeChk.valid) {
++            ovSendbackReached = false;
++            ovAckMissing = ovAckChk.missing_nums;
++            ovConcedeMissing = ovConcedeChk.defects
++              .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
++              .map(d => d.link_id);
++          }
+           if (
+             (!ovAckChk.valid || !ovConcedeChk.valid) &&
+             (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)
+@@ -3841,20 +3863,15 @@ async function runWaveBjOversightPhaseForOutcomes(
+             const ovSbT0 = Date.now();
+             const sbItems: string[] = [];
+             for (const d of ovAckChk.defects) {
+-              sbItems.push(`- Line ${d.num}: ${toPlainEnglishV3Fault(d.code, d.reason)}`);
++              sbItems.push(formatPhase2Call1AckDefectLine(d));
+             }
+             for (const d of ovConcedeChk.defects) {
+-              sbItems.push(`- LINK ${d.link_id}: ${toPlainEnglishV3Fault(d.code, d.reason)}`);
++              sbItems.push(formatPhase2ConcedeDefectLine(d));
+             }
+-            const requiredKeys: string[] = [];
+-            if (!ovAckChk.valid) requiredKeys.push('"dashboard_acknowledgment":[...]');
+-            if (!ovConcedeChk.valid) requiredKeys.push('"concede_answers":[...]');
+-            const ovSbPrompt =
+-              'Your previous reply left the following required acknowledgment or ENTERED CONCEDED item(s) unmet:\n' +
+-              sbItems.join('\n') +
+-              '\n\n' +
+-              PHASE2_A4_SEND_BACK_TAIL +
+-              `\n\nReply in your own JSON form with ONLY the repaired entries: {${requiredKeys.join(', ')}}.`;
++            const ovSbPrompt = buildPhase2ReviewerSendBackPrompt(
++              sbItems,
++              '{"dashboard_acknowledgment":[...],"concede_answers":[...],"decisions":[...]}',
++            );
+             try {
+               const ovSbRes = await transports.llm.call({
+                 stage: 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
+@@ -3880,6 +3897,7 @@ async function runWaveBjOversightPhaseForOutcomes(
+                   ovSbRes,
+                 ),
+               );
++              ovSendbackReached = true;
+               const ovSbObj = parseWaveBjJsonObject(ovSbRes.text);
+               if (Array.isArray(ovSbObj?.dashboard_acknowledgment)) {
+                 const sbAck = parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment);
+@@ -3926,6 +3944,9 @@ async function runWaveBjOversightPhaseForOutcomes(
+           }
+         }
+ 
++        if ((ovAckMissing.length > 0 || ovConcedeMissing.length > 0) && !ovSendbackReached) {
++          nextDash.phase2_oversight_sendback_not_reached = true;
++        }
+         if (dashCfg.acknowledgmentEnabled && (ovAck.length > 0 || ovAckMissing.length > 0)) {
+           nextDash.phase2_oversight_ack = ovAck;
+           if (ovAckMissing.length > 0) nextDash.phase2_oversight_ack_missing = ovAckMissing;
+diff --git a/vercel-dashboard/engine/orchestrator/stages_rounds.ts b/vercel-dashboard/engine/orchestrator/stages_rounds.ts
+index aa49232..9a2ab6d 100644
+--- a/vercel-dashboard/engine/orchestrator/stages_rounds.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_rounds.ts
+@@ -8830,6 +8830,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
+       extraBulletGroups.push(group);
+     }
+     for (const bl of group.bullets) {
++      // A bullet with no side of its own and none from its heading is emitted by no group:
++      // leave it to the sentence reader ("On *ek*, the Defender granted [CR3], ...", Run 66).
++      const ownSide = /^(?:Defender|Challenger)\b/i.test(bl.replace(/^[-*\u2022]\s+/, '').replace(/[*_`]+/g, '').trim());
++      if (!group.defaultSide && !ownSide) continue;
+       consumedBulletSentences.add(bl);
+       for (const subSent of splitSynSentencesQuoteAware(bl)) {
+         const st = subSent.trim();
+@@ -8894,7 +8898,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
+       if (grantSecM && !grantSecNegated) {
+         inGrantSection = true;
+         grantSectionLevel = hashLvl > 0 ? hashLvl : 2;
+-        currentSectionSide = null;
++        const headSides = new Set(
++          [...trimmed.matchAll(/\b(defender|challenger)\b(?!['\u2019]s\s+(?:points?|side))/gi)].map(x => x[1].toUpperCase()),
++        );
++        currentSectionSide = headSides.size === 1 ? ([...headSides][0] as 'DEFENDER' | 'CHALLENGER') : null;
+         currentSectionVerb = grantSecM[0].toLowerCase();
+         currentGroupHeading = trimmed;
+         continue;
+diff --git a/vercel-dashboard/engine/prompts/panel_prompts.ts b/vercel-dashboard/engine/prompts/panel_prompts.ts
+index 6006317..33b5ddf 100644
+--- a/vercel-dashboard/engine/prompts/panel_prompts.ts
++++ b/vercel-dashboard/engine/prompts/panel_prompts.ts
+@@ -39,6 +39,7 @@ import {
+   PHASE2_V5_OVERSIGHT_EDITS,
+   type AcknowledgmentDefect,
+   type BadTestimonyDashboardConfig,
++  type ConcedeAnswerDefect,
+   type Phase2ViolationStatement,
+ } from '../core/bad_testimony_dashboard.ts';
+ import type {
+@@ -1204,6 +1205,7 @@ export function buildVerdictLedgerRetryUserPrompt(
+   const list = defects
+     .map((d, i) => {
+       if (phase2Notice) {
++        if (d.send_line) return `${i + 1}. ${d.send_line}`;
+         const cleanReason = String(d.reason || '').replace(/^\[[^\]]+\]\s*/, '').trim();
+         return `${i + 1}. ${d.item_id}: ${cleanReason}`;
+       }
+@@ -1373,6 +1375,29 @@ export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'fina
+   return cleanPara1;
+ }
+ 
++/** Draft 11 A4: the part of B3 a faulty AGREE or OVERRIDE did not meet, each a verbatim piece of the approved text. */
++const B3_LAYERS_PART =
++  "`layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown.";
++const B3_ENTRY_PART =
++  "For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and " +
++  B3_LAYERS_PART;
++const B3_ACK_PART =
++  'Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there.';
++const B3_COUNT_PART =
++  'OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer.';
++
++export function formatPhase2ConcedeDefectLine(d: ConcedeAnswerDefect): string {
++  const clause =
++    d.code === 'MISSING_CONCEDE_ANSWER'
++      ? B3_ENTRY_PART
++      : d.code === 'MISSING_CONCEDE_LAYERS'
++        ? `${B3_LAYERS_PART} L4 field length MAX is 130 char.`
++        : d.code === 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
++          ? B3_ACK_PART
++          : `${B3_COUNT_PART} ${B3_ACK_PART}`;
++  return `LINK ${d.link_id}: ${clause}`;
++}
++
+ export function buildPhase2StatementRuleText(): string {
+   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
+   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
+@@ -1602,6 +1627,27 @@ export function buildPhase2Call2SendBackPrompt(
+   ].join('\n');
+ }
+ 
++/**
++ * Draft 11 A4 for the two reviewers: the notice and the inspection text (N2, N5), one line for each
++ * faulty entry, the A4 tail, then the reviewer's own object.
++ */
++export function buildPhase2ReviewerSendBackPrompt(
++  faultLines: string[],
++  objectForm: string,
++  n5Active = false,
++): string {
++  return [
++    JUDGES_NOTICE,
++    '',
++    buildJudgesInspectionBlock(n5Active),
++    '',
++    ...faultLines,
++    '',
++    PHASE2_A4_SEND_BACK_TAIL,
++    objectForm,
++  ].join('\n');
++}
++
+ /**
+  * Draft 11 V2: second send-back carrying verbatim `PHASE2_V2_SENDBACK_TEMPLATE` + each V1 statement whole,
+  * with `$`-safe replacement (Rev 2 Item 7) and switch-gated A4 list form (Rev 2 Item 18).
