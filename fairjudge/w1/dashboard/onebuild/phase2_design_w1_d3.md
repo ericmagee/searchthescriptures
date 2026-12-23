@@ -68,7 +68,7 @@ THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement an
 
 For each keystone: which numbered line, if any, speaks or agrees against it? Every numbered line is answered in THE ACKNOWLEDGMENT. A line that this page missed may be named there, quoted whole with its round.
 
-And the approved sentence "On a keystone given any other grade, the lines quoted in answer to THE POSITIONS are given whole." comes out, so that the answer is ordered in one place only. `reason` on a keystone keeps its other rules.
+And the approved sentence "On a keystone given any other grade, the lines quoted in answer to THE POSITIONS are given whole." comes out, so that the answer is ordered in one place only. In its place: On a keystone given any other grade, `reason` gives the numbers of the entries that decide it.
 
 **A3. Compactness rule.** OLD: THE STATEMENT always carries `layers`, and the field lengths for `layers` apply to it. NEW: THE STATEMENT, every CHARGE and BAD TESTIMONY entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. `reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.
 
@@ -160,7 +160,7 @@ What the judges said: <each judge, YES or NO, or AGREE or OVERRIDE>
 
 FACTS MARKED NOT STATED. Each line below is a fact that side's step takes for granted. Two checks found that no row that side quoted states it. This is a report, not a finding.
 
-(This cures the miss of Run 70, where neither reader raised "Mary of David's seed". It is made only after Round 4, so it cannot be shown to the debaters.)
+(This cures the miss of Run 70, where neither reader raised "Mary of David's seed". It is made only after Round 4 now, so it cannot be shown to the debaters. See Part Three, 11.)
 
 **D5. When a reader fails.** A reading that returns nothing, or nothing that can be read, is run once more. If it fails again the page, the transcript and the app read: READING AFTER ROUND <n>: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.
 
@@ -297,3 +297,5 @@ DECISION RULES:
 8. **Question 2 in code.** The strict majority is taken over the judges that answered that link's entries. Is that possible in the panel aggregator as it stands? Two judges that differ: the Central Enforcer's grade decides.
 9. **Off by default, on by his word,** each its own switch: acknowledgment; readings; concede by count; debaters' entries; student view.
 10. **The test.** The stored runs of the last test, and Runs 72, 73, 74 and 77, which played no part in this text. The first five are no longer unseen: their replies shaped CLASS 1. The expected faults of 72, 73, 74 and 77 are fixed by the Claude team before the run and kept off the Wall until the raw replies are in git.
+11. **The NOT STATED check, earlier.** Can it run after Rounds 2 and 3 on the rounds laid so far, and at what cost? If yes, its lines go to the readers before the rounds, headed: FACTS MARKED NOT STATED. Lines to look at, not findings. Then the Run 70 fault could be entered in time for its side to answer. If no, D4 stands alone.
+12. **A Round 2 entry of the Challenger** keeps its count when it is bound to its link after Round 3, and is not entered a second time.
