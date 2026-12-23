@@ -1,4 +1,5 @@
 import type {
+  AcknowledgmentDefect,
   BadTestimonyDashboardRequestOptions,
   BadTestimonyDashboardState,
   Phase2ViolationStatement,
@@ -403,6 +404,7 @@ export interface JudgeSeatOutcome {
   /** Draft 11 Slice (b): Phase II two-call, V1..V5 violations, and S7 judge record fields. */
   phase2_call1_ack?: JudgeAcknowledgmentItem[] | null;
   phase2_call1_ack_missing?: number[];
+  phase2_call1_ack_defects?: AcknowledgmentDefect[];
   phase2_call1_sendback_pass?: number;
   phase2_call1_pending_faults?: string[];
   phase2_unresolved_step2_defects?: LedgerDefect[] | null;
@@ -546,8 +548,17 @@ export interface ActiveAlternatePassState {
   pending_sb: PendingSendbackSeatResult[];
   pending_late: PendingLateGateSeat[];
   completed_sub_stages?: string[];
-  /** Wave BJ Hotfix 1 (`v0.73.1`) + Step 2 Rev 5 (`Q2`): single-LLM-phase checkpointing inside `stageAltCure` (`STEP2_DONE` -> `STMT_DONE` -> `RECON_DONE`). */
-  wave_bj_phase?: 'STEP2_DONE' | 'STMT_DONE' | 'RECON_DONE' | null;
+  /** Wave BJ Hotfix 1 (`v0.73.1`) + Step 2 Rev 5 (`Q2`) + Slice (b) Rev 2 (`Item 2` two-call alternates). */
+  wave_bj_phase?:
+    | 'ALT_CALL1_A4'
+    | 'ALT_CALL1_V2'
+    | 'ALT_CALL2'
+    | 'STEP2_DONE'
+    | 'ALT_P6_DONE'
+    | 'ALT_V2'
+    | 'STMT_DONE'
+    | 'RECON_DONE'
+    | null;
   wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;
   wave_bj_blind_majority_disagreed?: string[];
 }

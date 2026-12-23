@@ -101,7 +101,7 @@ export type StatementWeakestFault = 'CIRCULAR' | 'UNFOOTED' | 'CHANGED' | 'OWN W
 
 export interface StatementSameTest {
   line: string;
-  weakens: 'YES' | 'NO';
+  weakens: 'YES' | 'NO' | '';
   why: string;
 }
 
@@ -292,6 +292,8 @@ export interface LedgerDefect {
     | 'INVALID_ENUM'
     | 'MISSING_ITEM';
   reason: string;
+  /** Internal routing tag for Phase II A4 send-backs (never printed to judges). */
+  phase2_part?: 'A1' | 'S1' | 'S4' | 'B3';
 }
 
 export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
@@ -1131,7 +1133,7 @@ export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | un
       if (stLine || stWhy || stWeak === 'YES' || stWeak === 'NO') {
         same_test = {
           line: stLine,
-          weakens: stWeak === 'YES' ? 'YES' : 'NO',
+          weakens: stWeak === 'YES' ? 'YES' : stWeak === 'NO' ? 'NO' : '',
           why: stWhy,
         };
       }
@@ -1652,10 +1654,12 @@ export interface ValidateStatementSidePageMeta {
   not_stated: number[];
   keystone_charges: number[];
   lines_by_num?: Record<number, string>;
+  quoted_lines_by_num?: Record<number, string[]>;
 }
 
 export interface ValidateStatementOptions {
   phase2S1Enabled?: boolean;
+  checklist?: CanonicalChecklist | null;
   listedPageItemsBySide?: {
     DEFENDER?: ValidateStatementSidePageMeta;
     CHALLENGER?: ValidateStatementSidePageMeta;
@@ -1664,6 +1668,80 @@ export interface ValidateStatementOptions {
     DEFENDER?: string[];
     CHALLENGER?: string[];
   };
+}
+
+/**
+ * Strips withdrawn Round 1 words from a Part A `CHANGED ... | NOW ...` charge when the `NOW`
+ * text withdraws, retracts, drops, or names the earlier line a gloss (W1 `WALL-16937` #19/#20),
+ * and extracts individual quoted lines so a judge's chosen line compares against each quoted line
+ * individually rather than an entire multi-quote compound blob.
+ */
+export function extractComparableChargeLines(listedTxt: string, preExtracted?: string[]): string[] {
+  if (Array.isArray(preExtracted) && preExtracted.length > 0) {
+    return preExtracted.filter(s => Boolean(String(s || '').trim()));
+  }
+  let text = String(listedTxt || '').trim();
+  if (!text) return [];
+  const changedNowM = /^CHANGED\s+[\s\S]*?\|\s*NOW\s+([\s\S]+)$/i.exec(text);
+  if (changedNowM && /\b(withdr[ae]w[n]?|retract(?:ed)?|drop(?:ped)?|gloss)\b/i.test(changedNowM[1])) {
+    text = changedNowM[1].trim();
+  }
+  const quotes: string[] = [];
+  // Split compound charge lines on `|` and `stands against`, then extract each outer
+  // `[CRn]`/`[DRn] "..."` quoted span (preserving embedded inner quotes like `"according to the flesh"`
+  // or `"who has not known a man"` so an inner fragment never breaks out as a standalone false match).
+  const clauses = text
+    .split(/\s*\|\s*|\s+stands\s+against\s+/i)
+    .map(c => c.trim())
+    .filter(Boolean);
+  for (const clause of clauses) {
+    const tagQ = /\[(?:CR|DR)[1-4]\]\s*["\u201C]([\s\S]+)$/i.exec(clause);
+    if (!tagQ) continue;
+    let body = tagQ[1].trim();
+    const linkParenM = /["\u201D]\s*\(\s*(?:D\d+|C\d+|CK)(?:\s*,\s*(?:D\d+|C\d+|CK))*\s*\)/.exec(body);
+    if (linkParenM && typeof linkParenM.index === 'number') {
+      body = body.slice(0, linkParenM.index).trim();
+    } else {
+      const lastQ = Math.max(body.lastIndexOf('"'), body.lastIndexOf('\u201D'));
+      if (lastQ > 0) body = body.slice(0, lastQ).trim();
+    }
+    if (body.length >= 14) quotes.push(body);
+  }
+  return quotes.length > 0 ? quotes : [text];
+}
+
+/**
+ * Verifies that `passed_over` gives substantive reason words beside item numbers
+ * (W1 `WALL-16937` #21: numbers-only or bare `"lines 1, 2, 3"` must NOT satisfy S1).
+ */
+export function hasSubstantivePassedOverReason(po: string): boolean {
+  const s = String(po || '').trim();
+  if (!s) return false;
+  const filler = new Set([
+    'line',
+    'lines',
+    'charge',
+    'charges',
+    'item',
+    'items',
+    'num',
+    'nums',
+    'number',
+    'numbers',
+    'and',
+    'or',
+    'to',
+    'through',
+    'thru',
+    'no',
+    'none',
+    'all',
+    'passed',
+    'over',
+  ]);
+  const words = (s.toLowerCase().match(/[a-z]{2,}/g) || []).filter(w => !filler.has(w));
+  const charTotal = words.reduce((acc, w) => acc + w.length, 0);
+  return words.length >= 2 && charTotal >= 8;
 }
 
 export function validateJudgeStatement(
@@ -1840,6 +1918,25 @@ export function validateJudgeStatement(
 
     // Draft 11 Slice (b) S1 enforcement (ONLY when statementHeldAgainstGradesEnabled=true)
     if (s1On) {
+      const ownChecklistIds = opts?.checklist
+        ? new Set(
+            ((e.side === 'DEFENDER' ? opts.checklist.defender_links : opts.checklist.challenger_links) || [])
+              .map(l => String(l.id || '').trim().toUpperCase())
+              .filter(Boolean),
+          )
+        : null;
+      const oppSideForIds: LedgerSide = e.side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER';
+      const oppChecklistIds = opts?.checklist
+        ? new Set(
+            ((oppSideForIds === 'DEFENDER' ? opts.checklist.defender_links : opts.checklist.challenger_links) || [])
+              .map(l => String(l.id || '').trim().toUpperCase())
+              .filter(Boolean),
+          )
+        : null;
+
+      const isCanonicalLinkIdForSide = (rawId: string, side: LedgerSide): boolean =>
+        side === 'DEFENDER' ? /^D\d+$/i.test(rawId) : /^(?:C\d+|CK)$/i.test(rawId);
+
       if (!e.id || !e.id.trim()) {
         defects.push({
           slot: slotKey,
@@ -1847,6 +1944,21 @@ export function validateJudgeStatement(
           point: e.point,
           code: 'MISSING_LINK_ID',
           reason: `${e.side} ${e.point} must give "id", the link its line stands in.`,
+        });
+      } else if (
+        ownChecklistIds && ownChecklistIds.size > 0
+          ? !ownChecklistIds.has(e.id.trim().toUpperCase())
+          : !isCanonicalLinkIdForSide(e.id.trim(), e.side)
+      ) {
+        defects.push({
+          slot: slotKey,
+          side: e.side,
+          point: e.point,
+          code: 'MISSING_LINK_ID',
+          reason:
+            ownChecklistIds && ownChecklistIds.size > 0
+              ? `${e.side} ${e.point} "id" "${e.id}" is not a declared link ID for ${e.side} (${Array.from(ownChecklistIds).join(', ')}).`
+              : `${e.side} ${e.point} "id" "${e.id}" is not a valid canonical link ID for ${e.side} (${e.side === 'DEFENDER' ? 'D1..Dn' : 'C1..Cn or CK'}).`,
         });
       }
       if (e.passed_over && e.passed_over.length > 160) {
@@ -1859,6 +1971,16 @@ export function validateJudgeStatement(
         });
       }
       const lineNorm = normQuoteCompare(stripMatchingLeadingRoundTag(e.line || '', e.round));
+      const lineMatchesChargeNum = (meta: ValidateStatementSidePageMeta | undefined, num: number): boolean => {
+        if (!meta || !lineNorm) return false;
+        const listedTxt = meta.lines_by_num?.[num] || '';
+        const cands = extractComparableChargeLines(listedTxt, meta.quoted_lines_by_num?.[num]);
+        return cands.some(cand => {
+          const cn = normQuoteCompare(stripMatchingLeadingRoundTag(cand, e.round));
+          return cn.length >= 14 && (cn.includes(lineNorm) || lineNorm.includes(cn));
+        });
+      };
+
       if (e.point === 'STRONGEST') {
         if (!e.against || !e.against.trim()) {
           defects.push({
@@ -1868,6 +1990,21 @@ export function validateJudgeStatement(
             code: 'MISSING_AGAINST',
             reason: `${e.side} STRONGEST must give "against", the link of the other side that it presses hardest.`,
           });
+        } else if (
+          oppChecklistIds && oppChecklistIds.size > 0
+            ? !oppChecklistIds.has(e.against.trim().toUpperCase())
+            : !isCanonicalLinkIdForSide(e.against.trim(), oppSideForIds)
+        ) {
+          defects.push({
+            slot: slotKey,
+            side: e.side,
+            point: e.point,
+            code: 'MISSING_AGAINST',
+            reason:
+              oppChecklistIds && oppChecklistIds.size > 0
+                ? `${e.side} STRONGEST "against" "${e.against}" is not a declared link ID for ${oppSideForIds} (${Array.from(oppChecklistIds).join(', ')}).`
+                : `${e.side} STRONGEST "against" "${e.against}" is not a valid canonical link ID for ${oppSideForIds} (${oppSideForIds === 'DEFENDER' ? 'D1..Dn' : 'C1..Cn or CK'}).`,
+          });
         }
         // S1: Where the page lists a CHARGE by a side against the other side's keystone,
         // that side's strongest point is one of those charges, or `passed_over` gives their numbers.
@@ -1875,16 +2012,11 @@ export function validateJudgeStatement(
         const oppMeta = opts?.listedPageItemsBySide?.[oppSide];
         const oppKsCharges = oppMeta?.keystone_charges || [];
         if (oppKsCharges.length > 0) {
-          const matchesListedKsCharge = oppKsCharges.some(num => {
-            const listedTxt = oppMeta?.lines_by_num?.[num];
-            if (!listedTxt || !lineNorm) return false;
-            const ln = normQuoteCompare(listedTxt);
-            return Boolean(ln && (ln.includes(lineNorm) || lineNorm.includes(ln)));
-          });
+          const matchesListedKsCharge = oppKsCharges.some(num => lineMatchesChargeNum(oppMeta, num));
           if (!matchesListedKsCharge) {
             const po = String(e.passed_over || '').trim();
             const namesAll = po.length > 0 && oppKsCharges.every(n => new RegExp(`\\b${n}\\b`).test(po));
-            if (!namesAll) {
+            if (!namesAll || !hasSubstantivePassedOverReason(po)) {
               defects.push({
                 slot: slotKey,
                 side: e.side,
@@ -1905,8 +2037,31 @@ export function validateJudgeStatement(
             code: 'INVALID_FAULT',
             reason: `${e.side} WEAKEST must give "fault": CIRCULAR, UNFOOTED, CHANGED, OWN WORDS, or NONE.`,
           });
+        } else if (e.fault === 'NONE') {
+          const l1Pop = Boolean(l1 && l1Refs.length > 0);
+          const l2Pop = Boolean(l2 && !/^(?:NOT\s+LAID|NONE|N\/A)$/i.test(l2));
+          const l3Pop = Boolean(l3 && !/^(?:NOT\s+LAID|NONE|N\/A)$/i.test(l3));
+          const lowerPopCount = (l1Pop ? 1 : 0) + (l2Pop ? 1 : 0) + (l3Pop ? 1 : 0);
+          const l4NonSubstantive =
+            !l4 ||
+            l4.length < 12 ||
+            /^(?:none|n\/a|na|no\s+fault|null|-|not\s+applicable)\.?$/i.test(l4);
+          if ((l4NonSubstantive || lowerPopCount < 2) && !defects.some(d => d.slot === slotKey && d.code === 'MISSING_L4')) {
+            defects.push({
+              slot: slotKey,
+              side: e.side,
+              point: e.point,
+              code: 'MISSING_L4',
+              reason: `${e.side} WEAKEST with fault NONE must give in l4, from the rows, why the link stands with the weak point counted against it, resting on at least two lower layers shown.`,
+            });
+          }
         }
-        if (!e.same_test || !e.same_test.line.trim() || !e.same_test.why.trim()) {
+        if (
+          !e.same_test ||
+          !e.same_test.line.trim() ||
+          (e.same_test.weakens !== 'YES' && e.same_test.weakens !== 'NO') ||
+          !e.same_test.why.trim()
+        ) {
           defects.push({
             slot: slotKey,
             side: e.side,
@@ -1952,16 +2107,11 @@ export function validateJudgeStatement(
           ]),
         ).sort((a, b) => a - b);
         if (listedNums.length > 0) {
-          const matchesListed = listedNums.some(num => {
-            const listedTxt = sideMeta?.lines_by_num?.[num];
-            if (!listedTxt || !lineNorm) return false;
-            const ln = normQuoteCompare(listedTxt);
-            return Boolean(ln && (ln.includes(lineNorm) || lineNorm.includes(ln)));
-          });
+          const matchesListed = listedNums.some(num => lineMatchesChargeNum(sideMeta, num));
           if (!matchesListed) {
             const po = String(e.passed_over || '').trim();
             const namesAll = po.length > 0 && listedNums.every(n => new RegExp(`\\b${n}\\b`).test(po));
-            if (!namesAll) {
+            if (!namesAll || !hasSubstantivePassedOverReason(po)) {
               defects.push({
                 slot: slotKey,
                 side: e.side,
@@ -2170,22 +2320,45 @@ function extractAdjacentQuoteForRef(
   while ((m = re.exec(src)) !== null) {
     const start = m.index;
     const afterStart = start + m[0].length;
-    // 1) Quote immediately following refStr (bounded by next ref, semicolon, newline, or 120 chars)
-    let tail = src.slice(afterStart, afterStart + 260);
+    // 1) Quote immediately following refStr (quote-safe: NEVER split on `;` inside KJV verse quotes!
+    //    Widen window to 1200 chars to handle long KJV verses with semicolons, e.g. Matthew 1:20, Romans 1:3).
+    let tail = src.slice(afterStart, afterStart + 1200);
     const nlIdx = tail.indexOf('\n');
     if (nlIdx >= 0) tail = tail.slice(0, nlIdx);
-    const semiIdx = tail.indexOf(';');
-    if (semiIdx >= 0) tail = tail.slice(0, semiIdx);
+    const prefixLimit = Math.min(40, tail.length);
+    let qOpen = -1;
+    let prefixStop = prefixLimit;
+    const semiBefore = tail.slice(0, prefixLimit).indexOf(';');
+    if (semiBefore >= 0) prefixStop = Math.min(prefixStop, semiBefore);
     if (nextRefRe) {
-      const nr = tail.match(nextRefRe);
-      if (nr && nr.index !== undefined) tail = tail.slice(0, nr.index);
+      const nrPre = tail.slice(0, prefixLimit).match(nextRefRe);
+      if (nrPre && nrPre.index !== undefined) prefixStop = Math.min(prefixStop, nrPre.index);
     }
-    const afterQ = tail.match(/^[^"\u201C]{0,40}["\u201C]([^"\u201D]{4,})["\u201D]/);
-    if (afterQ && afterQ[1]) return afterQ[1];
+    for (let i = 0; i < prefixStop; i++) {
+      if (tail[i] === '"' || tail[i] === '\u201C') {
+        qOpen = i;
+        break;
+      }
+    }
+    if (qOpen >= 0) {
+      const closeCh = tail[qOpen] === '\u201C' ? '\u201D' : '"';
+      let qClose = -1;
+      for (let i = qOpen + 1; i < tail.length; i++) {
+        if (tail[i] === closeCh || (closeCh === '\u201D' && tail[i] === '"')) {
+          qClose = i;
+          break;
+        }
+      }
+      if (qClose > qOpen + 4) {
+        return tail.slice(qOpen + 1, qClose);
+      }
+    }
 
-    // 2) Parenthetical ref immediately after quote: `"exact KJV" (Book Ch:V)`
-    const before = src.slice(Math.max(0, start - 260), start);
-    const beforeQ = before.match(/["\u201C]([^"\u201D]{4,})["\u201D]\s*[\(\[]?\s*$/);
+    // 2) Parenthetical ref immediately after quote: `"exact KJV" (Book Ch:V)` (quote-safe, 1200 chars)
+    let before = src.slice(Math.max(0, start - 1200), start);
+    const lastNl = before.lastIndexOf('\n');
+    if (lastNl >= 0) before = before.slice(lastNl + 1);
+    const beforeQ = before.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]\s*[\(\[]?\s*$/);
     if (beforeQ && beforeQ[1]) return beforeQ[1];
   }
   return null;
@@ -2676,16 +2849,32 @@ export function deriveSeatOutcome(
   opts?: DeriveSeatOptions,
 ): DerivedSeatOutcome {
   const emptyZero: SideBreakdown = { breaks: 0, unfooted: 0, conceded: 0, narrow_cap: 0, total: 0 };
-  // B-7b: guard all-UNREADABLE sheets so an unreadable sheet NEVER derives `0v0 -> DEFENDER WINS`
-  const readableLinksCount = (ledger?.links || []).filter(l => l.status !== 'UNREADABLE').length;
-  const readableColsCount = (ledger?.collisions || []).filter(c => c.grade !== 'UNREADABLE').length;
-  const readableAnsCount = (ledger?.answer_checks || []).filter(a => a.grade !== 'UNREADABLE').length;
-  if (
-    !ledger ||
-    !Array.isArray(ledger.links) ||
-    !Array.isArray(ledger.collisions) ||
-    (readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0)
-  ) {
+  if (!ledger || !Array.isArray(ledger.links) || !Array.isArray(ledger.collisions)) {
+    return {
+      verdict_tag: 'BROKEN',
+      result_word: 'UNDERDETERMINED',
+      defense_standing: 'COLLAPSED',
+      challenge_standing: 'COLLAPSED',
+      keystone: 'BROKEN',
+      def_breakdown: emptyZero,
+      chal_breakdown: emptyZero,
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+      conceded_split: '0v0',
+      dual_self_supported_alarm: false,
+      def_chain_failed: true,
+      chal_chain_failed: true,
+      broken_lines_flag: 'DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN',
+    };
+  }
+  // B-7b: guard all-UNREADABLE non-empty sheets so an unreadable sheet NEVER derives `0v0 -> DEFENDER WINS`,
+  // while preserving valid empty-array ledgers (`phase68` N2).
+  const ansArr = Array.isArray(ledger.answer_checks) ? ledger.answer_checks : [];
+  const totalItems = ledger.links.length + ledger.collisions.length + ansArr.length;
+  const readableLinksCount = ledger.links.filter(l => l && l.status !== 'UNREADABLE').length;
+  const readableColsCount = ledger.collisions.filter(c => c && c.grade !== 'UNREADABLE').length;
+  const readableAnsCount = ansArr.filter(a => a && a.grade !== 'UNREADABLE').length;
+  if (totalItems > 0 && readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
     return {
       verdict_tag: 'BROKEN',
       result_word: 'UNDERDETERMINED',

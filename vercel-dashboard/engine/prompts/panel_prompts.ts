@@ -37,6 +37,7 @@ import {
   PHASE2_V2_SENDBACK_TEMPLATE,
   PHASE2_V5_FINDING_PROMPT,
   PHASE2_V5_OVERSIGHT_EDITS,
+  type AcknowledgmentDefect,
   type BadTestimonyDashboardConfig,
   type Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
@@ -659,7 +660,7 @@ export function buildNeutralPanelJudgeMessages(
 ): Array<{ role: string; content: string }> {
   let sysBase =
     input.servedLabelsHeader && input.servedLabelsHeader.trim()
-      ? PANEL_JUDGE_SYS_BASE.replace(DEFAULT_SERVED_LABELS_PREFIX, input.servedLabelsHeader.trim())
+      ? PANEL_JUDGE_SYS_BASE.replace(DEFAULT_SERVED_LABELS_PREFIX, () => input.servedLabelsHeader!.trim())
       : PANEL_JUDGE_SYS_BASE;
 
   // Exact n8n Panel Build SYS placement:
@@ -668,7 +669,7 @@ export function buildNeutralPanelJudgeMessages(
   const countingAnchor = 'COUNTING RULE -- BINDING, read before grading:';
   if (preCheck) {
     if (sysBase.includes(countingAnchor)) {
-      sysBase = sysBase.replace(countingAnchor, `${preCheck}\n\n${countingAnchor}`);
+      sysBase = sysBase.replace(countingAnchor, () => `${preCheck}\n\n${countingAnchor}`);
     } else {
       sysBase = `${sysBase}\n\n${preCheck}`;
     }
@@ -692,7 +693,7 @@ export function buildNeutralPanelJudgeMessages(
   if (sysRecords.length) {
     const joinedRecords = sysRecords.join('\n\n');
     if (sysBase.includes(oorAnchor)) {
-      sysBase = sysBase.replace(oorAnchor, `${joinedRecords}\n\n${oorAnchor}`);
+      sysBase = sysBase.replace(oorAnchor, () => `${joinedRecords}\n\n${oorAnchor}`);
     } else {
       sysBase = `${sysBase}\n\n${joinedRecords}`;
     }
@@ -1066,6 +1067,68 @@ export const PHASE1_POSITIONS_REASON_RULE_C =
  * omits heavy `layers` on non-adverse items to keep latency low, and contains ZERO
  * corpus sights, conclusions, tensions, or drift guards (`Rulings 382/383`).
  */
+const WAVE_BJ_LEDGER_JSON_FIELDS =
+  '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
+
+/**
+ * Shared live Wave BJ judge rules 1-4 used by BOTH one-call `buildVerdictLedgerJudgeMessages`
+ * (0-byte identical when switches OFF) and Phase II Call 2 `buildPhase2JudgeCall2UserPrompt`
+ * (Rev 2 Item 1: Call 2 NEVER drops Ruling 185, Ruling 184, KEPT-LIMB, KEYSTONE CONCEDE,
+ * ROUND 1 POSITION DEFINITION, STRICT UNANSWERED, HALF-ANSWER, TEXTUAL-BREAKS-ONLY,
+ * 4-PART BROKEN BAR, STRICT L1, or FOOTING NON-CONTRADICTION).
+ */
+export function buildWaveBjLedgerRules1To4Lines(opts: {
+  stmtOn?: boolean;
+  partAOn?: boolean;
+  phase2AckOn?: boolean;
+  isCall2?: boolean;
+}): string[] {
+  const stmtOn = opts.stmtOn === true;
+  const partAOn = opts.partAOn === true;
+  const isCall2 = opts.isCall2 === true;
+  const phase2AckOn = opts.phase2AckOn === true;
+
+  const rule1Line =
+    (stmtOn && !isCall2
+      ? `1. ${PHASE1_STATEMENT_RULE1_OPENING_S3}`
+      : '1. Emit ONLY atomic grades in strict JSON') +
+    ' -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).';
+
+  const compactnessSuffix = isCall2
+    ? ` ${PHASE2_A3_COMPACTNESS_NEW}`
+    : stmtOn
+      ? ` ${PHASE1_STATEMENT_COMPACTNESS_S2}`
+      : '';
+  const positionsReasonSuffix = isCall2
+    ? phase2AckOn
+      ? ` ${PHASE2_A2_REASON_NEW}`
+      : ` ${PHASE1_POSITIONS_REASON_RULE_C}`
+    : partAOn
+      ? ` ${PHASE1_POSITIONS_REASON_RULE_C}`
+      : '';
+
+  const compactnessAndReasonLine =
+    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).' +
+    compactnessSuffix +
+    ' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
+    positionsReasonSuffix +
+    ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.';
+
+  return [
+    rule1Line,
+    compactnessAndReasonLine,
+    '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
+    '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+    '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
+    '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
+    '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.',
+    '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
+    '   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).',
+    '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).',
+    '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" or "UNDERDETERMINED" for that side unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.',
+  ];
+}
+
 export function buildVerdictLedgerJudgeMessages(
   input: PanelPromptBuildInput,
   checklist: CanonicalChecklist,
@@ -1080,19 +1143,7 @@ export function buildVerdictLedgerJudgeMessages(
 
   const stmtOn = input.statementEnabled === true;
   const partAOn = input.partAEnabled === true;
-
-  const rule1Line =
-    (stmtOn
-      ? `1. ${PHASE1_STATEMENT_RULE1_OPENING_S3}`
-      : '1. Emit ONLY atomic grades in strict JSON') +
-    ' -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).';
-
-  const compactnessAndReasonLine =
-    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).' +
-    (stmtOn ? ` ${PHASE1_STATEMENT_COMPACTNESS_S2}` : '') +
-    ' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
-    (partAOn ? ` ${PHASE1_POSITIONS_REASON_RULE_C}` : '') +
-    ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.';
+  const rules1To4 = buildWaveBjLedgerRules1To4Lines({ stmtOn: stmtOn, partAOn: partAOn, isCall2: false });
 
   const sysText = [
     JUDGES_NOTICE,
@@ -1107,22 +1158,10 @@ export function buildVerdictLedgerJudgeMessages(
     '',
     'ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):',
     ...(stmtOn ? [PHASE1_STATEMENT_RULE_S1] : []),
-    rule1Line,
-    compactnessAndReasonLine,
-    '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
-    '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
-    '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
-    '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
-    '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.',
-    '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
-    '   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).',
-    '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).',
-    '   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" or "UNDERDETERMINED" for that side unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.',
+    ...rules1To4,
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
-    '{' +
-      (stmtOn ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 : '') +
-      '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]}',
+    '{' + (stmtOn ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 : '') + WAVE_BJ_LEDGER_JSON_FIELDS + '}',
     ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
   ].join('\n');
 
@@ -1160,8 +1199,16 @@ export function buildVerdictLedgerRetryUserPrompt(
     n5Active?: boolean;
   },
 ): string {
+  // Rev 2 Item 4: when Phase II is active, strip all engine bracket tags (`[CONCEDE_ANSWER:...]`,
+  // `[STATEMENT_ANSWER:...]`, `[CODE]`) so only plain item/rule lines reach the judge.
   const list = defects
-    .map((d, i) => `${i + 1}. ITEM ${d.item_id} [${d.code}]: ${d.reason}`)
+    .map((d, i) => {
+      if (phase2Notice) {
+        const cleanReason = String(d.reason || '').replace(/^\[[^\]]+\]\s*/, '').trim();
+        return `${i + 1}. ${d.item_id}: ${cleanReason}`;
+      }
+      return `${i + 1}. ITEM ${d.item_id} [${d.code}]: ${d.reason}`;
+    })
     .join('\n');
   const schemaPrefix =
     (opts?.includeConcedeAnswers ? '"concede_answers":[...],' : '') +
@@ -1217,6 +1264,44 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   WITHDRAWN_NON_LOAD_BEARING_LINE:
     'A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point.',
 };
+
+const ACK_DEFECT_A1_CLAUSE: Record<AcknowledgmentDefect['code'], string> = {
+  MISSING_ACK_NUM: 'It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.',
+  DUPLICATE_ACK_NUM: 'One entry answers one number.',
+  UNKNOWN_LINE_NUM: 'It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.',
+  MISSING_LINE_OR_GROUND:
+    'An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, one line of the side charged that the CHARGE or the entry quotes, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED.',
+  MISSING_LAYERS:
+    'An entry for a CHARGE or a BAD TESTIMONY line gives `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record (or NOT LAID); `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown.',
+  L4_TOO_LONG: 'L4 field length MAX is 130 char.',
+  KJV_MISMATCH: '`l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole.',
+  MISSING_REASON: 'Every other entry gives `reason`, why, from the words of the two lines.',
+  REASON_TOO_LONG: '`reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.',
+};
+
+/**
+ * Rev 2 Item 4: formats a Call 1 acknowledgment defect using ONLY the line number and approved A1
+ * rule wording (ZERO `LINE n: Line n:` double prefix and ZERO internal code tokens).
+ */
+export function formatPhase2Call1AckDefectLine(d: AcknowledgmentDefect): string {
+  const clause = ACK_DEFECT_A1_CLAUSE[d.code] || ACK_DEFECT_A1_CLAUSE.MISSING_ACK_NUM;
+  return `Line ${d.num}: ${clause}`;
+}
+
+/**
+ * Rev 2 Item 4: formats a Call 1 statement defect using ONLY `SIDE POINT` and the approved S1
+ * rule clause (ZERO `DEFENDER:WEAKEST:` engine slot tag and ZERO internal code tokens).
+ */
+export function formatPhase2Call1StmtDefectLine(d: StatementDefect): string {
+  const label =
+    d.side && d.point
+      ? `${d.side} ${d.point}`
+      : d.slot && d.slot.includes(':')
+        ? d.slot.replace(':', ' ')
+        : '';
+  const clause = STATEMENT_DEFECT_S1_CLAUSE[d.code] || STATEMENT_DEFECT_S1_CLAUSE.MISSING_STATEMENT;
+  return label ? `${label}: ${clause}` : clause;
+}
 
 export function buildStatementRetryUserPrompt(
   defects: StatementDefect[],
@@ -1307,7 +1392,7 @@ export function buildPhase2JudgeCall1Messages(
   cfg: Pick<
     BadTestimonyDashboardConfig,
     'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
-  > & { violationStatementsEnabled?: boolean },
+  > & { violationStatementsEnabled?: boolean; statementEnabled?: boolean },
   positionsPageBlock = '',
 ): Array<{ role: string; content: string }> {
   const neutralReports: string[] = [];
@@ -1320,11 +1405,31 @@ export function buildPhase2JudgeCall1Messages(
 
   const n5Active = Boolean(cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled);
   const insp = buildJudgesInspectionBlock(n5Active);
-  const ackRule = cfg.acknowledgmentEnabled ? buildPhase2A1RuleText('judge') : '';
-  const stmtRule = cfg.statementHeldAgainstGradesEnabled
-    ? buildPhase2StatementRuleText()
-    : PHASE1_STATEMENT_RULE_S1;
+  const ackOn = Boolean(cfg.acknowledgmentEnabled);
+  const stmtOn = Boolean(cfg.statementHeldAgainstGradesEnabled || cfg.statementEnabled);
+  const ackRule = ackOn ? buildPhase2A1RuleText('judge') : '';
+  const stmtRule = stmtOn
+    ? cfg.statementHeldAgainstGradesEnabled
+      ? buildPhase2StatementRuleText()
+      : PHASE1_STATEMENT_RULE_S1
+    : '';
 
+  // Rev 2 Item 18: gate Call 1 JSON reply shape strictly by active switches.
+  const call1JsonParts: string[] = [];
+  if (ackOn) {
+    call1JsonParts.push(
+      '"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"num":2,"against":"YES|NO","reason":"..."}]',
+    );
+  }
+  if (stmtOn) {
+    call1JsonParts.push(
+      cfg.statementHeldAgainstGradesEnabled
+        ? '"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE","round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]'
+        : '"statement":[{"side":"DEFENDER","point":"STRONGEST","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
+    );
+  }
+
+  // Rev 2 Item 17: ZERO unapproved "CALL 1 (BEFORE ANY GRADE):" prose; use ONLY approved A1/B1/B2/S1/S2/A3 rules.
   const sysText = [
     JUDGES_NOTICE,
     '',
@@ -1335,19 +1440,16 @@ export function buildPhase2JudgeCall1Messages(
     ENFORCER_FOUR_LAYER_CORE,
     '',
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
-    '',
-    'CALL 1 (BEFORE ANY GRADE): Write ONLY THE ACKNOWLEDGMENT and THE STATEMENT in strict JSON. Do NOT write grades yet; your statement will be sealed and served back to you in Call 2.',
     ...(ackRule ? ['', ackRule] : []),
     ...(cfg.concedeByCountEnabled
       ? ['', PHASE2_B1_BAD_TESTIMONY_RULE, '', PHASE2_B2_KEYSTONE_CONCEDE_RULE]
       : []),
-    '',
-    stmtRule,
+    ...(stmtRule ? ['', stmtRule] : []),
     '',
     PHASE2_A3_COMPACTNESS_NEW,
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
-    '{"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"num":2,"against":"YES|NO","reason":"..."}],"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE","round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]}',
+    '{' + call1JsonParts.join(',') + '}',
     ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
   ].join('\n');
 
@@ -1375,9 +1477,10 @@ export function buildPhase2JudgeCall1Messages(
 
 /**
  * Draft 11 Slice (b) Call 2 user prompt: appended onto the judge's warm Call 1 thread,
- * echoing the judge's sealed statement via verbatim `PHASE2_S3_SEALED_ECHO`, carrying `B3`
- * and `S4` plus `PHASE2_A2_REASON_NEW` and `PHASE2_A3_COMPACTNESS_NEW`, and ending with
- * `JUDGES_NOTICE` + `JUDGES_INSPECTION` (+ N5).
+ * echoing the judge's sealed statement via verbatim `PHASE2_S3_SEALED_ECHO`, carrying the FULL
+ * live Wave BJ rules 1-4 (Rev 2 Item 1), `B1`/`B2`/`B3` and `S4` gated by `cfg` (Rev 2 Item 18),
+ * full adverse-grade JSON fields, ZERO unapproved `CALL 2 (GRADES):` heading (Rev 2 Item 17),
+ * `$`-safe replacement (Rev 2 Item 7), and ending with `JUDGES_NOTICE` + `JUDGES_INSPECTION` (+ N5).
  */
 export function buildPhase2JudgeCall2UserPrompt(
   sealedStatement: JudgeStatementEntry[],
@@ -1386,30 +1489,20 @@ export function buildPhase2JudgeCall2UserPrompt(
     'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
   > & { violationStatementsEnabled?: boolean },
 ): string {
-  const sealedBlock = PHASE2_S3_SEALED_ECHO.replace(
-    '<the four points, whole>',
-    JSON.stringify(sealedStatement, null, 2),
-  );
+  const sealedJson = JSON.stringify(sealedStatement, null, 2);
+  const sealedBlock = PHASE2_S3_SEALED_ECHO.replace('<the four points, whole>', () => sealedJson);
   const n5Active = Boolean(cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled);
   const insp = buildJudgesInspectionBlock(n5Active);
-  const reasonRule =
-    'REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
-    (cfg.acknowledgmentEnabled ? ` ${PHASE2_A2_REASON_NEW}` : ` ${PHASE1_POSITIONS_REASON_RULE_C}`) +
-    ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.';
+  const rules1To4 = buildWaveBjLedgerRules1To4Lines({
+    isCall2: true,
+    phase2AckOn: Boolean(cfg.acknowledgmentEnabled),
+  });
 
-  const parts: string[] = [
-    sealedBlock,
-    '',
-    'CALL 2 (GRADES): Now grade every item ID in the SHARED CANONICAL CHECKLIST above in strict JSON.',
-    '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`). ' +
-      PHASE2_A3_COMPACTNESS_NEW +
-      ' ' +
-      reasonRule,
-    '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". ' +
-      WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
-    '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
-    '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
-  ];
+  const parts: string[] = [];
+  if (cfg.statementHeldAgainstGradesEnabled || sealedStatement.length > 0) {
+    parts.push(sealedBlock, '');
+  }
+  parts.push('ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):', ...rules1To4);
   if (cfg.concedeByCountEnabled) {
     parts.push(
       '',
@@ -1423,10 +1516,25 @@ export function buildPhase2JudgeCall2UserPrompt(
   if (cfg.statementHeldAgainstGradesEnabled) {
     parts.push('', PHASE2_S4_STATEMENT_ANSWERS_RULE);
   }
+
+  // Rev 2 Item 18 + Item 1: switch-gated prefix + full adverse-grade WAVE_BJ_LEDGER_JSON_FIELDS
+  const call2JsonParts: string[] = [];
+  if (cfg.concedeByCountEnabled) {
+    call2JsonParts.push(
+      '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
+    );
+  }
+  if (cfg.statementHeldAgainstGradesEnabled) {
+    call2JsonParts.push(
+      '"statement_answers":[{"side":"DEFENDER","point":"WEAKEST","id":"D2","grade":"UNFOOTED_L4","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
+    );
+  }
+  call2JsonParts.push(WAVE_BJ_LEDGER_JSON_FIELDS);
+
   parts.push(
     '',
-    'RETURN STRICT JSON AND NOTHING ELSE:',
-    '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"statement_answers":[{"side":"DEFENDER","point":"WEAKEST","id":"D2","grade":"UNFOOTED_L4","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED","reason":"..."}]}',
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
+    '{' + call2JsonParts.join(',') + '}',
     '',
     JUDGES_NOTICE,
     '',
@@ -1436,9 +1544,24 @@ export function buildPhase2JudgeCall2UserPrompt(
 }
 
 /**
- * Draft 11 A4: first send-back after Call 1 (`{"dashboard_acknowledgment":[...],"statement":[...]}`).
+ * Draft 11 A4: first send-back after Call 1, dynamically gated by `cfg` (Rev 2 Item 18).
  */
-export function buildPhase2Call1SendBackPrompt(faultLines: string[], n5Active = false): string {
+export function buildPhase2Call1SendBackPrompt(
+  faultLines: string[],
+  n5Active = false,
+  cfg?: Partial<
+    Pick<
+      BadTestimonyDashboardConfig,
+      'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'statementEnabled'
+    >
+  >,
+): string {
+  const ackOn = cfg ? Boolean(cfg.acknowledgmentEnabled) : true;
+  const stmtOn = cfg ? Boolean(cfg.statementHeldAgainstGradesEnabled || cfg.statementEnabled) : true;
+  const lists: string[] = [];
+  if (ackOn) lists.push('"dashboard_acknowledgment":[...]');
+  if (stmtOn) lists.push('"statement":[...]');
+  if (lists.length === 0) lists.push('"dashboard_acknowledgment":[...]', '"statement":[...]');
   return [
     JUDGES_NOTICE,
     '',
@@ -1447,14 +1570,26 @@ export function buildPhase2Call1SendBackPrompt(faultLines: string[], n5Active = 
     ...faultLines,
     '',
     PHASE2_A4_SEND_BACK_TAIL,
-    '{"dashboard_acknowledgment":[...],"statement":[...]}',
+    '{' + lists.join(',') + '}',
   ].join('\n');
 }
 
 /**
- * Draft 11 A4: first send-back after Call 2 (`{"concede_answers":[...],"statement_answers":[...],"links":[...]}`).
+ * Draft 11 A4: first send-back after Call 2, dynamically gated by `cfg` (Rev 2 Item 18).
  */
-export function buildPhase2Call2SendBackPrompt(faultLines: string[], n5Active = false): string {
+export function buildPhase2Call2SendBackPrompt(
+  faultLines: string[],
+  n5Active = false,
+  cfg?: Partial<
+    Pick<BadTestimonyDashboardConfig, 'concedeByCountEnabled' | 'statementHeldAgainstGradesEnabled'>
+  >,
+): string {
+  const concedeOn = cfg ? Boolean(cfg.concedeByCountEnabled) : true;
+  const stmtAnsOn = cfg ? Boolean(cfg.statementHeldAgainstGradesEnabled) : true;
+  const lists: string[] = [];
+  if (concedeOn) lists.push('"concede_answers":[...]');
+  if (stmtAnsOn) lists.push('"statement_answers":[...]');
+  lists.push('"links":[...]');
   return [
     JUDGES_NOTICE,
     '',
@@ -1463,32 +1598,52 @@ export function buildPhase2Call2SendBackPrompt(faultLines: string[], n5Active = 
     ...faultLines,
     '',
     PHASE2_A4_SEND_BACK_TAIL,
-    '{"concede_answers":[...],"statement_answers":[...],"links":[...]}',
+    '{' + lists.join(',') + '}',
   ].join('\n');
 }
 
 /**
- * Draft 11 V2: second send-back carrying verbatim `PHASE2_V2_SENDBACK_TEMPLATE` + each V1 statement whole.
+ * Draft 11 V2: second send-back carrying verbatim `PHASE2_V2_SENDBACK_TEMPLATE` + each V1 statement whole,
+ * with `$`-safe replacement (Rev 2 Item 7) and switch-gated A4 list form (Rev 2 Item 18).
  */
 export function buildPhase2ViolationSendBackPrompt(
   statements: Phase2ViolationStatement[],
   callNum: 1 | 2,
   n5Active = true,
+  cfg?: Partial<
+    Pick<
+      BadTestimonyDashboardConfig,
+      'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'statementEnabled' | 'concedeByCountEnabled'
+    >
+  >,
 ): string {
   const formattedStatements = statements.map(v => formatViolationStatementV1(v)).join('\n\n');
-  const a4Lists =
-    callNum === 1
-      ? '"dashboard_acknowledgment":[...],"statement":[...]'
-      : '"concede_answers":[...],"statement_answers":[...],"links":[...]';
+  let a4Lists: string;
+  if (callNum === 1) {
+    const ackOn = cfg ? Boolean(cfg.acknowledgmentEnabled) : true;
+    const stmtOn = cfg ? Boolean(cfg.statementHeldAgainstGradesEnabled || cfg.statementEnabled) : true;
+    const parts: string[] = [];
+    if (ackOn) parts.push('"dashboard_acknowledgment":[...]');
+    if (stmtOn) parts.push('"statement":[...]');
+    a4Lists = parts.length > 0 ? parts.join(',') : '"dashboard_acknowledgment":[...],"statement":[...]';
+  } else {
+    const concedeOn = cfg ? Boolean(cfg.concedeByCountEnabled) : true;
+    const stmtAnsOn = cfg ? Boolean(cfg.statementHeldAgainstGradesEnabled) : true;
+    const parts: string[] = [];
+    if (concedeOn) parts.push('"concede_answers":[...]');
+    if (stmtAnsOn) parts.push('"statement_answers":[...]');
+    parts.push('"links":[...]');
+    a4Lists = parts.join(',');
+  }
   const body = PHASE2_V2_SENDBACK_TEMPLATE
-    .replace('<each statement, whole>', formattedStatements)
-    .replace('<the lists of A4 that hold a corrected entry>', a4Lists);
+    .replace('<each statement, whole>', () => formattedStatements)
+    .replace('<the lists of A4 that hold a corrected entry>', () => a4Lists);
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
 }
 
 /**
  * Draft 11 V5: sends Final Oversight's qualified VETO / ENFORCE_CONCEDED findings once to the
- * judge that wrote the grade using verbatim `PHASE2_V5_FINDING_PROMPT`.
+ * judge that wrote the grade using verbatim `PHASE2_V5_FINDING_PROMPT` (`$`-safe replacement).
  */
 export function buildPhase2OversightFindingPrompt(findings: OversightPendingFinding[], n5Active = true): string {
   const formatted = findings
@@ -1501,7 +1656,7 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
     .join('\n\n');
   const body = PHASE2_V5_FINDING_PROMPT.replace(
     '<each finding, whole: the item, your grade, Oversight\'s verdict, reason and layers>',
-    formatted,
+    () => formatted,
   );
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
 }

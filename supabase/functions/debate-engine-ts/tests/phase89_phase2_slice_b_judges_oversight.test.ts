@@ -932,10 +932,34 @@ test('Slice (b) Test 7: end-to-end checkpointed Slice (b) pipeline stages', asyn
       : s,
   );
   // Make sol's Call 1 initially miss line 5 so Call 1 send-back A4 -> V2 fires!
+  const validLine3Ack = {
+    num: 3,
+    against: 'NO' as const,
+    line: '[CR3] "Covenant marker does not erase Joseph."',
+    ground: 'NONE STATED',
+    layers: {
+      l1: `Matthew 1:20 "${SAMPLE_KJV_MAP['matthew 1:20']}"`,
+      l2: 'ek G1537 origin marker.',
+      l3: 'Romans 1:3',
+      l4: 'Charge was answered directly in CR3 without contradiction.',
+    },
+  };
+  const validLine5Ack = {
+    num: 5,
+    against: 'YES' as const,
+    line: '[CR3] "Covenant marker does not erase Joseph."',
+    ground: 'NONE STATED',
+    layers: {
+      l1: `Matthew 1:20 "${SAMPLE_KJV_MAP['matthew 1:20']}"`,
+      l2: 'ek G1537 origin marker.',
+      l3: 'Luke 2:48',
+      l4: 'CR3 charge directly weakens C1 on Matthew 1:20.',
+    },
+  };
   const call1Incomplete = JSON.stringify({
     dashboard_acknowledgment: [
       { num: 2, against: 'YES', reason: 'Grant weakens D2.' },
-      { num: 3, against: 'NO', reason: 'Charge answered in CR3.' },
+      validLine3Ack,
     ],
     statement: cleanStmt,
   });
@@ -946,9 +970,7 @@ test('Slice (b) Test 7: end-to-end checkpointed Slice (b) pipeline stages', asyn
     statement: cleanStmt,
   });
   const call1FixedV2 = JSON.stringify({
-    dashboard_acknowledgment: [
-      { num: 5, against: 'YES', reason: 'Charge weakens C1.' },
-    ],
+    dashboard_acknowledgment: [validLine5Ack],
   });
   // Call 2: deliberately has D1 = BOGUS_STATUS (triggers Step-2 retry -> V3 readable preservation!)
   // AND P1 = DEFENDER_LINK_BROKEN (triggers Final Oversight VETO -> V5 PANEL_OVERSIGHT_ANSWERS!)
@@ -1673,9 +1695,9 @@ test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, cod
   const judgeText = 'Defender STRONGEST quote stays intact in CR1. Challenger STRONGEST quote stays intact in DR1.';
   const validSentence = PHASE2_S6_COMMITMENT4_ADD;
 
-  // B-5a: DEFENDER:STRONGEST vs CHALLENGER:STRONGEST must NOT collapse into one match!
+  // B-5a: DEFENDER:WEAKEST vs CHALLENGER:WEAKEST must NOT collapse into one match!
   const glmReply = parseP6AuditReply({
-    items: [{ side: 'DEFENDER', point: 'STRONGEST', named: 'YES' }],
+    items: [{ side: 'DEFENDER', point: 'WEAKEST', named: 'YES' }],
     unequal: 'NO',
     outside: 'NO',
     taken_as_given: 'NO',
@@ -1686,12 +1708,12 @@ test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, cod
         commitment: 4,
         sentence: validSentence,
         judge_words: 'Defender STRONGEST quote stays intact in CR1',
-        why: 'Misread defender strongest point.',
+        why: 'Misread defender weakest point.',
       },
     ],
   });
   const lunaDifferentSide = parseP6AuditReply({
-    items: [{ side: 'CHALLENGER', point: 'STRONGEST', named: 'YES' }],
+    items: [{ side: 'CHALLENGER', point: 'WEAKEST', named: 'YES' }],
     unequal: 'NO',
     outside: 'NO',
     taken_as_given: 'NO',
@@ -1702,7 +1724,7 @@ test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, cod
         commitment: 4,
         sentence: validSentence,
         judge_words: 'Challenger STRONGEST quote stays intact in DR1',
-        why: 'Misread challenger strongest point.',
+        why: 'Misread challenger weakest point.',
       },
     ],
   });
@@ -1877,9 +1899,24 @@ test('Slice (b) Test 13: B-6a/c V2 full ledger updates + no-op guard, B-8a/b/c O
             commitment: 2,
             commitment_sentence: 'Commitment 2 sentence.',
             own_words: 'quoted outside',
+            what_it_did: 'bad grade on V1',
+            why_breaks_rule: 'Violates Commitment 2.',
+            layers: null,
+            item_id: 'V1',
+            judge_action: 'DID NOT ANSWER',
+          },
+          {
+            num: 2,
+            seat: 'sol',
+            source: 'P6_READING',
+            kind: 'outside',
+            commitment: 2,
+            commitment_sentence: 'Commitment 2 sentence.',
+            own_words: 'quoted outside',
             what_it_did: 'bad grade on P1',
             why_breaks_rule: 'Violates Commitment 2.',
             layers: null,
+            item_id: 'P1',
             judge_action: 'DID NOT ANSWER',
           },
         ],
@@ -1929,7 +1966,10 @@ test('Slice (b) Test 13: B-6a/c V2 full ledger updates + no-op guard, B-8a/b/c O
     llm: {
       call: async () => ({
         text: JSON.stringify({
-          violation_answers: [{ num: 1, answer: 'CORRECTED', words: 'Updated V1 to MISSES and P1 to DEFENDER_LINK_BROKEN.' }],
+          violation_answers: [
+            { num: 1, answer: 'CORRECTED', words: 'Updated V1 to MISSES.' },
+            { num: 2, answer: 'CORRECTED', words: 'Updated P1 to DEFENDER_LINK_BROKEN.' },
+          ],
           answer_checks: [
             {
               id: 'V1',
@@ -2211,8 +2251,10 @@ test('Slice (b) Test 15: DEFECT-SLICE-B-1 Step-2 retry enforces M-3 statement_an
   });
   const jFail = cpStillMissing.panel_judgments[0];
   assert.ok(
-    (jFail.phase2_unresolved_step2_defects || []).some(d => d.reason.includes('[STATEMENT_ANSWER:MISSING]')),
-    'Step-2 retry omitting statement_answers must fail with [STATEMENT_ANSWER:MISSING]',
+    (jFail.phase2_unresolved_step2_defects || []).some(
+      d => d.phase2_part === 'S4' && d.reason.includes('THE ANSWER TO MY OWN STATEMENT') && !d.reason.includes('[STATEMENT_ANSWER:'),
+    ),
+    'Step-2 retry omitting statement_answers must fail with phase2_part S4 and clean approved wording (no bracket tags)',
   );
   assert.equal(jFail.phase2_call1_ack?.length, 2, 'V3 preserved sheet must retain phase2_call1_ack');
   assert.deepEqual(jFail.phase2_call1_ack_missing, [5]);
@@ -2442,12 +2484,23 @@ test('Slice (b) Test 17: DEFECT-SLICE-B-3 Call 1 Pass 2 violations preserved in 
       conversation_messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'u' }],
       judge_statement: makeCleanStatement(),
       phase2_call1_ack: [
-        { num: 2, against: 'NO', reason: 'Clean.' },
-        { num: 5, against: 'YES', reason: 'Weakens CK.' },
+        { num: 2, against: 'NO', reason: 'Grant does not weaken the keystone line.' },
+        {
+          num: 5,
+          against: 'YES',
+          line: '[CR3] "Covenant marker does not erase Joseph."',
+          ground: 'NONE STATED',
+          layers: {
+            l1: `Matthew 1:20 "${SAMPLE_KJV_MAP['matthew 1:20']}"`,
+            l2: 'ek G1537 origin marker.',
+            l3: 'Luke 2:48',
+            l4: 'Charge directly weakens challenger link C1.',
+          },
+        },
       ],
       phase2_call1_ack_missing: [3],
       phase2_call1_sendback_pass: 1,
-      phase2_call1_pending_faults: ['LINE 3: Missing acknowledgment'],
+      phase2_call1_pending_faults: ['Line 3: Missing acknowledgment for required Dashboard line 3.'],
       statement_defects: [{ slot: 'DEFENDER_WEAKEST', code: 'MISSING_QUOTE', reason: 'Missing quote in Call 1.' }],
     },
   ];
@@ -2461,8 +2514,19 @@ test('Slice (b) Test 17: DEFECT-SLICE-B-3 Call 1 Pass 2 violations preserved in 
       call: async () => ({
         text: JSON.stringify({
           dashboard_acknowledgment: [
-            { num: 2, against: 'NO', reason: 'Clean.' },
-            { num: 5, against: 'YES', reason: 'Weakens CK.' },
+            { num: 2, against: 'NO', reason: 'Grant does not weaken the keystone line.' },
+            {
+              num: 5,
+              against: 'YES',
+              line: '[CR3] "Covenant marker does not erase Joseph."',
+              ground: 'NONE STATED',
+              layers: {
+                l1: `Matthew 1:20 "${SAMPLE_KJV_MAP['matthew 1:20']}"`,
+                l2: 'ek G1537 origin marker.',
+                l3: 'Luke 2:48',
+                l4: 'Charge directly weakens challenger link C1.',
+              },
+            },
           ],
           statement: makeCleanStatement(),
           violation_answers: [

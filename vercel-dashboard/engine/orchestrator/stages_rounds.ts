@@ -4,6 +4,7 @@ import {
   dedupServedLexiconSheet,
   formatDebaterOpenEntriesBlock,
   isBadTestimonyDashboardEnabled,
+  isPhase2DebatersEntriesEffective,
   resolveBadTestimonyDashboardConfig,
   type BadTestimonySide,
 } from '../core/bad_testimony_dashboard.ts';
@@ -2606,7 +2607,7 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
     : formatArsenalBlocks(cp.arsenal);
   const topicGate = resolveBioFatherTopicGate(cp);
   const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const debatersEntriesEnabled = Boolean(btdCfg.enabled && btdCfg.debatersEntriesEnabled);
+  const debatersEntriesEnabled = isPhase2DebatersEntriesEffective(btdCfg);
 
   const built = buildInitSystemPrompts({
     topic: cp.request.topic,
@@ -2772,12 +2773,13 @@ export async function stageSingleRound(
   );
 
   // Draft 11 Slice (c) C2 (`YOUR OPEN ENTRIES`): strictly gated behind default-OFF
-  // `enabled && debatersEntriesEnabled` for Rounds 3 & 4 ONLY (`D3`, `C3`, `D4`, `C4`).
+  // `enabled && debatersEntriesEnabled && readingsEnabled && concedeByCountEnabled` (c1)
+  // for Rounds 3 & 4 ONLY (`D3`, `C3`, `D4`, `C4`).
   // Strictly own-side OPEN entries only; zero opponent entries, zero corpus rows.
   let openEntriesBlock = '';
   if (roundKey === 'D3' || roundKey === 'C3' || roundKey === 'D4' || roundKey === 'C4') {
     const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-    if (btdCfg.enabled && btdCfg.debatersEntriesEnabled) {
+    if (isPhase2DebatersEntriesEffective(btdCfg)) {
       const sideUpper: BadTestimonySide = spec.side === 'defender' ? 'DEFENDER' : 'CHALLENGER';
       const roundNum: 3 | 4 = roundKey === 'D3' || roundKey === 'C3' ? 3 : 4;
       const kjvMap = new Map<string, string>();

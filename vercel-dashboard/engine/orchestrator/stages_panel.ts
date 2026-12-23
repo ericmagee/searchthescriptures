@@ -5,10 +5,12 @@ import {
   buildStatementPageMeta,
   buildUserPromptP6Audit,
   checkJudgeCodeViolations,
+  collectPageNumberedItems,
   computeJudgeAckDisagreementsForOversight,
   dedupP6AgainstCodeViolations,
   extractDashboardJsonObject,
   extractTakenBackQuoteFromStatementAnswer,
+  findStatementVsGradePartings,
   formatAcknowledgmentTranscriptSection,
   formatDashboardPartABlock,
   formatDashboardPartBBlock,
@@ -19,13 +21,16 @@ import {
   isPhase2TwoCallActive,
   matchDualP6Violations,
   parseP6AuditReply,
+  PHASE2_A4_SEND_BACK_TAIL,
   PHASE2_P6_AUDIT_PROMPT,
+  PHASE2_V3_STEP2_CODE_VIOLATION,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
   validateConcedeAnswersVsAcknowledgment,
   validateDashboardSignOffCoverage,
   validateJudgeAcknowledgment,
+  type AcknowledgmentDefect,
   type BadTestimonyDashboardState,
   type Phase2OversightViolationReview,
   type Phase2ViolationStatement,
@@ -189,6 +194,8 @@ import {
   buildSendBackUserPrompt,
   buildStatementRetryUserPrompt,
   buildVerdictLedgerJudgeMessages,
+  formatPhase2Call1AckDefectLine,
+  formatPhase2Call1StmtDefectLine,
   getPhase2CommitmentsText,
   type Phase2CommitmentFlags,
   JUDGES_NOTICE,
@@ -937,7 +944,9 @@ function buildSeatJudgeMessages(
   const baseJudgeMsgs = buildVerdictLedgerJudgeMessages(judgeInput, checklist);
   const withPage = appendDashboardPartAToUserMessages(baseJudgeMsgs, cp.bad_testimony_dashboard, 'judge');
   const last = withPage.length - 1;
-  const inspText = isPhase2JudgesActive(dashCfg) ? buildJudgesInspectionBlock(true) : JUDGES_INSPECTION;
+  // W1 #24(b): gate N5 strictly on violationStatementsEnabled && statementHeldAgainstGradesEnabled.
+  const n5OneCall = Boolean(dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled);
+  const inspText = buildJudgesInspectionBlock(n5OneCall);
   return withPage.map((m, i) => (i === last ? { ...m, content: `${m.content}\n\n${JUDGES_NOTICE}\n\n${inspText}` } : m));
 }
 
@@ -1597,13 +1606,16 @@ async function parseAndValidateWaveBjPass1(
         validation.defects.push({
           item_id: cd.link_id,
           code: 'MISSING_FOUR_PARTS',
-          reason: `[CONCEDE_ANSWER:${cd.code}] ${cd.reason}`,
+          phase2_part: 'B3',
+          reason: cd.reason,
         });
       }
     }
   }
 
-  // M-3: validate Call 2 `statement_answers` presence & layers under A4 when `statementHeldAgainstGradesEnabled` is ON.
+  // M-3 + Rev 2 #3 & #4: validate Call 2 `statement_answers` presence/layers AND compare the
+  // sealed statement against Call 2 grades FIRST under A4 (so A4 runs before V1/V2 in P6),
+  // using approved rule wording and internal `phase2_part` routing (ZERO bracket engine tags!).
   if (dashCfg.statementHeldAgainstGradesEnabled && isPhase2TwoCallActive(dashCfg) && ledger) {
     const sealedStmt =
       cp.bad_testimony_dashboard?.phase2_sealed_statements?.[seatCfg.seat] ||
@@ -1618,7 +1630,8 @@ async function parseAndValidateWaveBjPass1(
           validation.defects.push({
             item_id: `${pt.side}_${pt.point}`,
             code: 'MISSING_FOUR_PARTS',
-            reason: `[STATEMENT_ANSWER:MISSING] Missing statement_answers entry for ${pt.side} ${pt.point} (${pt.id || 'link'}).`,
+            phase2_part: 'S4',
+            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires one entry for each of your four points with id, grade, and layers.`,
           });
           continue;
         }
@@ -1632,8 +1645,17 @@ async function parseAndValidateWaveBjPass1(
           validation.defects.push({
             item_id: `${pt.side}_${pt.point}`,
             code: 'MISSING_FOUR_PARTS',
-            reason: `[STATEMENT_ANSWER:LAYERS] statement_answers entry for ${pt.side} ${pt.point} must carry id, grade, and valid four layers (l1..l4 with >=2 lower layers and l4 <= 130 char).`,
+            phase2_part: 'S4',
+            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires id, grade, and layers (l1..l4 with at least two lower layers and l4 at most 130 char).`,
           });
+        }
+      }
+      // Rev 2 Item 3 (S5 & Part Three #19): check sealed statement vs Call 2 grades in Pass 1 A4 FIRST.
+      const partings = findStatementVsGradePartings(sealedStmt, ledger, cp.rounds);
+      if (partings.length > 0) {
+        validation.valid = false;
+        for (const p of partings) {
+          validation.defects.push(p);
         }
       }
     }
@@ -1643,6 +1665,7 @@ async function parseAndValidateWaveBjPass1(
     (statementEnabled || dashCfg.statementHeldAgainstGradesEnabled) && validation.valid && ledger
       ? validateJudgeStatement(pass1Statement, cp.rounds, kjvCheckFn, {
           phase2S1Enabled: dashCfg.statementHeldAgainstGradesEnabled,
+          checklist,
           listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
           withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
         })
@@ -1784,18 +1807,21 @@ async function runWaveBjStep2RetryInFreshStep(
       const phase2Active = isPhase2JudgesActive(dashCfg);
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
-      const hasConcedeDefects = j.step2_pending_defects.some(d => d.reason.startsWith('[CONCEDE_ANSWER:'));
-      const hasStatementDefects = j.step2_pending_defects.some(d => d.reason.startsWith('[STATEMENT_ANSWER:'));
+      const isB3Defect = (d: LedgerDefect): boolean =>
+        d.phase2_part === 'B3' || d.reason.startsWith('[CONCEDE_ANSWER:');
+      const isS4Defect = (d: LedgerDefect): boolean =>
+        d.phase2_part === 'S4' || d.reason.startsWith('[STATEMENT_ANSWER:');
+      const hasConcedeDefects = j.step2_pending_defects.some(isB3Defect);
+      const hasStatementDefects = j.step2_pending_defects.some(isS4Defect);
       const onlyPhase2AnswerDefects =
         isPhase2TwoCallActive(dashCfg) &&
         j.step2_pending_defects.length > 0 &&
-        j.step2_pending_defects.every(
-          d => d.reason.startsWith('[CONCEDE_ANSWER:') || d.reason.startsWith('[STATEMENT_ANSWER:'),
-        );
+        j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
-            j.step2_pending_defects.map(d => `${d.item_id}: ${d.reason}`),
+            j.step2_pending_defects.map(d => d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
             n5Active,
+            dashCfg,
           )
         : buildVerdictLedgerRetryUserPrompt(j.step2_pending_defects, phase2Active, {
             includeConcedeAnswers: hasConcedeDefects || dashCfg.concedeByCountEnabled,
@@ -1834,17 +1860,33 @@ async function runWaveBjStep2RetryInFreshStep(
         if (j.verdict_ledger) {
           const partialObj = extractDashboardJsonObject(retryRaw);
           if (partialObj && !parsedRetry) {
+            const hasPartialLedgerArr =
+              Array.isArray(partialObj.links) ||
+              Array.isArray(partialObj.answer_checks) ||
+              Array.isArray(partialObj.collisions);
             const partialConcede = Array.isArray(partialObj.concede_answers)
               ? parseConcedeAnswersArray(partialObj.concede_answers)
               : undefined;
             const partialStmtAns = Array.isArray(partialObj.statement_answers)
               ? parseStatementAnswersArray(partialObj.statement_answers)
               : undefined;
-            if (partialConcede || partialStmtAns) {
+            if (hasPartialLedgerArr || partialConcede || partialStmtAns) {
+              const parsedPartialBase = hasPartialLedgerArr
+                ? parseJudgeLedgerJson(
+                    JSON.stringify({
+                      links: Array.isArray(partialObj.links) ? partialObj.links : [],
+                      answer_checks: Array.isArray(partialObj.answer_checks) ? partialObj.answer_checks : [],
+                      collisions: Array.isArray(partialObj.collisions) ? partialObj.collisions : [],
+                    }),
+                    checklist,
+                    { noDefaultGradeOnInvalid: dashCfg.violationStatementsEnabled },
+                  )
+                : null;
               parsedRetry = {
-                links: [],
-                answer_checks: [],
-                collisions: [],
+                links: parsedPartialBase?.links || [],
+                answer_checks: parsedPartialBase?.answer_checks || [],
+                collisions: parsedPartialBase?.collisions || [],
+                ...(parsedPartialBase?.parse_defects ? { parse_defects: parsedPartialBase.parse_defects } : {}),
                 ...(partialConcede ? { concede_answers: partialConcede } : {}),
                 ...(partialStmtAns ? { statement_answers: partialStmtAns } : {}),
               };
@@ -1889,7 +1931,8 @@ async function runWaveBjStep2RetryInFreshStep(
             defects.push({
               item_id: cd.link_id,
               code: 'MISSING_FOUR_PARTS',
-              reason: `[CONCEDE_ANSWER:${cd.code}] ${cd.reason}`,
+              phase2_part: 'B3',
+              reason: cd.reason,
             });
           }
         }
@@ -1908,7 +1951,8 @@ async function runWaveBjStep2RetryInFreshStep(
                 defects.push({
                   item_id: `${pt.side}_${pt.point}`,
                   code: 'MISSING_FOUR_PARTS',
-                  reason: `[STATEMENT_ANSWER:MISSING] Missing statement_answers entry for ${pt.side} ${pt.point} (${pt.id || 'link'}).`,
+                  phase2_part: 'S4',
+                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires one entry for each of your four points with id, grade, and layers.`,
                 });
                 continue;
               }
@@ -1921,7 +1965,8 @@ async function runWaveBjStep2RetryInFreshStep(
                 defects.push({
                   item_id: `${pt.side}_${pt.point}`,
                   code: 'MISSING_FOUR_PARTS',
-                  reason: `[STATEMENT_ANSWER:LAYERS] statement_answers entry for ${pt.side} ${pt.point} must carry id, grade, and valid four layers (l1..l4 with >=2 lower layers and l4 <= 130 char).`,
+                  phase2_part: 'S4',
+                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires id, grade, and layers (l1..l4 with at least two lower layers and l4 at most 130 char).`,
                 });
               }
             }
@@ -1961,6 +2006,9 @@ async function runWaveBjStep2RetryInFreshStep(
           ...(preservedAck !== undefined ? { phase2_call1_ack: preservedAck } : {}),
           ...(j.phase2_call1_ack_missing !== undefined
             ? { phase2_call1_ack_missing: j.phase2_call1_ack_missing }
+            : {}),
+          ...(j.phase2_call1_ack_defects !== undefined
+            ? { phase2_call1_ack_defects: j.phase2_call1_ack_defects }
             : {}),
           ...(j.phase2_call1_sendback_pass !== undefined
             ? { phase2_call1_sendback_pass: j.phase2_call1_sendback_pass }
@@ -2014,6 +2062,7 @@ async function runWaveBjStep2RetryInFreshStep(
         const stmtKjvCheckFn = buildWaveBjKjvCheckFn(cp, hydratedStmt);
         const stmtValOpts = {
           phase2S1Enabled: dashCfg.statementHeldAgainstGradesEnabled,
+          checklist,
           listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
           withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
         };
@@ -2197,8 +2246,10 @@ export async function runWaveBjStatementRetryForOutcomes(
         api_model: j.api_model,
       };
       const priorStmt = j.judge_statement ?? j.verdict_ledger.statement ?? null;
+      const stmtChecklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
       const preVal = validateJudgeStatement(priorStmt, cp.rounds, preKjvCheckFn, {
         phase2S1Enabled: cfg.statementHeldAgainstGradesEnabled,
+        checklist: stmtChecklist,
         listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
         withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
       });
@@ -2281,6 +2332,7 @@ export async function runWaveBjStatementRetryForOutcomes(
           const postKjvCheckFn = buildWaveBjKjvCheckFn(cp, postHydrated);
           const postVal = validateJudgeStatement(finalStmt, cp.rounds, postKjvCheckFn, {
             phase2S1Enabled: cfg.statementHeldAgainstGradesEnabled,
+            checklist: stmtChecklist,
             listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
             withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
           });
@@ -2529,7 +2581,15 @@ export async function stagePanelDashboardSignOffRetry(
 }
 
 function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint): boolean {
-  if (outcomes.some(j => !j.removed && (Boolean(j.verdict_ledger) || Boolean(j.step2_pending_defects?.length)))) {
+  if (
+    outcomes.some(
+      j =>
+        !j.removed &&
+        (Boolean(j.verdict_ledger) ||
+          Boolean(j.step2_pending_defects?.length) ||
+          j.verdict_tag === 'PENDING_CALL2'),
+    )
+  ) {
     return true;
   }
   return Boolean(
@@ -4044,6 +4104,8 @@ export async function stagePanelOversightAnswers(
       let parsedAnswers: JudgeOversightAnswer[] = [];
       let threadAfter = msgs;
       let rawReply = '';
+      let initialCallFailed = false;
+      let initialCallErrMsg = '';
 
       try {
         const res = await transports.llm.call({
@@ -4064,7 +4126,26 @@ export async function stagePanelOversightAnswers(
         parsedAnswers = parseJudgeOversightAnswersJson(rawReply) || [];
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        initialCallFailed = true;
+        initialCallErrMsg = msg;
         addedCosts.push(toFailedCallCostEntry('PANEL_OVERSIGHT_ANSWERS', j.seat, j.api_model, Date.now() - t0, msg));
+      }
+
+      // Rev 2 Item 5(c): NEVER record a transport/LLM error as DID NOT ANSWER or emit a Commitment 9 silence violation!
+      if (initialCallFailed) {
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: j.api_model,
+          kind: 'sendback',
+          rule: 'PHASE2-V5-OVERSIGHT-ANSWERS',
+          item: 'TRANSPORT_ERROR',
+          cure_status: 'TRANSPORT_ERROR',
+          cure_reason: `V5 transport/LLM failure (NOT charged as judge silence): ${initialCallErrMsg.slice(0, 300)}`,
+          at: new Date().toISOString(),
+        });
+        return j;
       }
 
       // B-8c: hydrate BOTH `pressed_verse`/`layers` AND `words` (for #22 STANDS KJV checks).
@@ -4100,12 +4181,13 @@ export async function stagePanelOversightAnswers(
         { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
       );
 
-      // Max-1 form retry on form-invalid V5 answers (Draft 11 V5 / Part Three #21 + B-8c N2 notice).
+      // Max-1 form retry on form-invalid V5 answers (Draft 11 V5 / Part Three #21 + B-8c N2 notice + Rev 2 #17 A4 tail).
+      let formRetryFailed = false;
       if (applied.form_invalid_items.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
         const retryLines = applied.form_invalid_items.map(fi => `${fi.item_id}: ${fi.reason}`).join('\n');
         const retryPrompt =
           `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
-          `${retryLines}\n\nFix ONLY the form defect(s) above and return strict JSON: ` +
+          `${retryLines}\n\n${PHASE2_A4_SEND_BACK_TAIL}\n` +
           '{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}';
         const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
         const rT0 = Date.now();
@@ -4139,6 +4221,7 @@ export async function stagePanelOversightAnswers(
             );
           }
         } catch (retryErr) {
+          formRetryFailed = true;
           const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
           addedCosts.push(
             toFailedCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, Date.now() - rT0, retryMsg),
@@ -4147,12 +4230,16 @@ export async function stagePanelOversightAnswers(
       }
 
       answersMap[j.seat] = parsedAnswers;
+      const formInvalidIdSet = new Set(applied.form_invalid_items.map(fi => fi.item_id.toUpperCase()));
+      const chargeableUnanswered = formRetryFailed
+        ? applied.unanswered_findings.filter(uf => !formInvalidIdSet.has(uf.item_id.toUpperCase()))
+        : applied.unanswered_findings;
       const newUnansweredViols =
-        applied.unanswered_findings.length > 0
+        chargeableUnanswered.length > 0
           ? checkJudgeCodeViolations({
               seat: j.seat,
               ledger: applied.ledger,
-              unansweredOversightFindings: applied.unanswered_findings,
+              unansweredOversightFindings: chargeableUnanswered,
               startNum: existingViols.length + 1,
             })
           : [];
@@ -6482,12 +6569,17 @@ export async function stagePanelJudging(
                 defects: [] as Array<{ num: number; code: string; reason: string }>,
                 engine_faults: [] as string[],
               };
-          // B-9a: wire withdrawnOnlyLinesBySide into validateJudgeStatement.
-          const stmtVal = validateJudgeStatement(parsedC1?.statement || null, cp.rounds, kjvCheckC1, {
-            phase2S1Enabled: dashCfgCall1.statementHeldAgainstGradesEnabled,
-            listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
-            withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
-          });
+          // B-9a + Rev 2 #10: wire withdrawnOnlyLinesBySide AND checklist into validateJudgeStatement.
+          const stmtChecklistC1 = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+          const stmtVal =
+            dashCfgCall1.statementHeldAgainstGradesEnabled || dashCfgCall1.statementEnabled
+              ? validateJudgeStatement(parsedC1?.statement || null, cp.rounds, kjvCheckC1, {
+                  phase2S1Enabled: dashCfgCall1.statementHeldAgainstGradesEnabled,
+                  checklist: stmtChecklistC1,
+                  listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
+                  withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
+                })
+              : { valid: true, entries: [], defects: [] as StatementDefect[], engine_faults: [] as string[] };
           for (const ef of [...hydratedC1.engineFaults, ...(ackVal.engine_faults || []), ...(stmtVal.engine_faults || [])]) {
             newLogs.push({
               run_token: cp.run_token,
@@ -6504,10 +6596,15 @@ export async function stagePanelJudging(
           }
           const pendingFaults: string[] = [];
           if (!parsedC1) {
-            pendingFaults.push('Call 1 reply must be strict JSON with dashboard_acknowledgment and statement.');
+            if (dashCfgCall1.acknowledgmentEnabled) {
+              pendingFaults.push('THE ACKNOWLEDGMENT: It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.');
+            }
+            if (dashCfgCall1.statementHeldAgainstGradesEnabled || dashCfgCall1.statementEnabled) {
+              pendingFaults.push('THE STATEMENT: For each side, name its strongest point and its weakest point in this debate.');
+            }
           } else {
-            for (const ad of ackVal.defects) pendingFaults.push(`LINE ${ad.num}: ${ad.reason}`);
-            for (const sd of stmtVal.defects) pendingFaults.push(`${sd.slot}: ${sd.reason}`);
+            for (const ad of ackVal.defects) pendingFaults.push(formatPhase2Call1AckDefectLine(ad));
+            for (const sd of stmtVal.defects) pendingFaults.push(formatPhase2Call1StmtDefectLine(sd));
           }
           const c1Outcome: JudgeSeatOutcome = {
             seat: seatCfg.seat,
@@ -6535,6 +6632,7 @@ export async function stagePanelJudging(
             statement_defects: stmtVal.defects,
             phase2_call1_ack: parsedC1?.dashboard_acknowledgment || [],
             phase2_call1_ack_missing: ackVal.missing_nums,
+            phase2_call1_ack_defects: ackVal.defects,
             phase2_call1_sendback_pass: 0,
             phase2_call1_pending_faults: pendingFaults,
           };
@@ -6782,6 +6880,109 @@ export async function stagePanelJudging(
  * - After Pass 2 (or clean Pass 1), seals `phase2_sealed_statements`, records any still-missing
  *   acknowledgment numbers (`A5` `DID NOT ACKNOWLEDGE`), and advances to `PANEL_JUDGING_CALL2`.
  */
+/**
+ * Rev 2 Items 5(a) & 5(b): builds truthful Call 1 Pass 2 (V2) code-proved violations for ALL
+ * remaining acknowledgment defects (not just missing numbers!) and statement defects:
+ * - Uses V1_FIXED_NO_ANSWER ("gave none") ONLY when the judge actually omitted the entry.
+ * - Uses PHASE2_V3_STEP2_CODE_VIOLATION ("was sent back once for <fault> and the fault still stands")
+ *   whenever the judge DID write an entry whose fault still stands.
+ */
+function buildCall1Pass2CodeViolations(
+  j: JudgeSeatOutcome,
+  cp: DebateCheckpoint,
+): Phase2ViolationStatement[] {
+  const COMMITMENT_9_TEXT =
+    "When an enforcer sends a line of mine back with its reason, I answer every item it sends: I keep my line or change it, and I quote the debate's own words that decide it.";
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const ackDefects: AcknowledgmentDefect[] =
+    j.phase2_call1_ack_defects && j.phase2_call1_ack_defects.length > 0
+      ? j.phase2_call1_ack_defects
+      : dashCfg.acknowledgmentEnabled
+        ? validateJudgeAcknowledgment(
+            j.phase2_call1_ack || [],
+            cp.bad_testimony_dashboard,
+            undefined,
+            undefined,
+            cp.rounds,
+          ).defects
+        : [];
+  const missingNums = Array.from(
+    new Set([
+      ...(j.phase2_call1_ack_missing || []),
+      ...ackDefects.filter(d => d.code === 'MISSING_ACK_NUM').map(d => d.num),
+    ]),
+  ).sort((a, b) => a - b);
+
+  const viols: Phase2ViolationStatement[] = checkJudgeCodeViolations({
+    seat: j.seat,
+    ledger: { links: [], answer_checks: [], collisions: [] },
+    missingAckNums: missingNums,
+  });
+
+  const ackByNum = new Map((j.phase2_call1_ack || []).map(a => [a.num, a]));
+  for (const ad of ackDefects) {
+    if (ad.code === 'MISSING_ACK_NUM') continue;
+    const entry = ackByNum.get(ad.num);
+    const plainFault = ad.reason.replace(/^Line\s+\d+\s*:\s*/i, '').replace(/\s+/g, ' ').trim();
+    const why = PHASE2_V3_STEP2_CODE_VIOLATION
+      .replace('<id>', () => `line ${ad.num}`)
+      .replace('<the fault, in plain words>', () => plainFault);
+    viols.push({
+      num: viols.length + 1,
+      seat: j.seat,
+      source: 'CODE',
+      kind: `call1_ack_${ad.code.toLowerCase()}`,
+      commitment: 9,
+      commitment_sentence: COMMITMENT_9_TEXT,
+      own_words: entry
+        ? `Line ${ad.num}: against=${entry.against}${entry.reason ? ` reason="${entry.reason}"` : ''}${entry.line ? ` line="${entry.line}"` : ''}`
+        : `Line ${ad.num}: ${plainFault}`,
+      what_it_did: `left line ${ad.num} faulty after one send-back`,
+      why_breaks_rule: why,
+      layers: entry?.layers || null,
+      item_id: `LINE_${ad.num}`,
+      judge_action: 'DID NOT ANSWER',
+    });
+  }
+
+  const stmtBySlot = new Map((j.judge_statement || []).map(s => [`${s.side}:${s.point}`, s]));
+  for (const sd of j.statement_defects || []) {
+    const isActuallyMissing =
+      sd.code === 'MISSING_STATEMENT' ||
+      sd.code === 'MISSING_SLOT' ||
+      sd.code === 'MALFORMED_STATEMENT_JSON' ||
+      !stmtBySlot.has(sd.slot);
+    const existingEntry = stmtBySlot.get(sd.slot);
+    const slotLabel = sd.side && sd.point ? `${sd.side} ${sd.point}` : sd.slot.replace(':', ' ');
+    const plainFault = sd.reason.replace(/\s+/g, ' ').trim();
+    const why = isActuallyMissing
+      ? `The judge was asked for an answer on ${slotLabel}. It was sent back once and gave none.`
+      : PHASE2_V3_STEP2_CODE_VIOLATION
+          .replace('<id>', () => slotLabel)
+          .replace('<the fault, in plain words>', () => plainFault);
+    viols.push({
+      num: viols.length + 1,
+      seat: j.seat,
+      source: 'CODE',
+      kind: `call1_stmt_${sd.code.toLowerCase()}`,
+      commitment: 9,
+      commitment_sentence: COMMITMENT_9_TEXT,
+      own_words: existingEntry
+        ? `${slotLabel}: [${existingEntry.round}] "${existingEntry.line}"`
+        : `${slotLabel}: ${plainFault}`,
+      what_it_did: isActuallyMissing
+        ? `left ${slotLabel} unanswered`
+        : `left ${slotLabel} faulty after one send-back`,
+      why_breaks_rule: why,
+      layers: existingEntry?.layers || null,
+      item_id: sd.slot,
+      judge_action: 'DID NOT ANSWER',
+    });
+  }
+
+  return viols.map((v, idx) => ({ ...v, num: idx + 1 }));
+}
+
 export async function stagePanelCall1SendBack(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -6818,34 +7019,24 @@ export async function stagePanelCall1SendBack(
       let prompt = '';
       let pass2IssuedViols: Phase2ViolationStatement[] = [];
       if (passNum === 1) {
-        prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5Active);
+        prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5Active, dashCfg);
       } else {
-        const c1Viols = checkJudgeCodeViolations({
-          seat: j.seat,
-          ledger: { links: [], answer_checks: [], collisions: [] },
-          missingAckNums: j.phase2_call1_ack_missing || [],
-        });
-        const extraStmtViols: Phase2ViolationStatement[] = (j.statement_defects || []).map((sd, i) => ({
-          num: c1Viols.length + i + 1,
-          seat: j.seat,
-          source: 'CODE',
-          kind: `call1_stmt_${sd.code.toLowerCase()}`,
-          commitment: 9,
-          commitment_sentence:
-            "When an enforcer sends a line of mine back with its reason, I answer every item it sends: I keep my line or change it, and I quote the debate's own words that decide it.",
-          own_words: `${sd.slot}: ${sd.reason}`,
-          what_it_did: `left ${sd.slot} faulty after one send-back`,
-          why_breaks_rule: `The judge was asked for an answer on ${sd.slot}. It was sent back once and gave none.`,
-          layers: null,
-          item_id: sd.slot,
-          judge_action: 'DID NOT ANSWER',
-        }));
-        pass2IssuedViols = [...c1Viols, ...extraStmtViols];
-        prompt = buildPhase2ViolationSendBackPrompt(pass2IssuedViols, 1, n5Active);
+        pass2IssuedViols = buildCall1Pass2CodeViolations(j, cp);
+        // Rev 2 Item 5(a): NEVER send an empty V2 prompt when 0 violations exist!
+        if (pass2IssuedViols.length === 0) {
+          return {
+            ...j,
+            phase2_call1_sendback_pass: 2,
+            phase2_call1_pending_faults: [],
+          };
+        }
+        prompt = buildPhase2ViolationSendBackPrompt(pass2IssuedViols, 1, n5Active, dashCfg);
       }
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
       let replyText = '';
+      let callFailed = false;
+      let callErrMsg = '';
       let mergedAck: JudgeAcknowledgmentItem[] = [...(j.phase2_call1_ack || [])];
       let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
 
@@ -6881,14 +7072,15 @@ export async function stagePanelCall1SendBack(
           }
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        callFailed = true;
+        callErrMsg = err instanceof Error ? err.message : String(err);
         addedCosts.push(
           toFailedCallCostEntry(
             passNum === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2',
             j.seat,
             j.api_model,
             Date.now() - t0,
-            msg,
+            callErrMsg,
           ),
         );
       }
@@ -6913,15 +7105,20 @@ export async function stagePanelCall1SendBack(
         : {
             valid: true,
             missing_nums: [] as number[],
-            defects: [] as Array<{ num: number; code: string; reason: string }>,
+            defects: [] as AcknowledgmentDefect[],
             engine_faults: [] as string[],
           };
-      // B-9a: wire withdrawnOnlyLinesBySide into validateJudgeStatement.
-      const stmtVal = validateJudgeStatement(mergedStmt, cp.rounds, kjvCheck, {
-        phase2S1Enabled: dashCfg.statementHeldAgainstGradesEnabled,
-        listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
-        withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
-      });
+      // B-9a + Rev 2 #10: wire withdrawnOnlyLinesBySide AND checklist into validateJudgeStatement.
+      const stmtChecklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+      const stmtVal =
+        dashCfg.statementHeldAgainstGradesEnabled || dashCfg.statementEnabled
+          ? validateJudgeStatement(mergedStmt, cp.rounds, kjvCheck, {
+              phase2S1Enabled: dashCfg.statementHeldAgainstGradesEnabled,
+              checklist: stmtChecklist,
+              listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
+              withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
+            })
+          : { valid: true, entries: [], defects: [] as StatementDefect[], engine_faults: [] as string[] };
       for (const ef of [...hydrated.engineFaults, ...(ackVal.engine_faults || []), ...(stmtVal.engine_faults || [])]) {
         addedLogs.push({
           run_token: cp.run_token,
@@ -6937,27 +7134,27 @@ export async function stagePanelCall1SendBack(
         });
       }
       const remainingFaults: string[] = [
-        ...ackVal.defects.map(ad => `LINE ${ad.num}: ${ad.reason}`),
-        ...stmtVal.defects.map(sd => `${sd.slot}: ${sd.reason}`),
+        ...ackVal.defects.map(ad => formatPhase2Call1AckDefectLine(ad)),
+        ...stmtVal.defects.map(sd => formatPhase2Call1StmtDefectLine(sd)),
       ];
 
-      // B-6b: persist Call 1 Pass 2 (V2) `violation_answers` & V1 violations into `phase2_judge_violations`
-      // so Call 1 violations are never thrown away!
+      // B-6b + Rev 2 Item 5(c): persist Call 1 Pass 2 (V2) `violation_answers` & V1 violations into
+      // `phase2_judge_violations` ONLY when the LLM call did NOT fail with a transport error!
       let persistedCall1Viols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
-      if (passNum === 2 && pass2IssuedViols.length > 0) {
+      if (passNum === 2 && pass2IssuedViols.length > 0 && !callFailed) {
         const parsedC1V2 = parseJudgeViolationAnswersJson(
           replyText,
           cp.canonical_checklist,
           dashCfg.violationStatementsEnabled,
         );
         const ansByNum = new Map((parsedC1V2?.violation_answers || []).map(a => [a.num, a]));
-        const stillMissingSet = new Set(ackVal.missing_nums);
+        const stillAckDefectNums = new Set(ackVal.defects.map(d => d.num));
         const stillFaultySlots = new Set(stmtVal.defects.map(d => d.slot));
         const resolvedViols: Phase2ViolationStatement[] = pass2IssuedViols.map(v => {
           const a = ansByNum.get(v.num);
           const itemResolved =
-            v.kind === 'unanswered_ack_line' && v.item_id?.startsWith('LINE_')
-              ? !stillMissingSet.has(Number(v.item_id.replace('LINE_', '')))
+            v.item_id?.startsWith('LINE_')
+              ? !stillAckDefectNums.has(Number(v.item_id.replace('LINE_', '')))
               : v.item_id
                 ? !stillFaultySlots.has(v.item_id)
                 : remainingFaults.length === 0;
@@ -6999,10 +7196,11 @@ export async function stagePanelCall1SendBack(
         judge_model: j.api_model,
         kind: 'sendback',
         rule: passNum === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
-        item: remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
-        cure_status: remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
-        cure_reason:
-          remainingFaults.length === 0
+        item: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
+        cure_status: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
+        cure_reason: callFailed
+          ? `Call 1 pass ${passNum} transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`
+          : remainingFaults.length === 0
             ? `Call 1 pass ${passNum} send-back resolved all faults`
             : `Call 1 pass ${passNum} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
         prompt_sent: prompt.slice(0, 4000),
@@ -7019,6 +7217,7 @@ export async function stagePanelCall1SendBack(
         statement_defects: stmtVal.defects,
         phase2_call1_ack: mergedAck,
         phase2_call1_ack_missing: ackVal.missing_nums,
+        phase2_call1_ack_defects: ackVal.defects,
         phase2_call1_sendback_pass: passNum,
         phase2_call1_pending_faults: remainingFaults,
         ...(persistedCall1Viols ? { phase2_violations: persistedCall1Viols } : {}),
@@ -7119,7 +7318,7 @@ export async function stagePanelJudgingCall2(
           },
         );
         for (const c of callCosts) newCosts.push(c);
-        const bjEval = await parseAndValidateWaveBjPass1(
+        let bjEval = await parseAndValidateWaveBjPass1(
           cp,
           seatCfg,
           j.role,
@@ -7129,6 +7328,41 @@ export async function stagePanelJudgingCall2(
           'PANEL_JUDGING_CALL2',
           res.finish_reason,
         );
+        // W1 #24(a) (Draft 11 V3(1)): allow 1 retry on an unreadable Call 2 reply before removing the judge.
+        if (bjEval.mode === 'wave_bj' && !bjEval.ok && Date.now() < stageDeadlineMs - 15_000) {
+          for (const l of bjEval.logs) newLogs.push(l);
+          const n5ActiveC2 = Boolean(dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled);
+          const retryPromptC2 = `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5ActiveC2)}\n\n${PHASE2_A4_SEND_BACK_TAIL}\n${call2Prompt}`;
+          const retryMsgsC2 = [...msgs, { role: 'assistant', content: res.text }, { role: 'user', content: retryPromptC2 }];
+          try {
+            const { res: retryRes, costs: retryCosts } = await callJudgeWithEmptyRetry(
+              transports,
+              'PANEL_JUDGING_CALL2_UNREADABLE_RETRY',
+              seatCfg,
+              `${cp.run_token}:judge:${j.seat}`,
+              retryMsgsC2,
+              {
+                timeoutMs: PANEL_CALL_TIMEOUT_MS,
+                runToken: cp.run_token,
+                stepStartMs: slotT0,
+                stepDeadlineMs: stageDeadlineMs,
+              },
+            );
+            for (const c of retryCosts) newCosts.push(c);
+            bjEval = await parseAndValidateWaveBjPass1(
+              cp,
+              seatCfg,
+              j.role,
+              retryRes.text,
+              retryMsgsC2,
+              transports,
+              'PANEL_JUDGING_CALL2_UNREADABLE_RETRY',
+              retryRes.finish_reason,
+            );
+          } catch (retryErr) {
+            collectPartialCosts(retryErr, newCosts);
+          }
+        }
         if (bjEval.mode === 'wave_bj') {
           for (const l of bjEval.logs) newLogs.push(l);
           // DEFECT-SLICE-B-4a: handle !bjEval.ok explicitly instead of reading bjEval.outcome blindly.
@@ -7147,6 +7381,9 @@ export async function stagePanelJudgingCall2(
             judge_statement: sealedStmt.length > 0 ? sealedStmt : bjEval.outcome.judge_statement,
             phase2_call1_ack: j.phase2_call1_ack,
             phase2_call1_ack_missing: j.phase2_call1_ack_missing,
+            ...(j.phase2_call1_ack_defects !== undefined
+              ? { phase2_call1_ack_defects: j.phase2_call1_ack_defects }
+              : {}),
             phase2_call1_sendback_pass: j.phase2_call1_sendback_pass,
             ...(j.phase2_violations ? { phase2_violations: j.phase2_violations } : {}),
           };
@@ -7445,6 +7682,8 @@ export async function stagePanelP6Audit(
           luna: lunaReply,
           commitmentsText,
           judgeReplyText: judgeReplyCorpus,
+          sealedStatement: sealedStmt,
+          pageItems: collectPageNumberedItems(cp.bad_testimony_dashboard).all_items,
           startNum: codeViols.length + 1,
         });
         // B-5c (Draft 11 L336): deduplicate P6 reading violations against code-proved violations.
@@ -7508,6 +7747,368 @@ export async function stagePanelP6Audit(
  * any valid grade corrections (leaving earlier grades intact if a correction is unreadable/invalid),
  * updates `judge_action` on every violation, re-derives seat outcome, and advances cleanly.
  */
+/**
+ * Rev 2 Items 5(c) & 6(a)(b)(c): shared V2 reply application helper for BOTH panel and alternate judges.
+ * - (c) Filters incoming updates strictly to items charged by `activeCall2Viols` (NEVER mutates uncharged items!).
+ * - (a) Validates EACH charged item update incrementally against `validateJudgeLedger` (accepts valid sibling
+ *       fixes individually into `workingLedger` while rejecting only broken items!).
+ * - (b) Marks `CORRECTED IT` ONLY on each violation whose own charged item/slot actually landed!
+ */
+async function applyV2ViolationReplyToSeat(
+  cp: DebateCheckpoint,
+  j: JudgeSeatOutcome,
+  activeCall2Viols: Phase2ViolationStatement[],
+  settledCall1Viols: Phase2ViolationStatement[],
+  rawReply: string,
+  threadAfter: Array<{ role: string; content: string }>,
+  transports: OrchestratorTransports,
+): Promise<{
+  updatedLedger: VerdictLedger;
+  updatedViols: Phase2ViolationStatement[];
+  parsedAnsCount: number;
+  derived: ReturnType<typeof deriveSeatOutcome>;
+  rendered: string;
+}> {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const phase2Active = isPhase2JudgesActive(dashCfg);
+  const sealedStmt =
+    cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ||
+    j.judge_statement ||
+    j.verdict_ledger?.statement ||
+    [];
+
+  const parsedV2 = parseJudgeViolationAnswersJson(
+    rawReply,
+    cp.canonical_checklist,
+    dashCfg.violationStatementsEnabled,
+  );
+  const parsedAns = parsedV2?.violation_answers || [];
+  const ansByNum = new Map(parsedAns.map(a => [a.num, a]));
+
+  const normLinkTargetId = (s: string): string =>
+    String(s || '')
+      .trim()
+      .toUpperCase()
+      .replace(/^LINK\s+/i, '')
+      .trim();
+
+  const chargedTargetsForViolation = (v: Phase2ViolationStatement): { ids: Set<string>; stmtSlots: Set<string> } => {
+    const ids = new Set<string>();
+    const stmtSlots = new Set<string>();
+    const rawId = String(v.item_id || '').trim().toUpperCase();
+    if (rawId) {
+      if (rawId.includes('_VS_')) {
+        for (const part of rawId.split('_VS_')) {
+          const pTrim = part.trim();
+          const pNorm = normLinkTargetId(pTrim);
+          if (pTrim) ids.add(pTrim);
+          if (pNorm) ids.add(pNorm);
+        }
+        stmtSlots.add('DEFENDER|WEAKEST');
+        stmtSlots.add('CHALLENGER|WEAKEST');
+      } else {
+        const slotM = rawId.match(/^(DEFENDER|CHALLENGER)[_:\s]+(STRONGEST|WEAKEST)$/);
+        if (slotM) {
+          stmtSlots.add(`${slotM[1]}|${slotM[2]}`);
+          const matchedPt = sealedStmt.find(s => s.side === slotM[1] && s.point === slotM[2]);
+          if (matchedPt?.id) {
+            const mNorm = normLinkTargetId(matchedPt.id);
+            ids.add(matchedPt.id.trim().toUpperCase());
+            if (mNorm) ids.add(mNorm);
+          }
+        } else {
+          const normId = normLinkTargetId(rawId);
+          ids.add(rawId);
+          if (normId) ids.add(normId);
+          for (const st of sealedStmt) {
+            if (
+              normLinkTargetId(st.id || '') === normId ||
+              normLinkTargetId(st.against || '') === normId
+            ) {
+              stmtSlots.add(`${st.side}|${st.point}`);
+            }
+          }
+        }
+      }
+    }
+    if (v.kind === 'unequal' || v.kind === 'one_fault_two_measures') {
+      for (const st of sealedStmt) {
+        if (st.point === 'WEAKEST') {
+          stmtSlots.add(`${st.side}|WEAKEST`);
+          if (st.id) {
+            const sNorm = normLinkTargetId(st.id);
+            ids.add(st.id.trim().toUpperCase());
+            if (sNorm) ids.add(sNorm);
+          }
+        }
+      }
+    }
+    return { ids, stmtSlots };
+  };
+
+  const allChargedIds = new Set<string>();
+  const allChargedStmtSlots = new Set<string>();
+  for (const v of activeCall2Viols) {
+    const t = chargedTargetsForViolation(v);
+    for (const id of t.ids) allChargedIds.add(id);
+    for (const sk of t.stmtSlots) allChargedStmtSlots.add(sk);
+  }
+
+  const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
+    ...src,
+    links: src.links.map(l => ({ ...l })),
+    answer_checks: src.answer_checks.map(a => ({ ...a })),
+    collisions: src.collisions.map(c => ({ ...c })),
+    ...(src.concede_answers ? { concede_answers: src.concede_answers.map(ca => ({ ...ca })) } : {}),
+    ...(src.statement_answers ? { statement_answers: src.statement_answers.map(sa => ({ ...sa })) } : {}),
+  });
+
+  let workingLedger: VerdictLedger = cloneLedger(j.verdict_ledger!);
+  const landedIds = new Set<string>();
+  const landedStmtSlots = new Set<string>();
+
+  // Filter incoming updates strictly to charged items (Item 6c)
+  const chargedLinks = (parsedV2?.links || []).filter(item => {
+    const idUp = String(item.id || '').trim().toUpperCase();
+    return Boolean(idUp && item.status !== 'UNREADABLE' && allChargedIds.has(idUp));
+  });
+  const chargedAnsChecks = (parsedV2?.answer_checks || []).filter(item => {
+    const idUp = String(item.id || '').trim().toUpperCase();
+    return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
+  });
+  const chargedCollisions = (parsedV2?.collisions || []).filter(item => {
+    const idUp = String(item.id || '').trim().toUpperCase();
+    return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
+  });
+  const chargedConcedes = (parsedV2?.concede_answers || []).filter(ca => {
+    const idUp = String(ca?.id || '').trim().toUpperCase();
+    return Boolean(idUp && allChargedIds.has(idUp));
+  });
+  const chargedStmtAns = (parsedV2?.statement_answers || []).filter(sa => {
+    const sk = `${sa.side}|${sa.point}`;
+    const idUp = String(sa.id || '').trim().toUpperCase();
+    return allChargedStmtSlots.has(sk) || (Boolean(idUp) && allChargedIds.has(idUp));
+  });
+
+  const hasAnyCandidate =
+    chargedLinks.length > 0 ||
+    chargedAnsChecks.length > 0 ||
+    chargedCollisions.length > 0 ||
+    chargedConcedes.length > 0 ||
+    chargedStmtAns.length > 0;
+
+  if (hasAnyCandidate) {
+    const hydrationProbe: VerdictLedger = {
+      links: [...workingLedger.links, ...chargedLinks],
+      answer_checks: [...workingLedger.answer_checks, ...chargedAnsChecks],
+      collisions: [...workingLedger.collisions, ...chargedCollisions],
+      concede_answers: [...(workingLedger.concede_answers || []), ...chargedConcedes],
+      statement_answers: [...(workingLedger.statement_answers || []), ...chargedStmtAns],
+    };
+    const hydrated = await hydrateWaveBjKjvMap(cp, [hydrationProbe], transports);
+    const kjvCheck = buildWaveBjKjvCheckFn(cp, hydrated);
+    const valOpts = {
+      checkStandsKjv: phase2Active,
+      requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+    };
+
+    const tryAcceptUpdate = (
+      mutator: (cand: VerdictLedger) => boolean,
+      onAccepted: () => void,
+      extraValidCheck?: (cand: VerdictLedger) => boolean,
+    ): void => {
+      const baseVal = validateJudgeLedger(workingLedger, cp.rounds, kjvCheck, cp.canonical_checklist, valOpts);
+      const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
+      const trial = cloneLedger(workingLedger);
+      const changed = mutator(trial);
+      if (!changed) return;
+      const trialVal = validateJudgeLedger(trial, cp.rounds, kjvCheck, cp.canonical_checklist, valOpts);
+      const newDefects = trialVal.defects.filter(d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`));
+      if (newDefects.length === 0 && (!extraValidCheck || extraValidCheck(trial))) {
+        workingLedger = trial;
+        onAccepted();
+      }
+    };
+
+    for (const item of chargedLinks) {
+      const idUp = item.id.trim().toUpperCase();
+      tryAcceptUpdate(
+        cand => {
+          const target = cand.links.find(l => l.id.toUpperCase() === idUp);
+          if (!target) return false;
+          const changed =
+            target.status !== item.status ||
+            (Boolean(item.reason) && item.reason !== target.reason) ||
+            (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
+          if (!changed) return false;
+          target.status = item.status;
+          if (item.reason) target.reason = item.reason;
+          if (item.layers) target.layers = item.layers;
+          return true;
+        },
+        () => landedIds.add(idUp),
+      );
+    }
+
+    for (const item of chargedAnsChecks) {
+      const idUp = item.id.trim().toUpperCase();
+      tryAcceptUpdate(
+        cand => {
+          const target = cand.answer_checks.find(a => a.id.toUpperCase() === idUp);
+          if (!target) return false;
+          const changed =
+            target.grade !== item.grade ||
+            (item.quoted_answer !== undefined && item.quoted_answer !== target.quoted_answer) ||
+            (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
+          if (!changed) return false;
+          target.grade = item.grade;
+          if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
+          if (item.layers) target.layers = item.layers;
+          return true;
+        },
+        () => landedIds.add(idUp),
+      );
+    }
+
+    for (const item of chargedCollisions) {
+      const idUp = item.id.trim().toUpperCase();
+      tryAcceptUpdate(
+        cand => {
+          const target = cand.collisions.find(c => c.id.toUpperCase() === idUp);
+          if (!target) return false;
+          const changed =
+            target.grade !== item.grade ||
+            (Boolean(item.pressed_verse) && item.pressed_verse !== target.pressed_verse) ||
+            (item.quoted_answer !== undefined && item.quoted_answer !== target.quoted_answer) ||
+            (Boolean(item.why_not_fit) && item.why_not_fit !== target.why_not_fit) ||
+            (Boolean(item.reason) && item.reason !== target.reason) ||
+            (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
+          if (!changed) return false;
+          target.grade = item.grade;
+          if (item.pressed_verse) target.pressed_verse = item.pressed_verse;
+          if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
+          if (item.why_not_fit) target.why_not_fit = item.why_not_fit;
+          if (item.reason) target.reason = item.reason;
+          if (item.layers) target.layers = item.layers;
+          return true;
+        },
+        () => landedIds.add(idUp),
+      );
+    }
+
+    for (const ca of chargedConcedes) {
+      const idUp = ca.id.trim().toUpperCase();
+      tryAcceptUpdate(
+        cand => {
+          const merged = new Map((cand.concede_answers || []).map(x => [x.id.trim().toUpperCase(), x]));
+          if (JSON.stringify(merged.get(idUp)) === JSON.stringify(ca)) return false;
+          merged.set(idUp, ca);
+          cand.concede_answers = Array.from(merged.values());
+          return true;
+        },
+        () => landedIds.add(idUp),
+        cand => {
+          const ly = ca.layers;
+          const lc =
+            (ly?.l1?.trim() ? 1 : 0) +
+            (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
+            (ly?.l3?.trim() ? 1 : 0);
+          if (!ly?.l1?.trim() || !ly?.l4?.trim() || lc < 2 || ly.l4.trim().length > 130) return false;
+          if (dashCfg.concedeByCountEnabled && (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0) {
+            const judgeAck =
+              cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[j.seat] ||
+              j.phase2_call1_ack ||
+              cand.dashboard_acknowledgment ||
+              [];
+            const cv = validateConcedeAnswersVsAcknowledgment(
+              cand.concede_answers,
+              judgeAck,
+              cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
+              cp.bad_testimony_dashboard?.phase2_ledger,
+              cp.bad_testimony_dashboard,
+              'judge',
+            );
+            if (cv.defects.some(d => d.link_id.toUpperCase() === idUp)) return false;
+          }
+          return true;
+        },
+      );
+    }
+
+    for (const sa of chargedStmtAns) {
+      const sk = `${sa.side}|${sa.point}`;
+      const idUp = String(sa.id || '').trim().toUpperCase();
+      tryAcceptUpdate(
+        cand => {
+          const merged = new Map((cand.statement_answers || []).map(x => [`${x.side}|${x.point}`, x]));
+          if (JSON.stringify(merged.get(sk)) === JSON.stringify(sa)) return false;
+          merged.set(sk, sa);
+          cand.statement_answers = Array.from(merged.values());
+          return true;
+        },
+        () => {
+          landedStmtSlots.add(sk);
+          if (idUp) landedIds.add(idUp);
+        },
+        () => {
+          const ly = sa.layers;
+          const lc =
+            (ly?.l1?.trim() ? 1 : 0) +
+            (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
+            (ly?.l3?.trim() ? 1 : 0);
+          return Boolean(sa.id && sa.grade && ly?.l1?.trim() && ly?.l4?.trim() && lc >= 2 && ly.l4.trim().length <= 130);
+        },
+      );
+    }
+  }
+
+  // Item 6(b): set CORRECTED IT ONLY when THIS violation's charged item/slot actually landed!
+  const updatedCall2Viols: Phase2ViolationStatement[] = activeCall2Viols.map(v => {
+    const a = ansByNum.get(v.num);
+    if (!a) {
+      return { ...v, judge_action: 'DID NOT ANSWER' };
+    }
+    if (a.answer === 'CORRECTED') {
+      const targets = chargedTargetsForViolation(v);
+      const thisViolCorrected =
+        Array.from(targets.ids).some(id => landedIds.has(id)) ||
+        Array.from(targets.stmtSlots).some(sk => landedStmtSlots.has(sk));
+      return {
+        ...v,
+        judge_action: thisViolCorrected ? 'CORRECTED IT' : 'ANSWERED',
+        judge_answer_words: a.words || undefined,
+      };
+    }
+    if (a.answer === 'TAKEN BACK') {
+      return {
+        ...v,
+        judge_action: 'TOOK BACK ITS POINT',
+        judge_answer_words: a.words || undefined,
+      };
+    }
+    if (a.words.trim()) {
+      return {
+        ...v,
+        judge_action: 'ANSWERED',
+        judge_answer_words: a.words.trim(),
+      };
+    }
+    return { ...v, judge_action: 'DID NOT ANSWER' };
+  });
+
+  const updatedViols: Phase2ViolationStatement[] = [...settledCall1Viols, ...updatedCall2Viols];
+  const derived = deriveSeatOutcome(workingLedger, buildWaveBjDeriveSeatOptions(cp, workingLedger));
+  const rendered = renderSeatLedgerWithPhase2Extras(cp, j.seat, workingLedger, derived);
+  void threadAfter;
+  return {
+    updatedLedger: workingLedger,
+    updatedViols,
+    parsedAnsCount: parsedAns.length,
+    derived,
+    rendered,
+  };
+}
+
 export async function stagePanelV2ViolationReply(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -7519,7 +8120,6 @@ export async function stagePanelV2ViolationReply(
   }
 
   const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
-  const phase2Active = isPhase2JudgesActive(dashCfg);
   const addedCosts: CallCostEntry[] = [];
   const addedLogs: EnforcerLogEntry[] = [];
   const violMap: Record<string, Phase2ViolationStatement[]> = {
@@ -7542,11 +8142,13 @@ export async function stagePanelV2ViolationReply(
       };
       const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
-      const prompt = buildPhase2ViolationSendBackPrompt(activeCall2Viols, 2, n5Active);
+      const prompt = buildPhase2ViolationSendBackPrompt(activeCall2Viols, 2, n5Active, dashCfg);
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
       let rawReply = '';
       let threadAfter = baseThread;
+      let callFailed = false;
+      let callErrMsg = '';
 
       try {
         const res = await transports.llm.call({
@@ -7567,191 +8169,44 @@ export async function stagePanelV2ViolationReply(
           threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        addedCosts.push(toFailedCallCostEntry('PANEL_V2_VIOLATION_REPLY', j.seat, j.api_model, Date.now() - t0, msg));
+        callFailed = true;
+        callErrMsg = err instanceof Error ? err.message : String(err);
+        addedCosts.push(toFailedCallCostEntry('PANEL_V2_VIOLATION_REPLY', j.seat, j.api_model, Date.now() - t0, callErrMsg));
       }
 
-      const parsedV2 = parseJudgeViolationAnswersJson(
+      // Rev 2 Item 5(c): NEVER record a transport/LLM error as `DID NOT ANSWER`!
+      if (callFailed) {
+        const markedViols: Phase2ViolationStatement[] = [
+          ...settledCall1Viols,
+          ...activeCall2Viols.map(v => ({ ...v, judge_action: 'NOT REACHED (TRANSPORT ERROR)' as const })),
+        ];
+        violMap[j.seat] = markedViols;
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: 'panel',
+          judge_model: j.api_model,
+          kind: 'sendback',
+          rule: 'V2-VIOLATION-REPLY',
+          item: 'TRANSPORT_ERROR',
+          cure_status: 'TRANSPORT_ERROR',
+          cure_reason: `V2 transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`,
+          prompt_sent: prompt.slice(0, 4000),
+          at: new Date().toISOString(),
+        });
+        return { ...j, phase2_violations: markedViols };
+      }
+
+      const appliedV2 = await applyV2ViolationReplyToSeat(
+        cp,
+        j,
+        activeCall2Viols,
+        settledCall1Viols,
         rawReply,
-        cp.canonical_checklist,
-        dashCfg.violationStatementsEnabled,
+        threadAfter,
+        transports,
       );
-      const parsedAns = parsedV2?.violation_answers || [];
-      const ansByNum = new Map(parsedAns.map(a => [a.num, a]));
-
-      // B-6a: apply links, answer_checks, AND collisions (from V3 Step-2 defects), AND merge
-      // concede_answers by ID and statement_answers by (side, point) instead of overwriting arrays!
-      let workingLedger: VerdictLedger = {
-        ...j.verdict_ledger,
-        links: j.verdict_ledger.links.map(l => ({ ...l })),
-        answer_checks: j.verdict_ledger.answer_checks.map(a => ({ ...a })),
-        collisions: j.verdict_ledger.collisions.map(c => ({ ...c })),
-        ...(j.verdict_ledger.concede_answers
-          ? { concede_answers: j.verdict_ledger.concede_answers.map(ca => ({ ...ca })) }
-          : {}),
-        ...(j.verdict_ledger.statement_answers
-          ? { statement_answers: j.verdict_ledger.statement_answers.map(sa => ({ ...sa })) }
-          : {}),
-      };
-      const candidateLedger: VerdictLedger = {
-        ...workingLedger,
-        links: workingLedger.links.map(l => ({ ...l })),
-        answer_checks: workingLedger.answer_checks.map(a => ({ ...a })),
-        collisions: workingLedger.collisions.map(c => ({ ...c })),
-        ...(workingLedger.concede_answers
-          ? { concede_answers: workingLedger.concede_answers.map(ca => ({ ...ca })) }
-          : {}),
-        ...(workingLedger.statement_answers
-          ? { statement_answers: workingLedger.statement_answers.map(sa => ({ ...sa })) }
-          : {}),
-      };
-      let anyGradeChanged = false;
-      if (parsedV2?.links && parsedV2.links.length > 0) {
-        for (const item of parsedV2.links) {
-          const idUp = item.id.trim().toUpperCase();
-          if (!idUp || item.status === 'UNREADABLE') continue;
-          const target = candidateLedger.links.find(l => l.id.toUpperCase() === idUp);
-          if (target) {
-            const changed =
-              target.status !== item.status ||
-              (Boolean(item.reason) && item.reason !== target.reason) ||
-              (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
-            if (changed) {
-              target.status = item.status;
-              if (item.reason) target.reason = item.reason;
-              if (item.layers) target.layers = item.layers;
-              anyGradeChanged = true;
-            }
-          }
-        }
-      }
-      if (parsedV2?.answer_checks && parsedV2.answer_checks.length > 0) {
-        for (const item of parsedV2.answer_checks) {
-          const idUp = item.id.trim().toUpperCase();
-          if (!idUp || item.grade === 'UNREADABLE') continue;
-          const target = candidateLedger.answer_checks.find(a => a.id.toUpperCase() === idUp);
-          if (target) {
-            const changed =
-              target.grade !== item.grade ||
-              (item.quoted_answer !== undefined && item.quoted_answer !== target.quoted_answer) ||
-              (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
-            if (changed) {
-              target.grade = item.grade;
-              if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
-              if (item.layers) target.layers = item.layers;
-              anyGradeChanged = true;
-            }
-          }
-        }
-      }
-      if (parsedV2?.collisions && parsedV2.collisions.length > 0) {
-        for (const item of parsedV2.collisions) {
-          const idUp = item.id.trim().toUpperCase();
-          if (!idUp || item.grade === 'UNREADABLE') continue;
-          const target = candidateLedger.collisions.find(c => c.id.toUpperCase() === idUp);
-          if (target) {
-            const changed =
-              target.grade !== item.grade ||
-              (Boolean(item.pressed_verse) && item.pressed_verse !== target.pressed_verse) ||
-              (item.quoted_answer !== undefined && item.quoted_answer !== target.quoted_answer) ||
-              (Boolean(item.why_not_fit) && item.why_not_fit !== target.why_not_fit) ||
-              (Boolean(item.reason) && item.reason !== target.reason) ||
-              (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
-            if (changed) {
-              target.grade = item.grade;
-              if (item.pressed_verse) target.pressed_verse = item.pressed_verse;
-              if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
-              if (item.why_not_fit) target.why_not_fit = item.why_not_fit;
-              if (item.reason) target.reason = item.reason;
-              if (item.layers) target.layers = item.layers;
-              anyGradeChanged = true;
-            }
-          }
-        }
-      }
-      if (parsedV2?.concede_answers && parsedV2.concede_answers.length > 0) {
-        const mergedConcede = new Map(
-          (candidateLedger.concede_answers || []).map(ca => [ca.id.trim().toUpperCase(), ca]),
-        );
-        for (const ca of parsedV2.concede_answers) {
-          if (ca?.id) {
-            const k = ca.id.trim().toUpperCase();
-            if (JSON.stringify(mergedConcede.get(k)) !== JSON.stringify(ca)) {
-              mergedConcede.set(k, ca);
-              anyGradeChanged = true;
-            }
-          }
-        }
-        candidateLedger.concede_answers = Array.from(mergedConcede.values());
-      }
-      if (parsedV2?.statement_answers && parsedV2.statement_answers.length > 0) {
-        const mergedSa = new Map(
-          (candidateLedger.statement_answers || []).map(sa => [`${sa.side}|${sa.point}`, sa]),
-        );
-        for (const sa of parsedV2.statement_answers) {
-          const k = `${sa.side}|${sa.point}`;
-          if (JSON.stringify(mergedSa.get(k)) !== JSON.stringify(sa)) {
-            mergedSa.set(k, sa);
-            anyGradeChanged = true;
-          }
-        }
-        candidateLedger.statement_answers = Array.from(mergedSa.values());
-      }
-
-      let candidateValid = false;
-      if (anyGradeChanged) {
-        const hydrated = await hydrateWaveBjKjvMap(cp, [candidateLedger], transports);
-        const kjvCheck = buildWaveBjKjvCheckFn(cp, hydrated);
-        const baseVal = validateJudgeLedger(workingLedger, cp.rounds, kjvCheck, cp.canonical_checklist, {
-          checkStandsKjv: phase2Active,
-          requireAllChecklistItems: dashCfg.violationStatementsEnabled,
-        });
-        const candVal = validateJudgeLedger(candidateLedger, cp.rounds, kjvCheck, cp.canonical_checklist, {
-          checkStandsKjv: phase2Active,
-          requireAllChecklistItems: dashCfg.violationStatementsEnabled,
-        });
-        const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
-        const newDefects = candVal.defects.filter(d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`));
-        if (newDefects.length === 0) {
-          workingLedger = candidateLedger;
-          candidateValid = true;
-        }
-      }
-
-      const updatedCall2Viols: Phase2ViolationStatement[] = activeCall2Viols.map(v => {
-        const a = ansByNum.get(v.num);
-        if (!a) {
-          return { ...v, judge_action: 'DID NOT ANSWER' };
-        }
-        if (a.answer === 'CORRECTED') {
-          // B-6a: mark 'CORRECTED IT' ONLY when an actual valid grade/answer change landed!
-          return {
-            ...v,
-            judge_action: anyGradeChanged && candidateValid ? 'CORRECTED IT' : 'ANSWERED',
-            judge_answer_words: a.words || undefined,
-          };
-        }
-        if (a.answer === 'TAKEN BACK') {
-          return {
-            ...v,
-            judge_action: 'TOOK BACK ITS POINT',
-            judge_answer_words: a.words || undefined,
-          };
-        }
-        if (a.words.trim()) {
-          return {
-            ...v,
-            judge_action: 'ANSWERED',
-            judge_answer_words: a.words.trim(),
-          };
-        }
-        return { ...v, judge_action: 'DID NOT ANSWER' };
-      });
-      const updatedViols: Phase2ViolationStatement[] = [...settledCall1Viols, ...updatedCall2Viols];
-      violMap[j.seat] = updatedViols;
-
-      const derived = deriveSeatOutcome(workingLedger, buildWaveBjDeriveSeatOptions(cp, workingLedger));
-      const rendered = renderSeatLedgerWithPhase2Extras(cp, j.seat, workingLedger, derived);
+      violMap[j.seat] = appliedV2.updatedViols;
 
       addedLogs.push({
         run_token: cp.run_token,
@@ -7760,12 +8215,12 @@ export async function stagePanelV2ViolationReply(
         judge_model: j.api_model,
         kind: 'sendback',
         rule: 'V2-VIOLATION-REPLY',
-        item: `${updatedViols.length}_VIOLATIONS`,
-        cure_status: parsedAns.length > 0 ? 'REPLIED' : 'NO_ANSWER',
+        item: `${appliedV2.updatedViols.length}_VIOLATIONS`,
+        cure_status: appliedV2.parsedAnsCount > 0 ? 'REPLIED' : 'NO_ANSWER',
         cure_reason:
-          `V2 reply parsed ${parsedAns.length}/${updatedViols.length} answers; ` +
-          `corrected=${updatedViols.filter(v => v.judge_action === 'CORRECTED IT').length}, ` +
-          `taken_back=${updatedViols.filter(v => v.judge_action === 'TOOK BACK ITS POINT').length}`,
+          `V2 reply parsed ${appliedV2.parsedAnsCount}/${appliedV2.updatedViols.length} answers; ` +
+          `corrected=${appliedV2.updatedViols.filter(v => v.judge_action === 'CORRECTED IT').length}, ` +
+          `taken_back=${appliedV2.updatedViols.filter(v => v.judge_action === 'TOOK BACK ITS POINT').length}`,
         prompt_sent: prompt.slice(0, 4000),
         full_reply: rawReply.slice(0, 4000),
         at: new Date().toISOString(),
@@ -7773,18 +8228,18 @@ export async function stagePanelV2ViolationReply(
 
       return {
         ...j,
-        raw_text: rendered,
-        verdict_tag: derived.verdict_tag,
-        framework_verdict: derived.verdict_tag,
-        defense_standing: derived.defense_standing,
-        challenge_standing: derived.challenge_standing,
-        conceded_links: derived.conceded_links,
-        challenger_conceded_links: derived.challenger_conceded_links,
-        engine_result_word: derived.result_word,
-        verdict_ledger: workingLedger,
-        derived_outcome: derived,
+        raw_text: appliedV2.rendered,
+        verdict_tag: appliedV2.derived.verdict_tag,
+        framework_verdict: appliedV2.derived.verdict_tag,
+        defense_standing: appliedV2.derived.defense_standing,
+        challenge_standing: appliedV2.derived.challenge_standing,
+        conceded_links: appliedV2.derived.conceded_links,
+        challenger_conceded_links: appliedV2.derived.challenger_conceded_links,
+        engine_result_word: appliedV2.derived.result_word,
+        verdict_ledger: appliedV2.updatedLedger,
+        derived_outcome: appliedV2.derived,
         conversation_messages: threadAfter,
-        phase2_violations: updatedViols,
+        phase2_violations: appliedV2.updatedViols,
       };
     }),
   );
@@ -8178,17 +8633,27 @@ export async function stagePanelReserveSub(
           defects: [] as Array<{ num: number; code: string; reason: string }>,
           engine_faults: [] as string[],
         };
-    const stmtVal = validateJudgeStatement(parsedC1?.statement || null, cp.rounds, kjvCheckC1, {
-      phase2S1Enabled: dashCfgReserve.statementHeldAgainstGradesEnabled,
-      listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
-      withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
-    });
+    const stmtChecklistRes = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+    const stmtVal =
+      dashCfgReserve.statementHeldAgainstGradesEnabled || dashCfgReserve.statementEnabled
+        ? validateJudgeStatement(parsedC1?.statement || null, cp.rounds, kjvCheckC1, {
+            phase2S1Enabled: dashCfgReserve.statementHeldAgainstGradesEnabled,
+            checklist: stmtChecklistRes,
+            listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
+            withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
+          })
+        : { valid: true, entries: [], defects: [] as StatementDefect[], engine_faults: [] as string[] };
     const pendingFaults: string[] = [];
     if (!parsedC1) {
-      pendingFaults.push('Call 1 reply must be strict JSON with dashboard_acknowledgment and statement.');
+      if (dashCfgReserve.acknowledgmentEnabled) {
+        pendingFaults.push('THE ACKNOWLEDGMENT: It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.');
+      }
+      if (dashCfgReserve.statementHeldAgainstGradesEnabled || dashCfgReserve.statementEnabled) {
+        pendingFaults.push('THE STATEMENT: For each side, name its strongest point and its weakest point in this debate.');
+      }
     } else {
-      for (const ad of ackVal.defects) pendingFaults.push(`LINE ${ad.num}: ${ad.reason}`);
-      for (const sd of stmtVal.defects) pendingFaults.push(`${sd.slot}: ${sd.reason}`);
+      for (const ad of ackVal.defects) pendingFaults.push(formatPhase2Call1AckDefectLine(ad));
+      for (const sd of stmtVal.defects) pendingFaults.push(formatPhase2Call1StmtDefectLine(sd));
     }
     finalSubOutcome = {
       seat: targetCand.seat,
@@ -8216,6 +8681,7 @@ export async function stagePanelReserveSub(
       statement_defects: stmtVal.defects,
       phase2_call1_ack: parsedC1?.dashboard_acknowledgment || [],
       phase2_call1_ack_missing: ackVal.missing_nums,
+      phase2_call1_ack_defects: ackVal.defects,
       phase2_call1_sendback_pass: 0,
       phase2_call1_pending_faults: pendingFaults,
     };
@@ -13545,6 +14011,111 @@ export async function stageAltJudge(
         }
       }
 
+      // Rev 2 Item 2: when Phase II two-call mode is active, `buildSeatJudgeMessages` sends Call 1
+      // (`dashboard_acknowledgment` + `statement`), so `stageAltJudge` MUST parse/validate Call 1
+      // identically to `stagePanelJudging` and route to Call 1 A4/V2 -> Call 2 in `stageAltCure`!
+      const dashCfgAlt = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+      if (isPhase2TwoCallActive(dashCfgAlt)) {
+        const parsedC1 = parseCall1AckAndStatementJson(rawText);
+        const threadC1 = [...usedMsgs, { role: 'assistant', content: rawText }];
+        const hydratedC1 = await hydrateWaveBjKjvMap(
+          cp,
+          [
+            {
+              links: [],
+              answer_checks: [],
+              collisions: [],
+              ...(parsedC1?.dashboard_acknowledgment
+                ? { dashboard_acknowledgment: parsedC1.dashboard_acknowledgment }
+                : {}),
+              ...(parsedC1?.statement ? { statement: parsedC1.statement } : {}),
+            },
+          ],
+          transports,
+        );
+        const kjvCheckC1 = buildWaveBjKjvCheckFn(cp, hydratedC1);
+        const ackVal = dashCfgAlt.acknowledgmentEnabled
+          ? validateJudgeAcknowledgment(
+              parsedC1?.dashboard_acknowledgment || [],
+              cp.bad_testimony_dashboard,
+              kjvCheckC1,
+              undefined,
+              cp.rounds,
+            )
+          : {
+              valid: true,
+              missing_nums: [] as number[],
+              defects: [] as AcknowledgmentDefect[],
+              engine_faults: [] as string[],
+            };
+        const stmtChecklistAlt = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+        const stmtVal =
+          dashCfgAlt.statementHeldAgainstGradesEnabled || dashCfgAlt.statementEnabled
+            ? validateJudgeStatement(parsedC1?.statement || null, cp.rounds, kjvCheckC1, {
+                phase2S1Enabled: dashCfgAlt.statementHeldAgainstGradesEnabled,
+                checklist: stmtChecklistAlt,
+                listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
+                withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
+              })
+            : { valid: true, entries: [], defects: [] as StatementDefect[], engine_faults: [] as string[] };
+        for (const ef of [...hydratedC1.engineFaults, ...(ackVal.engine_faults || []), ...(stmtVal.engine_faults || [])]) {
+          newLogs.push({
+            run_token: cp.run_token,
+            seat: seatCfg.seat,
+            seat_role: 'alternate',
+            judge_model: seatCfg.api_model,
+            kind: 'enforcer_check',
+            rule: 'KJV-ENGINE-FAULT',
+            item: 'ENGINE_FAULT',
+            cure_status: 'RECORD-ONLY',
+            cure_reason: ef,
+            at: new Date().toISOString(),
+          });
+        }
+        const pendingFaults: string[] = [];
+        if (!parsedC1) {
+          if (dashCfgAlt.acknowledgmentEnabled) {
+            pendingFaults.push('THE ACKNOWLEDGMENT: It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.');
+          }
+          if (dashCfgAlt.statementHeldAgainstGradesEnabled || dashCfgAlt.statementEnabled) {
+            pendingFaults.push('THE STATEMENT: For each side, name its strongest point and its weakest point in this debate.');
+          }
+        } else {
+          for (const ad of ackVal.defects) pendingFaults.push(formatPhase2Call1AckDefectLine(ad));
+          for (const sd of stmtVal.defects) pendingFaults.push(formatPhase2Call1StmtDefectLine(sd));
+        }
+        return {
+          seat: seatCfg.seat,
+          fam: seatCfg.fam,
+          api_model: seatCfg.api_model,
+          role: active.role,
+          raw_text: rawText,
+          verdict_tag: 'PENDING_CALL2',
+          framework_verdict: 'PENDING_CALL2',
+          defense_standing: 'PENDING_CALL2',
+          challenge_standing: 'PENDING_CALL2',
+          conceded_links: 0,
+          challenger_conceded_links: 0,
+          finish_reason: finishReason || null,
+          drv_items: [],
+          drv_uncured: pendingFaults.length,
+          cure_skipped_trial_only: true,
+          cure_llm_called: false,
+          fum_called: false,
+          removed: false,
+          verdict_ledger: null,
+          derived_outcome: null,
+          conversation_messages: threadC1,
+          judge_statement: parsedC1?.statement || [],
+          statement_defects: stmtVal.defects,
+          phase2_call1_ack: parsedC1?.dashboard_acknowledgment || [],
+          phase2_call1_ack_missing: ackVal.missing_nums,
+          phase2_call1_ack_defects: ackVal.defects,
+          phase2_call1_sendback_pass: 0,
+          phase2_call1_pending_faults: pendingFaults,
+        };
+      }
+
       const bjAltEval = await parseAndValidateWaveBjPass1(
         cp,
         seatCfg,
@@ -13575,9 +14146,42 @@ export async function stageAltJudge(
     }),
   );
 
+  const dashCfgAltFinal = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const altTwoCallActive = isPhase2TwoCallActive(dashCfgAltFinal);
+  let altDashPatch: Partial<DebateCheckpoint> = {};
+  let initialAltWavePhase: ActiveAlternatePassState['wave_bj_phase'] = null;
+  if (altTwoCallActive) {
+    const anyC1Faults = judgedOutcomes.some(
+      o => !o.removed && o.verdict_tag === 'PENDING_CALL2' && (o.phase2_call1_pending_faults?.length || 0) > 0,
+    );
+    initialAltWavePhase = anyC1Faults ? 'ALT_CALL1_A4' : 'ALT_CALL2';
+    const ackBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}) };
+    const missingBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_ack_missing || {}) };
+    const sealedBySeat = { ...(cp.bad_testimony_dashboard?.phase2_sealed_statements || {}) };
+    for (const o of judgedOutcomes) {
+      if (o.removed || o.verdict_tag !== 'PENDING_CALL2') continue;
+      ackBySeat[o.seat] = o.phase2_call1_ack || [];
+      missingBySeat[o.seat] = o.phase2_call1_ack_missing || [];
+      if (!anyC1Faults && o.judge_statement && o.judge_statement.length > 0) {
+        sealedBySeat[o.seat] = o.judge_statement;
+      }
+    }
+    if (cp.bad_testimony_dashboard) {
+      altDashPatch = {
+        bad_testimony_dashboard: {
+          ...cp.bad_testimony_dashboard,
+          phase2_judge_acknowledgments: ackBySeat,
+          phase2_judge_ack_missing: missingBySeat,
+          phase2_sealed_statements: sealedBySeat,
+        },
+      };
+    }
+  }
+
   const anyRunnable = judgedOutcomes.some(o => !o.parse_failed && !o.failed_stage && !o.removed);
   return {
     ...cp,
+    ...altDashPatch,
     early_alternate: updatedEarlyAlt,
     alt_retry_used: updatedAltRetryUsed,
     call_costs: newCosts,
@@ -13585,7 +14189,7 @@ export async function stageAltJudge(
     active_alt_pass: {
       ...active,
       outcomes: judgedOutcomes,
-      wave_bj_phase: null,
+      wave_bj_phase: anyRunnable ? initialAltWavePhase : null,
       completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE'),
     },
     stage_cursor: anyRunnable ? 'ALT_CURE' : 'ALT_FINALIZE',
@@ -13596,8 +14200,8 @@ export async function stageAltJudge(
  * Wave A (`v0.13.0`) Granular Stage 17d (`ALT_CURE`):
  * Runs Cure 1 ONLY (<= 1 judge LLM call per 800s HTTP step). If `fum_needed`, checkpoints
  * and transitions to `ALT_FUM` so FUM runs in its own fresh 800s window instead of stacking!
- * Under Wave BJ Hotfix 1 (`v0.73.1`), runs strictly 1 LLM phase per step
- * (`STEP2_RETRY` -> `STEP2_DONE` -> `E-RECON` -> `RECON_DONE` -> `E-OVERSIGHT-FINAL` -> `ALT_FINALIZE`).
+ * Under Wave BJ Hotfix 1 (`v0.73.1`) + Slice (b) Rev 2 Item 2, runs strictly 1 LLM phase per step:
+ * (`ALT_CALL1_A4` -> `ALT_CALL1_V2` -> `ALT_CALL2` -> `STEP2_RETRY` -> `ALT_P6` -> `ALT_V2` -> `E-RECON` -> `E-OVERSIGHT-FINAL` -> `ALT_FINALIZE`).
  */
 export async function stageAltCure(
   cp: DebateCheckpoint,
@@ -13608,9 +14212,330 @@ export async function stageAltCure(
     return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
   }
   if (isWaveBjLedgerPanel(active.outcomes, cp)) {
-    // S-d: share ONE single step deadline inside the 800s Vercel step budget across grade retry,
-    // statement retry, and reconsideration in `stageAltCure` (no stacked fresh 720s windows!).
     const altStepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+    const altDashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+    const n5ActiveAlt = Boolean(altDashCfg.violationStatementsEnabled && altDashCfg.statementHeldAgainstGradesEnabled);
+
+    // Rev 2 Item 2: Phase II two-call alternate Call 1 send-back (A4 -> V2) before Call 2!
+    if (active.wave_bj_phase === 'ALT_CALL1_A4' || active.wave_bj_phase === 'ALT_CALL1_V2') {
+      const passNum: 1 | 2 = active.wave_bj_phase === 'ALT_CALL1_V2' ? 2 : 1;
+      const addedCosts: CallCostEntry[] = [];
+      const addedLogs: EnforcerLogEntry[] = [];
+      const violMapAlt: Record<string, Phase2ViolationStatement[]> = {
+        ...(cp.bad_testimony_dashboard?.phase2_judge_violations || {}),
+      };
+      const updatedOutcomes = await Promise.all(
+        active.outcomes.map(async j => {
+          if (
+            j.removed ||
+            j.verdict_tag !== 'PENDING_CALL2' ||
+            !(j.phase2_call1_pending_faults && j.phase2_call1_pending_faults.length > 0)
+          ) {
+            return j;
+          }
+          const seatCfg = findSeatConfig(cp, j.seat) || { seat: j.seat, fam: j.fam, api_model: j.api_model };
+          const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+          let prompt = '';
+          let pass2IssuedViols: Phase2ViolationStatement[] = [];
+          if (passNum === 1) {
+            prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5ActiveAlt, altDashCfg);
+          } else {
+            pass2IssuedViols = buildCall1Pass2CodeViolations(j, cp);
+            if (pass2IssuedViols.length === 0) {
+              return { ...j, phase2_call1_sendback_pass: 2, phase2_call1_pending_faults: [] };
+            }
+            prompt = buildPhase2ViolationSendBackPrompt(pass2IssuedViols, 1, n5ActiveAlt, altDashCfg);
+          }
+          const msgs = [...baseThread, { role: 'user', content: prompt }];
+          const t0 = Date.now();
+          let replyText = '';
+          let callFailed = false;
+          let callErrMsg = '';
+          let mergedAck: JudgeAcknowledgmentItem[] = [...(j.phase2_call1_ack || [])];
+          let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
+          const stageName = passNum === 1 ? `${active.stage_name}_CALL1_A4` : `${active.stage_name}_CALL1_V2`;
+          try {
+            const res = await transports.llm.call({
+              stage: stageName,
+              seat: j.seat,
+              fam: j.fam,
+              model: j.api_model,
+              max_tokens: seatMaxTokens(seatCfg),
+              timeout_ms: PANEL_CALL_TIMEOUT_MS,
+              stepDeadlineMs: altStepDeadlineMs,
+              cache_key: `${cp.run_token}:judge:${j.seat}`,
+              conv_id: `${cp.run_token}:judge:${j.seat}`,
+              messages: msgs,
+            });
+            addedCosts.push(toCallCostEntry(stageName, j.seat, j.api_model, res));
+            replyText = res.text;
+            const parsed = parseCall1AckAndStatementJson(replyText);
+            if (parsed) {
+              if (parsed.dashboard_acknowledgment.length > 0) {
+                const byNum = new Map(mergedAck.map(a => [a.num, a]));
+                for (const a of parsed.dashboard_acknowledgment) byNum.set(a.num, a);
+                mergedAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+              }
+              if (parsed.statement.length > 0) {
+                const faultySlots = (j.statement_defects || []).map(d => d.slot);
+                mergedStmt =
+                  mergedStmt.length > 0 && faultySlots.length > 0
+                    ? mergeStatementEntries(mergedStmt, parsed.statement, faultySlots)
+                    : parsed.statement;
+              }
+            }
+          } catch (err) {
+            callFailed = true;
+            callErrMsg = err instanceof Error ? err.message : String(err);
+            addedCosts.push(toFailedCallCostEntry(stageName, j.seat, j.api_model, Date.now() - t0, callErrMsg));
+          }
+          const hydrated = await hydrateWaveBjKjvMap(
+            cp,
+            [{ links: [], answer_checks: [], collisions: [], dashboard_acknowledgment: mergedAck, statement: mergedStmt }],
+            transports,
+          );
+          const kjvCheck = buildWaveBjKjvCheckFn(cp, hydrated);
+          const ackVal = altDashCfg.acknowledgmentEnabled
+            ? validateJudgeAcknowledgment(mergedAck, cp.bad_testimony_dashboard, kjvCheck, undefined, cp.rounds)
+            : { valid: true, missing_nums: [] as number[], defects: [] as AcknowledgmentDefect[], engine_faults: [] as string[] };
+          const stmtChecklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+          const stmtVal =
+            altDashCfg.statementHeldAgainstGradesEnabled || altDashCfg.statementEnabled
+              ? validateJudgeStatement(mergedStmt, cp.rounds, kjvCheck, {
+                  phase2S1Enabled: altDashCfg.statementHeldAgainstGradesEnabled,
+                  checklist: stmtChecklist,
+                  listedPageItemsBySide: buildStatementPageMeta(cp.bad_testimony_dashboard),
+                  withdrawnOnlyLinesBySide: buildWithdrawnOnlyLinesBySide(cp),
+                })
+              : { valid: true, entries: [], defects: [] as StatementDefect[], engine_faults: [] as string[] };
+          const remainingFaults: string[] = [
+            ...ackVal.defects.map(ad => formatPhase2Call1AckDefectLine(ad)),
+            ...stmtVal.defects.map(sd => formatPhase2Call1StmtDefectLine(sd)),
+          ];
+          let persistedViols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
+          if (passNum === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+            const parsedC1V2 = parseJudgeViolationAnswersJson(
+              replyText,
+              cp.canonical_checklist,
+              altDashCfg.violationStatementsEnabled,
+            );
+            const ansByNum = new Map((parsedC1V2?.violation_answers || []).map(a => [a.num, a]));
+            const stillAckNums = new Set(ackVal.defects.map(d => d.num));
+            const stillSlots = new Set(stmtVal.defects.map(d => d.slot));
+            const resolved = pass2IssuedViols.map(v => {
+              const a = ansByNum.get(v.num);
+              const itemResolved = v.item_id?.startsWith('LINE_')
+                ? !stillAckNums.has(Number(v.item_id.replace('LINE_', '')))
+                : v.item_id
+                  ? !stillSlots.has(v.item_id)
+                  : remainingFaults.length === 0;
+              if (!a) return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : ('DID NOT ANSWER' as const) };
+              if (a.answer === 'CORRECTED') return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : ('ANSWERED' as const), judge_answer_words: a.words || undefined };
+              if (a.answer === 'TAKEN BACK') return { ...v, call1_settled: true, judge_action: 'TOOK BACK ITS POINT' as const, judge_answer_words: a.words || undefined };
+              return { ...v, call1_settled: true, judge_action: a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words.trim() || undefined };
+            });
+            persistedViols = [...(violMapAlt[j.seat] || []), ...resolved].map((v, i) => ({ ...v, num: i + 1 }));
+            violMapAlt[j.seat] = persistedViols;
+          }
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: passNum === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
+            item: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
+            cure_status: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
+            cure_reason: callFailed
+              ? `Alt Call 1 pass ${passNum} transport error: ${callErrMsg.slice(0, 240)}`
+              : `Alt Call 1 pass ${passNum} remaining=${remainingFaults.length}`,
+            at: new Date().toISOString(),
+          });
+          const finalThread = replyText.trim() ? [...msgs, { role: 'assistant', content: replyText }] : baseThread;
+          return {
+            ...j,
+            conversation_messages: finalThread,
+            judge_statement: mergedStmt,
+            statement_defects: stmtVal.defects,
+            phase2_call1_ack: mergedAck,
+            phase2_call1_ack_missing: ackVal.missing_nums,
+            phase2_call1_ack_defects: ackVal.defects,
+            phase2_call1_sendback_pass: passNum,
+            phase2_call1_pending_faults: remainingFaults,
+            ...(persistedViols ? { phase2_violations: persistedViols } : {}),
+          };
+        }),
+      );
+      const stillFaulty = updatedOutcomes.some(o => !o.removed && (o.phase2_call1_pending_faults?.length || 0) > 0);
+      const needV2 = passNum === 1 && stillFaulty && altDashCfg.violationStatementsEnabled;
+      const ackBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}) };
+      const missingBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_ack_missing || {}) };
+      const sealedBySeat = { ...(cp.bad_testimony_dashboard?.phase2_sealed_statements || {}) };
+      for (const o of updatedOutcomes) {
+        if (o.removed) continue;
+        ackBySeat[o.seat] = o.phase2_call1_ack || [];
+        missingBySeat[o.seat] = o.phase2_call1_ack_missing || [];
+        if (!needV2 && o.judge_statement && o.judge_statement.length > 0) {
+          sealedBySeat[o.seat] = o.judge_statement;
+        }
+      }
+      const nextDash = cp.bad_testimony_dashboard
+        ? {
+            ...cp.bad_testimony_dashboard,
+            phase2_judge_acknowledgments: ackBySeat,
+            phase2_judge_ack_missing: missingBySeat,
+            phase2_sealed_statements: sealedBySeat,
+            phase2_judge_violations: violMapAlt,
+          }
+        : undefined;
+      const mergedCosts = [...cp.call_costs, ...addedCosts];
+      return {
+        ...cp,
+        ...(nextDash ? { bad_testimony_dashboard: nextDash } : {}),
+        call_costs: mergedCosts,
+        enforcer_log: [...cp.enforcer_log, ...addedLogs],
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        active_alt_pass: {
+          ...active,
+          outcomes: updatedOutcomes,
+          wave_bj_phase: needV2 ? 'ALT_CALL1_V2' : 'ALT_CALL2',
+        },
+        stage_cursor: 'ALT_CURE',
+      };
+    }
+
+    // Rev 2 Item 2: Phase II two-call alternate Call 2 grading step!
+    if (active.wave_bj_phase === 'ALT_CALL2') {
+      const addedCosts: CallCostEntry[] = [];
+      const addedLogs: EnforcerLogEntry[] = [];
+      const updatedOutcomes = await Promise.all(
+        active.outcomes.map(async j => {
+          if (j.removed || j.verdict_tag !== 'PENDING_CALL2') return j;
+          const seatCfg = findSeatConfig(cp, j.seat) || { seat: j.seat, fam: j.fam, api_model: j.api_model };
+          const sealedStmt = cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ?? j.judge_statement ?? [];
+          const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, altDashCfg);
+          const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+          const msgs = [...baseThread, { role: 'user', content: call2Prompt }];
+          const slotT0 = Date.now();
+          try {
+            const { res, costs: c2Costs } = await callJudgeWithEmptyRetry(
+              transports,
+              `${active.stage_name}_CALL2`,
+              seatCfg,
+              `${cp.run_token}:judge:${j.seat}`,
+              msgs,
+              {
+                timeoutMs: PANEL_PRIMARY_CALL_TIMEOUT_MS,
+                runToken: cp.run_token,
+                stepStartMs: slotT0,
+                stepDeadlineMs: altStepDeadlineMs,
+              },
+            );
+            for (const c of c2Costs) addedCosts.push(c);
+            let bjEval = await parseAndValidateWaveBjPass1(
+              cp,
+              seatCfg,
+              j.role,
+              res.text,
+              msgs,
+              transports,
+              `${active.stage_name}_CALL2`,
+              res.finish_reason,
+            );
+            if (bjEval.mode === 'wave_bj' && !bjEval.ok && Date.now() < altStepDeadlineMs - 15_000) {
+              for (const l of bjEval.logs) addedLogs.push(l);
+              const retryPromptC2 = `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5ActiveAlt)}\n\n${PHASE2_A4_SEND_BACK_TAIL}\n${call2Prompt}`;
+              const retryMsgsC2 = [...msgs, { role: 'assistant', content: res.text }, { role: 'user', content: retryPromptC2 }];
+              try {
+                const { res: retryRes, costs: retryCosts } = await callJudgeWithEmptyRetry(
+                  transports,
+                  `${active.stage_name}_CALL2_UNREADABLE_RETRY`,
+                  seatCfg,
+                  `${cp.run_token}:judge:${j.seat}`,
+                  retryMsgsC2,
+                  {
+                    timeoutMs: PANEL_CALL_TIMEOUT_MS,
+                    runToken: cp.run_token,
+                    stepStartMs: slotT0,
+                    stepDeadlineMs: altStepDeadlineMs,
+                  },
+                );
+                for (const c of retryCosts) addedCosts.push(c);
+                bjEval = await parseAndValidateWaveBjPass1(
+                  cp,
+                  seatCfg,
+                  j.role,
+                  retryRes.text,
+                  retryMsgsC2,
+                  transports,
+                  `${active.stage_name}_CALL2_UNREADABLE_RETRY`,
+                  retryRes.finish_reason,
+                );
+              } catch (retryErr) {
+                collectPartialCosts(retryErr, addedCosts);
+              }
+            }
+            if (bjEval.mode === 'wave_bj') {
+              for (const l of bjEval.logs) addedLogs.push(l);
+              if (!bjEval.ok) {
+                return {
+                  ...j,
+                  removed: true,
+                  parse_failed: true,
+                  failed_stage: `${active.stage_name}_CALL2`,
+                  removed_reason: bjEval.reason,
+                };
+              }
+              const mergedOutcome: JudgeSeatOutcome = {
+                ...bjEval.outcome,
+                judge_statement: sealedStmt.length > 0 ? sealedStmt : bjEval.outcome.judge_statement,
+                phase2_call1_ack: j.phase2_call1_ack,
+                phase2_call1_ack_missing: j.phase2_call1_ack_missing,
+                phase2_call1_ack_defects: j.phase2_call1_ack_defects,
+                phase2_call1_sendback_pass: j.phase2_call1_sendback_pass,
+                ...(j.phase2_violations ? { phase2_violations: j.phase2_violations } : {}),
+              };
+              if (mergedOutcome.verdict_ledger) {
+                mergedOutcome.verdict_ledger = {
+                  ...mergedOutcome.verdict_ledger,
+                  ...(j.phase2_call1_ack && j.phase2_call1_ack.length > 0
+                    ? { dashboard_acknowledgment: j.phase2_call1_ack }
+                    : {}),
+                  ...(sealedStmt.length > 0 ? { statement: sealedStmt } : {}),
+                };
+              }
+              return mergedOutcome;
+            }
+            return j;
+          } catch (err) {
+            collectPartialCosts(err, addedCosts);
+            const reason = err instanceof Error ? err.message : String(err);
+            return {
+              ...j,
+              removed: true,
+              parse_failed: true,
+              failed_stage: `${active.stage_name}_CALL2`,
+              removed_reason: reason,
+            };
+          }
+        }),
+      );
+      const mergedCosts = [...cp.call_costs, ...addedCosts];
+      const anyAlive = updatedOutcomes.some(o => !o.removed);
+      return {
+        ...cp,
+        call_costs: mergedCosts,
+        enforcer_log: [...cp.enforcer_log, ...addedLogs],
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        active_alt_pass: {
+          ...active,
+          outcomes: updatedOutcomes,
+          wave_bj_phase: null,
+        },
+        stage_cursor: anyAlive ? 'ALT_CURE' : 'ALT_FINALIZE',
+      };
+    }
+
     if (!active.wave_bj_phase && active.outcomes.some(o => !o.removed && Boolean(o.step2_pending_defects?.length))) {
       const step2 = await runWaveBjStep2RetryInFreshStep(
         cp,
@@ -13633,6 +14558,234 @@ export async function stageAltCure(
         stage_cursor: step2.updatedOutcomes.some(o => !o.removed) ? 'ALT_CURE' : 'ALT_FINALIZE',
       };
     }
+
+    // Rev 2 Item 2: Run P6 + V2 for two-call alternates before Reconsideration / Oversight!
+    if (
+      isPhase2TwoCallActive(altDashCfg) &&
+      (altDashCfg.violationStatementsEnabled || altDashCfg.statementHeldAgainstGradesEnabled) &&
+      active.wave_bj_phase !== 'ALT_P6_DONE' &&
+      active.wave_bj_phase !== 'ALT_V2' &&
+      active.wave_bj_phase !== 'RECON_DONE'
+    ) {
+      const addedCosts: CallCostEntry[] = [];
+      const addedLogs: EnforcerLogEntry[] = [];
+      const violMapAlt: Record<string, Phase2ViolationStatement[]> = {
+        ...(cp.bad_testimony_dashboard?.phase2_judge_violations || {}),
+      };
+      const updatedOutcomes = active.outcomes.map(j => {
+        if (j.removed || !j.verdict_ledger) return j;
+        const sealedStmt =
+          cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ||
+          j.judge_statement ||
+          j.verdict_ledger.statement ||
+          [];
+        const missingAckNums =
+          j.phase2_call1_ack_missing ||
+          cp.bad_testimony_dashboard?.phase2_judge_ack_missing?.[j.seat] ||
+          [];
+        const enteredConceded = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
+        const judgeAck =
+          cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[j.seat] ||
+          j.phase2_call1_ack ||
+          j.verdict_ledger.dashboard_acknowledgment ||
+          [];
+        const concedeVal =
+          altDashCfg.concedeByCountEnabled && enteredConceded.length > 0
+            ? validateConcedeAnswersVsAcknowledgment(
+                j.verdict_ledger.concede_answers,
+                judgeAck,
+                enteredConceded,
+                cp.bad_testimony_dashboard?.phase2_ledger,
+                cp.bad_testimony_dashboard,
+                'judge',
+              )
+            : { valid: true, defects: [] };
+        const priorCall1Viols = (violMapAlt[j.seat] || j.phase2_violations || [])
+          .filter(v => v.call1_settled === true || v.kind.startsWith('call1_stmt_'))
+          .map(v => ({ ...v, call1_settled: true }));
+        const settledAckNums = new Set<number>(
+          priorCall1Viols
+            .filter(v => v.kind === 'unanswered_ack_line' && v.item_id?.startsWith('LINE_'))
+            .map(v => Number(v.item_id!.replace('LINE_', '')))
+            .filter(n => Number.isFinite(n)),
+        );
+        const unsettledMissingAckNums = missingAckNums.filter(n => !settledAckNums.has(n));
+        const codeViols = [
+          ...priorCall1Viols,
+          ...checkJudgeCodeViolations({
+            seat: j.seat,
+            ledger: j.verdict_ledger,
+            sealedStatement: sealedStmt,
+            missingAckNums: unsettledMissingAckNums,
+            enteredConcededLinks: enteredConceded,
+            unresolvedStep2Defects: j.phase2_unresolved_step2_defects || [],
+            concedeConflictDefects: concedeVal.defects,
+            rounds: cp.rounds,
+            startNum: priorCall1Viols.length + 1,
+          }),
+        ].map((v, i) => ({ ...v, num: i + 1 }));
+        violMapAlt[j.seat] = codeViols;
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: 'alternate',
+          judge_model: j.api_model,
+          kind: 'enforcer_check',
+          rule: 'P6-VIOLATION-AUDIT',
+          item: `${codeViols.length}_VIOLATIONS`,
+          cure_status: codeViols.length === 0 ? 'PASS' : 'RECORDED',
+          cure_reason: `Alt code-proved=${codeViols.length}`,
+          at: new Date().toISOString(),
+        });
+        return { ...j, phase2_violations: codeViols };
+      });
+      const anyUnsettled =
+        altDashCfg.violationStatementsEnabled &&
+        updatedOutcomes.some(o => !o.removed && (o.phase2_violations || []).some(v => v.call1_settled !== true));
+      const nextDash = cp.bad_testimony_dashboard
+        ? { ...cp.bad_testimony_dashboard, phase2_judge_violations: violMapAlt }
+        : undefined;
+      if (anyUnsettled) {
+        return {
+          ...cp,
+          ...(nextDash ? { bad_testimony_dashboard: nextDash } : {}),
+          call_costs: [...cp.call_costs, ...addedCosts],
+          enforcer_log: [...cp.enforcer_log, ...addedLogs],
+          active_alt_pass: {
+            ...active,
+            outcomes: updatedOutcomes,
+            wave_bj_phase: 'ALT_V2',
+          },
+          stage_cursor: 'ALT_CURE',
+        };
+      }
+      // No unsettled violations -> fall through cleanly to Recon/Oversight with updated outcomes!
+      active.outcomes = updatedOutcomes;
+      if (nextDash) cp = { ...cp, bad_testimony_dashboard: nextDash };
+      cp = { ...cp, enforcer_log: [...cp.enforcer_log, ...addedLogs] };
+    }
+
+    if (active.wave_bj_phase === 'ALT_V2') {
+      const addedCosts: CallCostEntry[] = [];
+      const addedLogs: EnforcerLogEntry[] = [];
+      const violMapAlt: Record<string, Phase2ViolationStatement[]> = {
+        ...(cp.bad_testimony_dashboard?.phase2_judge_violations || {}),
+      };
+      const updatedOutcomes = await Promise.all(
+        active.outcomes.map(async j => {
+          if (j.removed || !j.verdict_ledger) return j;
+          const viols = violMapAlt[j.seat] || j.phase2_violations || [];
+          const settledCall1Viols = viols.filter(v => v.call1_settled === true);
+          const activeCall2Viols = viols.filter(v => v.call1_settled !== true);
+          if (activeCall2Viols.length === 0) return j;
+          const seatCfg = findSeatConfig(cp, j.seat) || { seat: j.seat, fam: j.fam, api_model: j.api_model };
+          const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+          const prompt = buildPhase2ViolationSendBackPrompt(activeCall2Viols, 2, n5ActiveAlt, altDashCfg);
+          const msgs = [...baseThread, { role: 'user', content: prompt }];
+          const t0 = Date.now();
+          let rawReply = '';
+          let threadAfter = baseThread;
+          let callFailed = false;
+          let callErrMsg = '';
+          try {
+            const res = await transports.llm.call({
+              stage: `${active.stage_name}_V2`,
+              seat: j.seat,
+              fam: j.fam,
+              model: j.api_model,
+              max_tokens: seatMaxTokens(seatCfg),
+              timeout_ms: PANEL_CALL_TIMEOUT_MS,
+              stepDeadlineMs: altStepDeadlineMs,
+              cache_key: `${cp.run_token}:judge:${j.seat}`,
+              conv_id: `${cp.run_token}:judge:${j.seat}`,
+              messages: msgs,
+            });
+            addedCosts.push(toCallCostEntry(`${active.stage_name}_V2`, j.seat, j.api_model, res));
+            rawReply = res.text;
+            if (rawReply.trim()) threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
+          } catch (err) {
+            callFailed = true;
+            callErrMsg = err instanceof Error ? err.message : String(err);
+            addedCosts.push(toFailedCallCostEntry(`${active.stage_name}_V2`, j.seat, j.api_model, Date.now() - t0, callErrMsg));
+          }
+          if (callFailed) {
+            const markedAltViols: Phase2ViolationStatement[] = [
+              ...settledCall1Viols,
+              ...activeCall2Viols.map(v => ({ ...v, judge_action: 'NOT REACHED (TRANSPORT ERROR)' as const })),
+            ];
+            violMapAlt[j.seat] = markedAltViols;
+            addedLogs.push({
+              run_token: cp.run_token,
+              seat: j.seat,
+              seat_role: 'alternate',
+              judge_model: j.api_model,
+              kind: 'sendback',
+              rule: 'V2-VIOLATION-REPLY',
+              item: 'TRANSPORT_ERROR',
+              cure_status: 'TRANSPORT_ERROR',
+              cure_reason: `Alt V2 transport error (NOT charged as judge silence): ${callErrMsg.slice(0, 240)}`,
+              at: new Date().toISOString(),
+            });
+            return { ...j, phase2_violations: markedAltViols };
+          }
+          const appliedV2 = await applyV2ViolationReplyToSeat(
+            cp,
+            j,
+            activeCall2Viols,
+            settledCall1Viols,
+            rawReply,
+            threadAfter,
+            transports,
+          );
+          violMapAlt[j.seat] = appliedV2.updatedViols;
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'V2-VIOLATION-REPLY',
+            item: `${appliedV2.updatedViols.length}_VIOLATIONS`,
+            cure_status: appliedV2.parsedAnsCount > 0 ? 'REPLIED' : 'NO_ANSWER',
+            cure_reason: `Alt V2 parsed ${appliedV2.parsedAnsCount}/${appliedV2.updatedViols.length} answers`,
+            at: new Date().toISOString(),
+          });
+          return {
+            ...j,
+            raw_text: appliedV2.rendered,
+            verdict_tag: appliedV2.derived.verdict_tag,
+            framework_verdict: appliedV2.derived.verdict_tag,
+            defense_standing: appliedV2.derived.defense_standing,
+            challenge_standing: appliedV2.derived.challenge_standing,
+            conceded_links: appliedV2.derived.conceded_links,
+            challenger_conceded_links: appliedV2.derived.challenger_conceded_links,
+            engine_result_word: appliedV2.derived.result_word,
+            verdict_ledger: appliedV2.updatedLedger,
+            derived_outcome: appliedV2.derived,
+            conversation_messages: threadAfter,
+            phase2_violations: appliedV2.updatedViols,
+          };
+        }),
+      );
+      const mergedCosts = [...cp.call_costs, ...addedCosts];
+      const nextDash = cp.bad_testimony_dashboard
+        ? { ...cp.bad_testimony_dashboard, phase2_judge_violations: violMapAlt }
+        : undefined;
+      return {
+        ...cp,
+        ...(nextDash ? { bad_testimony_dashboard: nextDash } : {}),
+        call_costs: mergedCosts,
+        enforcer_log: [...cp.enforcer_log, ...addedLogs],
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        active_alt_pass: {
+          ...active,
+          outcomes: updatedOutcomes,
+          wave_bj_phase: 'ALT_P6_DONE',
+        },
+        stage_cursor: 'ALT_CURE',
+      };
+    }
+
     if (active.wave_bj_phase !== 'RECON_DONE') {
       // Q2 (`WALL-16778` / `WALL-16780`): give alternate statement retry its OWN dedicated pass of
       // `ALT_CURE` (returning with `wave_bj_phase: 'STMT_DONE'`) so it NEVER shares an 800s step
@@ -13641,8 +14794,7 @@ export async function stageAltCure(
       let outcomesForRecon = active.outcomes;
       let stmtCosts: CallCostEntry[] = [];
       let stmtLogs: EnforcerLogEntry[] = [];
-      const altDashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-      if (altDashCfg.statementEnabled && active.wave_bj_phase !== 'STMT_DONE') {
+      if (altDashCfg.statementEnabled && !isPhase2TwoCallActive(altDashCfg) && active.wave_bj_phase !== 'STMT_DONE') {
         const stmtRetry = await runWaveBjStatementRetryForOutcomes(
           cp,
           active.outcomes,

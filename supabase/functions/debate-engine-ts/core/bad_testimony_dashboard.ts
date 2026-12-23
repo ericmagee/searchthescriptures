@@ -3,6 +3,7 @@ import { buildGrantsLists } from './panel_artifacts.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import {
   extractCanonicalChecklist,
+  extractComparableChargeLines,
   validateJudgeStatement,
   type CanonicalChecklist,
   type EnteredConcededLinkRef,
@@ -5513,10 +5514,13 @@ export function computePhase2ConcedeCounts(
  * reliably.
  */
 export function formatEntryLayersFromCard(
-  card: BadTestimonyClaimCard,
+  card: BadTestimonyClaimCard | null | undefined,
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
 ): FourLayers {
+  if (!card || typeof card !== 'object') {
+    return { l1: 'NOT LAID', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'NOT LAID' };
+  }
   const buildCiLookup = (
     m: Map<string, string> | Record<string, string> | undefined,
   ): Map<string, string> => {
@@ -5536,22 +5540,14 @@ export function formatEntryLayersFromCard(
   const kjvCi = buildCiLookup(kjvMap);
   const lexCi = buildCiLookup(lexiconMap);
 
-  const lookupKjvRef = (raw: string): { ref: string; text: string } | null => {
-    const trimmed = String(raw || '').trim();
-    if (!trimmed || kjvCi.size === 0) return null;
-    const direct = kjvCi.get(trimmed.toLowerCase());
-    if (direct) return { ref: trimmed, text: direct };
-    const refs = extractAllCanonicalKjvRefs(trimmed);
-    if (refs.length > 0) {
-      const first = refs[0];
-      const canonRef = `${first.book} ${first.chapter}:${first.verse}`;
-      const hit =
-        kjvCi.get(first.key) ||
-        kjvCi.get(canonRef.toLowerCase()) ||
-        (first.book === 'Psalms' ? kjvCi.get(`psalm ${first.chapter}:${first.verse}`) : undefined);
-      if (hit) return { ref: canonRef, text: hit };
-    }
-    return null;
+  const lookupCanonicalVerse = (book: string, chapter: number, verse: number): { ref: string; text: string } | null => {
+    if (!book || kjvCi.size === 0) return null;
+    const canonRef = `${book} ${chapter}:${verse}`;
+    const hit =
+      kjvCi.get(canonRef.toLowerCase()) ||
+      (book === 'Psalms' ? kjvCi.get(`psalm ${chapter}:${verse}`) : undefined) ||
+      (book === 'Psalm' ? kjvCi.get(`psalms ${chapter}:${verse}`) : undefined);
+    return hit ? { ref: canonRef, text: hit } : null;
   };
 
   const formatKjvHit = (ref: string, text: string): string => {
@@ -5565,9 +5561,86 @@ export function formatEntryLayersFromCard(
     return !u || u === 'NONE' || u === 'NONE_CITED' || u === 'NOT LAID';
   };
 
+  // c3 (`WALL-16936`/`WALL-16938`): expand verse lists (`Matthew 1:20, 21`) and verse ranges
+  // (`Matthew 1:20-21`, `1:20-21`) in BOTH `[L1]` and `[L3]` so every verse prints its KJV text.
+  const expandAndFormatVerseField = (rawField: string): string => {
+    const raw = String(rawField || '').trim();
+    if (isNone(raw)) return 'NOT LAID';
+    // Strip quoted verse snippets before splitting so commas/semicolons inside quotes do not split refs.
+    const refSurface = raw.replace(/["\u201C][^"\u201D]*["\u201D]/g, ' ');
+    const segments = refSurface
+      .split(/[;,]/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    const out: string[] = [];
+    const seenCanon = new Set<string>();
+    let lastBook = '';
+    let lastChapter = 0;
+
+    const pushVerseOrRange = (book: string, chapter: number, vStart: number, vEnd: number): boolean => {
+      const end = Math.min(vEnd, vStart + 14);
+      let pushed = false;
+      for (let v = vStart; v <= end; v++) {
+        const key = `${book.toLowerCase()} ${chapter}:${v}`;
+        if (seenCanon.has(key)) {
+          pushed = true;
+          continue;
+        }
+        seenCanon.add(key);
+        const hit = lookupCanonicalVerse(book, chapter, v);
+        out.push(hit ? formatKjvHit(hit.ref, hit.text) : `${book} ${chapter}:${v}`);
+        pushed = true;
+      }
+      return pushed;
+    };
+
+    for (const seg of segments) {
+      // 1) Try canonical Book Ch:V (with optional -V2 range)
+      const refs = extractAllCanonicalKjvRefs(seg);
+      if (refs.length > 0) {
+        for (const r of refs) {
+          lastBook = r.book;
+          lastChapter = r.chapter;
+          const escCh = String(r.chapter);
+          const escV = String(r.verse);
+          const rangeM = seg.match(new RegExp(`\\b${escCh}:${escV}\\s*[-\\u2013]\\s*(\\d+)\\b`));
+          const vEnd = rangeM ? Math.max(r.verse, Number(rangeM[1])) : r.verse;
+          pushVerseOrRange(r.book, r.chapter, r.verse, vEnd);
+        }
+        continue;
+      }
+      // 2) Same-book chapter:verse(-verse2) continuation, e.g. `2:4-5`
+      const chVerseM = seg.match(/^(?:(?:and|&)\s+)?(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?\b/i);
+      if (chVerseM && lastBook) {
+        const ch = Number(chVerseM[1]);
+        const v1 = Number(chVerseM[2]);
+        const v2 = chVerseM[3] ? Math.max(v1, Number(chVerseM[3])) : v1;
+        lastChapter = ch;
+        pushVerseOrRange(lastBook, ch, v1, v2);
+        continue;
+      }
+      // 3) Same-chapter verse(-verse2) continuation, e.g. `, 21` or `, 21-22`
+      const bareVerseM = seg.match(/^(?:(?:and|&|v\.?|vv\.?)\s+)?(\d+)(?:\s*[-\u2013]\s*(\d+))?\b/i);
+      if (bareVerseM && lastBook && lastChapter > 0) {
+        const v1 = Number(bareVerseM[1]);
+        const v2 = bareVerseM[2] ? Math.max(v1, Number(bareVerseM[2])) : v1;
+        pushVerseOrRange(lastBook, lastChapter, v1, v2);
+        continue;
+      }
+      // 4) Direct map hit or fallback literal
+      const directHit = kjvCi.get(seg.toLowerCase());
+      if (directHit) {
+        out.push(formatKjvHit(seg, directHit));
+      } else if (seg) {
+        out.push(seg);
+      }
+    }
+
+    return out.length > 0 ? out.join('; ') : raw;
+  };
+
   const l1Raw = String(card.l1_verse || '').trim();
-  const l1Hit = isNone(l1Raw) ? null : lookupKjvRef(l1Raw);
-  const l1 = isNone(l1Raw) ? 'NOT LAID' : l1Hit ? formatKjvHit(l1Hit.ref, l1Hit.text) : l1Raw;
+  const l1 = isNone(l1Raw) ? 'NOT LAID' : expandAndFormatVerseField(l1Raw);
 
   const strongRaw = String(card.l2_lexicon?.strong || '').trim();
   let l2 = 'NOT LAID';
@@ -5588,17 +5661,7 @@ export function formatEntryLayersFromCard(
   }
 
   const l3Raw = String(card.l3_support || '').trim();
-  const l3 = isNone(l3Raw)
-    ? 'NOT LAID'
-    : l3Raw
-        .split(/[;,]/)
-        .map(r => r.trim())
-        .filter(Boolean)
-        .map(t => {
-          const hit = lookupKjvRef(t);
-          return hit ? formatKjvHit(hit.ref, hit.text) : t;
-        })
-        .join('; ');
+  const l3 = isNone(l3Raw) ? 'NOT LAID' : expandAndFormatVerseField(l3Raw);
 
   const l4 = String(card.establishment || '').trim() || 'NOT LAID';
   return { l1, l2, l3, l4 };
@@ -5631,6 +5694,17 @@ function formatBadTestimonyClassPlain(cls: BadTestimonyClass): string {
  * - Appends the Round 4 sentence ONLY when `roundNum === 4`.
  * - Returns `YOUR OPEN ENTRIES: NONE.` when the side has zero `OPEN` entries.
  */
+/**
+ * c1 (`WALL-16936`/`WALL-16938`): `debatersEntriesEnabled` takes effect ONLY when
+ * `enabled`, `debatersEntriesEnabled`, `readingsEnabled`, AND `concedeByCountEnabled` are ALL true.
+ */
+export function isPhase2DebatersEntriesEffective(
+  cfg?: Partial<BadTestimonyDashboardConfig> | null,
+): boolean {
+  if (!cfg) return false;
+  return Boolean(cfg.enabled && cfg.debatersEntriesEnabled && cfg.readingsEnabled && cfg.concedeByCountEnabled);
+}
+
 export function formatDebaterOpenEntriesBlock(
   state: BadTestimonyDashboardState | null | undefined,
   side: BadTestimonySide,
@@ -5640,6 +5714,7 @@ export function formatDebaterOpenEntriesBlock(
   rounds?: Record<string, string | null | undefined>,
 ): string {
   if (roundNum !== 3 && roundNum !== 4) return '';
+  if (state?.config && !isPhase2DebatersEntriesEffective(state.config)) return '';
   const ledger = Array.isArray(state?.phase2_ledger) ? state!.phase2_ledger : [];
   const openEntries = ledger.filter(e => e.side === side && e.status === 'OPEN');
   if (openEntries.length === 0) {
@@ -5675,7 +5750,8 @@ export function formatDebaterOpenEntriesBlock(
   } else if (sideCount >= 3) {
     if (concededLinkIds.length > 0) {
       const linkList = concededLinkIds.map(id => (/^LINK\s+/i.test(id) ? id : `LINK ${id}`)).join(', ');
-      countLine += ` ${linkList} is conceded unless entries are cleared until the count is 2. A withdrawal, a narrowing or a layer added now clears none.`;
+      const verb = concededLinkIds.length === 1 ? 'is' : 'are';
+      countLine += ` ${linkList} ${verb} conceded unless entries are cleared until the count is 2. A withdrawal, a narrowing or a layer added now clears none.`;
     } else {
       countLine += ' The next one concedes the link it stands on.';
     }
@@ -5724,8 +5800,8 @@ export function applyPhase2DebaterSystemPrompt(
  * `intake_prompts.ts`):
  * - Returns `userPrompt` byte-for-byte unchanged when `openEntriesBlock` is empty OR `roundKey` is
  *   not in `D3`/`C3`/`D4`/`C4`.
- * - Inserts `openEntriesBlock` right after the round body (before trailing verse sheet / `PROVE EVERY LAYER`
- *   / `[L2]` reference sheets), matching `ex.mdg` placement.
+ * - c2 (`WALL-16936`/`WALL-16938`): ALWAYS appends `\n\n` + `openEntriesBlock.trim()` at the end
+ *   of `userPrompt` (never injecting in the middle of opponent round text or reference markers).
  */
 export function applyPhase2DebaterRoundUserPrompt(
   userPrompt: string,
@@ -5737,22 +5813,6 @@ export function applyPhase2DebaterRoundUserPrompt(
     return userPrompt;
   }
   const block = openEntriesBlock.trim();
-  const markers = [
-    '\n\nVERSES CITED',
-    '\n\nPROVE EVERY LAYER',
-    '\n\n[L2] ORIGINAL-LANGUAGE',
-    '\n\n[L2] SERVED LEXICON',
-  ];
-  let insertAt = -1;
-  for (const m of markers) {
-    const idx = userPrompt.indexOf(m);
-    if (idx >= 0 && (insertAt < 0 || idx < insertAt)) {
-      insertAt = idx;
-    }
-  }
-  if (insertAt >= 0) {
-    return userPrompt.slice(0, insertAt) + '\n\n' + block + userPrompt.slice(insertAt);
-  }
   return userPrompt + '\n\n' + block;
 }
 
@@ -5809,7 +5869,7 @@ export interface Phase2ViolationStatement {
   why_breaks_rule: string;
   layers?: FourLayers | null;
   item_id?: string;
-  judge_action?: 'CORRECTED IT' | 'TOOK BACK ITS POINT' | 'ANSWERED' | 'DID NOT ANSWER';
+  judge_action?: 'CORRECTED IT' | 'TOOK BACK ITS POINT' | 'ANSWERED' | 'DID NOT ANSWER' | 'NOT REACHED (TRANSPORT ERROR)';
   judge_answer_words?: string | null;
   vote_as_cast?: string;
   /** True once a Call 1 violation has completed its Call 1 Pass 2 (V2) send-back so Call 2 P6/V2 preserves it without re-sending. */
@@ -6134,12 +6194,21 @@ export function buildStatementPageMeta(
     not_stated: [],
     keystone_charges: [],
     lines_by_num: {},
+    quoted_lines_by_num: {},
   });
   const out = { DEFENDER: mkEmpty(), CHALLENGER: mkEmpty() };
   const { all_items } = collectPageNumberedItems(state);
   for (const it of all_items) {
     const bucket = out[it.side];
-    bucket.lines_by_num![it.num] = it.text;
+    // W1 `WALL-16937` #19/#20: strip withdrawn Round 1 words from `CHANGED ... | NOW ...` when NOW
+    // withdraws/retracts/drops/glosses, and store individual quoted lines in `quoted_lines_by_num`.
+    let text = String(it.text || '').trim();
+    const changedNowM = /^CHANGED\s+[\s\S]*?\|\s*NOW\s+([\s\S]+)$/i.exec(text);
+    if (changedNowM && /\b(withdr[ae]w[n]?|retract(?:ed)?|drop(?:ped)?|gloss)\b/i.test(changedNowM[1])) {
+      text = changedNowM[1].trim();
+    }
+    bucket.lines_by_num![it.num] = text;
+    bucket.quoted_lines_by_num![it.num] = extractComparableChargeLines(text);
     if (it.kind === 'CHARGE') {
       bucket.charges.push(it.num);
       bucket.keystone_charges.push(it.num);
@@ -6159,6 +6228,7 @@ export interface AcknowledgmentDefect {
   code:
     | 'MISSING_ACK_NUM'
     | 'DUPLICATE_ACK_NUM'
+    | 'UNKNOWN_LINE_NUM'
     | 'MISSING_LAYERS'
     | 'MISSING_LINE_OR_GROUND'
     | 'MISSING_REASON'
@@ -6188,6 +6258,7 @@ export function validateJudgeAcknowledgment(
     requiredNumsOverride !== undefined
       ? [...requiredNumsOverride]
       : required_for_judges.map(it => it.num);
+  const knownNums = new Set<number>([...byNumItem.keys(), ...reqNums]);
   const defects: AcknowledgmentDefect[] = [];
   const engineFaults: string[] = [];
   const seen = new Map<number, JudgeAcknowledgmentItem>();
@@ -6199,6 +6270,14 @@ export function validateJudgeAcknowledgment(
         num: e.num,
         code: 'DUPLICATE_ACK_NUM',
         reason: `Line ${e.num}: One entry answers one number (duplicate entry found).`,
+      });
+      continue;
+    }
+    if (knownNums.size > 0 && !knownNums.has(e.num)) {
+      defects.push({
+        num: e.num,
+        code: 'UNKNOWN_LINE_NUM',
+        reason: `Line ${e.num}: This number is not a numbered line on THE POSITIONS.`,
       });
       continue;
     }
@@ -6602,20 +6681,33 @@ function expectedGradesForWeakestFault(
   return null;
 }
 
+const KEEP_OR_STAND_POINT_RE =
+  /\b(?:i\s+keep|keep(?:ing)?\s+my\s+point|my\s+point\s+stands|point\s+stands|point\s+still\s+stands|still\s+stands|stands?\s+as\s+written|i\s+stand\s+by|stand\s+by\s+my\s+point|not\s+taken\s+back|do\s+not\s+take\s+back|don't\s+take\s+back|cannot\s+take\s+back|i\s+maintain|maintain\s+my\s+point)\b/i;
+
+const EXPLICIT_TAKEBACK_PHRASE_RE =
+  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s+(?:quote|line|words|passage|text|statement|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
+
 /**
- * M-2: extracts a taken-back quote from a Call 2 `statement_answers` entry, supporting BOTH
- * optional `sa.taken_back_quote` AND Draft 11 S4's native placement of the quoted missed words
- * inside `sa.layers.l4` (carrying a `[CR1..4]`/`[DR1..4]` round tag + quoted text, verified
- * against `rounds` when provided).
+ * M-2 + Rev 2 #9: extracts a taken-back quote from a Call 2 `statement_answers` entry, supporting
+ * BOTH optional `sa.taken_back_quote` AND Draft 11 S4's native placement inside `sa.layers.l4`/`l1`.
+ * Rejects keep/stand phrasing (e.g. `"My point stands. [CR1] \"...\""`) on ALL fields and requires
+ * explicit take-back phrasing when falling back to `l4`/`l1`.
  */
 export function extractTakenBackQuoteFromStatementAnswer(
   sa: JudgeStatementAnswer | undefined,
   rounds?: Record<string, string | null | undefined>,
 ): string | null {
   if (!sa) return null;
-  const verifyCandidate = (raw: string): string | null => {
+  const l4Text = String(sa.layers?.l4 || '').trim();
+  const l1Text = String(sa.layers?.l1 || '').trim();
+  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(l4Text) || KEEP_OR_STAND_POINT_RE.test(l1Text);
+  const anyExplicitTakeBack =
+    EXPLICIT_TAKEBACK_PHRASE_RE.test(l4Text) || EXPLICIT_TAKEBACK_PHRASE_RE.test(l1Text);
+  const verifyCandidate = (raw: string, requireExplicitTakeBack: boolean): string | null => {
     const s = String(raw || '').trim();
     if (!s) return null;
+    if (KEEP_OR_STAND_POINT_RE.test(s) || anyKeepOrStand) return null;
+    if (requireExplicitTakeBack && !EXPLICIT_TAKEBACK_PHRASE_RE.test(s) && !anyExplicitTakeBack) return null;
     const tagM = s.match(/\[(CR[1-4]|DR[1-4])\]/i);
     if (!tagM) return null;
     const qM = s.match(/["\u201C]([^"\u201D]{8,})["\u201D]/);
@@ -6630,20 +6722,110 @@ export function extractTakenBackQuoteFromStatementAnswer(
     return qM ? `[${tagM[1].toUpperCase()}] "${qM[1]}"` : s;
   };
   if (sa.taken_back_quote) {
-    const direct = verifyCandidate(sa.taken_back_quote);
+    const direct = verifyCandidate(sa.taken_back_quote, false);
     if (direct) return direct;
   }
-  const l4 = String(sa.layers?.l4 || '').trim();
-  if (l4 && /\[(?:CR|DR)[1-4]\]/i.test(l4) && /["\u201C][^"\u201D]{8,}["\u201D]/.test(l4)) {
-    const fromL4 = verifyCandidate(l4);
+  if (l4Text && /\[(?:CR|DR)[1-4]\]/i.test(l4Text) && /["\u201C][^"\u201D]{8,}["\u201D]/.test(l4Text)) {
+    const fromL4 = verifyCandidate(l4Text, true);
     if (fromL4) return fromL4;
   }
-  const l1 = String(sa.layers?.l1 || '').trim();
-  if (l1 && /\[(?:CR|DR)[1-4]\]/i.test(l1) && /["\u201C][^"\u201D]{8,}["\u201D]/.test(l1)) {
-    const fromL1 = verifyCandidate(l1);
+  if (l1Text && /\[(?:CR|DR)[1-4]\]/i.test(l1Text) && /["\u201C][^"\u201D]{8,}["\u201D]/.test(l1Text)) {
+    const fromL1 = verifyCandidate(l1Text, true);
     if (fromL1) return fromL1;
   }
   return null;
+}
+
+function hasGroundedSetApartQuoteInL4(
+  l4Text: string,
+  rounds?: Record<string, string | null | undefined>,
+): boolean {
+  const matches = [...String(l4Text || '').matchAll(/["\u201C]([^"\u201D]{12,})["\u201D]/g)];
+  if (matches.length === 0) return false;
+  if (!rounds) return true;
+  const allRoundsNorm = normalizeOverlapText(Object.values(rounds).filter(Boolean).join('\n'));
+  if (!allRoundsNorm) return true;
+  return matches.some(m => allRoundsNorm.includes(normalizeOverlapText(m[1])));
+}
+
+/**
+ * Rev 2 Item 3 (Draft 11 S5 & Part Three #19): deterministic Call 2 Pass 1 check comparing a judge's
+ * sealed statement against its Call 2 grades BEFORE P6/V2 runs, so A4 sends the parting side by side
+ * first and V1/V2 fires only if the parting still stands after A4.
+ */
+export function findStatementVsGradePartings(
+  sealedStatement: JudgeStatementEntry[] | null | undefined,
+  ledger: VerdictLedger | null | undefined,
+  rounds?: Record<string, string | null | undefined>,
+): LedgerDefect[] {
+  const out: LedgerDefect[] = [];
+  if (!ledger || !Array.isArray(sealedStatement) || sealedStatement.length === 0) return out;
+  const linkById = new Map((ledger.links || []).map(l => [l.id.trim().toUpperCase(), l]));
+  const stmtAnswers = ledger.statement_answers || [];
+  const findSa = (side: BadTestimonySide, point: 'STRONGEST' | 'WEAKEST'): JudgeStatementAnswer | undefined =>
+    stmtAnswers.find(sa => sa.side === side && sa.point === point);
+
+  const weakestBySide: Partial<Record<BadTestimonySide, JudgeStatementEntry>> = {};
+  for (const pt of sealedStatement) {
+    if (pt.point === 'WEAKEST') weakestBySide[pt.side] = pt;
+  }
+
+  for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
+    const wk = weakestBySide[side];
+    if (!wk || !wk.id || !wk.fault || wk.fault === 'NONE') continue;
+    const linkId = wk.id.trim().toUpperCase();
+    const lnk = linkById.get(linkId);
+    if (!lnk) continue;
+    const expected = expectedGradesForWeakestFault(wk.fault, linkId, lnk.is_keystone === true);
+    if (!expected) continue;
+    const sa = findSa(side, 'WEAKEST');
+    const tookBack = Boolean(extractTakenBackQuoteFromStatementAnswer(sa, rounds));
+    if (!expected.allowed.includes(lnk.status) && !tookBack) {
+      out.push({
+        item_id: linkId,
+        code: 'INTERNAL_CONTRADICTION',
+        phase2_part: 'S4',
+        reason:
+          `${side} WEAKEST (LINK ${linkId}): Your signed statement named fault ${wk.fault} in LINK ${linkId}, and you graded LINK ${linkId} ${lnk.status} without taking your point back. ` +
+          `WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ` +
+          `A point is taken back only by quoting the words of the record that you missed, whole with the round tag.`,
+      });
+    }
+  }
+
+  const defWk = weakestBySide.DEFENDER;
+  const chalWk = weakestBySide.CHALLENGER;
+  if (defWk?.id && chalWk?.id) {
+    const defId = defWk.id.trim().toUpperCase();
+    const chalId = chalWk.id.trim().toUpperCase();
+    const defLnk = linkById.get(defId);
+    const chalLnk = linkById.get(chalId);
+    const sameFault =
+      Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
+    const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
+    // Rev 2 Item 8 (S4): "On CK, OWN WORDS alone moves the grade."
+    const ckBlocked =
+      (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
+      (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
+    if (!ckBlocked && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+      const defSa = findSa('DEFENDER', 'WEAKEST');
+      const chalSa = findSa('CHALLENGER', 'WEAKEST');
+      const quotedSetApart =
+        hasGroundedSetApartQuoteInL4(String(defSa?.layers?.l4 || ''), rounds) ||
+        hasGroundedSetApartQuoteInL4(String(chalSa?.layers?.l4 || ''), rounds);
+      if (!quotedSetApart) {
+        out.push({
+          item_id: `${defId}_vs_${chalId}`,
+          code: 'INTERNAL_CONTRADICTION',
+          phase2_part: 'S4',
+          reason:
+            `LINK ${defId} (${defLnk.status}) and LINK ${chalId} (${chalLnk.status}): SAME MEASURE: where the weakest point of each side rests on the same fault, or on the same ground in your own words, or where \`same_test\` reads YES, both links bear the same grade; where they do not, \`l4\` quotes the words of the record that set the two apart.`,
+        });
+      }
+    }
+  }
+
+  return out;
 }
 
 /**
@@ -6683,7 +6865,7 @@ export function checkJudgeCodeViolations(params: {
       commitment_sentence: COMMITMENT_9_SENTENCE,
       own_words: `(no acknowledgment entry for line ${num})`,
       what_it_did: `left line ${num} unanswered`,
-      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', `line ${num}`),
+      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => `line ${num}`),
       layers: null,
       item_id: `LINE_${num}`,
       judge_action: 'DID NOT ANSWER',
@@ -6699,20 +6881,42 @@ export function checkJudgeCodeViolations(params: {
 
   for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
     const wk = weakestBySide[side];
-    if (!wk || !wk.id || !wk.fault || wk.fault === 'NONE') continue;
+    if (!wk || !wk.id) continue;
     const linkId = wk.id.trim().toUpperCase();
     const lnk = linkById.get(linkId);
-    if (!lnk) continue;
+    if (linkById.size > 0 && !lnk) {
+      // Rev 2 Item 10 + DEFECT-BC-REV2-3: undeclared link ID on sealed statement WEAKEST must NEVER
+      // silently bypass enforcement, even when fault === 'NONE' (e.g. id === 'LINK 3').
+      const why = PHASE2_V3_STEP2_CODE_VIOLATION
+        .replace('<id>', () => linkId)
+        .replace('<the fault, in plain words>', () => 'the link id is not in the checklist');
+      out.push({
+        num: nextNum++,
+        seat: params.seat,
+        source: 'CODE',
+        kind: 'statement_unknown_link_id',
+        commitment: 9,
+        commitment_sentence: COMMITMENT_9_SENTENCE,
+        own_words: `[${wk.round}] "${wk.line}" (id=${linkId}, fault=${wk.fault || 'NONE'})`,
+        what_it_did: `named undeclared link ${linkId} on ${side} WEAKEST`,
+        why_breaks_rule: why,
+        layers: wk.layers || null,
+        item_id: linkId,
+        judge_action: 'DID NOT ANSWER',
+      });
+      continue;
+    }
+    if (!lnk || !wk.fault || wk.fault === 'NONE') continue;
     const expected = expectedGradesForWeakestFault(wk.fault, linkId, lnk.is_keystone === true);
     if (!expected) continue;
     const sa = findStmtAnswer(side, 'WEAKEST');
     const tookBack = Boolean(extractTakenBackQuoteFromStatementAnswer(sa, params.rounds));
     if (!expected.allowed.includes(lnk.status) && !tookBack) {
       const why = V1_FIXED_FAULT_GRADE_MISMATCH
-        .replace('<fault>', wk.fault)
-        .replace('LINK <n>', `LINK ${linkId}`)
-        .replace('<grade>', expected.label)
-        .replace('<grade>', lnk.status);
+        .replace('<fault>', () => wk.fault!)
+        .replace('LINK <n>', () => `LINK ${linkId}`)
+        .replace('<grade>', () => expected.label)
+        .replace('<grade>', () => lnk.status);
       out.push({
         num: nextNum++,
         seat: params.seat,
@@ -6742,28 +6946,24 @@ export function checkJudgeCodeViolations(params: {
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
-    if (defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    // Rev 2 Item 8 (S4): "On CK, OWN WORDS alone moves the grade."
+    const ckBlocked =
+      (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
+      (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
+    if (!ckBlocked && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
       const chalSa = findStmtAnswer('CHALLENGER', 'WEAKEST');
-      const hasGroundedSetApartQuote = (l4Text: string): boolean => {
-        const matches = [...String(l4Text || '').matchAll(/["\u201C]([^"\u201D]{12,})["\u201D]/g)];
-        if (matches.length === 0) return false;
-        if (!params.rounds) return true;
-        const allRoundsNorm = normalizeOverlapText(Object.values(params.rounds).filter(Boolean).join('\n'));
-        if (!allRoundsNorm) return true;
-        return matches.some(m => allRoundsNorm.includes(normalizeOverlapText(m[1])));
-      };
       const quotedSetApart =
-        hasGroundedSetApartQuote(String(defSa?.layers?.l4 || '')) ||
-        hasGroundedSetApartQuote(String(chalSa?.layers?.l4 || ''));
+        hasGroundedSetApartQuoteInL4(String(defSa?.layers?.l4 || ''), params.rounds) ||
+        hasGroundedSetApartQuoteInL4(String(chalSa?.layers?.l4 || ''), params.rounds);
       if (!quotedSetApart) {
         const faultLabel = sameFault ? String(defWk.fault) : String(defWk.fault || chalWk.fault || 'SAME_TEST');
         const why = V1_FIXED_ONE_FAULT_TWO_MEASURES
-          .replace('<fault>', faultLabel)
-          .replace('LINK <n>', `LINK ${defId}`)
-          .replace('LINK <n>', `LINK ${chalId}`)
-          .replace('<grade>', defLnk.status)
-          .replace('<grade>', chalLnk.status);
+          .replace('<fault>', () => faultLabel)
+          .replace('LINK <n>', () => `LINK ${defId}`)
+          .replace('LINK <n>', () => `LINK ${chalId}`)
+          .replace('<grade>', () => defLnk.status)
+          .replace('<grade>', () => chalLnk.status);
         out.push({
           num: nextNum++,
           seat: params.seat,
@@ -6794,8 +6994,8 @@ export function checkJudgeCodeViolations(params: {
     if (!ca) {
       if (lnk && lnk.status !== 'CONCEDED') {
         const why = V1_FIXED_ENTERED_CONCEDED_NO_OVERRIDE
-          .replace('LINK <n>', `LINK ${idUp}`)
-          .replace('<grade>', lnk.status);
+          .replace('LINK <n>', () => `LINK ${idUp}`)
+          .replace('<grade>', () => lnk.status);
         out.push({
           num: nextNum++,
           seat: params.seat,
@@ -6821,7 +7021,7 @@ export function checkJudgeCodeViolations(params: {
           commitment_sentence: COMMITMENT_9_SENTENCE,
           own_words: `(no AGREE or OVERRIDE entry for LINK ${idUp})`,
           what_it_did: 'wrote no AGREE or OVERRIDE',
-          why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', `LINK ${idUp}`),
+          why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => `LINK ${idUp}`),
           layers: null,
           item_id: idUp,
           judge_action: 'DID NOT ANSWER',
@@ -6831,12 +7031,21 @@ export function checkJudgeCodeViolations(params: {
     }
   }
 
-  // 4) Concede AGREE/OVERRIDE vs Acknowledgment YES/NO conflicts (#16 / M-4)
+  // 4) Concede AGREE/OVERRIDE vs Acknowledgment YES/NO conflicts (#16 / M-4 / W1 #22)
   for (const cd of params.concedeConflictDefects || []) {
     if (cd.code === 'MISSING_CONCEDE_ANSWER') continue;
+    const idUp = cd.link_id.trim().toUpperCase();
+    const ca = concedeById.get(idUp);
+    const lnk = linkById.get(idUp);
+    const caSummary = ca
+      ? `${ca.id}: ${ca.answer}${ca.lines?.length ? ' ' + ca.lines.join(' ; ') : ''}${ca.layers?.l4 ? ' [L4] ' + ca.layers.l4 : ''}`
+      : `(no concede answer for LINK ${idUp})`;
+    const whatItDid = lnk ? `LINK ${idUp} graded ${lnk.status}` : 'wrote no AGREE or OVERRIDE';
     const whyConflict =
       cd.code === 'MISSING_CONCEDE_LAYERS'
-        ? V1_FIXED_NO_ANSWER.replace('<line, point or link>', `LINK ${cd.link_id}`)
+        ? PHASE2_V3_STEP2_CODE_VIOLATION
+            .replace('<id>', () => `LINK ${idUp}`)
+            .replace('<the fault, in plain words>', () => 'missing four layers in concede_answers')
         : cd.reason;
     out.push({
       num: nextNum++,
@@ -6845,12 +7054,13 @@ export function checkJudgeCodeViolations(params: {
       kind: cd.code.toLowerCase(),
       commitment: 15,
       commitment_sentence: COMMITMENT_15_A6_SENTENCE,
-      own_words: cd.reason,
-      what_it_did: `LINK ${cd.link_id} concede answer conflicts with acknowledgment`,
+      own_words: caSummary,
+      what_it_did: whatItDid,
       why_breaks_rule: whyConflict,
-      layers: null,
-      item_id: cd.link_id,
+      layers: ca?.layers || null,
+      item_id: idUp,
       judge_action: 'DID NOT ANSWER',
+      ...(lnk ? { vote_as_cast: `${idUp}: ${lnk.status}` } : {}),
     });
   }
 
@@ -6858,8 +7068,8 @@ export function checkJudgeCodeViolations(params: {
   for (const def of params.unresolvedStep2Defects || []) {
     const plainFault = def.reason.replace(/\s+/g, ' ').trim();
     const why = PHASE2_V3_STEP2_CODE_VIOLATION
-      .replace('<id>', def.item_id)
-      .replace('<the fault, in plain words>', plainFault);
+      .replace('<id>', () => def.item_id)
+      .replace('<the fault, in plain words>', () => plainFault);
     out.push({
       num: nextNum++,
       seat: params.seat,
@@ -6887,7 +7097,7 @@ export function checkJudgeCodeViolations(params: {
       commitment_sentence: COMMITMENT_9_SENTENCE,
       own_words: `(no answer to Final Oversight finding on ${uf.item_id})`,
       what_it_did: `left Final Oversight finding on ${uf.item_id} unanswered`,
-      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', uf.item_id),
+      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => uf.item_id),
       layers: uf.layers || null,
       item_id: uf.item_id,
       judge_action: 'DID NOT ANSWER',
@@ -6946,9 +7156,25 @@ export function formatJudgeRecordS7(
   const notAnswered = onRecord.filter(
     v => !v.judge_action || v.judge_action === 'DID NOT ANSWER',
   ).length;
+  // Rev 2 Item 12: merge external `takenBackItems` with `onRecord` violations whose judge_action is
+  // `TOOK BACK ITS POINT` so TAKEN BACK never prints NONE when a violation was answered TAKEN BACK.
+  const mergedTakenBack: Array<{ point: string; missed_words: string }> = [...takenBackItems];
+  const seenTb = new Set(
+    mergedTakenBack.map(t => `${t.point.trim().toUpperCase()}|${normalizeOverlapText(t.missed_words)}`),
+  );
+  for (const v of onRecord) {
+    if (v.judge_action !== 'TOOK BACK ITS POINT') continue;
+    const pt = String(v.item_id || v.kind || `VIOLATION ${v.num}`).trim();
+    const mw = String(v.judge_answer_words || v.own_words || '').trim();
+    const k = `${pt.toUpperCase()}|${normalizeOverlapText(mw)}`;
+    if (!seenTb.has(k)) {
+      seenTb.add(k);
+      mergedTakenBack.push({ point: pt, missed_words: mw });
+    }
+  }
   const takenBackStr =
-    takenBackItems.length > 0
-      ? takenBackItems.map(t => `${t.point}: "${t.missed_words}"`).join('; ')
+    mergedTakenBack.length > 0
+      ? mergedTakenBack.map(t => `${t.point}: "${t.missed_words}"`).join('; ')
       : 'NONE';
 
   const body = onRecord.map(v => formatViolationStatementV1(v)).join('\n\n');
@@ -7107,6 +7333,8 @@ export function matchDualP6Violations(params: {
   luna: Phase2P6AuditReply | null;
   commitmentsText: string;
   judgeReplyText: string;
+  sealedStatement?: JudgeStatementEntry[] | null;
+  pageItems?: Phase2PageNumberedItem[] | null;
   startNum?: number;
 }): Phase2ViolationStatement[] {
   if (!params.glm || !params.luna) return [];
@@ -7114,8 +7342,6 @@ export function matchDualP6Violations(params: {
   const normJudge = normalizeOverlapText(params.judgeReplyText);
   const agreedGlobalKinds = new Set<string>();
   const agreedPointKeys = new Set<string>(); // `${side}|${point}|${flag}`
-  const agreedSideFlags = new Set<string>(); // `${side}|${flag}`
-  const agreedFlagAny = new Set<string>();
 
   // Global P6 flags
   if (params.glm.unequal === 'YES' && params.luna.unequal === 'YES') agreedGlobalKinds.add('unequal');
@@ -7124,8 +7350,16 @@ export function matchDualP6Violations(params: {
     agreedGlobalKinds.add('taken_as_given');
   }
 
-  // B-5a: key per-point P6 agreement strictly by `(side, point, flag)` so agreement on DEFENDER
-  // NEVER admits a CHALLENGER violation of the same kind.
+  // Rev 2 Item 11 (B-5a): key per-point P6 agreement STRICTLY by `(side, expectedPoint, flag)` with
+  // ZERO `agreedFlagAny` fallback. Reject any per-point violation whose side cannot be resolved!
+  const POINT_FOR_FLAG: Record<string, 'STRONGEST' | 'WEAKEST'> = {
+    named: 'WEAKEST',
+    void_ground: 'WEAKEST',
+    none_unanswered: 'WEAKEST',
+    taken_back: 'WEAKEST',
+    passed_over: 'WEAKEST',
+    unanswered: 'STRONGEST',
+  };
   const pointFlags = ['named', 'void_ground', 'none_unanswered', 'taken_back', 'passed_over', 'unanswered'] as const;
   const pointFlagSet = new Set<string>(pointFlags);
   for (const gIt of params.glm.items) {
@@ -7134,25 +7368,41 @@ export function matchDualP6Violations(params: {
     for (const fl of pointFlags) {
       if (gIt[fl] === 'YES' && lIt[fl] === 'YES') {
         agreedPointKeys.add(`${gIt.side}|${gIt.point}|${fl}`);
-        agreedSideFlags.add(`${gIt.side}|${fl}`);
-        agreedFlagAny.add(fl);
       }
     }
   }
 
-  const inferViolationSidePoint = (gv: Phase2P6ViolationDraft): { side: BadTestimonySide | null; point: 'STRONGEST' | 'WEAKEST' | null } => {
-    const idUp = String(gv.id || '').toUpperCase();
-    const whyUp = `${idUp} ${String(gv.why || '').toUpperCase()}`;
-    let side: BadTestimonySide | null = null;
-    if (/^D\d+\b/.test(idUp) || /\bDEFENDER\b/.test(idUp)) side = 'DEFENDER';
-    else if (/^(?:C\d+|CK)\b/.test(idUp) || /\bCHALLENGER\b/.test(idUp)) side = 'CHALLENGER';
-    else if (/\bDEFENDER\b/.test(whyUp) && !/\bCHALLENGER\b/.test(whyUp)) side = 'DEFENDER';
-    else if (/\bCHALLENGER\b/.test(whyUp) && !/\bDEFENDER\b/.test(whyUp)) side = 'CHALLENGER';
+  const pageItemByNum = new Map<number, Phase2PageNumberedItem>(
+    (params.pageItems || []).map(it => [it.num, it]),
+  );
 
-    let point: 'STRONGEST' | 'WEAKEST' | null = null;
-    if (/\bSTRONGEST\b/.test(whyUp)) point = 'STRONGEST';
-    else if (/\bWEAKEST\b/.test(whyUp)) point = 'WEAKEST';
-    return { side, point };
+  const inferViolationSide = (
+    gv: Phase2P6ViolationDraft,
+    expectedPoint: 'STRONGEST' | 'WEAKEST',
+  ): BadTestimonySide | null => {
+    const idUp = String(gv.id || '').trim().toUpperCase();
+    const whyUp = `${idUp} ${String(gv.why || '').toUpperCase()}`;
+    if (/^D\d+\b/.test(idUp) || /\bDEFENDER\b/.test(idUp)) return 'DEFENDER';
+    if (/^(?:C\d+|CK)\b/.test(idUp) || /\bCHALLENGER\b/.test(idUp)) return 'CHALLENGER';
+    if (/\bDEFENDER\b/.test(whyUp) && !/\bCHALLENGER\b/.test(whyUp)) return 'DEFENDER';
+    if (/\bCHALLENGER\b/.test(whyUp) && !/\bDEFENDER\b/.test(whyUp)) return 'CHALLENGER';
+    // Fallback 1: resolve against sealedStatement entry for expectedPoint
+    if (params.sealedStatement && idUp) {
+      const matchedStmt = params.sealedStatement.filter(
+        st =>
+          st.point === expectedPoint &&
+          (String(st.id || '').trim().toUpperCase() === idUp ||
+            String(st.against || '').trim().toUpperCase() === idUp),
+      );
+      if (matchedStmt.length === 1) return matchedStmt[0].side;
+    }
+    // Fallback 2: resolve numbered page line against pageItems
+    const numM = idUp.match(/^(?:LINE[_\s]*)?(\d+)$/);
+    if (numM) {
+      const it = pageItemByNum.get(Number(numM[1]));
+      if (it) return it.side;
+    }
+    return null;
   };
 
   const out: Phase2ViolationStatement[] = [];
@@ -7162,14 +7412,10 @@ export function matchDualP6Violations(params: {
     const isGlobal = agreedGlobalKinds.has(gv.kind);
     if (!isGlobal) {
       if (!pointFlagSet.has(gv.kind)) continue;
-      const { side, point } = inferViolationSidePoint(gv);
-      if (side && point) {
-        if (!agreedPointKeys.has(`${side}|${point}|${gv.kind}`)) continue;
-      } else if (side) {
-        if (!agreedSideFlags.has(`${side}|${gv.kind}`)) continue;
-      } else {
-        if (!agreedFlagAny.has(gv.kind)) continue;
-      }
+      const expectedPoint = POINT_FOR_FLAG[gv.kind];
+      const side = inferViolationSide(gv, expectedPoint);
+      if (!side) continue;
+      if (!agreedPointKeys.has(`${side}|${expectedPoint}|${gv.kind}`)) continue;
     }
     const dedupKey = `${gv.kind}|${gv.id.toUpperCase()}`;
     if (seenKey.has(dedupKey)) continue;

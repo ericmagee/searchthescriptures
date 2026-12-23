@@ -534,7 +534,7 @@ await test('P1b + C2 + P1c: Central Enforcer carries 5b + grantsListsBlock and O
     'utf8',
   );
   assert.ok(
-    stagesPanelSrc.includes('buildCentralEnforcerMessages(cp.rounds, checklist, grantsListsBlock)'),
+    /buildCentralEnforcerMessages\(\s*cp\.rounds,\s*checklist,\s*grantsListsBlock\b[\s\S]{0,200}?\)/.test(stagesPanelSrc),
     'C2: stages_panel.ts must pass grantsListsBlock into buildCentralEnforcerMessages',
   );
 
@@ -553,7 +553,7 @@ await test('P1b + C2 + P1c: Central Enforcer carries 5b + grantsListsBlock and O
     'F4: Final Oversight must inject grantsListsBlock under NEUTRAL RECORD REPORTS identically to blind judges & Central Enforcer',
   );
   assert.ok(
-    stagesPanelSrc.includes('buildFinalOversightMessages(cp.rounds, itemsToReview, dualAlarmSeats, grantsListsBlock)'),
+    /buildFinalOversightMessages\(\s*cp\.rounds,\s*itemsToReview,\s*dualAlarmSeats,\s*grantsListsBlock\b/.test(stagesPanelSrc),
     'F4: stages_panel.ts must pass grantsListsBlock into buildFinalOversightMessages',
   );
 });
