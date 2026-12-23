@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path';
 const [eng,cps,raw,out]=process.argv.slice(2).map(p=>path.resolve(p));
 const b=await import(`${eng}/core/bad_testimony_dashboard.ts`);
 const pick=s=>JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1));
-const cp=r=>JSON.parse(fs.readFileSync(`${cps}/${r}.json`));
+const cp=r=>{const c=JSON.parse(fs.readFileSync(`${cps}/${r}.json`)); c.request={...(c.request||{}),topic:c.request?.topic||c.topic}; if(!c.request.topic) throw new Error(`no topic: run ${r}`); return c;};
 const calls=r=>JSON.parse(fs.readFileSync(`${raw}/raw_${r}.json`)).calls;
 const kept=(r,n)=>{const c=cp(r),lex=b.dedupServedLexiconSheet(c.l2_sheets||{});
  const x=calls(r).find(x=>x.stage.includes(`_P1_R${n}_GLM`)); if(!x) throw new Error(`no stored first reading: run ${r} round ${n}`);
