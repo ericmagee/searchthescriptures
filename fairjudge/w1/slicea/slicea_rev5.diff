@@ -1,0 +1,538 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -4770,10 +4770,28 @@
+   //   `response_quote` (never `reason` overlap or link-wide WITHDRAWN/NARROWED suppression).
+   const isAlreadyEntered = (
+     side: BadTestimonySide,
++    round: BadTestimonyRoundKey,
+     quote: string,
+   ): boolean =>
+     ledger.some(ex => {
+-      if (ex.side !== side || isEntryMismatchRow(ex) || ex.status === 'CORRECTED_BY_SIDE') return false;
++      if (ex.side !== side || isEntryMismatchRow(ex)) return false;
++      // The readers read every round again at each reading: a line the side corrected itself is
++      // open to entry again only where the side laid it in a round AFTER that reading.
++      if (ex.status === 'CORRECTED_BY_SIDE') {
++        const nq = normalizeOverlapText(quote);
++        const laidLater =
++          (PHASE2_ROUND_ORDER[round] || 0) > ex.entered_after_round ||
++          SIDE_ROUNDS[side].some(rk => {
++            const ord = PHASE2_ROUND_ORDER[rk] || 99;
++            return (
++              ord > ex.entered_after_round &&
++              ord <= afterRound &&
++              Boolean(nq) &&
++              normalizeOverlapText(String(rounds[rk] || '')).includes(nq)
++            );
++          });
++        if (laidLater) return false;
++      }
+       const existingQuotes = [
+         ex.quote,
+         ...ex.laid_quotes,
+@@ -4801,7 +4819,7 @@
+ 
+   for (const g of glmStanding) {
+     const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, effectiveChecklist);
+-    if (isAlreadyEntered(g.side, g.quote)) continue;
++    if (isAlreadyEntered(g.side, g.round, g.quote)) continue;
+ 
+     // Self-corrected before entry (`Part Three #2` + Item 9): match readers by strict containment ONLY.
+     if (!isOpenCloseState(g.status_at_close)) {
+@@ -4954,7 +4972,7 @@
+     const l = lunaFirstReading[i];
+     if (!isOpenCloseState(l.status_at_close)) continue;
+     const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+-    if (isAlreadyEntered(l.side, l.quote)) continue;
++    if (isAlreadyEntered(l.side, l.round, l.quote)) continue;
+     if (hasExistingMismatch(l.side, l.quote)) continue;
+     ledger.push({
+       num: nextNum++,
+@@ -5033,7 +5051,14 @@
+ 
+         const isQuotedInRespRound = (sheetLine?: string, code?: string): boolean => {
+           if (normQ.length >= 8 && normRespRound.includes(normQ)) return true;
+-          if (quotedParts.length > 0 && quotedParts.some(qp => qp.length >= 4 && normRespRound.includes(qp))) {
++          // A short gloss word ("seed", "maid") stands in verses too: it counts as the lexicon entry
++          // only where the round also names the entry's number, or where 3 or more words are quoted.
++          const codeInRound = Boolean(code && new RegExp(`\\b${code}\\b`, 'i').test(respRoundText));
++          if (
++            quotedParts.some(
++              qp => qp.length >= 4 && normRespRound.includes(qp) && (codeInRound || qp.split(' ').length >= 3),
++            )
++          ) {
+             return true;
+           }
+           if (code && respRoundText.toUpperCase().includes(code) && sheetLine) {
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -1315,6 +1315,53 @@
+           ? (cp.assume_check.both_not_stated || []).map(f => `${f.side}: ${f.fact}`)
+           : [];
+ 
++  // Ends this step and returns to Step 1 for P1 in a step of its own (after P5, or after the early check).
++  const yieldToP1Step = (): DebateCheckpoint => {
++    const afterP5Pending: Phase2PendingStepState = {
++      after_round: afterRound,
++      p1_admin_validation: null,
++      p1_backup_validation: null,
++      missed_class1_candidates: [],
++      step1_p5_done: true,
++      pre_reading_ledger: preReadingLedger,
++      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
++    };
++    const afterP5State: BadTestimonyDashboardState = {
++      enabled: true,
++      zero_verdict_authority: true,
++      prompts_status: promptsStatus,
++      status: prevDash?.status || 'PART_A_ONLY',
++      config: cfg,
++      keystone_grants_entries: keystoneGrantsEntries,
++      admin_step1: prevDash?.admin_step1 ?? null,
++      backup_step1: prevDash?.backup_step1 ?? null,
++      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
++      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
++      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
++      step2_skipped_reason: null,
++      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
++      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
++      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
++      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
++      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
++      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
++      final_entries: prevDash?.final_entries ?? [],
++      warnings,
++      sign_offs: prevDash?.sign_offs ?? [],
++      phase2_ledger: ledger,
++      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
++      phase2_reading_notes: readingNotes,
++      phase2_pending_step: afterP5Pending,
++      completed_at: null,
++    };
++    return {
++      ...workingCp,
++      bad_testimony_dashboard: afterP5State,
++      call_costs: [...workingCp.call_costs, ...addedCosts],
++      stage_cursor: step1Stage,
++    };
++  };
++
+   const needsP5SubPhase =
+     (afterRound === 3 || afterRound === 4) &&
+     p5Targets.length > 0 &&
+@@ -1327,7 +1374,7 @@
+     const p5UserPrompt = buildUserPromptP5Response(p5Targets, afterRound as 3 | 4, cappedRounds, lex.text);
+     const runEarlyAcxInStep1a = async () => {
+       if (factsMarkedNotStatedOverride !== undefined || afterRound !== 3) return null;
+-      return runEarlyAssumeCheckForPhase2(cp, transports, 3);
++      return runEarlyAssumeCheckForPhase2(cp, transports, 3, stepDeadlineMs);
+     };
+     const [earlyAcxRes, glmP5, lunaP5] = await Promise.all([
+       runEarlyAcxInStep1a(),
+@@ -1401,57 +1448,16 @@
+       lex.text,
+     );
+ 
+-    const afterP5Pending: Phase2PendingStepState = {
+-      after_round: afterRound,
+-      p1_admin_validation: null,
+-      p1_backup_validation: null,
+-      missed_class1_candidates: [],
+-      step1_p5_done: true,
+-      pre_reading_ledger: preReadingLedger,
+-      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
+-    };
+-    const afterP5State: BadTestimonyDashboardState = {
+-      enabled: true,
+-      zero_verdict_authority: true,
+-      prompts_status: promptsStatus,
+-      status: prevDash?.status || 'PART_A_ONLY',
+-      config: cfg,
+-      keystone_grants_entries: keystoneGrantsEntries,
+-      admin_step1: prevDash?.admin_step1 ?? null,
+-      backup_step1: prevDash?.backup_step1 ?? null,
+-      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
+-      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
+-      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
+-      step2_skipped_reason: null,
+-      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
+-      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
+-      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
+-      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
+-      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
+-      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
+-      final_entries: prevDash?.final_entries ?? [],
+-      warnings,
+-      sign_offs: prevDash?.sign_offs ?? [],
+-      phase2_ledger: ledger,
+-      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
+-      phase2_reading_notes: readingNotes,
+-      phase2_pending_step: afterP5Pending,
+-      completed_at: null,
+-    };
+-    return {
+-      ...workingCp,
+-      bad_testimony_dashboard: afterP5State,
+-      call_costs: [...workingCp.call_costs, ...addedCosts],
+-      stage_cursor: step1Stage,
+-    };
++    return yieldToP1Step();
+   }
+ 
+   // Run early ASSUME_CHECK (R2, or R3 when P5 had 0 targets and didn't already run it in Step 1a)
+   if (factsMarkedNotStatedOverride === undefined && (afterRound === 2 || afterRound === 3) && !prevPending?.step1_p5_done) {
+-    const earlyAcxRes = await runEarlyAssumeCheckForPhase2(workingCp, transports, afterRound);
++    const earlyAcxRes = await runEarlyAssumeCheckForPhase2(workingCp, transports, afterRound, stepDeadlineMs);
+     workingCp = earlyAcxRes.cp;
+     factsMarkedNotStated = earlyAcxRes.notStatedLines;
+     if (earlyAcxRes.warning) warnings.push(earlyAcxRes.warning);
++    return yieldToP1Step();
+   }
+ 
+   // Step 1b: Run P1 dual readings in parallel (GLM + Luna) strictly capped to `<= afterRound`
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
+@@ -8848,7 +8848,7 @@
+ export async function executeFullAssumeCheck(
+   cp: DebateCheckpoint,
+   transports: OrchestratorTransports,
+-  opts?: { afterRound?: 2 | 3 | 4 },
++  opts?: { afterRound?: 2 | 3 | 4; stepDeadlineMs?: number },
+ ): Promise<{
+   assume_check: NonNullable<DebateCheckpoint['assume_check']>;
+   notStatedLines: string[];
+@@ -8857,6 +8857,11 @@
+ }> {
+   const afterRound = opts?.afterRound ?? 4;
+   const assumesOnlyR2 = afterRound === 2;
++  // Inside a Phase II step every call is held to that step's deadline; unset after Round 4.
++  const callTimeoutMs = (): number | undefined =>
++    opts?.stepDeadlineMs === undefined ? undefined : Math.max(15_000, opts.stepDeadlineMs - Date.now() - 10_000);
++  const retryTimeLeft = (): boolean =>
++    opts?.stepDeadlineMs === undefined || opts.stepDeadlineMs - Date.now() - 10_000 >= 30_000;
+   const enfSeat = cp.seats?.enforcer;
+   const emptyResult = {
+     assume_check: {
+@@ -8911,6 +8916,7 @@
+   const [r, r2] = await Promise.all([
+     transports.llm.call({
+       stage: stageTag,
++      ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+       seat: enfSeat.seat,
+       fam: enfSeat.fam,
+       model: enfSeat.api_model,
+@@ -8922,6 +8928,7 @@
+     }),
+     transports.llm.call({
+       stage: stageTag,
++      ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+       seat: acxCopy2Seat.seat,
+       fam: acxCopy2Seat.fam,
+       model: acxCopy2Seat.api_model,
+@@ -9030,10 +9037,11 @@
+       items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
+ 
+     const [retry1Res, retry2Res] = await Promise.all([
+-      c1RetryItems.length > 0
++      c1RetryItems.length > 0 && retryTimeLeft()
+         ? transports.llm
+             .call({
+               stage: `${stageTag}_FORMAT_RETRY`,
++              ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+               seat: enfSeat.seat,
+               fam: enfSeat.fam,
+               model: enfSeat.api_model,
+@@ -9049,10 +9057,11 @@
+             })
+             .catch(() => null)
+         : Promise.resolve(null),
+-      c2RetryItems.length > 0
++      c2RetryItems.length > 0 && retryTimeLeft()
+         ? transports.llm
+             .call({
+               stage: `${stageTag}_COPY2_FORMAT_RETRY`,
++              ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+               seat: acxCopy2Seat.seat,
+               fam: acxCopy2Seat.fam,
+               model: acxCopy2Seat.api_model,
+@@ -9384,9 +9393,10 @@
+   cp: DebateCheckpoint,
+   transports: OrchestratorTransports,
+   afterRound: 2 | 3,
++  stepDeadlineMs?: number,
+ ): Promise<{ cp: DebateCheckpoint; notStatedLines: string[]; warning?: string }> {
+   try {
+-    const res = await executeFullAssumeCheck(cp, transports, { afterRound });
++    const res = await executeFullAssumeCheck(cp, transports, { afterRound, stepDeadlineMs });
+     const mergedCosts = [...cp.call_costs, ...res.addedCosts];
+     if (afterRound === 3) {
+       const prevState = defaultEnforcerState(cp);
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -4770,10 +4770,28 @@
+   //   `response_quote` (never `reason` overlap or link-wide WITHDRAWN/NARROWED suppression).
+   const isAlreadyEntered = (
+     side: BadTestimonySide,
++    round: BadTestimonyRoundKey,
+     quote: string,
+   ): boolean =>
+     ledger.some(ex => {
+-      if (ex.side !== side || isEntryMismatchRow(ex) || ex.status === 'CORRECTED_BY_SIDE') return false;
++      if (ex.side !== side || isEntryMismatchRow(ex)) return false;
++      // The readers read every round again at each reading: a line the side corrected itself is
++      // open to entry again only where the side laid it in a round AFTER that reading.
++      if (ex.status === 'CORRECTED_BY_SIDE') {
++        const nq = normalizeOverlapText(quote);
++        const laidLater =
++          (PHASE2_ROUND_ORDER[round] || 0) > ex.entered_after_round ||
++          SIDE_ROUNDS[side].some(rk => {
++            const ord = PHASE2_ROUND_ORDER[rk] || 99;
++            return (
++              ord > ex.entered_after_round &&
++              ord <= afterRound &&
++              Boolean(nq) &&
++              normalizeOverlapText(String(rounds[rk] || '')).includes(nq)
++            );
++          });
++        if (laidLater) return false;
++      }
+       const existingQuotes = [
+         ex.quote,
+         ...ex.laid_quotes,
+@@ -4801,7 +4819,7 @@
+ 
+   for (const g of glmStanding) {
+     const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, effectiveChecklist);
+-    if (isAlreadyEntered(g.side, g.quote)) continue;
++    if (isAlreadyEntered(g.side, g.round, g.quote)) continue;
+ 
+     // Self-corrected before entry (`Part Three #2` + Item 9): match readers by strict containment ONLY.
+     if (!isOpenCloseState(g.status_at_close)) {
+@@ -4954,7 +4972,7 @@
+     const l = lunaFirstReading[i];
+     if (!isOpenCloseState(l.status_at_close)) continue;
+     const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+-    if (isAlreadyEntered(l.side, l.quote)) continue;
++    if (isAlreadyEntered(l.side, l.round, l.quote)) continue;
+     if (hasExistingMismatch(l.side, l.quote)) continue;
+     ledger.push({
+       num: nextNum++,
+@@ -5033,7 +5051,14 @@
+ 
+         const isQuotedInRespRound = (sheetLine?: string, code?: string): boolean => {
+           if (normQ.length >= 8 && normRespRound.includes(normQ)) return true;
+-          if (quotedParts.length > 0 && quotedParts.some(qp => qp.length >= 4 && normRespRound.includes(qp))) {
++          // A short gloss word ("seed", "maid") stands in verses too: it counts as the lexicon entry
++          // only where the round also names the entry's number, or where 3 or more words are quoted.
++          const codeInRound = Boolean(code && new RegExp(`\\b${code}\\b`, 'i').test(respRoundText));
++          if (
++            quotedParts.some(
++              qp => qp.length >= 4 && normRespRound.includes(qp) && (codeInRound || qp.split(' ').length >= 3),
++            )
++          ) {
+             return true;
+           }
+           if (code && respRoundText.toUpperCase().includes(code) && sheetLine) {
+--- a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+@@ -1315,6 +1315,53 @@
+           ? (cp.assume_check.both_not_stated || []).map(f => `${f.side}: ${f.fact}`)
+           : [];
+ 
++  // Ends this step and returns to Step 1 for P1 in a step of its own (after P5, or after the early check).
++  const yieldToP1Step = (): DebateCheckpoint => {
++    const afterP5Pending: Phase2PendingStepState = {
++      after_round: afterRound,
++      p1_admin_validation: null,
++      p1_backup_validation: null,
++      missed_class1_candidates: [],
++      step1_p5_done: true,
++      pre_reading_ledger: preReadingLedger,
++      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
++    };
++    const afterP5State: BadTestimonyDashboardState = {
++      enabled: true,
++      zero_verdict_authority: true,
++      prompts_status: promptsStatus,
++      status: prevDash?.status || 'PART_A_ONLY',
++      config: cfg,
++      keystone_grants_entries: keystoneGrantsEntries,
++      admin_step1: prevDash?.admin_step1 ?? null,
++      backup_step1: prevDash?.backup_step1 ?? null,
++      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
++      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
++      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
++      step2_skipped_reason: null,
++      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
++      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
++      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
++      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
++      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
++      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
++      final_entries: prevDash?.final_entries ?? [],
++      warnings,
++      sign_offs: prevDash?.sign_offs ?? [],
++      phase2_ledger: ledger,
++      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
++      phase2_reading_notes: readingNotes,
++      phase2_pending_step: afterP5Pending,
++      completed_at: null,
++    };
++    return {
++      ...workingCp,
++      bad_testimony_dashboard: afterP5State,
++      call_costs: [...workingCp.call_costs, ...addedCosts],
++      stage_cursor: step1Stage,
++    };
++  };
++
+   const needsP5SubPhase =
+     (afterRound === 3 || afterRound === 4) &&
+     p5Targets.length > 0 &&
+@@ -1327,7 +1374,7 @@
+     const p5UserPrompt = buildUserPromptP5Response(p5Targets, afterRound as 3 | 4, cappedRounds, lex.text);
+     const runEarlyAcxInStep1a = async () => {
+       if (factsMarkedNotStatedOverride !== undefined || afterRound !== 3) return null;
+-      return runEarlyAssumeCheckForPhase2(cp, transports, 3);
++      return runEarlyAssumeCheckForPhase2(cp, transports, 3, stepDeadlineMs);
+     };
+     const [earlyAcxRes, glmP5, lunaP5] = await Promise.all([
+       runEarlyAcxInStep1a(),
+@@ -1401,57 +1448,16 @@
+       lex.text,
+     );
+ 
+-    const afterP5Pending: Phase2PendingStepState = {
+-      after_round: afterRound,
+-      p1_admin_validation: null,
+-      p1_backup_validation: null,
+-      missed_class1_candidates: [],
+-      step1_p5_done: true,
+-      pre_reading_ledger: preReadingLedger,
+-      ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
+-    };
+-    const afterP5State: BadTestimonyDashboardState = {
+-      enabled: true,
+-      zero_verdict_authority: true,
+-      prompts_status: promptsStatus,
+-      status: prevDash?.status || 'PART_A_ONLY',
+-      config: cfg,
+-      keystone_grants_entries: keystoneGrantsEntries,
+-      admin_step1: prevDash?.admin_step1 ?? null,
+-      backup_step1: prevDash?.backup_step1 ?? null,
+-      admin_step1_validation: prevDash?.admin_step1_validation ?? null,
+-      backup_step1_validation: prevDash?.backup_step1_validation ?? null,
+-      missed_class1_candidates: prevDash?.missed_class1_candidates ?? [],
+-      step2_skipped_reason: null,
+-      backup_audit_step2: prevDash?.backup_audit_step2 ?? null,
+-      backup_audit_flags: prevDash?.backup_audit_flags ?? [],
+-      admin_sendback_step2: prevDash?.admin_sendback_step2 ?? null,
+-      admin_sendback_decisions: prevDash?.admin_sendback_decisions ?? [],
+-      admin_sendback_missed_class1_decisions: prevDash?.admin_sendback_missed_class1_decisions ?? [],
+-      admin_step2_validation: prevDash?.admin_step2_validation ?? null,
+-      final_entries: prevDash?.final_entries ?? [],
+-      warnings,
+-      sign_offs: prevDash?.sign_offs ?? [],
+-      phase2_ledger: ledger,
+-      phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
+-      phase2_reading_notes: readingNotes,
+-      phase2_pending_step: afterP5Pending,
+-      completed_at: null,
+-    };
+-    return {
+-      ...workingCp,
+-      bad_testimony_dashboard: afterP5State,
+-      call_costs: [...workingCp.call_costs, ...addedCosts],
+-      stage_cursor: step1Stage,
+-    };
++    return yieldToP1Step();
+   }
+ 
+   // Run early ASSUME_CHECK (R2, or R3 when P5 had 0 targets and didn't already run it in Step 1a)
+   if (factsMarkedNotStatedOverride === undefined && (afterRound === 2 || afterRound === 3) && !prevPending?.step1_p5_done) {
+-    const earlyAcxRes = await runEarlyAssumeCheckForPhase2(workingCp, transports, afterRound);
++    const earlyAcxRes = await runEarlyAssumeCheckForPhase2(workingCp, transports, afterRound, stepDeadlineMs);
+     workingCp = earlyAcxRes.cp;
+     factsMarkedNotStated = earlyAcxRes.notStatedLines;
+     if (earlyAcxRes.warning) warnings.push(earlyAcxRes.warning);
++    return yieldToP1Step();
+   }
+ 
+   // Step 1b: Run P1 dual readings in parallel (GLM + Luna) strictly capped to `<= afterRound`
+--- a/vercel-dashboard/engine/orchestrator/stages_rounds.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_rounds.ts
+@@ -8848,7 +8848,7 @@
+ export async function executeFullAssumeCheck(
+   cp: DebateCheckpoint,
+   transports: OrchestratorTransports,
+-  opts?: { afterRound?: 2 | 3 | 4 },
++  opts?: { afterRound?: 2 | 3 | 4; stepDeadlineMs?: number },
+ ): Promise<{
+   assume_check: NonNullable<DebateCheckpoint['assume_check']>;
+   notStatedLines: string[];
+@@ -8857,6 +8857,11 @@
+ }> {
+   const afterRound = opts?.afterRound ?? 4;
+   const assumesOnlyR2 = afterRound === 2;
++  // Inside a Phase II step every call is held to that step's deadline; unset after Round 4.
++  const callTimeoutMs = (): number | undefined =>
++    opts?.stepDeadlineMs === undefined ? undefined : Math.max(15_000, opts.stepDeadlineMs - Date.now() - 10_000);
++  const retryTimeLeft = (): boolean =>
++    opts?.stepDeadlineMs === undefined || opts.stepDeadlineMs - Date.now() - 10_000 >= 30_000;
+   const enfSeat = cp.seats?.enforcer;
+   const emptyResult = {
+     assume_check: {
+@@ -8911,6 +8916,7 @@
+   const [r, r2] = await Promise.all([
+     transports.llm.call({
+       stage: stageTag,
++      ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+       seat: enfSeat.seat,
+       fam: enfSeat.fam,
+       model: enfSeat.api_model,
+@@ -8922,6 +8928,7 @@
+     }),
+     transports.llm.call({
+       stage: stageTag,
++      ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+       seat: acxCopy2Seat.seat,
+       fam: acxCopy2Seat.fam,
+       model: acxCopy2Seat.api_model,
+@@ -9030,10 +9037,11 @@
+       items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
+ 
+     const [retry1Res, retry2Res] = await Promise.all([
+-      c1RetryItems.length > 0
++      c1RetryItems.length > 0 && retryTimeLeft()
+         ? transports.llm
+             .call({
+               stage: `${stageTag}_FORMAT_RETRY`,
++              ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+               seat: enfSeat.seat,
+               fam: enfSeat.fam,
+               model: enfSeat.api_model,
+@@ -9049,10 +9057,11 @@
+             })
+             .catch(() => null)
+         : Promise.resolve(null),
+-      c2RetryItems.length > 0
++      c2RetryItems.length > 0 && retryTimeLeft()
+         ? transports.llm
+             .call({
+               stage: `${stageTag}_COPY2_FORMAT_RETRY`,
++              ...(callTimeoutMs() !== undefined ? { timeout_ms: callTimeoutMs() } : {}),
+               seat: acxCopy2Seat.seat,
+               fam: acxCopy2Seat.fam,
+               model: acxCopy2Seat.api_model,
+@@ -9384,9 +9393,10 @@
+   cp: DebateCheckpoint,
+   transports: OrchestratorTransports,
+   afterRound: 2 | 3,
++  stepDeadlineMs?: number,
+ ): Promise<{ cp: DebateCheckpoint; notStatedLines: string[]; warning?: string }> {
+   try {
+-    const res = await executeFullAssumeCheck(cp, transports, { afterRound });
++    const res = await executeFullAssumeCheck(cp, transports, { afterRound, stepDeadlineMs });
+     const mergedCosts = [...cp.call_costs, ...res.addedCosts];
+     if (afterRound === 3) {
+       const prevState = defaultEnforcerState(cp);
