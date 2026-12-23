@@ -30,6 +30,8 @@ import {
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from '../orchestrator/stages_dashboard.ts';
+import { applyProviderWireRules } from '../orchestrator/transports.ts';
+import { sanitizeProviderRequest } from '../schemas/provider_adapter.ts';
 import type {
   DebateCheckpoint,
   LlmCallRequest,
@@ -1231,4 +1233,55 @@ test('P94-8 (ITEM G -- WALL-17109 #2(a)/(b)/(c) + WALL-17111 #2): finished P5 le
   assert.deepEqual(d5.phase2_reading_notes, [
     PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE.replace('<n>', '3'),
   ]);
+});
+
+test('P94-9 (ITEM H -- WALL-17124 #2 / WALL-17125 #5): OpenAI max_completion_tokens clamps >128000 to 128000 while preserving <=128000 and zai 131072', () => {
+  // 1. Direct max_tokens: 131_072 for OpenAI -> clamped to 128_000, max_tokens & temperature omitted
+  const oaFromMt = applyProviderWireRules('openai', 'gpt-6.1-terra', {
+    model: 'gpt-6.1-terra',
+    max_tokens: 131_072,
+    temperature: 0,
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  assert.equal(oaFromMt.max_completion_tokens, 128_000);
+  assert.equal('max_tokens' in oaFromMt, false);
+  assert.equal('temperature' in oaFromMt, false);
+  assert.equal('reasoning_effort' in oaFromMt, false);
+
+  // 2. Live transport path: sanitizeProviderRequest copies max_tokens -> max_completion_tokens=131_072,
+  //    then applyProviderWireRules clamps max_completion_tokens to 128_000!
+  const prepared = sanitizeProviderRequest({
+    fam: 'openai',
+    model: 'gpt-6.1-terra',
+    body: {
+      model: 'gpt-6.1-terra',
+      max_tokens: 131_072,
+      messages: [{ role: 'user', content: 'hi' }],
+    },
+    stage: 'BAD_TESTIMONY_P1_R2_GLM',
+    conv_id: 'test:btd:admin',
+    cache_key: 'test:btd:admin:1',
+  });
+  const oaLiveClean = applyProviderWireRules('openai', 'gpt-6.1-terra', prepared.req_body);
+  assert.equal(oaLiveClean.max_completion_tokens, 128_000);
+  assert.equal('temperature' in oaLiveClean, false);
+  assert.equal('reasoning_effort' in oaLiveClean, false);
+
+  // 3. Lower value (8_192) stays intact for OpenAI
+  const oaSmall = applyProviderWireRules('openai', 'gpt-6.1-terra', {
+    model: 'gpt-6.1-terra',
+    max_completion_tokens: 8_192,
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  assert.equal(oaSmall.max_completion_tokens, 8_192);
+
+  // 4. Z.AI keeps 131_072 intact
+  const zaiWire = applyProviderWireRules('zai', 'glm-5.3-flashx-legal', {
+    model: 'glm-5.3-flashx-legal',
+    max_tokens: 131_072,
+    temperature: 0,
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  assert.equal(zaiWire.max_tokens, 131_072);
+  assert.equal(zaiWire.temperature, 0);
 });
