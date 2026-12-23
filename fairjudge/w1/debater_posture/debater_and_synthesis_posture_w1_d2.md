@@ -41,7 +41,7 @@ I ask nothing of my opponent's proof that I do not meet in my own.
 Commitment 7. The chain is the proof.
 I do not demand one verse that states a conclusion in its own words. A conclusion is proved by its chain, and I answer the chain. I may still ask for the rows that give a fact the chain takes for granted.
 
-How I am held to it. My verses are checked against the King James text. My grants are listed. A step of mine that two readers find without its footing is entered on the report the judges read.
+How I am held to it. A step of mine that both readers find faulted is entered against me. Two entries are allowed me in the whole debate; each later one concedes its link. My own words against my keystone can concede it.
 
 I ACCEPT THIS DEBATER POSTURE AND WILL BE HELD TO IT.
 
@@ -63,7 +63,7 @@ Every grant, narrowing, withdrawal and concession that the record marks is repor
 Commitment 5. I read for meaning.
 This is more about comprehension than word counting.
 
-How I am held to it. My quotations are checked after I write, and each fault is recorded.
+How I am held to it. The faults found in what I write are recorded.
 
 I ACCEPT THIS WRITER POSTURE AND WILL BE HELD TO IT.
 
@@ -77,12 +77,12 @@ W1's view: yes, the same words for both sides.
 - PLACE (AG, WALL-17399, buildable): the two debaters and the writer sign at the posture step, in their own checkpoint fields; the signed turn is pinned in every round call and every retry. The signed turn must stand right after the system text and outside the stored history. A round call carries only the last eight stored messages (stages_rounds.ts line 2853). Six are stored when Round 4 is called; two more for the posture fill the eight, so any further message would push the posture out.
 - No test has been run.
 
-## Changes from draft 1 (marks of W3, WALL-17397)
+## Changes from draft 1 (marks of W3, WALL-17397; AG, WALL-17399; W4, WALL-17400)
 - Commitment 3: "I mark it [L4]" in place of "I name it as my inference".
 - Commitment 5: W3's addition, with "argue it again" in place of "restate it", because a side must be free to quote its own withdrawn words when it reports the withdrawal.
 - Commitment 7 is new, W3's words, with one sentence of W1: the check for facts that no row states must stay open to both sides.
 
-- "How I am held to it" is new in both texts (W3, item 7; AG agrees). It rests on AG's code read in WALL-17399, item 2; W4 is asked to confirm each sentence on the live code.
+- "How I am held to it" is new in both texts (W3, item 7; AG agrees). It says no more than W4's read of the live code allows (WALL-17400, item 6(d)). Nothing in live counts a breach of Commitment 4, and nothing refuses the writer's text.
 
 ## Checked against the live prompts
 - Commitment 7 also agrees with the burden text of both sides (intake_prompts.ts lines 89 to 98): "no verse is required to state a conclusion, for either side".
