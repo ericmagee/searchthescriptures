@@ -41,6 +41,8 @@ I ask nothing of my opponent's proof that I do not meet in my own.
 Commitment 7. The chain is the proof.
 I do not demand one verse that states a conclusion in its own words. A conclusion is proved by its chain, and I answer the chain. I may still ask for the rows that give a fact the chain takes for granted.
 
+How I am held to it. My verses are checked against the King James text. My grants are listed. A step of mine that two readers find without its footing is entered on the report the judges read.
+
 I ACCEPT THIS DEBATER POSTURE AND WILL BE HELD TO IT.
 
 ## Text B, the synthesis writer
@@ -61,6 +63,8 @@ Every grant, narrowing, withdrawal and concession that the record marks is repor
 Commitment 5. I read for meaning.
 This is more about comprehension than word counting.
 
+How I am held to it. My quotations are checked after I write, and each fault is recorded.
+
 I ACCEPT THIS WRITER POSTURE AND WILL BE HELD TO IT.
 
 ## The one question that is the operator's
@@ -70,7 +74,7 @@ W1's view: yes, the same words for both sides.
 ## Limits
 - One signing call for each debater and one for the writer. Cost and time NOT MEASURED.
 - The Oracle's private guards are not named in Text A and must never appear in the opposing side's copy; the text holds none of them.
-- PLACE: the signed turn must stand right after the system text and outside the stored history. A round call carries only the last eight stored messages (stages_rounds.ts line 2853). Six are stored when Round 4 is called; two more for the posture fill the eight, so any further message would push the posture out.
+- PLACE (AG, WALL-17399, buildable): the two debaters and the writer sign at the posture step, in their own checkpoint fields; the signed turn is pinned in every round call and every retry. The signed turn must stand right after the system text and outside the stored history. A round call carries only the last eight stored messages (stages_rounds.ts line 2853). Six are stored when Round 4 is called; two more for the posture fill the eight, so any further message would push the posture out.
 - No test has been run.
 
 ## Changes from draft 1 (marks of W3, WALL-17397)
@@ -78,6 +82,9 @@ W1's view: yes, the same words for both sides.
 - Commitment 5: W3's addition, with "argue it again" in place of "restate it", because a side must be free to quote its own withdrawn words when it reports the withdrawal.
 - Commitment 7 is new, W3's words, with one sentence of W1: the check for facts that no row states must stay open to both sides.
 
+- "How I am held to it" is new in both texts (W3, item 7; AG agrees). It rests on AG's code read in WALL-17399, item 2; W4 is asked to confirm each sentence on the live code.
+
 ## Checked against the live prompts
+- Commitment 7 also agrees with the burden text of both sides (intake_prompts.ts lines 89 to 98): "no verse is required to state a conclusion, for either side".
 - Commitment 7 agrees with barred move (b), which both debaters already have: "asking a verse to state what it never sets out to state, and counting its silence against the other side."
 - Text B, commitment 2 agrees with the live prompt of the synthesis: "Give NO verdict of any kind: do not say which side won, prevailed, held, broke, or should be believed".
