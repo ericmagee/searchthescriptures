@@ -499,9 +499,11 @@ export interface BadTestimonyDashboardState {
   phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
   phase2_oversight_concede_missing?: string[];
+  phase2_oversight_sendback_not_reached?: boolean;
   phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
   phase2_central_concede_answers?: JudgeConcedeAnswer[];
   phase2_central_concede_missing?: string[];
+  phase2_central_sendback_not_reached?: boolean;
   phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
   phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
   /** Draft 11 Slice (d) G1: hydrated student report snapshot persisted after Rounds 2/3/4 and final persist ONLY when studentViewEnabled is true. */
@@ -4245,10 +4247,11 @@ export function renderBadTestimonyDashboardTranscriptSection(
       roleLabel: string,
       answers: JudgeConcedeAnswer[] | undefined,
       missing: string[] | undefined,
+      notReached?: boolean,
     ): string[] => {
       const outLines: string[] = [];
       if (Array.isArray(missing) && missing.length > 0) {
-        outLines.push(`DID NOT ANSWER (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
+        outLines.push(`${notReached ? 'NOT REACHED' : 'DID NOT ANSWER'} (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
       }
       for (const ca of answers || []) {
         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
@@ -4264,6 +4267,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       'central_enforcer',
       state.phase2_central_concede_answers,
       state.phase2_central_concede_missing,
+      state.phase2_central_sendback_not_reached,
     );
     if (ceLines.length > 0) {
       lines.push('');
@@ -4278,6 +4282,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       'final_oversight',
       state.phase2_oversight_concede_answers,
       state.phase2_oversight_concede_missing,
+      state.phase2_oversight_sendback_not_reached,
     );
     if (hasOvAck || ovConcedeLines.length > 0) {
       lines.push('');
@@ -4287,6 +4292,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
           'final_oversight',
           state.phase2_oversight_ack || [],
           state.phase2_oversight_ack_missing || [],
+          state.phase2_oversight_sendback_not_reached ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE',
         );
         if (ackText) lines.push(ackText);
       }
@@ -4377,6 +4383,22 @@ const PHASE2_ROUND_ORDER: Record<BadTestimonyRoundKey, number> = {
   CR4: 4,
   DR4: 4,
 };
+
+/**
+ * Draft 11 P4: a reader names a page line by its number and copies it back, often with the page's
+ * round tag and quotation marks. True where the copy is the page's line, tag and marks set aside.
+ */
+export function p4ReplyNamesPageLine(replyLine: string, pageLine: string): boolean {
+  const bare = (s: string): string =>
+    String(s || '')
+      .trim()
+      .replace(/^\[(?:CR|DR)[1-4]\]\s*/i, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '');
+  const r = bare(replyLine);
+  const p = bare(pageLine);
+  return Boolean(r && p) && (r === p || r.includes(p) || (p.includes(r) && r.length * 2 >= p.length));
+}
 
 export function normalizeOverlapText(s: string): string {
   return String(s || '')
@@ -4773,6 +4795,7 @@ export function validateClass1DisputedGround(
   // Strip optional leading round tag e.g. `[CR2] ` or `CR2: ` when matching text
   const strippedGround = rawGround
     .replace(/^\[?(?:CR|DR)[1-4]\]?\s*[:\-]?\s*/i, '')
+    .replace(/\s*\[(?:CR|DR)[1-4]\]\s*$/i, '') // or a closing round tag, e.g. ` [CR2]`
     .replace(/^["'\u201C]+|["'\u201D]+$/g, '')
     .trim();
   const normQ = normalizeOverlapText(quote);
@@ -7994,7 +8017,9 @@ function formatAnsweredEntryLayers(
   if (l1RefsFromBlock.length > 0) {
     const b1 = dedupRefs(l1RefsFromBlock);
     l1Canon = b1[0];
-    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs, ...blockAllRefs]).filter(
+    // Only verses the side laid at [L3], or cited in its answer, print as [L3]. A verse cited only
+    // under [L2] or [L4] of the block is not one.
+    const combinedL3 = dedupRefs([...l3RefsFromBlock, ...surfaceRefs]).filter(
       ref => ref.toLowerCase() !== l1Canon.toLowerCase(),
     );
     l3Canons = combinedL3;

@@ -294,6 +294,8 @@ export interface LedgerDefect {
   reason: string;
   /** Internal routing tag for Phase II A4 send-backs (never printed to judges). */
   phase2_part?: 'A1' | 'S1' | 'S4' | 'B3';
+  /** Draft 11 A4: the line the send-back prints for a B3 defect, in B3's own words. */
+  send_line?: string;
 }
 
 export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
@@ -2624,13 +2626,13 @@ export function validateJudgeLedger(
       defects.push({
         item_id: c.id,
         code: 'MISSING_FOUR_PARTS',
-        reason: `${c.id} (${c.grade}) requires the pressed verse, the quoted answer (unless truly unanswered), why the answer does not fit (or Layer 4), and Layer 4 backed by at least two lower layers`,
+        reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
       });
     } else if (hasBareMeetsWithoutRefutation(whyNotFit)) {
       defects.push({
         item_id: c.id,
         code: 'MISSING_FOUR_PARTS',
-        reason: `${c.id} (${c.grade}): the explanation of why the answer does not fit lists MEETS steps without any refutation clause explaining why the answer fails`,
+        reason: `${c.id} (${c.grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
       });
     }
 
@@ -2650,7 +2652,7 @@ export function validateJudgeLedger(
         defects.push({
           item_id: c.id,
           code: 'L1_NOT_PRESSED_VERSE',
-          reason: `${c.id}: Layer 1 ${l1Detail} instead of strictly quoting the pressed verse ${pressedRef} (supporting verses belong in Layer 3)`,
+          reason: `${c.id} layers.l1 ${l1Detail} instead of strictly quoting pressed verse ${pressedRef} (supporting verses belong in layers.l3)`,
         });
       }
     }
@@ -2702,7 +2704,7 @@ export function validateJudgeLedger(
             defects.push({
               item_id: c.id,
               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
-              reason: `${c.id} quoted answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
+              reason: `${c.id} quoted_answer is not a verbatim substring of ${brokenSide}'s answer block at ${pressedVerse}`,
             });
           }
         } else {
@@ -2717,7 +2719,7 @@ export function validateJudgeLedger(
             defects.push({
               item_id: c.id,
               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
-              reason: `${c.id} quoted answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
+              reason: `${c.id} quoted_answer is not found verbatim in ${brokenSide}'s non-conclusion rounds`,
             });
           }
         }

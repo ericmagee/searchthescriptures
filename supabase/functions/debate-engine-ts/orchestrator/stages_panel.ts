@@ -188,6 +188,8 @@ import {
   buildPanelCureUserPrompt,
   buildPhase2Call1SendBackPrompt,
   buildPhase2Call2SendBackPrompt,
+  buildPhase2ReviewerSendBackPrompt,
+  formatPhase2ConcedeDefectLine,
   buildPhase2JudgeCall1Messages,
   buildPhase2JudgeCall2UserPrompt,
   buildPhase2OversightFindingPrompt,
@@ -1175,7 +1177,9 @@ function renderSeatLedgerWithPhase2Extras(
     call1SendbackPass !== undefined
       ? call1SendbackPass
       : ((cp.panel_judgments || []).find(o => o.seat === seat) ||
-          (cp.alt_judgments || []).find(o => o.seat === seat))?.phase2_call1_sendback_pass;
+          [...(cp.alt1_judgments || []), ...(cp.alt2_judgments || []), ...(cp.alt3_judgments || [])].find(
+            o => o.seat === seat,
+          ))?.phase2_call1_sendback_pass;
   const missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' =
     resolvedPass === 0 ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE';
   const ackBlock =
@@ -1631,6 +1635,7 @@ async function parseAndValidateWaveBjPass1(
           code: 'MISSING_FOUR_PARTS',
           phase2_part: 'B3',
           reason: cd.reason,
+          send_line: formatPhase2ConcedeDefectLine(cd),
         });
       }
     }
@@ -1842,7 +1847,7 @@ async function runWaveBjStep2RetryInFreshStep(
         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
-            j.step2_pending_defects.map(d => d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
+            j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
             n5Active,
             dashCfg,
           )
@@ -1957,6 +1962,7 @@ async function runWaveBjStep2RetryInFreshStep(
               code: 'MISSING_FOUR_PARTS',
               phase2_part: 'B3',
               reason: cd.reason,
+              send_line: formatPhase2ConcedeDefectLine(cd),
             });
           }
         }
@@ -2705,6 +2711,7 @@ async function runWaveBjCentralEnforcer(
           ? parseConcedeAnswersArray(obj.concede_answers)
           : [];
         let ceConcedeMissing: string[] = [];
+        let ceSendbackReached = true;
         if (enteredConceded.length > 0) {
           let ceChk = validateConcedeAnswersVsAcknowledgment(
             centralConcede,
@@ -2716,17 +2723,22 @@ async function runWaveBjCentralEnforcer(
           );
           // Draft 11 B1 (A4 / B3): validate Central Enforcer concede answers and send back ONCE in
           // its own JSON form if any required ENTERED CONCEDED link is missing or defective.
+          // Until a send-back arrives, a missing answer is recorded as NOT REACHED, never dropped.
+          if (!ceChk.valid) {
+            ceSendbackReached = false;
+            ceConcedeMissing = ceChk.defects
+              .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
+              .map(d => d.link_id);
+          }
           if (!ceChk.valid && (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)) {
             const sbT0 = Date.now();
             const sbLines = ceChk.defects.map(
-              d => `- LINK ${d.link_id}: ${toPlainEnglishV3Fault(d.code, d.reason)}`,
+              d => formatPhase2ConcedeDefectLine(d),
             );
-            const sbUserPrompt =
-              'Your previous reply left the following ENTERED CONCEDED item(s) unmet:\n' +
-              sbLines.join('\n') +
-              '\n\n' +
-              PHASE2_A4_SEND_BACK_TAIL +
-              '\n\nReply in your own JSON form with ONLY the repaired entries: {"concede_answers":[{"id":"...","answer":"AGREE|OVERRIDE","lines":["..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}.';
+            const sbUserPrompt = buildPhase2ReviewerSendBackPrompt(
+              sbLines,
+              '{"concede_answers":[...],"items":[...]}',
+            );
             try {
               const sbRes = await transports.llm.call({
                 stage: 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK',
@@ -2747,6 +2759,7 @@ async function runWaveBjCentralEnforcer(
               newCosts.push(
                 toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', enfSeat.seat, enfSeat.api_model, sbRes),
               );
+              ceSendbackReached = true;
               const sbObj = parseWaveBjJsonObject(sbRes.text);
               const sbParsed = Array.isArray(sbObj?.concede_answers)
                 ? parseConcedeAnswersArray(sbObj.concede_answers)
@@ -2787,6 +2800,7 @@ async function runWaveBjCentralEnforcer(
             ...updatedDashboard,
             ...(centralConcede.length > 0 ? { phase2_central_concede_answers: centralConcede } : {}),
             ...(ceConcedeMissing.length > 0 ? { phase2_central_concede_missing: ceConcedeMissing } : {}),
+            ...(ceConcedeMissing.length > 0 && !ceSendbackReached ? { phase2_central_sendback_not_reached: true } : {}),
           };
         }
       }
@@ -3812,6 +3826,7 @@ async function runWaveBjOversightPhaseForOutcomes(
             : [];
         let ovAckMissing: number[] = [];
         let ovConcedeMissing: string[] = [];
+        let ovSendbackReached = true;
 
         // Draft 11 B1 (A4 / A5 / B3): validate Final Oversight's acknowledgment (on differingAckNums)
         // and concede answers (on enteredConceded), sending back ONCE in Final Oversight's own JSON
@@ -3834,6 +3849,13 @@ async function runWaveBjOversightPhaseForOutcomes(
               )
             : { valid: true, defects: [] };
 
+          if (!ovAckChk.valid || !ovConcedeChk.valid) {
+            ovSendbackReached = false;
+            ovAckMissing = ovAckChk.missing_nums;
+            ovConcedeMissing = ovConcedeChk.defects
+              .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
+              .map(d => d.link_id);
+          }
           if (
             (!ovAckChk.valid || !ovConcedeChk.valid) &&
             (!stepDeadlineMs || Date.now() < stepDeadlineMs - 15_000)
@@ -3841,20 +3863,15 @@ async function runWaveBjOversightPhaseForOutcomes(
             const ovSbT0 = Date.now();
             const sbItems: string[] = [];
             for (const d of ovAckChk.defects) {
-              sbItems.push(`- Line ${d.num}: ${toPlainEnglishV3Fault(d.code, d.reason)}`);
+              sbItems.push(formatPhase2Call1AckDefectLine(d));
             }
             for (const d of ovConcedeChk.defects) {
-              sbItems.push(`- LINK ${d.link_id}: ${toPlainEnglishV3Fault(d.code, d.reason)}`);
+              sbItems.push(formatPhase2ConcedeDefectLine(d));
             }
-            const requiredKeys: string[] = [];
-            if (!ovAckChk.valid) requiredKeys.push('"dashboard_acknowledgment":[...]');
-            if (!ovConcedeChk.valid) requiredKeys.push('"concede_answers":[...]');
-            const ovSbPrompt =
-              'Your previous reply left the following required acknowledgment or ENTERED CONCEDED item(s) unmet:\n' +
-              sbItems.join('\n') +
-              '\n\n' +
-              PHASE2_A4_SEND_BACK_TAIL +
-              `\n\nReply in your own JSON form with ONLY the repaired entries: {${requiredKeys.join(', ')}}.`;
+            const ovSbPrompt = buildPhase2ReviewerSendBackPrompt(
+              sbItems,
+              '{"dashboard_acknowledgment":[...],"concede_answers":[...],"decisions":[...]}',
+            );
             try {
               const ovSbRes = await transports.llm.call({
                 stage: 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
@@ -3880,6 +3897,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                   ovSbRes,
                 ),
               );
+              ovSendbackReached = true;
               const ovSbObj = parseWaveBjJsonObject(ovSbRes.text);
               if (Array.isArray(ovSbObj?.dashboard_acknowledgment)) {
                 const sbAck = parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment);
@@ -3926,6 +3944,9 @@ async function runWaveBjOversightPhaseForOutcomes(
           }
         }
 
+        if ((ovAckMissing.length > 0 || ovConcedeMissing.length > 0) && !ovSendbackReached) {
+          nextDash.phase2_oversight_sendback_not_reached = true;
+        }
         if (dashCfg.acknowledgmentEnabled && (ovAck.length > 0 || ovAckMissing.length > 0)) {
           nextDash.phase2_oversight_ack = ovAck;
           if (ovAckMissing.length > 0) nextDash.phase2_oversight_ack_missing = ovAckMissing;

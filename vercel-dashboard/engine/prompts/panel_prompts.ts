@@ -39,6 +39,7 @@ import {
   PHASE2_V5_OVERSIGHT_EDITS,
   type AcknowledgmentDefect,
   type BadTestimonyDashboardConfig,
+  type ConcedeAnswerDefect,
   type Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
 import type {
@@ -1204,6 +1205,7 @@ export function buildVerdictLedgerRetryUserPrompt(
   const list = defects
     .map((d, i) => {
       if (phase2Notice) {
+        if (d.send_line) return `${i + 1}. ${d.send_line}`;
         const cleanReason = String(d.reason || '').replace(/^\[[^\]]+\]\s*/, '').trim();
         return `${i + 1}. ${d.item_id}: ${cleanReason}`;
       }
@@ -1371,6 +1373,29 @@ export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'fina
     return extraSentence ? `${cleanPara1} ${extraSentence}` : cleanPara1;
   }
   return cleanPara1;
+}
+
+/** Draft 11 A4: the part of B3 a faulty AGREE or OVERRIDE did not meet, each a verbatim piece of the approved text. */
+const B3_LAYERS_PART =
+  "`layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown.";
+const B3_ENTRY_PART =
+  "For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and " +
+  B3_LAYERS_PART;
+const B3_ACK_PART =
+  'Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there.';
+const B3_COUNT_PART =
+  'OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer.';
+
+export function formatPhase2ConcedeDefectLine(d: ConcedeAnswerDefect): string {
+  const clause =
+    d.code === 'MISSING_CONCEDE_ANSWER'
+      ? B3_ENTRY_PART
+      : d.code === 'MISSING_CONCEDE_LAYERS'
+        ? `${B3_LAYERS_PART} L4 field length MAX is 130 char.`
+        : d.code === 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
+          ? B3_ACK_PART
+          : `${B3_COUNT_PART} ${B3_ACK_PART}`;
+  return `LINK ${d.link_id}: ${clause}`;
 }
 
 export function buildPhase2StatementRuleText(): string {
@@ -1599,6 +1624,27 @@ export function buildPhase2Call2SendBackPrompt(
     '',
     PHASE2_A4_SEND_BACK_TAIL,
     '{' + lists.join(',') + '}',
+  ].join('\n');
+}
+
+/**
+ * Draft 11 A4 for the two reviewers: the notice and the inspection text (N2, N5), one line for each
+ * faulty entry, the A4 tail, then the reviewer's own object.
+ */
+export function buildPhase2ReviewerSendBackPrompt(
+  faultLines: string[],
+  objectForm: string,
+  n5Active = false,
+): string {
+  return [
+    JUDGES_NOTICE,
+    '',
+    buildJudgesInspectionBlock(n5Active),
+    '',
+    ...faultLines,
+    '',
+    PHASE2_A4_SEND_BACK_TAIL,
+    objectForm,
   ].join('\n');
 }
 

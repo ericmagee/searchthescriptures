@@ -8830,6 +8830,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
       extraBulletGroups.push(group);
     }
     for (const bl of group.bullets) {
+      // A bullet with no side of its own and none from its heading is emitted by no group:
+      // leave it to the sentence reader ("On *ek*, the Defender granted [CR3], ...", Run 66).
+      const ownSide = /^(?:Defender|Challenger)\b/i.test(bl.replace(/^[-*\u2022]\s+/, '').replace(/[*_`]+/g, '').trim());
+      if (!group.defaultSide && !ownSide) continue;
       consumedBulletSentences.add(bl);
       for (const subSent of splitSynSentencesQuoteAware(bl)) {
         const st = subSent.trim();
@@ -8894,7 +8898,10 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
       if (grantSecM && !grantSecNegated) {
         inGrantSection = true;
         grantSectionLevel = hashLvl > 0 ? hashLvl : 2;
-        currentSectionSide = null;
+        const headSides = new Set(
+          [...trimmed.matchAll(/\b(defender|challenger)\b(?!['\u2019]s\s+(?:points?|side))/gi)].map(x => x[1].toUpperCase()),
+        );
+        currentSectionSide = headSides.size === 1 ? ([...headSides][0] as 'DEFENDER' | 'CHALLENGER') : null;
         currentSectionVerb = grantSecM[0].toLowerCase();
         currentGroupHeading = trimmed;
         continue;

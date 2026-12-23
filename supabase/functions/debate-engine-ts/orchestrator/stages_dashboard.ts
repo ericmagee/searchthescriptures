@@ -21,6 +21,7 @@ import {
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
   normalizeOverlapText,
+  p4ReplyNamesPageLine,
   parseP4KeystoneReply,
   parseP5ResponseReply,
   PHASE2_D5_READER_FAIL_TEMPLATE,
@@ -2043,9 +2044,20 @@ export async function stagePhase2ReadingsStep2(
           for (const gi of gItems) {
             const li = lByNum.get(gi.num);
             if (gi.answer === 'YES' && li?.answer === 'YES') {
-              const normLine = normalizeOverlapText(gi.line);
-              if (normLine && ownSideTextNorm.includes(normLine)) {
+              // The page's own line is looked up in the rounds, by its number: a reader copies it
+              // back with the page's round tag and quotation marks, which no round holds.
+              const pageLine = candidateLines.find(c => c.num === gi.num)?.quote || '';
+              const normLine = normalizeOverlapText(pageLine);
+              const named =
+                p4ReplyNamesPageLine(gi.line, pageLine) && p4ReplyNamesPageLine(li.line, pageLine);
+              if (named && normLine && ownSideTextNorm.includes(normLine)) {
                 yesNums.push(gi.num);
+              } else {
+                warnings.push(
+                  `P4 after Round ${afterRound} (${ke.side}, line ${gi.num}): both readers answered YES, not entered: ${
+                    named ? 'the line was not found in the rounds of its side' : 'a reader copied back a different line'
+                  }.`,
+                );
               }
             }
           }
@@ -2062,6 +2074,11 @@ export async function stagePhase2ReadingsStep2(
           }
         } else {
           if (!readingNotes.includes(failNotice)) readingNotes.push(failNotice);
+          warnings.push(
+            `P4 after Round ${afterRound} incomplete for ${ke.side} (GLM=${glmP4.record.attempt_status}: ${
+              glmP4.record.error || 'no error'
+            }; Luna=${lunaP4.record.attempt_status}: ${lunaP4.record.error || 'no error'}).`,
+          );
         }
       }),
     );
