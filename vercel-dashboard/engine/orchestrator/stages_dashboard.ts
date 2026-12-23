@@ -357,6 +357,55 @@ async function callDashboardModelWithRetry(
   };
 }
 
+/**
+ * Item H (WALL-17128 #5 / WALL-17130 #6): inspect a numbered P4 or P5 reader reply against
+ * `expectedNums`; if any requested numbers are omitted, send ONE bounded retry (`maxAttempts: 1`)
+ * for only the missing numbers and merge newly answered items without overwriting earlier answers.
+ */
+async function completeNumberedReaderReply<T extends { num: number }>(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  expectedNums: number[];
+  initialParsedObj: Record<string, unknown> | null;
+  parseReply: (obj: Record<string, unknown> | null) => T[];
+  buildMissingUserPrompt: (missingNums: number[]) => string;
+  retrySpec: Omit<DashboardModelCallSpec, 'userPrompt' | 'maxAttempts' | 'attemptOffset'>;
+  addedCosts: CallCostEntry[];
+  stepDeadlineMs: number;
+}): Promise<{ byNum: Map<number, T>; stillMissing: number[] }> {
+  const expectedSet = new Set(params.expectedNums);
+  const byNum = new Map<number, T>();
+  for (const item of params.parseReply(params.initialParsedObj)) {
+    if (expectedSet.has(item.num) && !byNum.has(item.num)) {
+      byNum.set(item.num, item);
+    }
+  }
+  const missingNums = params.expectedNums.filter(n => !byNum.has(n));
+  if (missingNums.length === 0) {
+    return { byNum, stillMissing: [] };
+  }
+  const retryRes = await callDashboardModelWithRetry(
+    params.cp,
+    params.transports,
+    {
+      ...params.retrySpec,
+      userPrompt: params.buildMissingUserPrompt(missingNums),
+      maxAttempts: 1,
+    },
+    params.addedCosts,
+    params.stepDeadlineMs,
+  );
+  if (retryRes.record.attempt_status === 'OK' && retryRes.parsedObj) {
+    for (const item of params.parseReply(retryRes.parsedObj)) {
+      if (expectedSet.has(item.num) && !byNum.has(item.num)) {
+        byNum.set(item.num, item);
+      }
+    }
+  }
+  const stillMissing = params.expectedNums.filter(n => !byNum.has(n));
+  return { byNum, stillMissing };
+}
+
 export function parseBackupAuditFlagsWithMeta(
   obj: Record<string, unknown> | null,
   rounds: Record<string, string | undefined>,
@@ -1504,10 +1553,81 @@ export async function stagePhase2ReadingsStep1(
       );
     }
 
+    const expectedP5Nums = [...new Set(p5Targets.map(e => e.num))].sort((a, b) => a - b);
+    const buildMissingP5Prompt = (missingNums: number[]): string => {
+      const missingSet = new Set(missingNums);
+      return buildUserPromptP5Response(
+        p5Targets.filter(e => missingSet.has(e.num)),
+        afterRound as 3 | 4,
+        cappedRounds,
+        lex.text,
+      );
+    };
+    const [glmP5Completed, lunaP5Completed] = await Promise.all([
+      completeNumberedReaderReply({
+        cp: cappedCp,
+        transports,
+        expectedNums: expectedP5Nums,
+        initialParsedObj: glmP5.parsedObj,
+        parseReply: parseP5ResponseReply,
+        buildMissingUserPrompt: buildMissingP5Prompt,
+        retrySpec: {
+          role: 'ADMIN_STEP1',
+          stage: `BAD_TESTIMONY_P5_R${afterRound}_GLM_MISSING`,
+          seat: 'btd_admin',
+          model: cfg.adminModel,
+          fam: cfg.adminFam,
+          maxTokens: cfg.adminMaxTokens,
+          temperature: cfg.adminTemperature,
+          timeoutMs: cfg.adminTimeoutMs,
+          stream: cfg.adminFam === 'zai',
+          systemPrompt: String(prompts.responseP5Prompt || ''),
+          requiredArrayKey: 'items',
+        },
+        addedCosts,
+        stepDeadlineMs,
+      }),
+      completeNumberedReaderReply({
+        cp: cappedCp,
+        transports,
+        expectedNums: expectedP5Nums,
+        initialParsedObj: lunaP5.parsedObj,
+        parseReply: parseP5ResponseReply,
+        buildMissingUserPrompt: buildMissingP5Prompt,
+        retrySpec: {
+          role: 'BACKUP_STEP1',
+          stage: `BAD_TESTIMONY_P5_R${afterRound}_LUNA_MISSING`,
+          seat: 'btd_backup',
+          model: cfg.backupModel,
+          fam: cfg.backupFam,
+          maxTokens: cfg.backupMaxCompletionTokens,
+          temperature: null,
+          timeoutMs: cfg.backupTimeoutMs,
+          stream: false,
+          systemPrompt: String(prompts.responseP5Prompt || ''),
+          requiredArrayKey: 'items',
+        },
+        addedCosts,
+        stepDeadlineMs,
+      }),
+    ]);
+
+    const unreadP5Nums = expectedP5Nums.filter(
+      n => !glmP5Completed.byNum.has(n) || !lunaP5Completed.byNum.has(n),
+    );
+    if (unreadP5Nums.length > 0) {
+      const readCount = expectedP5Nums.length - unreadP5Nums.length;
+      const p5NotReadNote = `RESPONSE CHECK AFTER ROUND ${afterRound}: ${readCount} of ${expectedP5Nums.length} earlier entry number(s) read; entry number(s) ${unreadP5Nums.join(', ')} not read after retry.`;
+      if (!readingNotes.includes(p5NotReadNote)) readingNotes.push(p5NotReadNote);
+      warnings.push(
+        `P5 after Round ${afterRound}: ${readCount}/${expectedP5Nums.length} earlier entries read by both readers after retry; not read=[${unreadP5Nums.join(', ')}] (GLM missing=[${glmP5Completed.stillMissing.join(', ')}], Luna missing=[${lunaP5Completed.stillMissing.join(', ')}]).`,
+      );
+    }
+
     ledger = applyP5ResponseUpdates(
       ledger,
-      parseP5ResponseReply(glmP5.parsedObj),
-      parseP5ResponseReply(lunaP5.parsedObj),
+      [...glmP5Completed.byNum.values()],
+      [...lunaP5Completed.byNum.values()],
       afterRound as 3 | 4,
       cappedRounds,
       lex.text,
@@ -2219,20 +2339,23 @@ export async function stagePhase2ReadingsStep2(
   // Sub-phase P4 (after Round 4 only): runs in its own bounded step, including `other_side_called_grants` (Item 14).
   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
   if (hasP4Work) {
-    await Promise.all(
+    const p4SideResults = await Promise.all(
       keystoneGrantsEntries.map(async ke => {
+        const sideWarnings: string[] = [];
+        const sideReadingNotes: string[] = [];
+        let sideDecision: Phase2KeystoneConcedeDecision | null = null;
+        let sideFailed = false;
         const candidateLines = [
           ...ke.grants,
           ...ke.other_side_called_grants,
           ...ke.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
         ].sort((a, b) => a.num - b.num);
-        if (candidateLines.length === 0) return;
-        const p4UserPrompt = buildUserPromptP4Keystone(
-          ke.side,
-          ke,
-          cappedRounds,
-          keystoneGrantsEntries.find(o => o.side !== ke.side) || null,
-        );
+        if (candidateLines.length === 0) {
+          return { sideDecision, sideReadingNotes, sideWarnings, sideFailed };
+        }
+        const expectedP4Nums = [...new Set(candidateLines.map(c => c.num))].sort((a, b) => a - b);
+        const otherKe = keystoneGrantsEntries.find(o => o.side !== ke.side) || null;
+        const p4UserPrompt = buildUserPromptP4Keystone(ke.side, ke, cappedRounds, otherKe);
         const [glmP4, lunaP4] = await Promise.all([
           callDashboardModelWithRetry(
             cappedCp,
@@ -2277,8 +2400,78 @@ export async function stagePhase2ReadingsStep2(
         ]);
 
         if (glmP4.record.attempt_status === 'OK' && lunaP4.record.attempt_status === 'OK') {
-          const gItems = parseP4KeystoneReply(glmP4.parsedObj);
-          const lByNum = new Map(parseP4KeystoneReply(lunaP4.parsedObj).map(x => [x.num, x]));
+          const buildMissingP4Prompt = (missingNums: number[]): string => {
+            const missingSet = new Set(missingNums);
+            const filteredKe = {
+              ...ke,
+              grants: ke.grants.filter(g => missingSet.has(g.num)),
+              other_side_called_grants: ke.other_side_called_grants.filter(g => missingSet.has(g.num)),
+              later_restated_keystone_lines: ke.later_restated_keystone_lines.filter(r => missingSet.has(r.num)),
+            };
+            return buildUserPromptP4Keystone(ke.side, filteredKe, cappedRounds, otherKe);
+          };
+          const [glmP4Completed, lunaP4Completed] = await Promise.all([
+            completeNumberedReaderReply({
+              cp: cappedCp,
+              transports,
+              expectedNums: expectedP4Nums,
+              initialParsedObj: glmP4.parsedObj,
+              parseReply: parseP4KeystoneReply,
+              buildMissingUserPrompt: buildMissingP4Prompt,
+              retrySpec: {
+                role: 'ADMIN_STEP1',
+                stage: `BAD_TESTIMONY_P4_${ke.side}_GLM_MISSING`,
+                seat: 'btd_admin',
+                model: cfg.adminModel,
+                fam: cfg.adminFam,
+                maxTokens: cfg.adminMaxTokens,
+                temperature: cfg.adminTemperature,
+                timeoutMs: cfg.adminTimeoutMs,
+                stream: cfg.adminFam === 'zai',
+                systemPrompt: String(prompts.keystoneP4Prompt || ''),
+                requiredArrayKey: 'items',
+              },
+              addedCosts,
+              stepDeadlineMs,
+            }),
+            completeNumberedReaderReply({
+              cp: cappedCp,
+              transports,
+              expectedNums: expectedP4Nums,
+              initialParsedObj: lunaP4.parsedObj,
+              parseReply: parseP4KeystoneReply,
+              buildMissingUserPrompt: buildMissingP4Prompt,
+              retrySpec: {
+                role: 'BACKUP_STEP1',
+                stage: `BAD_TESTIMONY_P4_${ke.side}_LUNA_MISSING`,
+                seat: 'btd_backup',
+                model: cfg.backupModel,
+                fam: cfg.backupFam,
+                maxTokens: cfg.backupMaxCompletionTokens,
+                temperature: null,
+                timeoutMs: cfg.backupTimeoutMs,
+                stream: false,
+                systemPrompt: String(prompts.keystoneP4Prompt || ''),
+                requiredArrayKey: 'items',
+              },
+              addedCosts,
+              stepDeadlineMs,
+            }),
+          ]);
+
+          const unreadP4Nums = expectedP4Nums.filter(
+            n => !glmP4Completed.byNum.has(n) || !lunaP4Completed.byNum.has(n),
+          );
+          if (unreadP4Nums.length > 0) {
+            const readCount = expectedP4Nums.length - unreadP4Nums.length;
+            sideReadingNotes.push(
+              `KEYSTONE CHECK AFTER ROUND ${afterRound} (${ke.side}): ${readCount} of ${expectedP4Nums.length} numbered line(s) read; line(s) ${unreadP4Nums.join(', ')} not read after retry.`,
+            );
+            sideWarnings.push(
+              `P4 after Round ${afterRound} (${ke.side}): ${readCount}/${expectedP4Nums.length} numbered lines read by both readers after retry; not read=[${unreadP4Nums.join(', ')}] (GLM missing=[${glmP4Completed.stillMissing.join(', ')}], Luna missing=[${lunaP4Completed.stillMissing.join(', ')}]).`,
+            );
+          }
+
           const yesNums: number[] = [];
           const ownKeys: BadTestimonyRoundKey[] =
             ke.side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
@@ -2287,20 +2480,22 @@ export async function stagePhase2ReadingsStep2(
           );
           const normKs = normalizeOverlapText(ke.keystone_line);
           const ksVerified = Boolean(normKs && ownSideTextNorm.includes(normKs));
-          for (const gi of gItems) {
-            const li = lByNum.get(gi.num);
-            if (gi.answer === 'YES' && li?.answer === 'YES') {
+          for (const num of expectedP4Nums) {
+            const gi = glmP4Completed.byNum.get(num);
+            const li = lunaP4Completed.byNum.get(num);
+            if (!gi || !li) continue;
+            if (gi.answer === 'YES' && li.answer === 'YES') {
               // The page's own line is looked up in the rounds, by its number: a reader copies it
               // back with the page's round tag and quotation marks, which no round holds.
-              const pageLine = candidateLines.find(c => c.num === gi.num)?.quote || '';
+              const pageLine = candidateLines.find(c => c.num === num)?.quote || '';
               const normLine = normalizeOverlapText(pageLine);
               const named =
                 p4ReplyNamesPageLine(gi.line, pageLine) && p4ReplyNamesPageLine(li.line, pageLine);
               if (named && normLine && ownSideTextNorm.includes(normLine)) {
-                yesNums.push(gi.num);
+                yesNums.push(num);
               } else {
-                warnings.push(
-                  `P4 after Round ${afterRound} (${ke.side}, line ${gi.num}): both readers answered YES, not entered: ${
+                sideWarnings.push(
+                  `P4 after Round ${afterRound} (${ke.side}, line ${num}): both readers answered YES, not entered: ${
                     named ? 'the line was not found in the rounds of its side' : 'a reader copied back a different line'
                   }.`,
                 );
@@ -2308,7 +2503,7 @@ export async function stagePhase2ReadingsStep2(
             }
           }
           if (yesNums.length > 0) {
-            keystoneDecisions.push({
+            sideDecision = {
               side: ke.side,
               keystone_id: ke.keystone_id,
               line_nums: yesNums,
@@ -2316,21 +2511,31 @@ export async function stagePhase2ReadingsStep2(
               luna_yes: true,
               line_verified_in_rounds: true,
               keystone_verified_in_rounds: ksVerified,
-            });
+            };
           }
         } else {
-          const roundNotCompletePrefix = `READING AFTER ROUND ${afterRound}: NOT COMPLETE.`;
-          if (!readingNotes.some(n => n.startsWith(roundNotCompletePrefix))) {
-            readingNotes.push(failNotice);
-          }
-          warnings.push(
+          sideFailed = true;
+          sideWarnings.push(
             `P4 after Round ${afterRound} incomplete for ${ke.side} (GLM=${glmP4.record.attempt_status}: ${
               glmP4.record.error || 'no error'
             }; Luna=${lunaP4.record.attempt_status}: ${lunaP4.record.error || 'no error'}).`,
           );
         }
+        return { sideDecision, sideReadingNotes, sideWarnings, sideFailed };
       }),
     );
+
+    const roundNotCompletePrefix = `READING AFTER ROUND ${afterRound}: NOT COMPLETE.`;
+    for (const r of p4SideResults) {
+      if (r.sideDecision) keystoneDecisions.push(r.sideDecision);
+      if (r.sideFailed && !readingNotes.some(n => n.startsWith(roundNotCompletePrefix))) {
+        readingNotes.push(failNotice);
+      }
+      for (const note of r.sideReadingNotes) {
+        if (!readingNotes.includes(note)) readingNotes.push(note);
+      }
+      warnings.push(...r.sideWarnings);
+    }
   }
 
   return finalizeStep2(ledger, keystoneDecisions);
