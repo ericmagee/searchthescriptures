@@ -5,6 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   applyP5ResponseUpdates,
+  buildKeystoneVsGrantsEntries,
+  buildUserPromptP4Keystone,
+  buildUserPromptP5Response,
   computePhase2ConcedeCounts,
   DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT,
   DASHBOARD_ADMIN_STEP1_PROMPT_SLOT,
@@ -22,6 +25,8 @@ import {
   PHASE2_READER_P1_PROMPT,
   PHASE2_RESPONSE_P5_PROMPT,
   PHASE2_SENDBACK_P3_PROMPT,
+  quotesContainEachOther,
+  resolveEffectiveCanonicalChecklist,
   resolveLinkIdForQuotedLine,
   validateCardsDeterministic,
   validateClass1DisputedGround,
@@ -31,10 +36,13 @@ import {
 import {
   deriveSeatOutcome,
   extractCanonicalChecklist,
+  parseJudgeLedgerJson,
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
+  computeBoundedAttemptTimeoutMs,
+  PHASE2_STEP_BUDGET_MS,
   runPhase2DualReadingsAfterRound,
   stageBadTestimonyDashboard,
   stageBadTestimonyDashboardStep2,
@@ -42,6 +50,7 @@ import {
   stagePhase2ReadingsStep2,
 } from '../orchestrator/stages_dashboard.ts';
 import {
+  executeFullAssumeCheck,
   runEarlyAssumeCheckForPhase2,
   stageMidDebateGrants,
   stagePrePanelAssumeAndSyn,
@@ -59,7 +68,7 @@ function md5(s: string): string {
   return crypto.createHash('md5').update(s, 'utf8').digest('hex');
 }
 
-function loadStoredCheckpoint(runKey: 'ts75' | 'ts76'): DebateCheckpoint {
+function loadStoredCheckpoint(runKey: 'ts70' | 'ts72' | 'ts73' | 'ts74' | 'ts75' | 'ts76'): DebateCheckpoint {
   const p = path.join(REPO_ROOT, 'inputs', runKey, 'checkpoint.json');
   const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as unknown;
   const raw = (Array.isArray(parsed) ? parsed[0] : parsed) as DebateCheckpoint & {
@@ -196,18 +205,29 @@ test('P88-2 (DEFECT-SLICE-A-1 REAL LINK BINDING): Binds real ts75 & ts76 CR1/CR2
     'D2',
   );
 
-  // ts75 DR2 (`### ANSWER: Matthew 1:18 -- C3 --`, `### ANSWER: Numbers 1:18 -- C2 --`, `### ANSWER: Romans 1:3 -- C1 --`)
+  // ts75 DR2 pre-DR3 (after Round 2, before DR3 exists: explicit `-- C3 --`, `-- C2 --`, `-- C1 --` headers bind C3/C2/C1;
+  // once DR3 exists, DEFECT-SLICE-A4-1 binds strictly via DR3's C1..Cm instead of stale DR1/DR2 numbering!)
+  const ts75PreDr3 = { CR1: ts75.rounds.CR1, CR2: ts75.rounds.CR2, DR1: ts75.rounds.DR1, DR2: ts75.rounds.DR2 };
+  assert.equal(
+    resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Matthew 1:18 -- C3'), ts75PreDr3, null).link_id,
+    'C3',
+  );
+  assert.equal(
+    resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Numbers 1:18 -- C2'), ts75PreDr3, null).link_id,
+    'C2',
+  );
+  assert.equal(
+    resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Romans 1:3 -- C1'), ts75PreDr3, null).link_id,
+    'C1',
+  );
+  // Post-DR3 check on ts75 DR2: Numbers 1:18 (unmatched in DR3) -> null; Matthew 1:18 (DR3 LINK 3) -> C3
   assert.equal(
     resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Matthew 1:18 -- C3'), ts75.rounds, cl75).link_id,
     'C3',
   );
   assert.equal(
     resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Numbers 1:18 -- C2'), ts75.rounds, cl75).link_id,
-    'C2',
-  );
-  assert.equal(
-    resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Romans 1:3 -- C1'), ts75.rounds, cl75).link_id,
-    'C1',
+    null,
   );
 
   // ts75 DR3 (`### LINK 1: SUPPORTED` .. `### LINK 6: SUPPORTED`)
@@ -691,10 +711,13 @@ test('P88-5 (DEFECT-SLICE-A-6 & A-7): Checkpointed Step1/Step2 splitting (R2/R3/
   assert.equal(sawEveryRoundLine, true);
   assert.equal(p2PromptAtR2, '', 'P2 must wait for dedicated Step 2');
 
-  // Step 2 -> runs P2 + P3 strictly capped to <= R2 (DEFECT-SLICE-A-6) and yields ROUND_D3!
-  const afterR2Step2 = await stagePhase2ReadingsStep2(afterR2Step1, transports, 2);
+  // Step 2a (P2) -> yields PHASE2_READINGS_R2_STEP2 (sub_phase=P3), Step 2b (P3) -> yields ROUND_D3!
+  const afterR2Step2a = await stagePhase2ReadingsStep2(afterR2Step1, transports, 2);
+  assert.equal(afterR2Step2a.stage_cursor, 'PHASE2_READINGS_R2_STEP2');
+  assert.equal(afterR2Step2a.bad_testimony_dashboard?.phase2_pending_step?.step2_sub_phase, 'P3');
+  const afterR2Step2 = await stagePhase2ReadingsStep2(afterR2Step2a, transports, 2);
   assert.equal(afterR2Step2.stage_cursor, 'ROUND_D3');
-  assert.ok(p2PromptAtR2.length > 0 && p3PromptAtR2.length > 0, 'P2 and P3 ran in Step 2');
+  assert.ok(p2PromptAtR2.length > 0 && p3PromptAtR2.length > 0, 'P2 and P3 ran in separate bounded Step 2 sub-phases');
   assert.equal(p2PromptAtR2.includes('DEFENDER ROUND 3 [CR3]'), false, 'DEFECT-SLICE-A-6: P2 at R2 must NOT leak CR3');
   assert.equal(p2PromptAtR2.includes('DEFENDER ROUND 4 [CR4]'), false, 'DEFECT-SLICE-A-6: P2 at R2 must NOT leak CR4');
   assert.equal(p3PromptAtR2.includes('DEFENDER ROUND 3 [CR3]'), false, 'DEFECT-SLICE-A-6: P3 at R2 must NOT leak CR3');
@@ -732,12 +755,18 @@ test('P88-5 (DEFECT-SLICE-A-6 & A-7): Checkpointed Step1/Step2 splitting (R2/R3/
     ),
   );
 
-  // R4 split: BAD_TESTIMONY_DASHBOARD -> BAD_TESTIMONY_DASHBOARD_STEP2 -> PANEL_BUILD,
+  // R4 split: BAD_TESTIMONY_DASHBOARD -> BAD_TESTIMONY_DASHBOARD_STEP2 (P2 -> P3 -> P4) -> PANEL_BUILD,
   // AND P4 strictly rejects opponent-side line (DEFECT-SLICE-A-6)!
   const afterR4Step1 = await stageBadTestimonyDashboard(cpOn, transports);
   assert.equal(afterR4Step1.stage_cursor, 'BAD_TESTIMONY_DASHBOARD_STEP2');
-  const afterR4Step2 = await stageBadTestimonyDashboardStep2(afterR4Step1, transports);
+  let afterR4Step2 = afterR4Step1;
+  let r4SubSteps = 0;
+  while (afterR4Step2.stage_cursor === 'BAD_TESTIMONY_DASHBOARD_STEP2' && r4SubSteps < 5) {
+    afterR4Step2 = await stageBadTestimonyDashboardStep2(afterR4Step2, transports);
+    r4SubSteps++;
+  }
   assert.equal(afterR4Step2.stage_cursor, 'PANEL_BUILD');
+  assert.ok(r4SubSteps >= 2, 'R4 Step 2 must checkpoint P2/P3 separately from P4');
   assert.equal(
     (afterR4Step2.bad_testimony_dashboard?.phase2_entered_conceded || []).length,
     0,
@@ -837,4 +866,798 @@ test('P88-6 (PART THREE #11 + 100% SWITCH-OFF PARITY): Post-R3 full ASSUME_CHECK
   const offDash = await stageBadTestimonyDashboard(cpOff, offTransports);
   assert.equal(offDash.stage_cursor, 'PANEL_BUILD');
   assert.equal(offCalls, 0);
+});
+
+// ============================================================================
+// Slice (a) Rev 4 Comprehensive Tests for ALL 19 W1/W4 Items (`WALL-16899`,
+// `WALL-16901`, `WALL-16902`, `WALL-16904`, `WALL-16906`) on Runs 70/72/73/74/77
+// ============================================================================
+
+test('P88-7 (ITEMS 1, 2, 3, 4): Run 74 DR1 C3->DR3 C6 unconditional re-bind, DR1/DR2 LINK n non-bind, Run 70 DR3 [premise m] 6/6, and empty canonical_checklist fallback', () => {
+  const ts70 = loadStoredCheckpoint('ts70');
+  const ts74 = loadStoredCheckpoint('ts74');
+
+  // Item 1: Run 74 R2 Challenger entry initially bound to DR1 C3 MUST unconditionally re-bind to DR3 C6 at R3 (keeping count!)
+  const r74R2 = { CR1: ts74.rounds.CR1, DR1: ts74.rounds.DR1, CR2: ts74.rounds.CR2, DR2: ts74.rounds.DR2 };
+  const r74R3 = { ...r74R2, CR3: ts74.rounds.CR3, DR3: ts74.rounds.DR3 };
+  const dr1C3Line = String(ts74.rounds.DR1)
+    .split(/\r?\n/)
+    .find(l => /Of the Spirit.*stands beside a father/i.test(l));
+  assert.ok(dr1C3Line, 'Run 74 DR1 C3 line must exist');
+  const r2Bound = resolveLinkIdForQuotedLine('CHALLENGER', 'DR1', dr1C3Line, r74R2, null);
+  assert.equal(r2Bound.link_id, 'C3', 'At R2 (no DR3), DR1 C3 binds to temporary DR1 C3');
+
+  const r2Entry: Phase2LedgerEntry = {
+    num: 1,
+    side: 'CHALLENGER',
+    round: 'DR1',
+    entered_after_round: 2,
+    line_pos_in_round: r2Bound.line_pos,
+    link_id: r2Bound.link_id,
+    quote: dr1C3Line,
+    class: 'CLASS 1',
+    card: mkEntry('CHALLENGER', 'DR1', dr1C3Line).card,
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 2,
+    laid_in_rounds: ['DR1', 'DR2'],
+    laid_quotes: [dr1C3Line, dr1C3Line],
+  };
+  const unmatchableEntry: Phase2LedgerEntry = {
+    ...r2Entry,
+    num: 2,
+    link_id: 'C3',
+    quote: 'Totally unrelated synthetic sentence with zero DR3 overlap tokens.',
+    laid_quotes: ['Totally unrelated synthetic sentence with zero DR3 overlap tokens.'],
+  };
+  const afterR3 = matchDualReaderEntries([], [], [r2Entry, unmatchableEntry], 3, r74R3, null);
+  assert.equal(afterR3[0].link_id, 'C6', 'Item 1: Run 74 R2 Challenger C3 MUST re-bind to DR3 C6');
+  assert.equal(afterR3[0].bound_from_dr3, true);
+  assert.equal(afterR3[0].count, 2, 'Item 1: count must be preserved across DR3 re-bind');
+  assert.equal(afterR3[1].link_id, null, 'Item 1: unmatched R2 Challenger entry must clear stale DR1 link_id to null');
+  assert.equal(afterR3[1].bound_from_dr3, true);
+
+  // DEFECT-SLICE-A4-1: fresh DR1/DR2 Challenger entry entered AFTER DR3 already exists MUST bind directly
+  // via DR3 (never stale DR1 DECLARED CHAIN numbers)!
+  const directDr1AtR3 = resolveLinkIdForQuotedLine('CHALLENGER', 'DR1', dr1C3Line, r74R3, null);
+  assert.equal(directDr1AtR3.link_id, 'C6', 'DEFECT-SLICE-A4-1: resolveLinkIdForQuotedLine on DR1 C3 with DR3 present MUST return C6');
+  const freshAtR3 = matchDualReaderEntries(
+    [mkEntry('CHALLENGER', 'DR1', dr1C3Line)],
+    [mkEntry('CHALLENGER', 'DR1', dr1C3Line)],
+    [],
+    3,
+    r74R3,
+    null,
+  );
+  assert.equal(freshAtR3[0].link_id, 'C6', 'DEFECT-SLICE-A4-1: fresh DR1 C3 entered at R3 MUST bind to C6');
+  assert.equal(freshAtR3[0].bound_from_dr3, true);
+  const dr2L4Lines74 = String(ts74.rounds.DR2 || '')
+    .split(/\r?\n/)
+    .filter(l => /\[L4\]/i.test(l) && l.trim().length > 40)
+    .slice(0, 4);
+  for (const ln of dr2L4Lines74) {
+    const bPre = resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', ln.trim(), r74R2, null);
+    const bPost = resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', ln.trim(), r74R3, null);
+    if (bPost.link_id) {
+      assert.notEqual(
+        bPost.link_id,
+        'C4',
+        `DEFECT-SLICE-A4-1: DR2 line "${ln.slice(0, 50)}" with DR3 present must use DR3 numbering (pre=${bPre.link_id}, post=${bPost.link_id})`,
+      );
+    }
+  }
+
+  // Item 2: In DR1/DR2, `## LINK 2` presses Defender's D2, NOT Challenger's C2 -> must NOT bind to C2!
+  const dr2Synth = {
+    CR1: 'DECLARED CHAIN\n1. D1: Alpha.\n2. D2: Beta.',
+    DR1: '## LINK 2: Pressing Defender D2\nThis press line attacks Defender link two with unrelated prose.\n\nDECLARED CHAIN\n1. C1: Seed proceeds from father loins according to flesh.\n2. C2: Joseph is named husband of Mary in Matthew.',
+    DR2: '## LINK 2: Answering Defender D2\nThis unrelated press line has no declared chain match whatsoever.',
+  };
+  const boundDr2Unmatched = resolveLinkIdForQuotedLine(
+    'CHALLENGER',
+    'DR2',
+    'This unrelated press line has no declared chain match whatsoever.',
+    dr2Synth,
+    null,
+  );
+  assert.equal(boundDr2Unmatched.link_id, null, 'Item 2: DR2 ## LINK 2 press heading must NOT bind Challenger line to C2');
+
+  // Item 3: Run 70 DR3 `## LINK n [premise m]: SUPPORTED` -> ALL 6/6 bind strictly to C<m>!
+  const dr3Lines70 = String(ts70.rounds.DR3 || '').split(/\r?\n/);
+  const checkedPremises: string[] = [];
+  for (let i = 0; i < dr3Lines70.length; i++) {
+    const hm = dr3Lines70[i].match(/^##\s+LINK\s+\d+\s+\[premise\s+(\d+)\]/i);
+    if (!hm) continue;
+    const expectedId = `C${hm[1]}`;
+    const sampleLine = dr3Lines70
+      .slice(i + 1, i + 10)
+      .find(l => l.trim().length > 35 && !/^#/.test(l.trim()));
+    assert.ok(sampleLine, `Expected sample body line under ${dr3Lines70[i]}`);
+    const bound = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', sampleLine.trim(), ts70.rounds, null);
+    assert.equal(bound.link_id, expectedId, `Item 3: "${dr3Lines70[i]}" must bind to ${expectedId}`);
+    checkedPremises.push(expectedId);
+  }
+  assert.deepEqual(checkedPremises, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'], 'Item 3: all 6 Run 70 DR3 premise links must bind 6/6');
+
+  // Item 4: Empty canonical_checklist falls back deterministically to extractCanonicalChecklist
+  const emptyChecklist = { defender_links: [], challenger_links: [], pressed_verses: [], collisions: [] };
+  const eff = resolveEffectiveCanonicalChecklist(ts70.rounds, emptyChecklist);
+  assert.ok(eff.defender_links.length >= 5 && eff.challenger_links.length >= 6);
+});
+
+test('P88-8 (ITEMS 5, 7, 18): Atomic rollback on P5/P1/P2/P3 failure, R4 P4 survival, early ACX error catch & POST_ROUND_STAGES', async () => {
+  const ts76 = loadStoredCheckpoint('ts76');
+
+  // Item 7a: Verify runner.ts includes all 4 PHASE2_READINGS_* stages in POST_ROUND_STAGES
+  const runnerSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'supabase', 'functions', 'debate-engine-ts', 'orchestrator', 'runner.ts'),
+    'utf8',
+  );
+  const postRoundBlock = runnerSrc.slice(
+    runnerSrc.indexOf('const POST_ROUND_STAGES = new Set'),
+    runnerSrc.indexOf('const GRANULAR_ROUND_MAP'),
+  );
+  for (const st of [
+    'PHASE2_READINGS_R2_STEP1',
+    'PHASE2_READINGS_R2_STEP2',
+    'PHASE2_READINGS_R3_STEP1',
+    'PHASE2_READINGS_R3_STEP2',
+  ]) {
+    assert.ok(postRoundBlock.includes(`'${st}'`), `Item 7a: ${st} must be in POST_ROUND_STAGES`);
+  }
+
+  // Item 7b: Early ASSUME_CHECK LLM failure is caught cleanly (never crashes debate)
+  const throwingTransports = makeMockTransports(async () => {
+    throw new Error('HTTP 503 upstream provider outage');
+  });
+  const earlyErr = await runEarlyAssumeCheckForPhase2({ ...ts76, assume_check: null }, throwingTransports, 3);
+  assert.deepEqual(earlyErr.notStatedLines, []);
+  assert.ok((earlyErr.warning || '').includes('caught'), 'Item 7b: early ACX error must be caught and reported as warning');
+
+  const cr1Quote = String(ts76.rounds.CR1)
+    .split(/\r?\n/)
+    .find(l => l.trim().length > 45 && !/^#/.test(l.trim()))!
+    .trim();
+  const validP1Json = JSON.stringify({
+    entries: [
+      {
+        run: ts76.run_token,
+        side: 'DEFENDER',
+        round: 'CR1',
+        quote: cr1Quote,
+        class: 'CLASS 3',
+        opened_round: 'CR1',
+        status_at_close: 'OPEN',
+        curing_quote: null,
+        card: {
+          l1_verse: 'Matthew 1:20',
+          l2_lexicon: { strong: 'G4905', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
+          l3_support: 'NONE_CITED',
+          l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: false, disputed_ground_used: null },
+          establishment: 'Mock CLASS 3 entry to exercise P2 and P3 failure rollback.',
+        },
+        reason: 'Mock P2/P3 rollback test entry.',
+      },
+    ],
+  });
+
+  const seededR2: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR2',
+    entered_after_round: 2,
+    line_pos_in_round: 5,
+    link_id: 'D1',
+    quote: 'Pre-existing R2 ledger row must remain untouched when reading fails.',
+    class: 'CLASS 2',
+    card: mkEntry('DEFENDER', 'CR2', 'Pre-existing').card,
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR2'],
+    laid_quotes: ['Pre-existing R2 ledger row must remain untouched when reading fails.'],
+  };
+
+  const makeR4Cp = (): DebateCheckpoint => ({
+    ...ts76,
+    canonical_checklist: null,
+    bad_testimony_dashboard: {
+      enabled: true,
+      zero_verdict_authority: true,
+      prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+      status: 'PART_A_ONLY',
+      config: { ...DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG, enabled: true, partAEnabled: true, readingsEnabled: true, concedeByCountEnabled: true },
+      keystone_grants_entries: buildKeystoneVsGrantsEntries(ts76.rounds, null),
+      admin_step1: null,
+      backup_step1: null,
+      admin_step1_validation: null,
+      backup_step1_validation: null,
+      missed_class1_candidates: [],
+      step2_skipped_reason: null,
+      backup_audit_step2: null,
+      backup_audit_flags: [],
+      admin_sendback_step2: null,
+      admin_sendback_decisions: [],
+      admin_sendback_missed_class1_decisions: [],
+      admin_step2_validation: null,
+      final_entries: [],
+      warnings: [],
+      sign_offs: [],
+      phase2_ledger: [seededR2],
+      phase2_entered_conceded: [],
+      phase2_reading_notes: [],
+      phase2_pending_step: null,
+      completed_at: null,
+    },
+    request: {
+      ...ts76.request,
+      bad_testimony_dashboard: { enabled: true, partAEnabled: true, readingsEnabled: true, concedeByCountEnabled: true },
+    },
+  });
+
+  // Helper testing each failure mode after Round 4: P5 fail (Item 18), P1 fail (Item 7c), P2 fail (Item 5), P3 fail (Item 5)
+  for (const failStage of ['P5', 'P1', 'P2', 'P3'] as const) {
+    let sawP4 = false;
+    let sawP2 = false;
+    let sawP3 = false;
+    let sawP1AfterP5Fail = false;
+    const t = makeMockTransports(async req => {
+      if (req.stage.includes('_P5_')) {
+        if (failStage === 'P5' && req.stage.includes('LUNA')) throw new Error('Simulated P5 failure');
+        // Mutate count to prove rollback if a later stage (P1/P2/P3) fails!
+        return {
+          text: JSON.stringify({
+            items: [{ num: 1, laid_again: 'YES', laid_quote: seededR2.quote, response: 'NONE', layers_round: null, response_quote: null, carries: 'NONE', why: 'laid again' }],
+          }),
+          finish_reason: 'stop',
+        };
+      }
+      if (req.stage.includes('_P1_')) {
+        if (failStage === 'P5') sawP1AfterP5Fail = true;
+        if (failStage === 'P1' && req.stage.includes('GLM')) throw new Error('Simulated P1 failure');
+        return { text: validP1Json, finish_reason: 'stop' };
+      }
+      if (req.stage.includes('_P2_')) {
+        sawP2 = true;
+        if (failStage === 'P2') throw new Error('Simulated P2 failure');
+        return {
+          text: JSON.stringify({
+            flags: [{ step1_idx: 0, flag_type: 'FLAG_FALSE_POSITIVE', reason_code: 'TEST', evidence_quote: cr1Quote, suggested_curing_quote: null, explanation: 'test flag to trigger P3' }],
+          }),
+          finish_reason: 'stop',
+        };
+      }
+      if (req.stage.includes('_P3_')) {
+        sawP3 = true;
+        if (failStage === 'P3') throw new Error('Simulated P3 failure');
+        return { text: JSON.stringify({ decisions: [{ step1_idx: 0, action: 'KEEP', rationale: 'keep', updated_entry: null }] }), finish_reason: 'stop' };
+      }
+      if (req.stage.includes('_P4_')) {
+        sawP4 = true;
+        return { text: JSON.stringify({ items: [] }), finish_reason: 'stop' };
+      }
+      return { text: '{}', finish_reason: 'stop' };
+    });
+
+    const res = await runPhase2DualReadingsAfterRound(makeR4Cp(), t, 4, []);
+    const dash = res.bad_testimony_dashboard!;
+    assert.equal(sawP4, true, `Items 5/7c/18: P4 MUST still run after R4 ${failStage} failure`);
+    if (failStage === 'P2') assert.equal(sawP2, true, 'Item 5: P2 must actually execute before failing');
+    if (failStage === 'P3') assert.equal(sawP3, true, 'Item 5: P3 must actually execute before failing');
+    if (failStage === 'P5') {
+      assert.equal(sawP1AfterP5Fail, false, 'Item 18: P1 must NOT run/enter when P5 already failed');
+    }
+    assert.ok(
+      (dash.phase2_reading_notes || []).some(n => n.includes('READING AFTER ROUND 4: NOT COMPLETE.')),
+      `Items 5/18: NOT COMPLETE notice must be emitted when ${failStage} fails`,
+    );
+    assert.equal(dash.phase2_ledger?.length, 1, `Items 5/18: 0 new entries may enter when ${failStage} fails`);
+    assert.equal(dash.phase2_ledger?.[0].count, 1, `Items 5/18: seeded entry count must stay rolled back at 1 when ${failStage} fails`);
+  }
+});
+
+test('P88-9 (ITEM 6 & WALL-16901 E): Attempt timeout clamping to step budget + checkpointed sub-phase real timing', async () => {
+  const now = 1_000_000;
+  // Clamping: 300s spec clamped to 110s when only 120s remain (10s cushion)
+  const clamped = computeBoundedAttemptTimeoutMs(300_000, now + 120_000, now);
+  assert.equal(clamped.timeoutMs, 110_000);
+  // Floor: never below 15s for attempt 1
+  const floored = computeBoundedAttemptTimeoutMs(300_000, now + 15_000, now);
+  assert.equal(floored.timeoutMs, 15_000);
+  // Budget constant strictly inside Vercel Pro 800s ceiling
+  assert.equal(PHASE2_STEP_BUDGET_MS, 700_000);
+
+  // Real step elapsed timing on stored Run 76 across checkpointed Step 1 -> Step 2 (P2 -> P3 -> P4)
+  const ts76 = loadStoredCheckpoint('ts76');
+  const observedTimeouts: number[] = [];
+  const stepTimings: Array<{ step: string; ms: number }> = [];
+  const t = makeMockTransports(async req => {
+    if (typeof req.timeout_ms === 'number') observedTimeouts.push(req.timeout_ms);
+    if (req.stage.includes('_P1_')) return { text: JSON.stringify({ entries: [] }), finish_reason: 'stop' };
+    return { text: JSON.stringify({ items: [], flags: [], decisions: [] }), finish_reason: 'stop' };
+  });
+  const cpOn: DebateCheckpoint = {
+    ...ts76,
+    bad_testimony_dashboard: null,
+    request: { ...ts76.request, bad_testimony_dashboard: { enabled: true, partAEnabled: true, readingsEnabled: true } },
+  };
+  const t0 = Date.now();
+  const s1 = await stagePhase2ReadingsStep1(cpOn, t, 4, []);
+  stepTimings.push({ step: 'R4_STEP1_P1', ms: Date.now() - t0 });
+  const t1 = Date.now();
+  const s2a = await stagePhase2ReadingsStep2(s1, t, 4);
+  stepTimings.push({ step: 'R4_STEP2_P2', ms: Date.now() - t1 });
+  const t2 = Date.now();
+  const s2b = await stagePhase2ReadingsStep2(s2a, t, 4);
+  stepTimings.push({ step: 'R4_STEP2_P4', ms: Date.now() - t2 });
+  assert.equal(s2b.stage_cursor, 'PANEL_BUILD');
+  assert.ok(observedTimeouts.length >= 2 && observedTimeouts.every(ms => ms <= PHASE2_STEP_BUDGET_MS));
+  assert.ok(stepTimings.every(st => st.ms < PHASE2_STEP_BUDGET_MS));
+});
+
+test('P88-10 (ITEM 8 & WALL-16901 E): Shared executeFullAssumeCheck without Round 4 runs four-layer checks, format retries, and emits E-ASSUME/E-PRESS log rows', async () => {
+  const ts74 = loadStoredCheckpoint('ts74');
+  // Strip Round 4 completely to prove post-R3 ASSUME_CHECK without R4 produces full rows
+  const cpNoR4: DebateCheckpoint = {
+    ...ts74,
+    assume_check: null,
+    enforcer_log: [],
+    enforcer_state: undefined,
+    rounds: {
+      CR1: ts74.rounds.CR1,
+      DR1: ts74.rounds.DR1,
+      CR2: ts74.rounds.CR2,
+      DR2: ts74.rounds.DR2,
+      CR3: ts74.rounds.CR3,
+      DR3: ts74.rounds.DR3,
+      CR4: '',
+      DR4: '',
+    },
+  };
+  let formatRetryCalls = 0;
+  const mockT = makeMockTransports(async req => {
+    if (req.stage.includes('FORMAT_RETRY')) {
+      formatRetryCalls++;
+      return {
+        text:
+          'ASSUME-CHECK: DEFENDER PREMISE 1 -- FACT 1 "Mary descends from David" -- NOT STATED -- ' +
+          '[L1] Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name [was] Mary." | ' +
+          '[L2] none | [L3] Luke 2:4 "because he was of the house and lineage of David" | ' +
+          '[L4] No verse quoted names Mary as of David.',
+        finish_reason: 'stop',
+      };
+    }
+    // Deliberately return missing-four-layers reply on first pass to trigger shared format retry!
+    return {
+      text:
+        'ASSUME-CHECK: DEFENDER PREMISE 1 -- FACT 1 "Mary descends from David" -- NOT STATED -- Unstated in text.\n' +
+        'PRESS-CHECK: DEFENDER PREMISE 1 -- Matthew 1:18 -- FOOTED -- ' +
+        '[L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost." | ' +
+        '[L2] none | [L3] Matthew 1:24 "took unto him his wife" | ' +
+        '[L4] Verse quoted directly in press.',
+      finish_reason: 'stop',
+    };
+  });
+
+  const earlyR3 = await runEarlyAssumeCheckForPhase2(cpNoR4, mockT, 3);
+  assert.ok(formatRetryCalls >= 2, 'Item 8: shared executeFullAssumeCheck must execute Copy 1 & Copy 2 format retries at R3');
+  const eAssumeRows = earlyR3.cp.enforcer_log.filter(r => r.rule === 'E-ASSUME');
+  const ePressRows = earlyR3.cp.enforcer_log.filter(r => r.rule === 'E-PRESS');
+  const eRetryRows = earlyR3.cp.enforcer_log.filter(r => r.rule === 'E-ASSUME-FORMAT-RETRY');
+  assert.ok(eAssumeRows.length >= 1, 'Item 8: E-ASSUME log rows must be written at R3');
+  assert.ok(ePressRows.length >= 1, 'Item 8: E-PRESS log rows must be written at R3');
+  assert.ok(eRetryRows.length >= 2, 'Item 8: E-ASSUME-FORMAT-RETRY log rows must be written at R3');
+  assert.equal(earlyR3.cp.enforcer_state?.acx_log?.length, earlyR3.cp.enforcer_log.length);
+  assert.ok(earlyR3.notStatedLines.some(l => l.includes('Mary descends from David')));
+
+  // Verify direct executeFullAssumeCheck export & $0 reuse in stagePrePanelAssumeAndSyn
+  assert.equal(typeof executeFullAssumeCheck, 'function');
+  let postR4Calls = 0;
+  const zeroCallT = makeMockTransports(async req => {
+    if (req.stage.startsWith('ASSUME_CHECK')) postR4Calls++;
+    return { text: '', finish_reason: 'stop' };
+  });
+  const reused = await stagePrePanelAssumeAndSyn(earlyR3.cp, zeroCallT);
+  assert.equal(postR4Calls, 0, 'Item 8: stagePrePanelAssumeAndSyn must reuse post-R3 result at $0');
+  assert.deepEqual(reused.assume_check, earlyR3.cp.assume_check);
+});
+
+test('P88-11 (ITEMS 9, 10, 11, 12, 13): Strict containment reader match, narrow CLASS 4 dedup, CORRECTED_BY_SIDE re-entry, no double DISPUTED row & strict concede_answers enum', () => {
+  const synthRounds = {
+    CR1: 'DECLARED CHAIN\n1. D1: First claim alpha.\n2. D2: Second claim beta.',
+    CR2:
+      '## D1\n' +
+      'Prefix alpha: the husband and wife stood together inside the house before the ceremony began and suffix one.\n' +
+      'Prefix beta: the husband and wife stood together inside the house before the ceremony began and suffix two.\n' +
+      'Distinct class4 line laid later under D1 that contradicts an earlier narrow point.',
+    CR3: '## D1\nRe-laid faulty line that had been self-corrected earlier in round two.',
+  };
+  const cl = extractCanonicalChecklist(synthRounds);
+
+  // Item 9: 8-word overlap WITHOUT containment must NOT match between GLM and Luna!
+  const qA = 'Prefix alpha: the husband and wife stood together inside the house before the ceremony began and suffix one.';
+  const qB = 'Prefix beta: the husband and wife stood together inside the house before the ceremony began and suffix two.';
+  assert.equal(entriesOverlapSameLine(qA, [qB]), true, '8-word dedup helper still detects 8-word overlap');
+  assert.equal(quotesContainEachOther(qA, qB), false, 'Item 9: strict containment must be FALSE');
+  const item9Ledger = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qA, 'CLASS 2')],
+    [mkEntry('DEFENDER', 'CR2', qB, 'CLASS 2')],
+    [],
+    2,
+    synthRounds,
+    cl,
+  );
+  assert.equal(item9Ledger.every(e => e.status === 'DISPUTED'), true, 'Item 9: non-contained 8-word lines must NOT dual-match into OPEN');
+
+  // Item 10: CLASS 4 on same link D1 as an existing WITHDRAWN entry (with different quote) must NOT be suppressed!
+  const existingWithdrawn: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR2',
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: 'D1',
+    quote: 'Original withdrawn sentence about something totally separate.',
+    class: 'CLASS 2',
+    card: mkEntry('DEFENDER', 'CR2', 'Original').card,
+    status: 'WITHDRAWN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR2'],
+    laid_quotes: ['Original withdrawn sentence about something totally separate.'],
+  };
+  const qC4 = 'Distinct class4 line laid later under D1 that contradicts an earlier narrow point.';
+  const gC4 = {
+    ...mkEntry('DEFENDER', 'CR2', qC4, 'CLASS 4'),
+    reason: 'Original withdrawn sentence about something totally separate is mentioned in reason.',
+  };
+  const lC4 = mkEntry('DEFENDER', 'CR2', qC4, 'CLASS 4');
+  const item10Ledger = matchDualReaderEntries([gC4], [lC4], [existingWithdrawn], 3, synthRounds, cl);
+  assert.equal(item10Ledger.length, 2, 'Item 10: CLASS 4 with distinct quote must NOT be suppressed by reason overlap or link-wide WITHDRAWN');
+  assert.equal(item10Ledger[1].status, 'OPEN');
+
+  // Item 11: Self-corrected (CORRECTED_BY_SIDE) line re-laid in later round MUST enter cleanly!
+  const qSelfCorr = 'Re-laid faulty line that had been self-corrected earlier in round two.';
+  const existingSelfCorr: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR2',
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: 'D1',
+    quote: qSelfCorr,
+    class: 'CLASS 2',
+    card: mkEntry('DEFENDER', 'CR2', qSelfCorr).card,
+    status: 'CORRECTED_BY_SIDE',
+    dispute_kind: null,
+    count: 0,
+    laid_in_rounds: ['CR2'],
+    laid_quotes: [qSelfCorr],
+  };
+  const item11Ledger = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR3', qSelfCorr, 'CLASS 2')],
+    [mkEntry('DEFENDER', 'CR3', qSelfCorr, 'CLASS 2')],
+    [existingSelfCorr],
+    3,
+    synthRounds,
+    cl,
+  );
+  assert.equal(item11Ledger.length, 2, 'Item 11: re-laid line after CORRECTED_BY_SIDE must enter cleanly');
+  assert.equal(item11Ledger[1].status, 'OPEN');
+  assert.equal(item11Ledger[1].count, 1);
+
+  // Item 12: No double row after DISPUTED (repeat mismatch stays 1 row; later dual agreement upgrades in place!)
+  const firstMismatch = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qA, 'CLASS 2')],
+    [],
+    [],
+    2,
+    synthRounds,
+    cl,
+  );
+  assert.equal(firstMismatch.length, 1);
+  assert.equal(firstMismatch[0].status, 'DISPUTED');
+  const repeatMismatch = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qA, 'CLASS 2')],
+    [],
+    firstMismatch,
+    3,
+    synthRounds,
+    cl,
+  );
+  assert.equal(repeatMismatch.length, 1, 'Item 12: repeat mismatch must NOT create a second DISPUTED row');
+  const upgradedToOpen = matchDualReaderEntries(
+    [mkEntry('DEFENDER', 'CR2', qA, 'CLASS 2')],
+    [mkEntry('DEFENDER', 'CR2', qA, 'CLASS 2')],
+    repeatMismatch,
+    3,
+    synthRounds,
+    cl,
+  );
+  assert.equal(upgradedToOpen.length, 1, 'Item 12: later dual agreement must upgrade ENTRY_MISMATCH in place (0 double rows!)');
+  assert.equal(upgradedToOpen[0].status, 'OPEN');
+  assert.equal(upgradedToOpen[0].count, 1);
+
+  // Item 13: parseJudgeLedgerJson must NEVER coerce invalid/blank concede_answers.answer to 'AGREE'
+  const parsedLedger = parseJudgeLedgerJson(
+    JSON.stringify({
+      links: [{ id: 'D1', side: 'DEFENDER', status: 'STANDS' }],
+      answer_checks: [],
+      collisions: [],
+      concede_answers: [
+        { id: 'D1', answer: 'AGREE' },
+        { id: 'D2', answer: 'OVERRIDE' },
+        { id: 'D3', answer: '' },
+        { id: 'D4', answer: 'CONCEDE' },
+        { id: 'D5' },
+      ],
+    }),
+  );
+  assert.ok(parsedLedger);
+  assert.deepEqual(
+    (parsedLedger.concede_answers || []).map(x => `${x.id}:${x.answer}`),
+    ['D1:AGREE', 'D2:OVERRIDE'],
+    'Item 13: invalid/blank concede_answers must be omitted, never fabricated as AGREE',
+  );
+  assert.equal(
+    (parsedLedger.parse_defects || []).filter(d => d.reason.includes('concede_answers')).length,
+    3,
+    'Item 13: all 3 invalid concede_answers must be flagged in parse_defects',
+  );
+});
+
+test('P88-12 (ITEMS 14, 15a, 15b & WALL-16906): Exact stored-run Part A & P4 checks across Runs 70, 72, 73, 74, and Run 77', () => {
+  const ts70 = loadStoredCheckpoint('ts70');
+  const ts72 = loadStoredCheckpoint('ts72');
+  const ts73 = loadStoredCheckpoint('ts73');
+  const ts74 = loadStoredCheckpoint('ts74');
+
+  // Item 14: Exact `other_side_called_grants` counts on Runs 72 (7), 73 (12), 74 (15) AND included in P4 prompt!
+  const ks72 = buildKeystoneVsGrantsEntries(ts72.rounds, null);
+  const ks73 = buildKeystoneVsGrantsEntries(ts73.rounds, null);
+  const ks74 = buildKeystoneVsGrantsEntries(ts74.rounds, null);
+  assert.equal(ks72[0].other_side_called_grants.length, 7, 'Item 14: Run 72 Defender other_side_called_grants === 7');
+  assert.equal(ks73[1].other_side_called_grants.length, 12, 'Item 14: Run 73 Challenger other_side_called_grants === 12');
+  assert.equal(ks74[0].other_side_called_grants.length, 15, 'Item 14: Run 74 Defender other_side_called_grants === 15');
+
+  const p4Prompt72 = buildUserPromptP4Keystone('DEFENDER', ks72[0], ts72.rounds);
+  for (const og of ks72[0].other_side_called_grants) {
+    assert.ok(p4Prompt72.includes(`${og.num}. [${og.round}]`), `Item 14: P4 prompt must include other_side_called_grant #${og.num}`);
+  }
+
+  // Item 15(a): Run 72 [DR2]/[DR3] verse-only `[L3] Romans 1:3` excluded; Run 70 `-- MEANS:` excluded
+  const ks70 = buildKeystoneVsGrantsEntries(ts70.rounds, null);
+  assert.equal(
+    ks72[1].later_restated_keystone_lines.some(r => /^\[L[1-3]\]\s+Romans\s+1:3/i.test(r.line.replace(/[*_`]+/g, ''))),
+    false,
+    'Item 15(a): Run 72 verse-only [L3] Romans 1:3 lines must be excluded from later_restated_keystone_lines',
+  );
+  assert.equal(
+    ks70[1].later_restated_keystone_lines.some(r => /--\s*MEANS\s*:/i.test(r.line)),
+    false,
+    'Item 15(a): -- MEANS: lines must be excluded from later_restated_keystone_lines',
+  );
+
+  // Item 15(b) + WALL-16906: Run 73 charges 25 & 26 stay; Run 74 charges 28, 29, 30 stay!
+  assert.equal(ks73[1].opponent_contradiction_charges.length, 2, 'Item 15(b): Run 73 charges 25 & 26 must stay');
+  assert.equal(ks74[0].opponent_contradiction_charges.length, 3, 'Item 15(b) / WALL-16906: Run 74 charges 28, 29, 30 must all stay');
+  assert.ok(
+    ks74[0].opponent_contradiction_charges.some(c => c.quote.includes('Christ had no biological father. No man begat him.')),
+    'WALL-16906: Run 74 charge 30 multi-sentence quotation must stay under keystoneCharges',
+  );
+
+  // Run 77 stored lines (test BOTH verbatim synthetic mirror for portable CI AND live scratch/ts77/rounds.json when present)
+  const r77Minimal: Record<string, string> = {
+    CR1:
+      'DECLARED CHAIN\n' +
+      '6. Christ had no biological father: no man begat him. Footing: [L1] Luke 1:34; [L2] know; [L3] Luke 1:35, Matthew 1:18, Matthew 1:20.',
+    CR2:
+      '**[L4]** Putting her away would leave her with child and without a husband, which deepens the shame.\n' +
+      '**[L4]** Loins reach down many generations. Romans 1:3 requires David\'s seed "according to the flesh", and the conception is of the Holy Ghost.',
+    CR3:
+      '**[L4]** He is David\'s seed in the flesh. The human source of his birth is Mary.\n' +
+      '- Romans 1:3: "made of the seed of David according to the flesh". I hold this, and answer it under Link 5.\n' +
+      '- Matthew 1:19: "not willing to make her a publick example, was minded to put her away privily." "Privily" is how he would limit exposure.',
+    CR4:
+      '[L4] "No man begat him" and "David\'s seed in the flesh" hold together because David is a forefather.\n' +
+      '[L4] Putting away is the ending of the bond; "privily" is the manner of it, which limits her exposure.',
+    DR1:
+      'DECLARED CHAIN\n' +
+      '6. C6: Yes, Christ had a biological father: Joseph of the house of David, and according to the flesh he is the fruit of David\'s loins through him.',
+    DR2:
+      '## OPPONENT\'S GRANTS\n' +
+      'MY OPPONENT GRANTS OF IT: [CR3] "He is David\'s seed in the flesh."\n' +
+      '2 Samuel 7:12 "which shall proceed out of thy bowels" -- MEANS: the seed proceeds from a father.\n' +
+      'Acts 2:30 "of the fruit of his loins, according to the flesh" -- MEANS: Davidic seed through a biological father.\n' +
+      '## OPPONENT\'S CONTRADICTIONS\n' +
+      '- [CR1] "Christ had no biological father: no man begat him." stands against [CR2] "Loins reach down many generations." (D6)',
+    DR3:
+      '## OPPONENT\'S GRANTS\n' +
+      '- [CR3] "I hold this, and answer it under Link 5." (D5)\n' +
+      '## OPPONENT\'S CONTRADICTIONS\n' +
+      '- [CR1] "Christ had no biological father: no man begat him." stands against [CR3] "He is David\'s seed in the flesh." (D6)\n' +
+      '- [CR2] "Putting her away would leave her with child and without a husband, which deepens the shame." stands against [CR3] ""Privily" is how he would limit exposure." (D6)',
+    DR4:
+      '## OPPONENT\'S CONTRADICTIONS\n' +
+      'X1 LINK 6 | EARLIER [CR1] "Christ had no biological father: no man begat him." | CLOSING [CR4] ""No man begat him" and "David\'s seed in the flesh" hold together"\n' +
+      'X4 LINK 6 | EARLIER [CR2] "Putting her away would leave her with child and without a husband, which deepens the shame." | CLOSING [CR4] ""privily" is the manner of it"\n' +
+      '## Closing\n' +
+      '**Answer: Yes, Christ had a biological father. He was Joseph of the house of David, who knew Mary his wife within the espousal.**',
+  };
+  const ks77Min = buildKeystoneVsGrantsEntries(r77Minimal, null);
+  assert.equal(ks77Min[0].opponent_contradiction_charges.length, 3, 'Item 15(b): Run 77 charges 19, 20, 22 stay under keystone');
+  assert.equal(ks77Min[0].other_link_charges.length, 2, 'Item 15(b): Run 77 charges 21 & 23 move out to otherLinkCharges (none dropped!)');
+  assert.ok(
+    ks77Min[1].later_restated_keystone_lines.some(r => r.round === 'DR4' && r.line.includes('Answer: Yes, Christ had a biological father')),
+    'Item 15(a): Run 77 [DR4] "Answer: Yes, Christ had a biological father..." must be captured even with 0 grants',
+  );
+  assert.equal(
+    ks77Min[1].later_restated_keystone_lines.some(r => /--\s*MEANS\s*:/i.test(r.line)),
+    false,
+    'Item 15(a): Run 77 [DR2] -- MEANS: lines must be excluded',
+  );
+  const p4Prompt77Min = buildUserPromptP4Keystone('DEFENDER', ks77Min[0], r77Minimal);
+  assert.ok(p4Prompt77Min.includes("He is David's seed in the flesh."));
+  assert.ok(p4Prompt77Min.includes('I hold this, and answer it under Link 5.'));
+
+  // If full scratch/ts77/rounds.json exists on disk, verify exact full-run counts too!
+  const ts77Path = path.resolve(
+    'C:/Users/ericm/.gemini/antigravity/brain/70379d65-e2ed-441e-b406-b3a1b825617b/scratch/ts77/rounds.json',
+  );
+  if (fs.existsSync(ts77Path)) {
+    const raw77 = JSON.parse(fs.readFileSync(ts77Path, 'utf8')) as { result?: string };
+    const s77 = String(raw77.result || '');
+    const row77 = JSON.parse(s77.slice(s77.indexOf('[{'), s77.lastIndexOf('}]') + 2))[0] as Record<string, string>;
+    const fullR77 = {
+      CR1: row77.claude_r1,
+      CR2: row77.claude_r2,
+      CR3: row77.engine_r3,
+      CR4: row77.defender_r4,
+      DR1: row77.engine_r1,
+      DR2: row77.engine_r2,
+      DR3: row77.challenger_r3,
+      DR4: row77.challenger_r4,
+    };
+    const ks77Full = buildKeystoneVsGrantsEntries(fullR77, null);
+    assert.equal(ks77Full[0].other_side_called_grants.length, 8, 'Item 14: Full Run 77 other_side_called_grants === 8');
+    assert.equal(ks77Full[0].opponent_contradiction_charges.length, 3, 'Item 15(b): Full Run 77 3 keystone charges stay (19, 20, 22)');
+    assert.equal(ks77Full[0].other_link_charges.length, 12, 'Item 15(b): Full Run 77 old 21 & 23 moved to otherLinkCharges (10 -> 12, none dropped)');
+    assert.equal(ks77Full[1].later_restated_keystone_lines.length, 1, 'Item 15(a): Full Run 77 Challenger has exact 1 [DR4] Answer restatement');
+    assert.ok(ks77Full[1].later_restated_keystone_lines[0].line.includes('Answer: Yes, Christ had a biological father'));
+  }
+});
+
+test('P88-13 (ITEMS 16, 17, 19): CLASS 3 lexicon cure in P5, P5 prior-action + intervening round, DISPUTED restore guard & separate line_nums/page_line_nums', () => {
+  const synthRounds = {
+    CR1: 'Round 1 text with G3933 parthenos.',
+    CR2: 'Round 2 text.',
+    CR3: 'Round 3 text where side withdrew its extra gloss.',
+    CR4: 'Round 4 text quoting G3933 a maiden; by implication, an unmarried daughter:--virgin.',
+  };
+  const servedLexSheet =
+    '[L2] SERVED LEXICON SHEET:\nG3933 parthenos: a maiden; by implication, an unmarried daughter:--virgin\n';
+
+  // Item 16: CLASS 3 entry cured by SERVED LEXICON SHEET in P5 even when layers_round is null!
+  const c3Entry: Phase2LedgerEntry = {
+    num: 1,
+    side: 'DEFENDER',
+    round: 'CR1',
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: 'D3',
+    quote: 'parthenos means a woman who has never known a man',
+    class: 'CLASS 3',
+    card: mkEntry('DEFENDER', 'CR1', 'parthenos').card,
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR1'],
+    laid_quotes: ['parthenos means a woman who has never known a man'],
+  };
+  const lexQuote = 'G3933 parthenos: a maiden; by implication, an unmarried daughter:--virgin';
+  const p5C3Item = {
+    num: 1,
+    laid_again: 'NO' as const,
+    laid_quote: null,
+    response: 'ANSWERED' as const,
+    layers_round: null,
+    response_quote: lexQuote,
+    carries: 'CARRIES',
+    why: 'Quoted exact entry from SERVED LEXICON SHEET.',
+  };
+  // Item 16 + DEFECT-SLICE-A4-2:
+  // (a) Negative control at Round 3: CR3 does NOT quote G3933/gloss -> must STAY OPEN (count=1), NOT falsely clear!
+  const afterR3NoLexInRound = applyP5ResponseUpdates([c3Entry], [p5C3Item], [p5C3Item], 3, synthRounds, servedLexSheet);
+  assert.equal(
+    afterR3NoLexInRound[0].status,
+    'OPEN',
+    'DEFECT-SLICE-A4-2: CLASS 3 must NOT clear at Round 3 when CR3 never quoted the lexicon entry',
+  );
+  assert.equal(afterR3NoLexInRound[0].count, 1);
+
+  // (b) Positive control at Round 4: CR4 DOES quote G3933 gloss from SERVED LEXICON SHEET -> clears to ANSWERED ('LEXICON')!
+  const afterLexCure = applyP5ResponseUpdates([c3Entry], [p5C3Item], [p5C3Item], 4, synthRounds, servedLexSheet);
+  assert.equal(afterLexCure[0].status, 'ANSWERED', 'Item 16: CLASS 3 must clear to ANSWERED at R4 when CR4 quotes SERVED LEXICON SHEET');
+  assert.equal(afterLexCure[0].count, 0);
+  assert.equal(afterLexCure[0].response_layers_round, 'LEXICON');
+
+  // Item 17 + DEFECT-SLICE-A4-2: P5 user prompt includes SERVED LEXICON SHEET, response_round + response_quote AND intervening round [CR3]!
+  const withdrawnR2Entry: Phase2LedgerEntry = {
+    ...c3Entry,
+    num: 2,
+    status: 'WITHDRAWN',
+    response_round: 'CR3',
+    response_quote: 'I withdraw my gloss from Round 1.',
+  };
+  const p5PromptR4 = buildUserPromptP5Response([withdrawnR2Entry], 4, synthRounds, servedLexSheet);
+  assert.ok(p5PromptR4.includes('SERVED LEXICON SHEET:'), 'DEFECT-SLICE-A4-2: P5 prompt must include SERVED LEXICON SHEET');
+  assert.ok(p5PromptR4.includes('G3933 parthenos:'), 'DEFECT-SLICE-A4-2: P5 prompt must include lexicon entries');
+  assert.ok(p5PromptR4.includes('response_round=[CR3]'), 'Item 17: P5 must print response_round');
+  assert.ok(p5PromptR4.includes('response_quote="I withdraw my gloss from Round 1."'), 'Item 17: P5 must print response_quote');
+  assert.ok(p5PromptR4.includes('INTERVENING ROUND(S) AFTER ENTRY (CR3)'), 'Item 17: P5 must send intervening round CR3');
+  assert.ok(p5PromptR4.includes('Round 3 text where side withdrew its extra gloss.'));
+
+  // Item 19a: DISPUTED entry where BOTH readers say ANSWERED (but layers unverified) must NOT restore to count!
+  const disputedEntry: Phase2LedgerEntry = {
+    ...c3Entry,
+    num: 3,
+    class: 'CLASS 2',
+    status: 'DISPUTED',
+    dispute_kind: 'ANSWER_DISPUTED',
+    count: 0,
+    prior_count_before_dispute: 2,
+  };
+  const unverifiedAnsItem = {
+    num: 3,
+    laid_again: 'NO' as const,
+    laid_quote: null,
+    response: 'ANSWERED' as const,
+    layers_round: 'CR1',
+    response_quote: 'Nonexistent quote not found in CR1 at all.',
+    carries: 'CARRIES',
+    why: 'Both readers said answered.',
+  };
+  const stayedDisputed = applyP5ResponseUpdates([disputedEntry], [unverifiedAnsItem], [unverifiedAnsItem], 4, synthRounds);
+  assert.equal(stayedDisputed[0].status, 'DISPUTED', 'Item 19a: DISPUTED must NOT restore when both readers said ANSWERED (layers unverified)');
+  assert.equal(stayedDisputed[0].count, 0);
+
+  const bothNotAnsItem = {
+    num: 3,
+    laid_again: 'NO' as const,
+    laid_quote: null,
+    response: 'NONE' as const,
+    layers_round: null,
+    response_quote: null,
+    carries: 'NONE',
+    why: 'Not answered.',
+  };
+  const restored = applyP5ResponseUpdates([disputedEntry], [bothNotAnsItem], [bothNotAnsItem], 4, synthRounds);
+  assert.equal(restored[0].status, 'OPEN', 'Item 19a: DISPUTED restores ONLY when both readers say NOT answered');
+  assert.equal(restored[0].count, 2);
+
+  // Item 19b: Keep ledger entry numbers (`line_nums`) strictly separate from Part A page line numbers (`page_line_nums`)!
+  const threeCountEntries: Phase2LedgerEntry[] = [1, 2, 3].map(n => ({
+    ...c3Entry,
+    num: n,
+    link_id: n === 3 ? 'D6' : `D${n}`,
+    line_pos_in_round: n * 10,
+    status: 'OPEN',
+    count: 1,
+  }));
+  const p4Decision = [
+    {
+      side: 'DEFENDER' as const,
+      keystone_id: 'D6',
+      line_nums: [14, 17],
+      glm_yes: true,
+      luna_yes: true,
+      line_verified_in_rounds: true,
+      keystone_verified_in_rounds: true,
+    },
+  ];
+  const concededRes = computePhase2ConcedeCounts(threeCountEntries, p4Decision, { concedeByCountEnabled: true });
+  const d6Conceded = concededRes.entered_conceded_links.find(x => x.side === 'DEFENDER' && x.id === 'D6');
+  assert.ok(d6Conceded);
+  assert.deepEqual(d6Conceded.line_nums, [3], 'Item 19b: line_nums holds strictly ledger entry numbers');
+  assert.deepEqual(d6Conceded.page_line_nums, [14, 17], 'Item 19b: page_line_nums holds strictly Part A page line numbers');
 });

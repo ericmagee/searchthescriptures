@@ -8836,13 +8836,41 @@ async function callCloseGroupWithRetry(
  * - After Round 3 (`afterRound === 3`): runs full `ASSUME_CHECK` over Rounds 1..3 (`CR1..CR3`, `DR1..DR3`)
  *   and stores `cp.assume_check` so `stagePrePanelAssumeAndSyn` reuses it after Round 4 at `$0` added cost.
  */
-export async function runEarlyAssumeCheckForPhase2(
+/**
+ * Shared ASSUME_CHECK executor (Item 8, `WALL-16899` / `WALL-16901`):
+ * Used identically by BOTH `runEarlyAssumeCheckForPhase2` (post-R2 `assumes_only_r2: true` and
+ * post-R3 full R1..R3) AND `stagePrePanelAssumeAndSyn` (post-R4 when not already run at R3),
+ * guaranteeing the exact same four-layer substance check (`checkEnforcerFourLayerSubstance`),
+ * KJV map hydration (`buildPrePanelKjvMap`), Copy 1 & Copy 2 warm-cache format retries
+ * (`ASSUME_CHECK_FORMAT_RETRY` / `ASSUME_CHECK_COPY2_FORMAT_RETRY`), `E-ASSUME`/`E-PRESS`
+ * `enforcer_log` & `acx_log` rows, and `vp4CodeMatches` `press_vq` verification!
+ */
+export async function executeFullAssumeCheck(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
-  afterRound: 2 | 3,
-): Promise<{ cp: DebateCheckpoint; notStatedLines: string[] }> {
+  opts?: { afterRound?: 2 | 3 | 4 },
+): Promise<{
+  assume_check: NonNullable<DebateCheckpoint['assume_check']>;
+  notStatedLines: string[];
+  addedCosts: CallCostEntry[];
+  addedLogs: EnforcerLogEntry[];
+}> {
+  const afterRound = opts?.afterRound ?? 4;
+  const assumesOnlyR2 = afterRound === 2;
   const enfSeat = cp.seats?.enforcer;
-  if (!enfSeat) return { cp, notStatedLines: [] };
+  const emptyResult = {
+    assume_check: {
+      skipped: true,
+      advisory_only: !cp.flags.assume_enforce,
+      both_not_stated: [],
+      press_checks: [],
+      m524_vq: [],
+    },
+    notStatedLines: [] as string[],
+    addedCosts: [] as CallCostEntry[],
+    addedLogs: [] as EnforcerLogEntry[],
+  };
+  if (!enfSeat) return emptyResult;
 
   const acxBuild = runAssumeCheckBuild({
     init_seats: { run_token: cp.run_token },
@@ -8850,40 +8878,25 @@ export async function runEarlyAssumeCheckForPhase2(
     rounds: {
       gr1: cp.rounds.DR1,
       gr2: cp.rounds.DR2,
-      ...(afterRound === 3 ? { dr3: cp.rounds.DR3 } : {}),
+      ...(assumesOnlyR2 ? {} : { dr3: cp.rounds.DR3 }),
       cr1: cp.rounds.CR1,
       cr2: cp.rounds.CR2,
-      ...(afterRound === 3 ? { cr3: cp.rounds.CR3 } : {}),
+      ...(assumesOnlyR2 ? {} : { cr3: cp.rounds.CR3 }),
     },
     l2_sheets: cp.l2_sheets,
-    ...(afterRound === 2 ? { assumes_only_r2: true } : {}),
+    ...(assumesOnlyR2 ? { assumes_only_r2: true } : {}),
   })[0];
 
-  if (acxBuild.acx_skip) {
-    if (afterRound === 3) {
-      return {
-        cp: {
-          ...cp,
-          assume_check: {
-            skipped: true,
-            advisory_only: !cp.flags.assume_enforce,
-            both_not_stated: [],
-            press_checks: [],
-            m524_vq: [],
-          },
-        },
-        notStatedLines: [],
-      };
-    }
-    return { cp, notStatedLines: [] };
-  }
+  if (acxBuild.acx_skip) return emptyResult;
 
+  const addedCosts: CallCostEntry[] = [];
+  const addedLogs: EnforcerLogEntry[] = [];
   const acxCopy2Seat = cp.seats?.enforcer2 || enfSeat;
   const acxDualFam = Boolean(
     cp.seats?.enforcer2 &&
       String(cp.seats.enforcer2.fam || '').toLowerCase() !== String(enfSeat.fam || '').toLowerCase(),
   );
-  const stageTag = afterRound === 2 ? 'ASSUME_CHECK_R2' : 'ASSUME_CHECK';
+  const stageTag = assumesOnlyR2 ? 'ASSUME_CHECK_R2' : 'ASSUME_CHECK';
   const acxCacheKey1 = `${cp.run_token}:${stageTag.toLowerCase()}:${enfSeat.seat}:c1`;
   const acxCacheKey2 = `${cp.run_token}:${stageTag.toLowerCase()}:${acxCopy2Seat.seat}:c2`;
   const acxMsgs1 = injectEnforcerPostureTurns(
@@ -8895,7 +8908,7 @@ export async function runEarlyAssumeCheckForPhase2(
     cp.enforcer_posture_exchanges?.[acxCopy2Seat.seat],
   );
 
-  const [r1, r2] = await Promise.all([
+  const [r, r2] = await Promise.all([
     transports.llm.call({
       stage: stageTag,
       seat: enfSeat.seat,
@@ -8919,64 +8932,498 @@ export async function runEarlyAssumeCheckForPhase2(
       messages: acxMsgs2,
     }),
   ]);
+  addedCosts.push(toCallCostEntry(stageTag, enfSeat.seat, enfSeat.api_model, r));
+  addedCosts.push(toCallCostEntry(stageTag, acxCopy2Seat.seat, acxCopy2Seat.api_model, r2));
 
-  const addedCosts: CallCostEntry[] = [
-    toCallCostEntry(stageTag, enfSeat.seat, enfSeat.api_model, r1),
-    toCallCostEntry(stageTag, acxCopy2Seat.seat, acxCopy2Seat.api_model, r2),
-  ];
-  const parsed1 = parseAssumeAndPressReply(r1.text, r1.normalized_finish_reason || r1.finish_reason);
+  const parsed = parseAssumeAndPressReply(r.text, r.normalized_finish_reason || r.finish_reason);
   const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
-  const ns2Keys = new Set(
-    parsed2.assume_facts
-      .filter(f => f.status === 'NOT STATED')
-      .map(f => `${f.side}|${f.premise_num}|${f.fact_num}`),
-  );
-  const bothNotStated = parsed1.assume_facts.filter(
-    f => f.status === 'NOT STATED' && ns2Keys.has(`${f.side}|${f.premise_num}|${f.fact_num}`),
-  );
-  const notStatedLines = bothNotStated.map(f => `${f.side}: ${f.fact}`);
+  const acxRoundVals = assumesOnlyR2
+    ? [cp.rounds.CR1, cp.rounds.DR1, cp.rounds.CR2, cp.rounds.DR2]
+    : afterRound === 3
+      ? [cp.rounds.CR1, cp.rounds.DR1, cp.rounds.CR2, cp.rounds.DR2, cp.rounds.CR3, cp.rounds.DR3]
+      : Object.values(cp.rounds || {});
+  const acxRoundsText = acxRoundVals.filter(Boolean).join('\n\n');
+  let acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}`, transports);
+  const acxBuildAnyPre = acxBuild as unknown as {
+    presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
+  };
+  const pressListPre = Array.isArray(acxBuildAnyPre.presses) ? acxBuildAnyPre.presses : [];
 
-  const mergedCosts = [...cp.call_costs, ...addedCosts];
-  if (afterRound === 3) {
-    const prevState = defaultEnforcerState(cp);
-    const pressChecksOut = parsed1.press_checks.map(pc => ({
-      side: pc.side,
-      premise_num: pc.premise_num,
-      ref: pc.ref,
-      status: pc.status,
-      fact: pc.fact,
-      reason: pc.reason,
+  // Wave AI (`WALL-15609` F1): 1 single batched warm-cache mechanical format retry for ONLY
+  // E-ASSUME / E-PRESS items failing four-layer/cap validation (Copy 1 and Copy 2 independently).
+  const c1RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
+  for (const af of parsed.assume_facts) {
+    const chk = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+      verdict: af.status,
+      flaggedLine: af.fact,
+    });
+    if (!chk.ok) {
+      c1RetryItems.push({
+        kind: 'E-ASSUME',
+        key: `${af.side}:${af.premise_num}:${af.fact_num}`,
+        label: `ASSUME-CHECK ${af.side} PREMISE ${af.premise_num} FACT ${af.fact_num}`,
+        reason: chk.reason,
+      });
+    }
+  }
+  for (const pc of parsed.press_checks) {
+    if (String(pc.status || '') === 'NO READ') continue;
+    const refStr = String(pc.ref || '').trim();
+    const matchingPress = pressListPre.find(
+      p =>
+        String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
+        Number(p.n) === Number(pc.premise_num),
+    );
+    const chk = checkEnforcerFourLayerSubstance(String(pc.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+      verdict: String(pc.status || ''),
+      flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+    });
+    if (!chk.ok) {
+      c1RetryItems.push({
+        kind: 'E-PRESS',
+        key: `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${refStr.toLowerCase()}`,
+        label: `PRESS-CHECK ${String(pc.side)} PREMISE ${String(pc.premise_num)} ${refStr}`,
+        reason: chk.reason,
+      });
+    }
+  }
+  const c2RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
+  for (const af2 of parsed2.assume_facts) {
+    const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+      verdict: af2.status,
+      flaggedLine: af2.fact,
+    });
+    if (!chk2.ok) {
+      c2RetryItems.push({
+        kind: 'E-ASSUME',
+        key: `${af2.side}:${af2.premise_num}:${af2.fact_num}`,
+        label: `ASSUME-CHECK ${af2.side} PREMISE ${af2.premise_num} FACT ${af2.fact_num}`,
+        reason: chk2.reason,
+      });
+    }
+  }
+  for (const pc2 of parsed2.press_checks) {
+    const refStr = String(pc2.ref || '');
+    const matchingPress = pressListPre.find(
+      p =>
+        String(p.side || '').toUpperCase() === String(pc2.side || '').toUpperCase() &&
+        Number(p.n) === Number(pc2.premise_num),
+    );
+    const chk2 = checkEnforcerFourLayerSubstance(String(pc2.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+      verdict: String(pc2.status || ''),
+      flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+    });
+    if (!chk2.ok) {
+      c2RetryItems.push({
+        kind: 'E-PRESS',
+        key: `${String(pc2.side).toUpperCase()}:${String(pc2.premise_num)}:${refStr.toLowerCase()}`,
+        label: `PRESS-CHECK ${String(pc2.side)} PREMISE ${String(pc2.premise_num)} ${refStr}`,
+        reason: chk2.reason,
+      });
+    }
+  }
+
+  if (c1RetryItems.length > 0 || c2RetryItems.length > 0) {
+    const buildAcxRetryMsg = (items: Array<{ label: string; reason: string }>) =>
+      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+      'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
+      items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
+
+    const [retry1Res, retry2Res] = await Promise.all([
+      c1RetryItems.length > 0
+        ? transports.llm
+            .call({
+              stage: `${stageTag}_FORMAT_RETRY`,
+              seat: enfSeat.seat,
+              fam: enfSeat.fam,
+              model: enfSeat.api_model,
+              max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
+              temperature: 0,
+              cache_key: acxCacheKey1,
+              conv_id: acxCacheKey1,
+              messages: [
+                ...acxMsgs1,
+                { role: 'assistant', content: r.text },
+                { role: 'user', content: buildAcxRetryMsg(c1RetryItems) },
+              ],
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+      c2RetryItems.length > 0
+        ? transports.llm
+            .call({
+              stage: `${stageTag}_COPY2_FORMAT_RETRY`,
+              seat: acxCopy2Seat.seat,
+              fam: acxCopy2Seat.fam,
+              model: acxCopy2Seat.api_model,
+              max_tokens: Math.max(Number(acxCopy2Seat.max_tokens || 0), 8000),
+              temperature: acxDualFam ? 0 : 0.6,
+              cache_key: acxCacheKey2,
+              conv_id: acxCacheKey2,
+              messages: [
+                ...acxMsgs2,
+                { role: 'assistant', content: r2.text },
+                { role: 'user', content: buildAcxRetryMsg(c2RetryItems) },
+              ],
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const retryTexts: string[] = [];
+    if (retry1Res) {
+      addedCosts.push(toCallCostEntry(`${stageTag}_FORMAT_RETRY`, enfSeat.seat, enfSeat.api_model, retry1Res));
+      if (retry1Res.text.trim()) retryTexts.push(retry1Res.text);
+    }
+    if (retry2Res) {
+      addedCosts.push(
+        toCallCostEntry(`${stageTag}_COPY2_FORMAT_RETRY`, acxCopy2Seat.seat, acxCopy2Seat.api_model, retry2Res),
+      );
+      if (retry2Res.text.trim()) retryTexts.push(retry2Res.text);
+    }
+    if (retryTexts.length > 0) {
+      acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}\n${retryTexts.join('\n')}`, transports);
+    }
+    if (retry1Res && retry1Res.text.trim()) {
+      const rp1 = parseAssumeAndPressReply(retry1Res.text, retry1Res.normalized_finish_reason || retry1Res.finish_reason);
+      let c1Recovered = 0;
+      const retryAssumeByKey = new Map(rp1.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
+      const c1FailedAssumeKeys = new Set(c1RetryItems.filter(x => x.kind === 'E-ASSUME').map(x => x.key));
+      for (let i = 0; i < parsed.assume_facts.length; i++) {
+        const cur = parsed.assume_facts[i];
+        const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
+        if (!c1FailedAssumeKeys.has(k)) continue;
+        const rep = retryAssumeByKey.get(k);
+        if (!rep) continue;
+        const rChk = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+          verdict: rep.status,
+          flaggedLine: rep.fact,
+        });
+        if (rChk.ok) {
+          parsed.assume_facts[i] = rep;
+          c1Recovered++;
+        }
+      }
+      const retryPressByKey = new Map(
+        rp1.press_checks.map(pc => [
+          `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${String(pc.ref || '').trim().toLowerCase()}`,
+          pc,
+        ]),
+      );
+      const c1FailedPressKeys = new Set(c1RetryItems.filter(x => x.kind === 'E-PRESS').map(x => x.key));
+      for (let i = 0; i < parsed.press_checks.length; i++) {
+        const cur = parsed.press_checks[i];
+        const refStr = String(cur.ref || '').trim();
+        const k = `${String(cur.side).toUpperCase()}:${String(cur.premise_num)}:${refStr.toLowerCase()}`;
+        if (!c1FailedPressKeys.has(k)) continue;
+        const rep = retryPressByKey.get(k);
+        if (!rep || String(rep.status || '') === 'NO READ') continue;
+        const matchingPress = pressListPre.find(
+          p =>
+            String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
+            Number(p.n) === Number(rep.premise_num),
+        );
+        const rChk = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+          verdict: String(rep.status || ''),
+          flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+        });
+        if (rChk.ok) {
+          parsed.press_checks[i] = rep;
+          c1Recovered++;
+        }
+      }
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: 'assumption check',
+        kind: 'enforcer_check',
+        rule: 'E-ASSUME-FORMAT-RETRY',
+        item: c1RetryItems.map(x => x.key).join(','),
+        prompt_sent: buildAcxRetryMsg(c1RetryItems),
+        full_reply: retry1Res.text,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ENFORCER FORMAT RETRY (${stageTag}): attempted=${c1RetryItems.length} recovered=${c1Recovered}`,
+      });
+    }
+    if (retry2Res && retry2Res.text.trim()) {
+      const rp2 = parseAssumeAndPressReply(retry2Res.text, retry2Res.normalized_finish_reason || retry2Res.finish_reason);
+      const retry2ByKey = new Map(rp2.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
+      const c2FailedAssumeKeys = new Set(c2RetryItems.filter(x => x.kind === 'E-ASSUME').map(x => x.key));
+      let c2Recovered = 0;
+      for (let i = 0; i < parsed2.assume_facts.length; i++) {
+        const cur = parsed2.assume_facts[i];
+        const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
+        if (!c2FailedAssumeKeys.has(k)) continue;
+        const rep = retry2ByKey.get(k);
+        if (!rep) continue;
+        const rChk2 = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+          verdict: rep.status,
+          flaggedLine: rep.fact,
+        });
+        if (rChk2.ok) {
+          parsed2.assume_facts[i] = rep;
+          c2Recovered++;
+        }
+      }
+      const retry2PressByKey = new Map(
+        rp2.press_checks.map(pc => [`${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${String(pc.ref || '').toLowerCase()}`, pc]),
+      );
+      const c2FailedPressKeys = new Set(c2RetryItems.filter(x => x.kind === 'E-PRESS').map(x => x.key));
+      for (let i = 0; i < parsed2.press_checks.length; i++) {
+        const cur = parsed2.press_checks[i];
+        const k = `${String(cur.side).toUpperCase()}:${String(cur.premise_num)}:${String(cur.ref || '').toLowerCase()}`;
+        if (!c2FailedPressKeys.has(k)) continue;
+        const rep = retry2PressByKey.get(k);
+        if (!rep) continue;
+        const matchingPress = pressListPre.find(
+          p =>
+            String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
+            Number(p.n) === Number(rep.premise_num),
+        );
+        const rChk2 = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+          verdict: String(rep.status || ''),
+          flaggedLine: `${String(rep.ref || '')} ${matchingPress?.means || ''}`,
+        });
+        if (rChk2.ok) {
+          parsed2.press_checks[i] = rep;
+          c2Recovered++;
+        }
+      }
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: 'assumption check',
+        kind: 'enforcer_check',
+        rule: 'E-ASSUME-FORMAT-RETRY',
+        item: c2RetryItems.map(x => `${x.key}:c2`).join(','),
+        prompt_sent: buildAcxRetryMsg(c2RetryItems),
+        full_reply: retry2Res.text,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ENFORCER FORMAT RETRY (${stageTag}_COPY2): attempted=${c2RetryItems.length} recovered=${c2Recovered}`,
+      });
+    }
+  }
+
+  const copy1ValidNotStatedKeys = new Set<string>();
+  const copy2ValidNotStatedKeys = new Set<string>();
+  for (const af2 of parsed2.assume_facts) {
+    if (af2.status !== 'NOT STATED') continue;
+    const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+      verdict: af2.status,
+      flaggedLine: af2.fact,
+    });
+    if (chk2.ok) {
+      copy2ValidNotStatedKeys.add(`${af2.side}:${af2.premise_num}:${af2.fact_num}`);
+    }
+  }
+
+  if (parsed.assume_facts.length > 0) {
+    parsed.assume_facts.forEach((af, idx) => {
+      const chk1 = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+        verdict: af.status,
+        flaggedLine: af.fact,
+      });
+      if (chk1.ok && af.status === 'NOT STATED') {
+        copy1ValidNotStatedKeys.add(`${af.side}:${af.premise_num}:${af.fact_num}`);
+      }
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: 'assumption check',
+        kind: 'enforcer_check',
+        rule: 'E-ASSUME',
+        item: `${af.side} P${af.premise_num} F${af.fact_num}`,
+        flagged_line: af.fact,
+        response_line: af.raw_line,
+        cure_status: !chk1.ok
+          ? 'HELD'
+          : cp.flags.assume_enforce
+            ? af.status
+            : 'RECORD-ONLY',
+        cure_reason: !chk1.ok
+          ? `ENFORCER HELD (E-4L E-ASSUME): ${chk1.reason} -- ${af.status} -- ${af.reason}`
+          : `${af.status} -- ${af.reason}${cp.flags.assume_enforce ? ' (ENFORCED pkgACX)' : ' (RECORD-ONLY TRIAL)'}`,
+        full_reply: idx === 0 ? r.text : null,
+      });
+    });
+  } else {
+    addedLogs.push({
+      run_token: cp.run_token,
+      seat: 'assumption check',
+      kind: 'enforcer_check',
+      rule: 'E-ASSUME',
+      item: cp.flags.assume_enforce ? 'ITEM (ENFORCED)' : 'ITEM (TRIAL)',
+      cure_status: 'RECORD-ONLY',
+      cure_reason: cp.flags.assume_enforce ? 'ENFORCED (pkgACX)' : 'RECORD-ONLY TRIAL (Rev 45 Trim D-d2)',
+      full_reply: r.text,
+    });
+  }
+
+  const consensusNotStated = parsed.assume_facts
+    .filter(af => {
+      if (af.status !== 'NOT STATED') return false;
+      const key = `${String(af.side || '').toUpperCase()}:${String(af.premise_num ?? '')}:${String(af.fact_num ?? '')}`;
+      return copy1ValidNotStatedKeys.has(key) && copy2ValidNotStatedKeys.has(key);
+    })
+    .map(af => ({
+      side: af.side,
+      premise_num: af.premise_num,
+      fact_num: af.fact_num,
+      fact: af.fact,
+      reason: af.reason,
     }));
-    return {
-      cp: {
-        ...cp,
-        assume_check: {
-          skipped: false,
-          advisory_only: !cp.flags.assume_enforce,
-          both_not_stated: bothNotStated,
-          press_checks: pressChecksOut,
-          m524_vq: acxBuild.press_vq || [],
-        },
-        enforcer_state: {
-          ...prevState,
-          press_checks: pressChecksOut,
-          m524_vq: acxBuild.press_vq || [],
-        },
-        call_costs: mergedCosts,
-        enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
-      },
-      notStatedLines,
-    };
+
+  const acxBuildAny = acxBuild as unknown as {
+    prem?: Array<{ side?: string; n?: number; r2?: boolean }>;
+    presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
+    press_vq?: string[];
+  };
+  const r2PremSet = new Set<string>(
+    (acxBuildAny.prem || [])
+      .filter(pm => pm && pm.r2 === true)
+      .map(pm => `${String(pm.side || '').toUpperCase()}:${String(pm.n ?? '')}`),
+  );
+  const filteredBothNotStated = assumesOnlyR2
+    ? consensusNotStated
+    : consensusNotStated.filter(
+        f => !r2PremSet.has(`${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}`),
+      );
+  const pressVqList: string[] = Array.isArray(acxBuildAny.press_vq) ? acxBuildAny.press_vq : [];
+  const vp4nq = (s: string) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9' ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const vqs = pressVqList.map(s => ` ${vp4nq(s)} `);
+  const acrHas = (arr: string[], q: string): boolean => {
+    const pts = String(q || '')
+      .split(/(?:\.\.\.|\u2026)/)
+      .map(vp4nq)
+      .filter(Boolean);
+    return (
+      pts.length > 0 &&
+      arr.some(h => {
+        let pos = 0;
+        for (const pt of pts) {
+          const idx = h.indexOf(` ${pt} `, pos);
+          if (idx < 0) return false;
+          pos = idx + pt.length + 1;
+        }
+        return true;
+      })
+    );
+  };
+  const vp4CodeMatches = (means: string, vqArr: string[]): boolean => {
+    const vqNorm = vqArr.map(vp4nq).join(' ');
+    const quotes = [...String(means || '').matchAll(/["\u201c]([^"\u201d]{4,120})["\u201d]/g)].map(m => m[1]);
+    if (quotes.length) return quotes.some(q => acrHas(vqs, q));
+    const words = vp4nq(means)
+      .split(' ')
+      .filter(w => w.length >= 4);
+    return words.length > 0 && words.some(w => vqNorm.includes(w));
+  };
+  const pressList = Array.isArray(acxBuildAny.presses) ? acxBuildAny.presses : [];
+  for (const pc of parsed.press_checks) {
+    const refStr = String(pc.ref || '').trim();
+    const reasonStr = String(pc.reason || '');
+    const matchingPress = pressList.find(
+      p =>
+        String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
+        Number(p.n) === Number(pc.premise_num),
+    );
+    const reasonQuotes = [...reasonStr.matchAll(/["\u201c]([^"\u201d]{4,160})["\u201d]/g)].map(m => m[1]);
+    const quoteInVq = reasonQuotes.length > 0 && reasonQuotes.some(q => acrHas(vqs, q));
+    const meansInVq = matchingPress?.means ? vp4CodeMatches(matchingPress.means, pressVqList) : false;
+    const pressVqOk = quoteInVq || meansInVq || String(pc.status || '') === 'NO READ';
+    pc.press_vq = pressVqOk;
+    const pressChk =
+      String(pc.status || '') !== 'NO READ'
+        ? checkEnforcerFourLayerSubstance(reasonStr, 'E-PRESS', acxRoundsText, acxKjvMap, {
+            verdict: String(pc.status || ''),
+            flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+          })
+        : { ok: true, reason: '' };
+    if (!pressChk.ok) {
+      pc.status = 'HELD';
+    }
+    addedLogs.push({
+      run_token: cp.run_token,
+      seat: 'assumption check',
+      kind: 'enforcer_check',
+      rule: 'E-PRESS',
+      item: `${String(pc.side)} P${String(pc.premise_num)} ${refStr}`,
+      cure_status: String(pc.status),
+      cure_reason: !pressChk.ok
+        ? `ENFORCER HELD (E-4L E-PRESS): ${pressChk.reason} -- ${reasonStr}`
+        : `${reasonStr}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
+    });
   }
 
   return {
-    cp: {
-      ...cp,
-      call_costs: mergedCosts,
-      enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+    assume_check: {
+      skipped: false,
+      advisory_only: !cp.flags.assume_enforce,
+      both_not_stated: filteredBothNotStated,
+      press_checks: parsed.press_checks,
+      m524_vq: pressVqList,
     },
-    notStatedLines,
+    notStatedLines: filteredBothNotStated.map(f => `${f.side}: ${f.fact}`),
+    addedCosts,
+    addedLogs,
   };
+}
+
+/**
+ * Draft 11 Part Three #11 (Items 7 & 8):
+ * - After Round 2 (`afterRound === 2`): runs short `ASSUME_CHECK` (`assumes_only_r2: true`)
+ *   through the shared `executeFullAssumeCheck` helper and returns dual-agreed `NOT STATED` lines.
+ * - After Round 3 (`afterRound === 3`): runs FULL `ASSUME_CHECK` over Rounds 1..3 through the
+ *   EXACT SAME `executeFullAssumeCheck` helper (including four-layer checks, format retries, and
+ *   `enforcer_log`/`acx_log` rows) and stores `cp.assume_check` for `$0` reuse after Round 4.
+ * - Wrapped in `try/catch` (Item 7) so a provider error never crashes the debate into `FAILED`.
+ */
+export async function runEarlyAssumeCheckForPhase2(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  afterRound: 2 | 3,
+): Promise<{ cp: DebateCheckpoint; notStatedLines: string[]; warning?: string }> {
+  try {
+    const res = await executeFullAssumeCheck(cp, transports, { afterRound });
+    const mergedCosts = [...cp.call_costs, ...res.addedCosts];
+    if (afterRound === 3) {
+      const prevState = defaultEnforcerState(cp);
+      return {
+        cp: {
+          ...cp,
+          assume_check: res.assume_check,
+          enforcer_state: {
+            ...prevState,
+            acx_log: [...prevState.acx_log, ...res.addedLogs],
+            press_checks: res.assume_check.press_checks,
+            m524_vq: res.assume_check.m524_vq,
+          },
+          enforcer_log: [...cp.enforcer_log, ...res.addedLogs],
+          call_costs: mergedCosts,
+          enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        },
+        notStatedLines: res.notStatedLines,
+      };
+    }
+    return {
+      cp: {
+        ...cp,
+        enforcer_log: [...cp.enforcer_log, ...res.addedLogs],
+        call_costs: mergedCosts,
+        enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+      },
+      notStatedLines: res.notStatedLines,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      cp,
+      notStatedLines: [],
+      warning: `Early ASSUME_CHECK after Round ${afterRound} failed safely (caught): ${msg}`,
+    };
+  }
 }
 
 export async function stagePrePanelAssumeAndSyn(
@@ -8984,20 +9431,6 @@ export async function stagePrePanelAssumeAndSyn(
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   const enfSeat = cp.seats?.enforcer;
-  const acxBuild = runAssumeCheckBuild({
-    init_seats: { run_token: cp.run_token },
-    resolve_seats: { enforcer: enfSeat ? { api_model: enfSeat.api_model, max_tokens: enfSeat.max_tokens } : null },
-    rounds: {
-      gr1: cp.rounds.DR1,
-      gr2: cp.rounds.DR2,
-      dr3: cp.rounds.DR3,
-      cr1: cp.rounds.CR1,
-      cr2: cp.rounds.CR2,
-      cr3: cp.rounds.CR3,
-    },
-    l2_sheets: cp.l2_sheets,
-  })[0];
-
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
   const prevState = defaultEnforcerState(cp);
@@ -9006,497 +9439,16 @@ export async function stagePrePanelAssumeAndSyn(
 
   const [acxResult, synLogs] = await Promise.all([
     (async () => {
-      // Draft 11 Part Three #11: if full ASSUME_CHECK already executed after Round 3 under `readingsEnabled`,
-      // reuse its stored result directly at $0 added cost instead of re-running after Round 4.
+      // Draft 11 Part Three #11 + Item 8: if full ASSUME_CHECK already executed after Round 3
+      // via the shared `executeFullAssumeCheck` helper, reuse its stored result directly at $0.
       if (cp.assume_check && !cp.assume_check.skipped) {
         return cp.assume_check;
       }
-      if (acxBuild.acx_skip || !enfSeat) {
-        return {
-          skipped: true,
-          advisory_only: !cp.flags.assume_enforce,
-          both_not_stated: [],
-          press_checks: [],
-          m524_vq: [],
-        };
-      }
-      const acxCopy2Seat = cp.seats?.enforcer2 || enfSeat;
-      const acxDualFam = Boolean(
-        cp.seats?.enforcer2 &&
-          String(cp.seats.enforcer2.fam || '').toLowerCase() !== String(enfSeat.fam || '').toLowerCase(),
-      );
-      const acxCacheKey1 = `${cp.run_token}:assume_check:${enfSeat.seat}:c1`;
-      const acxCacheKey2 = `${cp.run_token}:assume_check:${acxCopy2Seat.seat}:c2`;
-      const acxMsgs1 = injectEnforcerPostureTurns(
-        acxBuild.body.messages,
-        cp.enforcer_posture_exchanges?.[enfSeat.seat],
-      );
-      const acxMsgs2 = injectEnforcerPostureTurns(
-        acxBuild.body.messages,
-        cp.enforcer_posture_exchanges?.[acxCopy2Seat.seat],
-      );
-      const [r, r2] = await Promise.all([
-        transports.llm.call({
-          stage: 'ASSUME_CHECK',
-          seat: enfSeat.seat,
-          fam: enfSeat.fam,
-          model: enfSeat.api_model,
-          max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
-          temperature: 0,
-          cache_key: acxCacheKey1,
-          conv_id: acxCacheKey1,
-          messages: acxMsgs1,
-        }),
-        transports.llm.call({
-          stage: 'ASSUME_CHECK',
-          seat: acxCopy2Seat.seat,
-          fam: acxCopy2Seat.fam,
-          model: acxCopy2Seat.api_model,
-          max_tokens: Math.max(Number(acxCopy2Seat.max_tokens || 0), 8000),
-          temperature: acxDualFam ? 0 : 0.6,
-          cache_key: acxCacheKey2,
-          conv_id: acxCacheKey2,
-          messages: acxMsgs2,
-        }),
-      ]);
-      newCosts.push(toCallCostEntry('ASSUME_CHECK', enfSeat.seat, enfSeat.api_model, r));
-      newCosts.push(toCallCostEntry('ASSUME_CHECK', acxCopy2Seat.seat, acxCopy2Seat.api_model, r2));
-
-      const parsed = parseAssumeAndPressReply(r.text, r.normalized_finish_reason || r.finish_reason);
-      const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
-      const acxRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-      let acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}`, transports);
-      const acxBuildAnyPre = acxBuild as unknown as {
-        presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
-      };
-      const pressListPre = Array.isArray(acxBuildAnyPre.presses) ? acxBuildAnyPre.presses : [];
-
-      // Wave AI (`WALL-15609` F1): 1 single batched warm-cache mechanical format retry for ONLY
-      // E-ASSUME / E-PRESS items failing four-layer/cap validation (Copy 1 and Copy 2 independently).
-      const c1RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
-      for (const af of parsed.assume_facts) {
-        const chk = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-          verdict: af.status,
-          flaggedLine: af.fact,
-        });
-        if (!chk.ok) {
-          c1RetryItems.push({
-            kind: 'E-ASSUME',
-            key: `${af.side}:${af.premise_num}:${af.fact_num}`,
-            label: `ASSUME-CHECK ${af.side} PREMISE ${af.premise_num} FACT ${af.fact_num}`,
-            reason: chk.reason,
-          });
-        }
-      }
-      for (const pc of parsed.press_checks) {
-        if (String(pc.status || '') === 'NO READ') continue;
-        const refStr = String(pc.ref || '').trim();
-        const matchingPress = pressListPre.find(
-          p =>
-            String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
-            Number(p.n) === Number(pc.premise_num),
-        );
-        const chk = checkEnforcerFourLayerSubstance(String(pc.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
-          verdict: String(pc.status || ''),
-          flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
-        });
-        if (!chk.ok) {
-          c1RetryItems.push({
-            kind: 'E-PRESS',
-            key: `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${refStr.toLowerCase()}`,
-            label: `PRESS-CHECK ${String(pc.side)} PREMISE ${String(pc.premise_num)} ${refStr}`,
-            reason: chk.reason,
-          });
-        }
-      }
-      const c2RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
-      for (const af2 of parsed2.assume_facts) {
-        const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-          verdict: af2.status,
-          flaggedLine: af2.fact,
-        });
-        if (!chk2.ok) {
-          c2RetryItems.push({
-            kind: 'E-ASSUME',
-            key: `${af2.side}:${af2.premise_num}:${af2.fact_num}`,
-            label: `ASSUME-CHECK ${af2.side} PREMISE ${af2.premise_num} FACT ${af2.fact_num}`,
-            reason: chk2.reason,
-          });
-        }
-      }
-      for (const pc2 of parsed2.press_checks) {
-        const refStr = String(pc2.ref || '');
-        const matchingPress = pressListPre.find(
-          p =>
-            String(p.side || '').toUpperCase() === String(pc2.side || '').toUpperCase() &&
-            Number(p.n) === Number(pc2.premise_num),
-        );
-        const chk2 = checkEnforcerFourLayerSubstance(String(pc2.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
-          verdict: String(pc2.status || ''),
-          flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
-        });
-        if (!chk2.ok) {
-          c2RetryItems.push({
-            kind: 'E-PRESS',
-            key: `${String(pc2.side).toUpperCase()}:${String(pc2.premise_num)}:${refStr.toLowerCase()}`,
-            label: `PRESS-CHECK ${String(pc2.side)} PREMISE ${String(pc2.premise_num)} ${refStr}`,
-            reason: chk2.reason,
-          });
-        }
-      }
-
-      if (c1RetryItems.length > 0 || c2RetryItems.length > 0) {
-        const buildAcxRetryMsg = (items: Array<{ label: string; reason: string }>) =>
-          'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-          'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
-          items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
-
-        const [retry1Res, retry2Res] = await Promise.all([
-          c1RetryItems.length > 0
-            ? transports.llm
-                .call({
-                  stage: 'ASSUME_CHECK_FORMAT_RETRY',
-                  seat: enfSeat.seat,
-                  fam: enfSeat.fam,
-                  model: enfSeat.api_model,
-                  max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
-                  temperature: 0,
-                  cache_key: acxCacheKey1,
-                  conv_id: acxCacheKey1,
-                  messages: [
-                    ...acxMsgs1,
-                    { role: 'assistant', content: r.text },
-                    { role: 'user', content: buildAcxRetryMsg(c1RetryItems) },
-                  ],
-                })
-                .catch(() => null)
-            : Promise.resolve(null),
-          c2RetryItems.length > 0
-            ? transports.llm
-                .call({
-                  stage: 'ASSUME_CHECK_COPY2_FORMAT_RETRY',
-                  seat: acxCopy2Seat.seat,
-                  fam: acxCopy2Seat.fam,
-                  model: acxCopy2Seat.api_model,
-                  max_tokens: Math.max(Number(acxCopy2Seat.max_tokens || 0), 8000),
-                  temperature: acxDualFam ? 0 : 0.6,
-                  cache_key: acxCacheKey2,
-                  conv_id: acxCacheKey2,
-                  messages: [
-                    ...acxMsgs2,
-                    { role: 'assistant', content: r2.text },
-                    { role: 'user', content: buildAcxRetryMsg(c2RetryItems) },
-                  ],
-                })
-                .catch(() => null)
-            : Promise.resolve(null),
-        ]);
-
-        const retryTexts: string[] = [];
-        if (retry1Res) {
-          newCosts.push(toCallCostEntry('ASSUME_CHECK_FORMAT_RETRY', enfSeat.seat, enfSeat.api_model, retry1Res));
-          if (retry1Res.text.trim()) retryTexts.push(retry1Res.text);
-        }
-        if (retry2Res) {
-          newCosts.push(
-            toCallCostEntry('ASSUME_CHECK_COPY2_FORMAT_RETRY', acxCopy2Seat.seat, acxCopy2Seat.api_model, retry2Res),
-          );
-          if (retry2Res.text.trim()) retryTexts.push(retry2Res.text);
-        }
-        if (retryTexts.length > 0) {
-          acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}\n${retryTexts.join('\n')}`, transports);
-        }
-        if (retry1Res && retry1Res.text.trim()) {
-          const rp1 = parseAssumeAndPressReply(retry1Res.text, retry1Res.normalized_finish_reason || retry1Res.finish_reason);
-          let c1Recovered = 0;
-          const retryAssumeByKey = new Map(rp1.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
-          const c1FailedAssumeKeys = new Set(c1RetryItems.filter(x => x.kind === 'E-ASSUME').map(x => x.key));
-          for (let i = 0; i < parsed.assume_facts.length; i++) {
-            const cur = parsed.assume_facts[i];
-            const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
-            if (!c1FailedAssumeKeys.has(k)) continue;
-            const rep = retryAssumeByKey.get(k);
-            if (!rep) continue;
-            const rChk = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-              verdict: rep.status,
-              flaggedLine: rep.fact,
-            });
-            if (rChk.ok) {
-              parsed.assume_facts[i] = rep;
-              c1Recovered++;
-            }
-          }
-          const retryPressByKey = new Map(
-            rp1.press_checks.map(pc => [
-              `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${String(pc.ref || '').trim().toLowerCase()}`,
-              pc,
-            ]),
-          );
-          const c1FailedPressKeys = new Set(c1RetryItems.filter(x => x.kind === 'E-PRESS').map(x => x.key));
-          for (let i = 0; i < parsed.press_checks.length; i++) {
-            const cur = parsed.press_checks[i];
-            const refStr = String(cur.ref || '').trim();
-            const k = `${String(cur.side).toUpperCase()}:${String(cur.premise_num)}:${refStr.toLowerCase()}`;
-            if (!c1FailedPressKeys.has(k)) continue;
-            const rep = retryPressByKey.get(k);
-            if (!rep || String(rep.status || '') === 'NO READ') continue;
-            const matchingPress = pressListPre.find(
-              p =>
-                String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
-                Number(p.n) === Number(rep.premise_num),
-            );
-            const rChk = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
-              verdict: String(rep.status || ''),
-              flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
-            });
-            if (rChk.ok) {
-              parsed.press_checks[i] = rep;
-              c1Recovered++;
-            }
-          }
-          const retryEntry: EnforcerLogEntry = {
-            run_token: cp.run_token,
-            seat: 'assumption check',
-            kind: 'enforcer_check',
-            rule: 'E-ASSUME-FORMAT-RETRY',
-            item: c1RetryItems.map(x => x.key).join(','),
-            prompt_sent: buildAcxRetryMsg(c1RetryItems),
-            full_reply: retry1Res.text,
-            cure_status: 'RECORD-ONLY',
-            cure_reason: `ENFORCER FORMAT RETRY (ASSUME_CHECK): attempted=${c1RetryItems.length} recovered=${c1Recovered}`,
-          };
-          newLogs.push(retryEntry);
-          acxLog.push(retryEntry);
-        }
-        if (retry2Res && retry2Res.text.trim()) {
-          const rp2 = parseAssumeAndPressReply(retry2Res.text, retry2Res.normalized_finish_reason || retry2Res.finish_reason);
-          const retry2ByKey = new Map(rp2.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
-          const c2FailedAssumeKeys = new Set(c2RetryItems.filter(x => x.kind === 'E-ASSUME').map(x => x.key));
-          let c2Recovered = 0;
-          for (let i = 0; i < parsed2.assume_facts.length; i++) {
-            const cur = parsed2.assume_facts[i];
-            const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
-            if (!c2FailedAssumeKeys.has(k)) continue;
-            const rep = retry2ByKey.get(k);
-            if (!rep) continue;
-            const rChk2 = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-              verdict: rep.status,
-              flaggedLine: rep.fact,
-            });
-            if (rChk2.ok) {
-              parsed2.assume_facts[i] = rep;
-              c2Recovered++;
-            }
-          }
-          const retry2PressByKey = new Map(
-            rp2.press_checks.map(pc => [`${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${String(pc.ref || '').toLowerCase()}`, pc]),
-          );
-          const c2FailedPressKeys = new Set(c2RetryItems.filter(x => x.kind === 'E-PRESS').map(x => x.key));
-          for (let i = 0; i < parsed2.press_checks.length; i++) {
-            const cur = parsed2.press_checks[i];
-            const k = `${String(cur.side).toUpperCase()}:${String(cur.premise_num)}:${String(cur.ref || '').toLowerCase()}`;
-            if (!c2FailedPressKeys.has(k)) continue;
-            const rep = retry2PressByKey.get(k);
-            if (!rep) continue;
-            const matchingPress = pressListPre.find(
-              p =>
-                String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
-                Number(p.n) === Number(rep.premise_num),
-            );
-            const rChk2 = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
-              verdict: String(rep.status || ''),
-              flaggedLine: `${String(rep.ref || '')} ${matchingPress?.means || ''}`,
-            });
-            if (rChk2.ok) {
-              parsed2.press_checks[i] = rep;
-              c2Recovered++;
-            }
-          }
-          const retry2Entry: EnforcerLogEntry = {
-            run_token: cp.run_token,
-            seat: 'assumption check',
-            kind: 'enforcer_check',
-            rule: 'E-ASSUME-FORMAT-RETRY',
-            item: c2RetryItems.map(x => `${x.key}:c2`).join(','),
-            prompt_sent: buildAcxRetryMsg(c2RetryItems),
-            full_reply: retry2Res.text,
-            cure_status: 'RECORD-ONLY',
-            cure_reason: `ENFORCER FORMAT RETRY (ASSUME_CHECK_COPY2): attempted=${c2RetryItems.length} recovered=${c2Recovered}`,
-          };
-          newLogs.push(retry2Entry);
-          acxLog.push(retry2Entry);
-        }
-      }
-
-      const copy1ValidNotStatedKeys = new Set<string>();
-      const copy2ValidNotStatedKeys = new Set<string>();
-      for (const af2 of parsed2.assume_facts) {
-        if (af2.status !== 'NOT STATED') continue;
-        const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-          verdict: af2.status,
-          flaggedLine: af2.fact,
-        });
-        if (chk2.ok) {
-          copy2ValidNotStatedKeys.add(`${af2.side}:${af2.premise_num}:${af2.fact_num}`);
-        }
-      }
-
-      if (parsed.assume_facts.length > 0) {
-        parsed.assume_facts.forEach((af, idx) => {
-          const chk1 = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-            verdict: af.status,
-            flaggedLine: af.fact,
-          });
-          if (chk1.ok && af.status === 'NOT STATED') {
-            copy1ValidNotStatedKeys.add(`${af.side}:${af.premise_num}:${af.fact_num}`);
-          }
-          const acxEntry: EnforcerLogEntry = {
-            run_token: cp.run_token,
-            seat: 'assumption check',
-            kind: 'enforcer_check',
-            rule: 'E-ASSUME',
-            item: `${af.side} P${af.premise_num} F${af.fact_num}`,
-            flagged_line: af.fact,
-            response_line: af.raw_line,
-            cure_status: !chk1.ok
-              ? 'HELD'
-              : cp.flags.assume_enforce
-                ? af.status
-                : 'RECORD-ONLY',
-            cure_reason: !chk1.ok
-              ? `ENFORCER HELD (E-4L E-ASSUME): ${chk1.reason} -- ${af.status} -- ${af.reason}`
-              : `${af.status} -- ${af.reason}${cp.flags.assume_enforce ? ' (ENFORCED pkgACX)' : ' (RECORD-ONLY TRIAL)'}`,
-            full_reply: idx === 0 ? r.text : null,
-          };
-          newLogs.push(acxEntry);
-          acxLog.push(acxEntry);
-        });
-      } else {
-        const acxEntry: EnforcerLogEntry = {
-          run_token: cp.run_token,
-          seat: 'assumption check',
-          kind: 'enforcer_check',
-          rule: 'E-ASSUME',
-          item: cp.flags.assume_enforce ? 'ITEM (ENFORCED)' : 'ITEM (TRIAL)',
-          cure_status: 'RECORD-ONLY',
-          cure_reason: cp.flags.assume_enforce ? 'ENFORCED (pkgACX)' : 'RECORD-ONLY TRIAL (Rev 45 Trim D-d2)',
-          full_reply: r.text,
-        };
-        newLogs.push(acxEntry);
-        acxLog.push(acxEntry);
-      }
-
-      // Wave AI v2 (`DEF-WAI-3`): rebuild consensus `NOT STATED` facts directly from post-retry
-      // `parsed.assume_facts` intersected with `copy1ValidNotStatedKeys` & `copy2ValidNotStatedKeys`
-      // so newly recovered Copy 1 / Copy 2 facts are never dropped by stale pre-retry `both_not_stated`.
-      const consensusNotStated = parsed.assume_facts
-        .filter(af => {
-          if (af.status !== 'NOT STATED') return false;
-          const key = `${String(af.side || '').toUpperCase()}:${String(af.premise_num ?? '')}:${String(af.fact_num ?? '')}`;
-          return copy1ValidNotStatedKeys.has(key) && copy2ValidNotStatedKeys.has(key);
-        })
-        .map(af => ({
-          side: af.side,
-          premise_num: af.premise_num,
-          fact_num: af.fact_num,
-          fact: af.fact,
-          reason: af.reason,
-        }));
-
-      const acxBuildAny = acxBuild as unknown as {
-        prem?: Array<{ side?: string; n?: number; r2?: boolean }>;
-        presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
-        press_vq?: string[];
-      };
-      const r2PremSet = new Set<string>(
-        (acxBuildAny.prem || [])
-          .filter(pm => pm && pm.r2 === true)
-          .map(pm => `${String(pm.side || '').toUpperCase()}:${String(pm.n ?? '')}`),
-      );
-      const filteredBothNotStated = consensusNotStated.filter(
-        f => !r2PremSet.has(`${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}`),
-      );
-      const pressVqList: string[] = Array.isArray(acxBuildAny.press_vq) ? acxBuildAny.press_vq : [];
-      const vp4nq = (s: string) =>
-        String(s || '')
-          .toLowerCase()
-          .replace(/[^a-z0-9' ]+/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-      const vqs = pressVqList.map(s => ` ${vp4nq(s)} `);
-      const acrHas = (arr: string[], q: string): boolean => {
-        const pts = String(q || '')
-          .split(/(?:\.\.\.|\u2026)/)
-          .map(vp4nq)
-          .filter(Boolean);
-        return (
-          pts.length > 0 &&
-          arr.some(h => {
-            let pos = 0;
-            for (const pt of pts) {
-              const idx = h.indexOf(` ${pt} `, pos);
-              if (idx < 0) return false;
-              pos = idx + pt.length + 1;
-            }
-            return true;
-          })
-        );
-      };
-      const vp4CodeMatches = (means: string, vqArr: string[]): boolean => {
-        const vqNorm = vqArr.map(vp4nq).join(' ');
-        const quotes = [...String(means || '').matchAll(/["\u201c]([^"\u201d]{4,120})["\u201d]/g)].map(m => m[1]);
-        if (quotes.length) return quotes.some(q => acrHas(vqs, q));
-        const words = vp4nq(means)
-          .split(' ')
-          .filter(w => w.length >= 4);
-        return words.length > 0 && words.some(w => vqNorm.includes(w));
-      };
-      const pressList = Array.isArray(acxBuildAny.presses) ? acxBuildAny.presses : [];
-      for (const pc of parsed.press_checks) {
-        const refStr = String(pc.ref || '').trim();
-        const reasonStr = String(pc.reason || '');
-        const matchingPress = pressList.find(
-          p =>
-            String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
-            Number(p.n) === Number(pc.premise_num),
-        );
-        const reasonQuotes = [...reasonStr.matchAll(/["\u201c]([^"\u201d]{4,160})["\u201d]/g)].map(m => m[1]);
-        const quoteInVq = reasonQuotes.length > 0 && reasonQuotes.some(q => acrHas(vqs, q));
-        const meansInVq = matchingPress?.means ? vp4CodeMatches(matchingPress.means, pressVqList) : false;
-        const pressVqOk = quoteInVq || meansInVq || String(pc.status || '') === 'NO READ';
-        pc.press_vq = pressVqOk;
-        const pressChk =
-          String(pc.status || '') !== 'NO READ'
-            ? checkEnforcerFourLayerSubstance(reasonStr, 'E-PRESS', acxRoundsText, acxKjvMap, {
-                verdict: String(pc.status || ''),
-                flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
-              })
-            : { ok: true, reason: '' };
-        if (!pressChk.ok) {
-          pc.status = 'HELD';
-        }
-        const pEntry: EnforcerLogEntry = {
-          run_token: cp.run_token,
-          seat: 'assumption check',
-          kind: 'enforcer_check',
-          rule: 'E-PRESS',
-          item: `${String(pc.side)} P${String(pc.premise_num)} ${refStr}`,
-          cure_status: String(pc.status),
-          cure_reason: !pressChk.ok
-            ? `ENFORCER HELD (E-4L E-PRESS): ${pressChk.reason} -- ${reasonStr}`
-            : `${reasonStr}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
-        };
-        acxLog.push(pEntry);
-        newLogs.push(pEntry);
-      }
-
-      return {
-        skipped: false,
-        advisory_only: !cp.flags.assume_enforce,
-        both_not_stated: filteredBothNotStated,
-        press_checks: parsed.press_checks,
-        m524_vq: pressVqList,
-      };
+      const res = await executeFullAssumeCheck(cp, transports, { afterRound: 4 });
+      newCosts.push(...res.addedCosts);
+      newLogs.push(...res.addedLogs);
+      acxLog.push(...res.addedLogs);
+      return res.assume_check;
     })(),
     (async (): Promise<EnforcerLogEntry[]> => {
       const nowIso = new Date().toISOString();

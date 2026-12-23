@@ -116,7 +116,10 @@ export interface EnteredConcededLinkRef {
   side: LedgerSide;
   id: string;
   source?: 'COUNT' | 'KEYSTONE_SELF_CONCEDE';
+  /** Ledger entry numbers (for COUNT concedes). Kept strictly separate from Part A page line numbers. */
   line_nums?: number[];
+  /** Part A page line numbers (for KEYSTONE_SELF_CONCEDE concedes). Kept strictly separate from ledger entry numbers. */
+  page_line_nums?: number[];
 }
 
 export interface StatementDefect {
@@ -955,7 +958,15 @@ export function parseJudgeLedgerJson(
           const it = rawItem as Record<string, unknown>;
           const id = String(it.id || '').trim().toUpperCase();
           const ansRaw = String(it.answer || '').trim().toUpperCase();
-          const answer: 'AGREE' | 'OVERRIDE' = ansRaw === 'OVERRIDE' ? 'OVERRIDE' : 'AGREE';
+          if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
+            parseDefects.push({
+              item_id: id || 'CONCEDE_ANSWER',
+              code: 'INVALID_ENUM',
+              reason: `Unrecognized concede_answers answer "${ansRaw || '(blank)'}" on ${id || '(blank)'} (allowed: AGREE, OVERRIDE; omitted, never coerced).`,
+            });
+            return null;
+          }
+          const answer: 'AGREE' | 'OVERRIDE' = ansRaw;
           const linesArr = Array.isArray(it.lines)
             ? it.lines.map(l => String(l ?? '').trim()).filter(Boolean)
             : undefined;
@@ -967,7 +978,7 @@ export function parseJudgeLedgerJson(
             ...(ly ? { layers: ly } : {}),
           };
         })
-        .filter(x => Boolean(x.id))
+        .filter((x): x is JudgeConcedeAnswer => Boolean(x && x.id))
     : undefined;
 
   return {

@@ -362,10 +362,20 @@ export interface BadTestimonySignOffRecord {
 
 export interface Phase2PendingStepState {
   after_round: 2 | 3 | 4;
-  p1_admin_validation: BadTestimonyValidationResult;
-  p1_backup_validation: BadTestimonyValidationResult;
+  p1_admin_validation: BadTestimonyValidationResult | null;
+  p1_backup_validation: BadTestimonyValidationResult | null;
   missed_class1_candidates: BadTestimonyMissedClass1Candidate[];
   facts_marked_not_stated?: string[];
+  /** Item 6: checkpointed sub-phase inside Step 1 when P5 runs before P1. */
+  step1_p5_done?: boolean;
+  /** Items 5 & 18: snapshot of phase2_ledger before this round's reading started for atomic rollback on failure. */
+  pre_reading_ledger?: Phase2LedgerEntry[];
+  /** Items 7 & 18: when P1 or P5 fails after Round 4, skip P2/P3/matching in Step 2 but still run P4. */
+  skip_p2_p3_match?: boolean;
+  /** Item 6: checkpointed sub-phase inside Step 2 so P2 -> P3 -> P4 never overrun Vercel 800s. */
+  step2_sub_phase?: 'P2' | 'P3' | 'P4';
+  p2_record?: BadTestimonyCallRecord | null;
+  p2_flags?: BadTestimonyBackupAuditFlag[];
 }
 
 export interface BadTestimonyDashboardState {
@@ -780,17 +790,31 @@ function findFullKeystoneLineInRound(
   return null;
 }
 
+function isVerseOnlyLine(cleanLine: string): boolean {
+  const verseRefRe =
+    /\b(?:[1-3]\s+)?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Song\s+of\s+Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)\s+\d+:\d+(?:-\d+)?\b/gi;
+  if (!verseRefRe.test(cleanLine)) return false;
+  const stripped = cleanLine
+    .replace(/^(?:[-*\u2022>]\s*)?(?:\[L[1-4](?:\s+[^\]]+)?\]\s*)*/i, '')
+    .replace(/^(?:the\s+)?(?:[\w\s'-]{1,36}\s+)?(?:rows?|verses?|witnesses?|texts?|passages?)\s*:\s*/i, '')
+    .replace(/["\u201c][^"\u201d]*["\u201d]/g, ' ')
+    .replace(verseRefRe, ' ')
+    .replace(/\b(?:cf|see|and|or|kjv|margin|heb|gr|v|vv|vs)\b/gi, ' ')
+    .replace(/[^a-z0-9]+/gi, ' ')
+    .trim();
+  const words = stripped ? stripped.split(/\s+/).filter(Boolean) : [];
+  return words.length < 3;
+}
+
 function extractLaterRestatedKeystoneLines(
   rounds: Record<string, string | null | undefined>,
   side: BadTestimonySide,
   keystoneId: string,
   keystoneLine: string,
   fallbackClaim: string,
-  earliestGrantRoundIdx: number,
   ownGrantNormKeys: Set<string>,
 ): Array<{ round: BadTestimonyRoundKey; line: string }> {
   const keys = SIDE_ROUNDS[side];
-  if (earliestGrantRoundIdx < 0) return [];
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
   const numM = keystoneId.match(/(\d+)/);
@@ -807,8 +831,11 @@ function extractLaterRestatedKeystoneLines(
     : null;
   const keepPhraseRe =
     /\b(?:kept(?:\s+as\s+declared)?|stands?|retained?|unchanged|narrow\s+none|concede\s+none|still\s+holds?|remains?\s+intact|declared\s+line)\b/i;
+  // Item 15(a) (`WALL-16902` / `WALL-16904`): do NOT blanket-skip `ANSWER:` lines so an
+  // `"Answer:"` line carrying the keystone claim (e.g. Run 77 [DR4]) passes.
   const nonRestatementLineRe =
-    /^(?:ANSWER\s*:|QUESTION\s+ASKED\b|MY\s+OPPONENT\b|FOOTING\s+GIVEN\s+FOR\b|CHANGED\s+[DC]\d+|COUNT\s+[DC]\d+|X\d+\b|SUPPORTS\s*:|ANSWERS\s+GIVEN\s*:)/i;
+    /^(?:QUESTION\s+ASKED\b|MY\s+OPPONENT\b|FOOTING\s+GIVEN\s+FOR\b|CHANGED\s+[DC]\d+|COUNT\s+[DC]\d+|X\d+\b|SUPPORTS\s*:|ANSWERS\s+GIVEN\s*:|MEANS\s*:)/i;
+  const meansLineRe = /\s(?:--|[\u2014\u2013])\s*MEANS\s*:/i;
 
   // Topic-neutral claim clauses derived dynamically from the declared keystone line itself (N2).
   const coreClauses = extractKeystoneCoreClauses(keystoneLine, fallbackClaim);
@@ -820,10 +847,9 @@ function extractLaterRestatedKeystoneLines(
   const out: Array<{ round: BadTestimonyRoundKey; line: string }> = [];
   const seen = new Set<string>();
 
-  // Scan from the earliest grant round forward (never Round 1), catching same-round closing
-  // restatements (e.g. Run 74 CR2) as well as all subsequent rounds (CR3, CR4).
-  const startIdx = Math.max(1, earliestGrantRoundIdx);
-  for (let rIdx = startIdx; rIdx < keys.length; rIdx++) {
+  // Item 15(a) (`WALL-16902` / `WALL-16904`): always scan from Round 2 forward (never Round 1),
+  // even when the side has zero grants.
+  for (let rIdx = 1; rIdx < keys.length; rIdx++) {
     const rk = keys[rIdx];
     const txt = String(rounds[rk] || '');
     if (!txt.trim()) continue;
@@ -831,18 +857,21 @@ function extractLaterRestatedKeystoneLines(
     for (const rawLine of txt.split(/\r?\n/)) {
       const trimmed = rawLine.trim();
       const clean = trimmed.replace(/[*_`]+/g, '').trim();
-      if (!clean || clean.length < 12) continue;
+      if (!clean) continue;
       const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
       if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
         inExcluded = RESTATEMENT_EXCLUDED_HEADING_RE.test(headingStripped);
         continue;
       }
+      if (clean.length < 12) continue;
       if (RESTATEMENT_EXCLUDED_HEADING_RE.test(headingStripped)) {
         inExcluded = true;
         continue;
       }
       if (inExcluded) continue;
       if (nonRestatementLineRe.test(headingStripped)) continue;
+      if (meansLineRe.test(clean)) continue;
+      if (isVerseOnlyLine(clean)) continue;
       if (oppTagRe.test(clean)) continue;
       const lineKey = `${rk}:${normText(trimmed)}`;
       // Never list a line that is already an own-grant line as a keystone restatement.
@@ -1110,6 +1139,14 @@ export function extractOpponentContradictionCharges(
     targetSide === 'DEFENDER' ? ['DR1', 'DR2', 'DR3', 'DR4'] : ['CR1', 'CR2', 'CR3', 'CR4'];
   const normKeystoneId = String(keystoneId || '').toUpperCase().trim();
   const normKeystoneLine = normText(keystoneLine || '');
+  const keystoneCoreClauses = normKeystoneLine
+    ? extractKeystoneCoreClauses(keystoneLine || '', '').filter(cl => cl.length >= 12)
+    : [];
+  const ksLinePrefixM = String(keystoneLine || '')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .match(/^(?:\d+[.)]\s*)?([DC]\d+)\b/i);
+  const keystoneLinePrefixId = ksLinePrefixM ? ksLinePrefixM[1].toUpperCase() : null;
 
   const keystoneCharges: BadTestimonyOpponentContradictionCharge[] = [];
   const otherLinkCharges: BadTestimonyOpponentContradictionCharge[] = [];
@@ -1176,32 +1213,48 @@ export function extractOpponentContradictionCharges(
       }
       if (!allVerified || verifiedLines.length === 0) continue;
 
-      // F8 / item e link-routing rule:
-      // 1) Explicit link ID on `CHANGED` / `X` line -> keystone ONLY if it matches `keystoneId`.
-      // 2) No explicit link ID -> keystone ONLY if one of its quotations is found in `keystoneLine`.
-      //    Otherwise `target_link_id = null`, `is_keystone_charge = false` (outside keystone question).
+      // Item 15(b) (`WALL-16902` / `WALL-16904`): a charge stands under `keystoneCharges` ONLY
+      // when one of its quoted lines is the keystone line itself or contains a core clause of it
+      // (NOT merely because its explicit link ID matches `keystoneId`). Any charge moved out stays
+      // on the page under `otherLinkCharges`; none is dropped.
       const explicitLinkId = extractExplicitChargeLinkId(headingStripped, targetSide);
       let isKeystoneCharge = false;
       let targetLinkId: string | null = explicitLinkId;
 
-      if (explicitLinkId) {
-        isKeystoneCharge = Boolean(normKeystoneId && explicitLinkId === normKeystoneId);
+      const explicitIsOtherLink = Boolean(
+        explicitLinkId &&
+          normKeystoneId &&
+          explicitLinkId !== normKeystoneId &&
+          explicitLinkId !== keystoneLinePrefixId,
+      );
+      const quoteHitsKeystone = Boolean(
+        normKeystoneLine &&
+          (verifiedLines.some(vl => normText(vl.line) === normKeystoneLine) ||
+            taggedQuotes.some(tq => {
+              const rawSnip = String(tq.snippet || '');
+              const ns = normText(rawSnip);
+              if (ns.length >= 12) {
+                if (normKeystoneLine.includes(ns)) return true;
+                if (keystoneCoreClauses.some(cl => ns.includes(cl))) return true;
+              }
+              // W4 `WALL-16906`: test quotations sentence by sentence so a multi-sentence quote
+              // like Run 74 charge 30 (`"Christ had no biological father. No man begat him."`)
+              // matches `"no man begat him"` inside the keystone line.
+              const sents = rawSnip
+                .split(/(?<=[.!?])\s+|[.!?]+/)
+                .map(s => normText(s))
+                .filter(s => s.length >= 12);
+              return sents.some(
+                sent => normKeystoneLine.includes(sent) || keystoneCoreClauses.some(cl => sent.includes(cl)),
+              );
+            })),
+      );
+      if (!explicitIsOtherLink && quoteHitsKeystone) {
+        isKeystoneCharge = true;
+        targetLinkId = normKeystoneId || explicitLinkId || null;
       } else {
-        const quoteHitsKeystone = Boolean(
-          normKeystoneLine &&
-            (taggedQuotes.some(tq => {
-              const ns = normText(tq.snippet);
-              return ns.length >= 8 && normKeystoneLine.includes(ns);
-            }) ||
-              verifiedLines.some(vl => normText(vl.line) === normKeystoneLine)),
-        );
-        if (quoteHitsKeystone) {
-          isKeystoneCharge = true;
-          targetLinkId = normKeystoneId || null;
-        } else {
-          isKeystoneCharge = false;
-          targetLinkId = null;
-        }
+        isKeystoneCharge = false;
+        targetLinkId = explicitLinkId || null;
       }
 
       // N7 / item e deduplication: compare by the sorted verified quoted lines (plus keystone/link bucket).
@@ -1630,7 +1683,7 @@ export function buildKeystoneVsGrantsEntries(
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
 ): BadTestimonyKeystoneGrantsEntry[] {
-  const cl = checklist || extractCanonicalChecklist(rounds);
+  const cl = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const grantsRes = buildGrantsLists(rounds);
   const out: BadTestimonyKeystoneGrantsEntry[] = [];
   let nextPageNum = 1;
@@ -1695,7 +1748,6 @@ export function buildKeystoneVsGrantsEntries(
     const resolvedKeystoneLine = keystoneLine || PART_A_KEYSTONE_NOT_FOUND_LABEL;
     const resolvedKeystoneClaim = keystoneLine ? String(kLink?.claim || keystoneLine) : '';
 
-    const roundOrder = SIDE_ROUNDS[spec.side];
     const ownWholeGrants = extractPartAOwnGrantsWholeLines(rounds, spec.side, spec.grants);
     const ownNormKeys = new Set<string>(ownWholeGrants.map(g => `${g.round}:${normText(g.quote)}`));
 
@@ -1703,14 +1755,6 @@ export function buildKeystoneVsGrantsEntries(
     // then exclude `{keystoneLine, ownWholeGrants, laterRestatements}` from `otherSideGrantsRaw`
     // so every whole physical line appears AT MOST ONCE on the page with ONE unique running number.
     const otherSideGrantsCandidates = extractOpponentGrantsVerifiedForSide(rounds, spec.side);
-
-    let earliestGrantRoundIdx = -1;
-    for (const g of [...ownWholeGrants, ...otherSideGrantsCandidates]) {
-      const idx = roundOrder.indexOf(g.round);
-      if (idx >= 0 && (earliestGrantRoundIdx < 0 || idx < earliestGrantRoundIdx)) {
-        earliestGrantRoundIdx = idx;
-      }
-    }
 
     const laterRestatementsRaw = keystoneNotFound
       ? []
@@ -1720,7 +1764,6 @@ export function buildKeystoneVsGrantsEntries(
           resolvedKeystoneId,
           resolvedKeystoneLine,
           resolvedKeystoneClaim,
-          earliestGrantRoundIdx,
           ownNormKeys,
         );
 
@@ -1896,8 +1939,9 @@ export function buildUserPromptP4Keystone(
   ];
   const sideItems: Array<{ num: number; round: BadTestimonyRoundKey; quote: string }> = [
     ...keystoneEntry.grants,
+    ...keystoneEntry.other_side_called_grants,
     ...keystoneEntry.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
-  ];
+  ].sort((a, b) => a.num - b.num);
   for (const it of sideItems) {
     const roundText = String(rounds[it.round] || '');
     const para = extractEnclosingBlock(roundText, it.quote) || it.quote;
@@ -1912,20 +1956,43 @@ export function buildUserPromptP5Response(
   entries: Phase2LedgerEntry[],
   afterRound: 3 | 4,
   rounds: Record<string, string | undefined>,
+  servedLexiconText?: string,
 ): string {
   const parts: string[] = [`EVALUATING RESPONSES AFTER ROUND ${afterRound}:`, ''];
+  if (servedLexiconText && servedLexiconText.trim()) {
+    parts.push('SERVED LEXICON SHEET:');
+    parts.push(servedLexiconText.trim());
+    parts.push('');
+  }
   for (const e of entries) {
+    const sidePrefix = e.side === 'DEFENDER' ? 'CR' : 'DR';
     const priorKeys: BadTestimonyRoundKey[] = (e.side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3'] : ['DR1', 'DR2', 'DR3']).filter(
       rk => (PHASE2_ROUND_ORDER[rk] || 99) <= e.entered_after_round,
     ) as BadTestimonyRoundKey[];
-    const respKey = `${e.side === 'DEFENDER' ? 'CR' : 'DR'}${afterRound}` as BadTestimonyRoundKey;
+    const interveningKeys: BadTestimonyRoundKey[] = (e.side === 'DEFENDER' ? ['CR2', 'CR3'] : ['DR2', 'DR3']).filter(
+      rk => {
+        const ord = PHASE2_ROUND_ORDER[rk] || 99;
+        return ord > e.entered_after_round && ord < afterRound;
+      },
+    ) as BadTestimonyRoundKey[];
+    const respKey = `${sidePrefix}${afterRound}` as BadTestimonyRoundKey;
+    const priorActionParts: string[] = [];
+    if (e.response_round) priorActionParts.push(`response_round=[${e.response_round}]`);
+    if (e.response_quote) priorActionParts.push(`response_quote="${e.response_quote}"`);
+    const priorActionSuffix = priorActionParts.length > 0 ? `, ${priorActionParts.join(', ')}` : '';
     parts.push(
-      `ENTRY #${e.num} (${e.side}, [${e.round}], ${e.class}, status=${e.status}, count=${e.count}): "${e.quote}"`,
+      `ENTRY #${e.num} (${e.side}, [${e.round}], ${e.class}, status=${e.status}, count=${e.count}${priorActionSuffix}): "${e.quote}"`,
     );
     parts.push(`[L4] ${e.card.establishment}`);
     parts.push(`PRIOR ROUNDS BEFORE ENTRY (${priorKeys.join(', ')}):`);
     for (const pk of priorKeys) {
       parts.push(`[${pk}]\n${String(rounds[pk] || '').trim()}`);
+    }
+    if (interveningKeys.length > 0) {
+      parts.push(`INTERVENING ROUND(S) AFTER ENTRY (${interveningKeys.join(', ')}):`);
+      for (const ik of interveningKeys) {
+        parts.push(`[${ik}]\n${String(rounds[ik] || '').trim()}`);
+      }
     }
     parts.push(`ROUND AFTER ENTRY SHOWN ([${respKey}]):\n${String(rounds[respKey] || '').trim()}`);
     parts.push('');
@@ -3955,6 +4022,8 @@ export interface Phase2LedgerEntry {
   entered_after_round: 2 | 3 | 4;
   line_pos_in_round: number;
   link_id: string | null;
+  /** Item 1 (`WALL-16899`): true once a Challenger entry has been bound against DR3 C1..Cm. */
+  bound_from_dr3?: boolean;
   quote: string;
   class: BadTestimonyClass;
   card: BadTestimonyClaimCard;
@@ -3967,7 +4036,7 @@ export interface Phase2LedgerEntry {
   laid_line_positions?: number[];
   response_round?: BadTestimonyRoundKey | null;
   response_quote?: string | null;
-  response_layers_round?: BadTestimonyRoundKey | null;
+  response_layers_round?: BadTestimonyRoundKey | 'LEXICON' | null;
   response_carries?: string | null;
   dispute_note?: string | null;
 }
@@ -4013,8 +4082,42 @@ export function normalizeOverlapText(s: string): string {
 }
 
 function stripQuotedVerseRuns(s: string): string {
-  // Remove verbatim quoted scripture spans so shared verse quotes do not cause false 8-word collisions
-  return String(s || '').replace(/["\u201C][^"\u201D]{20,}["\u201D]/g, ' ');
+  // Match balanced quote pairs sequentially so a short quote's closing `"` can NEVER pair
+  // with a later quote's opening `"` and erase the non-verse prose between them.
+  return String(s || '').replace(/"([^"]*)"|\u201C([^\u201D]*)\u201D/g, (full, a, b) => {
+    const inner = a ?? b ?? '';
+    return inner.length >= 20 ? ' ' : full;
+  });
+}
+
+/**
+ * Draft 11 Part Three #2: strict normalized containment match between GLM and Luna entries
+ * (one quotation stands whole inside the other; NO 8-word shingle matching).
+ */
+export function quotesContainEachOther(a: string, b: string): boolean {
+  const na = normalizeOverlapText(a);
+  const nb = normalizeOverlapText(b);
+  if (!na || !nb) return false;
+  return na.includes(nb) || nb.includes(na);
+}
+
+/**
+ * Item 4 (`WALL-16899`): returns `storedChecklist` when populated, otherwise falls back
+ * deterministically to `extractCanonicalChecklist(rounds)` so R2/R3/R4 readings before
+ * `PANEL_BUILD` always have a canonical checklist.
+ */
+export function resolveEffectiveCanonicalChecklist(
+  rounds: Record<string, string | null | undefined>,
+  storedChecklist?: CanonicalChecklist | null,
+): CanonicalChecklist {
+  if (
+    storedChecklist &&
+    ((Array.isArray(storedChecklist.defender_links) && storedChecklist.defender_links.length > 0) ||
+      (Array.isArray(storedChecklist.challenger_links) && storedChecklist.challenger_links.length > 0))
+  ) {
+    return storedChecklist;
+  }
+  return extractCanonicalChecklist(rounds);
 }
 
 /**
@@ -4181,11 +4284,26 @@ function parseLinkHeaderLine(
       if (id) return { matched: true, linkId: id, isSectionReset: false };
     }
 
-    // Pattern B: explicit `LINK <n>` or `Verdict on link <n>` (e.g. `## LINK 6 [premise 1]: SUPPORTED`, `## Verdict on link 6`, `1. LINK 3:`)
-    const mLinkNum = plain.match(/\b(?:VERDICT\s+ON\s+)?LINK\s+(\d+)\b/i);
-    if (mLinkNum) {
-      const id = validate(`${sideLetter}${mLinkNum[1]}`);
-      if (id) return { matched: true, linkId: id, isSectionReset: false };
+    // Pattern B: explicit `LINK <n> [premise <m>]` or `LINK <n>` or `Verdict on link <n>`
+    // Item 2 (`WALL-16899`): in Challenger DR1/DR2 (outside DECLARED CHAIN), `## LINK n` presses
+    // Defender's `D<n>`, NOT Challenger's `C<n>` -> skip Pattern B!
+    // Item 3 (`WALL-16899`): in Challenger DR3 `## LINK n [premise m]`, `[premise m]` is
+    // Challenger's own link `C<m>` (while `LINK n` is the Defender link attacked) -> check
+    // `[premise m]` FIRST for Challenger; for Defender CR3 `## LINK 6 [premise 1]`, `LINK 6` is D6!
+    const skipLinkNumInDr1Dr2 = side === 'CHALLENGER' && (roundKey === 'DR1' || roundKey === 'DR2');
+    if (!skipLinkNumInDr1Dr2) {
+      if (side === 'CHALLENGER') {
+        const mPremise = plain.match(/\[premise\s+(\d+)\]/i);
+        if (mPremise) {
+          const id = validate(`${sideLetter}${mPremise[1]}`);
+          if (id) return { matched: true, linkId: id, isSectionReset: false };
+        }
+      }
+      const mLinkNum = plain.match(/\b(?:VERDICT\s+ON\s+)?LINK\s+(\d+)\b/i);
+      if (mLinkNum) {
+        const id = validate(`${sideLetter}${mLinkNum[1]}`);
+        if (id) return { matched: true, linkId: id, isSectionReset: false };
+      }
     }
 
     // Pattern C: explicit `KEYSTONE` heading
@@ -4222,6 +4340,7 @@ function parseLinkHeaderLine(
 export function extractNamedLinkIdsFromBlock(
   side: BadTestimonySide,
   blockText: string,
+  roundKey?: BadTestimonyRoundKey,
 ): string[] {
   const lines = String(blockText || '').split(/\r?\n/);
   if (lines.length === 0) return [];
@@ -4244,18 +4363,21 @@ export function extractNamedLinkIdsFromBlock(
     ids.add(m[1].toUpperCase());
   }
 
-  const genericLinkRe = /\bLINK\s+(\d+)\b/gi;
-  while ((m = genericLinkRe.exec(body)) !== null) {
-    const before = body.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
-    if (
-      before.includes('against') ||
-      before.includes('strike on') ||
-      before.includes('attack on') ||
-      before.includes(oppWord)
-    ) {
-      continue;
+  // Item 2 (`WALL-16899`): in Challenger DR1/DR2, bare `LINK n` refers to Defender's `D<n>`.
+  if (!(side === 'CHALLENGER' && (roundKey === 'DR1' || roundKey === 'DR2'))) {
+    const genericLinkRe = /\bLINK\s+(\d+)\b/gi;
+    while ((m = genericLinkRe.exec(body)) !== null) {
+      const before = body.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
+      if (
+        before.includes('against') ||
+        before.includes('strike on') ||
+        before.includes('attack on') ||
+        before.includes(oppWord)
+      ) {
+        continue;
+      }
+      ids.add(`${sideLetter}${m[1]}`);
     }
-    ids.add(`${sideLetter}${m[1]}`);
   }
 
   return [...ids];
@@ -4389,22 +4511,65 @@ export function resolveLinkIdForQuotedLine(
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
 ): { link_id: string | null; line_pos: number } {
+  const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const roundText = String(rounds[round] || '');
-  const sideLinks = (side === 'DEFENDER' ? checklist?.defender_links : checklist?.challenger_links) || [];
+  const sideLinks = (side === 'DEFENDER' ? effectiveChecklist.defender_links : effectiveChecklist.challenger_links) || [];
   const validIds = new Set<string>(sideLinks.map(l => String(l.id || '').trim().toUpperCase()).filter(Boolean));
   const keystoneId =
     sideLinks.find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
     (side === 'CHALLENGER' && validIds.has('CK') ? 'CK' : null);
 
+  // Item 4 (`WALL-16899`): at Round 2 (before DR3 exists), extractCanonicalChecklist only holds `CK`
+  // for Challenger; allow DR1 DECLARED CHAIN temporary C1..Ck IDs until DR3 re-binds them in Item 1.
+  const isChallengerPreDr3 = side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && !String(rounds.DR3 || '').trim();
+  const headerValidIds = isChallengerPreDr3 ? new Set<string>() : validIds;
+
   const loc = findQuoteLineAndPos(roundText, quote);
   const line_pos = loc.line_pos;
+
+  // DEFECT-SLICE-A4-1 (Item 1): once DR3 exists, ANY Challenger DR1/DR2 line MUST bind strictly
+  // via DR3's C1..Cm headings (never stale DR1 DECLARED CHAIN numbers).
+  if (side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && String(rounds.DR3 || '').trim()) {
+    const dr3LinkId = resolveChallengerLinkFromDr3(
+      {
+        num: 0,
+        side,
+        round,
+        entered_after_round: 2,
+        line_pos_in_round: line_pos,
+        link_id: null,
+        quote,
+        class: 'CLASS 2',
+        card: {
+          l1_verse: 'NONE',
+          l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+          l3_support: 'NONE',
+          l4_footing: {
+            tagged_l4: false,
+            lower_layers_shown: 0,
+            presupposes_final_answer: false,
+            disputed_ground_used: null,
+          },
+          establishment: '',
+        },
+        status: 'OPEN',
+        dispute_kind: null,
+        count: 1,
+        laid_in_rounds: [round],
+        laid_quotes: [quote],
+      },
+      rounds,
+      effectiveChecklist,
+    );
+    return { link_id: dr3LinkId, line_pos };
+  }
 
   if (loc.lineIdx >= 0) {
     const lines = roundText.split(/\r?\n/);
     let inDeclaredChain = false;
     let currentLinkId: string | null = null;
     for (let i = 0; i <= loc.lineIdx; i++) {
-      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, validIds, keystoneId);
+      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, headerValidIds, keystoneId);
       if (parsed.enteredDeclaredChain) {
         inDeclaredChain = true;
         currentLinkId = null;
@@ -4423,8 +4588,8 @@ export function resolveLinkIdForQuotedLine(
     // If the enclosing block itself explicitly names a single own-side link ID, bind to it
     const blk = extractEnclosingBlock(roundText, quote);
     if (blk) {
-      const blkNamed = extractNamedLinkIdsFromBlock(side, blk).filter(
-        id => validIds.size === 0 || validIds.has(id),
+      const blkNamed = extractNamedLinkIdsFromBlock(side, blk, round).filter(
+        id => headerValidIds.size === 0 || headerValidIds.has(id),
       );
       if (blkNamed.length === 1) {
         return { link_id: blkNamed[0], line_pos };
@@ -4432,29 +4597,39 @@ export function resolveLinkIdForQuotedLine(
     }
   }
 
-  // Fallback for Challenger Round 2 before DR3 assigns C1..Cm: check DR1 DECLARED CHAIN if present
+  // Item 2 & 4 (`WALL-16899`): Challenger DR1/DR2 fallback via DR1 DECLARED CHAIN -- pick BEST match
+  // (exact prefix containment first, else highest shared non-verse significant token score >= 4), else null.
   if (side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && rounds.DR1) {
     const dr1 = String(rounds.DR1);
     const dcIdx = dr1.toUpperCase().indexOf('DECLARED CHAIN');
     const normQ = normalizeOverlapText(quote);
     if (dcIdx >= 0 && normQ) {
       const dcLines = dr1.slice(dcIdx).split(/\r?\n/);
-      const qToks = significantTokens(quote);
+      const qToks = significantTokens(stripQuotedVerseRuns(quote));
+      let bestId: string | null = null;
+      let bestScore = 0;
       for (const dl of dcLines) {
-        const parsed = parseLinkHeaderLine(dl, 'CHALLENGER', 'DR1', true, validIds, keystoneId);
+        if (/^#{1,4}\s+/.test(dl.trim()) && !/DECLARED\s+CHAIN/i.test(dl)) break;
+        const parsed = parseLinkHeaderLine(dl, 'CHALLENGER', 'DR1', true, headerValidIds, keystoneId);
         if (!parsed.matched || !parsed.linkId) continue;
         const normDl = normalizeOverlapText(dl);
-        if (normDl.includes(normQ.slice(0, 24)) || normQ.includes(normDl.slice(0, 24))) {
+        const probeQ = normQ.slice(0, Math.min(24, normQ.length));
+        const probeDl = normDl.slice(0, Math.min(24, normDl.length));
+        if ((probeQ.length >= 12 && normDl.includes(probeQ)) || (probeDl.length >= 12 && normQ.includes(probeDl))) {
           return { link_id: parsed.linkId, line_pos };
         }
-        const dlToks = significantTokens(dl);
+        const dlToks = significantTokens(stripQuotedVerseRuns(dl));
         let shared = 0;
         for (const t of qToks) {
           if (dlToks.has(t)) shared++;
         }
-        if (shared >= 4) {
-          return { link_id: parsed.linkId, line_pos };
+        if (shared >= 4 && shared > bestScore) {
+          bestScore = shared;
+          bestId = parsed.linkId;
         }
+      }
+      if (bestId) {
+        return { link_id: bestId, line_pos };
       }
     }
   }
@@ -4467,6 +4642,7 @@ function resolveChallengerLinkFromDr3(
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
 ): string | null {
+  const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const dr3 = String(rounds.DR3 || '');
   if (!dr3.trim()) return null;
 
@@ -4474,17 +4650,17 @@ function resolveChallengerLinkFromDr3(
     if (!q) continue;
     const loc = findQuoteLineAndPos(dr3, q);
     if (loc.lineIdx >= 0) {
-      const res = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', q, rounds, checklist);
+      const res = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', q, rounds, effectiveChecklist);
       if (res.link_id) return res.link_id;
     }
   }
 
   // Match against DR3 link blocks by significant non-verse token overlap (`>= 4` shared tokens)
   const validIds = new Set<string>(
-    (checklist?.challenger_links || []).map(l => String(l.id || '').trim().toUpperCase()).filter(Boolean),
+    (effectiveChecklist.challenger_links || []).map(l => String(l.id || '').trim().toUpperCase()).filter(Boolean),
   );
   const keystoneId =
-    (checklist?.challenger_links || []).find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
+    (effectiveChecklist.challenger_links || []).find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
     (validIds.has('CK') ? 'CK' : null);
 
   const lines = dr3.split(/\r?\n/);
@@ -4503,7 +4679,17 @@ function resolveChallengerLinkFromDr3(
     }
   }
 
-  const qToks = significantTokens(stripQuotedVerseRuns(entry.quote));
+  const qStripped = stripQuotedVerseRuns(entry.quote);
+  const qToks = significantTokens(qStripped);
+  const extractBigrams = (txt: string): Set<string> => {
+    const words = normalizeOverlapText(txt).split(' ').filter(w => w.length >= 3);
+    const out = new Set<string>();
+    for (let i = 0; i + 1 < words.length; i++) {
+      out.add(`${words[i]} ${words[i + 1]}`);
+    }
+    return out;
+  };
+  const qBigrams = extractBigrams(qStripped);
   let bestId: string | null = null;
   let bestScore = 0;
   for (const [id, blkLines] of blockByLink.entries()) {
@@ -4512,8 +4698,21 @@ function resolveChallengerLinkFromDr3(
     for (const t of qToks) {
       if (bToks.has(t)) shared++;
     }
-    if (shared >= 4 && shared > bestScore) {
-      bestScore = shared;
+    if (shared < 4) continue;
+    const l4Text = blkLines.filter(ln => /\[L4\]/i.test(ln)).join(' ');
+    const l4Toks = l4Text ? significantTokens(stripQuotedVerseRuns(l4Text)) : new Set<string>();
+    let l4Shared = 0;
+    for (const t of qToks) {
+      if (l4Toks.has(t)) l4Shared++;
+    }
+    const l4Bigrams = l4Text ? extractBigrams(stripQuotedVerseRuns(l4Text)) : new Set<string>();
+    let bigramShared = 0;
+    for (const bg of qBigrams) {
+      if (l4Bigrams.has(bg)) bigramShared++;
+    }
+    const score = shared + l4Shared * 2 + bigramShared * 3;
+    if (score > bestScore) {
+      bestScore = score;
       bestId = id;
     }
   }
@@ -4532,6 +4731,7 @@ export function matchDualReaderEntries(
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
 ): Phase2LedgerEntry[] {
+  const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const ledger: Phase2LedgerEntry[] = existingLedger.map(e => ({
     ...e,
     laid_in_rounds: [...e.laid_in_rounds],
@@ -4539,15 +4739,17 @@ export function matchDualReaderEntries(
     ...(Array.isArray(e.laid_line_positions) ? { laid_line_positions: [...e.laid_line_positions] } : {}),
   }));
 
-  // Part Three #12: after Round 3, re-bind any Round 2 Challenger entry whose link_id was null
-  // without resetting its count or double-entering it.
-  if (afterRound >= 3 && rounds.DR3) {
+  // Item 1 (`WALL-16899` / Part Three #12): after Round 3, unconditionally re-bind ALL Round 2
+  // Challenger entries not yet bound against DR3 (`!e.bound_from_dr3`), replacing any temporary
+  // [DR1] DECLARED CHAIN numbering with the true DR3 C1..Cm link (or `null` if unmatched),
+  // without resetting `e.count` or double-entering.
+  const hasDr3 = Boolean(String(rounds.DR3 || '').trim());
+  if (afterRound >= 3 && hasDr3) {
     for (const e of ledger) {
-      if (e.side === 'CHALLENGER' && !e.link_id) {
-        const reboundId = resolveChallengerLinkFromDr3(e, rounds, checklist);
-        if (reboundId) {
-          e.link_id = reboundId;
-        }
+      if (e.side === 'CHALLENGER' && e.entered_after_round <= 2 && !e.bound_from_dr3) {
+        const reboundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
+        e.link_id = reboundId ?? null;
+        e.bound_from_dr3 = true;
       }
     }
   }
@@ -4560,63 +4762,60 @@ export function matchDualReaderEntries(
     ex.dispute_kind !== 'ANSWER_DISPUTED' &&
     !(ex.prior_count_before_dispute && ex.prior_count_before_dispute > 0);
 
-  // Part Three #3: never double-enter an already-listed entry (excluding never-entered ENTRY_MISMATCH
-  // rows so dual agreement in a later round CAN enter them cleanly), and deduplicate CLASS 4 entries
-  // that charge the changing or dropping of a listed line.
+  // Part Three #3 + Items 10 & 11 (`WALL-16899`):
+  // - Never double-enter an already-listed entry (excluding never-entered ENTRY_MISMATCH rows so
+  //   dual agreement in a later round CAN enter them cleanly, and excluding CORRECTED_BY_SIDE rows
+  //   so re-laying a previously self-corrected faulty line enters cleanly).
+  // - CLASS 4 dedup is strictly quote-overlap against listed `quote`, `laid_quotes`, or
+  //   `response_quote` (never `reason` overlap or link-wide WITHDRAWN/NARROWED suppression).
   const isAlreadyEntered = (
     side: BadTestimonySide,
-    cls: BadTestimonyClass,
     quote: string,
-    reason: string,
-    boundLinkId: string | null,
   ): boolean =>
     ledger.some(ex => {
-      if (ex.side !== side || isEntryMismatchRow(ex)) return false;
+      if (ex.side !== side || isEntryMismatchRow(ex) || ex.status === 'CORRECTED_BY_SIDE') return false;
       const existingQuotes = [
         ex.quote,
         ...ex.laid_quotes,
         ...(ex.response_quote ? [ex.response_quote] : []),
       ];
-      if (entriesOverlapSameLine(quote, existingQuotes)) return true;
-      if (cls === 'CLASS 4') {
-        if (reason && entriesOverlapSameLine(reason, existingQuotes)) return true;
-        if (
-          boundLinkId &&
-          ex.link_id === boundLinkId &&
-          (ex.status === 'WITHDRAWN' || ex.status === 'NARROWED')
-        ) {
-          return true;
-        }
-      }
-      return false;
+      return entriesOverlapSameLine(quote, existingQuotes);
     });
 
-  const hasExistingMismatch = (side: BadTestimonySide, quote: string): boolean =>
-    ledger.some(
+  // Item 12 (`WALL-16899`): include `response_quote` in mismatch lookup and allow upgrading an
+  // existing ENTRY_MISMATCH row in place when dual agreement or self-correction arrives later.
+  const findExistingMismatch = (side: BadTestimonySide, quote: string): Phase2LedgerEntry | undefined =>
+    ledger.find(
       ex =>
         ex.side === side &&
         isEntryMismatchRow(ex) &&
-        entriesOverlapSameLine(quote, [ex.quote, ...ex.laid_quotes]),
+        entriesOverlapSameLine(quote, [
+          ex.quote,
+          ...ex.laid_quotes,
+          ...(ex.response_quote ? [ex.response_quote] : []),
+        ]),
     );
 
-  for (const g of glmStanding) {
-    const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, checklist);
-    if (isAlreadyEntered(g.side, g.class, g.quote, g.reason || '', bound.link_id)) continue;
+  const hasExistingMismatch = (side: BadTestimonySide, quote: string): boolean =>
+    Boolean(findExistingMismatch(side, quote));
 
-    // Self-corrected before entry (`Part Three #2`): if GLM marks CURED while Luna holds OPEN on
-    // the same line, the two readers disagree -> mark DISPUTED (`ENTRY_MISMATCH`) instead of silently
-    // dropping Luna's OPEN entry!
+  for (const g of glmStanding) {
+    const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, effectiveChecklist);
+    if (isAlreadyEntered(g.side, g.quote)) continue;
+
+    // Self-corrected before entry (`Part Three #2` + Item 9): match readers by strict containment ONLY.
     if (!isOpenCloseState(g.status_at_close)) {
       const lunaOpenConflictIdx = lunaFirstReading.findIndex(
         (l, idx) =>
           !matchedLunaIdxs.has(idx) &&
           l.side === g.side &&
           isOpenCloseState(l.status_at_close) &&
-          entriesOverlapSameLine(g.quote, [l.quote]),
+          quotesContainEachOther(g.quote, l.quote),
       );
       if (lunaOpenConflictIdx >= 0) {
         matchedLunaIdxs.add(lunaOpenConflictIdx);
-        if (!hasExistingMismatch(g.side, g.quote)) {
+        const conflictLuna = lunaFirstReading[lunaOpenConflictIdx];
+        if (!hasExistingMismatch(g.side, g.quote) && !hasExistingMismatch(g.side, conflictLuna.quote)) {
           ledger.push({
             num: nextNum++,
             side: g.side,
@@ -4624,6 +4823,7 @@ export function matchDualReaderEntries(
             entered_after_round: afterRound,
             line_pos_in_round: bound.line_pos,
             link_id: bound.link_id,
+            ...(g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
             quote: g.quote,
             class: g.class,
             card: g.card,
@@ -4638,6 +4838,19 @@ export function matchDualReaderEntries(
         }
         continue;
       }
+      const existingMismatchForCured = findExistingMismatch(g.side, g.quote);
+      if (existingMismatchForCured) {
+        existingMismatchForCured.status = 'CORRECTED_BY_SIDE';
+        existingMismatchForCured.dispute_kind = null;
+        existingMismatchForCured.dispute_note = null;
+        existingMismatchForCured.count = 0;
+        existingMismatchForCured.response_quote = g.curing_quote;
+        existingMismatchForCured.link_id = bound.link_id;
+        if (g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
+          existingMismatchForCured.bound_from_dr3 = true;
+        }
+        continue;
+      }
       ledger.push({
         num: nextNum++,
         side: g.side,
@@ -4645,6 +4858,7 @@ export function matchDualReaderEntries(
         entered_after_round: afterRound,
         line_pos_in_round: bound.line_pos,
         link_id: bound.link_id,
+        ...(g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
         quote: g.quote,
         class: g.class,
         card: g.card,
@@ -4659,35 +4873,59 @@ export function matchDualReaderEntries(
       continue;
     }
 
+    // Item 9 (`WALL-16899` / Part Three #2): strict containment ONLY between GLM and Luna.
     const lunaMatchIdx = lunaFirstReading.findIndex(
       (l, idx) =>
         !matchedLunaIdxs.has(idx) &&
         l.side === g.side &&
         l.class === g.class &&
         isOpenCloseState(l.status_at_close) &&
-        entriesOverlapSameLine(g.quote, [l.quote]),
+        quotesContainEachOther(g.quote, l.quote),
     );
 
     if (lunaMatchIdx >= 0) {
       matchedLunaIdxs.add(lunaMatchIdx);
       const isNotShown = afterRound === 4;
-      ledger.push({
-        num: nextNum++,
-        side: g.side,
-        round: g.round,
-        entered_after_round: afterRound,
-        line_pos_in_round: bound.line_pos,
-        link_id: bound.link_id,
-        quote: g.quote,
-        class: g.class,
-        card: g.card,
-        status: isNotShown ? 'NOT_SHOWN' : 'OPEN',
-        dispute_kind: null,
-        count: isNotShown ? 0 : 1,
-        laid_in_rounds: [g.round],
-        laid_quotes: [g.quote],
-        laid_line_positions: [bound.line_pos],
-      });
+      const existingMismatchForDual = findExistingMismatch(g.side, g.quote);
+      if (existingMismatchForDual) {
+        // Item 12: upgrade existing ENTRY_MISMATCH in place instead of spawning a duplicate row
+        existingMismatchForDual.round = g.round;
+        existingMismatchForDual.entered_after_round = afterRound;
+        existingMismatchForDual.line_pos_in_round = bound.line_pos;
+        existingMismatchForDual.link_id = bound.link_id;
+        if (g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
+          existingMismatchForDual.bound_from_dr3 = true;
+        }
+        existingMismatchForDual.quote = g.quote;
+        existingMismatchForDual.class = g.class;
+        existingMismatchForDual.card = g.card;
+        existingMismatchForDual.status = isNotShown ? 'NOT_SHOWN' : 'OPEN';
+        existingMismatchForDual.dispute_kind = null;
+        existingMismatchForDual.dispute_note = null;
+        existingMismatchForDual.count = isNotShown ? 0 : 1;
+        existingMismatchForDual.laid_in_rounds = [g.round];
+        existingMismatchForDual.laid_quotes = [g.quote];
+        existingMismatchForDual.laid_line_positions = [bound.line_pos];
+      } else {
+        ledger.push({
+          num: nextNum++,
+          side: g.side,
+          round: g.round,
+          entered_after_round: afterRound,
+          line_pos_in_round: bound.line_pos,
+          link_id: bound.link_id,
+          ...(g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
+          quote: g.quote,
+          class: g.class,
+          card: g.card,
+          status: isNotShown ? 'NOT_SHOWN' : 'OPEN',
+          dispute_kind: null,
+          count: isNotShown ? 0 : 1,
+          laid_in_rounds: [g.round],
+          laid_quotes: [g.quote],
+          laid_line_positions: [bound.line_pos],
+        });
+      }
     } else if (!hasExistingMismatch(g.side, g.quote)) {
       ledger.push({
         num: nextNum++,
@@ -4696,6 +4934,7 @@ export function matchDualReaderEntries(
         entered_after_round: afterRound,
         line_pos_in_round: bound.line_pos,
         link_id: bound.link_id,
+        ...(g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
         quote: g.quote,
         class: g.class,
         card: g.card,
@@ -4714,8 +4953,8 @@ export function matchDualReaderEntries(
     if (matchedLunaIdxs.has(i)) continue;
     const l = lunaFirstReading[i];
     if (!isOpenCloseState(l.status_at_close)) continue;
-    const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, checklist);
-    if (isAlreadyEntered(l.side, l.class, l.quote, l.reason || '', bound.link_id)) continue;
+    const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+    if (isAlreadyEntered(l.side, l.quote)) continue;
     if (hasExistingMismatch(l.side, l.quote)) continue;
     ledger.push({
       num: nextNum++,
@@ -4724,6 +4963,7 @@ export function matchDualReaderEntries(
       entered_after_round: afterRound,
       line_pos_in_round: bound.line_pos,
       link_id: bound.link_id,
+      ...(l.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
       quote: l.quote,
       class: l.class,
       card: l.card,
@@ -4757,6 +4997,7 @@ export function applyP5ResponseUpdates(
   lunaResponses: Phase2P5ResponseItem[],
   afterRound: 3 | 4,
   rounds: Record<string, string | null | undefined>,
+  servedLexiconText?: string,
 ): Phase2LedgerEntry[] {
   const glmByNum = new Map(glmResponses.map(r => [r.num, r]));
   const lunaByNum = new Map(lunaResponses.map(r => [r.num, r]));
@@ -4770,7 +5011,72 @@ export function applyP5ResponseUpdates(
     entry: Phase2LedgerEntry,
     layersRoundRaw: string | null | undefined,
     responseQuote: string | null | undefined,
-  ): BadTestimonyRoundKey | null => {
+    respRoundKey: BadTestimonyRoundKey,
+  ): BadTestimonyRoundKey | 'LEXICON' | null => {
+    const q = String(responseQuote || '').trim();
+    if (!q) return null;
+    const normQ = normalizeOverlapText(q);
+
+    // Item 16 (`WALL-16901` #16) + DEFECT-SLICE-A4-2: for CLASS 3, accept a quoted entry ONLY when
+    // BOTH (i) `response_quote` matches an entry on `SERVED LEXICON SHEET`, AND (ii) the side actually
+    // quoted/cited that lexicon entry in open words in its response round (`rounds[respRoundKey]`).
+    if (entry.class === 'CLASS 3' && servedLexiconText && servedLexiconText.trim()) {
+      const respRoundText = String(rounds[respRoundKey] || '');
+      const normRespRound = normalizeOverlapText(respRoundText);
+      if (normRespRound) {
+        const normLex = normalizeOverlapText(servedLexiconText);
+        const lexLines = servedLexiconText.split(/\r?\n/);
+        const strongsCodes = (q.match(/\b[GH]\d{1,5}\b/gi) || []).map(c => c.toUpperCase());
+        const quotedParts = [...q.matchAll(/["'\u201c]([^"'\u201d]{4,})["'\u201d]/g)].map(m =>
+          normalizeOverlapText(m[1]),
+        );
+
+        const isQuotedInRespRound = (sheetLine?: string, code?: string): boolean => {
+          if (normQ.length >= 8 && normRespRound.includes(normQ)) return true;
+          if (quotedParts.length > 0 && quotedParts.some(qp => qp.length >= 4 && normRespRound.includes(qp))) {
+            return true;
+          }
+          if (code && respRoundText.toUpperCase().includes(code) && sheetLine) {
+            const glossNorm = normalizeOverlapText(
+              sheetLine.replace(new RegExp(`^\\s*${code}\\b\\s*`, 'i'), ''),
+            );
+            const glossWords = glossNorm.split(' ').filter(w => w.length >= 4);
+            const matchedInRound = glossWords.filter(w => normRespRound.includes(w));
+            if (matchedInRound.length >= 2) return true;
+          }
+          return false;
+        };
+
+        if (normQ.length >= 8 && normLex.includes(normQ)) {
+          const matchedLine = lexLines.find(ln => normalizeOverlapText(ln).includes(normQ));
+          const code = strongsCodes[0] || matchedLine?.match(/\b([GH]\d{1,5})\b/i)?.[1]?.toUpperCase();
+          if (isQuotedInRespRound(matchedLine, code)) {
+            return 'LEXICON';
+          }
+        }
+        if (strongsCodes.length > 0) {
+          for (const code of strongsCodes) {
+            const sheetLine = lexLines.find(ln => ln.trim().toUpperCase().startsWith(`${code} `));
+            if (!sheetLine) continue;
+            const normLine = normalizeOverlapText(sheetLine);
+            let matchesSheet = false;
+            if (quotedParts.length > 0) {
+              matchesSheet = quotedParts.some(qp => qp.length >= 4 && normLine.includes(qp));
+            } else {
+              const words = normQ
+                .replace(new RegExp(`\\b${code.toLowerCase()}\\b`, 'g'), ' ')
+                .split(' ')
+                .filter(w => w.length >= 4);
+              matchesSheet = words.length >= 2 && words.every(w => normLine.includes(w));
+            }
+            if (matchesSheet && isQuotedInRespRound(sheetLine, code)) {
+              return 'LEXICON';
+            }
+          }
+        }
+      }
+    }
+
     const rk = normalizeRoundKey(layersRoundRaw);
     if (!rk) return null;
     const roundNum = PHASE2_ROUND_ORDER[rk];
@@ -4779,10 +5085,7 @@ export function applyP5ResponseUpdates(
     if (!rk.startsWith(expectedPrefix)) return null;
     const roundText = String(rounds[rk] || '');
     if (!roundText.trim()) return null;
-    const q = String(responseQuote || '').trim();
-    if (!q) return null;
     const normR = normalizeOverlapText(roundText);
-    const normQ = normalizeOverlapText(q);
     if (normQ.length >= 12 && normR.includes(normQ)) return rk;
     // Require ALL cited verse references in response_quote to appear in rounds[rk]
     const verseRefs = q.match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/g) || [];
@@ -4831,9 +5134,9 @@ export function applyP5ResponseUpdates(
     const lEff = effectiveResponse(l);
 
     const gVerifiedRk =
-      gEff === 'ANSWERED' ? verifyLayersInPriorRound(e, g.layers_round, g.response_quote) : null;
+      gEff === 'ANSWERED' ? verifyLayersInPriorRound(e, g.layers_round, g.response_quote, roundTag) : null;
     const lVerifiedRk =
-      lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote) : null;
+      lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote, roundTag) : null;
     const gAns = Boolean(gVerifiedRk);
     const lAns = Boolean(lVerifiedRk);
 
@@ -4856,7 +5159,10 @@ export function applyP5ResponseUpdates(
       e.dispute_note = 'One reader verified ANSWERED in a prior round and the other did not.';
       return e;
     }
-    if (e.status === 'DISPUTED' && e.prior_count_before_dispute && !gAns && !lAns) {
+    // Item 19 (`WALL-16901` #19): restore DISPUTED to prior count ONLY when BOTH readers explicitly
+    // say it was NOT answered (`gEff !== 'ANSWERED' && lEff !== 'ANSWERED'`), NOT when both said
+    // ANSWERED and code could not verify the layers.
+    if (e.status === 'DISPUTED' && e.prior_count_before_dispute && gEff !== 'ANSWERED' && lEff !== 'ANSWERED') {
       // Restored after next round when both confirm NOT answered (`Part Two P5`)
       e.status = 'OPEN';
       e.dispute_kind = null;
@@ -4932,10 +5238,19 @@ export function computePhase2ConcedeCounts(
       const existing = entered_conceded_links.find(
         x => x.side === ref.side && x.id.toUpperCase() === ref.id.toUpperCase(),
       );
-      if (existing && ref.line_nums) {
-        existing.line_nums = Array.from(new Set([...(existing.line_nums || []), ...ref.line_nums])).sort(
-          (a, b) => a - b,
-        );
+      if (existing) {
+        // Item 19 (`WALL-16901` #19): keep ledger entry numbers (`line_nums`) strictly separate
+        // from Part A page line numbers (`page_line_nums`).
+        if (ref.line_nums && ref.line_nums.length > 0) {
+          existing.line_nums = Array.from(new Set([...(existing.line_nums || []), ...ref.line_nums])).sort(
+            (a, b) => a - b,
+          );
+        }
+        if (ref.page_line_nums && ref.page_line_nums.length > 0) {
+          existing.page_line_nums = Array.from(
+            new Set([...(existing.page_line_nums || []), ...ref.page_line_nums]),
+          ).sort((a, b) => a - b);
+        }
       }
       return;
     }
@@ -5003,7 +5318,8 @@ export function computePhase2ConcedeCounts(
     counts_by_side[side] = running;
   }
 
-  // B2 / P4: dual-agreed keystone self-contradiction concedes keystone outside the 2-allowance
+  // B2 / P4: dual-agreed keystone self-contradiction concedes keystone outside the 2-allowance.
+  // Item 19 (`WALL-16901` #19): store Part A page line numbers in `page_line_nums` (never `line_nums`).
   if (opts?.concedeByCountEnabled !== false) {
     for (const kd of keystoneDecisions || []) {
       if (kd.glm_yes && kd.luna_yes && kd.line_verified_in_rounds && kd.keystone_verified_in_rounds && kd.keystone_id) {
@@ -5011,7 +5327,7 @@ export function computePhase2ConcedeCounts(
           side: kd.side,
           id: kd.keystone_id,
           source: 'KEYSTONE_SELF_CONCEDE',
-          line_nums: kd.line_nums,
+          page_line_nums: [...kd.line_nums],
         });
       }
     }

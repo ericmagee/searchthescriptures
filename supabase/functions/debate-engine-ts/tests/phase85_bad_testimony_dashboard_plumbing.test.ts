@@ -749,13 +749,13 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
 
   // F6: a reply that names every Part A line and CHARGE by running number (WITHOUT BT-K-DEFENDER)
   // MUST be marked SIGNED_OFF, NOT PASSED_OVER!
-  const defK76 = dash.keystone_grants_entries.find(e => e.side === 'DEFENDER')!;
-  const allLineNums = [
-    ...defK76.grants.map(g => `Line ${g.num}`),
-    ...defK76.other_side_called_grants.map(g => `Line ${g.num}`),
-    ...defK76.later_restated_keystone_lines.map(r => `Line ${r.num}`),
-    ...defK76.opponent_contradiction_charges.map(c => `CHARGE ${c.num}`),
-  ];
+  // (Item 15(a) scans both sides even with 0 grants, so include every side's Part A lines.)
+  const allLineNums = dash.keystone_grants_entries.flatMap(ke => [
+    ...ke.grants.map(g => `Line ${g.num}`),
+    ...ke.other_side_called_grants.map(g => `Line ${g.num}`),
+    ...ke.later_restated_keystone_lines.map(r => `Line ${r.num}`),
+    ...ke.opponent_contradiction_charges.map(c => `CHARGE ${c.num}`),
+  ]);
   const numberedReply = JSON.stringify({
     links: [{ id: 'D6', side: 'DEFENDER', grade: 'STANDS', reason: `Evaluated ${allLineNums.join(', ')}.` }],
   });
@@ -1772,14 +1772,14 @@ test('P85-11 (WALL-16724 item i + N1 + F1 + F2 + N9): Real stored judge replies 
   const leadingKeystoneRes = extractOpponentContradictionCharges(
     {
       CR1: 'Keystone D5: Opening thesis stands.\nSupport line in CR1.',
-      CR2: 'Support line revised in CR2.',
-      DR2: "## OPPONENT'S CONTRADICTIONS\n- D5: [CR1] \"Support line in CR1.\" stands against [CR2] \"Support line revised in CR2.\"",
+      CR2: 'Opening thesis revised in CR2.',
+      DR2: "## OPPONENT'S CONTRADICTIONS\n- D5: [CR1] \"Keystone D5: Opening thesis stands.\" stands against [CR2] \"Opening thesis revised in CR2.\"",
     },
     'DEFENDER',
     'D5',
     'Keystone D5: Opening thesis stands.',
   );
-  assert.equal(leadingKeystoneRes.keystoneCharges.length, 1, 'Defect 6: leading `- D5:` bullet must route to keystone D5');
+  assert.equal(leadingKeystoneRes.keystoneCharges.length, 1, 'Defect 6 + Item 15(b): leading `- D5:` bullet quoting keystone must route to keystone D5');
   assert.equal(leadingKeystoneRes.keystoneCharges[0].target_link_id, 'D5');
 
   const state72: BadTestimonyDashboardState = {
