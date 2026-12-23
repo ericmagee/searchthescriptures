@@ -15,7 +15,7 @@ t=t[:i]+'''Write ONLY the entries listed above and return one strict JSON object
 '''+t[j:]
 S='''## S. THE STATEMENT HELD AGAINST THE JUDGE (the three judges)
 
-**What fails now.** Run 77: sol wrote that the defender's weakest point is that "assigning David's line through Mary depends on the conception reading", then graded that link STANDS with no reason. spark wrote of the challenger's strongest point "defender grants seed in flesh, so press stands strong", then graded the defender's keystone STANDS without answering it. The live rule lets them: "The statement is not a grade, changes no grade". All three also named the challenger's weakest point as an inference that no verse states, which the live rule forbids as a ground: "That no quoted row states an [L4] is no ground for a weak point."
+**What fails now.** Run 77: sol wrote that the defender's weakest point is that "assigning David's line through Mary depends on the conception reading", then graded that link STANDS with no reason. spark wrote of the challenger's strongest point "defender grants seed in flesh, so press stands strong", then graded the defender's keystone STANDS on one line with no layers. The live rule lets them: "The statement is not a grade, changes no grade". spark's ground for the challenger's weakest point was "begetting before it is inferred from husband-wife titles, not stated", which the live rule forbids as a ground: "That no quoted row states an [L4] is no ground for a weak point."
 
 **S1. Added to THE STATEMENT, after its second sentence**
 
