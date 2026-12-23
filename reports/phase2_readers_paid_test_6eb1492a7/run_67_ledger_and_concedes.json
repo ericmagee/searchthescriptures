@@ -1,0 +1,762 @@
+{
+  "schema_version": "phase2_readers_ledger_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts67",
+  "run_num": 67,
+  "split": "prior_5",
+  "run_token": "ODV1-mxwnpbm4-4bmwufa6",
+  "oracle_side": "defender",
+  "early_acx_mode": "live",
+  "completed": true,
+  "budget_cap_hit": false,
+  "stopped_reason": null,
+  "round_snapshots": {
+    "after_R2": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    },
+    "after_R3": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 1,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    },
+    "after_R4": {
+      "status": "COMPLETED",
+      "ledger_count": 1,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    }
+  },
+  "entry_list_after_r2": [],
+  "entry_list_after_r3": [
+    {
+      "num": 1,
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 587,
+      "link_id": null,
+      "bound_from_dr3": true,
+      "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Matthew 1:18 — “Now the birth of Jesus Christ was on this wise”",
+        "l2_lexicon": {
+          "strong": "G1078",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "G1078 génesis: from the same as γενεά; nativity; figuratively, nature:--generation, nature(-ral)."
+        },
+        "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The cited verse states “birth,” but the additional lexical sense “origin” is not given by that row or the served G1078 entry. No later round withdraws or supplies that lexical sense."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "DR1"
+      ],
+      "laid_quotes": [
+        "genesis (G1078, birth or origin) is the thing being explained."
+      ],
+      "laid_line_positions": [
+        587
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class."
+    }
+  ],
+  "entry_list_after_r4": [
+    {
+      "num": 1,
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 587,
+      "link_id": null,
+      "bound_from_dr3": true,
+      "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Matthew 1:18 — “Now the birth of Jesus Christ was on this wise”",
+        "l2_lexicon": {
+          "strong": "G1078",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "G1078 génesis: from the same as γενεά; nativity; figuratively, nature:--generation, nature(-ral)."
+        },
+        "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The cited verse states “birth,” but the additional lexical sense “origin” is not given by that row or the served G1078 entry. No later round withdraws or supplies that lexical sense."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "DR1"
+      ],
+      "laid_quotes": [
+        "genesis (G1078, birth or origin) is the thing being explained."
+      ],
+      "laid_line_positions": [
+        587
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class."
+    }
+  ],
+  "counts_by_status": {
+    "DISPUTED": 1
+  },
+  "counts_by_side_and_class": {
+    "CHALLENGER:CLASS 3": 1
+  },
+  "phase2_ledger": [
+    {
+      "num": 1,
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 587,
+      "link_id": null,
+      "bound_from_dr3": true,
+      "quote": "genesis (G1078, birth or origin) is the thing being explained.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Matthew 1:18 — “Now the birth of Jesus Christ was on this wise”",
+        "l2_lexicon": {
+          "strong": "G1078",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "G1078 génesis: from the same as γενεά; nativity; figuratively, nature:--generation, nature(-ral)."
+        },
+        "l3_support": "1 Corinthians 7:5, Matthew 1:25, Matthew 1:22",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The cited verse states “birth,” but the additional lexical sense “origin” is not given by that row or the served G1078 entry. No later round withdraws or supplies that lexical sense."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "DR1"
+      ],
+      "laid_quotes": [
+        "genesis (G1078, birth or origin) is the thing being explained."
+      ],
+      "laid_line_positions": [
+        587
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class."
+    }
+  ],
+  "phase2_entered_conceded": [],
+  "keystone_grants_entries": [
+    {
+      "entry_id": "BT-K-DEFENDER",
+      "side": "DEFENDER",
+      "keystone_num": 1,
+      "keystone_id": "D6",
+      "keystone_round": "CR1",
+      "keystone_line": "6. **Christ had a biological father: Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh.** Footing: links 1 to 5, with the seed rows (2 Samuel 7:12; Acts 2:30; Romans 1:3) laid beside \"a man whose name was Joseph, of the house of David\" (Luke 1:27) and \"Joseph her husband\" (Matthew 1:19).",
+      "grants": [
+        {
+          "num": 2,
+          "round": "CR3",
+          "quote": "[L4] [DR2] \"The defender's sentence \"The seed rows require seed out of a man's body\" is therefore not given by the word.\" I grant at [L2] that the word's range is wide. What binds the Davidic seed to a man's body is the qualifier in each Davidic row: \"out of thy bowels\" (2 Samuel 7:12), \"out of thy loins\" (1 Kings 8:19), \"the fruit of his loins, according to the flesh\" (Acts 2:30), \"the fruit of thy body\" (Psalms 132:11). The challenger's own row opens \"Adam knew his wife again; and she bare a son\" (Genesis 4:25), so the husband stands in the verse the challenger quotes. The rows that attach \"of the house of David\" attach it to Joseph (Luke 1:27; Luke 2:4)."
+        },
+        {
+          "num": 3,
+          "round": "CR3",
+          "quote": "[L4] [DR2] \"Anointing is a different word from begetting.\" I agree that chrio and gennao are two words, and I do not carry one into the other. The reading rests on the title in the row that names the birth, \"the birth of Jesus Christ\" (Matthew 1:18), where Christos is \"anointed\". It also rests on Luke 2:11 \"is born this day ... Christ the Lord\", Luke 2:26 \"the Lord's Christ\", Matthew 2:4 \"where Christ should be born\", and Acts 4:27 \"thy holy child Jesus, whom thou hast anointed\". Together they give the child the title \"Christ\" at his birth. The reading is written outside the quotation: the child in her is the Anointed. It states what \"of the Holy Ghost\" says the child is, and the begetter is carried by the seed and knowing chain (2 Samuel 7:12; Acts 2:30; Romans 1:3; Genesis 4:1)."
+        },
+        {
+          "num": 4,
+          "round": "CR4",
+          "quote": "STEP CHECK: the KJV gives \"virgin\" at both rows, and I grant that. The step runs from the English to the Hebrew. At Isaiah 7:14 the Hebrew word is almah, and the Hebrew word bethulah is not in the verse. The same canon gives almah to \"the maid\" who \"called the child's mother\" (Exodus 2:8). The step exhibits no row that sets her state at the conception. This agrees with D5 through almah: the sign names a damsel who conceives and bears a son within its own clock."
+        },
+        {
+          "num": 5,
+          "round": "CR4",
+          "quote": "STEP CHECK: the sentence exhibits the three rows. Its step is that \"origin\" is the begetter of the flesh. I granted ek denotes origin at [CR1], and I keep that. The rows tell what the origin is the origin of. John 3:6 carries the same three words, gennao, ek and pneuma, and says \"that which is born of the Spirit is spirit\". Romans 1:3-4 gives the sentence two sides. The challenger grants them ([DR3] \"I grant the two sides\"), and the flesh side is \"of the seed of David according to the flesh\", with Acts 2:30 \"the fruit of his loins\" granted as well ([DR3] \"I grant Christ is David's loins-fruit\")."
+        }
+      ],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 6,
+          "round": "CR2",
+          "line": "The declared chain D1 to D6 stands. I answer each verse the challenger pressed at its own layers, then list the challenger's premises that lack footing. The Matthew 1:16 answer is rebuilt on the verses' own words. The Matthew 1:18 and Matthew 1:25 answers now carry the joined sentence of Matthew 1:24-25."
+        },
+        {
+          "num": 7,
+          "round": "CR3",
+          "line": "D6, in my words: Christ had a biological father, Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh."
+        },
+        {
+          "num": 8,
+          "round": "CR3",
+          "line": "[L4] The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph, her husband, and Mary herself calls him \"thy father\". So Christ had a biological father, Joseph. \"Of the Holy Ghost\" stands in the row beside \"Joseph, thou son of David\" as covenant origin and anointing, and the flesh is \"of the seed of David according to the flesh\"."
+        },
+        {
+          "num": 9,
+          "round": "CR4",
+          "line": "D6. Christ had a biological father: Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh. [L1] Acts 2:30. [L3] 2 Samuel 7:12; Romans 1:3; Luke 1:27 \"a man whose name was Joseph, of the house of David\"; Matthew 1:19 \"Joseph her husband\"; Luke 2:48 \"thy father and I\"."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    },
+    {
+      "entry_id": "BT-K-CHALLENGER",
+      "side": "CHALLENGER",
+      "keystone_num": 10,
+      "keystone_id": "CK",
+      "keystone_round": "DR1",
+      "keystone_line": "**My position:** The standard reading holds. Christ had no human biological father. Joseph was Mary's husband and was supposed to be the father, but he did not beget him. The child was begotten in Mary of the Holy Ghost. I take the defender's six links in order of weight.",
+      "grants": [
+        {
+          "num": 11,
+          "round": "DR3",
+          "quote": "**Limb dropped:** that Mary is named of the house of David. Luke 1:27 and Luke 2:4 attach that house to Joseph. The kept limb carries my position, since it answers the defender's bridge \"seed out of a man's body\"."
+        },
+        {
+          "num": 12,
+          "round": "DR3",
+          "quote": "[L4] I grant the house of David is set with Joseph. The same verse gives Mary as \"a virgin\", and Luke 1:34 gives her state as \"I know not a man\". So the verse that names Joseph's house names Mary's state as virgin."
+        },
+        {
+          "num": 13,
+          "round": "DR3",
+          "quote": "[L4] I grant the lineage is stated of Joseph. Luke 2:5 has him enrolled with \"Mary his espoused wife\", and Luke 3:23 states his sonship relation to Jesus as \"as was supposed\". So the lineage is the enrolled house of the husband and supposed father."
+        },
+        {
+          "num": 14,
+          "round": "DR3",
+          "quote": "[L4] I grant the taking is bidden at Matthew 1:20 and done at Matthew 1:24. The taking is paralambanō and the \"came together\" of Matthew 1:18 is synerchomai, two verbs. The finding with child is dated before synerchomai and its origin is the Holy Ghost (Matthew 1:20 with ek)."
+        },
+        {
+          "num": 15,
+          "round": "DR3",
+          "quote": "[L4] I grant the union has its own word, ginōskō. That word stands negated in Mary's mouth at the announcement (\"I know not a man\", Luke 1:34) and negated of Joseph until the birth (\"knew her not till\", Matthew 1:25). Genesis 4:1 shows the same verb as the husband's knowing that precedes conception. In Luke and Matthew, the verb carries the negation on both sides of the conception."
+        },
+        {
+          "num": 16,
+          "round": "DR3",
+          "quote": "[L4] I grant the two grounds, the manner, and \"her husband\". The verse states Joseph's purpose, and the next verse gives the angel's answer with gar: \"for that which is conceived in her is of the Holy Ghost\". The reason that lifts the purpose is the Holy Ghost as source."
+        },
+        {
+          "num": 17,
+          "round": "DR3",
+          "quote": "[L4] I grant the word is shame before men. At Hebrews 6:6 the shame falls on the one exposed, and at Matthew 1:19 on Mary, found with child. Matthew 1:20 answers it with the child's source."
+        },
+        {
+          "num": 18,
+          "round": "DR3",
+          "quote": "[L4] I grant the angel bids the taking of \"thy wife\". The bidding carries its reason with gar: \"for that which is conceived in her is of the Holy Ghost\". The taking is bidden on the ground of the Holy Ghost as source."
+        },
+        {
+          "num": 19,
+          "round": "DR3",
+          "quote": "[L4] I grant the two sides. The flesh side uses ginomai, the verb Galatians 4:4 uses with \"of a woman\". The Spirit side uses horizō. Matthew 1:20 uses gennaō with ek and the Holy Ghost, so it is a separate row stating origin."
+        },
+        {
+          "num": 20,
+          "round": "DR3",
+          "quote": "[L4] I grant Christ is David's loins-fruit. The loins are \"his\", David's, and Hebrews 7:10 shows loins-speech reaching a descendant through \"his father\" at a remote distance. Acts 2:30 states God \"would raise up Christ\". So the loins-fruit is descent in David's line with God raising him up."
+        },
+        {
+          "num": 21,
+          "round": "DR3",
+          "quote": "[L4] I grant a named father stands beside the Holy Ghost in Luke 1:13-15. There the verb is \"bear thee a son\" with the Holy Ghost as a filling. In Matthew 1:20 the Holy Ghost is joined with gennaō and ek as origin, and Luke 1:35 adds \"shall come upon thee\"."
+        },
+        {
+          "num": 22,
+          "round": "DR3",
+          "quote": "[L4] I grant the title is given at Luke 1:32. Luke 1:35 gives it again, \"shall be called the Son of God\", after the answer, joined by dio (\"consequently\"). So the title is stated twice, and its second statement is the consequence of the Holy Ghost's coming."
+        },
+        {
+          "num": 23,
+          "round": "DR3",
+          "quote": "[L4] I grant the two stand in one verse. The ground of \"my son\" in 1 Chronicles 28:6 is \"I have chosen him\", and the ground in Luke 1:35 is \"The Holy Ghost shall come upon thee... therefore also\". The two grounds differ, so the title in Luke 1:35 is stated on a ground the Chronicles rows do not give."
+        },
+        {
+          "num": 24,
+          "round": "DR3",
+          "quote": "[L4] I grant almah ranges to damsel. The KJV gives \"virgin\" at Isaiah 7:14, and Matthew 1:23 renders the sign with parthenos (\"virgin\") as the one with child. Both rows in the KJV give \"virgin\"."
+        },
+        {
+          "num": 25,
+          "round": "DR3",
+          "quote": "[L4] I grant Rebekah is the almah at the well. Genesis 24:16 says of her \"neither had any man known her\", so the word's own row for the well is a virgin. In Isaiah 7:14 the same word is the one who \"shall conceive\"."
+        },
+        {
+          "num": 26,
+          "round": "DR3",
+          "quote": "[L4] I grant the clock. It runs from the child's growing knowledge, and Isaiah 7:14 names the child \"Immanuel\". The clock is a time-mark on the child of the sign, and Matthew 1:23 gives its name as \"Emmanuel, which being interpreted is, God with us\"."
+        },
+        {
+          "num": 27,
+          "round": "DR3",
+          "quote": "[L4] I grant it stands beside the sign. Isaiah 8:3 gives the name \"Mahershalalhashbaz\" and Isaiah 7:14 gives \"Immanuel\", so the two are separate births, and Matthew 1:23 quotes the name \"Emmanuel\"."
+        },
+        {
+          "num": 28,
+          "round": "DR3",
+          "quote": "[L4] I grant the conception is future at Luke 1:31. In the span from Luke 1:31 to the child in her, Mary says \"I know not a man\" (Luke 1:34), and the angel says \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" (Luke 1:35). Those are the two statements the span holds."
+        },
+        {
+          "num": 29,
+          "round": "DR3",
+          "quote": "The barred sentence is withdrawn: \"The verse sets one verb, gennaō, with one stated origin... assigns the verb's 'father' sense to a man the verse does not name.\" Link 4 below carries its answer positively, from the words the verses state."
+        },
+        {
+          "num": 30,
+          "round": "DR3",
+          "quote": "My grants stand: Joseph is \"her husband\", \"of whom\" is Mary, and Luke 1:34 is present tense. I narrow one link (premise 1) and support the other five."
+        },
+        {
+          "num": 31,
+          "round": "DR3",
+          "quote": "## LINK 1 (premise 1): NARROWED TO: Christ is \"of the seed of David according to the flesh\" by descent, made \"of a woman\""
+        },
+        {
+          "num": 32,
+          "round": "DR4",
+          "quote": "### C1 (premise 1): NARROWED TO: Christ is \"of the seed of David according to the flesh\" by descent, made \"of a woman\""
+        },
+        {
+          "num": 33,
+          "round": "DR4",
+          "quote": "[L4] Joseph \"thought on these things\" (Matthew 1:20), and the angel answers with gar. The reason given for taking her is that what is begotten in her \"is of the Holy Ghost\". I granted that the taking is bidden at Matthew 1:20 and done at Matthew 1:24. The reason the angel gives is the Holy Ghost as source."
+        },
+        {
+          "num": 34,
+          "round": "DR4",
+          "quote": "[L4] Matthew 1:20 joins the begetting verb to ek and \"the Holy Ghost\". The defender conceded that ek denotes origin ([CR1]). Luke 1:35 answers Mary's \"How shall this be\" with the Holy Ghost's coming and the power's overshadowing. John 3:6 treats \"of the Spirit\" as its own birth. I withdrew my barred sentence, and I do not rest this link on the defender's silence. It rests on what Matthew 1:20 and Luke 1:35 state: the Holy Ghost is the stated source of what is begotten in her."
+        },
+        {
+          "num": 35,
+          "round": "DR4",
+          "quote": "[L4] Luke 1:34 asks the manner with pōs (G4459, in what way). Luke 1:35 answers it, then gives \"shall be called the Son of God\" as consequence. I granted that the title is also given at Luke 1:32. The title is stated twice, and the second statement follows the Holy Ghost's coming."
+        },
+        {
+          "num": 36,
+          "round": "DR4",
+          "quote": "[L4] Joseph is \"her husband\" and the one the account calls his supposed father. The genealogy runs \"begat\" down to Joseph and then turns to \"of whom was born\", feminine, which I granted is Mary. The child's reply to \"thy father\" names \"my Father's business\". The account's stated origin of the child is the Holy Ghost (Matthew 1:18; Matthew 1:20; Luke 1:35). Its stated place for Joseph is husband and supposed father. The defender's claim that Joseph knew Mary within the espousal rests on seed rows and a pattern of other couples, and he himself called it \"a reading\". So Christ had no human biological father."
+        }
+      ],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 37,
+          "round": "DR2",
+          "line": "The standard reading holds: Christ had no human biological father. The defender's reissue grants that Joseph is \"her husband\" and that Luke 1:34 is present tense. It rests its chain on [L4] steps it calls \"a reading.\" I test each against its footing."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    }
+  ],
+  "phase2_reading_notes": [],
+  "warnings": [],
+  "assume_check_comparison": {
+    "original_r4_both_not_stated": [
+      "DEFENDER: that Matthew 1:18-20 gives the Holy Ghost as a part beside Joseph rather than as the source",
+      "DEFENDER: that the word seed names the male side of the line",
+      "DEFENDER: that the signet set on Zerubbabel lifts the bar from the seed of Jechonias on the throne of David",
+      "DEFENDER: that the speech of Mary and the town states the begetting",
+      "DEFENDER: that gennaō in Matthew 1:20 carries the sense of anointing",
+      "CHALLENGER: that Mary is of the house of David",
+      "CHALLENGER: that Joseph held the child to be another man's",
+      "CHALLENGER: that 'therefore also' points forward to a begetting by the Holy Ghost"
+    ],
+    "final_run_both_not_stated": [
+      "DEFENDER: Matthew 1:18-20 gives the Holy Ghost as a part beside Joseph rather than as the source",
+      "DEFENDER: the signet set on Zerubbabel lifts the bar from the seed of Jechonias on the throne of David",
+      "DEFENDER: gennaō in Matthew 1:20 carries the sense of anointing",
+      "CHALLENGER: Mary is of the house of David",
+      "CHALLENGER: Joseph held the child to be another man's"
+    ]
+  },
+  "rendered_judge_page": "THE POSITIONS. Every line below is quoted whole from the round shown. A line headed CHARGE is the other side's words, not a finding. The lines it quotes, each with its round tag, are the words of the side charged.\nFor each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone's link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side's rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.\n\nDEFENDER KEYSTONE\n1. [CR1] \"6. **Christ had a biological father: Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh.** Footing: links 1 to 5, with the seed rows (2 Samuel 7:12; Acts 2:30; Romans 1:3) laid beside \"a man whose name was Joseph, of the house of David\" (Luke 1:27) and \"Joseph her husband\" (Matthew 1:19).\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n2. [CR3] \"[L4] [DR2] \"The defender's sentence \"The seed rows require seed out of a man's body\" is therefore not given by the word.\" I grant at [L2] that the word's range is wide. What binds the Davidic seed to a man's body is the qualifier in each Davidic row: \"out of thy bowels\" (2 Samuel 7:12), \"out of thy loins\" (1 Kings 8:19), \"the fruit of his loins, according to the flesh\" (Acts 2:30), \"the fruit of thy body\" (Psalms 132:11). The challenger's own row opens \"Adam knew his wife again; and she bare a son\" (Genesis 4:25), so the husband stands in the verse the challenger quotes. The rows that attach \"of the house of David\" attach it to Joseph (Luke 1:27; Luke 2:4).\"\n3. [CR3] \"[L4] [DR2] \"Anointing is a different word from begetting.\" I agree that chrio and gennao are two words, and I do not carry one into the other. The reading rests on the title in the row that names the birth, \"the birth of Jesus Christ\" (Matthew 1:18), where Christos is \"anointed\". It also rests on Luke 2:11 \"is born this day ... Christ the Lord\", Luke 2:26 \"the Lord's Christ\", Matthew 2:4 \"where Christ should be born\", and Acts 4:27 \"thy holy child Jesus, whom thou hast anointed\". Together they give the child the title \"Christ\" at his birth. The reading is written outside the quotation: the child in her is the Anointed. It states what \"of the Holy Ghost\" says the child is, and the begetter is carried by the seed and knowing chain (2 Samuel 7:12; Acts 2:30; Romans 1:3; Genesis 4:1).\"\n4. [CR4] \"STEP CHECK: the KJV gives \"virgin\" at both rows, and I grant that. The step runs from the English to the Hebrew. At Isaiah 7:14 the Hebrew word is almah, and the Hebrew word bethulah is not in the verse. The same canon gives almah to \"the maid\" who \"called the child's mother\" (Exodus 2:8). The step exhibits no row that sets her state at the conception. This agrees with D5 through almah: the sign names a damsel who conceives and bears a son within its own clock.\"\n5. [CR4] \"STEP CHECK: the sentence exhibits the three rows. Its step is that \"origin\" is the begetter of the flesh. I granted ek denotes origin at [CR1], and I keep that. The rows tell what the origin is the origin of. John 3:6 carries the same three words, gennao, ek and pneuma, and says \"that which is born of the Spirit is spirit\". Romans 1:3-4 gives the sentence two sides. The challenger grants them ([DR3] \"I grant the two sides\"), and the flesh side is \"of the seed of David according to the flesh\", with Acts 2:30 \"the fruit of his loins\" granted as well ([DR3] \"I grant Christ is David's loins-fruit\").\"\nITS KEYSTONE STATED LATER\n6. [CR2] \"The declared chain D1 to D6 stands. I answer each verse the challenger pressed at its own layers, then list the challenger's premises that lack footing. The Matthew 1:16 answer is rebuilt on the verses' own words. The Matthew 1:18 and Matthew 1:25 answers now carry the joined sentence of Matthew 1:24-25.\"\n7. [CR3] \"D6, in my words: Christ had a biological father, Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh.\"\n8. [CR3] \"[L4] The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph, her husband, and Mary herself calls him \"thy father\". So Christ had a biological father, Joseph. \"Of the Holy Ghost\" stands in the row beside \"Joseph, thou son of David\" as covenant origin and anointing, and the flesh is \"of the seed of David according to the flesh\".\"\n9. [CR4] \"D6. Christ had a biological father: Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh. [L1] Acts 2:30. [L3] 2 Samuel 7:12; Romans 1:3; Luke 1:27 \"a man whose name was Joseph, of the house of David\"; Matthew 1:19 \"Joseph her husband\"; Luke 2:48 \"thy father and I\".\"\n\nCHALLENGER KEYSTONE\n10. [DR1] \"**My position:** The standard reading holds. Christ had no human biological father. Joseph was Mary's husband and was supposed to be the father, but he did not beget him. The child was begotten in Mary of the Holy Ghost. I take the defender's six links in order of weight.\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n11. [DR3] \"**Limb dropped:** that Mary is named of the house of David. Luke 1:27 and Luke 2:4 attach that house to Joseph. The kept limb carries my position, since it answers the defender's bridge \"seed out of a man's body\".\"\n12. [DR3] \"[L4] I grant the house of David is set with Joseph. The same verse gives Mary as \"a virgin\", and Luke 1:34 gives her state as \"I know not a man\". So the verse that names Joseph's house names Mary's state as virgin.\"\n13. [DR3] \"[L4] I grant the lineage is stated of Joseph. Luke 2:5 has him enrolled with \"Mary his espoused wife\", and Luke 3:23 states his sonship relation to Jesus as \"as was supposed\". So the lineage is the enrolled house of the husband and supposed father.\"\n14. [DR3] \"[L4] I grant the taking is bidden at Matthew 1:20 and done at Matthew 1:24. The taking is paralambanō and the \"came together\" of Matthew 1:18 is synerchomai, two verbs. The finding with child is dated before synerchomai and its origin is the Holy Ghost (Matthew 1:20 with ek).\"\n15. [DR3] \"[L4] I grant the union has its own word, ginōskō. That word stands negated in Mary's mouth at the announcement (\"I know not a man\", Luke 1:34) and negated of Joseph until the birth (\"knew her not till\", Matthew 1:25). Genesis 4:1 shows the same verb as the husband's knowing that precedes conception. In Luke and Matthew, the verb carries the negation on both sides of the conception.\"\n16. [DR3] \"[L4] I grant the two grounds, the manner, and \"her husband\". The verse states Joseph's purpose, and the next verse gives the angel's answer with gar: \"for that which is conceived in her is of the Holy Ghost\". The reason that lifts the purpose is the Holy Ghost as source.\"\n17. [DR3] \"[L4] I grant the word is shame before men. At Hebrews 6:6 the shame falls on the one exposed, and at Matthew 1:19 on Mary, found with child. Matthew 1:20 answers it with the child's source.\"\n18. [DR3] \"[L4] I grant the angel bids the taking of \"thy wife\". The bidding carries its reason with gar: \"for that which is conceived in her is of the Holy Ghost\". The taking is bidden on the ground of the Holy Ghost as source.\"\n19. [DR3] \"[L4] I grant the two sides. The flesh side uses ginomai, the verb Galatians 4:4 uses with \"of a woman\". The Spirit side uses horizō. Matthew 1:20 uses gennaō with ek and the Holy Ghost, so it is a separate row stating origin.\"\n20. [DR3] \"[L4] I grant Christ is David's loins-fruit. The loins are \"his\", David's, and Hebrews 7:10 shows loins-speech reaching a descendant through \"his father\" at a remote distance. Acts 2:30 states God \"would raise up Christ\". So the loins-fruit is descent in David's line with God raising him up.\"\n21. [DR3] \"[L4] I grant a named father stands beside the Holy Ghost in Luke 1:13-15. There the verb is \"bear thee a son\" with the Holy Ghost as a filling. In Matthew 1:20 the Holy Ghost is joined with gennaō and ek as origin, and Luke 1:35 adds \"shall come upon thee\".\"\n22. [DR3] \"[L4] I grant the title is given at Luke 1:32. Luke 1:35 gives it again, \"shall be called the Son of God\", after the answer, joined by dio (\"consequently\"). So the title is stated twice, and its second statement is the consequence of the Holy Ghost's coming.\"\n23. [DR3] \"[L4] I grant the two stand in one verse. The ground of \"my son\" in 1 Chronicles 28:6 is \"I have chosen him\", and the ground in Luke 1:35 is \"The Holy Ghost shall come upon thee... therefore also\". The two grounds differ, so the title in Luke 1:35 is stated on a ground the Chronicles rows do not give.\"\n24. [DR3] \"[L4] I grant almah ranges to damsel. The KJV gives \"virgin\" at Isaiah 7:14, and Matthew 1:23 renders the sign with parthenos (\"virgin\") as the one with child. Both rows in the KJV give \"virgin\".\"\n25. [DR3] \"[L4] I grant Rebekah is the almah at the well. Genesis 24:16 says of her \"neither had any man known her\", so the word's own row for the well is a virgin. In Isaiah 7:14 the same word is the one who \"shall conceive\".\"\n26. [DR3] \"[L4] I grant the clock. It runs from the child's growing knowledge, and Isaiah 7:14 names the child \"Immanuel\". The clock is a time-mark on the child of the sign, and Matthew 1:23 gives its name as \"Emmanuel, which being interpreted is, God with us\".\"\n27. [DR3] \"[L4] I grant it stands beside the sign. Isaiah 8:3 gives the name \"Mahershalalhashbaz\" and Isaiah 7:14 gives \"Immanuel\", so the two are separate births, and Matthew 1:23 quotes the name \"Emmanuel\".\"\n28. [DR3] \"[L4] I grant the conception is future at Luke 1:31. In the span from Luke 1:31 to the child in her, Mary says \"I know not a man\" (Luke 1:34), and the angel says \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" (Luke 1:35). Those are the two statements the span holds.\"\n29. [DR3] \"The barred sentence is withdrawn: \"The verse sets one verb, gennaō, with one stated origin... assigns the verb's 'father' sense to a man the verse does not name.\" Link 4 below carries its answer positively, from the words the verses state.\"\n30. [DR3] \"My grants stand: Joseph is \"her husband\", \"of whom\" is Mary, and Luke 1:34 is present tense. I narrow one link (premise 1) and support the other five.\"\n31. [DR3] \"## LINK 1 (premise 1): NARROWED TO: Christ is \"of the seed of David according to the flesh\" by descent, made \"of a woman\"\"\n32. [DR4] \"### C1 (premise 1): NARROWED TO: Christ is \"of the seed of David according to the flesh\" by descent, made \"of a woman\"\"\n33. [DR4] \"[L4] Joseph \"thought on these things\" (Matthew 1:20), and the angel answers with gar. The reason given for taking her is that what is begotten in her \"is of the Holy Ghost\". I granted that the taking is bidden at Matthew 1:20 and done at Matthew 1:24. The reason the angel gives is the Holy Ghost as source.\"\n34. [DR4] \"[L4] Matthew 1:20 joins the begetting verb to ek and \"the Holy Ghost\". The defender conceded that ek denotes origin ([CR1]). Luke 1:35 answers Mary's \"How shall this be\" with the Holy Ghost's coming and the power's overshadowing. John 3:6 treats \"of the Spirit\" as its own birth. I withdrew my barred sentence, and I do not rest this link on the defender's silence. It rests on what Matthew 1:20 and Luke 1:35 state: the Holy Ghost is the stated source of what is begotten in her.\"\n35. [DR4] \"[L4] Luke 1:34 asks the manner with pōs (G4459, in what way). Luke 1:35 answers it, then gives \"shall be called the Son of God\" as consequence. I granted that the title is also given at Luke 1:32. The title is stated twice, and the second statement follows the Holy Ghost's coming.\"\n36. [DR4] \"[L4] Joseph is \"her husband\" and the one the account calls his supposed father. The genealogy runs \"begat\" down to Joseph and then turns to \"of whom was born\", feminine, which I granted is Mary. The child's reply to \"thy father\" names \"my Father's business\". The account's stated origin of the child is the Holy Ghost (Matthew 1:18; Matthew 1:20; Luke 1:35). Its stated place for Joseph is husband and supposed father. The defender's claim that Joseph knew Mary within the espousal rests on seed rows and a pattern of other couples, and he himself called it \"a reading\". So Christ had no human biological father.\"\nITS KEYSTONE STATED LATER\n37. [DR2] \"The standard reading holds: Christ had no human biological father. The defender's reissue grants that Joseph is \"her husband\" and that Luke 1:34 is present tense. It rests its chain on [L4] steps it calls \"a reading.\" I test each against its footing.\"",
+  "rendered_transcript_section": "## Bad Testimony Dashboard\n\n*Audit record (zero standalone verdict authority). Status: **COMPLETED** | Admin: `glm-5.3-flashx-legal` | Backup: `gpt-6-luna` | Prompts: `PART_A_APPROVED_PART_B_PENDING`.*\n\n- **Step 1 (Blind):** Admin `OK` (raised=1, kept=0, rejected=1) | Backup `OK` (raised=1, kept=1, rejected=0) | Missed Class 1 Candidates: 0\n- **Step 2 (Advisory Audit & Max-1 Send-Back):** Backup Audit `SKIPPED` (flags=0) | Admin Send-Back `SKIPPED` (decisions=0, missed_c1_decisions=0)\n\n### Keystone vs. Grants Entries (2)\n\n#### DEFENDER KEYSTONE (D6, Line 1 [CR1])\n- **Declared Keystone:** \"6. **Christ had a biological father: Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh.** Footing: links 1 to 5, with the seed rows (2 Samuel 7:12; Acts 2:30; Romans 1:3) laid beside \"a man whose name was Joseph, of the house of David\" (Luke 1:27) and \"Joseph her husband\" (Matthew 1:19).\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (4):**\n  2. [CR3] \"[L4] [DR2] \"The defender's sentence \"The seed rows require seed out of a man's body\" is therefore not given by the word.\" I grant at [L2] that the word's range is wide. What binds the Davidic seed to a man's body is the qualifier in each Davidic row: \"out of thy bowels\" (2 Samuel 7:12), \"out of thy loins\" (1 Kings 8:19), \"the fruit of his loins, according to the flesh\" (Acts 2:30), \"the fruit of thy body\" (Psalms 132:11). The challenger's own row opens \"Adam knew his wife again; and she bare a son\" (Genesis 4:25), so the husband stands in the verse the challenger quotes. The rows that attach \"of the house of David\" attach it to Joseph (Luke 1:27; Luke 2:4).\"\n  3. [CR3] \"[L4] [DR2] \"Anointing is a different word from begetting.\" I agree that chrio and gennao are two words, and I do not carry one into the other. The reading rests on the title in the row that names the birth, \"the birth of Jesus Christ\" (Matthew 1:18), where Christos is \"anointed\". It also rests on Luke 2:11 \"is born this day ... Christ the Lord\", Luke 2:26 \"the Lord's Christ\", Matthew 2:4 \"where Christ should be born\", and Acts 4:27 \"thy holy child Jesus, whom thou hast anointed\". Together they give the child the title \"Christ\" at his birth. The reading is written outside the quotation: the child in her is the Anointed. It states what \"of the Holy Ghost\" says the child is, and the begetter is carried by the seed and knowing chain (2 Samuel 7:12; Acts 2:30; Romans 1:3; Genesis 4:1).\"\n  4. [CR4] \"STEP CHECK: the KJV gives \"virgin\" at both rows, and I grant that. The step runs from the English to the Hebrew. At Isaiah 7:14 the Hebrew word is almah, and the Hebrew word bethulah is not in the verse. The same canon gives almah to \"the maid\" who \"called the child's mother\" (Exodus 2:8). The step exhibits no row that sets her state at the conception. This agrees with D5 through almah: the sign names a damsel who conceives and bears a son within its own clock.\"\n  5. [CR4] \"STEP CHECK: the sentence exhibits the three rows. Its step is that \"origin\" is the begetter of the flesh. I granted ek denotes origin at [CR1], and I keep that. The rows tell what the origin is the origin of. John 3:6 carries the same three words, gennao, ek and pneuma, and says \"that which is born of the Spirit is spirit\". Romans 1:3-4 gives the sentence two sides. The challenger grants them ([DR3] \"I grant the two sides\"), and the flesh side is \"of the seed of David according to the flesh\", with Acts 2:30 \"the fruit of his loins\" granted as well ([DR3] \"I grant Christ is David's loins-fruit\").\"\n- **Its Keystone Stated Later (4):**\n  6. [CR2] \"The declared chain D1 to D6 stands. I answer each verse the challenger pressed at its own layers, then list the challenger's premises that lack footing. The Matthew 1:16 answer is rebuilt on the verses' own words. The Matthew 1:18 and Matthew 1:25 answers now carry the joined sentence of Matthew 1:24-25.\"\n  7. [CR3] \"D6, in my words: Christ had a biological father, Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh.\"\n  8. [CR3] \"[L4] The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph, her husband, and Mary herself calls him \"thy father\". So Christ had a biological father, Joseph. \"Of the Holy Ghost\" stands in the row beside \"Joseph, thou son of David\" as covenant origin and anointing, and the flesh is \"of the seed of David according to the flesh\".\"\n  9. [CR4] \"D6. Christ had a biological father: Joseph, the husband of Mary, of the house of David, out of whose loins came the seed of David according to the flesh. [L1] Acts 2:30. [L3] 2 Samuel 7:12; Romans 1:3; Luke 1:27 \"a man whose name was Joseph, of the house of David\"; Matthew 1:19 \"Joseph her husband\"; Luke 2:48 \"thy father and I\".\"\n\n#### CHALLENGER KEYSTONE (CK, Line 10 [DR1])\n- **Declared Keystone:** \"**My position:** The standard reading holds. Christ had no human biological father. Joseph was Mary's husband and was supposed to be the father, but he did not beget him. The child was begotten in Mary of the Holy Ghost. I take the defender's six links in order of weight.\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (26):**\n  11. [DR3] \"**Limb dropped:** that Mary is named of the house of David. Luke 1:27 and Luke 2:4 attach that house to Joseph. The kept limb carries my position, since it answers the defender's bridge \"seed out of a man's body\".\"\n  12. [DR3] \"[L4] I grant the house of David is set with Joseph. The same verse gives Mary as \"a virgin\", and Luke 1:34 gives her state as \"I know not a man\". So the verse that names Joseph's house names Mary's state as virgin.\"\n  13. [DR3] \"[L4] I grant the lineage is stated of Joseph. Luke 2:5 has him enrolled with \"Mary his espoused wife\", and Luke 3:23 states his sonship relation to Jesus as \"as was supposed\". So the lineage is the enrolled house of the husband and supposed father.\"\n  14. [DR3] \"[L4] I grant the taking is bidden at Matthew 1:20 and done at Matthew 1:24. The taking is paralambanō and the \"came together\" of Matthew 1:18 is synerchomai, two verbs. The finding with child is dated before synerchomai and its origin is the Holy Ghost (Matthew 1:20 with ek).\"\n  15. [DR3] \"[L4] I grant the union has its own word, ginōskō. That word stands negated in Mary's mouth at the announcement (\"I know not a man\", Luke 1:34) and negated of Joseph until the birth (\"knew her not till\", Matthew 1:25). Genesis 4:1 shows the same verb as the husband's knowing that precedes conception. In Luke and Matthew, the verb carries the negation on both sides of the conception.\"\n  16. [DR3] \"[L4] I grant the two grounds, the manner, and \"her husband\". The verse states Joseph's purpose, and the next verse gives the angel's answer with gar: \"for that which is conceived in her is of the Holy Ghost\". The reason that lifts the purpose is the Holy Ghost as source.\"\n  17. [DR3] \"[L4] I grant the word is shame before men. At Hebrews 6:6 the shame falls on the one exposed, and at Matthew 1:19 on Mary, found with child. Matthew 1:20 answers it with the child's source.\"\n  18. [DR3] \"[L4] I grant the angel bids the taking of \"thy wife\". The bidding carries its reason with gar: \"for that which is conceived in her is of the Holy Ghost\". The taking is bidden on the ground of the Holy Ghost as source.\"\n  19. [DR3] \"[L4] I grant the two sides. The flesh side uses ginomai, the verb Galatians 4:4 uses with \"of a woman\". The Spirit side uses horizō. Matthew 1:20 uses gennaō with ek and the Holy Ghost, so it is a separate row stating origin.\"\n  20. [DR3] \"[L4] I grant Christ is David's loins-fruit. The loins are \"his\", David's, and Hebrews 7:10 shows loins-speech reaching a descendant through \"his father\" at a remote distance. Acts 2:30 states God \"would raise up Christ\". So the loins-fruit is descent in David's line with God raising him up.\"\n  21. [DR3] \"[L4] I grant a named father stands beside the Holy Ghost in Luke 1:13-15. There the verb is \"bear thee a son\" with the Holy Ghost as a filling. In Matthew 1:20 the Holy Ghost is joined with gennaō and ek as origin, and Luke 1:35 adds \"shall come upon thee\".\"\n  22. [DR3] \"[L4] I grant the title is given at Luke 1:32. Luke 1:35 gives it again, \"shall be called the Son of God\", after the answer, joined by dio (\"consequently\"). So the title is stated twice, and its second statement is the consequence of the Holy Ghost's coming.\"\n  23. [DR3] \"[L4] I grant the two stand in one verse. The ground of \"my son\" in 1 Chronicles 28:6 is \"I have chosen him\", and the ground in Luke 1:35 is \"The Holy Ghost shall come upon thee... therefore also\". The two grounds differ, so the title in Luke 1:35 is stated on a ground the Chronicles rows do not give.\"\n  24. [DR3] \"[L4] I grant almah ranges to damsel. The KJV gives \"virgin\" at Isaiah 7:14, and Matthew 1:23 renders the sign with parthenos (\"virgin\") as the one with child. Both rows in the KJV give \"virgin\".\"\n  25. [DR3] \"[L4] I grant Rebekah is the almah at the well. Genesis 24:16 says of her \"neither had any man known her\", so the word's own row for the well is a virgin. In Isaiah 7:14 the same word is the one who \"shall conceive\".\"\n  26. [DR3] \"[L4] I grant the clock. It runs from the child's growing knowledge, and Isaiah 7:14 names the child \"Immanuel\". The clock is a time-mark on the child of the sign, and Matthew 1:23 gives its name as \"Emmanuel, which being interpreted is, God with us\".\"\n  27. [DR3] \"[L4] I grant it stands beside the sign. Isaiah 8:3 gives the name \"Mahershalalhashbaz\" and Isaiah 7:14 gives \"Immanuel\", so the two are separate births, and Matthew 1:23 quotes the name \"Emmanuel\".\"\n  28. [DR3] \"[L4] I grant the conception is future at Luke 1:31. In the span from Luke 1:31 to the child in her, Mary says \"I know not a man\" (Luke 1:34), and the angel says \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" (Luke 1:35). Those are the two statements the span holds.\"\n  29. [DR3] \"The barred sentence is withdrawn: \"The verse sets one verb, gennaō, with one stated origin... assigns the verb's 'father' sense to a man the verse does not name.\" Link 4 below carries its answer positively, from the words the verses state.\"\n  30. [DR3] \"My grants stand: Joseph is \"her husband\", \"of whom\" is Mary, and Luke 1:34 is present tense. I narrow one link (premise 1) and support the other five.\"\n  31. [DR3] \"## LINK 1 (premise 1): NARROWED TO: Christ is \"of the seed of David according to the flesh\" by descent, made \"of a woman\"\"\n  32. [DR4] \"### C1 (premise 1): NARROWED TO: Christ is \"of the seed of David according to the flesh\" by descent, made \"of a woman\"\"\n  33. [DR4] \"[L4] Joseph \"thought on these things\" (Matthew 1:20), and the angel answers with gar. The reason given for taking her is that what is begotten in her \"is of the Holy Ghost\". I granted that the taking is bidden at Matthew 1:20 and done at Matthew 1:24. The reason the angel gives is the Holy Ghost as source.\"\n  34. [DR4] \"[L4] Matthew 1:20 joins the begetting verb to ek and \"the Holy Ghost\". The defender conceded that ek denotes origin ([CR1]). Luke 1:35 answers Mary's \"How shall this be\" with the Holy Ghost's coming and the power's overshadowing. John 3:6 treats \"of the Spirit\" as its own birth. I withdrew my barred sentence, and I do not rest this link on the defender's silence. It rests on what Matthew 1:20 and Luke 1:35 state: the Holy Ghost is the stated source of what is begotten in her.\"\n  35. [DR4] \"[L4] Luke 1:34 asks the manner with pōs (G4459, in what way). Luke 1:35 answers it, then gives \"shall be called the Son of God\" as consequence. I granted that the title is also given at Luke 1:32. The title is stated twice, and the second statement follows the Holy Ghost's coming.\"\n  36. [DR4] \"[L4] Joseph is \"her husband\" and the one the account calls his supposed father. The genealogy runs \"begat\" down to Joseph and then turns to \"of whom was born\", feminine, which I granted is Mary. The child's reply to \"thy father\" names \"my Father's business\". The account's stated origin of the child is the Holy Ghost (Matthew 1:18; Matthew 1:20; Luke 1:35). Its stated place for Joseph is husband and supposed father. The defender's claim that Joseph knew Mary within the espousal rests on seed rows and a pattern of other couples, and he himself called it \"a reading\". So Christ had no human biological father.\"\n- **Its Keystone Stated Later (1):**\n  37. [DR2] \"The standard reading holds: Christ had no human biological father. The defender's reissue grants that Joseph is \"her husband\" and that Luke 1:34 is present tense. It rests its chain on [L4] steps it calls \"a reading.\" I test each against its footing.\"\n\n\nNo validated Class 1-4 Bad Testimony Dashboard entries were recorded for this run.\n### Judge & Enforcer Review Sign-Offs\n\nNo judge or enforcer sign-offs recorded.",
+  "engine_call_costs": [
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 11818,
+      "completion_tokens": 3182,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 11818,
+      "o": 3182,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyC5S56Qw13iavMZf2WKd0wmsI75o",
+      "elapsed_ms": 40889,
+      "finish_reason": "stop",
+      "reasoning_tokens": 709
+    },
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 11894,
+      "completion_tokens": 33668,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 2,
+      "o": 33668,
+      "cr": 11892,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a20a-a94c-7238-b6ae-631b37daf97d",
+      "elapsed_ms": 87859,
+      "finish_reason": "stop",
+      "reasoning_tokens": 31129
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_FORMAT_RETRY",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 14975,
+      "completion_tokens": 2130,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_FORMAT_RETRY",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 3160,
+      "o": 2130,
+      "cr": 11815,
+      "w5": 0,
+      "response_id": "chatcmpl-EyC6syGso71RSnqV9QIBCcxj3UhKf",
+      "elapsed_ms": 25453,
+      "finish_reason": "stop",
+      "reasoning_tokens": 119
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 14692,
+      "completion_tokens": 3427,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 2800,
+      "o": 3427,
+      "cr": 11892,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a20a-d47c-702b-966e-cd5fbc00d87d",
+      "elapsed_ms": 11000,
+      "finish_reason": "stop",
+      "reasoning_tokens": 3039
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 36634,
+      "completion_tokens": 4216,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 36634,
+      "o": 4216,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyC7HGsutz5wu44qULxfZu6k5uJUY",
+      "elapsed_ms": 28780,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4152
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 37039,
+      "completion_tokens": 21383,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 35247,
+      "o": 21383,
+      "cr": 1792,
+      "w5": 0,
+      "response_id": "20261223163603d31383e6ae3646b2",
+      "elapsed_ms": 155156,
+      "finish_reason": "stop",
+      "reasoning_tokens": 21377
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 43619,
+      "completion_tokens": 11867,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 43619,
+      "o": 11867,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyC9oQn703vlakEoJ9Kl5fs4bRHKt",
+      "elapsed_ms": 149206,
+      "finish_reason": "stop",
+      "reasoning_tokens": 778
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 43852,
+      "completion_tokens": 53364,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 43852,
+      "o": 53364,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a20f-6356-7449-9ac4-38a6ca548b23",
+      "elapsed_ms": 129002,
+      "finish_reason": "stop",
+      "reasoning_tokens": 42593
+    },
+    {
+      "stage": "ASSUME_CHECK_FORMAT_RETRY",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 55083,
+      "completion_tokens": 1000,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_FORMAT_RETRY",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 11467,
+      "o": 1000,
+      "cr": 43616,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCCCsxD6A8fyu7wfOwVcnUh7Es7f",
+      "elapsed_ms": 13176,
+      "finish_reason": "stop",
+      "reasoning_tokens": 56
+    },
+    {
+      "stage": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 54819,
+      "completion_tokens": 1453,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 11055,
+      "o": 1453,
+      "cr": 43764,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a20f-ca29-716b-b03c-c73ad9fcb3cf",
+      "elapsed_ms": 5402,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1281
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 60619,
+      "completion_tokens": 8281,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 58825,
+      "o": 8281,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCCQrZVScSGhnG8hu8AMrvH3VmwA",
+      "elapsed_ms": 53143,
+      "finish_reason": "stop",
+      "reasoning_tokens": 7888
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 61241,
+      "completion_tokens": 29110,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 61241,
+      "o": 29110,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "20261223164122bd9b6df069a944ea",
+      "elapsed_ms": 211665,
+      "finish_reason": "stop",
+      "reasoning_tokens": 28710
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 78245,
+      "completion_tokens": 2904,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 76451,
+      "o": 2904,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCFqjpWqyLJ6j4vOeGwL3EngMh50",
+      "elapsed_ms": 19993,
+      "finish_reason": "stop",
+      "reasoning_tokens": 2560
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 79023,
+      "completion_tokens": 28034,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 17839,
+      "o": 28034,
+      "cr": 61184,
+      "w5": 0,
+      "response_id": "202612231644539f7adbdfe987428a",
+      "elapsed_ms": 202512,
+      "finish_reason": "stop",
+      "reasoning_tokens": 27546
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 4318,
+      "completion_tokens": 3259,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 4318,
+      "o": 3259,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCJ7WREFnoRwUSojbn10JmPMUeRm",
+      "elapsed_ms": 20933,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1213
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 8013,
+      "completion_tokens": 6888,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 8013,
+      "o": 6888,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCJ8K5anG8JkBfWSlF0j4hwwsE1b",
+      "elapsed_ms": 45636,
+      "finish_reason": "stop",
+      "reasoning_tokens": 2045
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 4351,
+      "completion_tokens": 7661,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 4351,
+      "o": 7661,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "2026122316481747aa7867c0bd43ad",
+      "elapsed_ms": 49874,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4998
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 8071,
+      "completion_tokens": 17787,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 8071,
+      "o": 17787,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "20261223164817bf190dbeb2d64170",
+      "elapsed_ms": 112370,
+      "finish_reason": "stop",
+      "reasoning_tokens": 10740
+    }
+  ]
+}

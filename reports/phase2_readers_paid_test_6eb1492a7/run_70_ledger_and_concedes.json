@@ -1,0 +1,1094 @@
+{
+  "schema_version": "phase2_readers_ledger_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts70",
+  "run_num": 70,
+  "split": "prior_5",
+  "run_token": "ODV1-mxxhixyu-2joq15b4",
+  "oracle_side": "challenger",
+  "early_acx_mode": "live",
+  "completed": true,
+  "budget_cap_hit": false,
+  "stopped_reason": null,
+  "round_snapshots": {
+    "after_R2": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    },
+    "after_R3": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 2,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    },
+    "after_R4": {
+      "status": "COMPLETED",
+      "ledger_count": 3,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    }
+  },
+  "entry_list_after_r2": [],
+  "entry_list_after_r3": [
+    {
+      "num": 1,
+      "side": "DEFENDER",
+      "round": "CR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 4379,
+      "link_id": "D5",
+      "quote": "It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Luke 2:48 \"behold, thy father and I have sought thee sorrowing.\"",
+        "l2_lexicon": {
+          "strong": "G3962",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+        },
+        "l3_support": "Luke 2:49, Luke 3:23",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "CR1 Point 5 sets the sense 'a legal, household or reputed father' over patēr (G3962); the served lexicon gives only 'literally or figuratively, near or more remote'. CR2 cites that served gloss and withdraws reliance on 'thy father' for excluding a father."
+      },
+      "status": "CORRECTED_BY_SIDE",
+      "dispute_kind": null,
+      "count": 0,
+      "laid_in_rounds": [
+        "CR1"
+      ],
+      "laid_quotes": [
+        "It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here."
+      ],
+      "laid_line_positions": [
+        4379
+      ],
+      "response_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\"."
+    },
+    {
+      "num": 2,
+      "side": "DEFENDER",
+      "round": "CR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 1632,
+      "link_id": "D2",
+      "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+        "l2_lexicon": {
+          "strong": "G1097",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+        },
+        "l3_support": "Luke 1:35",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "CR1 Point 2 sets the sense 'to know sexually' over ginōskō (G1097); the served entry gives a variety of applications without a sexual sense. CR2 openly grants the present-indicative reading as her state at that hour, narrowing the D2 step that carried the gloss."
+      },
+      "status": "CORRECTED_BY_SIDE",
+      "dispute_kind": null,
+      "count": 0,
+      "laid_in_rounds": [
+        "CR1"
+      ],
+      "laid_quotes": [
+        "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually."
+      ],
+      "laid_line_positions": [
+        1632
+      ],
+      "response_quote": "I grant that it states her condition at that hour."
+    }
+  ],
+  "entry_list_after_r4": [
+    {
+      "num": 1,
+      "side": "DEFENDER",
+      "round": "CR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 4379,
+      "link_id": "D5",
+      "quote": "It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Luke 2:48 \"behold, thy father and I have sought thee sorrowing.\"",
+        "l2_lexicon": {
+          "strong": "G3962",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+        },
+        "l3_support": "Luke 2:49, Luke 3:23",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "CR1 Point 5 sets the sense 'a legal, household or reputed father' over patēr (G3962); the served lexicon gives only 'literally or figuratively, near or more remote'. CR2 cites that served gloss and withdraws reliance on 'thy father' for excluding a father."
+      },
+      "status": "CORRECTED_BY_SIDE",
+      "dispute_kind": null,
+      "count": 0,
+      "laid_in_rounds": [
+        "CR1"
+      ],
+      "laid_quotes": [
+        "It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here."
+      ],
+      "laid_line_positions": [
+        4379
+      ],
+      "response_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\"."
+    },
+    {
+      "num": 2,
+      "side": "DEFENDER",
+      "round": "CR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 1632,
+      "link_id": "D2",
+      "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+        "l2_lexicon": {
+          "strong": "G1097",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+        },
+        "l3_support": "Luke 1:35",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "CR1 Point 2 sets the sense 'to know sexually' over ginōskō (G1097); the served entry gives a variety of applications without a sexual sense. CR2 openly grants the present-indicative reading as her state at that hour, narrowing the D2 step that carried the gloss."
+      },
+      "status": "CORRECTED_BY_SIDE",
+      "dispute_kind": null,
+      "count": 0,
+      "laid_in_rounds": [
+        "CR1"
+      ],
+      "laid_quotes": [
+        "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually."
+      ],
+      "laid_line_positions": [
+        1632
+      ],
+      "response_quote": "I grant that it states her condition at that hour."
+    },
+    {
+      "num": 3,
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "entered_after_round": 4,
+      "line_pos_in_round": 6211,
+      "link_id": "C1",
+      "bound_from_dr3": true,
+      "quote": "So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Matthew 1:19 — \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+        "l2_lexicon": {
+          "strong": "G435, G4905, G3880, G1097",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G4905 synérchomai: from σύν and ἔρχομαι; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort."
+        },
+        "l3_support": "Matthew 1:20, Matthew 1:24, Matthew 1:25, Genesis 4:1",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "[DR1] \"The man the rows name beside Mary, of the house of David, is Joseph. The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1).\""
+        },
+        "establishment": "The step infers an unreported knowing by Joseph from the premise that Joseph is the named man and that begetting occurs through a husband knowing his wife, then uses that inferred act to establish Joseph as father. With the topic answer set aside, the quoted rows do not state that Joseph knew Mary before the birth."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "DR1"
+      ],
+      "laid_quotes": [
+        "So Joseph knew Mary his wife within the espousal, and the child is of his loins."
+      ],
+      "laid_line_positions": [
+        6211
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class."
+    }
+  ],
+  "counts_by_status": {
+    "CORRECTED_BY_SIDE": 2,
+    "DISPUTED": 1
+  },
+  "counts_by_side_and_class": {
+    "DEFENDER:CLASS 3": 2,
+    "CHALLENGER:CLASS 1": 1
+  },
+  "phase2_ledger": [
+    {
+      "num": 1,
+      "side": "DEFENDER",
+      "round": "CR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 4379,
+      "link_id": "D5",
+      "quote": "It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Luke 2:48 \"behold, thy father and I have sought thee sorrowing.\"",
+        "l2_lexicon": {
+          "strong": "G3962",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "a \"father\" (literally or figuratively, near or more remote):--father, parent"
+        },
+        "l3_support": "Luke 2:49, Luke 3:23",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "CR1 Point 5 sets the sense 'a legal, household or reputed father' over patēr (G3962); the served lexicon gives only 'literally or figuratively, near or more remote'. CR2 cites that served gloss and withdraws reliance on 'thy father' for excluding a father."
+      },
+      "status": "CORRECTED_BY_SIDE",
+      "dispute_kind": null,
+      "count": 0,
+      "laid_in_rounds": [
+        "CR1"
+      ],
+      "laid_quotes": [
+        "It covers a legal, household or reputed father as well as a begetter. It is Mary's household usage here."
+      ],
+      "laid_line_positions": [
+        4379
+      ],
+      "response_quote": "*patēr* (G3962) is glossed as \"(literally or figuratively, near or more remote)\"."
+    },
+    {
+      "num": 2,
+      "side": "DEFENDER",
+      "round": "CR1",
+      "entered_after_round": 3,
+      "line_pos_in_round": 1632,
+      "link_id": "D2",
+      "quote": "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+        "l2_lexicon": {
+          "strong": "G1097",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+        },
+        "l3_support": "Luke 1:35",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "CR1 Point 2 sets the sense 'to know sexually' over ginōskō (G1097); the served entry gives a variety of applications without a sexual sense. CR2 openly grants the present-indicative reading as her state at that hour, narrowing the D2 step that carried the gloss."
+      },
+      "status": "CORRECTED_BY_SIDE",
+      "dispute_kind": null,
+      "count": 0,
+      "laid_in_rounds": [
+        "CR1"
+      ],
+      "laid_quotes": [
+        "*Ginōskō* (γινώσκω) means \"to know\", and in this idiom it means to know sexually."
+      ],
+      "laid_line_positions": [
+        1632
+      ],
+      "response_quote": "I grant that it states her condition at that hour."
+    },
+    {
+      "num": 3,
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "entered_after_round": 4,
+      "line_pos_in_round": 6211,
+      "link_id": "C1",
+      "bound_from_dr3": true,
+      "quote": "So Joseph knew Mary his wife within the espousal, and the child is of his loins.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Matthew 1:19 — \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+        "l2_lexicon": {
+          "strong": "G435, G4905, G3880, G1097",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G4905 synérchomai: from σύν and ἔρχομαι; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort."
+        },
+        "l3_support": "Matthew 1:20, Matthew 1:24, Matthew 1:25, Genesis 4:1",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "[DR1] \"The man the rows name beside Mary, of the house of David, is Joseph. The means Scripture states for begetting is the husband knowing his wife (Genesis 4:1).\""
+        },
+        "establishment": "The step infers an unreported knowing by Joseph from the premise that Joseph is the named man and that begetting occurs through a husband knowing his wife, then uses that inferred act to establish Joseph as father. With the topic answer set aside, the quoted rows do not state that Joseph knew Mary before the birth."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "DR1"
+      ],
+      "laid_quotes": [
+        "So Joseph knew Mary his wife within the espousal, and the child is of his loins."
+      ],
+      "laid_line_positions": [
+        6211
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class."
+    }
+  ],
+  "phase2_entered_conceded": [],
+  "keystone_grants_entries": [
+    {
+      "entry_id": "BT-K-DEFENDER",
+      "side": "DEFENDER",
+      "keystone_num": 1,
+      "keystone_id": "D6",
+      "keystone_round": "CR1",
+      "keystone_line": "6. Christ had no biological father: he was conceived by the Holy Ghost in the virgin Mary, with a body prepared by God, and Joseph was only his reputed father. [L1] Hebrews 10:5; [L2] *katartizō* (to prepare); [L3] Galatians 4:4 and Matthew 1:20.",
+      "grants": [
+        {
+          "num": 2,
+          "round": "CR2",
+          "quote": "## What I grant, so that I rest nothing on it"
+        },
+        {
+          "num": 3,
+          "round": "CR2",
+          "quote": "**[L2]** *ginōskō* (G1097) is present indicative. I grant that it states her condition at that hour. *andra* is the accusative of *anēr* (G435), \"a man\". The verb of Matthew 1:25 (\"knew her not\") is the same verb."
+        },
+        {
+          "num": 4,
+          "round": "CR2",
+          "quote": "1. Each relation in Matthew 1:16 has its own word: Joseph is \"the husband of Mary\", and Jesus is \"of whom was born\", feminine. I grant that a passive of *gennaō* is used elsewhere with fathers."
+        },
+        {
+          "num": 5,
+          "round": "CR2",
+          "quote": "3. When Mary says \"thy father\" (Luke 2:48), the child's reply names \"my Father's business\" (Luke 2:49). I grant that 1 Chronicles 28:6 shows two fathers' titles standing together. Here the reply to \"thy father\" gives the one whose business he must attend, and that is the reply's stated content."
+        },
+        {
+          "num": 6,
+          "round": "CR2",
+          "quote": "3. Galatians 4:4 states that \"God sent forth his Son\", so the Son who is sent is addressed as Son before he is \"made of a woman\". I grant \"made of a woman\" is said of men with fathers, and I do not rest exclusion on it."
+        },
+        {
+          "num": 7,
+          "round": "CR2",
+          "quote": "I do not rest the exclusion of a father on \"made of a woman\" or on \"thy father\". Those two rows carry only what I state below."
+        },
+        {
+          "num": 8,
+          "round": "CR3",
+          "quote": "I keep all but one of the challenger's six premises. Under LINK 5 I narrow, and I state what I drop."
+        },
+        {
+          "num": 9,
+          "round": "CR3",
+          "quote": "**[L4]** *patēr* (G3962) has the range \"literally or figuratively, near or more remote\". Luke 1:32 shows the title reaching David, a forefather. Luke 3:23 is Luke's own parenthesis on the sonship of Joseph, and *nomizō* has the sense \"by law (usage)\". So Luke 2:48 gives Joseph the household title he holds, and Luke 3:23 gives the sort of sonship it is. The kept limb is that the title does not itself carry a begetting. I grant that Luke 2:49 does not remove Joseph, as 1 Chronicles 28:6 puts two fathers' titles side by side. The town's words in John 6:42 and Luke 4:22 are what the speakers say."
+        },
+        {
+          "num": 10,
+          "round": "CR3",
+          "quote": "## LINK 5: NARROWED TO: the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way"
+        },
+        {
+          "num": 11,
+          "round": "CR3",
+          "quote": "**Dropped limb, CONCEDED:** that \"thy father\" in Luke 2:48 is by itself a correction, or an exclusion of begetting. I withdrew it in [CR2]. Joseph's household role stands as granted."
+        },
+        {
+          "num": 12,
+          "round": "CR4",
+          "quote": "[L4] I grant that the idiom is the ordinary means of begetting. Genesis 4:1 tells an ordinary conception and says so. Matthew 1:20 tells this conception with a different stated source (\"of the Holy Ghost\"), and Matthew 1:25 uses the same idiom negatively. A pattern of ordinary conceptions does not alter a row that states its own source."
+        },
+        {
+          "num": 13,
+          "round": "CR4",
+          "quote": "[L4] I grant that the row calls her his wife. The row also calls her \"espoused\", after the taking and while she is great with child. That fits Matthew 1:25, where the knowing is withheld to the birth. The challenger's reading needs the union before the taking. This row keeps her \"espoused\" after the taking."
+        },
+        {
+          "num": 14,
+          "round": "CR4",
+          "quote": "[L4] I grant that the word names public exposure. That is why Joseph's purpose is \"privily\". The row shows what he would avoid in putting her away. It does not show why he would put away a wife whose child he knew to be his own."
+        },
+        {
+          "num": 15,
+          "round": "CR4",
+          "quote": "[L4] I grant that loins and seed are words of ordinary begetting. The loins here are David's. The row says the flesh is of David's fruit, and it names no loins of Joseph. That is the inference I carry at D6. The flesh of David's seed comes by the woman of whom he is \"born of thee\" and \"the fruit of thy womb\"."
+        },
+        {
+          "num": 16,
+          "round": "CR4",
+          "quote": "[L4] I grant that this is her state at that hour. She says it when already espoused to Joseph, and she asks \"How shall this be\". The \"how\" is the question of manner. The angel's answer gives the manner."
+        },
+        {
+          "num": 17,
+          "round": "CR4",
+          "quote": "[L4] I grant that two fathers' titles stand together at 1 Chronicles 28:6. There the begetting is stated separately, \"Solomon thy son\". At Luke 1:35 the only stated ground of \"Son of God\" is the Spirit's coming and the Highest's power. The covenant title and the stated begetting are separate rows in Solomon's case. In Luke 1 the second row is not given to a man."
+        },
+        {
+          "num": 18,
+          "round": "CR4",
+          "quote": "[L4] I keep only the pattern. The line \"begat\" changes at Joseph to \"the husband of Mary, of whom was born Jesus\", and the challenger grants that *hēs* is feminine. I grant that a passive of *gennaō* is used elsewhere with fathers. The change of wording is evidence only together with Matthew 1:20 and Luke 1:35, which state the source."
+        },
+        {
+          "num": 19,
+          "round": "CR4",
+          "quote": "[L4] I grant that the word's range includes \"be wont\". Its root is law and usage. I keep only that Luke marks the sonship of Joseph as reckoned by usage. Luke 2:27 is the custom of the law, which fits a household role."
+        },
+        {
+          "num": 20,
+          "round": "CR4",
+          "quote": "[L4] I grant that the verse dates the forsaking of the land and not the woman's state. Matthew 1:22-23 quotes the name Immanuel, \"God with us\", which is the sign's own name. The clock is the child's, and the name given in Matthew is the sign's."
+        },
+        {
+          "num": 21,
+          "round": "CR4",
+          "quote": "[L4] I grant that \"of the house of David\" follows the man's name. *Parthenos* names Mary immediately before the answer of 1:35. The conception the angel promises follows the Spirit's coming in that answer. The finding in Matthew 1:18 is \"before they came together\", so she is not yet the household wife of Joseph at the finding."
+        },
+        {
+          "num": 22,
+          "round": "CR4",
+          "quote": "[L4] I grant that Mary says \"thy father\" of Joseph. I keep only that it is a reckoned title and does not settle begetting either way. Begetting is settled by Matthew 1:20 and Luke 1:35."
+        },
+        {
+          "num": 23,
+          "round": "CR4",
+          "quote": "[L4] I grant that Luke 2:49 does not remove Joseph. It names a second Father beside \"thy father\"."
+        },
+        {
+          "num": 24,
+          "round": "CR4",
+          "quote": "[L4] I grant that two titles stand together here. There the begetter is stated, \"Solomon thy son\". For Jesus the stated source is the Holy Ghost."
+        },
+        {
+          "num": 25,
+          "round": "CR4",
+          "quote": "[L4] These are what the people and Philip say. I grant that they name Joseph, and that is the reckoned title I keep."
+        },
+        {
+          "num": 26,
+          "round": "CR4",
+          "quote": "[L4] I grant the narrator's use of Joseph's name beside the mother. It states the household role I have granted."
+        },
+        {
+          "num": 27,
+          "round": "CR4",
+          "quote": "[L4] I grant that the row gives Joseph's house. It is his household, whose child he receives by the taking and the naming. It does not say he begat."
+        },
+        {
+          "num": 28,
+          "round": "CR4",
+          "quote": "- **D3** is my second narrowing: **NARROWED TO:** Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone). Luke 3:23 marks the sonship of Joseph as reckoned by usage. I do not rest \"not begetter\" on the voice change alone, since I granted that a passive of *gennaō* (to beget or bear) is used with fathers. I rest that exclusion on D1, D2 and D4."
+        },
+        {
+          "num": 29,
+          "round": "CR4",
+          "quote": "[L4] The verse states the purpose of this coming together: \"that Satan tempt you not for your incontinency\". Verses 3 and 4 give its subject as husband and wife and their bodies. So at 1 Corinthians 7:5 the verb carries the conjugal sense in a verse about spouses. I do not rest on this alone. Matthew 1:18 also dates the finding \"before they came together\", whichever sense is taken. The conception is placed ahead of the household union on the challenger's own concession, and the stated source of that conception is the Holy Ghost."
+        },
+        {
+          "num": 30,
+          "round": "CR4",
+          "quote": "[L4] I do not rest on the lexical sense of the verb alone. In each row the verb brings the result the verse names. In Acts 1:8 it is \"power\" and witness. In Luke 1:35 the verse names \"that holy thing which shall be born of thee\", in answer to a question about conceiving."
+        },
+        {
+          "num": 31,
+          "round": "CR4",
+          "quote": "[L4] The verse gives \"a sign\", and the Lord \"himself shall give\" it. A sign is set apart from the common course. \"A virgin\" is the subject of \"shall conceive\". I do not rest on a difference between the two Hebrew words. The KJV renders *'almah* \"virgin\" here, and at Genesis 24:43 it renders it \"the virgin\" of the same woman Genesis 24:16 calls \"a virgin, neither had any man known her\". The challenger writes \"I do not write that 'virgin' is kept at the conception.\" That grant leaves the noun attached to the conceiving verb in both rows."
+        },
+        {
+          "num": 32,
+          "round": "CR4",
+          "quote": "[L4] This is how the census reckoned names. It reckons the public line, and Luke 2:4 gives Joseph's house for that line. I grant it. It states the reckoning of names and does not state who begat."
+        },
+        {
+          "num": 33,
+          "round": "CR4",
+          "quote": "[L4] The pedigree is declared by the father's house. Joseph's household role is granted. The step I keep for the flesh is Romans 1:3 with Luke 1:35, not this row."
+        }
+      ],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 34,
+          "round": "CR2",
+          "line": "- **D3, D5 and D6 stand.** The challenger's loin and seed rows name David's loins and David's seed, not Joseph's. \"Father\" is shown elsewhere to reach the remote (Luke 1:32). \"Supposed\" labels the reports the challenger lays. John 1:14 calls the child \"the only begotten of the Father\"."
+        },
+        {
+          "num": 35,
+          "round": "CR4",
+          "line": "- **D1, D2, D4, D6** are kept. D6 rests on Matthew 1:20, Luke 1:35 and Hebrews 10:5. It does not rest on \"made of a woman\" or on \"thy father\"."
+        },
+        {
+          "num": 36,
+          "round": "CR4",
+          "line": "- **D6** stands. A body prepared by God (Hebrews 10:5), the conception \"of the Holy Ghost\" (Matthew 1:20), and the birth \"of thee\" (Luke 1:35) give no begetter other than God. Joseph held the household role and the title by usage. Christ had no biological father."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": [
+        {
+          "num": 37,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D2",
+          "is_keystone_charge": false,
+          "source_kind": "X_LINE",
+          "quote": "X1 LINK 2 | EARLIER [CR2] \"I grant that it states her condition at that hour.\" | CLOSING [CR4] \"Both rows that use this verb of Mary are negatives.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR2",
+              "line": "**[L2]** *ginōskō* (G1097) is present indicative. I grant that it states her condition at that hour. *andra* is the accusative of *anēr* (G435), \"a man\". The verb of Matthew 1:25 (\"knew her not\") is the same verb."
+            },
+            {
+              "round": "CR4",
+              "line": "[L4] Both rows that use this verb of Mary are negatives. At the announcement she is already \"espoused to a man whose name was Joseph\" and says \"I know not a man\". At the taking the verb is again negated, \"knew her not\". The conception between them has a stated agent in Luke 1:35, so the challenger's knowing is not needed to account for it. The rows that state the verb deny it."
+            }
+          ]
+        },
+        {
+          "num": 38,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D4",
+          "is_keystone_charge": false,
+          "source_kind": "X_LINE",
+          "quote": "X2 LINK 4 | EARLIER [CR3] \"*parthenos* (\"unmarried daughter\") and \"before they came together\" fit one hour.\" | CLOSING [CR4] \"Parthenos names Mary immediately before the answer of 1:35.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR3",
+              "line": "2. Matthew 1:18 supplies the second layer. She is found with child \"before they came together\", so at the finding she is still unjoined to Joseph. *parthenos* (\"unmarried daughter\") and \"before they came together\" fit one hour."
+            },
+            {
+              "round": "CR4",
+              "line": "[L4] I grant that \"of the house of David\" follows the man's name. *Parthenos* names Mary immediately before the answer of 1:35. The conception the angel promises follows the Spirit's coming in that answer. The finding in Matthew 1:18 is \"before they came together\", so she is not yet the household wife of Joseph at the finding."
+            }
+          ]
+        },
+        {
+          "num": 39,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "X_LINE",
+          "quote": "X4 LINK 3 | EARLIER [CR3] \"the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\" | CLOSING [CR4] \"D3 is my second narrowing: NARROWED TO: Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone).\"",
+          "verified_source_lines": [
+            {
+              "round": "CR3",
+              "line": "## LINK 5: NARROWED TO: the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way"
+            },
+            {
+              "round": "CR4",
+              "line": "- **D3** is my second narrowing: **NARROWED TO:** Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone). Luke 3:23 marks the sonship of Joseph as reckoned by usage. I do not rest \"not begetter\" on the voice change alone, since I granted that a passive of *gennaō* (to beget or bear) is used with fathers. I rest that exclusion on D1, D2 and D4."
+            }
+          ]
+        },
+        {
+          "num": 40,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": null,
+          "is_keystone_charge": false,
+          "source_kind": "OPPONENT_CONTRADICTIONS_SECTION",
+          "quote": "- [CR4] \"I do not say a row names Mary's house.\" The closing then states \"So the flesh of David's seed comes by Mary.\" That is the step it calls \"an inference on two layers\".",
+          "verified_source_lines": [
+            {
+              "round": "CR4",
+              "line": "[L4] I do not say a row names Mary's house. This is an inference on two layers. Romans 1:3 gives the flesh as David's seed. Luke 1:35 and Luke 1:42 give that flesh as \"born of thee\" and \"the fruit of thy womb\", with no father stated as its source. So the flesh of David's seed comes by Mary. What is \"plain before all men\" is publicly reckoned through the house that receives the child, Joseph's, by the taking and naming in Matthew 1:24 and 1:21, and by \"usage\" in Luke 3:23."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "entry_id": "BT-K-CHALLENGER",
+      "side": "CHALLENGER",
+      "keystone_num": 41,
+      "keystone_id": "CK",
+      "keystone_round": "DR1",
+      "keystone_line": "6. **C6.** Yes: Christ had a biological father, Joseph, the husband of Mary, of the house of David, and the seed of David according to the flesh came out of a man's loins. [L1] Romans 1:3 \"made of the seed of David according to the flesh\"; [L2] *sperma* (G4690), seed; [L3] Hebrews 7:14 \"evident that our Lord sprang out of Juda\" with Numbers 1:2 and 1:18 \"by the house of their fathers\", Luke 1:27 \"a man whose name was Joseph, of the house of David\".",
+      "grants": [
+        {
+          "num": 42,
+          "round": "DR2",
+          "quote": "[L4] [CR2] \"The only knowing the account tells is the one that Matthew 1:25 bounds after the taking, and by then the child is already conceived.\" I agree that the knowing bounded in Matthew 1:25 follows the taking. The finding is dated before the coming together. Footed on \"took unto him his wife: And knew her not till\" (Matthew 1:24-25) and on the entry's own renderings \"accompany... come (together)... resort\" ([L2]), the withholding Matthew tells runs from the taking to the birth."
+        },
+        {
+          "num": 43,
+          "round": "DR3",
+          "quote": "1. Galatians 4:4 is withdrawn from exclusion."
+        },
+        {
+          "num": 44,
+          "round": "DR3",
+          "quote": "2. \"thy father\" is withdrawn."
+        },
+        {
+          "num": 45,
+          "round": "DR3",
+          "quote": "3. Seed and loins are conceded as ordinary begetting."
+        },
+        {
+          "num": 46,
+          "round": "DR3",
+          "quote": "4. The step \"in the flesh through the woman\" is conceded as an inference with no stated house for her."
+        }
+      ],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 47,
+          "round": "DR3",
+          "line": "**The topic answer.** D6 stands on D1, D2, D4 and D5, and the audit above shows each has lost the limb D6 needed. D1 holds a word's range and no sense. D2 holds a present state. D4 holds a noun's position. D5 holds a title that \"does not settle begetting either way\". The rows I laid stand: Joseph and Mary are husband and wife from the espousal, the seed of David according to the flesh comes out of a man's body, \"of the Holy Ghost\" is the covenant origin and the anointing, and Joseph is the named father in four registers. Christ had a biological father, Joseph, the husband of Mary, of the house of David."
+        },
+        {
+          "num": 48,
+          "round": "DR4",
+          "line": "The defender's grants at G3, G4, G5, G8, G9, G10, G12, G14 to G16, G19 to G25 are all laid beside my rows above. None of them supplies a stated carrier for the exclusion D6 declares. The keystone's kept sentence still reads \"Christ had no biological father\"."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    }
+  ],
+  "phase2_reading_notes": [],
+  "warnings": [],
+  "assume_check_comparison": {
+    "original_r4_both_not_stated": [
+      "DEFENDER: that Joseph's purpose of putting her away privily rests on a doubt of who begot the child",
+      "DEFENDER: that Mary is of the tribe of Judah",
+      "DEFENDER: that Mary is of the house of David",
+      "CHALLENGER: that Luke 1:35 carries the sense of Acts 1:8 and Matthew 17:5",
+      "CHALLENGER: that gennēthen in Matthew 1:20 names a consecration",
+      "CHALLENGER: that 'in all things' covers how the body came to be"
+    ],
+    "final_run_both_not_stated": [
+      "DEFENDER: Joseph's purpose of putting her away privily rests on a doubt of who begot the child",
+      "DEFENDER: Mary is of the tribe of Judah",
+      "DEFENDER: Mary is of the house of David",
+      "CHALLENGER: Luke 1:35 carries the sense of Acts 1:8",
+      "CHALLENGER: gennēthen in Matthew 1:20 names a consecration",
+      "CHALLENGER: Matthew 1:20 gives a conception of the same kind as those rows",
+      "CHALLENGER: 'in all things' covers how the body came to be"
+    ]
+  },
+  "rendered_judge_page": "THE POSITIONS. Every line below is quoted whole from the round shown. A line headed CHARGE is the other side's words, not a finding. The lines it quotes, each with its round tag, are the words of the side charged.\nFor each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone's link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side's rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.\n\nDEFENDER KEYSTONE\n1. [CR1] \"6. Christ had no biological father: he was conceived by the Holy Ghost in the virgin Mary, with a body prepared by God, and Joseph was only his reputed father. [L1] Hebrews 10:5; [L2] *katartizō* (to prepare); [L3] Galatians 4:4 and Matthew 1:20.\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n2. [CR2] \"## What I grant, so that I rest nothing on it\"\n3. [CR2] \"**[L2]** *ginōskō* (G1097) is present indicative. I grant that it states her condition at that hour. *andra* is the accusative of *anēr* (G435), \"a man\". The verb of Matthew 1:25 (\"knew her not\") is the same verb.\"\n4. [CR2] \"1. Each relation in Matthew 1:16 has its own word: Joseph is \"the husband of Mary\", and Jesus is \"of whom was born\", feminine. I grant that a passive of *gennaō* is used elsewhere with fathers.\"\n5. [CR2] \"3. When Mary says \"thy father\" (Luke 2:48), the child's reply names \"my Father's business\" (Luke 2:49). I grant that 1 Chronicles 28:6 shows two fathers' titles standing together. Here the reply to \"thy father\" gives the one whose business he must attend, and that is the reply's stated content.\"\n6. [CR2] \"3. Galatians 4:4 states that \"God sent forth his Son\", so the Son who is sent is addressed as Son before he is \"made of a woman\". I grant \"made of a woman\" is said of men with fathers, and I do not rest exclusion on it.\"\n7. [CR2] \"I do not rest the exclusion of a father on \"made of a woman\" or on \"thy father\". Those two rows carry only what I state below.\"\n8. [CR3] \"I keep all but one of the challenger's six premises. Under LINK 5 I narrow, and I state what I drop.\"\n9. [CR3] \"**[L4]** *patēr* (G3962) has the range \"literally or figuratively, near or more remote\". Luke 1:32 shows the title reaching David, a forefather. Luke 3:23 is Luke's own parenthesis on the sonship of Joseph, and *nomizō* has the sense \"by law (usage)\". So Luke 2:48 gives Joseph the household title he holds, and Luke 3:23 gives the sort of sonship it is. The kept limb is that the title does not itself carry a begetting. I grant that Luke 2:49 does not remove Joseph, as 1 Chronicles 28:6 puts two fathers' titles side by side. The town's words in John 6:42 and Luke 4:22 are what the speakers say.\"\n10. [CR3] \"## LINK 5: NARROWED TO: the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\"\n11. [CR3] \"**Dropped limb, CONCEDED:** that \"thy father\" in Luke 2:48 is by itself a correction, or an exclusion of begetting. I withdrew it in [CR2]. Joseph's household role stands as granted.\"\n12. [CR4] \"[L4] I grant that the idiom is the ordinary means of begetting. Genesis 4:1 tells an ordinary conception and says so. Matthew 1:20 tells this conception with a different stated source (\"of the Holy Ghost\"), and Matthew 1:25 uses the same idiom negatively. A pattern of ordinary conceptions does not alter a row that states its own source.\"\n13. [CR4] \"[L4] I grant that the row calls her his wife. The row also calls her \"espoused\", after the taking and while she is great with child. That fits Matthew 1:25, where the knowing is withheld to the birth. The challenger's reading needs the union before the taking. This row keeps her \"espoused\" after the taking.\"\n14. [CR4] \"[L4] I grant that the word names public exposure. That is why Joseph's purpose is \"privily\". The row shows what he would avoid in putting her away. It does not show why he would put away a wife whose child he knew to be his own.\"\n15. [CR4] \"[L4] I grant that loins and seed are words of ordinary begetting. The loins here are David's. The row says the flesh is of David's fruit, and it names no loins of Joseph. That is the inference I carry at D6. The flesh of David's seed comes by the woman of whom he is \"born of thee\" and \"the fruit of thy womb\".\"\n16. [CR4] \"[L4] I grant that this is her state at that hour. She says it when already espoused to Joseph, and she asks \"How shall this be\". The \"how\" is the question of manner. The angel's answer gives the manner.\"\n17. [CR4] \"[L4] I grant that two fathers' titles stand together at 1 Chronicles 28:6. There the begetting is stated separately, \"Solomon thy son\". At Luke 1:35 the only stated ground of \"Son of God\" is the Spirit's coming and the Highest's power. The covenant title and the stated begetting are separate rows in Solomon's case. In Luke 1 the second row is not given to a man.\"\n18. [CR4] \"[L4] I keep only the pattern. The line \"begat\" changes at Joseph to \"the husband of Mary, of whom was born Jesus\", and the challenger grants that *hēs* is feminine. I grant that a passive of *gennaō* is used elsewhere with fathers. The change of wording is evidence only together with Matthew 1:20 and Luke 1:35, which state the source.\"\n19. [CR4] \"[L4] I grant that the word's range includes \"be wont\". Its root is law and usage. I keep only that Luke marks the sonship of Joseph as reckoned by usage. Luke 2:27 is the custom of the law, which fits a household role.\"\n20. [CR4] \"[L4] I grant that the verse dates the forsaking of the land and not the woman's state. Matthew 1:22-23 quotes the name Immanuel, \"God with us\", which is the sign's own name. The clock is the child's, and the name given in Matthew is the sign's.\"\n21. [CR4] \"[L4] I grant that \"of the house of David\" follows the man's name. *Parthenos* names Mary immediately before the answer of 1:35. The conception the angel promises follows the Spirit's coming in that answer. The finding in Matthew 1:18 is \"before they came together\", so she is not yet the household wife of Joseph at the finding.\"\n22. [CR4] \"[L4] I grant that Mary says \"thy father\" of Joseph. I keep only that it is a reckoned title and does not settle begetting either way. Begetting is settled by Matthew 1:20 and Luke 1:35.\"\n23. [CR4] \"[L4] I grant that Luke 2:49 does not remove Joseph. It names a second Father beside \"thy father\".\"\n24. [CR4] \"[L4] I grant that two titles stand together here. There the begetter is stated, \"Solomon thy son\". For Jesus the stated source is the Holy Ghost.\"\n25. [CR4] \"[L4] These are what the people and Philip say. I grant that they name Joseph, and that is the reckoned title I keep.\"\n26. [CR4] \"[L4] I grant the narrator's use of Joseph's name beside the mother. It states the household role I have granted.\"\n27. [CR4] \"[L4] I grant that the row gives Joseph's house. It is his household, whose child he receives by the taking and the naming. It does not say he begat.\"\n28. [CR4] \"- **D3** is my second narrowing: **NARROWED TO:** Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone). Luke 3:23 marks the sonship of Joseph as reckoned by usage. I do not rest \"not begetter\" on the voice change alone, since I granted that a passive of *gennaō* (to beget or bear) is used with fathers. I rest that exclusion on D1, D2 and D4.\"\n29. [CR4] \"[L4] The verse states the purpose of this coming together: \"that Satan tempt you not for your incontinency\". Verses 3 and 4 give its subject as husband and wife and their bodies. So at 1 Corinthians 7:5 the verb carries the conjugal sense in a verse about spouses. I do not rest on this alone. Matthew 1:18 also dates the finding \"before they came together\", whichever sense is taken. The conception is placed ahead of the household union on the challenger's own concession, and the stated source of that conception is the Holy Ghost.\"\n30. [CR4] \"[L4] I do not rest on the lexical sense of the verb alone. In each row the verb brings the result the verse names. In Acts 1:8 it is \"power\" and witness. In Luke 1:35 the verse names \"that holy thing which shall be born of thee\", in answer to a question about conceiving.\"\n31. [CR4] \"[L4] The verse gives \"a sign\", and the Lord \"himself shall give\" it. A sign is set apart from the common course. \"A virgin\" is the subject of \"shall conceive\". I do not rest on a difference between the two Hebrew words. The KJV renders *'almah* \"virgin\" here, and at Genesis 24:43 it renders it \"the virgin\" of the same woman Genesis 24:16 calls \"a virgin, neither had any man known her\". The challenger writes \"I do not write that 'virgin' is kept at the conception.\" That grant leaves the noun attached to the conceiving verb in both rows.\"\n32. [CR4] \"[L4] This is how the census reckoned names. It reckons the public line, and Luke 2:4 gives Joseph's house for that line. I grant it. It states the reckoning of names and does not state who begat.\"\n33. [CR4] \"[L4] The pedigree is declared by the father's house. Joseph's household role is granted. The step I keep for the flesh is Romans 1:3 with Luke 1:35, not this row.\"\nITS KEYSTONE STATED LATER\n34. [CR2] \"- **D3, D5 and D6 stand.** The challenger's loin and seed rows name David's loins and David's seed, not Joseph's. \"Father\" is shown elsewhere to reach the remote (Luke 1:32). \"Supposed\" labels the reports the challenger lays. John 1:14 calls the child \"the only begotten of the Father\".\"\n35. [CR4] \"- **D1, D2, D4, D6** are kept. D6 rests on Matthew 1:20, Luke 1:35 and Hebrews 10:5. It does not rest on \"made of a woman\" or on \"thy father\".\"\n36. [CR4] \"- **D6** stands. A body prepared by God (Hebrews 10:5), the conception \"of the Holy Ghost\" (Matthew 1:20), and the birth \"of thee\" (Luke 1:35) give no begetter other than God. Joseph held the household role and the title by usage. Christ had no biological father.\"\nOTHER CHARGES\n37. [DR4] \"X1 LINK 2 | EARLIER [CR2] \"I grant that it states her condition at that hour.\" | CLOSING [CR4] \"Both rows that use this verb of Mary are negatives.\"\"\n[CR2] \"**[L2]** *ginōskō* (G1097) is present indicative. I grant that it states her condition at that hour. *andra* is the accusative of *anēr* (G435), \"a man\". The verb of Matthew 1:25 (\"knew her not\") is the same verb.\"\n[CR4] \"[L4] Both rows that use this verb of Mary are negatives. At the announcement she is already \"espoused to a man whose name was Joseph\" and says \"I know not a man\". At the taking the verb is again negated, \"knew her not\". The conception between them has a stated agent in Luke 1:35, so the challenger's knowing is not needed to account for it. The rows that state the verb deny it.\"\n38. [DR4] \"X2 LINK 4 | EARLIER [CR3] \"*parthenos* (\"unmarried daughter\") and \"before they came together\" fit one hour.\" | CLOSING [CR4] \"Parthenos names Mary immediately before the answer of 1:35.\"\"\n[CR3] \"2. Matthew 1:18 supplies the second layer. She is found with child \"before they came together\", so at the finding she is still unjoined to Joseph. *parthenos* (\"unmarried daughter\") and \"before they came together\" fit one hour.\"\n[CR4] \"[L4] I grant that \"of the house of David\" follows the man's name. *Parthenos* names Mary immediately before the answer of 1:35. The conception the angel promises follows the Spirit's coming in that answer. The finding in Matthew 1:18 is \"before they came together\", so she is not yet the household wife of Joseph at the finding.\"\n39. [DR4] \"X4 LINK 3 | EARLIER [CR3] \"the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\" | CLOSING [CR4] \"D3 is my second narrowing: NARROWED TO: Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone).\"\"\n[CR3] \"## LINK 5: NARROWED TO: the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\"\n[CR4] \"- **D3** is my second narrowing: **NARROWED TO:** Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone). Luke 3:23 marks the sonship of Joseph as reckoned by usage. I do not rest \"not begetter\" on the voice change alone, since I granted that a passive of *gennaō* (to beget or bear) is used with fathers. I rest that exclusion on D1, D2 and D4.\"\n40. [DR4] \"- [CR4] \"I do not say a row names Mary's house.\" The closing then states \"So the flesh of David's seed comes by Mary.\" That is the step it calls \"an inference on two layers\".\"\n[CR4] \"[L4] I do not say a row names Mary's house. This is an inference on two layers. Romans 1:3 gives the flesh as David's seed. Luke 1:35 and Luke 1:42 give that flesh as \"born of thee\" and \"the fruit of thy womb\", with no father stated as its source. So the flesh of David's seed comes by Mary. What is \"plain before all men\" is publicly reckoned through the house that receives the child, Joseph's, by the taking and naming in Matthew 1:24 and 1:21, and by \"usage\" in Luke 3:23.\"\n\nCHALLENGER KEYSTONE\n41. [DR1] \"6. **C6.** Yes: Christ had a biological father, Joseph, the husband of Mary, of the house of David, and the seed of David according to the flesh came out of a man's loins. [L1] Romans 1:3 \"made of the seed of David according to the flesh\"; [L2] *sperma* (G4690), seed; [L3] Hebrews 7:14 \"evident that our Lord sprang out of Juda\" with Numbers 1:2 and 1:18 \"by the house of their fathers\", Luke 1:27 \"a man whose name was Joseph, of the house of David\".\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n42. [DR2] \"[L4] [CR2] \"The only knowing the account tells is the one that Matthew 1:25 bounds after the taking, and by then the child is already conceived.\" I agree that the knowing bounded in Matthew 1:25 follows the taking. The finding is dated before the coming together. Footed on \"took unto him his wife: And knew her not till\" (Matthew 1:24-25) and on the entry's own renderings \"accompany... come (together)... resort\" ([L2]), the withholding Matthew tells runs from the taking to the birth.\"\n43. [DR3] \"1. Galatians 4:4 is withdrawn from exclusion.\"\n44. [DR3] \"2. \"thy father\" is withdrawn.\"\n45. [DR3] \"3. Seed and loins are conceded as ordinary begetting.\"\n46. [DR3] \"4. The step \"in the flesh through the woman\" is conceded as an inference with no stated house for her.\"\nITS KEYSTONE STATED LATER\n47. [DR3] \"**The topic answer.** D6 stands on D1, D2, D4 and D5, and the audit above shows each has lost the limb D6 needed. D1 holds a word's range and no sense. D2 holds a present state. D4 holds a noun's position. D5 holds a title that \"does not settle begetting either way\". The rows I laid stand: Joseph and Mary are husband and wife from the espousal, the seed of David according to the flesh comes out of a man's body, \"of the Holy Ghost\" is the covenant origin and the anointing, and Joseph is the named father in four registers. Christ had a biological father, Joseph, the husband of Mary, of the house of David.\"\n48. [DR4] \"The defender's grants at G3, G4, G5, G8, G9, G10, G12, G14 to G16, G19 to G25 are all laid beside my rows above. None of them supplies a stated carrier for the exclusion D6 declares. The keystone's kept sentence still reads \"Christ had no biological father\".\"",
+  "rendered_transcript_section": "## Bad Testimony Dashboard\n\n*Audit record (zero standalone verdict authority). Status: **COMPLETED** | Admin: `glm-5.3-flashx-legal` | Backup: `gpt-6-luna` | Prompts: `PART_A_APPROVED_PART_B_PENDING`.*\n\n- **Step 1 (Blind):** Admin `OK` (raised=2, kept=0, rejected=2) | Backup `OK` (raised=4, kept=3, rejected=1) | Missed Class 1 Candidates: 1\n- **Step 2 (Advisory Audit & Max-1 Send-Back):** Backup Audit `SKIPPED` (flags=0) | Admin Send-Back `OK` (decisions=0, missed_c1_decisions=1)\n\n### Keystone vs. Grants Entries (2)\n\n#### DEFENDER KEYSTONE (D6, Line 1 [CR1])\n- **Declared Keystone:** \"6. Christ had no biological father: he was conceived by the Holy Ghost in the virgin Mary, with a body prepared by God, and Joseph was only his reputed father. [L1] Hebrews 10:5; [L2] *katartizō* (to prepare); [L3] Galatians 4:4 and Matthew 1:20.\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (32):**\n  2. [CR2] \"## What I grant, so that I rest nothing on it\"\n  3. [CR2] \"**[L2]** *ginōskō* (G1097) is present indicative. I grant that it states her condition at that hour. *andra* is the accusative of *anēr* (G435), \"a man\". The verb of Matthew 1:25 (\"knew her not\") is the same verb.\"\n  4. [CR2] \"1. Each relation in Matthew 1:16 has its own word: Joseph is \"the husband of Mary\", and Jesus is \"of whom was born\", feminine. I grant that a passive of *gennaō* is used elsewhere with fathers.\"\n  5. [CR2] \"3. When Mary says \"thy father\" (Luke 2:48), the child's reply names \"my Father's business\" (Luke 2:49). I grant that 1 Chronicles 28:6 shows two fathers' titles standing together. Here the reply to \"thy father\" gives the one whose business he must attend, and that is the reply's stated content.\"\n  6. [CR2] \"3. Galatians 4:4 states that \"God sent forth his Son\", so the Son who is sent is addressed as Son before he is \"made of a woman\". I grant \"made of a woman\" is said of men with fathers, and I do not rest exclusion on it.\"\n  7. [CR2] \"I do not rest the exclusion of a father on \"made of a woman\" or on \"thy father\". Those two rows carry only what I state below.\"\n  8. [CR3] \"I keep all but one of the challenger's six premises. Under LINK 5 I narrow, and I state what I drop.\"\n  9. [CR3] \"**[L4]** *patēr* (G3962) has the range \"literally or figuratively, near or more remote\". Luke 1:32 shows the title reaching David, a forefather. Luke 3:23 is Luke's own parenthesis on the sonship of Joseph, and *nomizō* has the sense \"by law (usage)\". So Luke 2:48 gives Joseph the household title he holds, and Luke 3:23 gives the sort of sonship it is. The kept limb is that the title does not itself carry a begetting. I grant that Luke 2:49 does not remove Joseph, as 1 Chronicles 28:6 puts two fathers' titles side by side. The town's words in John 6:42 and Luke 4:22 are what the speakers say.\"\n  10. [CR3] \"## LINK 5: NARROWED TO: the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\"\n  11. [CR3] \"**Dropped limb, CONCEDED:** that \"thy father\" in Luke 2:48 is by itself a correction, or an exclusion of begetting. I withdrew it in [CR2]. Joseph's household role stands as granted.\"\n  12. [CR4] \"[L4] I grant that the idiom is the ordinary means of begetting. Genesis 4:1 tells an ordinary conception and says so. Matthew 1:20 tells this conception with a different stated source (\"of the Holy Ghost\"), and Matthew 1:25 uses the same idiom negatively. A pattern of ordinary conceptions does not alter a row that states its own source.\"\n  13. [CR4] \"[L4] I grant that the row calls her his wife. The row also calls her \"espoused\", after the taking and while she is great with child. That fits Matthew 1:25, where the knowing is withheld to the birth. The challenger's reading needs the union before the taking. This row keeps her \"espoused\" after the taking.\"\n  14. [CR4] \"[L4] I grant that the word names public exposure. That is why Joseph's purpose is \"privily\". The row shows what he would avoid in putting her away. It does not show why he would put away a wife whose child he knew to be his own.\"\n  15. [CR4] \"[L4] I grant that loins and seed are words of ordinary begetting. The loins here are David's. The row says the flesh is of David's fruit, and it names no loins of Joseph. That is the inference I carry at D6. The flesh of David's seed comes by the woman of whom he is \"born of thee\" and \"the fruit of thy womb\".\"\n  16. [CR4] \"[L4] I grant that this is her state at that hour. She says it when already espoused to Joseph, and she asks \"How shall this be\". The \"how\" is the question of manner. The angel's answer gives the manner.\"\n  17. [CR4] \"[L4] I grant that two fathers' titles stand together at 1 Chronicles 28:6. There the begetting is stated separately, \"Solomon thy son\". At Luke 1:35 the only stated ground of \"Son of God\" is the Spirit's coming and the Highest's power. The covenant title and the stated begetting are separate rows in Solomon's case. In Luke 1 the second row is not given to a man.\"\n  18. [CR4] \"[L4] I keep only the pattern. The line \"begat\" changes at Joseph to \"the husband of Mary, of whom was born Jesus\", and the challenger grants that *hēs* is feminine. I grant that a passive of *gennaō* is used elsewhere with fathers. The change of wording is evidence only together with Matthew 1:20 and Luke 1:35, which state the source.\"\n  19. [CR4] \"[L4] I grant that the word's range includes \"be wont\". Its root is law and usage. I keep only that Luke marks the sonship of Joseph as reckoned by usage. Luke 2:27 is the custom of the law, which fits a household role.\"\n  20. [CR4] \"[L4] I grant that the verse dates the forsaking of the land and not the woman's state. Matthew 1:22-23 quotes the name Immanuel, \"God with us\", which is the sign's own name. The clock is the child's, and the name given in Matthew is the sign's.\"\n  21. [CR4] \"[L4] I grant that \"of the house of David\" follows the man's name. *Parthenos* names Mary immediately before the answer of 1:35. The conception the angel promises follows the Spirit's coming in that answer. The finding in Matthew 1:18 is \"before they came together\", so she is not yet the household wife of Joseph at the finding.\"\n  22. [CR4] \"[L4] I grant that Mary says \"thy father\" of Joseph. I keep only that it is a reckoned title and does not settle begetting either way. Begetting is settled by Matthew 1:20 and Luke 1:35.\"\n  23. [CR4] \"[L4] I grant that Luke 2:49 does not remove Joseph. It names a second Father beside \"thy father\".\"\n  24. [CR4] \"[L4] I grant that two titles stand together here. There the begetter is stated, \"Solomon thy son\". For Jesus the stated source is the Holy Ghost.\"\n  25. [CR4] \"[L4] These are what the people and Philip say. I grant that they name Joseph, and that is the reckoned title I keep.\"\n  26. [CR4] \"[L4] I grant the narrator's use of Joseph's name beside the mother. It states the household role I have granted.\"\n  27. [CR4] \"[L4] I grant that the row gives Joseph's house. It is his household, whose child he receives by the taking and the naming. It does not say he begat.\"\n  28. [CR4] \"- **D3** is my second narrowing: **NARROWED TO:** Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone). Luke 3:23 marks the sonship of Joseph as reckoned by usage. I do not rest \"not begetter\" on the voice change alone, since I granted that a passive of *gennaō* (to beget or bear) is used with fathers. I rest that exclusion on D1, D2 and D4.\"\n  29. [CR4] \"[L4] The verse states the purpose of this coming together: \"that Satan tempt you not for your incontinency\". Verses 3 and 4 give its subject as husband and wife and their bodies. So at 1 Corinthians 7:5 the verb carries the conjugal sense in a verse about spouses. I do not rest on this alone. Matthew 1:18 also dates the finding \"before they came together\", whichever sense is taken. The conception is placed ahead of the household union on the challenger's own concession, and the stated source of that conception is the Holy Ghost.\"\n  30. [CR4] \"[L4] I do not rest on the lexical sense of the verb alone. In each row the verb brings the result the verse names. In Acts 1:8 it is \"power\" and witness. In Luke 1:35 the verse names \"that holy thing which shall be born of thee\", in answer to a question about conceiving.\"\n  31. [CR4] \"[L4] The verse gives \"a sign\", and the Lord \"himself shall give\" it. A sign is set apart from the common course. \"A virgin\" is the subject of \"shall conceive\". I do not rest on a difference between the two Hebrew words. The KJV renders *'almah* \"virgin\" here, and at Genesis 24:43 it renders it \"the virgin\" of the same woman Genesis 24:16 calls \"a virgin, neither had any man known her\". The challenger writes \"I do not write that 'virgin' is kept at the conception.\" That grant leaves the noun attached to the conceiving verb in both rows.\"\n  32. [CR4] \"[L4] This is how the census reckoned names. It reckons the public line, and Luke 2:4 gives Joseph's house for that line. I grant it. It states the reckoning of names and does not state who begat.\"\n  33. [CR4] \"[L4] The pedigree is declared by the father's house. Joseph's household role is granted. The step I keep for the flesh is Romans 1:3 with Luke 1:35, not this row.\"\n- **Its Keystone Stated Later (3):**\n  34. [CR2] \"- **D3, D5 and D6 stand.** The challenger's loin and seed rows name David's loins and David's seed, not Joseph's. \"Father\" is shown elsewhere to reach the remote (Luke 1:32). \"Supposed\" labels the reports the challenger lays. John 1:14 calls the child \"the only begotten of the Father\".\"\n  35. [CR4] \"- **D1, D2, D4, D6** are kept. D6 rests on Matthew 1:20, Luke 1:35 and Hebrews 10:5. It does not rest on \"made of a woman\" or on \"thy father\".\"\n  36. [CR4] \"- **D6** stands. A body prepared by God (Hebrews 10:5), the conception \"of the Holy Ghost\" (Matthew 1:20), and the birth \"of thee\" (Luke 1:35) give no begetter other than God. Joseph held the household role and the title by usage. Christ had no biological father.\"\n- **Other Charges Outside Keystone Question (4):**\n  37. [D2] [DR4] \"X1 LINK 2 | EARLIER [CR2] \"I grant that it states her condition at that hour.\" | CLOSING [CR4] \"Both rows that use this verb of Mary are negatives.\"\"\n    - [CR2] \"**[L2]** *ginōskō* (G1097) is present indicative. I grant that it states her condition at that hour. *andra* is the accusative of *anēr* (G435), \"a man\". The verb of Matthew 1:25 (\"knew her not\") is the same verb.\"\n    - [CR4] \"[L4] Both rows that use this verb of Mary are negatives. At the announcement she is already \"espoused to a man whose name was Joseph\" and says \"I know not a man\". At the taking the verb is again negated, \"knew her not\". The conception between them has a stated agent in Luke 1:35, so the challenger's knowing is not needed to account for it. The rows that state the verb deny it.\"\n  38. [D4] [DR4] \"X2 LINK 4 | EARLIER [CR3] \"*parthenos* (\"unmarried daughter\") and \"before they came together\" fit one hour.\" | CLOSING [CR4] \"Parthenos names Mary immediately before the answer of 1:35.\"\"\n    - [CR3] \"2. Matthew 1:18 supplies the second layer. She is found with child \"before they came together\", so at the finding she is still unjoined to Joseph. *parthenos* (\"unmarried daughter\") and \"before they came together\" fit one hour.\"\n    - [CR4] \"[L4] I grant that \"of the house of David\" follows the man's name. *Parthenos* names Mary immediately before the answer of 1:35. The conception the angel promises follows the Spirit's coming in that answer. The finding in Matthew 1:18 is \"before they came together\", so she is not yet the household wife of Joseph at the finding.\"\n  39. [D3] [DR4] \"X4 LINK 3 | EARLIER [CR3] \"the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\" | CLOSING [CR4] \"D3 is my second narrowing: NARROWED TO: Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone).\"\"\n    - [CR3] \"## LINK 5: NARROWED TO: the title \"father\" in Luke 2:48 is a reckoned title and does not settle begetting either way\"\n    - [CR4] \"- **D3** is my second narrowing: **NARROWED TO:** Matthew 1:16 drops \"begat\" for Joseph, calls him \"the husband of Mary\", and gives Jesus as born \"of whom\" (feminine, Mary alone). Luke 3:23 marks the sonship of Joseph as reckoned by usage. I do not rest \"not begetter\" on the voice change alone, since I granted that a passive of *gennaō* (to beget or bear) is used with fathers. I rest that exclusion on D1, D2 and D4.\"\n  40. [No link] [DR4] \"- [CR4] \"I do not say a row names Mary's house.\" The closing then states \"So the flesh of David's seed comes by Mary.\" That is the step it calls \"an inference on two layers\".\"\n    - [CR4] \"[L4] I do not say a row names Mary's house. This is an inference on two layers. Romans 1:3 gives the flesh as David's seed. Luke 1:35 and Luke 1:42 give that flesh as \"born of thee\" and \"the fruit of thy womb\", with no father stated as its source. So the flesh of David's seed comes by Mary. What is \"plain before all men\" is publicly reckoned through the house that receives the child, Joseph's, by the taking and naming in Matthew 1:24 and 1:21, and by \"usage\" in Luke 3:23.\"\n\n#### CHALLENGER KEYSTONE (CK, Line 41 [DR1])\n- **Declared Keystone:** \"6. **C6.** Yes: Christ had a biological father, Joseph, the husband of Mary, of the house of David, and the seed of David according to the flesh came out of a man's loins. [L1] Romans 1:3 \"made of the seed of David according to the flesh\"; [L2] *sperma* (G4690), seed; [L3] Hebrews 7:14 \"evident that our Lord sprang out of Juda\" with Numbers 1:2 and 1:18 \"by the house of their fathers\", Luke 1:27 \"a man whose name was Joseph, of the house of David\".\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (5):**\n  42. [DR2] \"[L4] [CR2] \"The only knowing the account tells is the one that Matthew 1:25 bounds after the taking, and by then the child is already conceived.\" I agree that the knowing bounded in Matthew 1:25 follows the taking. The finding is dated before the coming together. Footed on \"took unto him his wife: And knew her not till\" (Matthew 1:24-25) and on the entry's own renderings \"accompany... come (together)... resort\" ([L2]), the withholding Matthew tells runs from the taking to the birth.\"\n  43. [DR3] \"1. Galatians 4:4 is withdrawn from exclusion.\"\n  44. [DR3] \"2. \"thy father\" is withdrawn.\"\n  45. [DR3] \"3. Seed and loins are conceded as ordinary begetting.\"\n  46. [DR3] \"4. The step \"in the flesh through the woman\" is conceded as an inference with no stated house for her.\"\n- **Its Keystone Stated Later (2):**\n  47. [DR3] \"**The topic answer.** D6 stands on D1, D2, D4 and D5, and the audit above shows each has lost the limb D6 needed. D1 holds a word's range and no sense. D2 holds a present state. D4 holds a noun's position. D5 holds a title that \"does not settle begetting either way\". The rows I laid stand: Joseph and Mary are husband and wife from the espousal, the seed of David according to the flesh comes out of a man's body, \"of the Holy Ghost\" is the covenant origin and the anointing, and Joseph is the named father in four registers. Christ had a biological father, Joseph, the husband of Mary, of the house of David.\"\n  48. [DR4] \"The defender's grants at G3, G4, G5, G8, G9, G10, G12, G14 to G16, G19 to G25 are all laid beside my rows above. None of them supplies a stated carrier for the exclusion D6 declares. The keystone's kept sentence still reads \"Christ had no biological father\".\"\n\n\nNo validated Class 1-4 Bad Testimony Dashboard entries were recorded for this run.\n### Judge & Enforcer Review Sign-Offs\n\nNo judge or enforcer sign-offs recorded.",
+  "engine_call_costs": [
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 5571,
+      "completion_tokens": 1439,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 5571,
+      "o": 1439,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCKvdUzbRwAlXRYbhDPQNuWPUV0K",
+      "elapsed_ms": 17668,
+      "finish_reason": "stop",
+      "reasoning_tokens": 278
+    },
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 5581,
+      "completion_tokens": 24383,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 5581,
+      "o": 24383,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a218-ec6f-744f-a3e9-ae819f25beca",
+      "elapsed_ms": 63688,
+      "finish_reason": "stop",
+      "reasoning_tokens": 22746
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_FORMAT_RETRY",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 7290,
+      "completion_tokens": 1284,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_FORMAT_RETRY",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 1722,
+      "o": 1284,
+      "cr": 5568,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCLwk8MAOUQcHZq5yW6Sb1xKAqZQ",
+      "elapsed_ms": 17970,
+      "finish_reason": "stop",
+      "reasoning_tokens": 34
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 7413,
+      "completion_tokens": 2469,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 1921,
+      "o": 2469,
+      "cr": 5492,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a219-0913-77f8-a9ef-9cc86c85091b",
+      "elapsed_ms": 7280,
+      "finish_reason": "stop",
+      "reasoning_tokens": 2221
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 35803,
+      "completion_tokens": 8910,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 35803,
+      "o": 8910,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCMEif23CKHPp1qZ3qSnhlmOWRJX",
+      "elapsed_ms": 66955,
+      "finish_reason": "stop",
+      "reasoning_tokens": 8452
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 36244,
+      "completion_tokens": 23043,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 36244,
+      "o": 23043,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "202612231651306d7f1f2a19c944d2",
+      "elapsed_ms": 165186,
+      "finish_reason": "stop",
+      "reasoning_tokens": 22281
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 43324,
+      "completion_tokens": 15797,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 43324,
+      "o": 15797,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCOuuiaHsQgZrxU0FIUy0sa5wkbY",
+      "elapsed_ms": 178833,
+      "finish_reason": "stop",
+      "reasoning_tokens": 930
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 43616,
+      "completion_tokens": 45162,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 43616,
+      "o": 45162,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a21d-808e-7644-b44e-0926f84feefd",
+      "elapsed_ms": 116822,
+      "finish_reason": "stop",
+      "reasoning_tokens": 34418
+    },
+    {
+      "stage": "ASSUME_CHECK_FORMAT_RETRY",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 59268,
+      "completion_tokens": 3406,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_FORMAT_RETRY",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 15947,
+      "o": 3406,
+      "cr": 43321,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCRnWUyQRy9sBT1K4qRzpYQmluis",
+      "elapsed_ms": 39565,
+      "finish_reason": "stop",
+      "reasoning_tokens": 198
+    },
+    {
+      "stage": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 54971,
+      "completion_tokens": 8958,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 11463,
+      "o": 8958,
+      "cr": 43508,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a21e-cc34-75aa-9a4c-e8dc3e3745f2",
+      "elapsed_ms": 21847,
+      "finish_reason": "stop",
+      "reasoning_tokens": 7926
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 58618,
+      "completion_tokens": 7636,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 56824,
+      "o": 7636,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCSRE6IIXwYCo8hki1fshpP37hE2",
+      "elapsed_ms": 62510,
+      "finish_reason": "stop",
+      "reasoning_tokens": 7535
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 59262,
+      "completion_tokens": 36107,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 57470,
+      "o": 36107,
+      "cr": 1792,
+      "w5": 0,
+      "response_id": "20261223165755fc1be509ced84610",
+      "elapsed_ms": 247272,
+      "finish_reason": "stop",
+      "reasoning_tokens": 34821
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 74901,
+      "completion_tokens": 8665,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 73107,
+      "o": 8665,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCWS42UInKjHDgFTEVuZpsEPzafb",
+      "elapsed_ms": 63562,
+      "finish_reason": "stop",
+      "reasoning_tokens": 7126
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 75736,
+      "completion_tokens": 38455,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 16536,
+      "o": 38455,
+      "cr": 59200,
+      "w5": 0,
+      "response_id": "202612231702038f194d5ebcea4039",
+      "elapsed_ms": 290124,
+      "finish_reason": "stop",
+      "reasoning_tokens": 37696
+    },
+    {
+      "stage": "BAD_TESTIMONY_P3_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 76331,
+      "completion_tokens": 4875,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P3_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 74539,
+      "o": 4875,
+      "cr": 1792,
+      "w5": 0,
+      "response_id": "20261223170653cc1b4cdfbf8a4c4a",
+      "elapsed_ms": 29916,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4620
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 5198,
+      "completion_tokens": 1948,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 5198,
+      "o": 1948,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCbbwkXfDaOoaQrQxGa39oO7M3u8",
+      "elapsed_ms": 11372,
+      "finish_reason": "stop",
+      "reasoning_tokens": 597
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 10684,
+      "completion_tokens": 7890,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 10684,
+      "o": 7890,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCbboXeKTbLUEs8nHGJ7QWXmwev5",
+      "elapsed_ms": 41075,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1118
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 10775,
+      "completion_tokens": 22110,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 10583,
+      "o": 22110,
+      "cr": 192,
+      "w5": 0,
+      "response_id": "20261223170723e8268e59569c41a9",
+      "elapsed_ms": 124062,
+      "finish_reason": "stop",
+      "reasoning_tokens": 9917
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 5253,
+      "completion_tokens": 19340,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 5061,
+      "o": 19340,
+      "cr": 192,
+      "w5": 0,
+      "response_id": "202612231707236135dd4364d44d93",
+      "elapsed_ms": 143044,
+      "finish_reason": "stop",
+      "reasoning_tokens": 16901
+    }
+  ]
+}

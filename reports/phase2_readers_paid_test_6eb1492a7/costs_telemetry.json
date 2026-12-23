@@ -1,0 +1,275 @@
+{
+  "schema_version": "phase2_readers_telemetry_v1_merged_9runs",
+  "mode": "LIVE-PAID-EXECUTE",
+  "engine_git_sha": "6eb1492a788ef204271832157f21f2df319b211a",
+  "early_acx_mode": "live",
+  "runs_included": [
+    "ts66",
+    "ts67",
+    "ts69",
+    "ts70",
+    "ts75",
+    "ts72",
+    "ts73",
+    "ts74",
+    "ts77"
+  ],
+  "all_9_runs_complete": true,
+  "grand_totals": {
+    "total_calls": 170,
+    "input_tokens": 5301557,
+    "output_tokens": 2115802,
+    "cache_read_tokens": 1322415,
+    "cache_write_tokens": 2197477,
+    "reasoning_tokens": 1724010,
+    "total_latency_ms": 12721821,
+    "provider_cost_usd_sum": 0.0,
+    "estimated_cost_usd_sum": 5.800781,
+    "error_calls": 0
+  },
+  "by_model": {
+    "openai/openai/gpt-6.2-sol": {
+      "calls": 30,
+      "input_tokens": 783259,
+      "output_tokens": 149145,
+      "cache_read_tokens": 375189,
+      "cache_write_tokens": 407980,
+      "reasoning_tokens": 13375,
+      "latency_ms": 1782620,
+      "provider_cost_usd": 0.0,
+      "estimated_cost_usd": 2.867812,
+      "errors": 0
+    },
+    "deepseek/deepseek-flash": {
+      "calls": 4,
+      "input_tokens": 112503,
+      "output_tokens": 64741,
+      "cache_read_tokens": 98816,
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 50612,
+      "latency_ms": 508618,
+      "provider_cost_usd": 0.0,
+      "estimated_cost_usd": 0.03379,
+      "errors": 0
+    },
+    "openai/gpt-6-luna": {
+      "calls": 54,
+      "input_tokens": 1832251,
+      "output_tokens": 232538,
+      "cache_read_tokens": 40770,
+      "cache_write_tokens": 1789497,
+      "reasoning_tokens": 174406,
+      "latency_ms": 1547483,
+      "provider_cost_usd": 0.0,
+      "estimated_cost_usd": 0.295621,
+      "errors": 0
+    },
+    "zai/glm-5.3-flashx-legal": {
+      "calls": 55,
+      "input_tokens": 1948664,
+      "output_tokens": 1028814,
+      "cache_read_tokens": 535040,
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 939271,
+      "latency_ms": 7266382,
+      "provider_cost_usd": 0.0,
+      "estimated_cost_usd": 2.00702,
+      "errors": 0
+    },
+    "meta/meta/muse-ember-1.1": {
+      "calls": 27,
+      "input_tokens": 624880,
+      "output_tokens": 640564,
+      "cache_read_tokens": 272600,
+      "cache_write_tokens": 0,
+      "reasoning_tokens": 546346,
+      "latency_ms": 1616718,
+      "provider_cost_usd": 0.0,
+      "estimated_cost_usd": 0.596538,
+      "errors": 0
+    }
+  },
+  "by_run": {
+    "ts66": {
+      "run_num": 66,
+      "split": "prior_5",
+      "run_token": "ODV1-mxwgrldy-w7g50vlg",
+      "completed": true,
+      "calls": 18,
+      "input_tokens": 591903,
+      "output_tokens": 232418,
+      "cache_read_tokens": 262980,
+      "cache_write_tokens": 191153,
+      "reasoning_tokens": 182917,
+      "latency_ms": 1815874,
+      "estimated_cost_usd": 0.58331,
+      "errors": 0
+    },
+    "ts67": {
+      "run_num": 67,
+      "split": "prior_5",
+      "run_token": "ODV1-mxwnpbm4-4bmwufa6",
+      "completed": true,
+      "calls": 18,
+      "input_tokens": 628306,
+      "output_tokens": 239614,
+      "cache_read_tokens": 189543,
+      "cache_write_tokens": 254278,
+      "reasoning_tokens": 190933,
+      "latency_ms": 1362049,
+      "estimated_cost_usd": 0.706649,
+      "errors": 0
+    },
+    "ts69": {
+      "run_num": 69,
+      "split": "prior_5",
+      "run_token": "ODV1-mxxeu5zi-alfvnwul",
+      "completed": true,
+      "calls": 17,
+      "input_tokens": 657154,
+      "output_tokens": 246960,
+      "cache_read_tokens": 106424,
+      "cache_write_tokens": 296675,
+      "reasoning_tokens": 195164,
+      "latency_ms": 1497371,
+      "estimated_cost_usd": 0.670182,
+      "errors": 0
+    },
+    "ts70": {
+      "run_num": 70,
+      "split": "prior_5",
+      "run_token": "ODV1-mxxhixyu-2joq15b4",
+      "completed": true,
+      "calls": 19,
+      "input_tokens": 675839,
+      "output_tokens": 281877,
+      "cache_read_tokens": 164645,
+      "cache_write_tokens": 248153,
+      "reasoning_tokens": 219815,
+      "latency_ms": 1708751,
+      "estimated_cost_usd": 0.824898,
+      "errors": 0
+    },
+    "ts75": {
+      "run_num": 75,
+      "split": "prior_5",
+      "run_token": "ODV1-mxyva4gp-hwl2f9bv",
+      "completed": true,
+      "calls": 20,
+      "input_tokens": 594093,
+      "output_tokens": 203569,
+      "cache_read_tokens": 109018,
+      "cache_write_tokens": 288687,
+      "reasoning_tokens": 165783,
+      "latency_ms": 1161460,
+      "estimated_cost_usd": 0.64182,
+      "errors": 0
+    },
+    "ts72": {
+      "run_num": 72,
+      "split": "unseen_4",
+      "run_token": "ODV1-mxxxqw4f-lmxyk7an",
+      "completed": true,
+      "calls": 24,
+      "input_tokens": 530664,
+      "output_tokens": 265133,
+      "cache_read_tokens": 100508,
+      "cache_write_tokens": 210556,
+      "reasoning_tokens": 224313,
+      "latency_ms": 1467326,
+      "estimated_cost_usd": 0.655266,
+      "errors": 0
+    },
+    "ts73": {
+      "run_num": 73,
+      "split": "unseen_4",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "completed": true,
+      "calls": 19,
+      "input_tokens": 712129,
+      "output_tokens": 251794,
+      "cache_read_tokens": 99096,
+      "cache_write_tokens": 338966,
+      "reasoning_tokens": 212628,
+      "latency_ms": 1480165,
+      "estimated_cost_usd": 0.698447,
+      "errors": 0
+    },
+    "ts74": {
+      "run_num": 74,
+      "split": "unseen_4",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "completed": true,
+      "calls": 13,
+      "input_tokens": 395801,
+      "output_tokens": 167089,
+      "cache_read_tokens": 104532,
+      "cache_write_tokens": 169066,
+      "reasoning_tokens": 142367,
+      "latency_ms": 912623,
+      "estimated_cost_usd": 0.478676,
+      "errors": 0
+    },
+    "ts77": {
+      "run_num": 77,
+      "split": "unseen_4",
+      "run_token": "ODV1-mxzhlofw-1evc50lz",
+      "completed": true,
+      "calls": 22,
+      "input_tokens": 515668,
+      "output_tokens": 227348,
+      "cache_read_tokens": 185669,
+      "cache_write_tokens": 199943,
+      "reasoning_tokens": 190090,
+      "latency_ms": 1316202,
+      "estimated_cost_usd": 0.541533,
+      "errors": 0
+    }
+  },
+  "rate_table_per_1m_usd": {
+    "glm-5.3-flashx-legal": {
+      "in": 0.37,
+      "cache_read": null,
+      "out": 1.25,
+      "source": "operator-confirmed $0.37/$1.25 per 1M (#5101, Ruling 195)"
+    },
+    "gpt-6-luna": {
+      "in": 0.1,
+      "cache_read": 0.005,
+      "out": 0.5,
+      "source": "live public.model_prices (#5101)"
+    },
+    "gpt-6.2-sol": {
+      "in": 1.75,
+      "cache_read": 0.175,
+      "out": 14,
+      "source": "live public.model_prices"
+    },
+    "deepseek-flash": {
+      "in": 0.28,
+      "cache_read": 0.028,
+      "out": 0.42,
+      "source": "live public.model_prices"
+    },
+    "muse-ember-1.1": {
+      "in": 0.2,
+      "cache_read": 0.05,
+      "out": 0.8,
+      "source": "live public.model_prices"
+    }
+  },
+  "separate_excluded_attempts": {
+    "aborted_first_attempt_run_66_glm_401": {
+      "folder": "reports/phase2_readers_paid_test_6eb1492a7_ABORTED_NOT_SCORED/",
+      "commit": "47f8e9a02d265b1e88bb1b00c9ce3249a14a90a8",
+      "estimated_cost_usd": 0.447772,
+      "note": "All 10 GLM calls HTTP 401 due to truncated local key; zero GLM readings; not scored."
+    },
+    "cutoff_partial_run_77_prior_485_batch_limit": {
+      "folder": "reports/phase2_readers_paid_test_6eb1492a7_CUTOFF_PARTIAL_R77_NOT_SCORED/",
+      "calls": 10,
+      "estimated_cost_usd": 0.35551,
+      "note": "Cut off mid-run by prior $4.85 batch limit before WALL-16967 withdrew cap; Run 77 was re-run whole from Round 2; not mixed in or scored."
+    }
+  }
+}

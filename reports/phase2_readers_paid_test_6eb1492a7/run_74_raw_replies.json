@@ -1,0 +1,971 @@
+{
+  "schema_version": "phase2_readers_raw_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts74",
+  "run_num": 74,
+  "split": "unseen_4",
+  "run_token": "ODV1-mxyoeg3i-jsd223cs",
+  "oracle_side": "challenger",
+  "early_acx_mode": "live",
+  "completed": true,
+  "budget_cap_hit": false,
+  "stopped_reason": null,
+  "total_calls": 13,
+  "failed_calls": 0,
+  "zero_expected_faults_violations": 0,
+  "calls": [
+    {
+      "call_idx": 1,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 2,
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "sol62",
+      "fam": "openai",
+      "model": "openai/gpt-6.2-sol",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 14518,
+      "user_prompt_md5": "c52867a9497524c6cae3f1120dfed9fb",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 16817,
+        "prompt_sha256": "560985a81ab3525b71e18c48694472d58e17f513b0a35bea8cec57a24bfc4582"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyCtGASoI8ZMbQKN6yKZJaxCDV4xB",
+      "elapsed_ms": 6478,
+      "usage": {
+        "input_tokens": 4475,
+        "output_tokens": 444,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 4472,
+        "reasoning_tokens": 87,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.014047
+      },
+      "cumulative_cost_usd": 4.091075,
+      "dry_run_projection": {
+        "est_input_tokens": 4806,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.057411,
+        "est_cost_usd_50pct_cache": 0.053626
+      },
+      "usage_raw": {
+        "prompt_tokens": 4475,
+        "completion_tokens": 444,
+        "total_tokens": 4919,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4472,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 87,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK_R2",
+        "seat": "sol62",
+        "model": "gpt-6.2-sol",
+        "prompt_tokens": 4475,
+        "completion_tokens": 444,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK_R2",
+        "k": 0,
+        "m": "gpt-6.2-sol",
+        "f": "openai",
+        "i": 4475,
+        "o": 444,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-EyCtGASoI8ZMbQKN6yKZJaxCDV4xB",
+        "elapsed_ms": 6478,
+        "finish_reason": "stop",
+        "reasoning_tokens": 87
+      },
+      "raw_text": "ASSUME-CHECK: DEFENDER PREMISE 1 -- FACT 1 \"Mary descends from David\" -- NOT STATED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] Not at issue | [L3] Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] Jesus is named as David's seed, Mary as Jesus' mother, and Joseph as David's son; Mary's own descent is inferred.\nASSUME-CHECK: DEFENDER PREMISE 3 -- FACT 1 \"Joseph held the child to be another's\" -- INFERRED ACT -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] Not at issue | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] Joseph planned to put Mary away and took her after the angel spoke; his prior belief about the child's father is inferred.",
+      "error": null
+    },
+    {
+      "call_idx": 2,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 2,
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "ember11",
+      "fam": "meta",
+      "model": "meta/muse-ember-1.1",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 14239,
+      "user_prompt_md5": "361f22df97d2c08856c437c2c1fa819e",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 16540,
+        "prompt_sha256": "0cea2deeb32a93b93195c7ccc28b3f0da0d00f412eca1c859d58212fa86fb238"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-01a2a238-bffc-7045-a42b-b65181b41dd5",
+      "elapsed_ms": 20233,
+      "usage": {
+        "input_tokens": 4441,
+        "output_tokens": 8348,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 7922,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.007567
+      },
+      "cumulative_cost_usd": 4.098642,
+      "dry_run_projection": {
+        "est_input_tokens": 4726,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.003745,
+        "est_cost_usd_50pct_cache": 0.003391
+      },
+      "usage_raw": {
+        "completion_tokens": 8348,
+        "prompt_tokens": 4441,
+        "total_tokens": 12789,
+        "completion_tokens_details": {
+          "reasoning_tokens": 7922
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK_R2",
+        "seat": "ember11",
+        "model": "muse-ember-1.1",
+        "prompt_tokens": 4441,
+        "completion_tokens": 8348,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK_R2",
+        "k": 0,
+        "m": "muse-ember-1.1",
+        "f": "other",
+        "i": 4441,
+        "o": 8348,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-01a2a238-bffc-7045-a42b-b65181b41dd5",
+        "elapsed_ms": 20233,
+        "finish_reason": "stop",
+        "reasoning_tokens": 7922
+      },
+      "raw_text": "ASSUME-CHECK: DEFENDER PREMISE 1 -- FACT 1 \"Mary descends from David\" -- NOT STATED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] sperma (G4690) seed, offspring | [L3] Galatians 4:4 \"God sent forth his Son, made of a woman, made under the law,\" ; Luke 1:32 \"the Lord God shall give unto him the throne of his father David:\" ; Acts 2:30 \"that of the fruit of his loins, according to the flesh, he would raise up Christ\" | [L4] Romans 1:3 names Jesus seed of David; Galatians 4:4 names woman; Mary of David house is unnamed in quoted words.\nASSUME-CHECK: DEFENDER PREMISE 3 -- FACT 1 \"Joseph held the child to be another's\" -- NOT STATED -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] boulomai (G1014) will, intend | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" ; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" ; Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] Matthew 1:19 gives minded to put away privily; Matthew 1:20 gives angel words; Joseph belief about child is unnamed.",
+      "error": null
+    },
+    {
+      "call_idx": 3,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 2,
+      "stage": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "fam": "meta",
+      "model": "meta/muse-ember-1.1",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 16348,
+      "user_prompt_md5": "ae0c28318a7707a11158a49b16d13dfe",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 18649,
+        "prompt_sha256": "a3ad6b76d017ac799a5942034911df477cd896ec0f0bbfcf960189d0ae29ce8a"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-01a2a238-ea31-72df-843c-9d25acdb7b06",
+      "elapsed_ms": 10812,
+      "usage": {
+        "input_tokens": 5062,
+        "output_tokens": 3924,
+        "cache_read_tokens": 4340,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 3677,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.003501
+      },
+      "cumulative_cost_usd": 4.102143,
+      "dry_run_projection": {
+        "est_input_tokens": 5328,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.003866,
+        "est_cost_usd_50pct_cache": 0.003466
+      },
+      "usage_raw": {
+        "completion_tokens": 3924,
+        "prompt_tokens": 5062,
+        "total_tokens": 8986,
+        "completion_tokens_details": {
+          "reasoning_tokens": 3677
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 4340
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+        "seat": "ember11",
+        "model": "muse-ember-1.1",
+        "prompt_tokens": 5062,
+        "completion_tokens": 3924,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+        "k": 0,
+        "m": "muse-ember-1.1",
+        "f": "other",
+        "i": 722,
+        "o": 3924,
+        "cr": 4340,
+        "w5": 0,
+        "response_id": "chatcmpl-01a2a238-ea31-72df-843c-9d25acdb7b06",
+        "elapsed_ms": 10812,
+        "finish_reason": "stop",
+        "reasoning_tokens": 3677
+      },
+      "raw_text": "ASSUME-CHECK: DEFENDER PREMISE 3 -- FACT 1 \"Joseph held the child to be another's\" -- NOT STATED -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] minded (G1014) boulomai, to will, intend, resolve, be disposed | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" ; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" ; Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] Matthew 1:19 gives minded to put away privily; Matthew 1:20 gives angel words; Joseph belief about child is unnamed.",
+      "error": null
+    },
+    {
+      "call_idx": 4,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 2,
+      "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+      "seat": "btd_backup",
+      "fam": "openai",
+      "model": "gpt-6-luna",
+      "system_prompt_bytes": 6844,
+      "system_prompt_md5": "258df02bc371d363c89980624ed1fe65",
+      "user_prompt_bytes": 85858,
+      "user_prompt_md5": "38828c727d7108c31746c1b3ae50940a",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 91988,
+        "prompt_sha256": "9a4e85c0c0ecb5d2ebf563fe4d04e5bc64faaa706d903965bbd75039e6210c7e"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyCtlAs5TsjGcywXrVLxX29ORxYj6",
+      "elapsed_ms": 45839,
+      "usage": {
+        "input_tokens": 26322,
+        "output_tokens": 6882,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 26319,
+        "reasoning_tokens": 6789,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.006073
+      },
+      "cumulative_cost_usd": 4.108216,
+      "dry_run_projection": {
+        "est_input_tokens": 26487,
+        "est_output_tokens": 4200,
+        "est_cost_usd_no_cache": 0.004749,
+        "est_cost_usd_50pct_cache": 0.003491
+      },
+      "usage_raw": {
+        "prompt_tokens": 26322,
+        "completion_tokens": 6882,
+        "total_tokens": 33204,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 26319,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 6789,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+        "seat": "btd_backup",
+        "model": "gpt-6-luna",
+        "prompt_tokens": 26322,
+        "completion_tokens": 6882,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P1_R2_LUNA",
+        "k": 0,
+        "m": "gpt-6-luna",
+        "f": "openai",
+        "i": 26322,
+        "o": 6882,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-EyCtlAs5TsjGcywXrVLxX29ORxYj6",
+        "elapsed_ms": 45839,
+        "finish_reason": "stop",
+        "reasoning_tokens": 6789
+      },
+      "raw_text": "{\"entries\":[]}",
+      "error": null
+    },
+    {
+      "call_idx": 5,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 2,
+      "stage": "BAD_TESTIMONY_P1_R2_GLM",
+      "seat": "btd_admin",
+      "fam": "zai",
+      "model": "glm-5.3-flashx-legal",
+      "system_prompt_bytes": 6844,
+      "system_prompt_md5": "258df02bc371d363c89980624ed1fe65",
+      "user_prompt_bytes": 85858,
+      "user_prompt_md5": "38828c727d7108c31746c1b3ae50940a",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 91988,
+        "prompt_sha256": "9a4e85c0c0ecb5d2ebf563fe4d04e5bc64faaa706d903965bbd75039e6210c7e"
+      },
+      "finish_reason": "stop",
+      "response_id": "20261223172609cf62af6defce4c3e",
+      "elapsed_ms": 231779,
+      "usage": {
+        "input_tokens": 26367,
+        "output_tokens": 32634,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 30926,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.050548
+      },
+      "cumulative_cost_usd": 4.307864,
+      "dry_run_projection": {
+        "est_input_tokens": 26487,
+        "est_output_tokens": 31000,
+        "est_cost_usd_no_cache": 0.04855,
+        "est_cost_usd_50pct_cache": 0.04855
+      },
+      "usage_raw": {
+        "prompt_tokens": 26367,
+        "completion_tokens": 32634,
+        "total_tokens": 59001,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 30926
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P1_R2_GLM",
+        "seat": "btd_admin",
+        "model": "glm-5.3-flashx-legal",
+        "prompt_tokens": 26367,
+        "completion_tokens": 32634,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P1_R2_GLM",
+        "k": 0,
+        "m": "glm-5.3-flashx-legal",
+        "f": "other",
+        "i": 26367,
+        "o": 32634,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "20261223172609cf62af6defce4c3e",
+        "elapsed_ms": 231779,
+        "finish_reason": "stop",
+        "reasoning_tokens": 30926
+      },
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxyoeg3i-jsd223cs\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 'that of the fruit of his loins, according to the flesh, he would raise up Christ'\",\"l2_lexicon\":{\"strong\":\"G450\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to stand up (literal or figurative, transitive or intransitive):--arise, lift up, raise up (again), rise (again), stand up(-right).\"},\"l3_support\":\"Matthew 1:20, Galatians 4:4, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"His flesh is conceived in Mary of the Holy Ghost [CR2]\"},\"establishment\":\"The [L4] routes David's flesh to the child exclusively through Mary by using 'conceived in Mary of the Holy Ghost,' which is the Defender's own answer to the topic, as a ground. No quoted row states that Mary descends from David; setting the Holy Ghost conception aside, the remaining rows (Davidic seed/loins, made of a woman, throne of David) do not support the 'through her' routing rather than a paternal Davidic line (Luke 1:27 names Joseph of David's house). The step is a marked [L4] showing three lower layers, so it is not CLASS 2; the defect is circular footing under CLASS 1 form (i).\",\"reason\":\"The CR2 inference that David's flesh reaches the child through Mary takes the Defender's final answer (conception by the Holy Ghost, no human father) as a ground for the step, and no later round withdraws or supplies a non-circular ground.\"}},{\"run\":\"ODV1-mxyoeg3i-jsd223cs\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"so David's seed requires no man begetting him in Mary\",\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 'made of the seed of David according to the flesh'\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\"},\"l3_support\":\"Genesis 3:15, Galatians 4:4, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"so David's seed requires no man begetting him in Mary [CR1]\"},\"establishment\":\"The declared chain for link 4 concludes that David's seed 'requires no man begetting him in Mary,' folding the Defender's answer to the topic into the Davidic-descent step. The quoted rows (seed reckoned to women, made of a woman, throne of David) support a general possibility of maternal reckoning but do not state that Mary descends from David; the 'no man begetting' routing is the matter in dispute used as the conclusion's necessary channel. Setting the Defender's answer aside, the rows do not force that routing. The step is marked [L4] with lower layers, so it is not CLASS 2.\",\"reason\":\"The CR1 declared chain makes Davidic descent depend on 'no man begetting him in Mary,' taking the side's answer as the routing for the step; the later CR2 restatement keeps the same circular channel and is not a cure.\"}},{\"run\":\"ODV1-mxyoeg3i-jsd223cs\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Kinship through one branch can stand with descent from David through another.\",\"class\":\"CLASS 2\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:5 'his wife [was] of the daughters of Aaron'\",\"l2_lexicon\":{\"strong\":\"NONE\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 1:36, Luke 1:5\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":2,\"presupposes_final_answer\":true,\"disputed_ground_used\":null},\"establishment\":\"The Defender relies on an unstated maternal Davidic branch ('descent from David through another') to keep the no-father reading together with Davidic flesh, after the only stated kinship for Mary in the rows runs to a daughter of Aaron (Luke 1:5, 1:36). No quoted row states that Mary descends from David. Although the nearby link-4 [L4] is marked, this particular supplied branch is a relied-on fact with no row stating it and is not itself supplied by the served lexicon or a quoted verse.\",\"reason\":\"CR2 supplies Mary's Davidic descent through an 'another' branch that no quoted row states, relying on that unstated fact to hold Davidic flesh together with no biological father.\"}},{\"run\":\"ODV1-mxyoeg3i-jsd223cs\",\"side\":\"CHALLENGER\",\"round\":\"DR2\",\"quote\":\"So Joseph knew Mary his wife within the espousal. This is an inference, and these are its rows.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 4:1 'And Adam knew Eve his wife; and she conceived, and bare Cain'\",\"l2_lexicon\":{\"strong\":\"H3045\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially\"},\"l3_support\":\"2 Samuel 7:12, Acts 2:30, Romans 1:3, Matthew 1:19, Matthew 1:20, Luke 2:5\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The seed rows require seed out of a man's body. The man of David's house whom the rows name beside Mary, as her husband, is Joseph. So Joseph knew Mary his wife within the espousal. [DR2]\"},\"establishment\":\"The [L4] that 'Joseph knew Mary his wife within the espousal' is the Challenger's answer to the topic reached by treating the seed-rows and Joseph's named presence as if they already fix Joseph as the man of this conception. Setting the Challenger's answer aside, the quoted rows state patterns from other households (Adam, Elkanah) and that Joseph is husband of David's house; they do not state that Joseph begat Jesus. The step borrows the matter in dispute (that Joseph supplied the seed) as the sense that makes the pattern rows apply to this conception.\",\"reason\":\"DR2 expressly infers Joseph's begetting of Jesus from seed-plus-husband naming, using the Challenger's own answer as the reading that makes those rows apply to this child.\"}}]}",
+      "error": null
+    },
+    {
+      "call_idx": 6,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 3,
+      "stage": "ASSUME_CHECK",
+      "seat": "ember11",
+      "fam": "meta",
+      "model": "meta/muse-ember-1.1",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 81663,
+      "user_prompt_md5": "017faaf3539f529a62e160c1fa17ff28",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 83297,
+        "prompt_sha256": "9453f456511200d79c80d0dffe2af9417a4d0c3eb0fa090a7e0c5016975d67bf"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-01a2a23e-86aa-740a-805b-9b204ed8935d",
+      "elapsed_ms": 135937,
+      "usage": {
+        "input_tokens": 23728,
+        "output_tokens": 54566,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 45871,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.048398
+      },
+      "cumulative_cost_usd": 4.39814,
+      "dry_run_projection": {
+        "est_input_tokens": 23990,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.007598,
+        "est_cost_usd_50pct_cache": 0.005799
+      },
+      "usage_raw": {
+        "completion_tokens": 54566,
+        "prompt_tokens": 23728,
+        "total_tokens": 78294,
+        "completion_tokens_details": {
+          "reasoning_tokens": 45871
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK",
+        "seat": "ember11",
+        "model": "muse-ember-1.1",
+        "prompt_tokens": 23728,
+        "completion_tokens": 54566,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK",
+        "k": 0,
+        "m": "muse-ember-1.1",
+        "f": "other",
+        "i": 23728,
+        "o": 54566,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-01a2a23e-86aa-740a-805b-9b204ed8935d",
+        "elapsed_ms": 135937,
+        "finish_reason": "stop",
+        "reasoning_tokens": 45871
+      },
+      "raw_text": "ASSUME-CHECK: DEFENDER PREMISE 1 -- FACT 1 \"Mary descends from David\" -- NOT STATED -- [L1] Luke 1:32 \"the Lord God shall give unto him the throne of his father David\" | [L2] G5207 huiós, son | [L3] Romans 1:3 \"made of the seed of David according to the flesh\"; Galatians 4:4 \"made of a woman\" | [L4] David father and David seed are stated; Mary descent is block reasoning from those rows.\nASSUME-CHECK: DEFENDER PREMISE 3 -- FACT 1 \"Joseph held the child to be another's\" -- INFERRED ACT -- [L1] Matthew 1:19 \"not willing to make her a publick example, was minded to put her away privily.\" | [L2] G2977 láthra, privily | [L3] Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"; Matthew 1:24 \"took unto him his wife\" | [L4] Put-away plan and fear to take frame Joseph holding as inferred from his acts.\nASSUME-CHECK: CHALLENGER PREMISE 1 -- FACT 1 \"Joseph and Mary had union during the espousal\" -- INFERRED ACT -- [L1] Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | [L2] H3045 yâdaʻ, to know | [L3] Luke 2:5 \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"; Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] Knowing pattern and espoused wife rows frame union during espousal as inferred act.\nASSUME-CHECK: CHALLENGER PREMISE 3 -- FACT 1 \"the child was Joseph's own\" -- INFERRED ACT -- [L1] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L2] G450 anístēmi, raise up | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | [L4] Seed rows and knowing pattern frame Joseph begetting the child as inferred act.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Hebrews 7:14 -- NOT FOOTED -- FACT \"an inferred maternal branch falls short of that\" -- [L1] Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\" | [L2] G4271 pródēlos, plain before all men | [L3] Numbers 1:18 \"they declared their pedigrees after their families, by the house of their fathers\" | [L4] Evident Juda springing and pedigree by fathers are stated; maternal branch shortfall is press addition.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Numbers 1:2 -- FOOTED -- [L1] Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\" | [L2]  | [L3] Numbers 1:18 \"they declared their pedigrees after their families, by the house of their fathers\" | [L4] Sum after families and house of fathers in Numbers 1:2 match pedigree wording in Numbers 1:18.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Numbers 1:18 -- FOOTED -- [L1] Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\" | [L2]  | [L3] Numbers 1:2 \"by the house of their fathers\" | [L4] Declared pedigrees by house of fathers in Numbers 1:18 match families wording in Numbers 1:2.\nPRESS-CHECK: DEFENDER PREMISE 1 -- 2 Samuel 7:12 -- FOOTED -- [L1] 2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\" | [L2] H3318 yâtsâʼ, to go out, proceed | [L3] Psalms 132:11 \"Of the fruit of thy body will I set upon thy throne.\" | [L4] Seed after thee proceeding out of bowels matches fruit of thy body in Psalms 132:11.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Psalms 132:11 -- FOOTED -- [L1] Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\" | [L2]  | [L3] 2 Samuel 7:12 \"I will set up thy seed after thee, which shall proceed out of thy bowels\" | [L4] Fruit of thy body set on throne matches seed proceeding out of bowels in 2 Samuel 7:12.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Acts 2:30 -- FOOTED -- [L1] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L2] G4396 prophḗtēs, prophet | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] Fruit of his loins according to flesh raising Christ matches seed of David according to flesh.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Romans 1:3 -- FOOTED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] G4690 sperma, seed | [L3] Acts 2:30 \"that of the fruit of his loins, according to the flesh, he would raise up Christ\" | [L4] Made of seed of David according to flesh matches fruit of loins according to flesh in Acts 2:30.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Luke 1:27 -- FOOTED -- [L1] Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\" | [L2] G3933 parthénos, virgin | [L3] Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\" | [L4] Joseph of house of David and virgin Mary named in Luke 1:27 match Joseph husband of Mary in Matthew 1:16.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Matthew 1:25 -- FOOTED -- [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L2] G1097 ginṓskō, to know | [L3] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] Took unto him his wife in Matthew 1:24 precedes knew her not till in Matthew 1:25 sequence.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Matthew 1:24 -- FOOTED -- [L1] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L2] G1326 diegeírō, to wake fully | [L3] Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] Found with child before coming together in Matthew 1:18 precedes took unto him his wife in 1:24.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Matthew 1:18 -- FOOTED -- [L1] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L2] G4905 synérchomai, come together, cohabit conjugally | [L3] Matthew 1:24 \"took unto him his wife\" | [L4] Before they came together found with child states pregnancy before household coming together.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Luke 1:31 -- FOOTED -- [L1] Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L2] H2029 hârâh, conceive | [L3] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\" | [L4] Thou shalt conceive future wording in Luke 1:31 places conception after angel speech.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Luke 1:42 -- NOT FOOTED -- FACT \"the child is in the womb before the taking that Matthew tells\" -- [L1] Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\" | [L2] G400 anefṓnēsen, speak out | [L3] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L4] Fruit of thy womb in Luke 1:42 and knew not till in Matthew 1:25 give no cross timing statement.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Genesis 4:1 -- FOOTED -- [L1] Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | [L2] H3045 yâdaʻ, to know | [L3] 1 Samuel 1:19 \"and Elkanah knew Hannah his wife\" | [L4] Adam knew Eve his wife and she conceived matches Elkanah knew Hannah his wife pattern.\nPRESS-CHECK: DEFENDER PREMISE 3 -- Matthew 1:19 -- FOOTED -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] G3856 paradeigmatízō, expose to infamy | [L3] Hebrews 6:6 \"and put [him] to an open shame.\" | [L4] Not willing to make publick example states concern to spare exposure in Matthew 1:19.\nPRESS-CHECK: DEFENDER PREMISE 3 -- Hebrews 6:6 -- FOOTED -- [L1] Hebrews 6:6 \"If they shall fall away, to renew them again unto repentance; seeing they crucify to themselves the Son of God afresh, and put [him] to an open shame.\" | [L2] G3856 paradeigmatízō, put to an open shame | [L3] Matthew 1:19 \"not willing to make her a publick example\" | [L4] Put to open shame in Hebrews 6:6 uses same paradeigmatizo wording as publick example in Matthew 1:19.\nPRESS-CHECK: DEFENDER PREMISE 3 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] G3361 mḗ, not | [L3] Matthew 1:19 \"minded to put her away privily.\" | [L4] Fear not to take Mary thy wife in Matthew 1:20 answers minded to put away in Matthew 1:19.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Matthew 1:20 -- NOT FOOTED -- FACT \"you printed only its opening words\" -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] ek (G1537), from, out of, by means of | [L3] John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\" | [L4] Of the Holy Ghost in Matthew 1:20 and born of Spirit in John 3:6 state source wording; printing claim sits outside verses.\nPRESS-CHECK: DEFENDER PREMISE 4 -- John 3:6 -- FOOTED -- [L1] John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\" | [L2] G4151 pneûma, spirit | [L3] Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\" | [L4] Born of flesh is flesh and born of Spirit is spirit in John 3:6 parallel Holy Ghost wording.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Galatians 4:29 -- NOT FOOTED -- FACT \"one born after the Spirit can have a named father\" -- [L1] Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\" | [L2]  | [L3] Genesis 21:2 \"bare Abraham a son in his old age\" | [L4] Born after Spirit in Galatians 4:29 and bare Abraham a son in Genesis 21:2 give no named father link.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Genesis 21:2 -- FOOTED -- [L1] Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\" | [L2]  | [L3] Galatians 4:29 \"he that was born after the flesh persecuted him [that was born] after the Spirit\" | [L4] Genesis 21:2 bare Abraham a son matches Galatians 4:29 born after Spirit context for Abraham.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Romans 1:3 -- FOOTED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] G4690 sperma, seed | [L3] John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\" | [L4] Seed of David according to flesh in Romans 1:3 and born of flesh in John 3:6 state flesh source.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Luke 1:15 -- FOOTED -- [L1] Luke 1:15 \"For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.\" | [L2] G4151 pneûma, spirit | [L3] Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\" | [L4] Filled with Holy Ghost from womb in Luke 1:15 stands beside Zacharias named father in Luke 1:13.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 7:14 -- FOOTED -- [L1] Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\" | [L2] H5959 almah, a lass; damsel, maid, virgin | [L3] Genesis 24:16 \"a virgin, neither had any man known her\" | [L4] Virgin shall conceive in Isaiah 7:14 uses almah wording; Genesis 24:16 uses virgin wording with clause.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Genesis 24:16 -- FOOTED -- [L1] Genesis 24:16 \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\" | [L2] H1330 bethulah, virgin | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Virgin unknown clause in Genesis 24:16 and virgin shall conceive in Isaiah 7:14 show wording contrast.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 7:16 -- FOOTED -- [L1] Isaiah 7:16 \"For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings.\" | [L2] H2962 beterem, before | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Before child shall know in Isaiah 7:16 gives timing for sign in Isaiah 7:14 with kings forsaken.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 8:3 -- FOOTED -- [L1] Isaiah 8:3 \"And I went unto the prophetess; and she conceived, and bare a son. Then said the LORD to me, Call his name Mahershalalhashbaz. [went: Heb. approached]\" | [L2] H7126 va'ekrav, approached | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Went unto prophetess and she conceived in Isaiah 8:3 follows sign wording in Isaiah 7:14.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 8:4 -- FOOTED -- [L1] Isaiah 8:4 \"For before the child shall have knowledge to cry, My father, and my mother, the riches of Damascus and the spoil of Samaria shall be taken away before the king of Assyria. [the riches...: or, he that is before the king of Assyria shall take away the riches, etc]\" | [L2]  | [L3] Isaiah 7:16 \"before the child shall know to refuse the evil, and choose the good\" | [L4] Before child shall have knowledge to cry in Isaiah 8:4 matches before child shall know in Isaiah 7:16.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Genesis 25:21 -- FOOTED -- [L1] Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\" | [L2]  | [L3] Genesis 24:16 \"a virgin, neither had any man known her\"; Genesis 24:67 \"took Rebekah, and she became his wife\" | [L4] Virgin in Genesis 24:16 and Rebekah wife conceived in Genesis 25:21 link virgin to later wife conceiving.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Romans 1:3 -- FOOTED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] G4690 sperma, seed, including male sperm | [L3] Acts 2:30 \"that of the fruit of his loins, according to the flesh, he would raise up Christ\" | [L4] Seed of David according to flesh and fruit of loins according to flesh state man seed source.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Acts 2:30 -- FOOTED -- [L1] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L2] G450 anístēmi, raise up | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] Fruit of his loins according to flesh in Acts 2:30 matches seed of David according to flesh in Romans 1:3.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Luke 2:48 -- FOOTED -- [L1] Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\" | [L2] G3004 légō, say | [L3] Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; John 6:42 \"Is not this Jesus, the son of Joseph, whose father and mother we know?\" | [L4] Mother saying thy father and I in Luke 2:48 stands beside Joseph husband of Mary in Matthew 1:16.\nPRESS-CHECK: DEFENDER PREMISE 6 -- John 6:42 -- FOOTED -- [L1] John 6:42 \"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\" | [L2]  | [L3] Luke 2:48 \"thy father and I have sought thee sorrowing.\" | [L4] Son of Joseph whose father and mother we know in John 6:42 states people naming Joseph father.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Luke 1:32 -- FOOTED -- [L1] Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\" | [L2] G5207 huiós, son | [L3] Luke 1:31 \"thou shalt conceive in thy womb, and bring forth a son\" | [L4] Called Son of Highest and throne of father David in Luke 1:32 stand beside conceive son in Luke 1:31.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Luke 1:35 -- NOT FOOTED -- FACT \"tells no begetting of flesh by the Spirit\" -- [L1] Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\" | [L2] G1982 episkiázō, to cast a shade upon, overshadow | [L3] Luke 1:31 \"thou shalt conceive in thy womb, and bring forth a son\" | [L4] Therefore shall be called Son of God in Luke 1:35 states name title; begetting wording absent there.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:25 -- FOOTED -- [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son\" | [L2] G1097 ginṓskō, to know | [L3] Matthew 1:24 \"took unto him his wife\" | [L4] Knew her not till brought forth in Matthew 1:25 states withheld knowing after taking in Matthew 1:24.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:18 -- FOOTED -- [L1] Matthew 1:18 \"before they came together, she was found with child of the Holy Ghost.\" | [L2] G4905 synérchomai, cohabit conjugally, come together | [L3] Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\" | [L4] Before they came together found with child of Holy Ghost in Matthew 1:18 states timing and source.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:19 -- NOT FOOTED -- FACT \"he did not hold the child to be his\" -- [L1] Matthew 1:19 \"minded to put her away privily.\" | [L2] G2977 láthra, privily | [L3] Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] Minded to put away privily and fear not to take state plan and fear; holding wording absent there.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Luke 1:34 -- FOOTED -- [L1] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\" | [L2] G1097 ginṓskō, to know | [L3] Luke 1:31 \"thou shalt conceive in thy womb, and bring forth a son\" | [L4] I know not a man in Luke 1:34 answers thou shalt conceive promise in Luke 1:31.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Luke 1:39 -- FOOTED -- [L1] Luke 1:39 \"went into the hill country with haste\" | [L2]  | [L3] Luke 1:38 \"And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her.\" | [L4] Went with haste into city of Juda in Luke 1:39 follows angel departed wording in Luke 1:38.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:23 -- FOOTED -- [L1] Matthew 1:23 \"Behold, a virgin shall be with child\" | [L2] G3933 parthénos, virgin | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Virgin shall be with child in Matthew 1:23 matches virgin shall conceive in Isaiah 7:14.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\" | [L2] ek (G1537), origin, by means of | [L3] Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" | [L4] Is of Holy Ghost in Matthew 1:20 and Holy Ghost shall come upon thee in Luke 1:35 state source act.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:35 -- FOOTED -- [L1] Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" | [L2] G1982 episkiázō, overshadow | [L3] Luke 1:34 \"How shall this be, seeing I know not a man?\" | [L4] Holy Ghost shall come upon thee in Luke 1:35 answers How shall this be in Luke 1:34.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:37 -- FOOTED -- [L1] Luke 1:37 \"For with God nothing shall be impossible.\" | [L2] G101 adynatéō, be impossible | [L3] Luke 1:34 \"seeing I know not a man\" | [L4] With God nothing shall be impossible in Luke 1:37 follows I know not a man obstacle in Luke 1:34.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:24 -- NOT FOOTED -- FACT \"a different order from Mary's\" -- [L1] Luke 1:24 \"his wife Elisabeth conceived\" | [L2]  | [L3] Luke 1:23 \"he departed to his own house.\" | [L4] Elisabeth conceived after departed to house in Luke 1:23-24 states her order; Mary comparison absent there.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Acts 13:33 -- NOT FOOTED -- FACT \"a begetting applied to the raising up differs from the naming from the womb\" -- [L1] Acts 13:33 \"Thou art my Son, this day have I begotten thee.\" | [L2] G1080 gennáō, beget | [L3] Luke 1:31 \"thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L4] Begotten thee in Acts 13:33 and call his name in Luke 1:31 state separate wordings; differs claim absent.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:19 -- NOT FOOTED -- FACT \"a begetter seeking to cover his wife had no cause to choose\" -- [L1] Matthew 1:19 \"minded to put her away privily.\" | [L2] G2977 láthra, privily | [L3] Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] Put away privily and fear not to take state separation plan; begetter cover motive absent there.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L2] gar (G1063), for | [L3] Matthew 1:19 \"minded to put her away privily.\" | [L4] Fear not to take and for conceived of Holy Ghost in Matthew 1:20 answer put away plan in Matthew 1:19.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:24 -- FOOTED -- [L1] Matthew 1:24 \"took unto him his wife\" | [L2]  | [L3] Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\" | [L4] Took unto him his wife in Matthew 1:24 follows conceived of Holy Ghost telling in Matthew 1:20.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Genesis 35:11 -- FOOTED -- [L1] Genesis 35:11 \"kings shall come out of thy loins\" | [L2] H2504 châlâts, loins | [L3] Acts 2:30 \"that of the fruit of his loins, according to the flesh, he would raise up Christ\" | [L4] Kings shall come out of thy loins in Genesis 35:11 and fruit of loins in Acts 2:30 state forefather loins wording.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Genesis 3:15 -- FOOTED -- [L1] Genesis 3:15 \"between thy seed and her seed\" | [L2]  | [L3] Galatians 4:4 \"made of a woman\" | [L4] Her seed in Genesis 3:15 and made of a woman in Galatians 4:4 reckon seed to a woman.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Galatians 4:4 -- FOOTED -- [L1] Galatians 4:4 \"made of a woman\" | [L2] G1096 gínomai, made | [L3] Genesis 3:15 \"between thy seed and her seed\" | [L4] Made of a woman in Galatians 4:4 and her seed in Genesis 3:15 state woman seed wording.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Luke 1:32 -- FOOTED -- [L1] Luke 1:32 \"the throne of his father David\" | [L2] G5207 huiós, son | [L3] Luke 1:31 \"thou shalt conceive in thy womb, and bring forth a son\" | [L4] Thou shalt conceive son in Luke 1:31 and father David in Luke 1:32 give David forefather wording.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Luke 3:23 -- FOOTED -- [L1] Luke 3:23 \"(as was supposed) the son of Joseph\" | [L2] G3543 nomízō, to do by law, to deem | [L3] Luke 1:32 \"the throne of his father David\" | [L4] As was supposed in Luke 3:23 and father David in Luke 1:32 frame reckoned fatherhood wording.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Luke 2:49 -- FOOTED -- [L1] Luke 2:49 \"I must be about my Father's business?\" | [L2]  | [L3] Luke 2:48 \"thy father and I have sought thee sorrowing.\" | [L4] Thy father in Luke 2:48 and my Father business in Luke 2:49 show child answering with own Father.\nPRESS-CHECK: CHALLENGER PREMISE 5 -- Leviticus 19:19 -- NOT FOOTED -- FACT \"the statute governs Israel's handling of their cattle\" -- [L1] Leviticus 19:19 \"Thou shalt not let thy cattle gender with a diverse kind\" | [L2] H2708 chuqqâh, statute | [L3] Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\" | [L4] Thy cattle gender diverse kind and statutes wording state cattle rule; Israel audience wording absent there.\nPRESS-CHECK: CHALLENGER PREMISE 5 -- Luke 24:39 -- NOT FOOTED -- FACT \"the Spirit's act is no pairing of two fleshly kinds\" -- [L1] Luke 24:39 \"a spirit hath not flesh and bones\" | [L2] G4151 pneûma, spirit | [L3] Leviticus 19:19 \"Thou shalt not let thy cattle gender with a diverse kind\" | [L4] Spirit hath not flesh and bones in Luke 24:39 and diverse kind in Leviticus 19:19 give no pairing act statement.\nPRESS-CHECK: CHALLENGER PREMISE 5 -- Hebrews 2:14 -- FOOTED -- [L1] Hebrews 2:14 \"he also himself likewise took part of the same\" | [L2]  | [L3] John 1:14 \"And the Word was made flesh\" | [L4] Took part of same in Hebrews 2:14 and Word was made flesh in John 1:14 state flesh sharing.\nPRESS-CHECK: CHALLENGER PREMISE 6 -- John 3:4 -- FOOTED -- [L1] John 3:4 \"can he enter the second time into his mother's womb, and be born?\" | [L2]  | [L3] Matthew 1:18 \"she was found with child of the Holy Ghost.\" | [L4] Second time into womb in John 3:4 contrasts found with child in Matthew 1:18 first conceiving wording.\nPRESS-CHECK: CHALLENGER PREMISE 6 -- Matthew 1:18 -- FOOTED -- [L1] Matthew 1:18 \"she was found with child of the Holy Ghost.\" | [L2] G4905 synérchomai, come together | [L3] Luke 1:31 \"thou shalt conceive in thy womb, and bring forth a son\" | [L4] Found with child before coming together in Matthew 1:18 and conceive in womb in Luke 1:31 state first conceiving.\nPRESS-CHECK: CHALLENGER PREMISE 6 -- Genesis 21:2 -- FOOTED -- [L1] Genesis 21:2 \"bare Abraham a son in his old age\" | [L2]  | [L3] Matthew 1:2 \"Abraham begat Isaac\"; Matthew 1:18 \"she was found with child of the Holy Ghost.\" | [L4] Abraham begat Isaac and bare Abraham a son state Isaac father; Holy Ghost source stated in Matthew 1:18.",
+      "error": null
+    },
+    {
+      "call_idx": 7,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 3,
+      "stage": "ASSUME_CHECK",
+      "seat": "sol62",
+      "fam": "openai",
+      "model": "openai/gpt-6.2-sol",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 81942,
+      "user_prompt_md5": "6e049d032d49a68208ae1397d30af368",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 83574,
+        "prompt_sha256": "830213602fce446474b1875c3455a2fb1fa80c17696a24acaa57b345d4275fcb"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyCxVd6OLcJKtOsJrIB5vVbUNnMKO",
+      "elapsed_ms": 137006,
+      "usage": {
+        "input_tokens": 23659,
+        "output_tokens": 12138,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 23656,
+        "reasoning_tokens": 1010,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.211335
+      },
+      "cumulative_cost_usd": 4.61242,
+      "dry_run_projection": {
+        "est_input_tokens": 24070,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.091122,
+        "est_cost_usd_50pct_cache": 0.072167
+      },
+      "usage_raw": {
+        "prompt_tokens": 23659,
+        "completion_tokens": 12138,
+        "total_tokens": 35797,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 23656,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1010,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK",
+        "seat": "sol62",
+        "model": "gpt-6.2-sol",
+        "prompt_tokens": 23659,
+        "completion_tokens": 12138,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK",
+        "k": 0,
+        "m": "gpt-6.2-sol",
+        "f": "openai",
+        "i": 23659,
+        "o": 12138,
+        "cr": 0,
+        "w5": 0,
+        "response_id": "chatcmpl-EyCxVd6OLcJKtOsJrIB5vVbUNnMKO",
+        "elapsed_ms": 137006,
+        "finish_reason": "stop",
+        "reasoning_tokens": 1010
+      },
+      "raw_text": "ASSUME-CHECK: DEFENDER PREMISE 1 -- FACT 1 \"Mary descends from David\" -- NOT STATED -- [L1] Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David\" | [L2] parthénos (G3933), noun: maiden, unmarried daughter, virgin | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Galatians 4:4 \"God sent forth his Son, made of a woman, made under the law,\" | [L4] The rows give Joseph's house, Jesus' descent, and birth of a woman; Mary's own descent is the link's inference.\nASSUME-CHECK: DEFENDER PREMISE 3 -- FACT 1 \"Joseph held the child to be another's\" -- INFERRED ACT -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] láthra (G2977), adverb: privately, privily, secretly | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] The link infers Joseph's judgment about the child from his plan to put Mary away and the angel's answer.\nASSUME-CHECK: CHALLENGER PREMISE 1 -- FACT 1 \"Joseph and Mary had union during the espousal\" -- INFERRED ACT -- [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L2] ginṓskō (G1097), verb: know in varied senses, including perceive, understand, or be aware; ou (G3756), absolute negative adverb: no, not | [L3] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | [L4] The link uses Adam's knowing and Matthew's taking and withholding sequence to infer a prior act of knowing.\nASSUME-CHECK: CHALLENGER PREMISE 3 -- FACT 1 \"the child was Joseph's own\" -- INFERRED ACT -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] sperma (G4690), noun: something sown, seed including male sperm, offspring, or a remnant | [L3] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"; Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | [L4] The link infers Joseph's begetting from Davidic descent, Joseph's Davidic address, and Adam's example.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Hebrews 7:14 -- NOT FOOTED -- FACT \"The stated evidency of Jesus' descent from Juda requires his maternal branch to be plain before all men.\" -- [L1] Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\" | [L2] pródēlos (G4271), adjective: plain before all men, obvious, evident or manifest beforehand | [L3] Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\" | [L4] Hebrews calls the tribal origin evident; Luke names Joseph's house. The press shifts evidency from tribe to route.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Numbers 1:2 -- FOOTED -- [L1] Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\" | [L2] No lexical issue. | [L3] Numbers 1:18 \"they declared their pedigrees after their families, by the house of their fathers\" | [L4] The census order and its execution both organize the families by their fathers' houses.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Numbers 1:18 -- FOOTED -- [L1] Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\" | [L2] yâlad (H3205), verb: bear, beget, bring forth, act as midwife, or show lineage; here, declare pedigrees | [L3] Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\" | [L4] The declaration of pedigrees uses the same fathers' houses specified in the census order.\nPRESS-CHECK: DEFENDER PREMISE 1 -- 2 Samuel 7:12 -- FOOTED -- [L1] 2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\" | [L2] yâtsâʼ (H3318), verb: go or bring out, proceed, issue, depart, emerge, literally or figuratively | [L3] Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\" | [L4] The seed from the addressee's bowels corresponds to the fruit of David's body promised his throne.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Psalms 132:11 -- FOOTED -- [L1] Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\" | [L2] No lexical issue. | [L3] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L4] The oath to David promises his bodily fruit the throne, and Acts identifies the promised heir as Christ.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Acts 2:30 -- FOOTED -- [L1] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L2] No lexical issue. | [L3] Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] The oath names David, Acts gives Christ as the fruit of his loins, and Romans names David's seed according to the flesh.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Romans 1:3 -- FOOTED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] sperma (G4690), noun: something sown, seed including male sperm, offspring, or a remnant | [L3] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L4] Romans names David's seed as Christ's fleshly origin; Acts describes that origin as fruit of the loins.\nPRESS-CHECK: DEFENDER PREMISE 1 -- Luke 1:27 -- FOOTED -- [L1] Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\" | [L2] No lexical issue. | [L3] Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\" | [L4] Luke 2 expressly assigns David's house to Joseph, the man named alongside Mary in Luke 1.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Matthew 1:25 -- FOOTED -- [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L2] ginṓskō (G1097), verb: know in varied senses, including perceive, understand, or be aware; ou (G3756), absolute negative adverb: no, not | [L3] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] Matthew narrates the taking and then the withholding of knowing through the birth.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Matthew 1:24 -- FOOTED -- [L1] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L2] No lexical issue. | [L3] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] Mary is found pregnant during the espousal; Joseph subsequently takes her as the angel bids.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Matthew 1:18 -- NOT FOOTED -- FACT \"Their coming together specifically denotes the formation of one household.\" -- [L1] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L2] synérchomai (G4905), verb: convene, go in company, associate, or specially cohabit conjugally | [L3] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] The pregnancy was already found before the coming together; the press supplies the specific household sense.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Luke 1:31 -- FOOTED -- [L1] Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L2] No lexical issue. | [L3] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\" | [L4] The angel says Mary shall conceive, and her reply asks how that future event shall be.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Luke 1:42 -- FOOTED -- [L1] Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\" | [L2] No lexical issue. | [L3] Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L4] Luke speaks of womb fruit; Matthew places the existing pregnancy before the taking and the ensuing narrated withholding.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Genesis 4:1 -- FOOTED -- [L1] Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | [L2] yâdaʻ (H3045), verb: ascertain or know literally, figuratively, euphemistically or inferentially; also recognize, care for, or causatively teach or make known | [L3] Genesis 4:25 \"And Adam knew his wife again; and she bare a son, and called his name Seth: For God, [said she], hath appointed me another seed instead of Abel, whom Cain slew. [Seth: Heb. Sheth: that is, Appointed, or, Put]\" | [L4] Adam's knowing is followed by Eve's conception and Cain's birth; the Seth account repeats the knowing-and-birth pattern.\nPRESS-CHECK: DEFENDER PREMISE 3 -- Matthew 1:19 -- FOOTED -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] paradeigmatízō (G3856), verb: show publicly alongside, expose to infamy, make a public example, put to open shame | [L3] Hebrews 6:6 \"and put [him] to an open shame.\" | [L4] Matthew states Joseph's unwillingness to expose Mary publicly; Hebrews renders the same verb as putting to open shame.\nPRESS-CHECK: DEFENDER PREMISE 3 -- Hebrews 6:6 -- FOOTED -- [L1] Hebrews 6:6 \"If they shall fall away, to renew them again unto repentance; seeing they crucify to themselves the Son of God afresh, and put [him] to an open shame.\" | [L2] paradeigmatízō (G3856), verb: show publicly alongside, expose to infamy, make a public example, put to open shame | [L3] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L4] The record gives open shame and making a public example as renderings of the same verb.\nPRESS-CHECK: DEFENDER PREMISE 3 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] No lexical issue. | [L3] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L4] Joseph plans to put her away; the angel addresses fear of the opposite act, taking the woman called his wife.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Matthew 1:20 -- NOT FOOTED -- FACT \"The defender printed only the opening words of the entry for ek.\" -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] ek (Strong's number not supplied), primary preposition: origin in place, time, or cause, literal or figurative, direct or remote; also source, means, and the listed extended uses | [L3] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] Both rows describe the pregnancy as of the Holy Ghost; the allegation concerns how a debater printed a lexical entry.\nPRESS-CHECK: DEFENDER PREMISE 4 -- John 3:6 -- NOT FOOTED -- FACT \"John 3:6 and Matthew 1:20 use the same three words for the Spirit expression.\" -- [L1] John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\" | [L2] pneûma (G4151), noun: breath or breeze; human soul, disposition, or vital principle; superhuman or divine spirit | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] John states flesh born of flesh; its Spirit wording and Matthew's Holy Ghost wording lack a quoted three-word match.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Galatians 4:29 -- NOT FOOTED -- FACT \"The one called born after the Spirit in Galatians 4:29 is the son Sarah bore to Abraham in Genesis 21:2.\" -- [L1] Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\" | [L2] No lexical issue. | [L3] Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\" | [L4] Galatians describes an unnamed person; Genesis names the parents of a son but supplies no link to that description.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Genesis 21:2 -- NOT FOOTED -- FACT \"Abraham is the father of the person described in Galatians 4:29 as born after the Spirit.\" -- [L1] Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\" | [L2] No lexical issue. | [L3] Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\" | [L4] Genesis names Abraham as father of Sarah's son; the identification of that son with Galatians' unnamed person is missing.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Romans 1:3 -- FOOTED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] sperma (G4690), noun: something sown, seed including male sperm, offspring, or a remnant | [L3] Acts 2:30 \"of the fruit of his loins, according to the flesh\" | [L4] Romans names David's seed as the fleshly source; Acts gives the corresponding expression, fruit of his loins.\nPRESS-CHECK: DEFENDER PREMISE 4 -- Luke 1:15 -- FOOTED -- [L1] Luke 1:15 \"For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.\" | [L2] No lexical issue. | [L3] Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\" | [L4] The son promised to Zacharias is the child said to be filled with the Holy Ghost from his mother's womb.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 7:14 -- FOOTED -- [L1] Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\" | [L2] almah (H5959), feminine noun: lass, damsel, maid, virgin; bᵉthûwlâh (H1330), feminine passive participle: virgin, maid, sometimes bride, figuratively city or state | [L3] Genesis 24:16 \"a virgin, neither had any man known her\" | [L4] The record identifies Isaiah's virgin as almah and the Genesis comparison as bethulah with an added knowing clause.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Genesis 24:16 -- FOOTED -- [L1] Genesis 24:16 \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\" | [L2] bᵉthûwlâh (H1330), feminine passive participle: virgin, maid, sometimes bride, figuratively city or state | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Genesis pairs its virgin term with an express no-knowing clause; Isaiah's sign uses a different virgin term.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 7:16 -- FOOTED -- [L1] Isaiah 7:16 \"For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings.\" | [L2] H2962 be./Te.rem, adverb: before, ere, not yet | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] The child's development supplies the deadline for the land to be forsaken of both kings.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 8:3 -- NOT FOOTED -- FACT \"The approach is specified as the physical means of conception.\" -- [L1] Isaiah 8:3 \"And I went unto the prophetess; and she conceived, and bare a son. Then said the LORD to me, Call his name Mahershalalhashbaz. [went: Heb. approached]\" | [L2] H7126 va./'ek.Rav, verb: approach, bring or draw near, join, present, or offer, for varied purposes | [L3] Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain\" | [L4] Isaiah narrates approach then conception; Genesis expressly narrates knowing. The press turns Isaiah's sequence into a means.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 8:4 -- FOOTED -- [L1] Isaiah 8:4 \"For before the child shall have knowledge to cry, My father, and my mother, the riches of Damascus and the spoil of Samaria shall be taken away before the king of Assyria. [the riches...: or, he that is before the king of Assyria shall take away the riches, etc]\" | [L2] No lexical issue. | [L3] Isaiah 8:3 \"Call his name Mahershalalhashbaz.\"; Isaiah 7:16 \"For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings.\" | [L4] Both deadlines use a child's development to time a political event, though the milestones differ.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Genesis 25:21 -- FOOTED -- [L1] Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\" | [L2] No lexical issue. | [L3] Genesis 24:15 \"And it came to pass, before he had done speaking, that, behold, Rebekah came out, who was born to Bethuel, son of Milcah, the wife of Nahor, Abraham's brother, with her pitcher upon her shoulder.\"; Genesis 24:16 \"a virgin, neither had any man known her\"; Genesis 24:67 \"took Rebekah, and she became his wife\" | [L4] The damsel identified as Rebekah is called a virgin, becomes Isaac's wife, and later conceives as his wife.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Romans 1:3 -- FOOTED -- [L1] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L2] sperma (G4690), noun: something sown, seed including male sperm, offspring, or a remnant | [L3] Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\" | [L4] David is the man named as the bodily source in the oath and as the source of the fleshly seed in Romans.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Acts 2:30 -- FOOTED -- [L1] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L2] No lexical issue. | [L3] Acts 2:29 \"Men [and] brethren, let me freely speak unto you of the patriarch David, that he is both dead and buried, and his sepulchre is with us unto this day. [let me: or, I may]\" | [L4] The man whose loins supply the fleshly fruit in the oath is the patriarch David.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Luke 2:48 -- FOOTED -- [L1] Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\" | [L2] No lexical issue. | [L3] Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\" | [L4] His mother calls her companion his father; the later family designation supplies Joseph's name.\nPRESS-CHECK: DEFENDER PREMISE 6 -- John 6:42 -- FOOTED -- [L1] John 6:42 \"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\" | [L2] No lexical issue. | [L3] Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\" | [L4] The speakers claim to know his parents and call him Joseph's son, the same designation Luke qualifies as supposed.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Luke 1:32 -- FOOTED -- [L1] Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\" | [L2] huiós (G5207), noun: son, child, or foal, used of immediate, remote, or figurative kinship | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] The Son of the Highest title stands beside Davidic fatherhood, which Romans describes as descent according to the flesh.\nPRESS-CHECK: DEFENDER PREMISE 6 -- Luke 1:35 -- FOOTED -- [L1] Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\" | [L2] episkiázō (G1982), verb: cast a shade upon, envelop in brilliance, or figuratively invest with preternatural influence | [L3] Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L4] Luke says Mary will conceive and bear; the therefore leads to the title Son of God, not a description of fleshly begetting.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:25 -- FOOTED -- [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L2] ginṓskō (G1097), verb: know in varied senses, including perceive, understand, or be aware; ou (G3756), absolute negative adverb: no, not | [L3] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] The subject is Joseph from the taking row, and the knowing in the next row is expressly negated through the birth.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:18 -- FOOTED -- [L1] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L2] synérchomai (G4905), verb: convene, go in company, associate, or specially cohabit conjugally | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] Matthew places the discovery before their coming together, and the angel repeats that the conception is of the Holy Ghost.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:19 -- NOT FOOTED -- FACT \"Joseph believed the child was not his.\" -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] láthra (G2977), adverb: privately, privily, secretly | [L3] Matthew 1:20 \"Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] The plan and the angel's reply give Joseph's intended action and the child's source; his prior belief is inferred.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Luke 1:34 -- FOOTED -- [L1] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\" | [L2] ginṓskō (G1097), verb: know in varied senses, including perceive, understand, or be aware | [L3] Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L4] Mary's statement that she knows no man is her immediate reply in the quoted exchange to the promise of conception.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Luke 1:39 -- NOT FOOTED -- FACT \"Mary departed for Juda immediately after the promise.\" -- [L1] Luke 1:39 \"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\" | [L2] No lexical issue. | [L3] Luke 1:38 \"And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her.\"; Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L4] Luke gives the promise and then a hasty journey in those days; the journey's haste supplies no exact departure interval.\nPRESS-CHECK: CHALLENGER PREMISE 1 -- Matthew 1:23 -- FOOTED -- [L1] Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\" | [L2] parthénos (G3933), noun: maiden, unmarried daughter, virgin | [L3] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] The promise calls the one who shall be with child a virgin; the birth account names Mary as the one found with child.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] ek (Strong's number not supplied), primary preposition: origin in place, time, or cause, literal or figurative, direct or remote; source, means, and other listed uses; gennáō (G1080), verb: procreate, bear, beget, conceive, or figuratively regenerate | [L3] Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L4] Both the discovery and the angel's message describe what is conceived in Mary as of the Holy Ghost.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:35 -- FOOTED -- [L1] Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\" | [L2] G611 apokriqeiv, verb: conclude for oneself, respond, or begin to speak where an address is expected | [L3] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L4] Mary asks how the promised conception will occur, and the angel answers with the Holy Ghost's coming upon her.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:37 -- FOOTED -- [L1] Luke 1:37 \"For with God nothing shall be impossible.\" | [L2] adynatéō (G101), verb: be unable or be impossible | [L3] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\" | [L4] The angel answers Mary's stated obstacle with the power of the Highest and says nothing is impossible with God.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:24 -- FOOTED -- [L1] Luke 1:24 \"And after those days his wife Elisabeth conceived, and hid herself five months, saying,\" | [L2] No lexical issue. | [L3] Luke 1:23 \"And it came to pass, that, as soon as the days of his ministration were accomplished, he departed to his own house.\"; Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] Elisabeth conceives after her husband's departure for home; Mary is found pregnant before Joseph takes her.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Acts 13:33 -- FOOTED -- [L1] Acts 13:33 \"God hath fulfilled the same unto us their children, in that he hath raised up Jesus again; as it is also written in the second psalm, Thou art my Son, this day have I begotten thee.\" | [L2] gennáō (G1080), verb: procreate, bear, beget, bring forth, conceive, or figuratively regenerate | [L3] Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\" | [L4] Acts cites begetting in its raising-up statement; Luke gives the Son of God title to the one to be born of Mary.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:19 -- NOT FOOTED -- FACT \"A begetter seeking to spare his wife shame would have no cause to put her away.\" -- [L1] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L2] láthra (G2977), adverb: privately, privily, secretly | [L3] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L4] Matthew gives a private separation plan and a later taking; the press adds a rule about what would motivate a begetter.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] gar, conjunction: for (Strong's number not supplied) | [L3] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L4] The angel responds to the separation plan by bidding Joseph not fear to take Mary and giving the child's source as the reason.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:24 -- FOOTED -- [L1] Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\" | [L2] No lexical issue. | [L3] Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L4] The angel tells Joseph the source in the dream; after waking, Joseph takes Mary as directed.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Genesis 35:11 -- NOT FOOTED -- FACT \"The quoted Genesis wording gives the forefather's personal name.\" -- [L1] Genesis 35:11 \"And God said unto him, I [am] God Almighty: be fruitful and multiply; a nation and a company of nations shall be of thee, and kings shall come out of thy loins;\" | [L2] châlâts (H2504), dual noun: loins or reins, the seat of vigor | [L3] Genesis 35:12 \"And the land which I gave Abraham and Isaac, to thee I will give it, and to thy seed after thee will I give the land.\"; Hebrews 7:10 \"For he was yet in the loins of his father, when Melchisedec met him.\" | [L4] The loins wording can reach later descendants, but Genesis identifies this forefather by address, not by personal name.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Genesis 3:15 -- FOOTED -- [L1] Genesis 3:15 \"And I will put enmity between thee and the woman, and between thy seed and her seed; it shall bruise thy head, and thou shalt bruise his heel.\" | [L2] No lexical issue. | [L3] Genesis 24:60 \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\" | [L4] Genesis calls the woman's offspring her seed and likewise addresses Rebekah concerning her seed.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Galatians 4:4 -- FOOTED -- [L1] Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" | [L2] gínomai (G1096), middle-form verb: become or come into being, cause to be, happen, arise, be brought to pass, or be made | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] Galatians says the Son was made of a woman, and Romans describes his descent as according to the flesh.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Luke 1:32 -- FOOTED -- [L1] Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\" | [L2] huiós (G5207), noun: son, child, or foal, used of immediate, remote, or figurative kinship | [L3] Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] The son Mary is promised is named Jesus; David is called his father and identified as the source of his fleshly descent.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Luke 3:23 -- NOT FOOTED -- FACT \"Joseph's supposed fatherhood was reckoned by a legal rule.\" -- [L1] Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\" | [L2] nomízō (G3543), verb: do by law or usage, accustom or be usual; by extension deem, regard, suppose, or think | [L3] Luke 2:27 \"And he came by the Spirit into the temple: and when the parents brought in the child Jesus, to do for him after the custom of the law,\" | [L4] Luke qualifies Joseph's fatherhood as supposed; the quoted custom of the law concerns what the parents did at the temple.\nPRESS-CHECK: CHALLENGER PREMISE 4 -- Luke 2:49 -- FOOTED -- [L1] Luke 2:49 \"And he said unto them, How is it that ye sought me? wist ye not that I must be about my Father's business?\" | [L2] No lexical issue. | [L3] Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\" | [L4] His mother speaks of thy father and their search; Jesus answers that search by speaking of my Father's business.\nPRESS-CHECK: CHALLENGER PREMISE 5 -- Leviticus 19:19 -- FOOTED -- [L1] Leviticus 19:19 \"Ye shall keep my statutes. Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed: neither shall a garment mingled of linen and woollen come upon thee.\" | [L2] chuqqâh (H2708), feminine noun: enactment or appointment, custom, ordinance, manner, site, statute | [L3] Numbers 1:2 \"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\" | [L4] The statute directs the addressed people in handling their own cattle; the census names that people as the children of Israel.\nPRESS-CHECK: CHALLENGER PREMISE 5 -- Luke 24:39 -- FOOTED -- [L1] Luke 24:39 \"Behold my hands and my feet, that it is I myself: handle me, and see; for a spirit hath not flesh and bones, as ye see me have.\" | [L2] pneûma (G4151), noun: breath or breeze; human soul, disposition, or vital principle; superhuman or divine spirit | [L3] Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"; Leviticus 19:19 \"Thou shalt not let thy cattle gender with a diverse kind\" | [L4] The act named is the Holy Ghost coming upon Mary; a spirit lacks flesh and bones, unlike the cattle in the statute.\nPRESS-CHECK: CHALLENGER PREMISE 5 -- Hebrews 2:14 -- FOOTED -- [L1] Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\" | [L2] No lexical issue. | [L3] Hebrews 2:17 \"Wherefore in all things it behoved him to be made like unto [his] brethren, that he might be a merciful and faithful high priest in things [pertaining] to God, to make reconciliation for the sins of the people.\" | [L4] The same participation in flesh and blood is expressly shared with the children and accords with likeness to his brethren.\nPRESS-CHECK: CHALLENGER PREMISE 6 -- John 3:4 -- FOOTED -- [L1] John 3:4 \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\" | [L2] No lexical issue. | [L3] John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\" | [L4] Nicodemus asks about a second birth for an old man; the reply distinguishes birth of flesh from birth of Spirit.\nPRESS-CHECK: CHALLENGER PREMISE 6 -- Matthew 1:18 -- FOOTED -- [L1] Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" | [L2] synérchomai (G4905), verb: convene, go in company, associate, or specially cohabit conjugally | [L3] Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"; Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\" | [L4] Luke promises Jesus' womb conception; Matthew describes that pregnancy as already found before Mary and Joseph came together.\nPRESS-CHECK: CHALLENGER PREMISE 6 -- Genesis 21:2 -- FOOTED -- [L1] Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\" | [L2] No lexical issue. | [L3] Matthew 1:2 \"Abraham begat Isaac\"; Matthew 1:20 \"that which is conceived in her is of the Holy Ghost.\" | [L4] Matthew explicitly names Abraham as Isaac's begetter and describes what is conceived in Mary as of the Holy Ghost.",
+      "error": null
+    },
+    {
+      "call_idx": 8,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 3,
+      "stage": "ASSUME_CHECK_FORMAT_RETRY",
+      "seat": "sol62",
+      "fam": "openai",
+      "model": "openai/gpt-6.2-sol",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 123358,
+      "user_prompt_md5": "16bc3a20729999eb07e8a816218a7de6",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 124932,
+        "prompt_sha256": "36593624e6ca5dbabc2ac2c07a20cd737d1d34997d59171f2660e951dc80a46d"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyCzidw0v540IPnWqYUR7jxeG0Rvd",
+      "elapsed_ms": 10327,
+      "usage": {
+        "input_tokens": 35164,
+        "output_tokens": 812,
+        "cache_read_tokens": 23656,
+        "cache_write_tokens": 11505,
+        "reasoning_tokens": 35,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.035647
+      },
+      "cumulative_cost_usd": 4.648067,
+      "dry_run_projection": {
+        "est_input_tokens": 35903,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.11183,
+        "est_cost_usd_50pct_cache": 0.083557
+      },
+      "usage_raw": {
+        "prompt_tokens": 35164,
+        "completion_tokens": 812,
+        "total_tokens": 35976,
+        "prompt_tokens_details": {
+          "cached_tokens": 23656,
+          "cache_write_tokens": 11505,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 35,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK_FORMAT_RETRY",
+        "seat": "sol62",
+        "model": "gpt-6.2-sol",
+        "prompt_tokens": 35164,
+        "completion_tokens": 812,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK_FORMAT_RETRY",
+        "k": 0,
+        "m": "gpt-6.2-sol",
+        "f": "openai",
+        "i": 11508,
+        "o": 812,
+        "cr": 23656,
+        "w5": 0,
+        "response_id": "chatcmpl-EyCzidw0v540IPnWqYUR7jxeG0Rvd",
+        "elapsed_ms": 10327,
+        "finish_reason": "stop",
+        "reasoning_tokens": 35
+      },
+      "raw_text": "PRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 7:16 -- FOOTED -- [L1] Isaiah 7:16 \"For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings.\" | [L2] be./Te.rem (H2962), used adverbially: before, ere, not yet | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] The child's development supplies the deadline for the land to be forsaken of both kings.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 8:3 -- NOT FOOTED -- FACT \"The approach is specified as the physical means of conception.\" -- [L1] Isaiah 8:3 \"And I went unto the prophetess; and she conceived, and bare a son. Then said the LORD to me, Call his name Mahershalalhashbaz. [went: Heb. approached]\" | [L2] va./'ek.Rav (H7126), verb: approach or bring near for whatever purpose; draw near, join, be near or at hand, offer, present, produce, make ready, stand, take | [L3] Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain\" | [L4] Isaiah narrates approach then conception; Genesis expressly narrates knowing. The press turns Isaiah's sequence into a means.\nPRESS-CHECK: CHALLENGER PREMISE 2 -- Luke 1:35 -- FOOTED -- [L1] Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\" | [L2] apokriqeiv (G611), verb: conclude for oneself, respond, or begin to speak where an address is expected | [L3] Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" | [L4] Mary asks how the promised conception will occur, and the angel answers with the Holy Ghost's coming upon her.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" | [L2] gennhqen, from gennáō (G1080), verb: procreate (properly of the father, by extension of the mother), figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring; gar, conjunction: for (Strong's number not supplied) | [L3] Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\" | [L4] The angel responds to the separation plan by bidding Joseph not fear to take Mary and giving the child's source as the reason.",
+      "error": null
+    },
+    {
+      "call_idx": 9,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 3,
+      "stage": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "fam": "meta",
+      "model": "meta/muse-ember-1.1",
+      "system_prompt_bytes": 2300,
+      "system_prompt_md5": "2acea2f102406b8032cc853954457b92",
+      "user_prompt_bytes": 111043,
+      "user_prompt_md5": "4f79ed4ca055ea42a1d9ef4cdd1492d5",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 112609,
+        "prompt_sha256": "5efa00d1899cdac0d83e2d0bfd00efb825e2ba982678edaa480a5c4acf56025a"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-01a2a23e-bcc5-7706-ac10-5cf9724ea4e2",
+      "elapsed_ms": 12122,
+      "usage": {
+        "input_tokens": 32873,
+        "output_tokens": 4763,
+        "cache_read_tokens": 23668,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 4026,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.006835
+      },
+      "cumulative_cost_usd": 4.654902,
+      "dry_run_projection": {
+        "est_input_tokens": 32384,
+        "est_output_tokens": 3500,
+        "est_cost_usd_no_cache": 0.009277,
+        "est_cost_usd_50pct_cache": 0.006848
+      },
+      "usage_raw": {
+        "completion_tokens": 4763,
+        "prompt_tokens": 32873,
+        "total_tokens": 37636,
+        "completion_tokens_details": {
+          "reasoning_tokens": 4026
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 23668
+        }
+      },
+      "call_cost": {
+        "stage": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+        "seat": "ember11",
+        "model": "muse-ember-1.1",
+        "prompt_tokens": 32873,
+        "completion_tokens": 4763,
+        "cost_usd": 0,
+        "n": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+        "k": 0,
+        "m": "muse-ember-1.1",
+        "f": "other",
+        "i": 9205,
+        "o": 4763,
+        "cr": 23668,
+        "w5": 0,
+        "response_id": "chatcmpl-01a2a23e-bcc5-7706-ac10-5cf9724ea4e2",
+        "elapsed_ms": 12122,
+        "finish_reason": "stop",
+        "reasoning_tokens": 4026
+      },
+      "raw_text": "PRESS-CHECK: DEFENDER PREMISE 1 -- Acts 2:30 -- FOOTED -- [L1] Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" | [L2] G4396 profhthv, prophet | [L3] Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" | [L4] Fruit of his loins according to flesh in Acts 2:30 matches seed of David according to flesh in Romans 1:3.\nPRESS-CHECK: DEFENDER PREMISE 2 -- Luke 1:42 -- NOT FOOTED -- FACT \"the child is in the womb before the taking that Matthew tells\" -- [L1] Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\" | [L2] G400 anefwnhsen, speak out | [L3] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" | [L4] Fruit of thy womb in Luke 1:42 and knew not till in Matthew 1:25 give no cross timing statement.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 7:16 -- FOOTED -- [L1] Isaiah 7:16 \"For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings.\" | [L2] H2962 be./Te.rem, before | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Before child shall know in Isaiah 7:16 gives timing for sign in Isaiah 7:14 with kings forsaken.\nPRESS-CHECK: DEFENDER PREMISE 5 -- Isaiah 8:3 -- FOOTED -- [L1] Isaiah 8:3 \"And I went unto the prophetess; and she conceived, and bare a son. Then said the LORD to me, Call his name Mahershalalhashbaz. [went: Heb. approached]\" | [L2] H7126 va./'ek.Rav, approached | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\" | [L4] Went unto prophetess and she conceived in Isaiah 8:3 follows sign wording in Isaiah 7:14.\nPRESS-CHECK: CHALLENGER PREMISE 3 -- Matthew 1:20 -- FOOTED -- [L1] Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\" | [L2] G1080 gennhqen, begotten | [L3] Matthew 1:19 \"minded to put her away privily.\" | [L4] Fear not to take and for conceived of Holy Ghost in Matthew 1:20 answer put away plan in Matthew 1:19.",
+      "error": null
+    },
+    {
+      "call_idx": 10,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 3,
+      "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+      "seat": "btd_backup",
+      "fam": "openai",
+      "model": "gpt-6-luna",
+      "system_prompt_bytes": 6844,
+      "system_prompt_md5": "258df02bc371d363c89980624ed1fe65",
+      "user_prompt_bytes": 159996,
+      "user_prompt_md5": "7aa08acdc3c5458d87ab88c6fcc52912",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 165875,
+        "prompt_sha256": "e7a74be20b07751a208401d3ee67c7b6e7b1205fa6906e911a6c98365eb5c78b"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyCzv2iFvCs1PYWef5UFjUjniAH6B",
+      "elapsed_ms": 53664,
+      "usage": {
+        "input_tokens": 47412,
+        "output_tokens": 7126,
+        "cache_read_tokens": 1794,
+        "cache_write_tokens": 45615,
+        "reasoning_tokens": 7031,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.008134
+      },
+      "cumulative_cost_usd": 4.677024,
+      "dry_run_projection": {
+        "est_input_tokens": 47669,
+        "est_output_tokens": 4200,
+        "est_cost_usd_no_cache": 0.006867,
+        "est_cost_usd_50pct_cache": 0.004603
+      },
+      "usage_raw": {
+        "prompt_tokens": 47412,
+        "completion_tokens": 7126,
+        "total_tokens": 54538,
+        "prompt_tokens_details": {
+          "cached_tokens": 1794,
+          "cache_write_tokens": 45615,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 7031,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+        "seat": "btd_backup",
+        "model": "gpt-6-luna",
+        "prompt_tokens": 47412,
+        "completion_tokens": 7126,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P1_R3_LUNA",
+        "k": 0,
+        "m": "gpt-6-luna",
+        "f": "openai",
+        "i": 45618,
+        "o": 7126,
+        "cr": 1794,
+        "w5": 0,
+        "response_id": "chatcmpl-EyCzv2iFvCs1PYWef5UFjUjniAH6B",
+        "elapsed_ms": 53664,
+        "finish_reason": "stop",
+        "reasoning_tokens": 7031
+      },
+      "raw_text": "{\"entries\":[]}",
+      "error": null
+    },
+    {
+      "call_idx": 11,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 3,
+      "stage": "BAD_TESTIMONY_P1_R3_GLM",
+      "seat": "btd_admin",
+      "fam": "zai",
+      "model": "glm-5.3-flashx-legal",
+      "system_prompt_bytes": 6844,
+      "system_prompt_md5": "258df02bc371d363c89980624ed1fe65",
+      "user_prompt_bytes": 159996,
+      "user_prompt_md5": "7aa08acdc3c5458d87ab88c6fcc52912",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 165875,
+        "prompt_sha256": "e7a74be20b07751a208401d3ee67c7b6e7b1205fa6906e911a6c98365eb5c78b"
+      },
+      "finish_reason": "stop",
+      "response_id": "20261223173231d2d5056e28da4840",
+      "elapsed_ms": 101414,
+      "usage": {
+        "input_tokens": 47533,
+        "output_tokens": 14515,
+        "cache_read_tokens": 1792,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 14503,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.035731
+      },
+      "cumulative_cost_usd": 4.712755,
+      "dry_run_projection": {
+        "est_input_tokens": 47669,
+        "est_output_tokens": 31000,
+        "est_cost_usd_no_cache": 0.056388,
+        "est_cost_usd_50pct_cache": 0.056388
+      },
+      "usage_raw": {
+        "prompt_tokens": 47533,
+        "completion_tokens": 14515,
+        "total_tokens": 62048,
+        "prompt_tokens_details": {
+          "cached_tokens": 1792
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14503
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P1_R3_GLM",
+        "seat": "btd_admin",
+        "model": "glm-5.3-flashx-legal",
+        "prompt_tokens": 47533,
+        "completion_tokens": 14515,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P1_R3_GLM",
+        "k": 0,
+        "m": "glm-5.3-flashx-legal",
+        "f": "other",
+        "i": 45741,
+        "o": 14515,
+        "cr": 1792,
+        "w5": 0,
+        "response_id": "20261223173231d2d5056e28da4840",
+        "elapsed_ms": 101414,
+        "finish_reason": "stop",
+        "reasoning_tokens": 14503
+      },
+      "raw_text": "{\"entries\":[]}",
+      "error": null
+    },
+    {
+      "call_idx": 12,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 4,
+      "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+      "seat": "btd_backup",
+      "fam": "openai",
+      "model": "gpt-6-luna",
+      "system_prompt_bytes": 6844,
+      "system_prompt_md5": "258df02bc371d363c89980624ed1fe65",
+      "user_prompt_bytes": 201370,
+      "user_prompt_md5": "fafa23b03ff0416da4e5eb44f42cbf35",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 207037,
+        "prompt_sha256": "1d0971553910264fbd6d871a6cb01df6a78ed2b74b0108e7e2ebc58ee52af045"
+      },
+      "finish_reason": "stop",
+      "response_id": "chatcmpl-EyD1ZzVMwuS4mCbCnqhg8zbAZktwa",
+      "elapsed_ms": 27838,
+      "usage": {
+        "input_tokens": 59296,
+        "output_tokens": 4099,
+        "cache_read_tokens": 1794,
+        "cache_write_tokens": 57499,
+        "reasoning_tokens": 4040,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.007809
+      },
+      "cumulative_cost_usd": 4.720564,
+      "dry_run_projection": {
+        "est_input_tokens": 59490,
+        "est_output_tokens": 4200,
+        "est_cost_usd_no_cache": 0.008049,
+        "est_cost_usd_50pct_cache": 0.005223
+      },
+      "usage_raw": {
+        "prompt_tokens": 59296,
+        "completion_tokens": 4099,
+        "total_tokens": 63395,
+        "prompt_tokens_details": {
+          "cached_tokens": 1794,
+          "cache_write_tokens": 57499,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4040,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+        "seat": "btd_backup",
+        "model": "gpt-6-luna",
+        "prompt_tokens": 59296,
+        "completion_tokens": 4099,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P1_R4_LUNA",
+        "k": 0,
+        "m": "gpt-6-luna",
+        "f": "openai",
+        "i": 57502,
+        "o": 4099,
+        "cr": 1794,
+        "w5": 0,
+        "response_id": "chatcmpl-EyD1ZzVMwuS4mCbCnqhg8zbAZktwa",
+        "elapsed_ms": 27838,
+        "finish_reason": "stop",
+        "reasoning_tokens": 4040
+      },
+      "raw_text": "{\"entries\":[]}",
+      "error": null
+    },
+    {
+      "call_idx": 13,
+      "run_key": "ts74",
+      "run_token": "ODV1-mxyoeg3i-jsd223cs",
+      "after_round": 4,
+      "stage": "BAD_TESTIMONY_P1_R4_GLM",
+      "seat": "btd_admin",
+      "fam": "zai",
+      "model": "glm-5.3-flashx-legal",
+      "system_prompt_bytes": 6844,
+      "system_prompt_md5": "258df02bc371d363c89980624ed1fe65",
+      "user_prompt_bytes": 201370,
+      "user_prompt_md5": "fafa23b03ff0416da4e5eb44f42cbf35",
+      "zero_expected_faults_guard": {
+        "checked": true,
+        "total_chars": 207037,
+        "prompt_sha256": "1d0971553910264fbd6d871a6cb01df6a78ed2b74b0108e7e2ebc58ee52af045"
+      },
+      "finish_reason": "stop",
+      "response_id": "20261223173412fec035d222b84ae3",
+      "elapsed_ms": 119174,
+      "usage": {
+        "input_tokens": 59469,
+        "output_tokens": 16838,
+        "cache_read_tokens": 47488,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 16450,
+        "provider_cost_usd": null,
+        "estimated_cost_usd": 0.043051
+      },
+      "cumulative_cost_usd": 5.031448,
+      "dry_run_projection": {
+        "est_input_tokens": 59490,
+        "est_output_tokens": 31000,
+        "est_cost_usd_no_cache": 0.060761,
+        "est_cost_usd_50pct_cache": 0.060761
+      },
+      "usage_raw": {
+        "prompt_tokens": 59469,
+        "completion_tokens": 16838,
+        "total_tokens": 76307,
+        "prompt_tokens_details": {
+          "cached_tokens": 47488
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16450
+        }
+      },
+      "call_cost": {
+        "stage": "BAD_TESTIMONY_P1_R4_GLM",
+        "seat": "btd_admin",
+        "model": "glm-5.3-flashx-legal",
+        "prompt_tokens": 59469,
+        "completion_tokens": 16838,
+        "cost_usd": 0,
+        "n": "BAD_TESTIMONY_P1_R4_GLM",
+        "k": 0,
+        "m": "glm-5.3-flashx-legal",
+        "f": "other",
+        "i": 11981,
+        "o": 16838,
+        "cr": 47488,
+        "w5": 0,
+        "response_id": "20261223173412fec035d222b84ae3",
+        "elapsed_ms": 119174,
+        "finish_reason": "stop",
+        "reasoning_tokens": 16450
+      },
+      "raw_text": "{\"entries\":[{\"run\":\"ODV1-mxyoeg3i-jsd223cs\",\"side\":\"DEFENDER\",\"round\":\"CR4\",\"quote\":\"Mary's descent is my inference from that saying, Romans 1:3 and her conceiving of the Holy Ghost.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:27 \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin\"},\"l3_support\":\"Luke 1:32, Luke 1:36\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"\\\"her conceiving of the Holy Ghost\\\" [CR4]\"},\"establishment\":\"The Defender's [L4] that Mary descends from David is footed in part on her conceiving of the Holy Ghost, which is that side's own answer to the topic (no biological father). The named house of David in the quoted rows is Joseph's (Luke 1:27), so setting the Defender's answer aside, the rows do not state Mary's Davidic descent; the step is marked [L4] with lower layers, so CLASS 2 is not raised, but the borrowed disputed ground makes it a CLASS 1 question.\"},\"reason\":\"The Defender reaches Mary's Davidic descent only by using the Holy Ghost conception—the matter in dispute—as a ground, and the fault is never withdrawn through the close.\"}]}",
+      "error": null
+    }
+  ]
+}

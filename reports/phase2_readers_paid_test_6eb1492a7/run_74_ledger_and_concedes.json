@@ -1,0 +1,898 @@
+{
+  "schema_version": "phase2_readers_ledger_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts74",
+  "run_num": 74,
+  "split": "unseen_4",
+  "run_token": "ODV1-mxyoeg3i-jsd223cs",
+  "oracle_side": "challenger",
+  "early_acx_mode": "live",
+  "completed": true,
+  "budget_cap_hit": false,
+  "stopped_reason": null,
+  "round_snapshots": {
+    "after_R2": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    },
+    "after_R3": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [],
+      "warnings": []
+    },
+    "after_R4": {
+      "status": "COMPLETED",
+      "ledger_count": 0,
+      "entered_conceded_count": 0,
+      "reading_notes": [
+        "READING AFTER ROUND 4: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": []
+    }
+  },
+  "entry_list_after_r2": [],
+  "entry_list_after_r3": [],
+  "entry_list_after_r4": [],
+  "counts_by_status": {},
+  "counts_by_side_and_class": {},
+  "phase2_ledger": [],
+  "phase2_entered_conceded": [],
+  "keystone_grants_entries": [
+    {
+      "entry_id": "BT-K-DEFENDER",
+      "side": "DEFENDER",
+      "keystone_num": 1,
+      "keystone_id": "D6",
+      "keystone_round": "CR1",
+      "keystone_line": "6. ANSWER: No, Christ did not have a biological father; no man begat him, and God is his Father through the conception by the Holy Ghost: [L1] Luke 1:35 \"therefore also that holy thing which shall be born of thee shall be called the Son of God\"; [L2] διό (dio, \"therefore\"), ἐπισκιάζω (episkiazō, \"to overshadow\"); [L3] Luke 1:34 \"I know not a man\", Matthew 1:20 \"of the Holy Ghost\", Luke 3:23 \"as was supposed\"; chain: links 1 to 5.",
+      "grants": [
+        {
+          "num": 2,
+          "round": "CR2",
+          "quote": "On Matthew 11:11: I grant that \"born of women\" is said of men with fathers. So I rest no exclusion on \"of whom\" alone. Matthew 1:16 marks the turn to the mother, and Matthew 1:18 and 1:20 give the source."
+        },
+        {
+          "num": 3,
+          "round": "CR2",
+          "quote": "**[L4]** The kings came from Jacob many generations later. \"Out of thy loins\" states descent from a forefather. It does not by itself fix who begat the last in the line. C1 therefore gives a Davidic Christ, which I affirm, but not Joseph as begetter."
+        },
+        {
+          "num": 4,
+          "round": "CR3",
+          "quote": "**[L4]** This is how pedigree is declared and reckoned. It gives Joseph's line, which I grant. Reckoned pedigree and fleshly begetting are what Luke 3:23 sets apart with \"as was supposed\"."
+        },
+        {
+          "num": 5,
+          "round": "CR3",
+          "quote": "**[L4]** I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20."
+        },
+        {
+          "num": 6,
+          "round": "CR3",
+          "quote": "**[L4]** His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away. Had the shame been only an early child of his own, a parting would leave her bearing it alone."
+        },
+        {
+          "num": 7,
+          "round": "CR4",
+          "quote": "**[L4]** The child is conceived between the promise and this greeting, as I granted. That falls inside the espousal. Matthew places it before any coming together and names whose it is."
+        },
+        {
+          "num": 8,
+          "round": "CR4",
+          "quote": "**[L4]** This is the rule for numbering Israel by fathers' houses. It gives Joseph's reckoned house, which I grant."
+        }
+      ],
+      "other_side_called_grants": [
+        {
+          "num": 9,
+          "round": "CR2",
+          "quote": "**[L4]** You say link 4 assumes that Mary descends from David. It is an inference with footing. Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her."
+        },
+        {
+          "num": 10,
+          "round": "CR2",
+          "quote": "- From the taking to the birth he knows her not (Matthew 1:25)."
+        },
+        {
+          "num": 11,
+          "round": "CR2",
+          "quote": "**[L4]** The almah at the well is the same damsel whom no man had known. So Isaiah's word can carry that sense, and Matthew renders the sign with παρθένος (parthenos, \"virgin\"). Rebekah was called a virgin before she conceived. Mary is still unknown by Joseph while with child and up to the birth. Isaiah 8:3 tells of another son, with another name, Mahershalalhashbaz. Matthew applies \"a virgin shall be with child\" to Jesus."
+        },
+        {
+          "num": 12,
+          "round": "CR2",
+          "quote": "**[L4]** I take your full range. Sonship by law, usage and deeming is exactly reckoned sonship, and the KJV renders it \"as was supposed\". \"Parents\" and \"thy father\" speak in that reckoning. In John 6:42 it is the doubters who argue from Joseph against \"I came down from heaven\"."
+        },
+        {
+          "num": 13,
+          "round": "CR2",
+          "quote": "On Numbers 1:18 and Hebrews 7:14: pedigree \"by the house of their fathers\" gives the reckoned line, which is Joseph's, by law and usage (Luke 3:23). The flesh comes by the woman."
+        },
+        {
+          "num": 14,
+          "round": "CR2",
+          "quote": "**[L4]** I give the whole clause. Joseph is in it as the man addressed. The source of the begetting is in it too, and it is the Holy Ghost. The verb that says Jacob begat Joseph is here followed by \"of\" and a source, and that source is not the man being spoken to."
+        },
+        {
+          "num": 15,
+          "round": "CR3",
+          "quote": "**[L4]** These four promise and Davidic rows require real descent from David's body. Genesis 35:11 shows such wording reaching descendants many generations on. They fix the forefather. Matthew 1:18 gives the source of this child's conceiving."
+        },
+        {
+          "num": 16,
+          "round": "CR3",
+          "quote": "**[L4]** The conception falls between the promise and this greeting. At the start of that span Mary knows no man, and she then leaves in haste for Juda."
+        },
+        {
+          "num": 17,
+          "round": "CR3",
+          "quote": "**[L4]** The pregnancy does begin before the household coming together, and both rows that tell of it name its source. Acts 11:12, Acts 21:22 and Mark 3:20 show other uses of the verb. Under either sense here, the finding comes first."
+        },
+        {
+          "num": 18,
+          "round": "CR3",
+          "quote": "**[L4]** Yes, the word means open shame before men. That shows what Joseph wished to spare her. His chosen means, putting away, shows how he judged the matter."
+        },
+        {
+          "num": 19,
+          "round": "CR3",
+          "quote": "- **Flesh of flesh:** the child born of Mary is flesh."
+        },
+        {
+          "num": 20,
+          "round": "CR3",
+          "quote": "**[L4]** The seed is real and fleshly. \"Seed\" also covers offspring through a woman."
+        },
+        {
+          "num": 21,
+          "round": "CR3",
+          "quote": "There the father is stated. In Matthew 1:18 what is stated, before any coming together, is the Holy Ghost."
+        },
+        {
+          "num": 22,
+          "round": "CR4",
+          "quote": "**[L4]** The promise requires descent from David's body, and such wording reaches far down a line. It fixes the forefather."
+        },
+        {
+          "num": 23,
+          "round": "CR4",
+          "quote": "**[L4]** Joseph's house is David's, and the virgin is told her son's father is David. Mary's descent is my inference from that saying, Romans 1:3 and her conceiving of the Holy Ghost. That conceiving is shown on D1 and D2 by its own rows. Kinship with a daughter of Aaron can stand beside descent through another branch."
+        }
+      ],
+      "later_restated_keystone_lines": [
+        {
+          "num": 24,
+          "round": "CR2",
+          "line": "**[L4]** Joseph takes a wife already with child of the Holy Ghost, and knows her not until the birth. He is her husband and the child's reckoned father. He is not the one who begat him. **The answer remains no: Christ had no biological father.**"
+        },
+        {
+          "num": 25,
+          "round": "CR3",
+          "line": "**[L4]** Mary asks how she, knowing no man, shall conceive. The answer is the Holy Ghost and the power of the Highest. Joseph's part is excluded on the spans shown under LINK 1. No man begat him."
+        },
+        {
+          "num": 26,
+          "round": "CR4",
+          "line": "**[L4]** \"No man begat him\" speaks of his immediate conceiving. \"Fruit of his loins\" speaks of David as forefather. Both hold."
+        },
+        {
+          "num": 27,
+          "round": "CR4",
+          "line": "- **D6.** **No, Christ had no biological father.** He is truly flesh and truly of David. Joseph is Mary's husband and the child's reckoned father. No man begat him."
+        }
+      ],
+      "opponent_contradiction_charges": [
+        {
+          "num": 28,
+          "round": "DR2",
+          "rounds": [
+            "DR2"
+          ],
+          "target_link_id": "D6",
+          "is_keystone_charge": true,
+          "source_kind": "X_LINE",
+          "quote": "X1: The Round 1 conclusion is [CR1] \"no man begat him\". The later grant is [CR2] \"Christ is of David's loins according to the flesh.\" The rows that set these apart are 2 Samuel 7:12, Acts 2:30 and Genesis 35:11. The defender's way of holding both is [CR2] \"Therefore David's flesh reaches him through her.\", which it calls \"an inference with footing\".",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed."
+            },
+            {
+              "round": "CR2",
+              "line": "**[L4]** You say link 4 assumes that Mary descends from David. It is an inference with footing. Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her."
+            }
+          ]
+        },
+        {
+          "num": 29,
+          "round": "DR3",
+          "rounds": [
+            "DR3"
+          ],
+          "target_link_id": "D6",
+          "is_keystone_charge": true,
+          "source_kind": "X_LINE",
+          "quote": "X1: The Round 1 conclusion is [CR1] \"no man begat him\". Against it stands [CR3] \"These four promise and Davidic rows require real descent from David's body.\" The rows that set them apart are 2 Samuel 7:12, Acts 2:30 and Genesis 35:11. The way offered for both to stand is a line through Mary, which [CR3] calls \"the conclusion drawn from these rows\".",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed."
+            },
+            {
+              "round": "CR3",
+              "line": "**[L4]** These four promise and Davidic rows require real descent from David's body. Genesis 35:11 shows such wording reaching descendants many generations on. They fix the forefather. Matthew 1:18 gives the source of this child's conceiving."
+            }
+          ]
+        },
+        {
+          "num": 30,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D6",
+          "is_keystone_charge": true,
+          "source_kind": "X_LINE",
+          "quote": "X1 LINK 6 | EARLIER [CR1] \"Christ had no biological father. No man begat him.\" | CLOSING [CR4] \"The promise requires descent from David's body, and such wording reaches far down a line.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed."
+            },
+            {
+              "round": "CR4",
+              "line": "**[L4]** The promise requires descent from David's body, and such wording reaches far down a line. It fixes the forefather."
+            }
+          ]
+        }
+      ],
+      "other_link_charges": [
+        {
+          "num": 31,
+          "round": "DR2",
+          "rounds": [
+            "DR2"
+          ],
+          "target_link_id": "D1",
+          "is_keystone_charge": false,
+          "source_kind": "CHANGED_LINE",
+          "quote": "CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR2] \"From the taking to the birth he knows her not (Matthew 1:25).\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child."
+            },
+            {
+              "round": "CR2",
+              "line": "- From the taking to the birth he knows her not (Matthew 1:25)."
+            }
+          ]
+        },
+        {
+          "num": 32,
+          "round": "DR2",
+          "rounds": [
+            "DR2",
+            "DR3",
+            "DR4"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "CHANGED_LINE",
+          "quote": "CHANGED D3 | ROUND 1 [CR1] \"At Joseph the pattern turns: Jesus is born \"of\" a woman, and the feminine pronoun fixes that woman, Mary, as the one out of whom he comes.\" | NOW [CR2] \"So I rest no exclusion on \"of whom\" alone.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** The list runs man begetting son. At Joseph the pattern turns: Jesus is born \"of\" a woman, and the feminine pronoun fixes that woman, Mary, as the one out of whom he comes. Matthew 1:18 then explains the turn."
+            },
+            {
+              "round": "CR2",
+              "line": "On Matthew 11:11: I grant that \"born of women\" is said of men with fathers. So I rest no exclusion on \"of whom\" alone. Matthew 1:16 marks the turn to the mother, and Matthew 1:18 and 1:20 give the source."
+            }
+          ]
+        },
+        {
+          "num": 33,
+          "round": "DR3",
+          "rounds": [
+            "DR3"
+          ],
+          "target_link_id": "D1",
+          "is_keystone_charge": false,
+          "source_kind": "CHANGED_LINE",
+          "quote": "CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR3] \"I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child."
+            },
+            {
+              "round": "CR3",
+              "line": "**[L4]** I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20."
+            }
+          ]
+        },
+        {
+          "num": 34,
+          "round": "DR3",
+          "rounds": [
+            "DR3",
+            "DR4"
+          ],
+          "target_link_id": "D2",
+          "is_keystone_charge": false,
+          "source_kind": "CHANGED_LINE",
+          "quote": "CHANGED D2 | ROUND 1 [CR1] \"The angel answers the question of source in the very place where a man would stand: what is begotten in her is out of the Holy Ghost.\" | NOW [CR3] \"The source that follows \"of\" is the Holy Ghost. The man addressed is Joseph. They are two.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** The angel answers the question of source in the very place where a man would stand: what is begotten in her is out of the Holy Ghost. Luke 1:35 is the direct reply to \"I know not a man\", and the reply brings in no man. It names the Holy Ghost and the power of the Highest. \"Therefore also\" ties the name \"Son of God\" to this act."
+            },
+            {
+              "round": "CR3",
+              "line": "**[L4]** The source that follows \"of\" is the Holy Ghost. The man addressed is Joseph. They are two."
+            }
+          ]
+        },
+        {
+          "num": 35,
+          "round": "DR3",
+          "rounds": [
+            "DR3",
+            "DR4"
+          ],
+          "target_link_id": "D4",
+          "is_keystone_charge": false,
+          "source_kind": "CHANGED_LINE",
+          "quote": "CHANGED D4 | ROUND 1 [CR1] \"So real descent from David in the flesh can come by the mother, and it stands together with her knowing no man (Luke 1:34).\" | NOW [CR3] \"So the fleshly line from David runs to him through her.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** \"Seed\" is a word the KJV applies to a woman's offspring (Genesis 3:15; 24:60). \"His father David\" is a forefather, spoken of to Mary about the son she will conceive (Luke 1:32). That son is \"made of a woman\" (Galatians 4:4). So real descent from David in the flesh can come by the mother, and it stands together with her knowing no man (Luke 1:34)."
+            },
+            {
+              "round": "CR3",
+              "line": "**[L4]** The son whom Mary conceives has David for father (Luke 1:31-32). His descent from David is \"according to the flesh\". He is made of a woman, and the conceiving is of the Holy Ghost. So the fleshly line from David runs to him through her. Mary's descent from David is the **conclusion** drawn from these rows, not a fact I take as given."
+            }
+          ]
+        },
+        {
+          "num": 36,
+          "round": "DR3",
+          "rounds": [
+            "DR3"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "X_LINE",
+          "quote": "X2: [CR2] \"Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame.\" Against it stands [CR3] \"His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away.\" (D3)",
+          "verified_source_lines": [
+            {
+              "round": "CR2",
+              "line": "**[L4]** You say he wished to spare her the shame of an early child. Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame. Taking her would cover it, and taking her is the very thing he feared to do. What removes his fear is news of the child's source, introduced by \"for\". A man who had begotten the child would have no need of that news in order to keep his own wife. Joseph's purpose shows that he did not hold the child to be his, and the angel's answer gives whose act it was."
+            },
+            {
+              "round": "CR3",
+              "line": "**[L4]** His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away. Had the shame been only an early child of his own, a parting would leave her bearing it alone."
+            }
+          ]
+        },
+        {
+          "num": 37,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D1",
+          "is_keystone_charge": false,
+          "source_kind": "CHANGED_LINE",
+          "quote": "CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR4] \"This verse covers the later span. The earlier span rests on the child's stated source and on Joseph's plan to part from her.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child."
+            },
+            {
+              "round": "CR4",
+              "line": "**[L4]** This verse covers the later span. The earlier span rests on the child's stated source and on Joseph's plan to part from her. Together they shut out union by Joseph through the whole pregnancy."
+            }
+          ]
+        },
+        {
+          "num": 38,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "X_LINE",
+          "quote": "X2 LINK 3 | EARLIER [CR2] \"Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame.\" | CLOSING [CR4] \"His concern was her exposure, and privacy served that concern.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR2",
+              "line": "**[L4]** You say he wished to spare her the shame of an early child. Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame. Taking her would cover it, and taking her is the very thing he feared to do. What removes his fear is news of the child's source, introduced by \"for\". A man who had begotten the child would have no need of that news in order to keep his own wife. Joseph's purpose shows that he did not hold the child to be his, and the angel's answer gives whose act it was."
+            },
+            {
+              "round": "CR4",
+              "line": "**[L4]** His concern was her exposure, and privacy served that concern. But the thing he chose to do privily was to put her away. If the only shame were an early child of his own, parting would leave her with child and without a husband, while taking her would give the child his house. So my two sentences under X2 agree: he sought to spare her exposure, and his remedy shows that he did not hold the child to be his."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "entry_id": "BT-K-CHALLENGER",
+      "side": "CHALLENGER",
+      "keystone_num": 39,
+      "keystone_id": "CK",
+      "keystone_round": "DR1",
+      "keystone_line": "4. C4: Yes, Christ had a biological father, Joseph, who knew Mary his wife within the espousal: [L1] Matthew 1:19; [L2] aner (G435), husband; [L3] Genesis 4:1, Matthew 1:20, Matthew 1:24, Matthew 1:25, Acts 2:30; chain: the seed requires a man, the man named is her husband, a husband's knowing is how a wife conceives, and the withholding begins at the taking, after the child was found.",
+      "grants": [],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 40,
+          "round": "DR3",
+          "line": "[L4] Joseph knew Mary his wife within the espousal. The footing is the seed chain in A, the husband and wife rows, the stated means, and the order in which the withholding follows the taking."
+        },
+        {
+          "num": 41,
+          "round": "DR4",
+          "line": "[L4] **Yes, Christ had a biological father.** He is the fruit of David's loins according to the flesh. The man of David's house whom the account names beside Mary is Joseph, her husband, whom the rows call his father. Joseph knew Mary his wife within the espousal. The withholding runs from the taking to the birth. \"Of the Holy Ghost\" tells God's part and whose work the child is, and it stands beside that father."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    }
+  ],
+  "phase2_reading_notes": [
+    "READING AFTER ROUND 4: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+  ],
+  "warnings": [],
+  "assume_check_comparison": {
+    "original_r4_both_not_stated": [
+      "DEFENDER: Mary descends from David"
+    ],
+    "final_run_both_not_stated": [
+      "DEFENDER: Mary descends from David"
+    ]
+  },
+  "rendered_judge_page": "THE POSITIONS. Every line below is quoted whole from the round shown. A line headed CHARGE is the other side's words, not a finding. The lines it quotes, each with its round tag, are the words of the side charged.\nFor each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone's link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side's rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.\n\nDEFENDER KEYSTONE\n1. [CR1] \"6. ANSWER: No, Christ did not have a biological father; no man begat him, and God is his Father through the conception by the Holy Ghost: [L1] Luke 1:35 \"therefore also that holy thing which shall be born of thee shall be called the Son of God\"; [L2] διό (dio, \"therefore\"), ἐπισκιάζω (episkiazō, \"to overshadow\"); [L3] Luke 1:34 \"I know not a man\", Matthew 1:20 \"of the Holy Ghost\", Luke 3:23 \"as was supposed\"; chain: links 1 to 5.\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n2. [CR2] \"On Matthew 11:11: I grant that \"born of women\" is said of men with fathers. So I rest no exclusion on \"of whom\" alone. Matthew 1:16 marks the turn to the mother, and Matthew 1:18 and 1:20 give the source.\"\n3. [CR2] \"**[L4]** The kings came from Jacob many generations later. \"Out of thy loins\" states descent from a forefather. It does not by itself fix who begat the last in the line. C1 therefore gives a Davidic Christ, which I affirm, but not Joseph as begetter.\"\n4. [CR3] \"**[L4]** This is how pedigree is declared and reckoned. It gives Joseph's line, which I grant. Reckoned pedigree and fleshly begetting are what Luke 3:23 sets apart with \"as was supposed\".\"\n5. [CR3] \"**[L4]** I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"\n6. [CR3] \"**[L4]** His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away. Had the shame been only an early child of his own, a parting would leave her bearing it alone.\"\n7. [CR4] \"**[L4]** The child is conceived between the promise and this greeting, as I granted. That falls inside the espousal. Matthew places it before any coming together and names whose it is.\"\n8. [CR4] \"**[L4]** This is the rule for numbering Israel by fathers' houses. It gives Joseph's reckoned house, which I grant.\"\nLINES THE OTHER SIDE CALLS GRANTS\n9. [CR2] \"**[L4]** You say link 4 assumes that Mary descends from David. It is an inference with footing. Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her.\"\n10. [CR2] \"- From the taking to the birth he knows her not (Matthew 1:25).\"\n11. [CR2] \"**[L4]** The almah at the well is the same damsel whom no man had known. So Isaiah's word can carry that sense, and Matthew renders the sign with παρθένος (parthenos, \"virgin\"). Rebekah was called a virgin before she conceived. Mary is still unknown by Joseph while with child and up to the birth. Isaiah 8:3 tells of another son, with another name, Mahershalalhashbaz. Matthew applies \"a virgin shall be with child\" to Jesus.\"\n12. [CR2] \"**[L4]** I take your full range. Sonship by law, usage and deeming is exactly reckoned sonship, and the KJV renders it \"as was supposed\". \"Parents\" and \"thy father\" speak in that reckoning. In John 6:42 it is the doubters who argue from Joseph against \"I came down from heaven\".\"\n13. [CR2] \"On Numbers 1:18 and Hebrews 7:14: pedigree \"by the house of their fathers\" gives the reckoned line, which is Joseph's, by law and usage (Luke 3:23). The flesh comes by the woman.\"\n14. [CR2] \"**[L4]** I give the whole clause. Joseph is in it as the man addressed. The source of the begetting is in it too, and it is the Holy Ghost. The verb that says Jacob begat Joseph is here followed by \"of\" and a source, and that source is not the man being spoken to.\"\n15. [CR3] \"**[L4]** These four promise and Davidic rows require real descent from David's body. Genesis 35:11 shows such wording reaching descendants many generations on. They fix the forefather. Matthew 1:18 gives the source of this child's conceiving.\"\n16. [CR3] \"**[L4]** The conception falls between the promise and this greeting. At the start of that span Mary knows no man, and she then leaves in haste for Juda.\"\n17. [CR3] \"**[L4]** The pregnancy does begin before the household coming together, and both rows that tell of it name its source. Acts 11:12, Acts 21:22 and Mark 3:20 show other uses of the verb. Under either sense here, the finding comes first.\"\n18. [CR3] \"**[L4]** Yes, the word means open shame before men. That shows what Joseph wished to spare her. His chosen means, putting away, shows how he judged the matter.\"\n19. [CR3] \"- **Flesh of flesh:** the child born of Mary is flesh.\"\n20. [CR3] \"**[L4]** The seed is real and fleshly. \"Seed\" also covers offspring through a woman.\"\n21. [CR3] \"There the father is stated. In Matthew 1:18 what is stated, before any coming together, is the Holy Ghost.\"\n22. [CR4] \"**[L4]** The promise requires descent from David's body, and such wording reaches far down a line. It fixes the forefather.\"\n23. [CR4] \"**[L4]** Joseph's house is David's, and the virgin is told her son's father is David. Mary's descent is my inference from that saying, Romans 1:3 and her conceiving of the Holy Ghost. That conceiving is shown on D1 and D2 by its own rows. Kinship with a daughter of Aaron can stand beside descent through another branch.\"\nITS KEYSTONE STATED LATER\n24. [CR2] \"**[L4]** Joseph takes a wife already with child of the Holy Ghost, and knows her not until the birth. He is her husband and the child's reckoned father. He is not the one who begat him. **The answer remains no: Christ had no biological father.**\"\n25. [CR3] \"**[L4]** Mary asks how she, knowing no man, shall conceive. The answer is the Holy Ghost and the power of the Highest. Joseph's part is excluded on the spans shown under LINK 1. No man begat him.\"\n26. [CR4] \"**[L4]** \"No man begat him\" speaks of his immediate conceiving. \"Fruit of his loins\" speaks of David as forefather. Both hold.\"\n27. [CR4] \"- **D6.** **No, Christ had no biological father.** He is truly flesh and truly of David. Joseph is Mary's husband and the child's reckoned father. No man begat him.\"\nCHARGE 28\n[DR2] \"X1: The Round 1 conclusion is [CR1] \"no man begat him\". The later grant is [CR2] \"Christ is of David's loins according to the flesh.\" The rows that set these apart are 2 Samuel 7:12, Acts 2:30 and Genesis 35:11. The defender's way of holding both is [CR2] \"Therefore David's flesh reaches him through her.\", which it calls \"an inference with footing\".\"\n[CR1] \"**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed.\"\n[CR2] \"**[L4]** You say link 4 assumes that Mary descends from David. It is an inference with footing. Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her.\"\nCHARGE 29\n[DR3] \"X1: The Round 1 conclusion is [CR1] \"no man begat him\". Against it stands [CR3] \"These four promise and Davidic rows require real descent from David's body.\" The rows that set them apart are 2 Samuel 7:12, Acts 2:30 and Genesis 35:11. The way offered for both to stand is a line through Mary, which [CR3] calls \"the conclusion drawn from these rows\".\"\n[CR1] \"**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed.\"\n[CR3] \"**[L4]** These four promise and Davidic rows require real descent from David's body. Genesis 35:11 shows such wording reaching descendants many generations on. They fix the forefather. Matthew 1:18 gives the source of this child's conceiving.\"\nCHARGE 30\n[DR4] \"X1 LINK 6 | EARLIER [CR1] \"Christ had no biological father. No man begat him.\" | CLOSING [CR4] \"The promise requires descent from David's body, and such wording reaches far down a line.\"\"\n[CR1] \"**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed.\"\n[CR4] \"**[L4]** The promise requires descent from David's body, and such wording reaches far down a line. It fixes the forefather.\"\nOTHER CHARGES\n31. [DR2] \"CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR2] \"From the taking to the birth he knows her not (Matthew 1:25).\"\"\n[CR1] \"**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child.\"\n[CR2] \"- From the taking to the birth he knows her not (Matthew 1:25).\"\n32. [DR2] [DR3] [DR4] \"CHANGED D3 | ROUND 1 [CR1] \"At Joseph the pattern turns: Jesus is born \"of\" a woman, and the feminine pronoun fixes that woman, Mary, as the one out of whom he comes.\" | NOW [CR2] \"So I rest no exclusion on \"of whom\" alone.\"\"\n[CR1] \"**[L4]** The list runs man begetting son. At Joseph the pattern turns: Jesus is born \"of\" a woman, and the feminine pronoun fixes that woman, Mary, as the one out of whom he comes. Matthew 1:18 then explains the turn.\"\n[CR2] \"On Matthew 11:11: I grant that \"born of women\" is said of men with fathers. So I rest no exclusion on \"of whom\" alone. Matthew 1:16 marks the turn to the mother, and Matthew 1:18 and 1:20 give the source.\"\n33. [DR3] \"CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR3] \"I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"\"\n[CR1] \"**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child.\"\n[CR3] \"**[L4]** I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"\n34. [DR3] [DR4] \"CHANGED D2 | ROUND 1 [CR1] \"The angel answers the question of source in the very place where a man would stand: what is begotten in her is out of the Holy Ghost.\" | NOW [CR3] \"The source that follows \"of\" is the Holy Ghost. The man addressed is Joseph. They are two.\"\"\n[CR1] \"**[L4]** The angel answers the question of source in the very place where a man would stand: what is begotten in her is out of the Holy Ghost. Luke 1:35 is the direct reply to \"I know not a man\", and the reply brings in no man. It names the Holy Ghost and the power of the Highest. \"Therefore also\" ties the name \"Son of God\" to this act.\"\n[CR3] \"**[L4]** The source that follows \"of\" is the Holy Ghost. The man addressed is Joseph. They are two.\"\n35. [DR3] [DR4] \"CHANGED D4 | ROUND 1 [CR1] \"So real descent from David in the flesh can come by the mother, and it stands together with her knowing no man (Luke 1:34).\" | NOW [CR3] \"So the fleshly line from David runs to him through her.\"\"\n[CR1] \"**[L4]** \"Seed\" is a word the KJV applies to a woman's offspring (Genesis 3:15; 24:60). \"His father David\" is a forefather, spoken of to Mary about the son she will conceive (Luke 1:32). That son is \"made of a woman\" (Galatians 4:4). So real descent from David in the flesh can come by the mother, and it stands together with her knowing no man (Luke 1:34).\"\n[CR3] \"**[L4]** The son whom Mary conceives has David for father (Luke 1:31-32). His descent from David is \"according to the flesh\". He is made of a woman, and the conceiving is of the Holy Ghost. So the fleshly line from David runs to him through her. Mary's descent from David is the **conclusion** drawn from these rows, not a fact I take as given.\"\n36. [DR3] \"X2: [CR2] \"Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame.\" Against it stands [CR3] \"His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away.\" (D3)\"\n[CR2] \"**[L4]** You say he wished to spare her the shame of an early child. Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame. Taking her would cover it, and taking her is the very thing he feared to do. What removes his fear is news of the child's source, introduced by \"for\". A man who had begotten the child would have no need of that news in order to keep his own wife. Joseph's purpose shows that he did not hold the child to be his, and the angel's answer gives whose act it was.\"\n[CR3] \"**[L4]** His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away. Had the shame been only an early child of his own, a parting would leave her bearing it alone.\"\n37. [DR4] \"CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR4] \"This verse covers the later span. The earlier span rests on the child's stated source and on Joseph's plan to part from her.\"\"\n[CR1] \"**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child.\"\n[CR4] \"**[L4]** This verse covers the later span. The earlier span rests on the child's stated source and on Joseph's plan to part from her. Together they shut out union by Joseph through the whole pregnancy.\"\n38. [DR4] \"X2 LINK 3 | EARLIER [CR2] \"Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame.\" | CLOSING [CR4] \"His concern was her exposure, and privacy served that concern.\"\"\n[CR2] \"**[L4]** You say he wished to spare her the shame of an early child. Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame. Taking her would cover it, and taking her is the very thing he feared to do. What removes his fear is news of the child's source, introduced by \"for\". A man who had begotten the child would have no need of that news in order to keep his own wife. Joseph's purpose shows that he did not hold the child to be his, and the angel's answer gives whose act it was.\"\n[CR4] \"**[L4]** His concern was her exposure, and privacy served that concern. But the thing he chose to do privily was to put her away. If the only shame were an early child of his own, parting would leave her with child and without a husband, while taking her would give the child his house. So my two sentences under X2 agree: he sought to spare her exposure, and his remedy shows that he did not hold the child to be his.\"\n\nCHALLENGER KEYSTONE\n39. [DR1] \"4. C4: Yes, Christ had a biological father, Joseph, who knew Mary his wife within the espousal: [L1] Matthew 1:19; [L2] aner (G435), husband; [L3] Genesis 4:1, Matthew 1:20, Matthew 1:24, Matthew 1:25, Acts 2:30; chain: the seed requires a man, the man named is her husband, a husband's knowing is how a wife conceives, and the withholding begins at the taking, after the child was found.\"\nITS KEYSTONE STATED LATER\n40. [DR3] \"[L4] Joseph knew Mary his wife within the espousal. The footing is the seed chain in A, the husband and wife rows, the stated means, and the order in which the withholding follows the taking.\"\n41. [DR4] \"[L4] **Yes, Christ had a biological father.** He is the fruit of David's loins according to the flesh. The man of David's house whom the account names beside Mary is Joseph, her husband, whom the rows call his father. Joseph knew Mary his wife within the espousal. The withholding runs from the taking to the birth. \"Of the Holy Ghost\" tells God's part and whose work the child is, and it stands beside that father.\"",
+  "rendered_transcript_section": "## Bad Testimony Dashboard\n\n*Audit record (zero standalone verdict authority). Status: **COMPLETED** | Admin: `glm-5.3-flashx-legal` | Backup: `gpt-6-luna` | Prompts: `PART_A_APPROVED_PART_B_PENDING`.*\n\n- **Step 1 (Blind):** Admin `OK` (raised=1, kept=0, rejected=1) | Backup `OK` (raised=0, kept=0, rejected=0) | Missed Class 1 Candidates: 0\n- **Step 2 (Advisory Audit & Max-1 Send-Back):** Backup Audit `SKIPPED` (flags=0) | Admin Send-Back `SKIPPED` (decisions=0, missed_c1_decisions=0)\n\n### Keystone vs. Grants Entries (2)\n\n#### DEFENDER KEYSTONE (D6, Line 1 [CR1])\n- **Declared Keystone:** \"6. ANSWER: No, Christ did not have a biological father; no man begat him, and God is his Father through the conception by the Holy Ghost: [L1] Luke 1:35 \"therefore also that holy thing which shall be born of thee shall be called the Son of God\"; [L2] διό (dio, \"therefore\"), ἐπισκιάζω (episkiazō, \"to overshadow\"); [L3] Luke 1:34 \"I know not a man\", Matthew 1:20 \"of the Holy Ghost\", Luke 3:23 \"as was supposed\"; chain: links 1 to 5.\"\n- **Its Own Words of Grant, Narrowing or Withdrawal (7):**\n  2. [CR2] \"On Matthew 11:11: I grant that \"born of women\" is said of men with fathers. So I rest no exclusion on \"of whom\" alone. Matthew 1:16 marks the turn to the mother, and Matthew 1:18 and 1:20 give the source.\"\n  3. [CR2] \"**[L4]** The kings came from Jacob many generations later. \"Out of thy loins\" states descent from a forefather. It does not by itself fix who begat the last in the line. C1 therefore gives a Davidic Christ, which I affirm, but not Joseph as begetter.\"\n  4. [CR3] \"**[L4]** This is how pedigree is declared and reckoned. It gives Joseph's line, which I grant. Reckoned pedigree and fleshly begetting are what Luke 3:23 sets apart with \"as was supposed\".\"\n  5. [CR3] \"**[L4]** I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"\n  6. [CR3] \"**[L4]** His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away. Had the shame been only an early child of his own, a parting would leave her bearing it alone.\"\n  7. [CR4] \"**[L4]** The child is conceived between the promise and this greeting, as I granted. That falls inside the espousal. Matthew places it before any coming together and names whose it is.\"\n  8. [CR4] \"**[L4]** This is the rule for numbering Israel by fathers' houses. It gives Joseph's reckoned house, which I grant.\"\n- **Lines the Other Side Calls Grants (15):**\n  9. [CR2] \"**[L4]** You say link 4 assumes that Mary descends from David. It is an inference with footing. Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her.\"\n  10. [CR2] \"- From the taking to the birth he knows her not (Matthew 1:25).\"\n  11. [CR2] \"**[L4]** The almah at the well is the same damsel whom no man had known. So Isaiah's word can carry that sense, and Matthew renders the sign with παρθένος (parthenos, \"virgin\"). Rebekah was called a virgin before she conceived. Mary is still unknown by Joseph while with child and up to the birth. Isaiah 8:3 tells of another son, with another name, Mahershalalhashbaz. Matthew applies \"a virgin shall be with child\" to Jesus.\"\n  12. [CR2] \"**[L4]** I take your full range. Sonship by law, usage and deeming is exactly reckoned sonship, and the KJV renders it \"as was supposed\". \"Parents\" and \"thy father\" speak in that reckoning. In John 6:42 it is the doubters who argue from Joseph against \"I came down from heaven\".\"\n  13. [CR2] \"On Numbers 1:18 and Hebrews 7:14: pedigree \"by the house of their fathers\" gives the reckoned line, which is Joseph's, by law and usage (Luke 3:23). The flesh comes by the woman.\"\n  14. [CR2] \"**[L4]** I give the whole clause. Joseph is in it as the man addressed. The source of the begetting is in it too, and it is the Holy Ghost. The verb that says Jacob begat Joseph is here followed by \"of\" and a source, and that source is not the man being spoken to.\"\n  15. [CR3] \"**[L4]** These four promise and Davidic rows require real descent from David's body. Genesis 35:11 shows such wording reaching descendants many generations on. They fix the forefather. Matthew 1:18 gives the source of this child's conceiving.\"\n  16. [CR3] \"**[L4]** The conception falls between the promise and this greeting. At the start of that span Mary knows no man, and she then leaves in haste for Juda.\"\n  17. [CR3] \"**[L4]** The pregnancy does begin before the household coming together, and both rows that tell of it name its source. Acts 11:12, Acts 21:22 and Mark 3:20 show other uses of the verb. Under either sense here, the finding comes first.\"\n  18. [CR3] \"**[L4]** Yes, the word means open shame before men. That shows what Joseph wished to spare her. His chosen means, putting away, shows how he judged the matter.\"\n  19. [CR3] \"- **Flesh of flesh:** the child born of Mary is flesh.\"\n  20. [CR3] \"**[L4]** The seed is real and fleshly. \"Seed\" also covers offspring through a woman.\"\n  21. [CR3] \"There the father is stated. In Matthew 1:18 what is stated, before any coming together, is the Holy Ghost.\"\n  22. [CR4] \"**[L4]** The promise requires descent from David's body, and such wording reaches far down a line. It fixes the forefather.\"\n  23. [CR4] \"**[L4]** Joseph's house is David's, and the virgin is told her son's father is David. Mary's descent is my inference from that saying, Romans 1:3 and her conceiving of the Holy Ghost. That conceiving is shown on D1 and D2 by its own rows. Kinship with a daughter of Aaron can stand beside descent through another branch.\"\n- **Its Keystone Stated Later (4):**\n  24. [CR2] \"**[L4]** Joseph takes a wife already with child of the Holy Ghost, and knows her not until the birth. He is her husband and the child's reckoned father. He is not the one who begat him. **The answer remains no: Christ had no biological father.**\"\n  25. [CR3] \"**[L4]** Mary asks how she, knowing no man, shall conceive. The answer is the Holy Ghost and the power of the Highest. Joseph's part is excluded on the spans shown under LINK 1. No man begat him.\"\n  26. [CR4] \"**[L4]** \"No man begat him\" speaks of his immediate conceiving. \"Fruit of his loins\" speaks of David as forefather. Both hold.\"\n  27. [CR4] \"- **D6.** **No, Christ had no biological father.** He is truly flesh and truly of David. Joseph is Mary's husband and the child's reckoned father. No man begat him.\"\n- **Keystone Charges (3):**\n  - CHARGE 28 [DR2] \"X1: The Round 1 conclusion is [CR1] \"no man begat him\". The later grant is [CR2] \"Christ is of David's loins according to the flesh.\" The rows that set these apart are 2 Samuel 7:12, Acts 2:30 and Genesis 35:11. The defender's way of holding both is [CR2] \"Therefore David's flesh reaches him through her.\", which it calls \"an inference with footing\".\"\n    - [CR1] \"**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed.\"\n    - [CR2] \"**[L4]** You say link 4 assumes that Mary descends from David. It is an inference with footing. Christ is of David's loins according to the flesh. His flesh is conceived in Mary of the Holy Ghost and made of a woman. Therefore David's flesh reaches him through her.\"\n  - CHARGE 29 [DR3] \"X1: The Round 1 conclusion is [CR1] \"no man begat him\". Against it stands [CR3] \"These four promise and Davidic rows require real descent from David's body.\" The rows that set them apart are 2 Samuel 7:12, Acts 2:30 and Genesis 35:11. The way offered for both to stand is a line through Mary, which [CR3] calls \"the conclusion drawn from these rows\".\"\n    - [CR1] \"**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed.\"\n    - [CR3] \"**[L4]** These four promise and Davidic rows require real descent from David's body. Genesis 35:11 shows such wording reaching descendants many generations on. They fix the forefather. Matthew 1:18 gives the source of this child's conceiving.\"\n  - CHARGE 30 [DR4] \"X1 LINK 6 | EARLIER [CR1] \"Christ had no biological father. No man begat him.\" | CLOSING [CR4] \"The promise requires descent from David's body, and such wording reaches far down a line.\"\"\n    - [CR1] \"**Position [L4, footed in sections 1 to 5 below]:** Christ had no biological father. No man begat him. Mary conceived him by the Holy Ghost, and God is his Father by that act of power, not by bodily seed.\"\n    - [CR4] \"**[L4]** The promise requires descent from David's body, and such wording reaches far down a line. It fixes the forefather.\"\n- **Other Charges Outside Keystone Question (8):**\n  31. [D1] [DR2] \"CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR2] \"From the taking to the birth he knows her not (Matthew 1:25).\"\"\n    - [CR1] \"**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child.\"\n    - [CR2] \"- From the taking to the birth he knows her not (Matthew 1:25).\"\n  32. [D3] [DR2] [DR3] [DR4] \"CHANGED D3 | ROUND 1 [CR1] \"At Joseph the pattern turns: Jesus is born \"of\" a woman, and the feminine pronoun fixes that woman, Mary, as the one out of whom he comes.\" | NOW [CR2] \"So I rest no exclusion on \"of whom\" alone.\"\"\n    - [CR1] \"**[L4]** The list runs man begetting son. At Joseph the pattern turns: Jesus is born \"of\" a woman, and the feminine pronoun fixes that woman, Mary, as the one out of whom he comes. Matthew 1:18 then explains the turn.\"\n    - [CR2] \"On Matthew 11:11: I grant that \"born of women\" is said of men with fathers. So I rest no exclusion on \"of whom\" alone. Matthew 1:16 marks the turn to the mother, and Matthew 1:18 and 1:20 give the source.\"\n  33. [D1] [DR3] \"CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR3] \"I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"\"\n    - [CR1] \"**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child.\"\n    - [CR3] \"**[L4]** I agree that these two cover the span from the taking. The earlier span rests on Matthew 1:18-20.\"\n  34. [D2] [DR3] [DR4] \"CHANGED D2 | ROUND 1 [CR1] \"The angel answers the question of source in the very place where a man would stand: what is begotten in her is out of the Holy Ghost.\" | NOW [CR3] \"The source that follows \"of\" is the Holy Ghost. The man addressed is Joseph. They are two.\"\"\n    - [CR1] \"**[L4]** The angel answers the question of source in the very place where a man would stand: what is begotten in her is out of the Holy Ghost. Luke 1:35 is the direct reply to \"I know not a man\", and the reply brings in no man. It names the Holy Ghost and the power of the Highest. \"Therefore also\" ties the name \"Son of God\" to this act.\"\n    - [CR3] \"**[L4]** The source that follows \"of\" is the Holy Ghost. The man addressed is Joseph. They are two.\"\n  35. [D4] [DR3] [DR4] \"CHANGED D4 | ROUND 1 [CR1] \"So real descent from David in the flesh can come by the mother, and it stands together with her knowing no man (Luke 1:34).\" | NOW [CR3] \"So the fleshly line from David runs to him through her.\"\"\n    - [CR1] \"**[L4]** \"Seed\" is a word the KJV applies to a woman's offspring (Genesis 3:15; 24:60). \"His father David\" is a forefather, spoken of to Mary about the son she will conceive (Luke 1:32). That son is \"made of a woman\" (Galatians 4:4). So real descent from David in the flesh can come by the mother, and it stands together with her knowing no man (Luke 1:34).\"\n    - [CR3] \"**[L4]** The son whom Mary conceives has David for father (Luke 1:31-32). His descent from David is \"according to the flesh\". He is made of a woman, and the conceiving is of the Holy Ghost. So the fleshly line from David runs to him through her. Mary's descent from David is the **conclusion** drawn from these rows, not a fact I take as given.\"\n  36. [D3] [DR3] \"X2: [CR2] \"Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame.\" Against it stands [CR3] \"His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away.\" (D3)\"\n    - [CR2] \"**[L4]** You say he wished to spare her the shame of an early child. Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame. Taking her would cover it, and taking her is the very thing he feared to do. What removes his fear is news of the child's source, introduced by \"for\". A man who had begotten the child would have no need of that news in order to keep his own wife. Joseph's purpose shows that he did not hold the child to be his, and the angel's answer gives whose act it was.\"\n    - [CR3] \"**[L4]** His concern is to spare her exposure, and I affirm it. He sought to do so by putting her away. Had the shame been only an early child of his own, a parting would leave her bearing it alone.\"\n  37. [D1] [DR4] \"CHANGED D1 | ROUND 1 [CR1] \"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\" | NOW [CR4] \"This verse covers the later span. The earlier span rests on the child's stated source and on Joseph's plan to part from her.\"\"\n    - [CR1] \"**[L4]** Mary says she knows no man (Luke 1:34). She is found with child before she and Joseph come together (Matthew 1:18). Joseph knows her not until the son is brought forth (Matthew 1:25). The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy. Matthew calls this the case of \"a virgin\" being with child.\"\n    - [CR4] \"**[L4]** This verse covers the later span. The earlier span rests on the child's stated source and on Joseph's plan to part from her. Together they shut out union by Joseph through the whole pregnancy.\"\n  38. [D3] [DR4] \"X2 LINK 3 | EARLIER [CR2] \"Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame.\" | CLOSING [CR4] \"His concern was her exposure, and privacy served that concern.\"\"\n    - [CR2] \"**[L4]** You say he wished to spare her the shame of an early child. Putting her away ends the marriage and leaves her with child and without a husband, which spares no such shame. Taking her would cover it, and taking her is the very thing he feared to do. What removes his fear is news of the child's source, introduced by \"for\". A man who had begotten the child would have no need of that news in order to keep his own wife. Joseph's purpose shows that he did not hold the child to be his, and the angel's answer gives whose act it was.\"\n    - [CR4] \"**[L4]** His concern was her exposure, and privacy served that concern. But the thing he chose to do privily was to put her away. If the only shame were an early child of his own, parting would leave her with child and without a husband, while taking her would give the child his house. So my two sentences under X2 agree: he sought to spare her exposure, and his remedy shows that he did not hold the child to be his.\"\n\n#### CHALLENGER KEYSTONE (CK, Line 39 [DR1])\n- **Declared Keystone:** \"4. C4: Yes, Christ had a biological father, Joseph, who knew Mary his wife within the espousal: [L1] Matthew 1:19; [L2] aner (G435), husband; [L3] Genesis 4:1, Matthew 1:20, Matthew 1:24, Matthew 1:25, Acts 2:30; chain: the seed requires a man, the man named is her husband, a husband's knowing is how a wife conceives, and the withholding begins at the taking, after the child was found.\"\n- **Its Keystone Stated Later (2):**\n  40. [DR3] \"[L4] Joseph knew Mary his wife within the espousal. The footing is the seed chain in A, the husband and wife rows, the stated means, and the order in which the withholding follows the taking.\"\n  41. [DR4] \"[L4] **Yes, Christ had a biological father.** He is the fruit of David's loins according to the flesh. The man of David's house whom the account names beside Mary is Joseph, her husband, whom the rows call his father. Joseph knew Mary his wife within the espousal. The withholding runs from the taking to the birth. \"Of the Holy Ghost\" tells God's part and whose work the child is, and it stands beside that father.\"\n\n\nNo validated Class 1-4 Bad Testimony Dashboard entries were recorded for this run.\n### Judge & Enforcer Review Sign-Offs\n\nNo judge or enforcer sign-offs recorded.",
+  "engine_call_costs": [
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 4475,
+      "completion_tokens": 444,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 4475,
+      "o": 444,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCtGASoI8ZMbQKN6yKZJaxCDV4xB",
+      "elapsed_ms": 6478,
+      "finish_reason": "stop",
+      "reasoning_tokens": 87
+    },
+    {
+      "stage": "ASSUME_CHECK_R2",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 4441,
+      "completion_tokens": 8348,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 4441,
+      "o": 8348,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a238-bffc-7045-a42b-b65181b41dd5",
+      "elapsed_ms": 20233,
+      "finish_reason": "stop",
+      "reasoning_tokens": 7922
+    },
+    {
+      "stage": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 5062,
+      "completion_tokens": 3924,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_R2_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 722,
+      "o": 3924,
+      "cr": 4340,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a238-ea31-72df-843c-9d25acdb7b06",
+      "elapsed_ms": 10812,
+      "finish_reason": "stop",
+      "reasoning_tokens": 3677
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 26322,
+      "completion_tokens": 6882,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 26322,
+      "o": 6882,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCtlAs5TsjGcywXrVLxX29ORxYj6",
+      "elapsed_ms": 45839,
+      "finish_reason": "stop",
+      "reasoning_tokens": 6789
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 26367,
+      "completion_tokens": 32634,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 26367,
+      "o": 32634,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "20261223172609cf62af6defce4c3e",
+      "elapsed_ms": 231779,
+      "finish_reason": "stop",
+      "reasoning_tokens": 30926
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 23659,
+      "completion_tokens": 12138,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 23659,
+      "o": 12138,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCxVd6OLcJKtOsJrIB5vVbUNnMKO",
+      "elapsed_ms": 137006,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1010
+    },
+    {
+      "stage": "ASSUME_CHECK",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 23728,
+      "completion_tokens": 54566,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 23728,
+      "o": 54566,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a23e-86aa-740a-805b-9b204ed8935d",
+      "elapsed_ms": 135937,
+      "finish_reason": "stop",
+      "reasoning_tokens": 45871
+    },
+    {
+      "stage": "ASSUME_CHECK_FORMAT_RETRY",
+      "seat": "sol62",
+      "model": "gpt-6.2-sol",
+      "prompt_tokens": 35164,
+      "completion_tokens": 812,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_FORMAT_RETRY",
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "f": "openai",
+      "i": 11508,
+      "o": 812,
+      "cr": 23656,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCzidw0v540IPnWqYUR7jxeG0Rvd",
+      "elapsed_ms": 10327,
+      "finish_reason": "stop",
+      "reasoning_tokens": 35
+    },
+    {
+      "stage": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "seat": "ember11",
+      "model": "muse-ember-1.1",
+      "prompt_tokens": 32873,
+      "completion_tokens": 4763,
+      "cost_usd": 0,
+      "n": "ASSUME_CHECK_COPY2_FORMAT_RETRY",
+      "k": 0,
+      "m": "muse-ember-1.1",
+      "f": "other",
+      "i": 9205,
+      "o": 4763,
+      "cr": 23668,
+      "w5": 0,
+      "response_id": "chatcmpl-01a2a23e-bcc5-7706-ac10-5cf9724ea4e2",
+      "elapsed_ms": 12122,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4026
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 47412,
+      "completion_tokens": 7126,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 45618,
+      "o": 7126,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyCzv2iFvCs1PYWef5UFjUjniAH6B",
+      "elapsed_ms": 53664,
+      "finish_reason": "stop",
+      "reasoning_tokens": 7031
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 47533,
+      "completion_tokens": 14515,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 45741,
+      "o": 14515,
+      "cr": 1792,
+      "w5": 0,
+      "response_id": "20261223173231d2d5056e28da4840",
+      "elapsed_ms": 101414,
+      "finish_reason": "stop",
+      "reasoning_tokens": 14503
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 59296,
+      "completion_tokens": 4099,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 57502,
+      "o": 4099,
+      "cr": 1794,
+      "w5": 0,
+      "response_id": "chatcmpl-EyD1ZzVMwuS4mCbCnqhg8zbAZktwa",
+      "elapsed_ms": 27838,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4040
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 59469,
+      "completion_tokens": 16838,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 11981,
+      "o": 16838,
+      "cr": 47488,
+      "w5": 0,
+      "response_id": "20261223173412fec035d222b84ae3",
+      "elapsed_ms": 119174,
+      "finish_reason": "stop",
+      "reasoning_tokens": 16450
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 1,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_DEFENDER_GLM"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 1,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_DEFENDER_LUNA"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 0,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_CHALLENGER_GLM"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 0,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_CHALLENGER_LUNA"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 0,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_DEFENDER_GLM_RETRY"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA_RETRY",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA_RETRY",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 0,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_DEFENDER_LUNA_RETRY"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 0,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_CHALLENGER_GLM_RETRY"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA_RETRY",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA_RETRY",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 0,
+      "error": "WALL-16926 2(f) BUDGET CAP REACHED: running_cost=$5.031448 >= cap=$4.85 before ts74:BAD_TESTIMONY_P4_CHALLENGER_LUNA_RETRY"
+    }
+  ]
+}
