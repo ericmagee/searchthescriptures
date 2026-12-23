@@ -1,0 +1,55 @@
+{
+  "mode": "LIVE_PAID",
+  "wt_sha": "b0e98fff848b39d97d8fbec35851d23c0cfeab31",
+  "live_paid_calls_made": 1,
+  "preflight": {
+    "provider": "meta",
+    "status": 200,
+    "ok": true
+  },
+  "max_cost_usd": 0.5,
+  "cost_usd_total": 0.191484,
+  "entry_41_overall_pass": true,
+  "votes_unchanged": true,
+  "next_stage_cursor": "ENFORCERS",
+  "counts": {
+    "total_decisions": 72,
+    "pre_missing": 72,
+    "pre_missing_by_code": {
+      "MISSING_LINKS": 27,
+      "MISSING_LAYERS": 45
+    },
+    "target_ids": 72,
+    "filled_ids": 72,
+    "still_missing_ids": 0,
+    "violations": 0,
+    "whole_count": 1,
+    "error_count": 0
+  },
+  "sendback_prompt_chars": 9128,
+  "sendback_prompt_md5": "f4b77b2bdb0dcd1aaf94504cd3c2398f",
+  "elapsed_s": 111.64,
+  "usage": {
+    "input_tokens": 92508,
+    "output_tokens": 16496,
+    "cache_read_tokens": 0,
+    "reasoning_tokens": 2215,
+    "provider_cost_usd": null,
+    "estimated_cost_usd": 0.191484,
+    "cost_source": "estimated_from_rate"
+  },
+  "files": [
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_spark_run77_layers_sendback\\sent_payload_samples.json",
+      "bytes": 333733,
+      "md5": "1fe9ca22b5ade17d4ff3f70ad3a13ce5"
+    },
+    {
+      "file": "spark_run77_sendback_raw_reply.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_spark_run77_layers_sendback\\spark_run77_sendback_raw_reply.json",
+      "bytes": 113581,
+      "md5": "8717e915bb52d081104986b89fc95ae5"
+    }
+  ]
+}
