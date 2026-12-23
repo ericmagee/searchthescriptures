@@ -216,6 +216,7 @@ test('LP-3: stageAcceptPosture signs btd_backup (Luna) ONLY, zero signing for bt
   assert.equal(readerCalls[0].seat, 'btd_backup');
   assert.equal(readerCalls[0].model, 'gpt-6-luna');
   assert.equal(readerCalls[0].fam, 'openai');
+  assert.equal(readerCalls[0].timeout_ms, 120_000, 'WALL-17354 #1: btd_backup signing uses 120_000 ms timeout');
   assert.equal(readerCalls[0].temperature, undefined, 'OpenAI signing call omits temperature');
   assert.equal(readerCalls[0].messages.length, 1);
   assert.equal(readerCalls[0].messages[0].content, READER_POSTURE_D6_PROMPT);

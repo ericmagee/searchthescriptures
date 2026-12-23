@@ -759,7 +759,7 @@ export async function stageAcceptPosture(
           btdCfg.backupModel,
           btdCfg.backupFam,
           btdCfg.backupMaxCompletionTokens,
-          btdCfg.backupTimeoutMs,
+          120_000,
           transports,
         )
       : Promise.resolve(null),

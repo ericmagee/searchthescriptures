@@ -8,15 +8,20 @@ import {
   buildDashboardSignOffRetryMessage,
   buildKeystoneVsGrantsEntries,
   buildStudentBadTestimonyReportJson,
+  buildUserPromptOrder7Keystone,
+  buildUserPromptOrder7Sort,
   buildUserPromptP4Keystone,
   buildUserPromptP5Response,
   buildUserPromptStep1,
   computePhase2ConcedeCounts,
   dedupServedLexiconSheet,
   diffMissedClass1Candidates,
+  evaluateOrder7KeystoneJoin,
+  evaluateOrder7SortAgreement,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
   formatDeterministicRefusalNote,
+  extractOrder7KeystoneRefs,
   hasApprovedPartAPrompts,
   injectReaderPostureMessages,
   isOpenCloseState,
@@ -25,11 +30,19 @@ import {
   mergeStep2Decisions,
   normalizeOverlapText,
   normText,
+  ORDER7_KEYSTONE_ROW_NOT_FOUND,
+  ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+  ORDER7_V2_SORT_SYSTEM_PROMPT,
   p4ReplyNamesPageLine,
+  parseOrder7KeystoneReply,
+  parseOrder7SortReply,
   parseP4KeystoneReply,
   parseP5ResponseReply,
   PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
+  PART_A_KEYSTONE_NOT_FOUND_LABEL,
   PHASE2_D5_READER_FAIL_TEMPLATE,
+  READER_POSTURE_ACCEPT_LINE,
+  READER_POSTURE_D6_PROMPT,
   recordBackupReaderPostureFallbackWarning,
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
@@ -43,13 +56,19 @@ import {
   type BadTestimonyAttemptRecord,
   type BadTestimonyBackupAuditFlag,
   type BadTestimonyCallRecord,
+  type BadTestimonyDashboardConfig,
   type BadTestimonyDashboardState,
+  type BadTestimonyKeystoneGrantsEntry,
   type BadTestimonyMissedClass1Decision,
   type BadTestimonyRoundKey,
   type BadTestimonySendBackDecision,
+  type BadTestimonySide,
   type BadTestimonySignOffRole,
   type BadTestimonySignOffScope,
   type BadTestimonyValidationResult,
+  type Order7KeystoneSideState,
+  type Order7PostureSignState,
+  type Order7SortState,
   type Phase2KeystoneConcedeDecision,
   type Phase2LedgerEntry,
   type Phase2PendingStepState,
@@ -167,6 +186,7 @@ interface DashboardModelCallSpec {
   /** Item E (WALL-17092 #3): optional per-invocation attempt cap (default 2) and prior attempt count offset (default 0). */
   maxAttempts?: number;
   attemptOffset?: number;
+  postureTurns?: { prompt: string; reply: string; accepted: boolean };
 }
 
 /** Item 6 (`WALL-16899` / `WALL-16901`): hard per-step budget inside Vercel Pro 800s ceiling (100s safety cushion). */
@@ -225,8 +245,19 @@ async function callDashboardModelWithRetry(
       extraBody.stream = true;
       extraBody.stream_options = { include_usage: true };
     }
-    const callMessages =
-      spec.seat === 'btd_backup'
+    const messages: LlmCallRequest['messages'] = spec.postureTurns
+      ? spec.postureTurns.accepted
+        ? [
+            { role: 'system', content: spec.systemPrompt },
+            { role: 'user', content: spec.postureTurns.prompt },
+            { role: 'assistant', content: spec.postureTurns.reply },
+            { role: 'user', content: spec.userPrompt },
+          ]
+        : [
+            { role: 'system', content: `${spec.postureTurns.prompt}\n\n${spec.systemPrompt}` },
+            { role: 'user', content: spec.userPrompt },
+          ]
+      : spec.seat === 'btd_backup'
         ? injectReaderPostureMessages(
             [
               { role: 'system', content: applyBackupReaderSystemAdditions(spec.systemPrompt) },
@@ -238,6 +269,9 @@ async function callDashboardModelWithRetry(
             { role: 'system', content: spec.systemPrompt },
             { role: 'user', content: spec.userPrompt },
           ];
+    const cacheStem = spec.postureTurns
+      ? `${cp.run_token}:btd:${spec.seat}:${spec.role.toLowerCase()}`
+      : `${cp.run_token}:btd:${spec.role.toLowerCase()}`;
     const req: LlmCallRequest = {
       stage: attemptNum === 1 ? spec.stage : `${spec.stage}_RETRY`,
       seat: spec.seat,
@@ -248,10 +282,10 @@ async function callDashboardModelWithRetry(
       timeout_ms: boundedTimeoutMs,
       // Below 60 s the transport sets no deadline of its own, so the step's deadline goes with every call.
       stepDeadlineMs: effectiveDeadlineMs - 5_000,
-      cache_key: `${cp.run_token}:btd:${spec.role.toLowerCase()}:${attemptNum}`,
-      conv_id: `${cp.run_token}:btd:${spec.role.toLowerCase()}`,
+      cache_key: `${cacheStem}:${attemptNum}`,
+      conv_id: cacheStem,
       extra_body: extraBody,
-      messages: callMessages,
+      messages,
     };
 
     try {
@@ -895,6 +929,45 @@ export async function stageBadTestimonyDashboard(
       sign_offs: [],
       completed_at: new Date().toISOString(),
     };
+    if (cfg.order7KeystoneConcedeEnabled && keystoneGrantsEntries.length > 0 && transports?.llm) {
+      const addedCosts: CallCostEntry[] = [];
+      const warnings: string[] = [];
+      const readingNotes: string[] = [];
+      const o7 = await runOrder7AfterRound4({
+        cp,
+        transports,
+        cfg,
+        prevDash: cp.bad_testimony_dashboard,
+        keystoneGrantsEntries,
+        rounds: roundsRec,
+        addedCosts,
+        warnings,
+        readingNotes,
+        entryReadingRun: false,
+      });
+      const { entered_conceded_links } = computePhase2ConcedeCounts([], o7.keystoneDecisions, {
+        concedeByCountEnabled: cfg.concedeByCountEnabled,
+        order7KeystoneConcedeEnabled: true,
+        rounds: roundsRec,
+      });
+      const standaloneOrder7State: BadTestimonyDashboardState = {
+        ...partAOnlyState,
+        status: 'COMPLETED',
+        warnings,
+        phase2_ledger: [],
+        phase2_entered_conceded: entered_conceded_links,
+        phase2_reading_notes: readingNotes,
+        order7_posture: o7.order7Posture,
+        order7_sort: o7.order7Sort,
+        order7_keystone: o7.order7Keystone,
+      };
+      return {
+        ...cp,
+        bad_testimony_dashboard: standaloneOrder7State,
+        call_costs: [...cp.call_costs, ...addedCosts],
+        stage_cursor: 'PANEL_BUILD',
+      };
+    }
     return {
       ...cp,
       bad_testimony_dashboard: partAOnlyState,
@@ -1374,8 +1447,8 @@ export async function stagePhase2ReadingsStep1(
     });
     const runP4InStep2 =
       afterRound === 4 &&
-      Boolean(String(prompts.keystoneP4Prompt || '').trim()) &&
-      keystoneGrantsEntries.length > 0;
+      keystoneGrantsEntries.length > 0 &&
+      (cfg.order7KeystoneConcedeEnabled || Boolean(String(prompts.keystoneP4Prompt || '').trim()));
     const failedState: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
@@ -1402,6 +1475,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+      ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+      ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1488,6 +1564,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+      ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+      ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1845,6 +1924,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+      ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+      ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
       ...(factsMarkedNotStated.length > 0
         ? { facts_marked_not_stated: factsMarkedNotStated }
         : prevDash?.facts_marked_not_stated
@@ -1908,6 +1990,9 @@ export async function stagePhase2ReadingsStep1(
     phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
     phase2_reading_notes: readingNotes,
     phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+    ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
+    ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
+    ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
     ...(factsMarkedNotStated.length > 0
       ? { facts_marked_not_stated: factsMarkedNotStated }
       : prevDash?.facts_marked_not_stated
@@ -1989,8 +2074,8 @@ export async function stagePhase2ReadingsStep2(
 
   const hasP4Work =
     afterRound === 4 &&
-    Boolean(String(prompts.keystoneP4Prompt || '').trim()) &&
-    keystoneGrantsEntries.length > 0;
+    keystoneGrantsEntries.length > 0 &&
+    (cfg.order7KeystoneConcedeEnabled || Boolean(String(prompts.keystoneP4Prompt || '').trim()));
 
   const persistedFactsNotStated: string[] | undefined =
     pending.facts_marked_not_stated !== undefined
@@ -2005,13 +2090,37 @@ export async function stagePhase2ReadingsStep2(
             .filter(Boolean)
         : prevDash.facts_marked_not_stated;
 
-  const finalizeStep2 = (
+  const finalizeStep2 = async (
     finalLedger: Phase2LedgerEntry[],
     keystoneDecisions: Phase2KeystoneConcedeDecision[],
     overrides?: Partial<BadTestimonyDashboardState>,
-  ): DebateCheckpoint => {
+  ): Promise<DebateCheckpoint> => {
+    let r3Order7Overrides: Partial<BadTestimonyDashboardState> = {};
+    if (
+      afterRound === 3 &&
+      cfg.order7KeystoneConcedeEnabled &&
+      cp.assume_check &&
+      !cp.assume_check.skipped &&
+      (cp.assume_check.both_not_stated || []).length > 0 &&
+      !overrides?.order7_sort
+    ) {
+      const o7SortRes = await runOrder7PostureAndSort({
+        cp: cappedCp,
+        transports,
+        cfg,
+        prevDash,
+        addedCosts,
+        warnings,
+        stepDeadlineMs,
+      });
+      r3Order7Overrides = {
+        order7_posture: o7SortRes.order7Posture,
+        order7_sort: o7SortRes.order7Sort,
+      };
+    }
     const { entered_conceded_links } = computePhase2ConcedeCounts(finalLedger, keystoneDecisions, {
       concedeByCountEnabled: cfg.concedeByCountEnabled,
+      order7KeystoneConcedeEnabled: cfg.order7KeystoneConcedeEnabled,
       rounds: cappedRounds,
     });
     const updatedState: BadTestimonyDashboardState = {
@@ -2030,6 +2139,7 @@ export async function stagePhase2ReadingsStep2(
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
       completed_at: afterRound === 4 ? new Date().toISOString() : null,
+      ...r3Order7Overrides,
       ...overrides,
     };
     if (cfg.studentViewEnabled) {
@@ -2080,10 +2190,10 @@ export async function stagePhase2ReadingsStep2(
     };
   };
 
-  const abortOnReaderFailure = (
+  const abortOnReaderFailure = async (
     reasonWarning: string,
     overrides?: Partial<BadTestimonyDashboardState>,
-  ): DebateCheckpoint => {
+  ): Promise<DebateCheckpoint> => {
     if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
     warnings.push(reasonWarning);
     if (hasP4Work) {
@@ -2371,7 +2481,28 @@ export async function stagePhase2ReadingsStep2(
 
   // Sub-phase P4 (after Round 4 only): runs in its own bounded step, including `other_side_called_grants` (Item 14).
   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
-  if (hasP4Work) {
+  let order7Overrides: Partial<BadTestimonyDashboardState> = {};
+  if (hasP4Work && cfg.order7KeystoneConcedeEnabled) {
+    const o7 = await runOrder7AfterRound4({
+      cp: cappedCp,
+      transports,
+      cfg,
+      prevDash,
+      keystoneGrantsEntries,
+      rounds: cappedRounds,
+      addedCosts,
+      warnings,
+      readingNotes,
+      entryReadingRun: true,
+      stepDeadlineMs,
+    });
+    keystoneDecisions.push(...o7.keystoneDecisions);
+    order7Overrides = {
+      order7_posture: o7.order7Posture,
+      order7_sort: o7.order7Sort,
+      order7_keystone: o7.order7Keystone,
+    };
+  } else if (hasP4Work) {
     recordBackupReaderPostureFallbackWarning(
       cp.reader_posture_exchanges?.btd_backup,
       cfg.backupModel,
@@ -2582,7 +2713,650 @@ export async function stagePhase2ReadingsStep2(
     }
   }
 
-  return finalizeStep2(ledger, keystoneDecisions);
+  return finalizeStep2(ledger, keystoneDecisions, order7Overrides);
+}
+
+// ============================================================================
+// Order 7: Dedicated Dual terra-C / terra-D Posture, Sort, and Keystone Join
+// (WALL-17293..17303)
+// ============================================================================
+
+async function signSingleOrder7ReaderOnce(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  cfg: BadTestimonyDashboardConfig;
+  seat: 'terra-C' | 'terra-D';
+  addedCosts: CallCostEntry[];
+  stepDeadlineMs: number;
+}): Promise<{ accepted: boolean; reply: string }> {
+  const { cp, transports, cfg, seat, addedCosts, stepDeadlineMs } = params;
+  const stage = seat === 'terra-C' ? 'ACCEPT_READER_POSTURE_ORDER7_TERRA_C' : 'ACCEPT_READER_POSTURE_ORDER7_TERRA_D';
+  const { timeoutMs } = computeBoundedAttemptTimeoutMs(120_000, stepDeadlineMs, Date.now());
+  const t0 = Date.now();
+  try {
+    const res = await transports.llm.call({
+      stage,
+      seat,
+      fam: cfg.order7Fam,
+      model: cfg.order7Model,
+      max_tokens: 4096,
+      timeout_ms: timeoutMs,
+      stepDeadlineMs: stepDeadlineMs - 5_000,
+      cache_key: `${cp.run_token}:order7:sign:${seat}`,
+      conv_id: `${cp.run_token}:order7:sign:${seat}`,
+      messages: [{ role: 'user', content: READER_POSTURE_D6_PROMPT }],
+    });
+    addedCosts.push(toDashboardCallCostEntry(stage, seat, cfg.order7Model, res));
+    const reply = String(res.text || '').trim();
+    return {
+      accepted: reply.includes(READER_POSTURE_ACCEPT_LINE),
+      reply,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    addedCosts.push(toDashboardFailedCallCostEntry(stage, seat, cfg.order7Model, Date.now() - t0, msg));
+    return { accepted: false, reply: '' };
+  }
+}
+
+/** A lost or unaccepted signing is asked once more, when the step still has time for it. */
+async function signSingleOrder7Reader(
+  params: Parameters<typeof signSingleOrder7ReaderOnce>[0],
+): Promise<{ accepted: boolean; reply: string }> {
+  const first = await signSingleOrder7ReaderOnce(params);
+  if (first.accepted || params.stepDeadlineMs - Date.now() < 30_000) return first;
+  const second = await signSingleOrder7ReaderOnce(params);
+  return second.accepted || !first.reply ? second : first;
+}
+
+export async function ensureOrder7PostureSigned(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  cfg: BadTestimonyDashboardConfig;
+  prevDash?: BadTestimonyDashboardState | null;
+  addedCosts: CallCostEntry[];
+  stepDeadlineMs?: number;
+}): Promise<Order7PostureSignState> {
+  const stored = params.prevDash?.order7_posture;
+  if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
+    return stored;
+  }
+  const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+  const [cSign, dSign] = await Promise.all([
+    stored?.terra_c_accepted ? { accepted: true, reply: stored.terra_c_reply } : signSingleOrder7Reader({
+      cp: params.cp,
+      transports: params.transports,
+      cfg: params.cfg,
+      seat: 'terra-C',
+      addedCosts: params.addedCosts,
+      stepDeadlineMs: effectiveDeadlineMs,
+    }),
+    stored?.terra_d_accepted ? { accepted: true, reply: stored.terra_d_reply } : signSingleOrder7Reader({
+      cp: params.cp,
+      transports: params.transports,
+      cfg: params.cfg,
+      seat: 'terra-D',
+      addedCosts: params.addedCosts,
+      stepDeadlineMs: effectiveDeadlineMs,
+    }),
+  ]);
+  return {
+    terra_c_accepted: cSign.accepted,
+    terra_c_reply: cSign.reply,
+    terra_d_accepted: dSign.accepted,
+    terra_d_reply: dSign.reply,
+  };
+}
+
+export async function runOrder7PostureAndSort(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  cfg: BadTestimonyDashboardConfig;
+  prevDash?: BadTestimonyDashboardState | null;
+  addedCosts: CallCostEntry[];
+  warnings: string[];
+  stepDeadlineMs?: number;
+}): Promise<{ order7Posture: Order7PostureSignState | null; order7Sort: Order7SortState }> {
+  const { cp, transports, cfg, prevDash, addedCosts, warnings } = params;
+  const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+  const topic = String(cp.request?.topic || '').trim();
+  const rawFacts: Array<{ side: BadTestimonySide; fact: string; reason?: string | null }> =
+    cp.assume_check && !cp.assume_check.skipped
+      ? (cp.assume_check.both_not_stated || [])
+          .map(x => {
+            const rawSide = String((x as { side?: string }).side || '').trim().toUpperCase();
+            const side: BadTestimonySide | null =
+              rawSide === 'DEFENDER' ? 'DEFENDER' : rawSide === 'CHALLENGER' ? 'CHALLENGER' : null;
+            const fact = String((x as { fact?: string }).fact || '').trim();
+            const reason = String((x as { reason?: string | null }).reason || '').trim() || null;
+            return side && fact ? { side, fact, reason } : null;
+          })
+          .filter((x): x is { side: BadTestimonySide; fact: string; reason: string | null } => x !== null)
+      : [];
+
+  const { userPrompt, factsHash, orderedFacts } = buildUserPromptOrder7Sort(topic, rawFacts);
+  if (orderedFacts.length === 0) {
+    return {
+      order7Posture: prevDash?.order7_posture ?? null,
+      order7Sort: evaluateOrder7SortAgreement({
+        topic,
+        factsHash,
+        orderedFacts: [],
+        terraCStatus: 'SKIPPED',
+        terraDStatus: 'SKIPPED',
+        terraCItems: [],
+        terraDItems: [],
+      }),
+    };
+  }
+  if (
+    prevDash?.order7_sort &&
+    prevDash.order7_sort.facts_hash === factsHash &&
+    prevDash.order7_sort.status === 'COMPLETED'
+  ) {
+    return {
+      order7Posture: prevDash.order7_posture ?? null,
+      order7Sort: prevDash.order7_sort,
+    };
+  }
+
+  const order7Posture = await ensureOrder7PostureSigned({
+    cp,
+    transports,
+    cfg,
+    prevDash,
+    addedCosts,
+    stepDeadlineMs: effectiveDeadlineMs,
+  });
+
+  const [cRes, dRes] = await Promise.all([
+    callDashboardModelWithRetry(
+      cp,
+      transports,
+      {
+        role: 'ORDER7_SORT',
+        stage: 'ORDER7_SORT_TERRA_C',
+        seat: 'terra-C',
+        model: cfg.order7Model,
+        fam: cfg.order7Fam,
+        maxTokens: cfg.order7MaxCompletionTokens,
+        temperature: null,
+        timeoutMs: cfg.order7TimeoutMs,
+        stream: false,
+        systemPrompt: ORDER7_V2_SORT_SYSTEM_PROMPT,
+        userPrompt,
+        requiredArrayKey: 'items',
+        postureTurns: {
+          prompt: READER_POSTURE_D6_PROMPT,
+          reply: order7Posture.terra_c_reply,
+          accepted: order7Posture.terra_c_accepted,
+        },
+      },
+      addedCosts,
+      effectiveDeadlineMs,
+    ),
+    callDashboardModelWithRetry(
+      cp,
+      transports,
+      {
+        role: 'ORDER7_SORT',
+        stage: 'ORDER7_SORT_TERRA_D',
+        seat: 'terra-D',
+        model: cfg.order7Model,
+        fam: cfg.order7Fam,
+        maxTokens: cfg.order7MaxCompletionTokens,
+        temperature: null,
+        timeoutMs: cfg.order7TimeoutMs,
+        stream: false,
+        systemPrompt: ORDER7_V2_SORT_SYSTEM_PROMPT,
+        userPrompt,
+        requiredArrayKey: 'items',
+        postureTurns: {
+          prompt: READER_POSTURE_D6_PROMPT,
+          reply: order7Posture.terra_d_reply,
+          accepted: order7Posture.terra_d_accepted,
+        },
+      },
+      addedCosts,
+      effectiveDeadlineMs,
+    ),
+  ]);
+
+  const order7Sort = evaluateOrder7SortAgreement({
+    topic,
+    factsHash,
+    orderedFacts,
+    terraCStatus: cRes.record.attempt_status,
+    terraDStatus: dRes.record.attempt_status,
+    terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7SortReply(cRes.parsedObj) : [],
+    terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7SortReply(dRes.parsedObj) : [],
+  });
+  if (order7Sort.status === 'INCOMPLETE') {
+    warnings.push(
+      `Order 7 dual SORT incomplete (terra-C=${cRes.record.attempt_status}: ${cRes.record.error || 'ok'}; terra-D=${dRes.record.attempt_status}: ${dRes.record.error || 'ok'}).`,
+    );
+  }
+  return { order7Posture, order7Sort };
+}
+
+/** WALL-17348 F5: query kjv_verses with 1 retry on failure so a transient DB error never prints NOT FOUND. */
+async function readOrder7VersesWithOneRetry(
+  readVersesByRefs: NonNullable<OrchestratorTransports['db']['readVersesByRefs']>,
+  refs: Array<{ book: string; chapter: number; verse: number }>,
+): Promise<
+  | { ok: true; rows: Array<{ book: string; chapter: number; verse: number; text: string }> }
+  | { ok: false; error: string }
+> {
+  let lastErr = 'unknown error';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const rows = (await readVersesByRefs(refs)) || [];
+      return { ok: true, rows };
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : String(err);
+    }
+  }
+  return { ok: false, error: lastErr };
+}
+
+export async function runOrder7AfterRound4(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  cfg: BadTestimonyDashboardConfig;
+  prevDash?: BadTestimonyDashboardState | null;
+  keystoneGrantsEntries: BadTestimonyKeystoneGrantsEntry[];
+  rounds: Record<string, string | undefined>;
+  addedCosts: CallCostEntry[];
+  warnings: string[];
+  readingNotes: string[];
+  entryReadingRun: boolean;
+  stepDeadlineMs?: number;
+}): Promise<{
+  order7Posture: Order7PostureSignState | null;
+  order7Sort: Order7SortState;
+  order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>>;
+  keystoneDecisions: Phase2KeystoneConcedeDecision[];
+}> {
+  const {
+    cp,
+    transports,
+    cfg,
+    prevDash,
+    keystoneGrantsEntries,
+    rounds,
+    addedCosts,
+    warnings,
+    readingNotes,
+  } = params;
+  const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+  const entriesEntered =
+    params.entryReadingRun && !readingNotes.some(n => n.startsWith('READING AFTER ROUND 4: NOT COMPLETE.'));
+  const pushKeystoneNotComplete = (side: BadTestimonySide): void => {
+    const note = `KEYSTONE CHECK AFTER ROUND 4 (${side}): NOT COMPLETE. Nothing is conceded from it.${entriesEntered ? ' The entries of that reading were entered, and their headings and counts include them.' : ''}`;
+    if (!readingNotes.includes(note)) readingNotes.push(note);
+  };
+
+  const { order7Posture: initialPosture, order7Sort } = await runOrder7PostureAndSort({
+    cp,
+    transports,
+    cfg,
+    prevDash,
+    addedCosts,
+    warnings,
+    stepDeadlineMs: effectiveDeadlineMs,
+  });
+
+  const order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>> = {};
+  const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
+
+  if (order7Sort.status === 'INCOMPLETE') {
+    // WALL-17299 #2(b) + WALL-17354 F7: Lost reading on SORT enters nothing and prints live M1 keystone-not-complete notice per side.
+    for (const ke of keystoneGrantsEntries) pushKeystoneNotComplete(ke.side);
+    return { order7Posture: initialPosture, order7Sort, order7Keystone, keystoneDecisions };
+  }
+
+  let order7Posture = initialPosture;
+  const sidesToAsk = keystoneGrantsEntries.filter(
+    ke => (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+  );
+  if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
+    order7Posture = await ensureOrder7PostureSigned({
+      cp,
+      transports,
+      cfg,
+      prevDash: order7Posture
+        ? ({ ...(prevDash || {}), order7_posture: order7Posture } as BadTestimonyDashboardState)
+        : prevDash,
+      addedCosts,
+      stepDeadlineMs: effectiveDeadlineMs,
+    });
+  }
+
+  await Promise.all(
+    keystoneGrantsEntries.map(async ke => {
+      const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
+      if (sideLineFacts.length === 0) {
+        // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).
+        order7Keystone[ke.side] = {
+          side: ke.side,
+          keystone_id: ke.keystone_id,
+          line_facts: [],
+          status: 'SKIPPED_NO_LINE_FACTS',
+          terra_c_status: 'SKIPPED',
+          terra_d_status: 'SKIPPED',
+          joined_lines: [],
+          disputed_lines: [],
+        };
+        return;
+      }
+      const candidateLines = [
+        ...ke.grants,
+        ...ke.other_side_called_grants,
+        ...ke.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line })),
+      ].sort((a, b) => a.num - b.num);
+      if (candidateLines.length === 0) {
+        order7Keystone[ke.side] = {
+          side: ke.side,
+          keystone_id: ke.keystone_id,
+          line_facts: [...sideLineFacts],
+          status: 'SKIPPED_NO_LINES',
+          terra_c_status: 'SKIPPED',
+          terra_d_status: 'SKIPPED',
+          joined_lines: [],
+          disputed_lines: [],
+        };
+        return;
+      }
+
+      const otherKe = keystoneGrantsEntries.find(o => o.side !== ke.side) || null;
+      const otherRefs =
+        otherKe && otherKe.keystone_line !== PART_A_KEYSTONE_NOT_FOUND_LABEL
+          ? extractOrder7KeystoneRefs(otherKe.keystone_line)
+          : [];
+      const otherKjvMap = new Map<string, string>();
+      const cpKjv = buildCheckpointKjvAndLexiconMaps(cp).kjvMap;
+      for (const [k, v] of cpKjv.entries()) {
+        otherKjvMap.set(k.toLowerCase(), v);
+      }
+      if (otherRefs.length > 0 && transports.db?.readVersesByRefs) {
+        const lookupRes = await readOrder7VersesWithOneRetry(
+          transports.db.readVersesByRefs,
+          otherRefs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })),
+        );
+        if (lookupRes.ok) {
+          for (const row of lookupRes.rows) {
+            if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+              const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+              otherKjvMap.set(key, String(row.text).trim());
+            }
+          }
+        } else {
+          warnings.push(
+            `Order 7 kjv_verses lookup failed after retry for ${ke.side} other-keystone rows: ${lookupRes.error.slice(0, 200)}`,
+          );
+          const hasMissingOtherRef = otherRefs.some(
+            r => !otherKjvMap.has(r.key) && !otherKjvMap.has(r.ref.toLowerCase()),
+          );
+          if (hasMissingOtherRef) {
+            order7Keystone[ke.side] = {
+              side: ke.side,
+              keystone_id: ke.keystone_id,
+              line_facts: [...sideLineFacts],
+              status: 'INCOMPLETE',
+              terra_c_status: 'SKIPPED',
+              terra_d_status: 'SKIPPED',
+              joined_lines: [],
+              disputed_lines: [],
+            };
+            pushKeystoneNotComplete(ke.side);
+            return;
+          }
+        }
+      }
+      const userPrompt = buildUserPromptOrder7Keystone(
+        ke.side,
+        ke,
+        rounds,
+        otherKe,
+        sideLineFacts,
+        otherKjvMap,
+      );
+      const posture = order7Posture!;
+
+      const [cRes, dRes] = await Promise.all([
+        callDashboardModelWithRetry(
+          cp,
+          transports,
+          {
+            role: 'ORDER7_KEYSTONE',
+            stage: `ORDER7_KEYSTONE_${ke.side}_TERRA_C`,
+            seat: 'terra-C',
+            model: cfg.order7Model,
+            fam: cfg.order7Fam,
+            maxTokens: cfg.order7MaxCompletionTokens,
+            temperature: null,
+            timeoutMs: cfg.order7TimeoutMs,
+            stream: false,
+            systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+            userPrompt,
+            requiredArrayKey: 'items',
+            postureTurns: {
+              prompt: READER_POSTURE_D6_PROMPT,
+              reply: posture.terra_c_reply,
+              accepted: posture.terra_c_accepted,
+            },
+          },
+          addedCosts,
+          effectiveDeadlineMs,
+        ),
+        callDashboardModelWithRetry(
+          cp,
+          transports,
+          {
+            role: 'ORDER7_KEYSTONE',
+            stage: `ORDER7_KEYSTONE_${ke.side}_TERRA_D`,
+            seat: 'terra-D',
+            model: cfg.order7Model,
+            fam: cfg.order7Fam,
+            maxTokens: cfg.order7MaxCompletionTokens,
+            temperature: null,
+            timeoutMs: cfg.order7TimeoutMs,
+            stream: false,
+            systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+            userPrompt,
+            requiredArrayKey: 'items',
+            postureTurns: {
+              prompt: READER_POSTURE_D6_PROMPT,
+              reply: posture.terra_d_reply,
+              accepted: posture.terra_d_accepted,
+            },
+          },
+          addedCosts,
+          effectiveDeadlineMs,
+        ),
+      ]);
+
+      let terraCItems =
+        cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [];
+      let terraDItems =
+        dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [];
+
+      // WALL-17348 F3: retry missing numbered lines once via completeNumberedReaderReply before judging completeness.
+      if (cRes.record.attempt_status === 'OK' && dRes.record.attempt_status === 'OK') {
+        const expectedOrder7Nums = [...new Set(candidateLines.map(c => c.num))].sort((a, b) => a - b);
+        const buildMissingOrder7Prompt = (missingNums: number[]): string => {
+          const missingSet = new Set(missingNums);
+          const filteredKe = {
+            ...ke,
+            grants: ke.grants.filter(g => missingSet.has(g.num)),
+            other_side_called_grants: ke.other_side_called_grants.filter(g => missingSet.has(g.num)),
+            later_restated_keystone_lines: ke.later_restated_keystone_lines.filter(r =>
+              missingSet.has(r.num),
+            ),
+          };
+          return buildUserPromptOrder7Keystone(
+            ke.side,
+            filteredKe,
+            rounds,
+            otherKe,
+            sideLineFacts,
+            otherKjvMap,
+          );
+        };
+        const [cCompleted, dCompleted] = await Promise.all([
+          completeNumberedReaderReply({
+            cp,
+            transports,
+            expectedNums: expectedOrder7Nums,
+            initialParsedObj: cRes.parsedObj,
+            parseReply: parseOrder7KeystoneReply,
+            buildMissingUserPrompt: buildMissingOrder7Prompt,
+            retrySpec: {
+              role: 'ORDER7_KEYSTONE',
+              stage: `ORDER7_KEYSTONE_${ke.side}_TERRA_C_MISSING`,
+              seat: 'terra-C',
+              model: cfg.order7Model,
+              fam: cfg.order7Fam,
+              maxTokens: cfg.order7MaxCompletionTokens,
+              temperature: null,
+              timeoutMs: cfg.order7TimeoutMs,
+              stream: false,
+              systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+              requiredArrayKey: 'items',
+              postureTurns: {
+                prompt: READER_POSTURE_D6_PROMPT,
+                reply: posture.terra_c_reply,
+                accepted: posture.terra_c_accepted,
+              },
+            },
+            addedCosts,
+            stepDeadlineMs: effectiveDeadlineMs,
+          }),
+          completeNumberedReaderReply({
+            cp,
+            transports,
+            expectedNums: expectedOrder7Nums,
+            initialParsedObj: dRes.parsedObj,
+            parseReply: parseOrder7KeystoneReply,
+            buildMissingUserPrompt: buildMissingOrder7Prompt,
+            retrySpec: {
+              role: 'ORDER7_KEYSTONE',
+              stage: `ORDER7_KEYSTONE_${ke.side}_TERRA_D_MISSING`,
+              seat: 'terra-D',
+              model: cfg.order7Model,
+              fam: cfg.order7Fam,
+              maxTokens: cfg.order7MaxCompletionTokens,
+              temperature: null,
+              timeoutMs: cfg.order7TimeoutMs,
+              stream: false,
+              systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+              requiredArrayKey: 'items',
+              postureTurns: {
+                prompt: READER_POSTURE_D6_PROMPT,
+                reply: posture.terra_d_reply,
+                accepted: posture.terra_d_accepted,
+              },
+            },
+            addedCosts,
+            stepDeadlineMs: effectiveDeadlineMs,
+          }),
+        ]);
+        terraCItems = [...cCompleted.byNum.values()];
+        terraDItems = [...dCompleted.byNum.values()];
+      }
+
+      const evaluated = evaluateOrder7KeystoneJoin({
+        side: ke.side,
+        keystoneEntry: ke,
+        candidateLines,
+        lineFacts: sideLineFacts,
+        rounds,
+        terraCStatus: cRes.record.attempt_status,
+        terraDStatus: dRes.record.attempt_status,
+        terraCItems,
+        terraDItems,
+        otherKeystoneRefs: otherRefs,
+      });
+
+      // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)
+      // cited by either reader on every joined line with 1 retry; if lookup fails again, omit the added
+      // [L1] line rather than printing a false "NOT FOUND IN THE KING JAMES TEXT".
+      if (evaluated.sideState.joined_lines.length > 0) {
+        const missingL1Refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+        const seenMissing = new Set<string>();
+        for (const jl of evaluated.sideState.joined_lines) {
+          for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+            for (const r of extractOrder7KeystoneRefs(src)) {
+              if (!otherKjvMap.has(r.key) && !seenMissing.has(r.key)) {
+                seenMissing.add(r.key);
+                missingL1Refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, key: r.key });
+              }
+            }
+          }
+        }
+        const failedL1Keys = new Set<string>();
+        if (missingL1Refs.length > 0 && transports.db?.readVersesByRefs) {
+          const lookupRes = await readOrder7VersesWithOneRetry(
+            transports.db.readVersesByRefs,
+            missingL1Refs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })),
+          );
+          if (lookupRes.ok) {
+            for (const row of lookupRes.rows) {
+              if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+                const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+                otherKjvMap.set(key, String(row.text).trim());
+              }
+            }
+          } else {
+            warnings.push(
+              `Order 7 kjv_verses [L1] lookup failed after retry for ${ke.side}: ${lookupRes.error.slice(0, 200)}`,
+            );
+            for (const r of missingL1Refs) failedL1Keys.add(r.key);
+          }
+        }
+        for (const jl of evaluated.sideState.joined_lines) {
+          const seenL1 = new Set<string>();
+          const l1Entries: Array<{ ref: string; text: string }> = [];
+          const l1FailedKeys: string[] = [];
+          for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+            for (const r of extractOrder7KeystoneRefs(src)) {
+              if (seenL1.has(r.key)) continue;
+              seenL1.add(r.key);
+              const found = otherKjvMap.get(r.key) || otherKjvMap.get(r.ref.toLowerCase());
+              if (found) {
+                l1Entries.push({ ref: r.ref, text: found });
+              } else if (failedL1Keys.has(r.key)) {
+                l1FailedKeys.push(r.key);
+              } else {
+                l1Entries.push({ ref: r.ref, text: ORDER7_KEYSTONE_ROW_NOT_FOUND });
+              }
+            }
+          }
+          if (l1Entries.length > 0) {
+            jl.l1_kjv_verses = l1Entries;
+          }
+          if (l1FailedKeys.length > 0) {
+            jl.l1_kjv_lookup_failed_keys = l1FailedKeys;
+          }
+        }
+      }
+
+      order7Keystone[ke.side] = evaluated.sideState;
+      warnings.push(...evaluated.warnings);
+      if (evaluated.sideState.status === 'INCOMPLETE') {
+        pushKeystoneNotComplete(ke.side);
+        warnings.push(
+          `Order 7 KEYSTONE after Round 4 incomplete for ${ke.side} (terra-C=${cRes.record.attempt_status}: ${
+            cRes.record.error || 'ok'
+          }; terra-D=${dRes.record.attempt_status}: ${dRes.record.error || 'ok'}).`,
+        );
+      } else if (evaluated.decision) {
+        keystoneDecisions.push(evaluated.decision);
+      }
+    }),
+  );
+
+  return { order7Posture, order7Sort, order7Keystone, keystoneDecisions };
 }
 
 /**

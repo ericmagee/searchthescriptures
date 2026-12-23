@@ -51,6 +51,28 @@ export const DEFAULT_BAD_TESTIMONY_ADMIN_TEMPERATURE = 0;
 export const DEFAULT_BAD_TESTIMONY_ADMIN_TIMEOUT_MS = 720_000;
 export const DEFAULT_BAD_TESTIMONY_BACKUP_MAX_COMPLETION_TOKENS = 128_000;
 export const DEFAULT_BAD_TESTIMONY_BACKUP_TIMEOUT_MS = 480_000;
+export const DEFAULT_ORDER7_KEYSTONE_MODEL = 'gpt-6.1-terra';
+export const DEFAULT_ORDER7_KEYSTONE_FAM: ProviderFamily = 'openai';
+export const DEFAULT_ORDER7_KEYSTONE_MAX_COMPLETION_TOKENS = 64_000;
+export const DEFAULT_ORDER7_KEYSTONE_TIMEOUT_MS = 480_000;
+
+/** Exact verbatim Order 7 v2 SORT prompt (git 5e50e2664, md5 ee4970c6422d1dc5843fcf88dd873b1d). */
+export const ORDER7_V2_SORT_SYSTEM_PROMPT = [
+  'Use ONLY the 1611 King James Version, the exact words placed in the debate record, the served lexicon sheet, and the definitions and rules given here. Suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.',
+  'This is more about comprehension than word counting.',
+  'Here is the topic of a debate, and numbered facts. Each fact is one that a side\'s step takes for granted. Two checks found that no row that side quoted states it. Rows are laid under a fact where the check laid them. The sides are not named, and the same rule holds for both. Read each fact for what it means, and sort it.',
+  '`LINE`: the fact is that a named person is of a house, tribe or line, or of its seed, and that person is not the one whose father or line the topic asks about.',
+  '`STATED`: the fact is a LINE fact, and a row laid under it says of that same person what the fact says.',
+  '`OTHER`: every other fact. A fact on how seed, flesh, a house or a line reaches the one the topic asks about is OTHER, whoever it passes through. A begetting, a knowing or any other act is OTHER. The meaning of a word or of a row is OTHER.',
+  'L4 field length MAX is 130 char. Return strict JSON and nothing else: {"items":[{"num":<n>,"sort":"LINE|STATED|OTHER","person":"<the named person, or NONE>","layers":{"l1":"<the row that bears on the fact, or NOT LAID>","l2":"...","l3":"...","l4":"<why, resting on at least two of the lower layers shown, or on the words of the fact where no row is laid>"}}]}',
+].join('\n');
+
+/** Exact verbatim Order 7 v2 KEYSTONE prompt (git 5e50e2664, md5 e55c3930fe87f05d55d14173799cc19b). */
+export const ORDER7_V2_KEYSTONE_SYSTEM_PROMPT = [
+  'Use ONLY the 1611 King James Version, the exact words placed in the debate record, the served lexicon sheet, and the definitions and rules given here. Suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.',
+  'This is more about comprehension than word counting.',
+  'Here is a side\'s keystone, whole, the other side\'s keystone, whole, and numbered lines of the first side, each whole with its round tag and the paragraph it stands in. KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. Words quoted from the other side are not that side\'s own words. For each line: does it speak against the keystone or agree with the other side against it? Numbered facts of that side are also given: facts its steps take for granted, which two checks found stated in no row it quoted. Then give two more answers for each line. `grants`: does the line affirm, as that side\'s own position, what a row laid at [L1] or [L3] in the other side\'s keystone says? A line that only quotes or cites the row, and does not say that side holds it, is NO. The row alone is judged: a line that affirms what the row says is YES, even where the same line denies the other side\'s keystone. `fact`: the number of the fact that side must take for granted to hold this line beside its own keystone, or null where it holds the two together without any of them. L4 field length MAX is 130 char. Return strict JSON and nothing else: {"items":[{"num":<n>,"answer":"YES|NO","grants":"YES|NO","fact":<n or null>,"line":"<whole>","layers":{"l1":"...","l2":"...","l3":"...","l4":"<why `grants` and `fact` are answered so, resting on at least two of the lower layers shown>"}}]}',
+].join('\n');
 
 // ============================================================================
 // Step 2 (`WALL-16732`, operator-approved 16:05 CST 2026-12-22):
@@ -371,10 +393,13 @@ export interface BadTestimonyDashboardConfig {
   concedeByCountEnabled: boolean;
   debatersEntriesEnabled: boolean;
   studentViewEnabled: boolean;
+  order7KeystoneConcedeEnabled: boolean;
   adminModel: string;
   adminFam: ProviderFamily;
   backupModel: string;
   backupFam: ProviderFamily;
+  order7Model: string;
+  order7Fam: ProviderFamily;
   maxSendBackPasses: number;
   maxSignOffRetries: number;
   adminMaxTokens: number;
@@ -382,6 +407,8 @@ export interface BadTestimonyDashboardConfig {
   adminTimeoutMs: number;
   backupMaxCompletionTokens: number;
   backupTimeoutMs: number;
+  order7MaxCompletionTokens: number;
+  order7TimeoutMs: number;
   prompts: BadTestimonyDashboardPrompts | null;
 }
 
@@ -587,13 +614,113 @@ export interface BadTestimonyAttemptRecord {
 }
 
 export interface BadTestimonyCallRecord {
-  role: 'ADMIN_STEP1' | 'BACKUP_STEP1' | 'BACKUP_AUDIT_STEP2' | 'ADMIN_SENDBACK_STEP2';
+  role:
+    | 'ADMIN_STEP1'
+    | 'BACKUP_STEP1'
+    | 'BACKUP_AUDIT_STEP2'
+    | 'ADMIN_SENDBACK_STEP2'
+    | 'ORDER7_POSTURE'
+    | 'ORDER7_SORT'
+    | 'ORDER7_KEYSTONE';
   model: string;
   fam: ProviderFamily;
   attempt_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
   attempts: BadTestimonyAttemptRecord[];
   parsed_count: number | null;
   error: string | null;
+}
+
+export interface Order7FourLayers {
+  l1: string;
+  l2: string;
+  l3: string;
+  l4: string;
+}
+
+export type Order7SortVerdict = 'LINE' | 'STATED' | 'OTHER';
+
+export interface Order7SortItem {
+  num: number;
+  sort: Order7SortVerdict;
+  person: string;
+  layers: Order7FourLayers;
+}
+
+export interface Order7FactSortRecord {
+  num: number;
+  side: BadTestimonySide;
+  fact: string;
+  rows_laid: string;
+  terra_c: Order7SortItem | null;
+  terra_d: Order7SortItem | null;
+  agreed_line: boolean;
+}
+
+export interface Order7PostureSignState {
+  terra_c_accepted: boolean;
+  terra_c_reply: string;
+  terra_d_accepted: boolean;
+  terra_d_reply: string;
+}
+
+export interface Order7SortState {
+  facts_hash: string;
+  topic: string;
+  status: 'COMPLETED' | 'INCOMPLETE' | 'NO_FACTS';
+  terra_c_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  terra_d_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  facts: Order7FactSortRecord[];
+  agreed_line_facts_by_side: Record<BadTestimonySide, string[]>;
+}
+
+export interface Order7KeystoneItem {
+  num: number;
+  answer: 'YES' | 'NO';
+  grants: 'YES' | 'NO';
+  fact: number | null;
+  line: string;
+  layers: Order7FourLayers;
+}
+
+export interface Order7JoinedLineRecord {
+  side: BadTestimonySide;
+  keystone_id: string;
+  line_num: number;
+  round: BadTestimonyRoundKey;
+  line: string;
+  row_ref: string;
+  facts: string[];
+  terra_c_fact: string;
+  terra_d_fact: string;
+  terra_c_layers: Order7FourLayers;
+  terra_d_layers: Order7FourLayers;
+  l1_kjv_verses?: Array<{ ref: string; text: string }>;
+  /** WALL-17348 F5: canonical lower-case keys whose kjv_verses lookup failed after retry (omit added [L1] line). */
+  l1_kjv_lookup_failed_keys?: string[];
+}
+
+export interface Order7DisputedLineRecord {
+  side: BadTestimonySide;
+  keystone_id: string;
+  line_num: number;
+  round: BadTestimonyRoundKey;
+  line: string;
+  terra_c_joined: boolean;
+  terra_d_joined: boolean;
+  terra_c_layers: Order7FourLayers;
+  terra_d_layers: Order7FourLayers;
+}
+
+export interface Order7KeystoneSideState {
+  side: BadTestimonySide;
+  keystone_id: string;
+  line_facts: string[];
+  status: 'COMPLETED' | 'INCOMPLETE' | 'SKIPPED_NO_LINE_FACTS' | 'SKIPPED_NO_LINES';
+  terra_c_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  terra_d_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  keystone_verified?: boolean;
+  joined_lines: Order7JoinedLineRecord[];
+  disputed_lines: Order7DisputedLineRecord[];
 }
 
 export type BadTestimonySignOffRole = 'blind_judge' | 'central_enforcer' | 'final_oversight';
@@ -700,6 +827,10 @@ export interface BadTestimonyDashboardState {
   phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
   /** Draft 11 Slice (d) G1: hydrated student report snapshot persisted after Rounds 2/3/4 and final persist ONLY when studentViewEnabled is true. */
   student_report?: StudentBadTestimonyReportPayload | null;
+  /** Order 7 (WALL-17293..17299): dedicated dual terra-C / terra-D posture, sort, and keystone-join records. */
+  order7_posture?: Order7PostureSignState | null;
+  order7_sort?: Order7SortState | null;
+  order7_keystone?: Partial<Record<BadTestimonySide, Order7KeystoneSideState>>;
   completed_at: string | null;
 }
 
@@ -727,10 +858,13 @@ export const DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG: Readonly<BadTestimonyDashbo
   concedeByCountEnabled: false,
   debatersEntriesEnabled: false,
   studentViewEnabled: false,
+  order7KeystoneConcedeEnabled: false,
   adminModel: DEFAULT_BAD_TESTIMONY_ADMIN_MODEL,
   adminFam: DEFAULT_BAD_TESTIMONY_ADMIN_FAM,
   backupModel: DEFAULT_BAD_TESTIMONY_BACKUP_MODEL,
   backupFam: DEFAULT_BAD_TESTIMONY_BACKUP_FAM,
+  order7Model: DEFAULT_ORDER7_KEYSTONE_MODEL,
+  order7Fam: DEFAULT_ORDER7_KEYSTONE_FAM,
   maxSendBackPasses: DEFAULT_BAD_TESTIMONY_MAX_SENDBACK_PASSES,
   maxSignOffRetries: DEFAULT_BAD_TESTIMONY_MAX_SIGNOFF_RETRIES,
   adminMaxTokens: DEFAULT_BAD_TESTIMONY_ADMIN_MAX_TOKENS,
@@ -738,6 +872,8 @@ export const DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG: Readonly<BadTestimonyDashbo
   adminTimeoutMs: DEFAULT_BAD_TESTIMONY_ADMIN_TIMEOUT_MS,
   backupMaxCompletionTokens: DEFAULT_BAD_TESTIMONY_BACKUP_MAX_COMPLETION_TOKENS,
   backupTimeoutMs: DEFAULT_BAD_TESTIMONY_BACKUP_TIMEOUT_MS,
+  order7MaxCompletionTokens: DEFAULT_ORDER7_KEYSTONE_MAX_COMPLETION_TOKENS,
+  order7TimeoutMs: DEFAULT_ORDER7_KEYSTONE_TIMEOUT_MS,
   prompts: null,
 };
 
@@ -853,6 +989,11 @@ export function resolveBadTestimonyDashboardConfig(
     'BAD_TESTIMONY_STUDENT_VIEW_ENABLED',
     DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.studentViewEnabled,
   );
+  const order7KeystoneConcedeEnabled = readBoolSwitch(
+    override?.order7KeystoneConcedeEnabled,
+    'ORDER7_KEYSTONE_CONCEDE_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.order7KeystoneConcedeEnabled,
+  );
 
   const adminModel =
     (typeof override?.adminModel === 'string' && override.adminModel.trim()) ||
@@ -862,9 +1003,14 @@ export function resolveBadTestimonyDashboardConfig(
     (typeof override?.backupModel === 'string' && override.backupModel.trim()) ||
     (readDashboardEnv('BAD_TESTIMONY_BACKUP_MODEL', envOverride) || '').trim() ||
     DEFAULT_BAD_TESTIMONY_BACKUP_MODEL;
+  const order7Model =
+    (typeof override?.order7Model === 'string' && override.order7Model.trim()) ||
+    (readDashboardEnv('ORDER7_KEYSTONE_MODEL', envOverride) || '').trim() ||
+    DEFAULT_ORDER7_KEYSTONE_MODEL;
 
   const adminFam = override?.adminFam || inferDashboardProviderFamily(adminModel);
   const backupFam = override?.backupFam || inferDashboardProviderFamily(backupModel);
+  const order7Fam = override?.order7Fam || inferDashboardProviderFamily(order7Model);
 
   const rawPasses =
     typeof override?.maxSendBackPasses === 'number' && Number.isFinite(override.maxSendBackPasses)
@@ -899,6 +1045,14 @@ export function resolveBadTestimonyDashboardConfig(
     typeof override?.backupTimeoutMs === 'number' && override.backupTimeoutMs > 0
       ? Math.floor(override.backupTimeoutMs)
       : DEFAULT_BAD_TESTIMONY_BACKUP_TIMEOUT_MS;
+  const order7MaxCompletionTokens =
+    typeof override?.order7MaxCompletionTokens === 'number' && override.order7MaxCompletionTokens > 0
+      ? Math.floor(override.order7MaxCompletionTokens)
+      : DEFAULT_ORDER7_KEYSTONE_MAX_COMPLETION_TOKENS;
+  const order7TimeoutMs =
+    typeof override?.order7TimeoutMs === 'number' && override.order7TimeoutMs > 0
+      ? Math.floor(override.order7TimeoutMs)
+      : DEFAULT_ORDER7_KEYSTONE_TIMEOUT_MS;
 
   const rawPrompts = override?.prompts as Partial<BadTestimonyDashboardPrompts> | null | undefined;
   const prompts =
@@ -928,10 +1082,13 @@ export function resolveBadTestimonyDashboardConfig(
     concedeByCountEnabled,
     debatersEntriesEnabled,
     studentViewEnabled,
+    order7KeystoneConcedeEnabled,
     adminModel,
     adminFam,
     backupModel,
     backupFam,
+    order7Model,
+    order7Fam,
     maxSendBackPasses,
     maxSignOffRetries,
     adminMaxTokens,
@@ -939,6 +1096,8 @@ export function resolveBadTestimonyDashboardConfig(
     adminTimeoutMs,
     backupMaxCompletionTokens,
     backupTimeoutMs,
+    order7MaxCompletionTokens,
+    order7TimeoutMs,
     prompts,
   };
 }
@@ -3514,7 +3673,10 @@ export function formatDashboardPartABlock(
     // Draft 11 D1: BAD TESTIMONY block printed directly after OTHER CHARGES of each side when Phase II is active.
     const sideBt = phase2Extras.btBySide[ke.side];
     const sideConceded = (state.phase2_entered_conceded || []).filter(ec => ec.side === ke.side);
-    if (phase2Extras.active && (sideBt.length > 0 || sideConceded.length > 0)) {
+    const o7Side = state.order7_keystone?.[ke.side];
+    const sideO7Joined = o7Side?.status === 'COMPLETED' ? o7Side.joined_lines || [] : [];
+    const sideO7Disputed = o7Side?.status === 'COMPLETED' ? o7Side.disputed_lines || [] : [];
+    if (phase2Extras.active && (sideBt.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0)) {
       lines.push('BAD TESTIMONY');
       let sideCount = 0;
       for (const item of sideBt) {
@@ -3539,6 +3701,40 @@ export function formatDashboardPartABlock(
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
+        const isOrder7KsConcede =
+          sideO7Joined.length > 0 &&
+          o7Side?.keystone_verified !== false &&
+          (ec.source === 'KEYSTONE_SELF_CONCEDE' ||
+            (Array.isArray(ec.page_line_nums) && ec.page_line_nums.length > 0));
+        if (isOrder7KsConcede) {
+          const joinedNums = sideO7Joined.map(j => j.line_num);
+          lines.push('KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE\'S WORDS');
+          lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${joinedNums.join(', ')}`);
+          for (const jl of sideO7Joined) {
+            lines.push(`[${jl.round}] "${jl.line}"`);
+            const factSentence =
+              jl.facts.length > 1
+                ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+                : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+            lines.push(
+              `This line affirms as that side's own position what ${jl.row_ref} ${jl.row_ref.includes(' and ') ? 'say, rows' : 'says, a row'} laid in the other side's keystone. ${factSentence}`,
+            );
+            lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
+            lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+            for (const l1Line of buildOrder7L1WholeVerseLines(jl, kjvMap)) {
+              lines.push(l1Line);
+            }
+          }
+          if (ec.source === 'COUNT' && (ec.line_nums || []).length > 0) {
+            const countMapped = (ec.line_nums || [])
+              .map(n => phase2Extras.btPageNumByLedgerNum.get(n))
+              .filter((x): x is number => x !== undefined);
+            if (countMapped.length > 0) {
+              lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${countMapped.join(', ')}`);
+            }
+          }
+          continue;
+        }
         const mappedNums =
           ec.source === 'KEYSTONE_SELF_CONCEDE'
             ? ec.page_line_nums && ec.page_line_nums.length > 0
@@ -3548,6 +3744,13 @@ export function formatDashboardPartABlock(
                 .map(n => phase2Extras.btPageNumByLedgerNum.get(n))
                 .filter((x): x is number => x !== undefined);
         lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${mappedNums.join(', ')}`);
+      }
+      for (const dl of sideO7Disputed) {
+        lines.push('KEYSTONE LINE DISPUTED');
+        lines.push(`[${dl.round}] "${dl.line}"`);
+        lines.push('One reading enters this line as conceding that side\'s keystone. The other does not. This line concedes nothing.');
+        lines.push(formatOrder7ReaderLayersLine('First reading', dl.terra_c_layers));
+        lines.push(formatOrder7ReaderLayersLine('Second reading', dl.terra_d_layers));
       }
     }
 
@@ -4595,7 +4798,10 @@ export function renderBadTestimonyDashboardTranscriptSection(
   if (
     Array.isArray(state.phase2_reading_notes) &&
     state.phase2_reading_notes.length > 0 &&
-    (state.config.readingsEnabled || state.config.concedeByCountEnabled || state.config.acknowledgmentEnabled)
+    (state.config.readingsEnabled ||
+      state.config.concedeByCountEnabled ||
+      state.config.acknowledgmentEnabled ||
+      state.config.order7KeystoneConcedeEnabled)
   ) {
     lines.push('');
     lines.push('### Phase II Reading Notices');
@@ -6034,7 +6240,11 @@ export function applyP5ResponseUpdates(
 export function computePhase2ConcedeCounts(
   ledger: Phase2LedgerEntry[],
   keystoneDecisions?: Phase2KeystoneConcedeDecision[],
-  opts?: { concedeByCountEnabled?: boolean; rounds?: Record<string, string | null | undefined> },
+  opts?: {
+    concedeByCountEnabled?: boolean;
+    order7KeystoneConcedeEnabled?: boolean;
+    rounds?: Record<string, string | null | undefined>;
+  },
 ): {
   counts_by_side: Record<BadTestimonySide, number>;
   entered_conceded_links: EnteredConcededLinkRef[];
@@ -6129,9 +6339,9 @@ export function computePhase2ConcedeCounts(
     counts_by_side[side] = running;
   }
 
-  // B2 / P4: dual-agreed keystone self-contradiction concedes keystone outside the 2-allowance.
+  // B2 / P4 / Order 7: dual-agreed keystone self-contradiction concedes keystone outside the 2-allowance.
   // Item 19 (`WALL-16901` #19): store Part A page line numbers in `page_line_nums` (never `line_nums`).
-  if (opts?.concedeByCountEnabled !== false) {
+  if (opts?.concedeByCountEnabled !== false || opts?.order7KeystoneConcedeEnabled === true) {
     for (const kd of keystoneDecisions || []) {
       if (kd.glm_yes && kd.luna_yes && kd.line_verified_in_rounds && kd.keystone_verified_in_rounds && kd.keystone_id) {
         pushConceded({
@@ -6596,7 +6806,8 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
   const active = Boolean(
     state.config?.readingsEnabled ||
       state.config?.concedeByCountEnabled ||
-      state.config?.acknowledgmentEnabled,
+      state.config?.acknowledgmentEnabled ||
+      state.config?.order7KeystoneConcedeEnabled,
   );
   if (!active) return empty;
 
@@ -8726,4 +8937,563 @@ export function renderStudentBadTestimonyReportSection(
     }
   }
   return lines.join('\n').trimEnd();
+}
+
+// ============================================================================
+// Order 7: Automatic Keystone Concede via Dual terra-C / terra-D Sort + Join
+// (WALL-17293 #4, WALL-17294, WALL-17296, WALL-17297 #3..4, WALL-17298, WALL-17299 #2..3)
+// ============================================================================
+
+function order7PureHashHex(text: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ ((c + i) & 0xffff), 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export function extractOrder7RowsLaid(reason?: string | null): string {
+  const r = String(reason || '');
+  if (!r) return '';
+  const idx = r.search(/\|\s*\[L4\]/i);
+  return (idx >= 0 ? r.slice(0, idx) : r).trim();
+}
+
+export function formatOrder7ReaderLayersLine(
+  label: 'First reading' | 'Second reading',
+  ly: Order7FourLayers | null | undefined,
+): string {
+  const cleanLayer = (v: unknown): string =>
+    String(v || '')
+      .trim()
+      .replace(/^\s*\[L[1-4]\]\s*/i, '')
+      .trim() || 'NOT LAID';
+  const l1 = cleanLayer(ly?.l1);
+  const l2 = cleanLayer(ly?.l2);
+  const l3 = cleanLayer(ly?.l3);
+  const l4 = cleanLayer(ly?.l4);
+  return `${label}: [L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}`;
+}
+
+export function buildUserPromptOrder7Sort(
+  topic: string,
+  facts: Array<{ side: BadTestimonySide; fact: string; reason?: string | null }>,
+): {
+  userPrompt: string;
+  factsHash: string;
+  orderedFacts: Array<{ num: number; side: BadTestimonySide; fact: string; rows_laid: string }>;
+} {
+  const normalized = (facts || [])
+    .map(f => ({
+      side: f.side,
+      fact: String(f.fact || '').trim(),
+      rows_laid: extractOrder7RowsLaid(f.reason),
+    }))
+    .filter(f => f.fact.length > 0);
+  // Side-blind deterministic ordering matching make_order7.mjs (no side names in prompt).
+  normalized.sort((a, b) => {
+    const ha = order7PureHashHex(a.fact);
+    const hb = order7PureHashHex(b.fact);
+    if (ha !== hb) return ha < hb ? -1 : 1;
+    if (a.fact !== b.fact) return a.fact < b.fact ? -1 : 1;
+    return a.side < b.side ? -1 : a.side > b.side ? 1 : 0;
+  });
+  const orderedFacts = normalized.map((f, i) => ({
+    num: i + 1,
+    side: f.side,
+    fact: f.fact,
+    rows_laid: f.rows_laid,
+  }));
+  const userPrompt = [
+    `TOPIC: ${String(topic || '').trim()}`,
+    '',
+    'NUMBERED FACTS:',
+    ...orderedFacts.flatMap(f => [
+      `FACT ${f.num}. "${f.fact}"`,
+      f.rows_laid ? `ROWS LAID: ${f.rows_laid}` : 'ROWS LAID: none',
+      '',
+    ]),
+  ]
+    .join('\n')
+    .trimEnd();
+  const factsHash = order7PureHashHex(
+    `${String(topic || '').trim()}\n${orderedFacts.map(f => `${f.side}|${f.fact}|${f.rows_laid}`).join('\n')}`,
+  );
+  return { userPrompt, factsHash, orderedFacts };
+}
+
+export const ORDER7_KEYSTONE_ROWS_HEADING =
+  'ROWS NAMED IN THAT KEYSTONE, WHOLE, FROM THE KING JAMES TEXT (the text itself, not words that side wrote):';
+export const ORDER7_KEYSTONE_ROW_NOT_FOUND = 'NOT FOUND IN THE KING JAMES TEXT';
+export const ORDER7_L1_VERSE_CODE_PREFIX = 'KJV [L1] verse (added by code from the King James text):';
+
+/**
+ * Formats whole KJV [L1] verse line(s) added by code under a joined line's two readings
+ * (`WALL-17334 #2`, `WALL-17337 #5`, `WALL-17338 #3`).
+ * Keeps each reader's `[L1]..[L4]` untouched; adds NOTHING when neither reader gave a KJV reference at `[L1]`.
+ */
+export function buildOrder7L1WholeVerseLines(
+  jl: Pick<
+    Order7JoinedLineRecord,
+    'terra_c_layers' | 'terra_d_layers' | 'l1_kjv_verses' | 'l1_kjv_lookup_failed_keys'
+  >,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): string[] {
+  const seen = new Set<string>();
+  const orderedRefs: Array<{ ref: string; key: string }> = [];
+  for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+    for (const r of extractOrder7KeystoneRefs(src)) {
+      if (!seen.has(r.key)) {
+        seen.add(r.key);
+        orderedRefs.push({ ref: r.ref, key: r.key });
+      }
+    }
+  }
+  if (orderedRefs.length === 0) return [];
+
+  const lookup = new Map<string, string>();
+  if (kjvMap instanceof Map) {
+    for (const [k, v] of kjvMap.entries()) {
+      const cleanV = String(v ?? '').trim();
+      if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+    }
+  } else if (kjvMap && typeof kjvMap === 'object') {
+    for (const [k, v] of Object.entries(kjvMap)) {
+      const cleanV = String(v ?? '').trim();
+      if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+    }
+  }
+  for (const stored of jl.l1_kjv_verses || []) {
+    const cleanRef = String(stored?.ref || '').trim();
+    const cleanTxt = String(stored?.text || '').trim();
+    if (cleanRef && cleanTxt) {
+      const k = cleanRef.toLowerCase();
+      if (!lookup.has(k) || cleanTxt !== ORDER7_KEYSTONE_ROW_NOT_FOUND) {
+        lookup.set(k, cleanTxt);
+      }
+    }
+  }
+
+  const failedKeys = new Set(
+    (jl.l1_kjv_lookup_failed_keys || [])
+      .map(k => String(k || '').trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const outLines: string[] = [];
+  for (const r of orderedRefs) {
+    const text = lookup.get(r.key) || lookup.get(r.ref.toLowerCase());
+    if (text) {
+      outLines.push(`${ORDER7_L1_VERSE_CODE_PREFIX} ${r.ref} "${text}"`);
+    } else if (!failedKeys.has(r.key) && !failedKeys.has(r.ref.toLowerCase())) {
+      outLines.push(`${ORDER7_L1_VERSE_CODE_PREFIX} ${r.ref} "${ORDER7_KEYSTONE_ROW_NOT_FOUND}"`);
+    }
+  }
+  return outLines;
+}
+
+/**
+ * Extracts every canonical KJV reference named in a keystone line in exact order of appearance,
+ * deduplicated, expanding short forms such as `"Numbers 1:2, 18"`, `"Luke 1:34-35"`, and `"Luke 1:27, 2:4"`
+ * (`WALL-17313 #4`, `WALL-17321`).
+ */
+export function extractOrder7KeystoneRefs(
+  keystoneLine: string | null | undefined,
+): Array<{ book: string; chapter: number; verse: number; ref: string; key: string }> {
+  const raw = String(keystoneLine || '').trim();
+  if (!raw || raw === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
+  // "1:34 to 35", "1:18 through 1:20" are ranges; "1:2 and 1:18", "1:2 & 18" are lists.
+  const src = raw
+    .replace(
+      /\b(\d{1,3}):(\d{1,3})\s+(?:to|through)\s+(?:(\d{1,3}):)?(\d{1,3})\b(?!\s*:)/g,
+      (full, ch: string, v1: string, ch2: string | undefined, v2: string) =>
+        (!ch2 || ch2 === ch) && Number(v2) > Number(v1) ? `${ch}:${v1}-${v2}` : full,
+    )
+    .replace(/(\d{1,3}:\d{1,3}(?:\s*[-\u2013,]\s*\d{1,3})*)\s*,?\s*(?:and|&)\s+(?=\d{1,3}\b)/g, '$1, ');
+  // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4, 2:48" or "Romans 1:3, 9:5, 11:1"
+  // while guarding comma-verse tokens against eating the start of a later ch:v or numbered book (e.g. "1 Chronicles").
+  const expanded = src.replace(
+    /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}\b(?!\s*(?::|Chronicles|Corinthians|Esdras|John|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)\b)(?:\s*[-\u2013]\s*\d{1,3})?)*)((?:\s*[,;]\s*\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}\b(?!\s*(?::|Chronicles|Corinthians|Esdras|John|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)\b)(?:\s*[-\u2013]\s*\d{1,3})?)*)+)/g,
+    (full, bookRaw: string, firstSpan: string, tail: string) => {
+      const probe = extractAllCanonicalKjvRefs(`${bookRaw} ${firstSpan}`);
+      if (probe.length === 0) return full;
+      const canonBook = probe[0].book;
+      const rewrittenTail = tail.replace(
+        /([,;]\s*)(\d{1,3}:\d{1,3})/g,
+        (_m, sep: string, cv: string) => `${sep}${canonBook} ${cv}`,
+      );
+      return `${bookRaw} ${firstSpan}${rewrittenTail}`;
+    },
+  );
+  return extractAllCanonicalKjvRefs(expanded).map(r => ({
+    book: r.book,
+    chapter: r.chapter,
+    verse: r.verse,
+    ref: `${r.book} ${r.chapter}:${r.verse}`,
+    key: r.key,
+  }));
+}
+
+export function buildUserPromptOrder7Keystone(
+  side: BadTestimonySide,
+  keystoneEntry: BadTestimonyKeystoneGrantsEntry,
+  rounds: Record<string, string | undefined>,
+  otherKeystoneEntry: BadTestimonyKeystoneGrantsEntry | null | undefined,
+  lineFacts: string[],
+  otherKeystoneKjvMap?: Map<string, string> | Record<string, string> | null,
+): string {
+  let base = buildUserPromptP4Keystone(side, keystoneEntry, rounds, otherKeystoneEntry).trimEnd();
+  const otherRefs =
+    otherKeystoneEntry && otherKeystoneEntry.keystone_line !== PART_A_KEYSTONE_NOT_FOUND_LABEL
+      ? extractOrder7KeystoneRefs(otherKeystoneEntry.keystone_line)
+      : [];
+  if (otherRefs.length > 0) {
+    const lookup = new Map<string, string>();
+    if (otherKeystoneKjvMap instanceof Map) {
+      for (const [k, v] of otherKeystoneKjvMap.entries()) {
+        const cleanV = String(v ?? '').trim();
+        if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+      }
+    } else if (otherKeystoneKjvMap && typeof otherKeystoneKjvMap === 'object') {
+      for (const [k, v] of Object.entries(otherKeystoneKjvMap)) {
+        const cleanV = String(v ?? '').trim();
+        if (cleanV) lookup.set(String(k).trim().toLowerCase(), cleanV);
+      }
+    }
+    const rowLines = otherRefs.map(r => {
+      const text = lookup.get(r.key) || lookup.get(r.ref.toLowerCase()) || ORDER7_KEYSTONE_ROW_NOT_FOUND;
+      return `${r.ref} "${text}"`;
+    });
+    const marker = '\n\nNUMBERED LINES OF THIS SIDE:';
+    const markerIdx = base.indexOf(marker);
+    if (markerIdx >= 0) {
+      const head = base.slice(0, markerIdx).trimEnd();
+      base = `${head}\n\n${ORDER7_KEYSTONE_ROWS_HEADING}\n${rowLines.join('\n')}${base.slice(markerIdx)}`;
+    } else {
+      base = `${base}\n\n${ORDER7_KEYSTONE_ROWS_HEADING}\n${rowLines.join('\n')}`;
+    }
+  }
+  return [
+    base,
+    '',
+    'NUMBERED FACTS OF THIS SIDE:',
+    ...lineFacts.map((f, i) => `FACT ${i + 1}. "${f}"`),
+  ].join('\n');
+}
+
+function parseOrder7LayersObj(raw: unknown): Order7FourLayers {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    l1: String(obj.l1 ?? '').trim() || 'NOT LAID',
+    l2: String(obj.l2 ?? '').trim() || 'NOT LAID',
+    l3: String(obj.l3 ?? '').trim() || 'NOT LAID',
+    l4: String(obj.l4 ?? '').trim() || 'NOT LAID',
+  };
+}
+
+export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null | undefined): Order7SortItem[] {
+  if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
+  const out: Order7SortItem[] = [];
+  for (const raw of parsedObj.items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const rec = raw as Record<string, unknown>;
+    const num = Number(rec.num);
+    if (!Number.isInteger(num) || num <= 0) continue;
+    const rawSort = String(rec.sort || '').trim().toUpperCase();
+    const sort: Order7SortVerdict =
+      rawSort === 'LINE' ? 'LINE' : rawSort === 'STATED' ? 'STATED' : 'OTHER';
+    const person = String(rec.person ?? 'NONE').trim() || 'NONE';
+    out.push({
+      num,
+      sort,
+      person,
+      layers: parseOrder7LayersObj(rec.layers),
+    });
+  }
+  return out;
+}
+
+export function parseOrder7KeystoneReply(parsedObj: Record<string, unknown> | null | undefined): Order7KeystoneItem[] {
+  if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
+  const out: Order7KeystoneItem[] = [];
+  for (const raw of parsedObj.items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const rec = raw as Record<string, unknown>;
+    const num = Number(rec.num);
+    if (!Number.isInteger(num) || num <= 0) continue;
+    const answer: 'YES' | 'NO' = String(rec.answer || '').trim().toUpperCase() === 'YES' ? 'YES' : 'NO';
+    const grants: 'YES' | 'NO' = String(rec.grants || '').trim().toUpperCase() === 'YES' ? 'YES' : 'NO';
+    let fact: number | null = null;
+    if (rec.fact !== null && rec.fact !== undefined && rec.fact !== '') {
+      const fNum = Number(rec.fact);
+      if (Number.isInteger(fNum) && fNum > 0) fact = fNum;
+    }
+    const line = String(rec.line || '').trim();
+    // WALL-17293 2(c): NEVER drop or truncate l4 when l4.length > 130.
+    out.push({
+      num,
+      answer,
+      grants,
+      fact,
+      line,
+      layers: parseOrder7LayersObj(rec.layers),
+    });
+  }
+  return out;
+}
+
+export function evaluateOrder7SortAgreement(params: {
+  topic: string;
+  factsHash: string;
+  orderedFacts: Array<{ num: number; side: BadTestimonySide; fact: string; rows_laid: string }>;
+  terraCStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  terraCItems: Order7SortItem[];
+  terraDItems: Order7SortItem[];
+}): Order7SortState {
+  if (params.orderedFacts.length === 0) {
+    return {
+      facts_hash: params.factsHash,
+      topic: params.topic,
+      status: 'NO_FACTS',
+      terra_c_status: 'SKIPPED',
+      terra_d_status: 'SKIPPED',
+      facts: [],
+      agreed_line_facts_by_side: { DEFENDER: [], CHALLENGER: [] },
+    };
+  }
+  const cMap = new Map(params.terraCItems.map(it => [it.num, it]));
+  const dMap = new Map(params.terraDItems.map(it => [it.num, it]));
+  const bothOk = params.terraCStatus === 'OK' && params.terraDStatus === 'OK';
+  const agreedBySide: Record<BadTestimonySide, string[]> = { DEFENDER: [], CHALLENGER: [] };
+  const factRecords: Order7FactSortRecord[] = params.orderedFacts.map(f => {
+    const tc = cMap.get(f.num) || null;
+    const td = dMap.get(f.num) || null;
+    const agreedLine = Boolean(bothOk && tc?.sort === 'LINE' && td?.sort === 'LINE');
+    if (agreedLine && !agreedBySide[f.side].includes(f.fact)) {
+      agreedBySide[f.side].push(f.fact);
+    }
+    return {
+      num: f.num,
+      side: f.side,
+      fact: f.fact,
+      rows_laid: f.rows_laid,
+      terra_c: tc,
+      terra_d: td,
+      agreed_line: agreedLine,
+    };
+  });
+  return {
+    facts_hash: params.factsHash,
+    topic: params.topic,
+    status: bothOk ? 'COMPLETED' : 'INCOMPLETE',
+    terra_c_status: params.terraCStatus,
+    terra_d_status: params.terraDStatus,
+    facts: factRecords,
+    agreed_line_facts_by_side: agreedBySide,
+  };
+}
+
+/** Rows of the other side's keystone that a reader laid, [L1] first, then [L3]. */
+export function order7KeystoneRowsLaid(
+  ly: Order7FourLayers,
+  otherKeystoneRefs: Array<{ ref: string; key: string }>,
+): string[] {
+  const named = new Map(otherKeystoneRefs.map(r => [r.key, r.ref]));
+  const out: string[] = [];
+  for (const src of [ly.l1, ly.l3]) {
+    for (const r of extractOrder7KeystoneRefs(src)) {
+      const ref = named.get(r.key);
+      if (ref && !out.includes(ref)) out.push(ref);
+    }
+  }
+  return out;
+}
+
+/** The row both readers laid; where they share none, the first of each. */
+export function order7PrintedRow(cRows: string[], dRows: string[]): string {
+  const shared = cRows.find(r => dRows.includes(r));
+  return shared || `${cRows[0]} and ${dRows[0]}`;
+}
+
+export function evaluateOrder7KeystoneJoin(params: {
+  side: BadTestimonySide;
+  keystoneEntry: BadTestimonyKeystoneGrantsEntry;
+  candidateLines: Array<{ num: number; round: BadTestimonyRoundKey; quote: string }>;
+  lineFacts: string[];
+  rounds: Record<string, string | null | undefined>;
+  terraCStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+  terraCItems: Order7KeystoneItem[];
+  terraDItems: Order7KeystoneItem[];
+  /** Canonical rows named in the OTHER side's keystone (`extractOrder7KeystoneRefs`). */
+  otherKeystoneRefs: Array<{ ref: string; key: string }>;
+}): {
+  sideState: Order7KeystoneSideState;
+  decision: Phase2KeystoneConcedeDecision | null;
+  warnings: string[];
+} {
+  const { side, keystoneEntry, candidateLines, lineFacts, rounds, terraCStatus, terraDStatus } = params;
+  const warnings: string[] = [];
+
+  const incomplete = (): {
+    sideState: Order7KeystoneSideState;
+    decision: null;
+    warnings: string[];
+  } => {
+    return {
+      sideState: {
+        side,
+        keystone_id: keystoneEntry.keystone_id,
+        line_facts: [...lineFacts],
+        status: 'INCOMPLETE',
+        terra_c_status: terraCStatus,
+        terra_d_status: terraDStatus,
+        joined_lines: [],
+        disputed_lines: [],
+      },
+      decision: null,
+      warnings,
+    };
+  };
+  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
+  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') return incomplete();
+  // A reply that leaves out a numbered line is not a whole reading.
+  for (const [label, items] of [['terra-C', params.terraCItems], ['terra-D', params.terraDItems]] as const) {
+    const answered = new Set(items.map(it => it.num));
+    const missing = candidateLines.filter(cl => !answered.has(cl.num)).map(cl => cl.num);
+    if (missing.length > 0) {
+      warnings.push(`Order 7 (${side}, ${label}): line number(s) ${missing.join(', ')} not answered; reading not whole.`);
+      return incomplete();
+    }
+  }
+
+  const ownKeys: BadTestimonyRoundKey[] =
+    side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
+  const ownSideTextNorm = normalizeOverlapText(
+    ownKeys.map(k => String(rounds[k] || '')).filter(Boolean).join('\n'),
+  );
+  const normKs = normalizeOverlapText(keystoneEntry.keystone_line);
+  const ksVerified = Boolean(normKs && ownSideTextNorm.includes(normKs));
+
+  const cByNum = new Map(params.terraCItems.map(it => [it.num, it]));
+  const dByNum = new Map(params.terraDItems.map(it => [it.num, it]));
+  const emptyLayers: Order7FourLayers = { l1: 'NOT LAID', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'NOT LAID' };
+
+  const readerMakesJoin = (
+    item: Order7KeystoneItem | undefined,
+    pageLine: string,
+    readerLabel: string,
+    lineNum: number,
+  ): { joined: boolean; factText: string } => {
+    if (!item || item.grants !== 'YES' || item.fact === null) return { joined: false, factText: '' };
+    if (item.fact < 1 || item.fact > lineFacts.length) {
+      warnings.push(
+        `Order 7 (${side}, ${readerLabel}, line ${lineNum}): fact index ${item.fact} out of range 1..${lineFacts.length}; ignored.`,
+      );
+      return { joined: false, factText: '' };
+    }
+    const normPageLine = normalizeOverlapText(pageLine);
+    const lineFoundInRounds = Boolean(normPageLine && ownSideTextNorm.includes(normPageLine));
+    const lineMatchesReply = !item.line || p4ReplyNamesPageLine(item.line, pageLine);
+    if (!lineFoundInRounds || !lineMatchesReply) {
+      warnings.push(
+        `Order 7 (${side}, ${readerLabel}, line ${lineNum}): join rejected (${
+          lineMatchesReply ? 'line not found in own-side rounds' : 'reader copied back a different line'
+        }).`,
+      );
+      return { joined: false, factText: '' };
+    }
+    return { joined: true, factText: lineFacts[item.fact - 1] };
+  };
+
+  const joinedLines: Order7JoinedLineRecord[] = [];
+  const disputedLines: Order7DisputedLineRecord[] = [];
+  const sortedCandidates = [...candidateLines].sort((a, b) => a.num - b.num);
+
+  for (const cl of sortedCandidates) {
+    const cItem = cByNum.get(cl.num);
+    const dItem = dByNum.get(cl.num);
+    const cJoin = readerMakesJoin(cItem, cl.quote, 'terra-C', cl.num);
+    const dJoin = readerMakesJoin(dItem, cl.quote, 'terra-D', cl.num);
+    const cLayers = cItem?.layers || emptyLayers;
+    const dLayers = dItem?.layers || emptyLayers;
+
+    const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
+    const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
+    if ((cJoin.joined && cRows.length === 0) || (dJoin.joined && dRows.length === 0)) {
+      warnings.push(
+        `Order 7 (${side}, line ${cl.num}): not entered; a reader laid no row of the other side's keystone at [L1] or [L3].`,
+      );
+      continue;
+    }
+
+    if (cJoin.joined && dJoin.joined) {
+      // WALL-17299 #2(c): if both readers join the same line to different LINE facts, preserve BOTH facts!
+      const facts =
+        cJoin.factText === dJoin.factText ? [cJoin.factText] : [cJoin.factText, dJoin.factText];
+      joinedLines.push({
+        side,
+        keystone_id: keystoneEntry.keystone_id,
+        line_num: cl.num,
+        round: cl.round,
+        line: cl.quote,
+        row_ref: order7PrintedRow(cRows, dRows),
+        facts,
+        terra_c_fact: cJoin.factText,
+        terra_d_fact: dJoin.factText,
+        terra_c_layers: cLayers,
+        terra_d_layers: dLayers,
+      });
+    } else if (cJoin.joined !== dJoin.joined) {
+      disputedLines.push({
+        side,
+        keystone_id: keystoneEntry.keystone_id,
+        line_num: cl.num,
+        round: cl.round,
+        line: cl.quote,
+        terra_c_joined: cJoin.joined,
+        terra_d_joined: dJoin.joined,
+        terra_c_layers: cLayers,
+        terra_d_layers: dLayers,
+      });
+    }
+  }
+
+  if (joinedLines.length > 0 && !ksVerified) {
+    warnings.push(`Order 7 (${side}): keystone line not found in that side's rounds; nothing entered.`);
+    return incomplete();
+  }
+
+  const decision: Phase2KeystoneConcedeDecision | null =
+    joinedLines.length > 0 && ksVerified
+      ? {
+          side,
+          keystone_id: keystoneEntry.keystone_id,
+          line_nums: joinedLines.map(j => j.line_num),
+          glm_yes: true,
+          luna_yes: true,
+          line_verified_in_rounds: true,
+          keystone_verified_in_rounds: ksVerified,
+        }
+      : null;
+
+  return {
+    sideState: {
+      side,
+      keystone_id: keystoneEntry.keystone_id,
+      line_facts: [...lineFacts],
+      status: 'COMPLETED',
+      terra_c_status: terraCStatus,
+      terra_d_status: terraDStatus,
+      keystone_verified: ksVerified,
+      joined_lines: joinedLines,
+      disputed_lines: disputedLines,
+    },
+    decision,
+    warnings,
+  };
 }
