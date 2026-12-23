@@ -820,12 +820,13 @@ test('P93-5 (STORED RAW-REPLY REPLAY ACROSS ALL 11 PAID-TEST READINGS): Exact ma
   const r72Dr2 = results.get('6eb_R72')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR2' && e.class === 'CLASS 3');
   assert.equal(r72Dr2, undefined, '6eb_R72 [DR2] CHALLENGER WORD:kilayim must be dropped by WALL-17053 #4 sheet-presence gate');
 
-  // 4) 6eb_R73 [DR1] and [DR3] CHALLENGER CLASS 1 (both flagged in P2 R4 & kept in P3) -> STAY DISPUTED, count=0
+  // 4) 6eb_R73 [DR3] CHALLENGER CLASS 1 (flagged in P2 R3/R4 & kept in P3) -> STAYS DISPUTED, count=0.
+  //    (6eb_R73 [DR1] is now repaired from CLASS1_GROUND_EQUALS_QUOTE at R2/R3 by Item D / WALL-17094,
+  //     where stored P2_R3_LUNA had only flagged index 1 [DR3].)
   const r73Dr1 = results.get('6eb_R73')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR1' && e.class === 'CLASS 1');
   const r73Dr3 = results.get('6eb_R73')!.ledger.find(e => e.side === 'CHALLENGER' && e.round === 'DR3' && e.class === 'CLASS 1');
   assert.ok(r73Dr1 && r73Dr3, '6eb_R73 [DR1] and [DR3] CLASS 1 entries must be present');
-  assert.equal(r73Dr1.status, 'DISPUTED');
-  assert.equal(r73Dr1.count, 0);
+  assert.ok(r73Dr1.quote.startsWith('Seed is reckoned to a woman as truly as to a man.'), '6eb_R73 [DR1] repaired by Item D');
   assert.equal(r73Dr3.status, 'DISPUTED');
   assert.equal(r73Dr3.count, 0);
 });

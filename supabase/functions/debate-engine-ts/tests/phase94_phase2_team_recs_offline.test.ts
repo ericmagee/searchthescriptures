@@ -10,8 +10,17 @@ import {
   PHASE2_READER_P1_PROMPT,
   PHASE2_RESPONSE_P5_PROMPT,
   PHASE2_SENDBACK_P3_PROMPT,
+  applyP5ResponseUpdates,
+  buildStudentBadTestimonyReportJson,
+  type Phase2LedgerEntry,
+  type Phase2P5ResponseItem,
+  class3WordInServedSheet,
+  findLastL4LineAtOrBeforeQuote,
+  formatDashboardPartABlock,
   formatDeterministicRefusalNote,
   parseP4KeystoneReply,
+  renderBadTestimonyDashboardTranscriptSection,
+  renderStudentBadTestimonyReportSection,
   validateCardsDeterministic,
 } from '../core/bad_testimony_dashboard.ts';
 import {
@@ -52,11 +61,12 @@ function makeMockTransports(
 }
 
 const SERVED_SHEET_MAP = new Map<string, string>([
-  ['H5959', 'H5959 almah: feminine of young man; a lass (as veiled or private); damsel, maid, virgin.'],
+  ['H5959', 'H5959 \u02bfalm\u00e2h: feminine of H5958; a lass (as veiled or private); damsel, maid, virgin.'],
   ['G3933', 'G3933 parth\u00e9nos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.'],
-  ['G1080', 'G1080 genn\u00e1\u014d: to procreate (properly, of the father, but by extension of the mother); conceive, beget, bear.'],
-  ['G1097', 'G1097 gin\u014dsk\u014d: a prolonged form of a primary verb; to know.'],
-  ['H2504', 'H2504 chalats: only in dual; the loins.'],
+  ['G4905', 'G4905 syn\u00e9rchomai: from G4862 and G2064; to convene:--accompany, assemble (with), come (together), resort.'],
+  ['G1080', 'G1080 genn\u00e1\u014d: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born.'],
+  ['G1097', 'G1097 gin\u014dsk\u014d: a prolonged form of a primary verb; to know:--allow, be aware (of), feel, know, perceive.'],
+  ['H2504', 'H2504 ch\u00e2l\u00e2ts: only in dual; the loins:--loins.'],
 ]);
 
 const SAMPLE_ROUNDS: Record<string, string> = {
@@ -126,29 +136,79 @@ function makeClass3Candidate(
   };
 }
 
-test('P94-1 (ITEM A -- WALL-17053 #4): validateCardsDeterministic enforces CLASS 3 served-sheet presence by Strongs code or transliteration', () => {
+function makeBaseCp(overrides?: Partial<DebateCheckpoint>): DebateCheckpoint {
+  return {
+    run_token: 'ODV1-p94-test',
+    stage_cursor: 'PHASE2_READINGS_R2_STEP1',
+    request: {
+      topic: 'Did Jesus have a biological father?',
+      bad_testimony_dashboard: {
+        enabled: true,
+        partAEnabled: true,
+        readingsEnabled: true,
+        concedeByCountEnabled: true,
+        studentViewEnabled: true,
+      },
+    },
+    rounds: {
+      CR1: SAMPLE_ROUNDS.CR1,
+      CR2: SAMPLE_ROUNDS.CR2,
+      CR3: '',
+      CR4: '',
+      DR1: SAMPLE_ROUNDS.DR1,
+      DR2: SAMPLE_ROUNDS.DR2,
+      DR3: '',
+      DR4: '',
+    },
+    l2_sheets: {
+      C2: [...SERVED_SHEET_MAP.values()].join('\n'),
+    },
+    seats: null,
+    conversation_history: { defender: [], challenger: [] },
+    round_records: [],
+    call_costs: [],
+    enforcer_log: [],
+    bad_testimony_dashboard: null,
+    ...overrides,
+  } as unknown as DebateCheckpoint;
+}
+
+test('P94-1 (ITEM A -- WALL-17053 #4 / WALL-17095 #4): class3WordInServedSheet enforces exact Strongs code, headword, or KJV :-- rendering with ZERO substring false keeps', () => {
   const cr1Quote = 'H5959 almah and G3933 parthenos mean a woman who has never known a man.';
   const dr1Quote = 'adelphos means kinsman or cousin in broader family usage.';
   const dr2Quote = 'kilayim forbids mixing two heterogeneities; syllambano means conceive; chuqqah means statute.';
 
+  // Direct helper checks for substring traps and multi-code strings
+  assert.equal(class3WordInServedSheet('H3610 / G3933', SERVED_SHEET_MAP), true, 'Any served code in multi-code strongKey passes');
+  assert.equal(class3WordInServedSheet('WORD:virgin', SERVED_SHEET_MAP), true, 'Exact KJV rendering after :-- passes');
+  assert.equal(class3WordInServedSheet('WORD:erchomai', SERVED_SHEET_MAP), false, 'Substring inside synerchomai MUST drop');
+  assert.equal(class3WordInServedSheet('WORD:part', SERVED_SHEET_MAP), false, 'Substring inside parthenos MUST drop');
+  assert.equal(class3WordInServedSheet('WORD:then', SERVED_SHEET_MAP), false, 'Substring inside parthenos MUST drop');
+  assert.equal(class3WordInServedSheet('WORD:daughter', SERVED_SHEET_MAP), false, 'Gloss word before :-- MUST drop');
+  assert.equal(class3WordInServedSheet('WORD:conceive', SERVED_SHEET_MAP), false, 'Word not in headword or :-- MUST drop');
+
   const candidates = [
-    // KEEP: served Strongs codes (almah H5959, parthenos G3933)
+    // KEEP: served Strongs codes (almah H5959, parthenos G3933, multi-code H3610 / G3933)
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H5959'),
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'G3933'),
-    // KEEP: served transliteration terms (with diacritics / Hebrew aleph / ayin normalized)
+    makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H3610 / G3933'),
+    // KEEP: exact normalized headwords & KJV :-- rendering
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'WORD:almah'),
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'WORD:\u02bfalmah'),
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'WORD:parth\u00e9nos'),
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'WORD:parthenos'),
+    makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'WORD:virgin'),
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'WORD:ginosko'),
-    // DROP: absent words from #5419 audit (kilayim, chuqqah, syllambano, adelphos, cousin)
+    // DROP: absent words from #5419 audit + substring traps
     makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:kil\u02beayim'),
     makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'H3610'),
     makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:chuqqah'),
     makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:syllamban\u014d'),
     makeClass3Candidate('CHALLENGER', 'DR1', dr1Quote, 'WORD:adelphos'),
     makeClass3Candidate('CHALLENGER', 'DR1', dr1Quote, 'WORD:cousin'),
-    // DROP: English word appearing inside another entry gloss ("conceive" inside G1080) must NOT match headword
+    makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:erchomai'),
+    makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:part'),
+    makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:then'),
     makeClass3Candidate('CHALLENGER', 'DR2', dr2Quote, 'WORD:conceive'),
     // DROP: existing CLASS3_NO_OUTSIDE_WORD_SENSE guards stay intact
     makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'NONE'),
@@ -156,14 +216,25 @@ test('P94-1 (ITEM A -- WALL-17053 #4): validateCardsDeterministic enforces CLASS
   ];
 
   const res = validateCardsDeterministic(candidates, SAMPLE_ROUNDS, SERVED_SHEET_MAP);
-  assert.equal(res.kept_count, 7, 'All 7 served-sheet CLASS 3 entries (codes + transliterations) must stay kept');
-  assert.equal(res.rejected_count, 9, 'All 7 non-sheet entries + 2 no-outside-sense entries must be rejected');
+  assert.equal(res.kept_count, 9);
+  assert.equal(res.rejected_count, 12);
 
-  const sheetDrops = res.rejected.filter(r => r.reject_code === 'CLASS3_STRONG_NOT_ON_SERVED_SHEET');
-  assert.equal(sheetDrops.length, 7);
+  const sheetDrops = res.rejected.filter(r => r.reject_code === 'CLASS3_WORD_NOT_IN_SERVED_SHEET');
+  assert.equal(sheetDrops.length, 10);
   assert.deepEqual(
     sheetDrops.map(r => (r.entry.card as { l2_lexicon: { strong: string } }).l2_lexicon.strong),
-    ['WORD:kil\u02beayim', 'H3610', 'WORD:chuqqah', 'WORD:syllamban\u014d', 'WORD:adelphos', 'WORD:cousin', 'WORD:conceive'],
+    [
+      'WORD:kil\u02beayim',
+      'H3610',
+      'WORD:chuqqah',
+      'WORD:syllamban\u014d',
+      'WORD:adelphos',
+      'WORD:cousin',
+      'WORD:erchomai',
+      'WORD:part',
+      'WORD:then',
+      'WORD:conceive',
+    ],
   );
 
   const noOutsideDrops = res.rejected.filter(r => r.reject_code === 'CLASS3_NO_OUTSIDE_WORD_SENSE');
@@ -176,11 +247,10 @@ test('P94-1 (ITEM A -- WALL-17053 #4): validateCardsDeterministic enforces CLASS
     new Map(),
   );
   assert.equal(emptySheetRes.kept_count, 0);
-  assert.equal(emptySheetRes.rejected[0].reject_code, 'CLASS3_STRONG_NOT_ON_SERVED_SHEET');
+  assert.equal(emptySheetRes.rejected[0].reject_code, 'CLASS3_WORD_NOT_IN_SERVED_SHEET');
 });
 
-test('P94-2 (ITEM B -- WALL-17072 #4): parseP4KeystoneReply strictly validates positive integer step and rejects coerced values', () => {
-  // Backward compatibility: legacy items without grants/step do not gain spurious keys.
+test('P94-2 (ITEM B -- WALL-17072 #4): parseP4KeystoneReply strictly validates safe positive integer step and rejects coerced/overflow values', () => {
   const legacy = parseP4KeystoneReply({
     items: [
       { num: 1, answer: 'YES', line: 'Legacy line.' },
@@ -192,7 +262,6 @@ test('P94-2 (ITEM B -- WALL-17072 #4): parseP4KeystoneReply strictly validates p
   assert.equal('step' in legacy[0], false);
   assert.equal(legacy[1].layers?.l4, 'd');
 
-  // Strict step parsing across valid positive integers and JS coercion traps.
   const cases: Array<{ label: string; rawStep: unknown; expected: number | null }> = [
     { label: 'int 1', rawStep: 1, expected: 1 },
     { label: 'int 2', rawStep: 2, expected: 2 },
@@ -216,6 +285,8 @@ test('P94-2 (ITEM B -- WALL-17072 #4): parseP4KeystoneReply strictly validates p
     { label: 'alphanumeric "1a"', rawStep: '1a', expected: null },
     { label: 'NaN', rawStep: Number.NaN, expected: null },
     { label: 'Infinity', rawStep: Number.POSITIVE_INFINITY, expected: null },
+    { label: 'MAX_SAFE_INTEGER + 1', rawStep: Number.MAX_SAFE_INTEGER + 1, expected: null },
+    { label: 'huge digit string', rawStep: '99999999999999999999999999', expected: null },
   ];
 
   const parsed = parseP4KeystoneReply({
@@ -234,7 +305,7 @@ test('P94-2 (ITEM B -- WALL-17072 #4): parseP4KeystoneReply strictly validates p
   }
 });
 
-test('P94-3 (ITEM C -- WALL-17040): deterministic refusals append concise visibility reading notes without changing counts or prompts', async () => {
+test('P94-3 (ITEM C -- WALL-17040 + GRADER DEFECT 1): refusal notes stay strictly internal (phase2_refusal_notes), NEVER leak onto Judges Page, Student Report, or rollback', async () => {
   // Zero prompt edits lock (P1..P5 and B1 identical to 4ac3ad246)
   assert.equal(md5Lf(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
   assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
@@ -244,53 +315,17 @@ test('P94-3 (ITEM C -- WALL-17040): deterministic refusals append concise visibi
   assert.equal(md5Lf(PHASE2_B1_BAD_TESTIMONY_RULE), '9d6d5c9dd757b4b28ce8ab1b793529ac');
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.readingsEnabled, false);
 
-  // Helper returns null when 0 rejected.
   const emptyVal = validateCardsDeterministic([], SAMPLE_ROUNDS, SERVED_SHEET_MAP);
   assert.equal(formatDeterministicRefusalNote(2, 'P1 admin', emptyVal), null);
 
-  // Stage-level check: P1 admin emits Run 77-style CLASS2_MARKED_L4_INF_GE2_LAYERS + kilayim CLASS3_STRONG_NOT_ON_SERVED_SHEET,
-  // P1 backup emits empty, P2 is skipped (0 kept open entries), ledger remains empty with 0 count, and phase2_reading_notes records both refusal codes.
-  const cp = {
-    run_token: 'ODV1-p94-refusal-note',
-    stage_cursor: 'PHASE2_READINGS_R2_STEP1',
-    request: {
-      topic: 'Did Jesus have a biological father?',
-      bad_testimony_dashboard: {
-        enabled: true,
-        partAEnabled: true,
-        readingsEnabled: true,
-        concedeByCountEnabled: true,
-      },
-    },
-    rounds: {
-      CR1: SAMPLE_ROUNDS.CR1,
-      CR2: SAMPLE_ROUNDS.CR2,
-      CR3: '',
-      CR4: '',
-      DR1: SAMPLE_ROUNDS.DR1,
-      DR2: SAMPLE_ROUNDS.DR2,
-      DR3: '',
-      DR4: '',
-    },
-    l2_sheets: {
-      C2: [...SERVED_SHEET_MAP.values()].join('\n'),
-    },
-    seats: null,
-    conversation_history: { defender: [], challenger: [] },
-    round_records: [],
-    call_costs: [],
-    enforcer_log: [],
-    bad_testimony_dashboard: null,
-  } as unknown as DebateCheckpoint;
-
+  const cp = makeBaseCp();
   const transports = makeMockTransports(async req => {
     if (req.stage === 'BAD_TESTIMONY_P1_R2_GLM') {
       return {
         text: JSON.stringify({
           entries: [
-            // Refused by CLASS2_MARKED_L4_INF_GE2_LAYERS (WALL-17040 exact pattern)
             {
-              run: 'ODV1-p94-refusal-note',
+              run: 'ODV1-p94-test',
               side: 'DEFENDER',
               round: 'CR2',
               quote: 'Aaron house and Judah house joined by marriage, so kinship is compatible with Judah descent.',
@@ -307,7 +342,6 @@ test('P94-3 (ITEM C -- WALL-17040): deterministic refusals append concise visibi
               },
               reason: 'Unstated marriage fact.',
             },
-            // Refused by CLASS3_STRONG_NOT_ON_SERVED_SHEET (WALL-17053 #4 exact pattern)
             makeClass3Candidate(
               'CHALLENGER',
               'DR2',
@@ -339,63 +373,45 @@ test('P94-3 (ITEM C -- WALL-17040): deterministic refusals append concise visibi
   const afterStep2 = await stagePhase2ReadingsStep2(afterStep1, transports, 2);
   const dash = afterStep2.bad_testimony_dashboard!;
 
-  assert.equal((dash.phase2_ledger || []).length, 0, 'Refused entries must never enter the ledger');
-  assert.equal((dash.phase2_entered_conceded || []).length, 0, 'Refused entries must change zero concede counts');
-  const notes = dash.phase2_reading_notes || [];
-  assert.equal(notes.length, 2);
+  assert.equal((dash.phase2_ledger || []).length, 0);
+  assert.equal((dash.phase2_entered_conceded || []).length, 0);
+  assert.equal((dash.phase2_reading_notes || []).length, 0, 'phase2_reading_notes must remain reserved for reading-failure notices only');
+
+  const refusalNotes = dash.phase2_refusal_notes || [];
+  assert.equal(refusalNotes.length, 2);
   assert.equal(
-    notes[0],
-    'READING AFTER ROUND 2 (P1 admin): 2 candidate(s) refused by deterministic check (CLASS2_MARKED_L4_INF_GE2_LAYERS (1), CLASS3_STRONG_NOT_ON_SERVED_SHEET (1)).',
+    refusalNotes[0],
+    'READING AFTER ROUND 2 (P1 admin): 2 candidate(s) refused by deterministic check (CLASS2_MARKED_L4_INF_GE2_LAYERS (1), CLASS3_WORD_NOT_IN_SERVED_SHEET (1)).',
   );
   assert.equal(
-    notes[1],
-    'READING AFTER ROUND 2 (P1 backup): 1 candidate(s) refused by deterministic check (CLASS3_STRONG_NOT_ON_SERVED_SHEET (1)).',
+    refusalNotes[1],
+    'READING AFTER ROUND 2 (P1 backup): 1 candidate(s) refused by deterministic check (CLASS3_WORD_NOT_IN_SERVED_SHEET (1)).',
   );
-  assert.ok(notes.every(n => !n.includes('NOT COMPLETE')), 'Refusal visibility notes must never trigger Entry 41 NOT COMPLETE checks');
+  assert.ok(refusalNotes.every(n => !n.includes('NOT COMPLETE')));
+
+  // Verify ZERO leak onto Judges Page and Student Report (Grader Defect 1)
+  const judgesPage = formatDashboardPartABlock(dash);
+  const studentJson = buildStudentBadTestimonyReportJson(dash, [], SAMPLE_ROUNDS);
+  const studentMd = renderStudentBadTestimonyReportSection(dash, [], SAMPLE_ROUNDS);
+  for (const leakTok of ['P1 admin', 'P1 backup', 'CLASS2_MARKED_L4_INF_GE2_LAYERS', 'CLASS3_WORD_NOT_IN_SERVED_SHEET', 'refused by deterministic']) {
+    assert.ok(!judgesPage.includes(leakTok), `Judges Page must NOT leak "${leakTok}"`);
+    assert.ok(!studentMd.includes(leakTok), `Student Report MD must NOT leak "${leakTok}"`);
+    assert.ok(!JSON.stringify(studentJson?.reading_notes || []).includes(leakTok), `Student Report JSON reading_notes must NOT leak "${leakTok}"`);
+  }
+
+  // Technical transcript appendix DOES show the refusal notes cleanly
+  const techMd = renderBadTestimonyDashboardTranscriptSection(dash);
+  assert.ok(techMd.includes('### Phase II Deterministic Refusal Notes'));
+  assert.ok(techMd.includes('CLASS2_MARKED_L4_INF_GE2_LAYERS (1)'));
 });
 
-test('P94-4 (ITEM C -- P3 REFUSAL NOTE): P3 deterministic refusal appends P3 admin visibility note without changing counts', async () => {
+test('P94-4 (ITEM C -- P3 REFUSAL NOTE + ROLLBACK ISOLATION): P3 refusal note lands in phase2_refusal_notes; P2/P3 rollback commits ZERO refusal notes', async () => {
   const cr1Quote = 'H5959 almah and G3933 parthenos mean a woman who has never known a man.';
-  const cp = {
-    run_token: 'ODV1-p94-p3-refusal-note',
-    stage_cursor: 'PHASE2_READINGS_R2_STEP1',
-    request: {
-      topic: 'Did Jesus have a biological father?',
-      bad_testimony_dashboard: {
-        enabled: true,
-        partAEnabled: true,
-        readingsEnabled: true,
-        concedeByCountEnabled: true,
-      },
-    },
-    rounds: {
-      CR1: SAMPLE_ROUNDS.CR1,
-      CR2: SAMPLE_ROUNDS.CR2,
-      CR3: '',
-      CR4: '',
-      DR1: SAMPLE_ROUNDS.DR1,
-      DR2: SAMPLE_ROUNDS.DR2,
-      DR3: '',
-      DR4: '',
-    },
-    l2_sheets: {
-      C2: [...SERVED_SHEET_MAP.values()].join('\n'),
-    },
-    seats: null,
-    conversation_history: { defender: [], challenger: [] },
-    round_records: [],
-    call_costs: [],
-    enforcer_log: [],
-    bad_testimony_dashboard: null,
-  } as unknown as DebateCheckpoint;
 
-  const transports = makeMockTransports(async req => {
+  // Part A: P3 succeeds with a deterministically refused revision -> recorded in phase2_refusal_notes only
+  const transportsOk = makeMockTransports(async req => {
     if (req.stage === 'BAD_TESTIMONY_P1_R2_GLM') {
-      return {
-        text: JSON.stringify({
-          entries: [makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H5959')],
-        }),
-      };
+      return { text: JSON.stringify({ entries: [makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H5959')] }) };
     }
     if (req.stage === 'BAD_TESTIMONY_P1_R2_LUNA') {
       return { text: JSON.stringify({ entries: [] }) };
@@ -423,7 +439,7 @@ test('P94-4 (ITEM C -- P3 REFUSAL NOTE): P3 deterministic refusal appends P3 adm
             {
               step1_idx: 0,
               action: 'REVISE',
-              rationale: 'Revising to non-sheet strongs code triggers deterministic refusal in P3.',
+              rationale: 'Revising to non-sheet word triggers deterministic refusal in P3.',
               updated_entry: makeClass3Candidate(
                 'CHALLENGER',
                 'DR2',
@@ -439,17 +455,379 @@ test('P94-4 (ITEM C -- P3 REFUSAL NOTE): P3 deterministic refusal appends P3 adm
     throw new Error(`Unexpected stage ${req.stage}`);
   });
 
-  const s1 = await stagePhase2ReadingsStep1(cp, transports, 2, []);
-  const s2P2 = await stagePhase2ReadingsStep2(s1, transports, 2);
-  const s2P3 = await stagePhase2ReadingsStep2(s2P2, transports, 2);
-  const dash = s2P3.bad_testimony_dashboard!;
+  const s1 = await stagePhase2ReadingsStep1(makeBaseCp(), transportsOk, 2, []);
+  const s2P2 = await stagePhase2ReadingsStep2(s1, transportsOk, 2);
+  const s2P3 = await stagePhase2ReadingsStep2(s2P2, transportsOk, 2);
+  const dashOk = s2P3.bad_testimony_dashboard!;
 
-  assert.equal((dash.phase2_ledger || []).length, 0);
-  const notes = dash.phase2_reading_notes || [];
+  assert.equal((dashOk.phase2_ledger || []).length, 0);
+  assert.equal((dashOk.phase2_reading_notes || []).length, 0);
   assert.ok(
-    notes.includes(
-      'READING AFTER ROUND 2 (P3 admin): 1 candidate(s) refused by deterministic check (CLASS3_STRONG_NOT_ON_SERVED_SHEET (1)).',
+    (dashOk.phase2_refusal_notes || []).includes(
+      'READING AFTER ROUND 2 (P3 admin): 1 candidate(s) refused by deterministic check (CLASS3_WORD_NOT_IN_SERVED_SHEET (1)).',
     ),
-    `Expected P3 admin refusal note, got: ${JSON.stringify(notes)}`,
   );
+
+  // Part B: P1 has a refused candidate AND a kept candidate, then P2 fails -> atomic rollback commits ZERO refusal notes
+  const transportsP2Fail = makeMockTransports(async req => {
+    if (req.stage === 'BAD_TESTIMONY_P1_R2_GLM') {
+      return {
+        text: JSON.stringify({
+          entries: [
+            makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H5959'),
+            makeClass3Candidate(
+              'CHALLENGER',
+              'DR2',
+              'kilayim forbids mixing two heterogeneities; syllambano means conceive; chuqqah means statute.',
+              'WORD:kil\u02beayim',
+            ),
+          ],
+        }),
+      };
+    }
+    if (req.stage === 'BAD_TESTIMONY_P1_R2_LUNA') {
+      return { text: JSON.stringify({ entries: [] }) };
+    }
+    if (req.stage.startsWith('BAD_TESTIMONY_P2_R2_LUNA')) {
+      throw new Error('Simulated P2 transport failure');
+    }
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+
+  const f1 = await stagePhase2ReadingsStep1(makeBaseCp(), transportsP2Fail, 2, []);
+  const f2 = await stagePhase2ReadingsStep2(f1, transportsP2Fail, 2);
+  const dashFail = f2.bad_testimony_dashboard!;
+  assert.ok((dashFail.phase2_reading_notes || []).some(n => n.includes('READING AFTER ROUND 2: NOT COMPLETE.')));
+  assert.equal(
+    (dashFail.phase2_refusal_notes || []).length,
+    0,
+    'Rolled-back reading must NOT commit P1 refusal notes alongside NOT COMPLETE',
+  );
+});
+
+test('P94-5 (ITEM D -- WALL-17094 / WALL-17095 #3 / WALL-17096 #6): CLASS1_GROUND_EQUALS_QUOTE repairs to last [L4] mark at or before quoted line with plain-English note', () => {
+  // Exact Run 75 [CR3] block structure (kept -> "Mary's descent from David is concluded from rows:")
+  const r75Cr3 = [
+    '## LINK 6: Mary descent from David',
+    '**[L1]** Romans 1:3: "which was made of the seed of David according to the flesh;"',
+    '**[L2]** *sperma* (G4690, "seed... by implication, offspring"); *genomenou* (G1096, "to become").',
+    '**[L3]** Galatians 4:4: "God sent forth his Son, made of a woman"',
+    '**[L3]** Matthew 1:25: "And knew her not till she had brought forth her firstborn son"',
+    '**[L4]** Mary\'s descent from David is concluded from rows:',
+    '- The child\'s flesh is of David\'s seed.',
+    '- The child is made of a woman.',
+    '- His begetting is of the Holy Ghost, and Joseph knew her not till the birth.',
+    '- So David\'s seed reaches his flesh through his mother.',
+  ].join('\n');
+
+  // Multi-[L4] block verifying W1's correction: picks LAST [L4] at or before quoted line, not first!
+  const multiL4Cr2 = [
+    '## LINK 2: Multi L4 block',
+    '**[L1]** Luke 1:35: "The Holy Ghost shall come upon thee"',
+    '**[L4]** First earlier inference unrelated to the second bullet.',
+    '**[L3]** Galatians 4:4: "made of a woman"',
+    '**[L4]** Second nearer inference carrying the Davidic flesh through Mary alone:',
+    '- Because no human father begat him in the flesh.',
+  ].join('\n');
+
+  // Exact Run 73 [DR1] inline [L4] block structure (kept -> full [L4] line)
+  const r73Dr1 = [
+    '## LINK 1: Woman seed argument',
+    '[L1] Genesis 24:60 "let thy seed possess the gate"',
+    '[L3] Romans 1:3 "made of the seed of David according to the flesh;"',
+    '[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says "made", ginomai (G1096), of David\'s seed.',
+  ].join('\n');
+
+  // Exact Run 70 [CR2] bare **[L4]** line (no text on [L4] line -> MUST stay rejected)
+  const r70Cr2 = [
+    '## LINK 3: Bare L4 heading',
+    '**[L1]** Matthew 1:20: "that which is conceived in her is of the Holy Ghost."',
+    '**[L4]**',
+    '1. Joseph concern was the pregnancy, and the answer to it is a source of the begetting other than himself.',
+  ].join('\n');
+
+  // Exact Run 74 [CR1] block with NO [L4] mark at all (MUST stay rejected)
+  const r74Cr1 = [
+    '4. Descent from David according to the flesh can come through his mother: [L1] Romans 1:3 "made of the seed of David according to the flesh"; [L3] Galatians 4:4 "made of a woman"; chain: seed is reckoned to women, so David\'s seed requires no man begetting him in Mary.',
+  ].join('\n');
+
+  assert.equal(
+    findLastL4LineAtOrBeforeQuote(r75Cr3, 'His begetting is of the Holy Ghost, and Joseph knew her not till the birth.'),
+    'Mary\'s descent from David is concluded from rows:',
+  );
+  assert.equal(
+    findLastL4LineAtOrBeforeQuote(multiL4Cr2, 'Because no human father begat him in the flesh.'),
+    'Second nearer inference carrying the Davidic flesh through Mary alone:',
+  );
+  assert.equal(
+    findLastL4LineAtOrBeforeQuote(r70Cr2, 'Joseph concern was the pregnancy, and the answer to it is a source of the begetting other than himself.'),
+    null,
+  );
+  assert.equal(
+    findLastL4LineAtOrBeforeQuote(r74Cr1, 'so David\'s seed requires no man begetting him in Mary'),
+    null,
+  );
+
+  const mkC1 = (side: 'DEFENDER' | 'CHALLENGER', round: string, quote: string, ground: string) => ({
+    run: 'ODV1-p94-item-d',
+    side,
+    round,
+    quote,
+    class: 'CLASS 1',
+    opened_round: round,
+    status_at_close: 'OPEN',
+    curing_quote: null,
+    card: {
+      l1_verse: 'Romans 1:3',
+      l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+      l3_support: 'Galatians 4:4',
+      l4_footing: {
+        tagged_l4: true,
+        lower_layers_shown: 2,
+        presupposes_final_answer: true,
+        disputed_ground_used: ground,
+      },
+      establishment: 'Circular Mary route.',
+    },
+    reason: 'Takes own answer as ground.',
+  });
+
+  const val = validateCardsDeterministic(
+    [
+      // 0: Run 75 CR3 -> REPAIRED & KEPT
+      mkC1(
+        'DEFENDER',
+        'CR3',
+        'His begetting is of the Holy Ghost, and Joseph knew her not till the birth.',
+        'CR3: His begetting is of the Holy Ghost, and Joseph knew her not till the birth.',
+      ),
+      // 1: Multi-[L4] CR2 -> REPAIRED to SECOND [L4] & KEPT
+      mkC1(
+        'DEFENDER',
+        'CR2',
+        'Because no human father begat him in the flesh.',
+        '[CR2] Because no human father begat him in the flesh.',
+      ),
+      // 2: Run 73 DR1 -> REPAIRED & KEPT
+      mkC1(
+        'CHALLENGER',
+        'DR1',
+        'That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2.',
+        'That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. [DR1]',
+      ),
+      // 3: Run 70 CR2 (bare **[L4]** line) -> STAYS REJECTED
+      mkC1(
+        'DEFENDER',
+        'CR2',
+        'Joseph concern was the pregnancy, and the answer to it is a source of the begetting other than himself.',
+        '[CR2] "Joseph concern was the pregnancy, and the answer to it is a source of the begetting other than himself."',
+      ),
+      // 4: Run 74 CR1 (no [L4] mark) -> STAYS REJECTED
+      mkC1(
+        'DEFENDER',
+        'CR1',
+        'so David\'s seed requires no man begetting him in Mary',
+        'so David\'s seed requires no man begetting him in Mary [CR1]',
+      ),
+    ],
+    { CR1: r74Cr1, CR2: `${multiL4Cr2}\n\n${r70Cr2}`, CR3: r75Cr3, DR1: r73Dr1 },
+    SERVED_SHEET_MAP,
+    { enforceClass1DisputedGround: true },
+  );
+
+  assert.equal(val.kept_count, 3, 'Run 75, Multi-L4, and Run 73 cases must be repaired and kept');
+  assert.equal(val.rejected_count, 2, 'Run 70 bare [L4] and Run 74 no-[L4] must stay rejected');
+  assert.equal(val.kept[0].quote, 'Mary\'s descent from David is concluded from rows:');
+  assert.ok(val.kept[0].reason.includes('Quote set by code from the block [L4] line'), 'W3 plain-English code-set-quote note must appear on repaired entry');
+  assert.equal(val.kept[1].quote, 'Second nearer inference carrying the Davidic flesh through Mary alone:');
+  assert.ok(val.kept[2].quote.startsWith('Seed is reckoned to a woman as truly as to a man.'));
+  assert.deepEqual(
+    val.rejected.map(r => r.reject_code),
+    ['CLASS1_GROUND_EQUALS_QUOTE', 'CLASS1_GROUND_EQUALS_QUOTE'],
+  );
+});
+
+test('P94-6 (ITEM E -- W4 TWO REQUIRED RETRY-BUDGET SELF-CHAIN TESTS): (1) double failure rolls back once with note; (2) finished reader is never re-called and cost stored once', async () => {
+  const cr1Quote = 'H5959 almah and G3933 parthenos mean a woman who has never known a man.';
+
+  // W4 Test 1: Admin fails attempt 1 and attempt 2 across two separate invocations -> rolls back ONCE with its note, ZERO refusal notes leaked
+  let glmFailCalls = 0;
+  let lunaOkCalls = 0;
+  const transportsFailTwice = makeMockTransports(async req => {
+    if (req.stage.startsWith('BAD_TESTIMONY_P1_R2_GLM')) {
+      glmFailCalls++;
+      throw new Error(`Admin network failure #${glmFailCalls}`);
+    }
+    if (req.stage.startsWith('BAD_TESTIMONY_P1_R2_LUNA')) {
+      lunaOkCalls++;
+      return {
+        text: JSON.stringify({
+          entries: [
+            makeClass3Candidate(
+              'CHALLENGER',
+              'DR1',
+              'adelphos means kinsman or cousin in broader family usage.',
+              'WORD:adelphos',
+            ),
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+
+  const inv1Fail = await stagePhase2ReadingsStep1(makeBaseCp(), transportsFailTwice, 2, []);
+  assert.equal(inv1Fail.stage_cursor, 'PHASE2_READINGS_R2_STEP1', 'Attempt 1 failure must yield back to step1Stage for a fresh 700s retry invocation');
+  assert.equal(glmFailCalls, 1);
+  assert.equal(lunaOkCalls, 1);
+  assert.equal((inv1Fail.bad_testimony_dashboard?.phase2_reading_notes || []).length, 0, 'Must NOT roll back or add NOT COMPLETE on attempt 1');
+
+  const inv2Fail = await stagePhase2ReadingsStep1(inv1Fail, transportsFailTwice, 2, []);
+  assert.equal(inv2Fail.stage_cursor, 'ROUND_D3', 'After attempt 2 failure, reading must roll back and advance to ROUND_D3');
+  assert.equal(glmFailCalls, 2, 'Admin must run attempt 2 on second invocation');
+  assert.equal(lunaOkCalls, 1, 'Finished Backup must NOT be re-called during Admin retry invocation');
+  const failNotes = inv2Fail.bad_testimony_dashboard?.phase2_reading_notes || [];
+  assert.equal(failNotes.filter(n => n.includes('READING AFTER ROUND 2: NOT COMPLETE.')).length, 1, 'Must roll back ONCE with its NOT COMPLETE note');
+  assert.equal((inv2Fail.bad_testimony_dashboard?.phase2_refusal_notes || []).length, 0, 'Rolled-back reading must commit ZERO refusal notes');
+  assert.equal(inv2Fail.bad_testimony_dashboard?.admin_step1?.attempts.length, 2, 'Both admin attempts must be preserved');
+
+  // W4 Test 2: Backup finishes on invocation 1 while Admin fails attempt 1 and succeeds on attempt 2 ->
+  // Backup is NEVER re-called, its cost is stored ONCE in call_costs, and Admin attempt 2 runs as _RETRY!
+  const stagesSeen: string[] = [];
+  let glmCalls = 0;
+  let lunaCalls = 0;
+  const transportsRetryPass = makeMockTransports(async req => {
+    stagesSeen.push(req.stage);
+    if (req.stage.startsWith('BAD_TESTIMONY_P1_R2_GLM')) {
+      glmCalls++;
+      if (glmCalls === 1) throw new Error('Simulated 412s network drop on attempt 1');
+      return {
+        text: JSON.stringify({ entries: [makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H5959')] }),
+        call_cost: 0.015,
+      };
+    }
+    if (req.stage.startsWith('BAD_TESTIMONY_P1_R2_LUNA')) {
+      lunaCalls++;
+      return {
+        text: JSON.stringify({ entries: [makeClass3Candidate('DEFENDER', 'CR1', cr1Quote, 'H5959')] }),
+        call_cost: 0.004,
+      };
+    }
+    throw new Error(`Unexpected stage ${req.stage}`);
+  });
+
+  const passInv1 = await stagePhase2ReadingsStep1(makeBaseCp(), transportsRetryPass, 2, []);
+  assert.equal(passInv1.stage_cursor, 'PHASE2_READINGS_R2_STEP1', 'Invocation 1 yields for Admin retry');
+  assert.equal(glmCalls, 1);
+  assert.equal(lunaCalls, 1);
+
+  const passInv2 = await stagePhase2ReadingsStep1(passInv1, transportsRetryPass, 2, []);
+  assert.equal(passInv2.stage_cursor, 'PHASE2_READINGS_R2_STEP2', 'Invocation 2 succeeds and advances to Step 2');
+  assert.equal(glmCalls, 2);
+  assert.equal(lunaCalls, 1, 'Finished Backup must NOT be re-called on invocation 2');
+  assert.deepEqual(stagesSeen, [
+    'BAD_TESTIMONY_P1_R2_GLM',
+    'BAD_TESTIMONY_P1_R2_LUNA',
+    'BAD_TESTIMONY_P1_R2_GLM_RETRY',
+  ]);
+  const lunaCostRows = passInv2.call_costs.filter(c => c.stage.includes('P1_R2_LUNA'));
+  assert.equal(lunaCostRows.length, 1, 'Finished reader cost must be stored ONCE');
+  const glmCostRows = passInv2.call_costs.filter(c => c.stage.includes('P1_R2_GLM'));
+  assert.equal(glmCostRows.length, 2, 'Retried reader records both attempt 1 (failed) and attempt 2 (OK) cost rows');
+  assert.equal(passInv2.bad_testimony_dashboard?.admin_step1?.attempts.length, 2);
+  assert.equal(passInv2.bad_testimony_dashboard?.admin_step1?.attempts[0].status, 'FAILED');
+  assert.equal(passInv2.bad_testimony_dashboard?.admin_step1?.attempts[1].status, 'OK');
+  assert.equal(passInv2.bad_testimony_dashboard?.admin_step1_validation?.kept_count, 1);
+  assert.equal(passInv2.bad_testimony_dashboard?.backup_step1_validation?.kept_count, 1);
+});
+
+test('P94-7 (ITEM F -- WALL-17102 #3): mixed P5 cure forms (WITHDRAWN / NARROWED / LAYERS SHOWN) take admin form without changing count; NONE/OPEN stays OPEN', () => {
+  const mkLedgerEntry = (num: number): Phase2LedgerEntry => ({
+    num,
+    side: 'DEFENDER',
+    round: 'CR1',
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: 'D1',
+    quote: 'The word parthenos means a virgin who has never known a man.',
+    class: 'CLASS 3',
+    card: {
+      l1_verse: 'Isaiah 7:14',
+      l2_lexicon: { strong: 'G3933', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
+      l3_support: 'Matthew 1:23',
+      l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: false, disputed_ground_used: null },
+      establishment: 'Added gloss outside sheet.',
+    },
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 1,
+    laid_in_rounds: ['CR1'],
+    laid_quotes: ['The word parthenos means a virgin who has never known a man.'],
+    laid_line_positions: [10],
+    glm_reading: 'CLASS 3: Added gloss.',
+    luna_reading: 'CLASS 3: Added gloss.',
+    dispute_note: null,
+    response_round: null,
+    response_quote: null,
+    response_layers_round: null,
+    response_carries: null,
+  });
+
+  const mkResp = (
+    num: number,
+    response: Phase2P5ResponseItem['response'],
+    carries: string | null = null,
+  ): Phase2P5ResponseItem => ({
+    num,
+    laid_again: 'NO',
+    laid_quote: null,
+    response,
+    layers_round: null,
+    response_quote: response === 'NONE' ? null : 'I withdraw the added phrase and hold only the served gloss.',
+    carries,
+    why: 'Test response.',
+  });
+
+  const ledger: Phase2LedgerEntry[] = [1, 2, 3, 4, 5, 6].map(mkLedgerEntry);
+  // 1: Run 77 entry 1 after R4 (admin=NARROWED, backup=WITHDRAWN) -> NARROWED, count=1
+  // 2: Reverse mixed (admin=WITHDRAWN, backup=NARROWED) -> WITHDRAWN, count=1
+  // 3: Mixed with LAYERS SHOWN (admin=LAYERS SHOWN, backup=NARROWED) -> LAYERS_SHOWN, count=1
+  // 4: Negative (admin=NARROWED, backup=NONE) -> stays OPEN, count=1
+  // 5: Negative (admin=NONE, backup=WITHDRAWN) -> stays OPEN, count=1
+  // 6: Negative (admin=LAYERS SHOWN + NOT CARRIED, backup=WITHDRAWN) -> stays OPEN, count=1
+  const glmResps: Phase2P5ResponseItem[] = [
+    mkResp(1, 'NARROWED'),
+    mkResp(2, 'WITHDRAWN'),
+    mkResp(3, 'LAYERS SHOWN', 'Both L1 and L2 carry the claim.'),
+    mkResp(4, 'NARROWED'),
+    mkResp(5, 'NONE'),
+    mkResp(6, 'LAYERS SHOWN', 'NOT CARRIED'),
+  ];
+  const lunaResps: Phase2P5ResponseItem[] = [
+    mkResp(1, 'WITHDRAWN'),
+    mkResp(2, 'NARROWED'),
+    mkResp(3, 'NARROWED'),
+    mkResp(4, 'NONE'),
+    mkResp(5, 'WITHDRAWN'),
+    mkResp(6, 'WITHDRAWN'),
+  ];
+
+  const updated = applyP5ResponseUpdates(ledger, glmResps, lunaResps, 4, {
+    CR4: 'I withdraw the added phrase and hold only the served gloss.',
+  });
+
+  assert.equal(updated[0].status, 'NARROWED', 'Run 77 case: admin NARROWED + backup WITHDRAWN -> NARROWED');
+  assert.equal(updated[0].count, 1);
+  assert.equal(updated[0].response_round, 'CR4');
+  assert.equal(updated[1].status, 'WITHDRAWN', 'admin WITHDRAWN + backup NARROWED -> WITHDRAWN');
+  assert.equal(updated[1].count, 1);
+  assert.equal(updated[2].status, 'LAYERS_SHOWN', 'admin LAYERS SHOWN + backup NARROWED -> LAYERS_SHOWN');
+  assert.equal(updated[2].count, 1);
+  assert.equal(updated[2].response_carries, 'Both L1 and L2 carry the claim.');
+  assert.equal(updated[3].status, 'OPEN', 'admin NARROWED + backup NONE must stay OPEN');
+  assert.equal(updated[3].count, 1);
+  assert.equal(updated[4].status, 'OPEN', 'admin NONE + backup WITHDRAWN must stay OPEN');
+  assert.equal(updated[4].count, 1);
+  assert.equal(updated[5].status, 'OPEN', 'admin LAYERS SHOWN (NOT CARRIED -> NONE) + backup WITHDRAWN must stay OPEN');
+  assert.equal(updated[5].count, 1);
 });

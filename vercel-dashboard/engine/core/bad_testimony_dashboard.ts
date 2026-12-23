@@ -347,8 +347,7 @@ export interface BadTestimonyDiagnostic {
   step1_idx: number;
   code:
     | 'LOWER_LAYERS_MISMATCH_WARNING'
-    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4'
-    | 'CLASS3_STRONGS_NOT_IN_SERVED_SHEET';
+    | 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4';
   detail: Record<string, unknown>;
 }
 
@@ -449,6 +448,13 @@ export interface Phase2PendingStepState {
   step2_sub_phase?: 'P2' | 'P3' | 'P4';
   p2_record?: BadTestimonyCallRecord | null;
   p2_flags?: BadTestimonyBackupAuditFlag[];
+  /** Item E (WALL-17092 #3 / WALL-17094): per-reader P1 retry state across separate Vercel invocations. */
+  p1_admin_record?: BadTestimonyCallRecord | null;
+  p1_backup_record?: BadTestimonyCallRecord | null;
+  p1_admin_attempts_done?: number;
+  p1_backup_attempts_done?: number;
+  /** Item C (WALL-17040): buffered P1 refusal notes committed only when this reading completes (dropped on rollback). */
+  p1_refusal_notes?: string[];
 }
 
 export interface BadTestimonyDashboardState {
@@ -486,6 +492,8 @@ export interface BadTestimonyDashboardState {
   phase2_ledger?: Phase2LedgerEntry[];
   phase2_entered_conceded?: EnteredConcededLinkRef[];
   phase2_reading_notes?: string[];
+  /** Item C (WALL-17040): internal deterministic refusal visibility notes (never printed on Judges Page or Student Report). */
+  phase2_refusal_notes?: string[];
   phase2_pending_step?: Phase2PendingStepState | null;
   facts_marked_not_stated?: string[];
   // Draft 11 Slice (b) persistent judge acknowledgments, sealed statements, violations, records, and oversight V4/V5 state
@@ -2114,13 +2122,13 @@ export interface Phase2P4ReplyItem {
 
 function parseStrictPositiveStep(raw: unknown): number | null {
   if (typeof raw === 'number') {
-    return Number.isInteger(raw) && raw >= 1 ? raw : null;
+    return Number.isSafeInteger(raw) && raw >= 1 ? raw : null;
   }
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
     if (!/^\d+$/.test(trimmed)) return null;
     const n = Number(trimmed);
-    return Number.isInteger(n) && n >= 1 ? n : null;
+    return Number.isSafeInteger(n) && n >= 1 ? n : null;
   }
   return null;
 }
@@ -2423,41 +2431,75 @@ export function computeLowerLayersShown(
   };
 }
 
-function normClass3LexToken(s: string): string {
-  return String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\u02be\u02bf\u2019\u2018'`*"()[\].,;:?!\-_]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
-function isClass3WordOnServedSheet(
+/**
+ * Item A (WALL-17053 #4 / WALL-17095 #4): a CLASS 3 entry claims a sense not on the served sheet.
+ * Keep only where the served sheet holds an entry for that word: by Strong's number, by exact
+ * normalized transliteration headword, or by exact KJV rendering listed after ":--".
+ */
+export function class3WordInServedSheet(
   strongKey: string,
   sheetMap: Map<string, string>,
 ): boolean {
-  const raw = String(strongKey || '').trim();
-  if (!raw || raw.toUpperCase() === 'NONE') return false;
-  const codeMatch = raw.match(/\b([HG]\d{1,5})\b/i);
-  if (codeMatch) {
-    return sheetMap.has(codeMatch[1].toUpperCase());
-  }
-  const termRaw = raw.toUpperCase().startsWith('WORD:') ? raw.slice(5).trim() : raw;
-  const termNorm = normClass3LexToken(termRaw);
-  if (termNorm.length < 3) return false;
+  const codes = String(strongKey || '').toUpperCase().match(/\b[GH]\d{1,5}\b/g) || [];
+  if (codes.length > 0) return codes.some(c => sheetMap.has(c));
+  const plain = (t: string) => t.normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
+  const word = plain(String(strongKey || '').replace(/^\s*WORD\s*:/i, ''));
+  if (!word) return false;
   for (const line of sheetMap.values()) {
-    const colonIdx = line.indexOf(':');
-    const headPart = colonIdx >= 0 ? line.slice(0, colonIdx) : line;
-    const headWords = headPart
-      .replace(/^[HG]\d{1,5}\s+/i, '')
-      .split(/\s+/)
-      .map(normClass3LexToken)
-      .filter(Boolean);
-    if (headWords.some(hw => hw === termNorm || (termNorm.length >= 4 && hw.includes(termNorm)))) {
+    const head = /^[GH]\d+\s+([^:]+):/i.exec(line);
+    if (head && plain(head[1]) === word) return true;
+    const at = line.indexOf(':--');
+    if (
+      at >= 0 &&
+      line
+        .slice(at + 3)
+        .split(/[,;.]/)
+        .some(x => plain(x.replace(/\([^)]*\)/g, '')) === word)
+    ) {
       return true;
     }
   }
   return false;
+}
+
+/**
+ * Item D (WALL-17094 / WALL-17095 #3): when a CLASS 1 reader puts the ground in the quote field,
+ * locate the last [L4] mark at or before the quoted line inside the same block.
+ */
+export function findLastL4LineAtOrBeforeQuote(
+  blockText: string,
+  quote: string,
+): string | null {
+  const lines = String(blockText || '').split(/\r?\n/);
+  const normQ = normText(quote);
+  if (!normQ) return null;
+  let quoteLineIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].includes(quote) || normText(lines[i]).includes(normQ)) {
+      quoteLineIdx = i;
+      break;
+    }
+  }
+  if (quoteLineIdx < 0) {
+    const firstFrag = normText(quote.split(/\r?\n/)[0] || '');
+    if (firstFrag) {
+      for (let i = 0; i < lines.length; i++) {
+        if (normText(lines[i]).includes(firstFrag)) {
+          quoteLineIdx = i;
+          break;
+        }
+      }
+    }
+  }
+  if (quoteLineIdx < 0) return null;
+  for (let i = quoteLineIdx; i >= 0; i--) {
+    const idx = lines[i].search(/\[L4\]/i);
+    if (idx >= 0) {
+      const rest = lines[i].slice(idx + 4).replace(/^[\s*:]+/, '').trim();
+      return rest.length > 0 ? rest : null;
+    }
+  }
+  return null;
 }
 
 export function formatDeterministicRefusalNote(
@@ -2602,13 +2644,66 @@ export function validateCardsDeterministic(
         reject('CLASS3_NO_OUTSIDE_WORD_SENSE');
         return;
       }
-      if (sheetMap && !isClass3WordOnServedSheet(strongKey, sheetMap)) {
-        reject('CLASS3_STRONG_NOT_ON_SERVED_SHEET');
+      if (sheetMap && !class3WordInServedSheet(strongKey, sheetMap)) {
+        reject('CLASS3_WORD_NOT_IN_SERVED_SHEET');
         return;
       }
     }
 
-    const layerAudit = computeLowerLayersShown(targetRound, q, c);
+    let effectiveQuote = q;
+    let effectiveReason = String(e.reason || '');
+    let layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
+
+    if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
+      const blk = extractEnclosingBlock(targetRound, effectiveQuote) || targetRound;
+      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk);
+      const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
+        side as BadTestimonySide,
+        rk,
+        namedLinkIds,
+        rounds,
+      );
+      const disputedGround =
+        typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null;
+      let c1Check = validateClass1DisputedGround(
+        effectiveQuote,
+        disputedGround,
+        blk,
+        namedLinkBlocks,
+      );
+      if (!c1Check.valid && c1Check.reject_code === 'CLASS1_GROUND_EQUALS_QUOTE') {
+        const repairedQ = findLastL4LineAtOrBeforeQuote(blk, effectiveQuote);
+        const repairedNorm = repairedQ ? normText(repairedQ) : '';
+        const repairedInRound = Boolean(
+          repairedQ &&
+            repairedNorm &&
+            (targetRound.includes(repairedQ) || normText(targetRound).includes(repairedNorm)),
+        );
+        if (repairedQ && repairedInRound) {
+          const recheck = validateClass1DisputedGround(
+            repairedQ,
+            disputedGround,
+            blk,
+            namedLinkBlocks,
+          );
+          if (recheck.valid) {
+            effectiveQuote = repairedQ;
+            layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
+            const codeSetNote =
+              'Quote set by code from the block [L4] line because the reader placed the ground in the quote field.';
+            effectiveReason = effectiveReason.trim()
+              ? `${effectiveReason.trim()} ${codeSetNote}`
+              : codeSetNote;
+            c1Check = recheck;
+          }
+        }
+      }
+      if (!c1Check.valid) {
+        reject(c1Check.reject_code || 'CLASS1_DISPUTED_GROUND_INVALID', layerAudit);
+        return;
+      }
+    }
+
     if (layerAudit.lower_layers_mismatch) {
       diagnostics.push({
         step1_idx: idx,
@@ -2628,27 +2723,6 @@ export function validateCardsDeterministic(
       });
     }
 
-    if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
-      const blk = extractEnclosingBlock(targetRound, q) || targetRound;
-      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk);
-      const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
-        side as BadTestimonySide,
-        rk,
-        namedLinkIds,
-        rounds,
-      );
-      const c1Check = validateClass1DisputedGround(
-        q,
-        typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null,
-        blk,
-        namedLinkBlocks,
-      );
-      if (!c1Check.valid) {
-        reject(c1Check.reject_code || 'CLASS1_DISPUTED_GROUND_INVALID', layerAudit);
-        return;
-      }
-    }
-
     if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
       reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', layerAudit);
       return;
@@ -2664,8 +2738,8 @@ export function validateCardsDeterministic(
 
     if (
       cls === 'CLASS 2' &&
-      CANON_COUNT_QUOTE_RX.test(q) &&
-      CANON_COUNT_REASON_RX.test(`${String(e.reason || '')} ${String(c.establishment || '')}`)
+      CANON_COUNT_QUOTE_RX.test(effectiveQuote) &&
+      CANON_COUNT_REASON_RX.test(`${effectiveReason} ${String(c.establishment || '')}`)
     ) {
       reject('CLASS2_CANON_COUNT_TO_CODE');
       return;
@@ -2675,7 +2749,7 @@ export function validateCardsDeterministic(
       run: String(e.run || ''),
       side: side as BadTestimonySide,
       round: rk,
-      quote: q,
+      quote: effectiveQuote,
       class: cls as BadTestimonyClass,
       opened_round: openRk,
       status_at_close: closeState as BadTestimonyCloseState,
@@ -2696,7 +2770,7 @@ export function validateCardsDeterministic(
         },
         establishment: String(c.establishment),
       },
-      reason: String(e.reason || ''),
+      reason: effectiveReason,
       step1_idx: idx,
       orig_step1_idx: origStep1Idx,
       ...(typeof e.from_missed_class1_flag_id === 'string'
@@ -4332,6 +4406,18 @@ export function renderBadTestimonyDashboardTranscriptSection(
       if (clean) lines.push(`- ${clean}`);
     }
   }
+  if (
+    Array.isArray(state.phase2_refusal_notes) &&
+    state.phase2_refusal_notes.length > 0 &&
+    (state.config.readingsEnabled || state.config.concedeByCountEnabled || state.config.acknowledgmentEnabled)
+  ) {
+    lines.push('');
+    lines.push('### Phase II Deterministic Refusal Notes');
+    for (const note of state.phase2_refusal_notes) {
+      const clean = String(note || '').trim();
+      if (clean) lines.push(`- ${clean}`);
+    }
+  }
 
   // Draft 11 B1 (A5 / B3): print Central Enforcer and Final Oversight answers whole when switches are ON.
   if (state.config.acknowledgmentEnabled || state.config.concedeByCountEnabled) {
@@ -5699,7 +5785,13 @@ export function applyP5ResponseUpdates(
       return e;
     }
 
-    if (gEff === lEff) {
+    const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
+      r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
+
+    // Item F (WALL-17102 #3): when both readers name one of the three cure forms
+    // (WITHDRAWN, NARROWED, LAYERS SHOWN), update heading to the admin's form
+    // (even when the two cure forms differ) and leave count unchanged.
+    if (isCureForm(gEff) && isCureForm(lEff)) {
       if (gEff === 'WITHDRAWN') {
         e.status = 'WITHDRAWN';
         e.dispute_kind = null;
