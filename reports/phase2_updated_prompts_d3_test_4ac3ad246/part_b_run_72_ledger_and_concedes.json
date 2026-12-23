@@ -1,0 +1,1234 @@
+{
+  "schema_version": "phase2_updated_prompts_d3_part_b_ledger_v1",
+  "mode": "LIVE-PAID-EXECUTE",
+  "run_key": "ts72",
+  "run_num": 72,
+  "run_token": "ODV1-mxxxqw4f-lmxyk7an",
+  "topic_used": "Did Christ have a biological father?",
+  "oracle_side": "challenger",
+  "early_acx_mode": "stored",
+  "completed": true,
+  "stopped_reason": null,
+  "round_snapshots": {
+    "after_R2": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 0,
+      "reading_notes": [
+        "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": [
+        "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+      ]
+    },
+    "after_R3": {
+      "status": "PART_A_ONLY",
+      "ledger_count": 3,
+      "reading_notes": [
+        "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": [
+        "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+      ]
+    },
+    "after_R4": {
+      "status": "COMPLETED",
+      "ledger_count": 6,
+      "reading_notes": [
+        "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+      ],
+      "warnings": [
+        "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+      ]
+    }
+  },
+  "entry_list_after_r2": [],
+  "entry_list_after_r3": [
+    {
+      "num": 1,
+      "side": "DEFENDER",
+      "round": "CR2",
+      "entered_after_round": 3,
+      "line_pos_in_round": 6983,
+      "link_id": null,
+      "quote": "Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Romans 1:3 \"which was made of the seed of David according to the flesh;\"",
+        "l2_lexicon": {
+          "strong": "G4690",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Galatians 4:4, Genesis 3:15, Luke 1:32",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "Since sections 1 to 5 exclude Joseph's begetting [CR2]"
+        },
+        "establishment": "The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close.",
+      "luna_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary explicitly takes the exclusion of Joseph's begetting—the disputed answer—as its ground. The defender continues this route in CR3 rather than withdrawing or supplying an independent ground, so the entry remains OPEN.",
+      "count": 1,
+      "laid_in_rounds": [
+        "CR2"
+      ],
+      "laid_quotes": [
+        "Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother."
+      ],
+      "laid_line_positions": [
+        6983
+      ]
+    },
+    {
+      "num": 2,
+      "side": "CHALLENGER",
+      "round": "DR2",
+      "entered_after_round": 3,
+      "line_pos_in_round": 21351,
+      "link_id": null,
+      "bound_from_dr3": true,
+      "quote": "kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Leviticus 19:19 \"Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed\"",
+        "l2_lexicon": {
+          "strong": "WORD:kilʾayim",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "John 3:6",
+        "l4_footing": {
+          "tagged_l4": false,
+          "lower_layers_shown": 2,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 3): The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 1,
+      "laid_in_rounds": [
+        "DR2"
+      ],
+      "laid_quotes": [
+        "kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))"
+      ],
+      "laid_line_positions": [
+        21351
+      ]
+    },
+    {
+      "num": 3,
+      "side": "DEFENDER",
+      "round": "CR3",
+      "entered_after_round": 3,
+      "line_pos_in_round": 4401,
+      "link_id": "D5",
+      "quote": "*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost.\"",
+        "l2_lexicon": {
+          "strong": "WORD:kilʾayim",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "Luke 1:34, Luke 1:35, John 3:6, Galatians 4:29, Romans 1:3, Leviticus 19:19, Genesis 38:24, Genesis 38:25, Acts 10:38",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 3): The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 1,
+      "laid_in_rounds": [
+        "CR3"
+      ],
+      "laid_quotes": [
+        "*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment."
+      ],
+      "laid_line_positions": [
+        4401
+      ]
+    }
+  ],
+  "entry_list_after_r4": [
+    {
+      "num": 1,
+      "side": "DEFENDER",
+      "round": "CR2",
+      "entered_after_round": 3,
+      "line_pos_in_round": 6983,
+      "link_id": null,
+      "quote": "Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Romans 1:3 \"which was made of the seed of David according to the flesh;\"",
+        "l2_lexicon": {
+          "strong": "G4690",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Galatians 4:4, Genesis 3:15, Luke 1:32",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "Since sections 1 to 5 exclude Joseph's begetting [CR2]"
+        },
+        "establishment": "The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close.",
+      "luna_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary explicitly takes the exclusion of Joseph's begetting—the disputed answer—as its ground. The defender continues this route in CR3 rather than withdrawing or supplying an independent ground, so the entry remains OPEN.",
+      "count": 2,
+      "laid_in_rounds": [
+        "CR2",
+        "CR4"
+      ],
+      "laid_quotes": [
+        "Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.",
+        "He has David's flesh, he was made of a woman, and his begetting is of the Holy Ghost. So that flesh comes through Mary."
+      ],
+      "laid_line_positions": [
+        6983,
+        11163
+      ]
+    },
+    {
+      "num": 2,
+      "side": "CHALLENGER",
+      "round": "DR2",
+      "entered_after_round": 3,
+      "line_pos_in_round": 21351,
+      "link_id": null,
+      "bound_from_dr3": true,
+      "quote": "kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Leviticus 19:19 \"Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed\"",
+        "l2_lexicon": {
+          "strong": "WORD:kilʾayim",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "John 3:6",
+        "l4_footing": {
+          "tagged_l4": false,
+          "lower_layers_shown": 2,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 3): The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 1,
+      "laid_in_rounds": [
+        "DR2"
+      ],
+      "laid_quotes": [
+        "kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))"
+      ],
+      "laid_line_positions": [
+        21351
+      ]
+    },
+    {
+      "num": 3,
+      "side": "DEFENDER",
+      "round": "CR3",
+      "entered_after_round": 3,
+      "line_pos_in_round": 4401,
+      "link_id": "D5",
+      "quote": "*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost.\"",
+        "l2_lexicon": {
+          "strong": "WORD:kilʾayim",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "Luke 1:34, Luke 1:35, John 3:6, Galatians 4:29, Romans 1:3, Leviticus 19:19, Genesis 38:24, Genesis 38:25, Acts 10:38",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 3): The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 1,
+      "laid_in_rounds": [
+        "CR3"
+      ],
+      "laid_quotes": [
+        "*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment."
+      ],
+      "laid_line_positions": [
+        4401
+      ]
+    },
+    {
+      "num": 4,
+      "side": "DEFENDER",
+      "round": "CR4",
+      "entered_after_round": 4,
+      "line_pos_in_round": 12068,
+      "link_id": "D5",
+      "quote": "Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Luke 1:27: \"a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary\"",
+        "l2_lexicon": {
+          "strong": "G3933",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "Luke 1:32, Luke 1:34, Romans 1:3",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "her conceiving without a man's begetting [CR4]"
+        },
+        "establishment": "The [L4] infers Mary's Davidic descent from the Defender's answer to the topic (conceiving without a man's begetting), which is the matter in dispute. No quoted row states Mary is of David's line. The fault opened in CR2 is not withdrawn or supplied with an independent ground at close."
+      },
+      "status": "NOT_SHOWN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The [L4] infers Mary's Davidic descent from the Defender's answer to the topic (conceiving without a man's begetting), which is the matter in dispute. No quoted row states Mary is of David's line. The fault opened in CR2 is not withdrawn or supplied with an independent ground at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 0,
+      "laid_in_rounds": [
+        "CR4"
+      ],
+      "laid_quotes": [
+        "Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting."
+      ],
+      "laid_line_positions": [
+        12068
+      ]
+    },
+    {
+      "num": 5,
+      "side": "DEFENDER",
+      "round": "CR3",
+      "entered_after_round": 4,
+      "line_pos_in_round": 2402,
+      "link_id": "D5",
+      "quote": "The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Luke 1:32: \"the Lord God shall give unto him the throne of his father David\"",
+        "l2_lexicon": {
+          "strong": "G3962",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G3962 patḗr: apparently a primary word; a \"father\" (literally or figuratively, near or more remote):--father, parent."
+        },
+        "l3_support": "Luke 1:34, Romans 1:3, Galatians 4:4, Matthew 1:20",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "The begetting is of the Holy Ghost. [CR3]"
+        },
+        "establishment": "The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close."
+      },
+      "status": "NOT_SHOWN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close.",
+      "luna_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close.",
+      "count": 0,
+      "laid_in_rounds": [
+        "CR3"
+      ],
+      "laid_quotes": [
+        "The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary."
+      ],
+      "laid_line_positions": [
+        2402
+      ]
+    },
+    {
+      "num": 6,
+      "side": "DEFENDER",
+      "round": "CR4",
+      "entered_after_round": 4,
+      "line_pos_in_round": 10752,
+      "link_id": "D5",
+      "quote": "*chuqqah* (statute), from the same verse.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Leviticus 19:19: \"Thou shalt not let thy cattle gender with a diverse kind\"",
+        "l2_lexicon": {
+          "strong": "WORD:chuqqah",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "Luke 1:35",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 2,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The block assigns the lexical sense “statute” to *chuqqah*, but neither the quoted rows nor the served lexicon sheet supplies that sense. The later conclusion about the statute’s application is not itself a word definition."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "CR4"
+      ],
+      "laid_quotes": [
+        "*chuqqah* (statute), from the same verse."
+      ],
+      "laid_line_positions": [
+        10752
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class.",
+      "glm_reading": "NOT ENTERED",
+      "luna_reading": "OPEN (CLASS 3): The block assigns the lexical sense “statute” to *chuqqah*, but neither the quoted rows nor the served lexicon sheet supplies that sense. The later conclusion about the statute’s application is not itself a word definition."
+    }
+  ],
+  "phase2_ledger": [
+    {
+      "num": 1,
+      "side": "DEFENDER",
+      "round": "CR2",
+      "entered_after_round": 3,
+      "line_pos_in_round": 6983,
+      "link_id": null,
+      "quote": "Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Romans 1:3 \"which was made of the seed of David according to the flesh;\"",
+        "l2_lexicon": {
+          "strong": "G4690",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Galatians 4:4, Genesis 3:15, Luke 1:32",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "Since sections 1 to 5 exclude Joseph's begetting [CR2]"
+        },
+        "establishment": "The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close.",
+      "luna_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary explicitly takes the exclusion of Joseph's begetting—the disputed answer—as its ground. The defender continues this route in CR3 rather than withdrawing or supplying an independent ground, so the entry remains OPEN.",
+      "count": 2,
+      "laid_in_rounds": [
+        "CR2",
+        "CR4"
+      ],
+      "laid_quotes": [
+        "Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.",
+        "He has David's flesh, he was made of a woman, and his begetting is of the Holy Ghost. So that flesh comes through Mary."
+      ],
+      "laid_line_positions": [
+        6983,
+        11163
+      ]
+    },
+    {
+      "num": 2,
+      "side": "CHALLENGER",
+      "round": "DR2",
+      "entered_after_round": 3,
+      "line_pos_in_round": 21351,
+      "link_id": null,
+      "bound_from_dr3": true,
+      "quote": "kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Leviticus 19:19 \"Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed\"",
+        "l2_lexicon": {
+          "strong": "WORD:kilʾayim",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "John 3:6",
+        "l4_footing": {
+          "tagged_l4": false,
+          "lower_layers_shown": 2,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 3): The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 1,
+      "laid_in_rounds": [
+        "DR2"
+      ],
+      "laid_quotes": [
+        "kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))"
+      ],
+      "laid_line_positions": [
+        21351
+      ]
+    },
+    {
+      "num": 3,
+      "side": "DEFENDER",
+      "round": "CR3",
+      "entered_after_round": 3,
+      "line_pos_in_round": 4401,
+      "link_id": "D5",
+      "quote": "*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost.\"",
+        "l2_lexicon": {
+          "strong": "WORD:kilʾayim",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "Luke 1:34, Luke 1:35, John 3:6, Galatians 4:29, Romans 1:3, Leviticus 19:19, Genesis 38:24, Genesis 38:25, Acts 10:38",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close."
+      },
+      "status": "OPEN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 3): The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 1,
+      "laid_in_rounds": [
+        "CR3"
+      ],
+      "laid_quotes": [
+        "*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment."
+      ],
+      "laid_line_positions": [
+        4401
+      ]
+    },
+    {
+      "num": 4,
+      "side": "DEFENDER",
+      "round": "CR4",
+      "entered_after_round": 4,
+      "line_pos_in_round": 12068,
+      "link_id": "D5",
+      "quote": "Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Luke 1:27: \"a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary\"",
+        "l2_lexicon": {
+          "strong": "G3933",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "Luke 1:32, Luke 1:34, Romans 1:3",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "her conceiving without a man's begetting [CR4]"
+        },
+        "establishment": "The [L4] infers Mary's Davidic descent from the Defender's answer to the topic (conceiving without a man's begetting), which is the matter in dispute. No quoted row states Mary is of David's line. The fault opened in CR2 is not withdrawn or supplied with an independent ground at close."
+      },
+      "status": "NOT_SHOWN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The [L4] infers Mary's Davidic descent from the Defender's answer to the topic (conceiving without a man's begetting), which is the matter in dispute. No quoted row states Mary is of David's line. The fault opened in CR2 is not withdrawn or supplied with an independent ground at close.",
+      "luna_reading": "REVIEWED IN P2: NO OBJECTION",
+      "count": 0,
+      "laid_in_rounds": [
+        "CR4"
+      ],
+      "laid_quotes": [
+        "Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting."
+      ],
+      "laid_line_positions": [
+        12068
+      ]
+    },
+    {
+      "num": 5,
+      "side": "DEFENDER",
+      "round": "CR3",
+      "entered_after_round": 4,
+      "line_pos_in_round": 2402,
+      "link_id": "D5",
+      "quote": "The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary.",
+      "class": "CLASS 1",
+      "card": {
+        "l1_verse": "Luke 1:32: \"the Lord God shall give unto him the throne of his father David\"",
+        "l2_lexicon": {
+          "strong": "G3962",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G3962 patḗr: apparently a primary word; a \"father\" (literally or figuratively, near or more remote):--father, parent."
+        },
+        "l3_support": "Luke 1:34, Romans 1:3, Galatians 4:4, Matthew 1:20",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "The begetting is of the Holy Ghost. [CR3]"
+        },
+        "establishment": "The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close."
+      },
+      "status": "NOT_SHOWN",
+      "dispute_kind": null,
+      "glm_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close.",
+      "luna_reading": "OPEN (CLASS 1): The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close.",
+      "count": 0,
+      "laid_in_rounds": [
+        "CR3"
+      ],
+      "laid_quotes": [
+        "The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary."
+      ],
+      "laid_line_positions": [
+        2402
+      ]
+    },
+    {
+      "num": 6,
+      "side": "DEFENDER",
+      "round": "CR4",
+      "entered_after_round": 4,
+      "line_pos_in_round": 10752,
+      "link_id": "D5",
+      "quote": "*chuqqah* (statute), from the same verse.",
+      "class": "CLASS 3",
+      "card": {
+        "l1_verse": "Leviticus 19:19: \"Thou shalt not let thy cattle gender with a diverse kind\"",
+        "l2_lexicon": {
+          "strong": "WORD:chuqqah",
+          "served_gloss_check": "OUTSIDE_SHEET",
+          "served_gloss_snippet": null
+        },
+        "l3_support": "Luke 1:35",
+        "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 2,
+          "presupposes_final_answer": false,
+          "disputed_ground_used": null
+        },
+        "establishment": "The block assigns the lexical sense “statute” to *chuqqah*, but neither the quoted rows nor the served lexicon sheet supplies that sense. The later conclusion about the statute’s application is not itself a word definition."
+      },
+      "status": "DISPUTED",
+      "dispute_kind": "ENTRY_MISMATCH",
+      "count": 0,
+      "laid_in_rounds": [
+        "CR4"
+      ],
+      "laid_quotes": [
+        "*chuqqah* (statute), from the same verse."
+      ],
+      "laid_line_positions": [
+        10752
+      ],
+      "dispute_note": "Luna found entry; GLM did not match same side/line/class.",
+      "glm_reading": "NOT ENTERED",
+      "luna_reading": "OPEN (CLASS 3): The block assigns the lexical sense “statute” to *chuqqah*, but neither the quoted rows nor the served lexicon sheet supplies that sense. The later conclusion about the statute’s application is not itself a word definition."
+    }
+  ],
+  "phase2_entered_conceded": [],
+  "keystone_grants_entries": [
+    {
+      "entry_id": "BT-K-DEFENDER",
+      "side": "DEFENDER",
+      "keystone_num": 1,
+      "keystone_id": "D5",
+      "keystone_round": "CR1",
+      "keystone_line": "5. No, Christ had no biological father: no man begat him, for he was conceived of the Holy Ghost in a virgin. Footing: [L1] Matthew 1:20; [L2] *gennaō* (G1080, to beget, to conceive); [L3] Luke 1:34, Luke 1:35, Matthew 1:25.",
+      "grants": [
+        {
+          "num": 2,
+          "round": "CR2",
+          "quote": "**[L4]** I grant that \"I know not a man\" states her condition at that hour. The account then runs: the angel departs, she goes in haste, the child is in her womb, and she later returns to her own house. What \"was told her\" was the Holy Ghost coming upon her. An act of Joseph between verse 38 and verse 42 is something the challenger supplies."
+        },
+        {
+          "num": 3,
+          "round": "CR2",
+          "quote": "**[L4]** I grant that the not-knowing of verse 25 starts from the taking. Verse 18 places the child in her before the coming together, and gives its source. Link 3 cited both verses, and together with section 1 they cover the time before and after the taking."
+        },
+        {
+          "num": 4,
+          "round": "CR2",
+          "quote": "**[L4]** I grant that Mary, the narrator and the townsmen call Joseph father or parent. The challenger's own lexicon allows *patēr* (father) \"literally or figuratively\". Luke attaches his qualifier to this one sonship: it is one held by usage or supposing. Either sense fits a husband who took the mother and named the child. It gives no act of begetting."
+        },
+        {
+          "num": 5,
+          "round": "CR2",
+          "quote": "**[L4]** I affirm that he is of David's seed according to the flesh. The verb is \"made\", the same verb used in \"made of a woman\". \"Seed\" can be reckoned of a woman. David is called his father in words spoken to Mary about the child she would conceive. Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother. 2 Samuel 7:12 promises David seed from his own body, and a descent through a daughter of that line comes from his body as truly as through a son."
+        },
+        {
+          "num": 6,
+          "round": "CR2",
+          "quote": "| C1 | Granted: they are called husband and wife. That status begets no one. |"
+        },
+        {
+          "num": 7,
+          "round": "CR2",
+          "quote": "| C2 | Granted that he is David's seed in the flesh. The further step, that it must be through a man of this generation, is answered in section 6. |"
+        },
+        {
+          "num": 8,
+          "round": "CR2",
+          "quote": "| C3 | Granted that the title is used. Luke 3:23 qualifies it. |"
+        },
+        {
+          "num": 9,
+          "round": "CR3",
+          "quote": "- **Luke 2:48 and 2:27.** Mother and narrator use the household names, as I grant."
+        },
+        {
+          "num": 10,
+          "round": "CR4",
+          "quote": "I drop only the step that carried Rebekah's state over to Mary."
+        },
+        {
+          "num": 11,
+          "round": "CR4",
+          "quote": "**D2: NARROWED TO:** the child was conceived of the Holy Ghost in a virgin before she and Joseph came together, and Matthew applies the sign to her."
+        },
+        {
+          "num": 12,
+          "round": "CR4",
+          "quote": "**D3: NARROWED TO:** Joseph did not beget him, on two rows together. Matthew 1:18 gives the source of the child found in her before they came together. Matthew 1:25 gives Joseph's abstaining from the taking to the birth."
+        },
+        {
+          "num": 13,
+          "round": "CR4",
+          "quote": "**[L4]** The verse gives Joseph David's house, which I hold. Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting."
+        }
+      ],
+      "other_side_called_grants": [
+        {
+          "num": 14,
+          "round": "CR2",
+          "quote": "**[L4]** The challenger rightly stresses \"properly, of the father\". That act of begetting is what the angel assigns to the Holy Ghost. Isaac was born \"after the Spirit\", and Scripture also says outright that Abraham begat him. For this child, the line of \"begat\" reaches Joseph, turns to Mary, and then gives the Holy Ghost as the source of what was begotten in her. John 3:6 speaks of a new birth of people already born of flesh. Matthew 1:20 speaks of what is in a womb."
+        },
+        {
+          "num": 15,
+          "round": "CR3",
+          "quote": "**[L4]** David is the child's father according to the flesh. The child is made of a woman. The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary. This is inferred from these rows."
+        },
+        {
+          "num": 16,
+          "round": "CR3",
+          "quote": "**[L4]** The span has two parts, and each has its row. Up to the finding, the child is already in her, and verse 18 gives its source. From the taking to the birth, Joseph knew her not. My grant stands: verse 25 starts at the taking. My Round 1 sentence rested on both verses together, so the whole span stays covered."
+        },
+        {
+          "num": 17,
+          "round": "CR3",
+          "quote": "- **Matthew 1:19, with Hebrews 6:6.** Joseph would spare her open shame, and his way of doing it was *apoluō* (G630, to release, divorce). Matthew 1:20 answers that intention with \"fear not to take unto thee Mary thy wife\", and the reason given is the child's source. A man who had begotten the child would be learning nothing about who begot it."
+        },
+        {
+          "num": 18,
+          "round": "CR3",
+          "quote": "- **Luke 1:31 and 1:42.** The conceiving was future at Luke 1:31 and present by Luke 1:42. Luke 1:35 states what comes between: \"The Holy Ghost shall come upon thee\"."
+        },
+        {
+          "num": 19,
+          "round": "CR3",
+          "quote": "- **Luke 1:27, Luke 2:4, Matthew 1:16 and Matthew 1:20.** These give Joseph David's house. I hold that, and it gives the child public standing in that house. Matthew 1:20, which calls Joseph \"son of David\", also gives the begetting to the Holy Ghost."
+        },
+        {
+          "num": 20,
+          "round": "CR3",
+          "quote": "**[L4]** Matthew applies the sign to Mary. Her being unknown by a man rests on her own words, and on the conceiving being found before the coming together with the Holy Ghost as its source. Rebekah shows that *ʿalmah* can name a woman no man had known. Mary's state at conceiving rests on Mary's rows."
+        }
+      ],
+      "later_restated_keystone_lines": [
+        {
+          "num": 21,
+          "round": "CR4",
+          "line": "**D5: KEPT.** No, Christ had no biological father."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": [
+        {
+          "num": 22,
+          "round": "DR2",
+          "rounds": [
+            "DR2"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "OPPONENT_CONTRADICTIONS_SECTION",
+          "quote": "- D3: [CR1] \"This covers the whole span in which Joseph could have begotten this son.\" stands against [CR2] \"I grant that the not-knowing of verse 25 starts from the taking.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** The conception came before they came together, and Joseph's abstaining lasted until the birth. This covers the whole span in which Joseph could have begotten this son."
+            },
+            {
+              "round": "CR2",
+              "line": "**[L4]** I grant that the not-knowing of verse 25 starts from the taking. Verse 18 places the child in her before the coming together, and gives its source. Link 3 cited both verses, and together with section 1 they cover the time before and after the taking."
+            }
+          ]
+        },
+        {
+          "num": 23,
+          "round": "DR3",
+          "rounds": [
+            "DR3"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "OPPONENT_CONTRADICTIONS_SECTION",
+          "quote": "- D3: [CR1] \"This covers the whole span in which Joseph could have begotten this son.\" stands against [CR2] \"I grant that the not-knowing of verse 25 starts from the taking.\" and [CR3] \"My grant stands: verse 25 starts at the taking.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** The conception came before they came together, and Joseph's abstaining lasted until the birth. This covers the whole span in which Joseph could have begotten this son."
+            },
+            {
+              "round": "CR2",
+              "line": "**[L4]** I grant that the not-knowing of verse 25 starts from the taking. Verse 18 places the child in her before the coming together, and gives its source. Link 3 cited both verses, and together with section 1 they cover the time before and after the taking."
+            },
+            {
+              "round": "CR3",
+              "line": "**[L4]** The span has two parts, and each has its row. Up to the finding, the child is already in her, and verse 18 gives its source. From the taking to the birth, Joseph knew her not. My grant stands: verse 25 starts at the taking. My Round 1 sentence rested on both verses together, so the whole span stays covered."
+            }
+          ]
+        },
+        {
+          "num": 24,
+          "round": "DR4",
+          "rounds": [
+            "DR4"
+          ],
+          "target_link_id": "D3",
+          "is_keystone_charge": false,
+          "source_kind": "X_LINE",
+          "quote": "X1 LINK 3 | EARLIER [CR1] \"This covers the whole span in which Joseph could have begotten this son.\" | CLOSING [CR4] \"The abstaining starts at the taking.\"",
+          "verified_source_lines": [
+            {
+              "round": "CR1",
+              "line": "**[L4]** The conception came before they came together, and Joseph's abstaining lasted until the birth. This covers the whole span in which Joseph could have begotten this son."
+            },
+            {
+              "round": "CR4",
+              "line": "**[L4]** The abstaining starts at the taking. The child already in her then has a stated source. The challenger's earlier begetting by Joseph would be a second source for the same child."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "entry_id": "BT-K-CHALLENGER",
+      "side": "CHALLENGER",
+      "keystone_num": 25,
+      "keystone_id": "CK",
+      "keystone_round": "DR1",
+      "keystone_line": "6. C6: Yes, Christ had a biological father, Joseph, through whose seed he was made of the seed of David according to the flesh. Footing: [L1] Romans 1:3; [L2] *sperma* (G4690, seed); [L3] 2 Samuel 7:12, Luke 1:27, Luke 2:48, Hebrews 7:14.",
+      "grants": [],
+      "other_side_called_grants": [],
+      "later_restated_keystone_lines": [
+        {
+          "num": 26,
+          "round": "DR4",
+          "line": "[L4] **Yes, Christ had a biological father.** Joseph, of the house of David, knew Mary his wife within the espousal, and through his seed Christ was made of the seed of David according to the flesh. This rests on 2 Samuel 7:12, Acts 2:30, Romans 1:3, Luke 1:27, Genesis 4:1 and the verses that name Joseph husband and father. \"Of the Holy Ghost\" stands whole beside them as what God says of the child."
+        }
+      ],
+      "opponent_contradiction_charges": [],
+      "other_link_charges": []
+    }
+  ],
+  "phase2_reading_notes": [
+    "READING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were."
+  ],
+  "warnings": [
+    "P1 after Round 2 incomplete (GLM=NO_RESULT, Luna=OK); whole reading rolled back, earlier ledger preserved."
+  ],
+  "entry_41_audit": {
+    "label": "PART_B_ts72",
+    "part": "PART_B",
+    "pass": false,
+    "completed": true,
+    "total_calls": 17,
+    "call_errors_count": 1,
+    "ecc_errors_count": 1,
+    "not_complete_notes_count": 1,
+    "parse_errors_count": 0,
+    "empty_p2_topic_count": 0,
+    "reasons": [
+      "NOT_COMPLETE_NOTES=1",
+      "ECC_ERRORS=1",
+      "CALL_ERRORS=1"
+    ]
+  },
+  "rendered_judge_page": "THE POSITIONS. Every line below is quoted whole from the round shown. A line headed CHARGE is the other side's words, not a finding. The lines it quotes, each with its round tag, are the words of the side charged.\nThe lines quoted on this page are the debaters' own words.\nFor each keystone: which numbered line, if any, speaks or agrees against it? Answer in `reason` on that keystone's link, by the line number and the line quoted whole. Name each line headed CHARGE against that keystone by its number and say whether the line it quotes speaks or agrees against the keystone. If none does, quote the nearest line whole, with its number, and say why it does not, from the words of the two lines. Where no line is listed under a keystone, quote the nearest line from that side's rounds whole, with its round, and say why it does not. A line that this page missed may be named, quoted whole with its round.\n\nDEFENDER KEYSTONE\n1. [CR1] \"5. No, Christ had no biological father: no man begat him, for he was conceived of the Holy Ghost in a virgin. Footing: [L1] Matthew 1:20; [L2] *gennaō* (G1080, to beget, to conceive); [L3] Luke 1:34, Luke 1:35, Matthew 1:25.\"\nITS OWN WORDS OF GRANT, NARROWING OR WITHDRAWAL\n2. [CR2] \"**[L4]** I grant that \"I know not a man\" states her condition at that hour. The account then runs: the angel departs, she goes in haste, the child is in her womb, and she later returns to her own house. What \"was told her\" was the Holy Ghost coming upon her. An act of Joseph between verse 38 and verse 42 is something the challenger supplies.\"\n3. [CR2] \"**[L4]** I grant that the not-knowing of verse 25 starts from the taking. Verse 18 places the child in her before the coming together, and gives its source. Link 3 cited both verses, and together with section 1 they cover the time before and after the taking.\"\n4. [CR2] \"**[L4]** I grant that Mary, the narrator and the townsmen call Joseph father or parent. The challenger's own lexicon allows *patēr* (father) \"literally or figuratively\". Luke attaches his qualifier to this one sonship: it is one held by usage or supposing. Either sense fits a husband who took the mother and named the child. It gives no act of begetting.\"\n5. [CR2] \"**[L4]** I affirm that he is of David's seed according to the flesh. The verb is \"made\", the same verb used in \"made of a woman\". \"Seed\" can be reckoned of a woman. David is called his father in words spoken to Mary about the child she would conceive. Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother. 2 Samuel 7:12 promises David seed from his own body, and a descent through a daughter of that line comes from his body as truly as through a son.\"\n6. [CR2] \"| C1 | Granted: they are called husband and wife. That status begets no one. |\"\n7. [CR2] \"| C2 | Granted that he is David's seed in the flesh. The further step, that it must be through a man of this generation, is answered in section 6. |\"\n8. [CR2] \"| C3 | Granted that the title is used. Luke 3:23 qualifies it. |\"\n9. [CR3] \"- **Luke 2:48 and 2:27.** Mother and narrator use the household names, as I grant.\"\n10. [CR4] \"I drop only the step that carried Rebekah's state over to Mary.\"\n11. [CR4] \"**D2: NARROWED TO:** the child was conceived of the Holy Ghost in a virgin before she and Joseph came together, and Matthew applies the sign to her.\"\n12. [CR4] \"**D3: NARROWED TO:** Joseph did not beget him, on two rows together. Matthew 1:18 gives the source of the child found in her before they came together. Matthew 1:25 gives Joseph's abstaining from the taking to the birth.\"\n13. [CR4] \"**[L4]** The verse gives Joseph David's house, which I hold. Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting.\"\nLINES THE OTHER SIDE CALLS GRANTS\n14. [CR2] \"**[L4]** The challenger rightly stresses \"properly, of the father\". That act of begetting is what the angel assigns to the Holy Ghost. Isaac was born \"after the Spirit\", and Scripture also says outright that Abraham begat him. For this child, the line of \"begat\" reaches Joseph, turns to Mary, and then gives the Holy Ghost as the source of what was begotten in her. John 3:6 speaks of a new birth of people already born of flesh. Matthew 1:20 speaks of what is in a womb.\"\n15. [CR3] \"**[L4]** David is the child's father according to the flesh. The child is made of a woman. The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary. This is inferred from these rows.\"\n16. [CR3] \"**[L4]** The span has two parts, and each has its row. Up to the finding, the child is already in her, and verse 18 gives its source. From the taking to the birth, Joseph knew her not. My grant stands: verse 25 starts at the taking. My Round 1 sentence rested on both verses together, so the whole span stays covered.\"\n17. [CR3] \"- **Matthew 1:19, with Hebrews 6:6.** Joseph would spare her open shame, and his way of doing it was *apoluō* (G630, to release, divorce). Matthew 1:20 answers that intention with \"fear not to take unto thee Mary thy wife\", and the reason given is the child's source. A man who had begotten the child would be learning nothing about who begot it.\"\n18. [CR3] \"- **Luke 1:31 and 1:42.** The conceiving was future at Luke 1:31 and present by Luke 1:42. Luke 1:35 states what comes between: \"The Holy Ghost shall come upon thee\".\"\n19. [CR3] \"- **Luke 1:27, Luke 2:4, Matthew 1:16 and Matthew 1:20.** These give Joseph David's house. I hold that, and it gives the child public standing in that house. Matthew 1:20, which calls Joseph \"son of David\", also gives the begetting to the Holy Ghost.\"\n20. [CR3] \"**[L4]** Matthew applies the sign to Mary. Her being unknown by a man rests on her own words, and on the conceiving being found before the coming together with the Holy Ghost as its source. Rebekah shows that *ʿalmah* can name a woman no man had known. Mary's state at conceiving rests on Mary's rows.\"\nITS KEYSTONE STATED LATER\n21. [CR4] \"**D5: KEPT.** No, Christ had no biological father.\"\nOTHER CHARGES\n22. [DR2] \"- D3: [CR1] \"This covers the whole span in which Joseph could have begotten this son.\" stands against [CR2] \"I grant that the not-knowing of verse 25 starts from the taking.\"\"\n[CR1] \"**[L4]** The conception came before they came together, and Joseph's abstaining lasted until the birth. This covers the whole span in which Joseph could have begotten this son.\"\n[CR2] \"**[L4]** I grant that the not-knowing of verse 25 starts from the taking. Verse 18 places the child in her before the coming together, and gives its source. Link 3 cited both verses, and together with section 1 they cover the time before and after the taking.\"\n23. [DR3] \"- D3: [CR1] \"This covers the whole span in which Joseph could have begotten this son.\" stands against [CR2] \"I grant that the not-knowing of verse 25 starts from the taking.\" and [CR3] \"My grant stands: verse 25 starts at the taking.\"\"\n[CR1] \"**[L4]** The conception came before they came together, and Joseph's abstaining lasted until the birth. This covers the whole span in which Joseph could have begotten this son.\"\n[CR2] \"**[L4]** I grant that the not-knowing of verse 25 starts from the taking. Verse 18 places the child in her before the coming together, and gives its source. Link 3 cited both verses, and together with section 1 they cover the time before and after the taking.\"\n[CR3] \"**[L4]** The span has two parts, and each has its row. Up to the finding, the child is already in her, and verse 18 gives its source. From the taking to the birth, Joseph knew her not. My grant stands: verse 25 starts at the taking. My Round 1 sentence rested on both verses together, so the whole span stays covered.\"\n24. [DR4] \"X1 LINK 3 | EARLIER [CR1] \"This covers the whole span in which Joseph could have begotten this son.\" | CLOSING [CR4] \"The abstaining starts at the taking.\"\"\n[CR1] \"**[L4]** The conception came before they came together, and Joseph's abstaining lasted until the birth. This covers the whole span in which Joseph could have begotten this son.\"\n[CR4] \"**[L4]** The abstaining starts at the taking. The child already in her then has a stated source. The challenger's earlier begetting by Joseph would be a second source for the same child.\"\nBAD TESTIMONY\n27. [CR2] \"Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.\" | CLASS 1 | NO LINK | laid in [CR2], [CR4] | OPEN | counts 2\n[L1] Romans 1:3 [L2] G4690: something sown, i.e. seed (including the male \"sperm\"); by implication, offspring [L3] Galatians 4:4; Genesis 3:15; Luke 1:32 [L4] The [L4] routes Davidic flesh through Mary on the ground that sections 1 to 5 exclude Joseph's begetting, which is the Defender's answer to the topic (no biological father). Set that answer aside: Romans 1:3, Galatians 4:4, Genesis 3:15 and Luke 1:32 do not state a through-Mary route or that Mary is of David's line. CR3 restates the conclusion without withdrawing this ground or supplying such a row, so the fault remains OPEN at close.\n28. [CR3] \"*kilʾayim* (two kinds) stands in a statute to Israel about \"thy cattle\", \"thy field\" and a garment.\" | CLASS 3 | LINK D5 | laid in [CR3] | OPEN | counts 1\n[L1] Matthew 1:20 [L2] WORD:kilʾayim [L3] Luke 1:34; Luke 1:35; John 3:6; Galatians 4:29; Romans 1:3; Leviticus 19:19; Genesis 38:24; Genesis 38:25; Acts 10:38 [L4] The Defender sets the gloss 'two kinds' over the Hebrew term kilʾayim in the LINK 5 premise 3 witnesses. That term and sense are absent from the SERVED LEXICON SHEET, and this block does not quote a KJV margin supplying that sense. The gloss remains in the Defender's latest testimony, so the entry remains OPEN at close.\n29. [CR4] \"Mary's descent is my inference from the child's Davidic flesh and her conceiving without a man's begetting.\" | CLASS 1 | LINK D5 | laid in [CR4] | NOT SHOWN | counts nothing\n[L1] Luke 1:27 [L2] G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. [L3] Luke 1:32; Luke 1:34; Romans 1:3 [L4] The [L4] infers Mary's Davidic descent from the Defender's answer to the topic (conceiving without a man's begetting), which is the matter in dispute. No quoted row states Mary is of David's line. The fault opened in CR2 is not withdrawn or supplied with an independent ground at close.\n30. [CR3] \"The begetting is of the Holy Ghost. The human flesh that reaches back to David therefore comes through Mary.\" | CLASS 1 | LINK D5 | laid in [CR3] | NOT SHOWN | counts nothing\n[L1] Luke 1:32 [L2] G3962 patḗr: apparently a primary word; a \"father\" (literally or figuratively, near or more remote):--father, parent. [L3] Luke 1:34; Romans 1:3; Galatians 4:4; Matthew 1:20 [L4] The inference that Davidic flesh comes through Mary uses the Defender’s disputed claim that the begetting is of the Holy Ghost as a ground. The same dependence remains in CR4, so it is open at close.\nCOUNT: 3 of 2 allowed\nFACTS MARKED NOT STATED. Each line below is a fact that side's step takes for granted. Two checks found that no row that side quoted states it. This is a report, not a finding.\n31. the state told of Rebekah at the well remains the state of the sign's woman when she conceives\n32. Mary's words carry a household sense in place of a father who begat\n\nCHALLENGER KEYSTONE\n25. [DR1] \"6. C6: Yes, Christ had a biological father, Joseph, through whose seed he was made of the seed of David according to the flesh. Footing: [L1] Romans 1:3; [L2] *sperma* (G4690, seed); [L3] 2 Samuel 7:12, Luke 1:27, Luke 2:48, Hebrews 7:14.\"\nITS KEYSTONE STATED LATER\n26. [DR4] \"[L4] **Yes, Christ had a biological father.** Joseph, of the house of David, knew Mary his wife within the espousal, and through his seed Christ was made of the seed of David according to the flesh. This rests on 2 Samuel 7:12, Acts 2:30, Romans 1:3, Luke 1:27, Genesis 4:1 and the verses that name Joseph husband and father. \"Of the Holy Ghost\" stands whole beside them as what God says of the child.\"\nBAD TESTIMONY\n33. [DR2] \"kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))\" | CLASS 3 | NO LINK | laid in [DR2] | OPEN | counts 1\n[L1] Leviticus 19:19 [L2] WORD:kilʾayim [L3] John 3:6 [L4] The Challenger sets the gloss 'two heterogeneities; divers seeds (-e kinds), mingled (seed)' over the Hebrew term kilʾayim. That term and sense appear in neither the SERVED LEXICON SHEET nor the quoted KJV of Leviticus 19:19 as a lexical entry. DR3 does not openly withdraw the gloss, so the entry remains OPEN at close.\nCOUNT: 1 of 2 allowed\n\nREADING AFTER ROUND 2: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.",
+  "engine_call_costs": [
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 23631,
+      "completion_tokens": 5464,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 23631,
+      "o": 5464,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyHjZKQoZnWWPIbK43XtSMInog4St",
+      "elapsed_ms": 33810,
+      "finish_reason": "stop",
+      "reasoning_tokens": 4750
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R2_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "none",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "20261223223557a704f9db49574a64",
+      "elapsed_ms": 411766,
+      "finish_reason": "network_error"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R2_GLM_RETRY",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "cost_usd": null,
+      "n": "BAD_TESTIMONY_P1_R2_GLM_RETRY",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "i": 0,
+      "o": 0,
+      "cr": 0,
+      "w5": 0,
+      "w1": 0,
+      "b": null,
+      "usd": null,
+      "priced": false,
+      "elapsed_ms": 278201,
+      "error": "Provider zai/glm-5.3-flashx-legal timed out after 278195ms (SSE stream aborted by outer attempt timeout (ttft_ms=994 chunks=44833 reasoning_chunks=44833 content_chars=0 elapsed_ms=278200): This operation was aborted)"
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 38789,
+      "completion_tokens": 4223,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 36958,
+      "o": 4223,
+      "cr": 1831,
+      "w5": 0,
+      "response_id": "chatcmpl-EyHujZqBCpSiVWTUsUpRFQ6gfd4b8",
+      "elapsed_ms": 30649,
+      "finish_reason": "stop",
+      "reasoning_tokens": 3640
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R3_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 39059,
+      "completion_tokens": 77345,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R3_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 15315,
+      "o": 77345,
+      "cr": 23744,
+      "w5": 0,
+      "response_id": "20261223224728050424493c7a4ce9",
+      "elapsed_ms": 486061,
+      "finish_reason": "stop",
+      "reasoning_tokens": 76025
+    },
+    {
+      "stage": "BAD_TESTIMONY_P2_R3_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 40301,
+      "completion_tokens": 1896,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P2_R3_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 40301,
+      "o": 1896,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyI2YekneQ5kwdfa9rLkEsM8tnHp8",
+      "elapsed_ms": 15055,
+      "finish_reason": "stop",
+      "reasoning_tokens": 1862
+    },
+    {
+      "stage": "BAD_TESTIMONY_P3_R3_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 40875,
+      "completion_tokens": 11480,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P3_R3_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 40875,
+      "o": 11480,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "202612232255492b8aaf2051754181",
+      "elapsed_ms": 64089,
+      "finish_reason": "stop",
+      "reasoning_tokens": 9975
+    },
+    {
+      "stage": "BAD_TESTIMONY_P5_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 62362,
+      "completion_tokens": 3080,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P5_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 62362,
+      "o": 3080,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyI3qByVQjaF2SW9N1UX12GE9O5kP",
+      "elapsed_ms": 18759,
+      "finish_reason": "stop",
+      "reasoning_tokens": 2840
+    },
+    {
+      "stage": "BAD_TESTIMONY_P5_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 62544,
+      "completion_tokens": 16609,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P5_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 62544,
+      "o": 16609,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "202612232256534ddb2154a30e4436",
+      "elapsed_ms": 102769,
+      "finish_reason": "stop",
+      "reasoning_tokens": 16126
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 48768,
+      "completion_tokens": 7009,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 46937,
+      "o": 7009,
+      "cr": 1831,
+      "w5": 0,
+      "response_id": "chatcmpl-EyI5Vy3IcjqWIu7AP5lNpJzvCJGOX",
+      "elapsed_ms": 44002,
+      "finish_reason": "stop",
+      "reasoning_tokens": 6359
+    },
+    {
+      "stage": "BAD_TESTIMONY_P1_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 49024,
+      "completion_tokens": 27987,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P1_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 49024,
+      "o": 27987,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "20261223225836e363cfc58694476d",
+      "elapsed_ms": 180233,
+      "finish_reason": "stop",
+      "reasoning_tokens": 27218
+    },
+    {
+      "stage": "BAD_TESTIMONY_P2_R4_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 49675,
+      "completion_tokens": 373,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P2_R4_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 47933,
+      "o": 373,
+      "cr": 1742,
+      "w5": 0,
+      "response_id": "chatcmpl-EyI8Ou1fxoDLlUVGuN2RoxOW5VZph",
+      "elapsed_ms": 4443,
+      "finish_reason": "stop",
+      "reasoning_tokens": 357
+    },
+    {
+      "stage": "BAD_TESTIMONY_P3_R4_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 50781,
+      "completion_tokens": 12170,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P3_R4_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 50781,
+      "o": 12170,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "202612232301403c1e5b5a674c4042",
+      "elapsed_ms": 78215,
+      "finish_reason": "stop",
+      "reasoning_tokens": 10604
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 1010,
+      "completion_tokens": 464,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 1010,
+      "o": 464,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyI9ix4YAbrYbo8IIv31AM1lEBGOz",
+      "elapsed_ms": 4198,
+      "finish_reason": "stop",
+      "reasoning_tokens": 187
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 1019,
+      "completion_tokens": 676,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_CHALLENGER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 1019,
+      "o": 676,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "20261223230258dd3db202a9964a81",
+      "elapsed_ms": 4888,
+      "finish_reason": "stop",
+      "reasoning_tokens": 364
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "seat": "btd_backup",
+      "model": "gpt-6-luna",
+      "prompt_tokens": 6277,
+      "completion_tokens": 5955,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_LUNA",
+      "k": "btd_backup",
+      "m": "gpt-6-luna",
+      "f": "openai",
+      "i": 6277,
+      "o": 5955,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "chatcmpl-EyI9jovdvpPfzGE1WOPnf063dhkzP",
+      "elapsed_ms": 37013,
+      "finish_reason": "stop",
+      "reasoning_tokens": 2179
+    },
+    {
+      "stage": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "seat": "btd_admin",
+      "model": "glm-5.3-flashx-legal",
+      "prompt_tokens": 6256,
+      "completion_tokens": 22124,
+      "cost_usd": 0,
+      "n": "BAD_TESTIMONY_P4_DEFENDER_GLM",
+      "k": "btd_admin",
+      "m": "glm-5.3-flashx-legal",
+      "f": "other",
+      "i": 6256,
+      "o": 22124,
+      "cr": 0,
+      "w5": 0,
+      "response_id": "202612232302583b764fc287144871",
+      "elapsed_ms": 128262,
+      "finish_reason": "stop",
+      "reasoning_tokens": 17220
+    }
+  ]
+}
