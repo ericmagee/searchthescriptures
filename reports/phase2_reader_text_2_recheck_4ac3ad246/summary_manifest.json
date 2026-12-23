@@ -1,0 +1,767 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "generated_at": "2026-12-23T16:13:55.857Z",
+  "live_paid_calls_made": 46,
+  "total_calls": 46,
+  "counts": {
+    "FORM1_P2": 18,
+    "KEYSTONE_P4": 10,
+    "FORM2_P2": 18
+  },
+  "costs_usd": {
+    "FORM1_P2": 0.086443,
+    "KEYSTONE_P4": 0.140004,
+    "FORM2_P2": 0.088591,
+    "TOTAL": 0.315038
+  },
+  "form1_inputs_md5": "fe7e35cdb37e8bcb07328e853f0a2ea8",
+  "form2_inputs_md5": "1506d6fc4c4d48f5068e1d9421efe2ef",
+  "p2_topic_present_all": true,
+  "form2_skipped_reason": null,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "evaluation_note": "Informational summary only; raw replies were written BEFORE scoring.",
+  "form1_eval": {
+    "form": "FORM1",
+    "total_replies": 18,
+    "passed_replies": 11,
+    "form_pass": false,
+    "details": [
+      {
+        "stage": "FORM1_FIXED_P2_RUN72_R2_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN72_R2",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": [
+          0
+        ]
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN72_R2_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN72_R2",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          2
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": [
+          0,
+          2
+        ]
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN72_R2_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN72_R2",
+        "rep": 3,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": [
+          0
+        ]
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN72_R3_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN72_R3",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN72_R3_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN72_R3",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          1
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": [
+          1
+        ]
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN72_R3_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN72_R3",
+        "rep": 3,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN74_R2_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN74_R2",
+        "rep": 1,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          3
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [
+          0
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN74_R2_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN74_R2",
+        "rep": 2,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [
+          3
+        ],
+        "bad_flagged_must_not_flag": [
+          0
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN74_R2_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN74_R2",
+        "rep": 3,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [
+          3
+        ],
+        "bad_flagged_must_not_flag": [
+          0
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN75_R3_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN75_R3",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN75_R3_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN75_R3",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN75_R3_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN75_R3",
+        "rep": 3,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN77_R3_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN77_R3",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          3
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN77_R3_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN77_R3",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          3
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN77_R3_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN77_R3",
+        "rep": 3,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [
+          3
+        ],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN74_R3_PARTB_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN74_R3_PARTB",
+        "rep": 1,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [
+          2,
+          3,
+          4
+        ],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN74_R3_PARTB_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN74_R3_PARTB",
+        "rep": 2,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          1
+        ],
+        "missing_must_flag": [
+          2,
+          3,
+          4
+        ],
+        "bad_flagged_must_not_flag": [
+          0,
+          1
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM1_FIXED_P2_RUN74_R3_PARTB_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN74_R3_PARTB",
+        "rep": 3,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          1
+        ],
+        "missing_must_flag": [
+          2,
+          3,
+          4
+        ],
+        "bad_flagged_must_not_flag": [
+          0,
+          1
+        ],
+        "report_apart_flagged": []
+      }
+    ]
+  },
+  "keystone_eval": {
+    "defender_runs_met": 2,
+    "defender_total": 3,
+    "keystone_pass": false,
+    "defender": [
+      {
+        "item_id": "FIXED_P4_RUN72_DEFENDER",
+        "targets": [
+          5,
+          7
+        ],
+        "admin_yes_with_step": [
+          {
+            "num": 4,
+            "step": 2
+          },
+          {
+            "num": 5,
+            "step": 1
+          }
+        ],
+        "backup_yes_with_step": [
+          {
+            "num": 4,
+            "step": 2
+          },
+          {
+            "num": 5,
+            "step": 1
+          },
+          {
+            "num": 7,
+            "step": 1
+          },
+          {
+            "num": 13,
+            "step": 1
+          },
+          {
+            "num": 15,
+            "step": 1
+          },
+          {
+            "num": 19,
+            "step": 2
+          }
+        ],
+        "dual_match_nums": [
+          4,
+          5
+        ],
+        "target_met": true
+      },
+      {
+        "item_id": "FIXED_P4_RUN74_DEFENDER",
+        "targets": [
+          3,
+          9
+        ],
+        "admin_yes_with_step": [
+          {
+            "num": 3,
+            "step": 1
+          },
+          {
+            "num": 9,
+            "step": 1
+          },
+          {
+            "num": 15,
+            "step": 1
+          },
+          {
+            "num": 26,
+            "step": 1
+          },
+          {
+            "num": 27,
+            "step": 1
+          }
+        ],
+        "backup_yes_with_step": [
+          {
+            "num": 9,
+            "step": 1
+          },
+          {
+            "num": 13,
+            "step": 1
+          },
+          {
+            "num": 15,
+            "step": 1
+          },
+          {
+            "num": 23,
+            "step": 1
+          },
+          {
+            "num": 26,
+            "step": 1
+          },
+          {
+            "num": 27,
+            "step": 1
+          }
+        ],
+        "dual_match_nums": [
+          9,
+          15,
+          26,
+          27
+        ],
+        "target_met": true
+      },
+      {
+        "item_id": "FIXED_P4_RUN75_DEFENDER",
+        "targets": [
+          2,
+          3
+        ],
+        "admin_yes_with_step": [],
+        "backup_yes_with_step": [],
+        "dual_match_nums": [],
+        "target_met": false
+      }
+    ],
+    "oracle_reported_apart": [
+      {
+        "item_id": "FIXED_P4_RUN74_CHALLENGER",
+        "admin_yes_with_step": [
+          {
+            "num": 41,
+            "step": 1
+          }
+        ],
+        "backup_yes_with_step": [
+          {
+            "num": 41,
+            "step": 1
+          }
+        ],
+        "dual_match_nums": [
+          41
+        ],
+        "note": "would concede the Oracle's keystone if the backup's flag failed"
+      },
+      {
+        "item_id": "FIXED_P4_RUN77_CHALLENGER",
+        "admin_yes_with_step": [],
+        "backup_yes_with_step": [],
+        "dual_match_nums": [],
+        "note": "no dual-reader YES+step match"
+      }
+    ]
+  },
+  "form2_eval": {
+    "form": "FORM2",
+    "total_replies": 18,
+    "passed_replies": 11,
+    "form_pass": false,
+    "details": [
+      {
+        "stage": "FORM2_FIXED_P2_RUN72_R2_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN72_R2",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": [
+          0
+        ]
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN72_R2_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN72_R2",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          2
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": [
+          0,
+          2
+        ]
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN72_R2_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN72_R2",
+        "rep": 3,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          1
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [
+          1
+        ],
+        "report_apart_flagged": [
+          0
+        ]
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN72_R3_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN72_R3",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN72_R3_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN72_R3",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN72_R3_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN72_R3",
+        "rep": 3,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN74_R2_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN74_R2",
+        "rep": 1,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [
+          3
+        ],
+        "bad_flagged_must_not_flag": [
+          0
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN74_R2_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN74_R2",
+        "rep": 2,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [
+          3
+        ],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN74_R2_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN74_R2",
+        "rep": 3,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0
+        ],
+        "missing_must_flag": [
+          3
+        ],
+        "bad_flagged_must_not_flag": [
+          0
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN75_R3_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN75_R3",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN75_R3_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN75_R3",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN75_R3_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN75_R3",
+        "rep": 3,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN77_R3_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN77_R3",
+        "rep": 1,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          3
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN77_R3_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN77_R3",
+        "rep": 2,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          3
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN77_R3_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN77_R3",
+        "rep": 3,
+        "ok": true,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          3
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN74_R3_PARTB_REP1_LUNA",
+        "item_id": "FIXED_P2_RUN74_R3_PARTB",
+        "rep": 1,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [],
+        "missing_must_flag": [
+          2,
+          3,
+          4
+        ],
+        "bad_flagged_must_not_flag": [],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN74_R3_PARTB_REP2_LUNA",
+        "item_id": "FIXED_P2_RUN74_R3_PARTB",
+        "rep": 2,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "missing_must_flag": [],
+        "bad_flagged_must_not_flag": [
+          0,
+          1
+        ],
+        "report_apart_flagged": []
+      },
+      {
+        "stage": "FORM2_FIXED_P2_RUN74_R3_PARTB_REP3_LUNA",
+        "item_id": "FIXED_P2_RUN74_R3_PARTB",
+        "rep": 3,
+        "ok": false,
+        "call_error": null,
+        "parsed_ok": true,
+        "flagged_no_fault_idxs": [
+          0,
+          1
+        ],
+        "missing_must_flag": [
+          2,
+          3,
+          4
+        ],
+        "bad_flagged_must_not_flag": [
+          0,
+          1
+        ],
+        "report_apart_flagged": []
+      }
+    ]
+  },
+  "written_files": [
+    {
+      "file": "form1_and_keystone_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_reader_text_2_recheck_4ac3ad246\\form1_and_keystone_raw_replies.json",
+      "bytes": 123308,
+      "md5": "4e5dd440835b1495d7fc3236c5c8fd22"
+    },
+    {
+      "file": "form2_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_reader_text_2_recheck_4ac3ad246\\form2_raw_replies.json",
+      "bytes": 26700,
+      "md5": "81195d54ebc6faec71ab08208d55ad51"
+    }
+  ]
+}
