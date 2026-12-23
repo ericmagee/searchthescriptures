@@ -2,6 +2,7 @@ import {
   appendDashboardBlockToUserMessages,
   appendDashboardPartAToUserMessages,
   appendDashboardPartBToUserMessages,
+  buildCheckpointKjvAndLexiconMaps,
   buildStatementPageMeta,
   buildUserPromptP6Audit,
   checkJudgeCodeViolations,
@@ -931,8 +932,14 @@ function buildSeatJudgeMessages(
 
   // Draft 11 Slice (b): when two-call switches are ON (`acknowledgmentEnabled || statementHeldAgainstGradesEnabled`),
   // Call 1 sends ONLY THE ACKNOWLEDGMENT + THE STATEMENT (sealed before any grade) with THE POSITIONS page and N1/N5.
+  const { kjvMap: judgeKjvMap, lexiconMap: judgeLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
   if (isPhase2TwoCallActive(dashCfg)) {
-    const positionsPageBlock = formatDashboardPartABlock(cp.bad_testimony_dashboard, 'judge');
+    const positionsPageBlock = formatDashboardPartABlock(
+      cp.bad_testimony_dashboard,
+      'judge',
+      judgeKjvMap,
+      judgeLexMap,
+    );
     return buildPhase2JudgeCall1Messages(judgeInput, checklist, dashCfg, positionsPageBlock);
   }
 
@@ -942,7 +949,13 @@ function buildSeatJudgeMessages(
   // Phase I Statement (`S1..S4`) / Positions (`C`) wording are strictly gated off by default
   // (`statementActive=false, partAActive=false` -> 0-byte diff vs `a9630ae4b`).
   const baseJudgeMsgs = buildVerdictLedgerJudgeMessages(judgeInput, checklist);
-  const withPage = appendDashboardPartAToUserMessages(baseJudgeMsgs, cp.bad_testimony_dashboard, 'judge');
+  const withPage = appendDashboardPartAToUserMessages(
+    baseJudgeMsgs,
+    cp.bad_testimony_dashboard,
+    'judge',
+    judgeKjvMap,
+    judgeLexMap,
+  );
   const last = withPage.length - 1;
   // W1 #24(b): gate N5 strictly on violationStatementsEnabled && statementHeldAgainstGradesEnabled.
   const n5OneCall = Boolean(dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled);
@@ -2627,7 +2640,14 @@ async function runWaveBjCentralEnforcer(
     );
     const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
     // N9 & Draft 11 A1/A2/B3: Central Enforcer stays blind to judges (no acknowledgment; keeps live B question).
-    const msgs = appendDashboardPartAToUserMessages(postureMsgs, updatedDashboard, 'central_enforcer');
+    const { kjvMap: ceKjvMap, lexiconMap: ceLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
+    const msgs = appendDashboardPartAToUserMessages(
+      postureMsgs,
+      updatedDashboard,
+      'central_enforcer',
+      ceKjvMap,
+      ceLexMap,
+    );
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
     const t0 = Date.now();
     try {
@@ -3578,12 +3598,13 @@ async function runWaveBjOversightPhaseForOutcomes(
         : undefined,
     );
     const postureOvMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
+    const { kjvMap: ovKjvMap, lexiconMap: ovLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
     const ovMsgs = phase2Active
       ? appendDashboardPartBToUserMessages(
-          appendDashboardPartAToUserMessages(postureOvMsgs, updatedDashboard, 'final_oversight'),
+          appendDashboardPartAToUserMessages(postureOvMsgs, updatedDashboard, 'final_oversight', ovKjvMap, ovLexMap),
           updatedDashboard,
         )
-      : appendDashboardBlockToUserMessages(postureOvMsgs, updatedDashboard);
+      : appendDashboardBlockToUserMessages(postureOvMsgs, updatedDashboard, ovKjvMap, ovLexMap);
     const ovPromptForLog = formatWaveBjPromptForLog(ovMsgs);
     const t0 = Date.now();
     try {
@@ -7551,7 +7572,13 @@ export async function stagePanelP6Audit(
     dashCfg.concedeByCountEnabled,
     dashCfg.acknowledgmentEnabled,
   );
-  const positionsPageText = formatDashboardPartABlock(cp.bad_testimony_dashboard, 'judge');
+  const { kjvMap: p6KjvMap, lexiconMap: p6LexMap } = buildCheckpointKjvAndLexiconMaps(cp);
+  const positionsPageText = formatDashboardPartABlock(
+    cp.bad_testimony_dashboard,
+    'judge',
+    p6KjvMap,
+    p6LexMap,
+  );
   const warnings = [...(cp.bad_testimony_dashboard?.warnings || [])];
   const alreadyAudited = new Set<string>(cp.bad_testimony_dashboard?.phase2_p6_audited_seats || []);
   const willCallLlmP6 = Boolean(

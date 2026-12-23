@@ -404,33 +404,32 @@ await test('T2 (BUG-TS74-2 / WALL-16491 B2 & D4): buildGrantsLists & harvestSide
   assert.equal(glNeg.challengerGrants.length, 0, 'Challenger rejects all negative/attribution/hypothetical test lines');
 });
 
-await test('T3 (WALL-16495 Point 2): extractSynthesisGiveGroundClaims resolves all 21/21 TS74 Defender grant bullets across CR2/CR3/CR4 and caps cleanly on runaway lists', () => {
+await test('T3 (WALL-16495 Point 2 + Slice d W4/W1 E-SYN per-bullet): extractSynthesisGiveGroundClaims emits per-bullet items for TS74 Defender grants across CR2/CR3/CR4 and caps runaway lists cleanly at 80', () => {
   const syn74 = extractSynthesisGiveGroundClaims(ts74Cp.synthesis, ts74Cp.rounds);
-  assert.equal(syn74.length, 3, 'TS74 synthesis produces Y1.1 (DEFENDER grants), Y2.1 (CHALLENGER grants), and Y3.1 (DEFENDER narrowings, HF16)');
-  const y1 = syn74[0];
-  const y2 = syn74[1];
-  const y3 = syn74[2];
-  assert.equal(y1.side, 'DEFENDER');
-  assert.equal(y2.side, 'CHALLENGER');
-  assert.equal(y3.side, 'DEFENDER');
+  assert.ok(syn74.length >= 25, `TS74 synthesis must emit per-bullet grant/narrowing items (>= 25), got ${syn74.length}`);
+  const defGrantItems = syn74.filter(x => x.side === 'DEFENDER' && /grants/i.test(x.sentence));
+  const chalGrantItems = syn74.filter(x => x.side === 'CHALLENGER');
+  const defNarrowItems = syn74.filter(x => x.side === 'DEFENDER' && /narrowings/i.test(x.sentence));
+  assert.ok(defGrantItems.length >= 21, `expected >= 21 per-bullet Defender grant items, got ${defGrantItems.length}`);
+  assert.ok(chalGrantItems.length >= 1, `expected >= 1 Challenger item, got ${chalGrantItems.length}`);
+  assert.ok(defNarrowItems.length >= 1, `expected >= 1 Defender narrowing item, got ${defNarrowItems.length}`);
 
-  const y1Lines = y1.own_give_ground.split('\n').filter(Boolean);
-  assert.equal(y1Lines.length, 21, `TS74 Y1.1 must resolve all 21 Defender bullets (was capped at 6/8), got ${y1Lines.length}`);
-  const cr2Count = y1Lines.filter(l => l.startsWith('[CR2]')).length;
-  const cr3Count = y1Lines.filter(l => l.startsWith('[CR3]')).length;
-  const cr4Count = y1Lines.filter(l => l.startsWith('[CR4]')).length;
+  const topResolvedLines = defGrantItems.map(it => it.own_give_ground.split('\n')[0] || '');
+  const cr2Count = topResolvedLines.filter(l => l.startsWith('[CR2]')).length;
+  const cr3Count = topResolvedLines.filter(l => l.startsWith('[CR3]')).length;
+  const cr4Count = topResolvedLines.filter(l => l.startsWith('[CR4]')).length;
   assert.equal(cr2Count, 7, `expected 7 [CR2] lines, got ${cr2Count}`);
   assert.equal(cr3Count, 9, `expected 9 [CR3] lines, got ${cr3Count}`);
   assert.equal(cr4Count, 5, `expected 5 [CR4] lines, got ${cr4Count}`);
   assert.ok(
-    y1Lines.some(l => l.startsWith('[CR2]') && l.includes('"Therefore" does lead to what the child "shall be called"')),
-    'Y1.1 resolves single-quoted CR2 Luke 1:35 grant to the actual [L4] line rather than [L1]',
+    topResolvedLines.some(l => l.startsWith('[CR2]') && l.includes('"Therefore" does lead to what the child "shall be called"')),
+    'TS74 resolves single-quoted CR2 Luke 1:35 grant to the actual [L4] line rather than [L1]',
   );
 
-  // Runaway bullet list bounded safely (<= 30 bullet lookups / <= 36 merged lines)
+  // Runaway bullet list bounded safely at 80 items (raised from 20 so large lists never silently drop past 20)
   const manyBullets: string[] = [];
   const cr2Lines: string[] = [];
-  for (let i = 1; i <= 40; i++) {
+  for (let i = 1; i <= 95; i++) {
     const phrase = `Unique defender concession item number ${i} stands in this round.`;
     cr2Lines.push(`[L4] ${phrase}`);
     manyBullets.push(`- Concerning item ${i}, Defender [CR2]: "${phrase}"`);
@@ -439,9 +438,9 @@ await test('T3 (WALL-16495 Point 2): extractSynthesisGiveGroundClaims resolves a
     `### Defender grants and concessions to the opposing side\n\n${manyBullets.join('\n')}\n`,
     { CR1: '', CR2: cr2Lines.join('\n'), CR3: '', CR4: '', DR1: '', DR2: '', DR3: '', DR4: '' },
   );
-  assert.equal(synCap.length, 1);
-  const capLines = synCap[0].own_give_ground.split('\n').filter(Boolean);
-  assert.ok(capLines.length <= 36 && capLines.length >= 30, `runaway 40-bullet list safely bounded to 30..36 lines, got ${capLines.length}`);
+  assert.equal(synCap.length, 80, `runaway 95-bullet list safely bounded at 80 items, got ${synCap.length}`);
+  assert.ok(synCap[0].own_give_ground.includes('Unique defender concession item number 1'), 'first bullet resolves its exact CR2 line');
+  assert.ok(synCap[79].own_give_ground.includes('Unique defender concession item number 80'), '80th bullet resolves its exact CR2 line');
 });
 
 await test('T3b (WALL-16540 F1..F6 + E1 Rev 2 Known-Bad Regressions): opponent-quote [L4], withdrawal priority, TS73 zero pure-verse close, lead-in lists, verse-line reversal w/ equal [L4], synthesis baseList preservation, and E1 dedup', () => {

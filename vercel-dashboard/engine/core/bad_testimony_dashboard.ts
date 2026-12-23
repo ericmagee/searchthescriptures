@@ -129,6 +129,21 @@ export const PHASE2_C2_OPEN_ENTRIES_TEMPLATE = "YOUR OPEN ENTRIES. Each line bel
 
 export const PHASE2_C3_ORACLE_ONLY = "Where a line you hold stood on two lower layers, quote them, in open words, and lay the line again with them. The two lower layers are [L1], [L2] or [L3] of the record, quoted whole, never another [L4] of yours. Where it did not, show them now. Withdraw only a line you do not hold. Never answer an entry with words against your own keystone.";
 
+// ============================================================================
+// Draft 11 Slice (d) Operator-Approved Verbatim Prompts (WALL-16879/16880,
+// commit a0cc39d4a, 21:55 CST 2026-12-22): character-for-character verbatim.
+// Completes 41/41 Draft 11 PART TWO manifest blocks. Strictly gated behind
+// default-OFF switches (0-byte diff when OFF).
+// ============================================================================
+
+export const PHASE2_N4_PAGE_LINE = "The lines quoted on this page are the debaters' own words.";
+
+export const PHASE2_D1_JUDGES_PAGE_TEMPLATE = "BAD TESTIMONY\n<number>. [CR2] \"<the line, whole>\" | <class> | LINK <n> | laid in [CR2], [CR3], [CR4] | OPEN, or NOT SHOWN, or WITHDRAWN, NARROWED or LAYERS SHOWN in [CR3] \"<the words>\" | counts <n, or nothing where NOT SHOWN>\n[L1] ... [L2] ... [L3] ... [L4] <why it is bad testimony, resting on the layers above; for a circular line, the words in which that side takes the matter in dispute as given>\nCOUNT: <n> of 2 allowed\nENTERED CONCEDED: LINK <n>, by lines <numbers>";
+
+export const PHASE2_D3_STUDENT_REPORT_TEMPLATE = "BAD TESTIMONY REPORT\nWhat was said: \"<the line>\" (<side>, Round <n>)\nWhat is wrong with it: <one of: It takes its own answer as its proof. | It relies on a fact that no quoted verse states. | It gives a word a sense that its entry does not hold. | It changed or dropped part of its case without saying so.>\nWhat the scripture shows: [L1] ... [L2] ... [L3] ... [L4] ...\nWhat the side did about it: <withdrew it | narrowed it | showed the layers it lacked | laid it again in Rounds ... | said nothing>\nWhat the judges said: <each judge, YES or NO, or AGREE or OVERRIDE>\n\nFor a line that was ANSWERED, the report names no fault. In place of the second line it reads: This line was questioned. It stands, on these layers: [L1] ... [L2] ... [L3] ... [L4] ...\nWhere most of the judges answered NO, or the concede was overridden on that line, the second line reads: It was entered as <the class in the words above>. The judges did not agree.";
+
+export const PHASE2_D4_JUDGES_PAGE_HEADER = "FACTS MARKED NOT STATED. Each line below is a fact that side's step takes for granted. Two checks found that no row that side quoted states it. This is a report, not a finding.";
+
 
 export const DASHBOARD_ADMIN_STEP1_PROMPT_SLOT = PHASE2_READER_P1_PROMPT;
 export const DASHBOARD_BACKUP_AUDIT_PROMPT_SLOT = PHASE2_BACKUP_P2_PROMPT;
@@ -3052,6 +3067,8 @@ export function getRequiredDashboardSignOffIds(
 export function formatDashboardPartABlock(
   state: BadTestimonyDashboardState | null | undefined,
   role?: 'judge' | 'central_enforcer' | 'final_oversight',
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
 ): string {
   if (!state || !state.enabled || !state.config?.partAEnabled) return '';
   const judgeHeaderSlot = String(state.config?.prompts?.judgeHeader ?? DASHBOARD_JUDGE_HEADER_SLOT).trim();
@@ -3068,13 +3085,16 @@ export function formatDashboardPartABlock(
   const keystoneEntries = Array.isArray(state.keystone_grants_entries) ? state.keystone_grants_entries : [];
   if (keystoneEntries.length === 0) return '';
 
-  const lines: string[] = judgeHeaderSlot.startsWith('THE POSITIONS')
-    ? [judgeHeaderSlot, keystoneQuestionSlot]
-    : ['THE POSITIONS', judgeHeaderSlot, keystoneQuestionSlot];
-
   // B-2a & B-2b: single-source-of-truth Phase II D1 (BAD TESTIMONY) + D4 (FACTS MARKED NOT STATED)
   // page items, computed ONLY when Phase II judge/reading switches are ON (100% switch-OFF parity).
   const phase2Extras = computePhase2PageExtras(state);
+
+  // Draft 11 N4: when Phase II is active, place PHASE2_N4_PAGE_LINE directly under THE POSITIONS heading.
+  const lines: string[] = judgeHeaderSlot.startsWith('THE POSITIONS')
+    ? phase2Extras.active
+      ? [judgeHeaderSlot, PHASE2_N4_PAGE_LINE, keystoneQuestionSlot]
+      : [judgeHeaderSlot, keystoneQuestionSlot]
+    : ['THE POSITIONS', ...(phase2Extras.active ? [PHASE2_N4_PAGE_LINE] : []), judgeHeaderSlot, keystoneQuestionSlot];
 
   for (const ke of keystoneEntries) {
     lines.push('');
@@ -3136,30 +3156,18 @@ export function formatDashboardPartABlock(
         const e = item.entry;
         sideCount += e.count > 0 && e.status !== 'NOT_SHOWN' ? e.count : 0;
         const laidStr = (e.laid_in_rounds || [e.round]).map(r => `[${r}]`).join(', ');
+        const statusLabel = e.status.replace(/_/g, ' ');
         const statusDesc =
           e.status === 'OPEN' || e.status === 'NOT_SHOWN'
-            ? e.status.replace('_', ' ')
-            : `${e.status}${e.response_round ? ` in [${e.response_round}]` : ''}${e.response_quote ? ` "${e.response_quote}"` : ''}`;
-        const countDesc =
-          e.status === 'NOT_SHOWN'
-            ? 'counts nothing (NOT SHOWN)'
-            : e.status === 'DISPUTED'
-              ? 'counts nothing (DISPUTED)'
-              : `counts ${e.count}`;
+            ? statusLabel
+            : `${statusLabel}${e.response_round ? ` in [${e.response_round}]` : ''}${e.response_quote ? ` "${e.response_quote}"` : ''}`;
+        const countDesc = e.status === 'NOT_SHOWN' ? 'counts nothing' : `counts ${e.count}`;
+        const linkLabel = e.link_id ? `LINK ${e.link_id}` : 'NO LINK';
         lines.push(
-          `${item.pageNum}. [${e.round}] "${e.quote}" | ${e.class} | LINK ${e.link_id || 'UNLINKED'} | laid in ${laidStr} | ${statusDesc} | ${countDesc}`,
+          `${item.pageNum}. [${e.round}] "${e.quote}" | ${e.class} | ${linkLabel} | laid in ${laidStr} | ${statusDesc} | ${countDesc}`,
         );
-        const l1 = e.card?.l1_verse && e.card.l1_verse !== 'NONE' ? e.card.l1_verse : 'NOT LAID';
-        const l2 =
-          e.card?.l2_lexicon?.strong && e.card.l2_lexicon.strong !== 'NONE'
-            ? `${e.card.l2_lexicon.strong}${e.card.l2_lexicon.served_gloss_snippet ? ` (${e.card.l2_lexicon.served_gloss_snippet})` : ''}`
-            : 'NOT LAID';
-        const l3 =
-          e.card?.l3_support && e.card.l3_support !== 'NONE' && e.card.l3_support !== 'NONE_CITED'
-            ? e.card.l3_support
-            : 'NOT LAID';
-        const l4 = e.card?.establishment || 'NOT LAID';
-        lines.push(`[L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}`);
+        const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
+        lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
@@ -3178,12 +3186,18 @@ export function formatDashboardPartABlock(
     // Draft 11 D4: FACTS MARKED NOT STATED block printed under the side that relies on them.
     const sideNs = phase2Extras.notStatedBySide[ke.side];
     if (phase2Extras.active && sideNs.length > 0) {
-      lines.push(
-        'FACTS MARKED NOT STATED. Each line below is a fact that side\'s step takes for granted. Two checks found that no row that side quoted states it. This is a report, not a finding.',
-      );
+      lines.push(PHASE2_D4_JUDGES_PAGE_HEADER);
       for (const ns of sideNs) {
         lines.push(`${ns.pageNum}. ${ns.fact}`);
       }
+    }
+  }
+  // Draft 11 D5: reading-failure notices printed on the judges' page when Phase II is active.
+  if (phase2Extras.active && Array.isArray(state.phase2_reading_notes) && state.phase2_reading_notes.length > 0) {
+    lines.push('');
+    for (const note of state.phase2_reading_notes) {
+      const cleanNote = String(note || '').trim();
+      if (cleanNote) lines.push(cleanNote);
     }
   }
   return lines.join('\n');
@@ -3242,10 +3256,33 @@ export function formatDashboardPartBBlock(
   return lines.join('\n');
 }
 
+export function buildCheckpointKjvAndLexiconMaps(cp: {
+  verse_sheets?: Record<string, Array<{ book?: string; chapter?: number; verse?: number; text?: string }>> | null;
+  l2_sheets?: Record<string, string> | null;
+} | null | undefined): {
+  kjvMap: Map<string, string>;
+  lexiconMap: Map<string, string>;
+} {
+  const kjvMap = new Map<string, string>();
+  for (const rows of Object.values(cp?.verse_sheets || {})) {
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows) {
+      if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+        const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`;
+        if (!kjvMap.has(key)) kjvMap.set(key, String(row.text).trim());
+      }
+    }
+  }
+  const lexiconMap = dedupServedLexiconSheet(cp?.l2_sheets || {}).map;
+  return { kjvMap, lexiconMap };
+}
+
 export function formatBadTestimonyDashboardBlock(
   state: BadTestimonyDashboardState | null | undefined,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
 ): string {
-  const partA = formatDashboardPartABlock(state);
+  const partA = formatDashboardPartABlock(state, undefined, kjvMap, lexiconMap);
   const partB = formatDashboardPartBBlock(state);
   return [partA, partB].filter(Boolean).join('\n\n');
 }
@@ -3273,8 +3310,10 @@ export function appendDashboardPartAToUserMessages(
   messages: Array<{ role: string; content: string }>,
   state: BadTestimonyDashboardState | null | undefined,
   role?: 'judge' | 'central_enforcer' | 'final_oversight',
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
 ): Array<{ role: string; content: string }> {
-  return appendBlockToLastUserMessage(messages, formatDashboardPartABlock(state, role));
+  return appendBlockToLastUserMessage(messages, formatDashboardPartABlock(state, role, kjvMap, lexiconMap));
 }
 
 export function appendDashboardPartBToUserMessages(
@@ -3287,8 +3326,10 @@ export function appendDashboardPartBToUserMessages(
 export function appendDashboardBlockToUserMessages(
   messages: Array<{ role: string; content: string }>,
   state: BadTestimonyDashboardState | null | undefined,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
 ): Array<{ role: string; content: string }> {
-  return appendBlockToLastUserMessage(messages, formatBadTestimonyDashboardBlock(state));
+  return appendBlockToLastUserMessage(messages, formatBadTestimonyDashboardBlock(state, kjvMap, lexiconMap));
 }
 
 /**
@@ -3909,6 +3950,8 @@ export function renderBadTestimonyDashboardTranscriptSection(
   state: BadTestimonyDashboardState | null | undefined,
   seatOutcomes?: Phase1StatementSeatInput[],
   rounds?: Record<string, string | null | undefined> | null,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
 ): string {
   if (!state || !state.enabled) {
     const hasStandaloneStatementData = Boolean(
@@ -4137,6 +4180,60 @@ export function renderBadTestimonyDashboardTranscriptSection(
     }
   }
 
+  if (
+    Array.isArray(state.phase2_ledger) &&
+    state.phase2_ledger.length > 0 &&
+    (state.config.readingsEnabled || state.config.concedeByCountEnabled || state.config.acknowledgmentEnabled)
+  ) {
+    lines.push('');
+    lines.push(`### Phase II Bad Testimony Ledger (${state.phase2_ledger.length})`);
+    lines.push('');
+    for (const e of state.phase2_ledger) {
+      const ly =
+        e.status === 'ANSWERED'
+          ? formatAnsweredEntryLayers(e, kjvMap, lexiconMap)
+          : formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
+      lines.push(
+        `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
+      );
+      lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
+      if (e.status === 'DISPUTED') {
+        if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
+        if (e.glm_reading) lines.push(`  - **GLM reading:** ${e.glm_reading}`);
+        if (e.luna_reading) lines.push(`  - **Luna reading:** ${e.luna_reading}`);
+      } else if (e.status === 'CORRECTED_BY_SIDE') {
+        lines.push(
+          `  - **Status note:** CORRECTED BY THE SIDE ITSELF${e.response_quote ? ` ("${e.response_quote}")` : ''}`,
+        );
+      } else if (e.status === 'ANSWERED') {
+        const roundLabel = e.response_round || 'prior';
+        const layersLabel = e.response_layers_round ? `, layers from ${e.response_layers_round}` : '';
+        lines.push(
+          `  - **Answer (${roundLabel}${layersLabel}):** ${e.response_quote ? `"${e.response_quote}"` : '(answered from earlier layers)'}`,
+        );
+        if (e.response_carries) {
+          lines.push(`  - **How its layers carry the line:** ${e.response_carries}`);
+        }
+      } else if (e.response_quote) {
+        lines.push(
+          `  - **Response (${e.response_round || 'prior'}):** "${e.response_quote}"`,
+        );
+      }
+    }
+  }
+  if (
+    Array.isArray(state.phase2_reading_notes) &&
+    state.phase2_reading_notes.length > 0 &&
+    (state.config.readingsEnabled || state.config.concedeByCountEnabled || state.config.acknowledgmentEnabled)
+  ) {
+    lines.push('');
+    lines.push('### Phase II Reading Notices');
+    for (const note of state.phase2_reading_notes) {
+      const clean = String(note || '').trim();
+      if (clean) lines.push(`- ${clean}`);
+    }
+  }
+
   return lines.join('\n').trimEnd();
 }
 
@@ -4181,6 +4278,10 @@ export interface Phase2LedgerEntry {
   response_layers_round?: BadTestimonyRoundKey | 'LEXICON' | null;
   response_carries?: string | null;
   dispute_note?: string | null;
+  /** Draft 11 D2 (`#5291` Trap #3): verbatim GLM reader reading preserved for disputed entries. */
+  glm_reading?: string | null;
+  /** Draft 11 D2 (`#5291` Trap #3): verbatim Luna reader reading preserved for disputed entries. */
+  luna_reading?: string | null;
 }
 
 export interface Phase2P5ResponseItem {
@@ -4996,6 +5097,8 @@ export function matchDualReaderEntries(
             laid_quotes: [g.quote],
             laid_line_positions: [bound.line_pos],
             dispute_note: 'GLM marked CURED; Luna marked OPEN on the same line.',
+            glm_reading: `CURED (${g.class}): ${g.card?.establishment || g.reason}${g.curing_quote ? ` [curing: "${g.curing_quote}"]` : ''}`,
+            luna_reading: `OPEN (${conflictLuna.class}): ${conflictLuna.card?.establishment || conflictLuna.reason}`,
           });
         }
         continue;
@@ -5047,6 +5150,9 @@ export function matchDualReaderEntries(
 
     if (lunaMatchIdx >= 0) {
       matchedLunaIdxs.add(lunaMatchIdx);
+      const matchedLuna = lunaFirstReading[lunaMatchIdx];
+      const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
+      const lunaReadText = `${matchedLuna.status_at_close} (${matchedLuna.class}): ${matchedLuna.card?.establishment || matchedLuna.reason}`;
       const isNotShown = afterRound === 4;
       const existingMismatchForDual = findExistingMismatch(g.side, g.quote);
       if (existingMismatchForDual) {
@@ -5064,6 +5170,8 @@ export function matchDualReaderEntries(
         existingMismatchForDual.status = isNotShown ? 'NOT_SHOWN' : 'OPEN';
         existingMismatchForDual.dispute_kind = null;
         existingMismatchForDual.dispute_note = null;
+        existingMismatchForDual.glm_reading = glmReadText;
+        existingMismatchForDual.luna_reading = lunaReadText;
         existingMismatchForDual.count = isNotShown ? 0 : 1;
         existingMismatchForDual.laid_in_rounds = [g.round];
         existingMismatchForDual.laid_quotes = [g.quote];
@@ -5082,6 +5190,8 @@ export function matchDualReaderEntries(
           card: g.card,
           status: isNotShown ? 'NOT_SHOWN' : 'OPEN',
           dispute_kind: null,
+          glm_reading: glmReadText,
+          luna_reading: lunaReadText,
           count: isNotShown ? 0 : 1,
           laid_in_rounds: [g.round],
           laid_quotes: [g.quote],
@@ -5089,6 +5199,16 @@ export function matchDualReaderEntries(
         });
       }
     } else if (!hasExistingMismatch(g.side, g.quote)) {
+      // D2 (`#5291` Trap #3): if Luna DID read the same line under a different class/state, preserve
+      // Luna's exact reading verbatim instead of writing `'NOT ENTERED'` and dropping it.
+      const lunaDiffIdx = lunaFirstReading.findIndex(
+        (l, idx) =>
+          !matchedLunaIdxs.has(idx) &&
+          l.side === g.side &&
+          quotesContainEachOther(g.quote, l.quote),
+      );
+      const diffLuna = lunaDiffIdx >= 0 ? lunaFirstReading[lunaDiffIdx] : null;
+      if (lunaDiffIdx >= 0) matchedLunaIdxs.add(lunaDiffIdx);
       ledger.push({
         num: nextNum++,
         side: g.side,
@@ -5106,7 +5226,13 @@ export function matchDualReaderEntries(
         laid_in_rounds: [g.round],
         laid_quotes: [g.quote],
         laid_line_positions: [bound.line_pos],
-        dispute_note: 'GLM found entry; Luna did not match same side/line/class.',
+        dispute_note: diffLuna
+          ? `GLM found ${g.class} (${g.status_at_close}); Luna found ${diffLuna.class} (${diffLuna.status_at_close}) on same line.`
+          : 'GLM found entry; Luna did not match same side/line/class.',
+        glm_reading: `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`,
+        luna_reading: diffLuna
+          ? `${diffLuna.status_at_close} (${diffLuna.class}): ${diffLuna.card?.establishment || diffLuna.reason}`
+          : 'NOT ENTERED',
       });
     }
   }
@@ -5136,6 +5262,8 @@ export function matchDualReaderEntries(
       laid_quotes: [l.quote],
       laid_line_positions: [bound.line_pos],
       dispute_note: 'Luna found entry; GLM did not match same side/line/class.',
+      glm_reading: 'NOT ENTERED',
+      luna_reading: `${l.status_at_close} (${l.class}): ${l.card?.establishment || l.reason}`,
     });
   }
 
@@ -5326,6 +5454,8 @@ export function applyP5ResponseUpdates(
       e.dispute_kind = 'ANSWER_DISPUTED';
       e.count = 0;
       e.dispute_note = 'One reader verified ANSWERED in a prior round and the other did not.';
+      e.glm_reading = `${g.response} (verified=${gAns ? 'YES' : 'NO'}, layers_round=${g.layers_round || 'null'}, carries=${g.carries || 'null'}): ${g.why || g.response_quote || ''}`.trim();
+      e.luna_reading = `${l.response} (verified=${lAns ? 'YES' : 'NO'}, layers_round=${l.layers_round || 'null'}, carries=${l.carries || 'null'}): ${l.why || l.response_quote || ''}`.trim();
       return e;
     }
     // Item 19 (`WALL-16901` #19): restore DISPUTED to prior count ONLY when BOTH readers explicitly
@@ -5973,7 +6103,7 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
     e =>
       e.status !== 'ANSWERED' &&
       e.status !== 'CORRECTED_BY_SIDE' &&
-      !(e.status === 'DISPUTED' && e.dispute_kind !== 'ANSWER_DISPUTED'),
+      e.status !== 'DISPUTED',
   );
   const rawNotStated = [
     ...(state.facts_marked_not_stated || []),
@@ -7473,4 +7603,356 @@ export function dedupP6AgainstCodeViolations(
     if (pv.kind === 'unequal' && codeItemsByKind.has('unequal|*')) return false;
     return true;
   });
+}
+
+// ============================================================================
+// Draft 11 Slice (d) D3 Student View Report (`BAD TESTIMONY REPORT`, gated on
+// default-OFF `studentViewEnabled`, 0-byte diff when OFF, zero corpus leakage).
+// ============================================================================
+
+export interface StudentBadTestimonyJudgeSay {
+  seat: string;
+  ack?: 'YES' | 'NO' | null;
+  concede?: 'AGREE' | 'OVERRIDE' | null;
+}
+
+export interface StudentBadTestimonyReportItem {
+  num: number;
+  side: BadTestimonySide;
+  side_label: 'Defender' | 'Challenger';
+  round: BadTestimonyRoundKey;
+  round_num: number;
+  quote: string;
+  status: Phase2EntryStatus;
+  class: BadTestimonyClass;
+  answered: boolean;
+  disputed: boolean;
+  judges_disagreed: boolean;
+  /** Exact D3 second line (either `What is wrong with it: ...` or the ANSWERED / judges-disagreed replacement line). */
+  second_line: string;
+  fault_line: string | null;
+  scripture_layers: FourLayers;
+  scripture_line: string;
+  side_action: string;
+  judges_said: StudentBadTestimonyJudgeSay[];
+  judges_said_line: string;
+  glm_reading: string | null;
+  luna_reading: string | null;
+}
+
+export interface StudentBadTestimonyReportPayload {
+  enabled: true;
+  heading: 'BAD TESTIMONY REPORT';
+  items: StudentBadTestimonyReportItem[];
+  reading_notes: string[];
+}
+
+function formatStudentClassPhrase(cls: BadTestimonyClass): string {
+  switch (cls) {
+    case 'CLASS 1':
+      return 'It takes its own answer as its proof.';
+    case 'CLASS 2':
+      return 'It relies on a fact that no quoted verse states.';
+    case 'CLASS 3':
+      return 'It gives a word a sense that its entry does not hold.';
+    case 'CLASS 4':
+      return 'It changed or dropped part of its case without saying so.';
+  }
+}
+
+function roundKeyToRoundNum(rk: BadTestimonyRoundKey): number {
+  const m = String(rk || '').match(/([1-4])$/);
+  return m ? Number(m[1]) : 1;
+}
+
+function formatStudentSideAction(entry: Phase2LedgerEntry): string {
+  const rq = entry.response_quote ? ` ("${entry.response_quote}")` : '';
+  switch (entry.status) {
+    case 'WITHDRAWN':
+      return `withdrew it${rq}`;
+    case 'NARROWED':
+      return `narrowed it${rq}`;
+    case 'LAYERS_SHOWN':
+      return `showed the layers it lacked${rq}`;
+    case 'CORRECTED_BY_SIDE':
+      return `CORRECTED BY THE SIDE ITSELF${rq}`;
+    case 'ANSWERED':
+      return entry.response_layers_round
+        ? `answered it from earlier rounds (${entry.response_layers_round})`
+        : 'answered it from earlier rounds';
+    default: {
+      const laidRounds = Array.isArray(entry.laid_in_rounds) ? entry.laid_in_rounds : [];
+      const openNum = roundKeyToRoundNum(entry.round);
+      const laterNums = [...new Set(laidRounds.map(roundKeyToRoundNum).filter(n => n > openNum))].sort((a, b) => a - b);
+      if (laterNums.length > 0) {
+        return laterNums.length === 1
+          ? `laid it again in Round ${laterNums[0]}`
+          : `laid it again in Rounds ${laterNums.join(', ')}`;
+      }
+      return 'said nothing';
+    }
+  }
+}
+
+/**
+ * Draft 11 Slice (d) D1/D3: formats the winning answer layers for an `ANSWERED` ledger entry
+ * strictly from `response_quote`, `response_carries`, and `response_layers_round` (hydrated via
+ * `kjvMap` and `lexiconMap`) -- NEVER from the reader's rejected fault `card.establishment`.
+ */
+function formatAnsweredEntryLayers(
+  entry: Phase2LedgerEntry,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
+): FourLayers {
+  const answerSurface = [entry.response_quote, entry.response_carries].filter(Boolean).join(' ');
+  const rawRefs = extractAllCanonicalKjvRefs(answerSurface);
+  const uniqueRefs: string[] = [];
+  const seen = new Set<string>();
+  for (const r of rawRefs) {
+    const canon = `${r.book} ${r.chapter}:${r.verse}`;
+    const key = canon.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueRefs.push(canon);
+    }
+  }
+  const strongMatch = answerSurface.match(/\b([GH])0*(\d{1,5})\b/i);
+  const strongCode = strongMatch ? `${strongMatch[1].toUpperCase()}${strongMatch[2]}` : 'NONE';
+  const carries = String(entry.response_carries || '').trim();
+  const quote = String(entry.response_quote || '').trim();
+  const roundPrefix = entry.response_layers_round ? `[${entry.response_layers_round}] ` : '';
+  const l4Text = carries
+    ? `${roundPrefix}${carries}`
+    : quote
+      ? `${roundPrefix}${quote}`
+      : entry.response_layers_round
+        ? `Layers shown in [${entry.response_layers_round}].`
+        : 'Answered from earlier rounds.';
+
+  const syntheticAnswerCard: BadTestimonyClaimCard = {
+    l1_verse: uniqueRefs[0] || 'NONE',
+    l2_lexicon: {
+      strong: strongCode,
+      served_gloss_check: strongCode === 'NONE' ? 'NONE_CITED' : 'MATCHES_SHEET',
+      served_gloss_snippet: null,
+    },
+    l3_support: uniqueRefs.length > 1 ? uniqueRefs.slice(1).join('; ') : 'NONE',
+    l4_footing: {
+      tagged_l4: false,
+      lower_layers_shown: 0,
+      presupposes_final_answer: false,
+      disputed_ground_used: null,
+    },
+    establishment: l4Text,
+  };
+  return formatEntryLayersFromCard(syntheticAnswerCard, kjvMap, lexiconMap);
+}
+
+/**
+ * Draft 11 Slice (d) D3: builds the plain-language student-view JSON report for the app &
+ * transcript renderer. Strictly gated on `state.enabled && state.config?.studentViewEnabled`
+ * (returns `null` when OFF -> 0-byte diff). Zero corpus/DG/sight leakage.
+ */
+export function buildStudentBadTestimonyReportJson(
+  state: BadTestimonyDashboardState | null | undefined,
+  seatOutcomes?: Phase1StatementSeatInput[],
+  _rounds?: Record<string, string | null | undefined> | null,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
+): StudentBadTestimonyReportPayload | null {
+  if (!state || !state.enabled || !state.config?.studentViewEnabled) {
+    return null;
+  }
+
+  const extras = computePhase2PageExtras(state);
+  const ackMap = state.phase2_judge_acknowledgments || {};
+  const activeSeats: Phase1StatementSeatInput[] = (seatOutcomes || []).filter(j => j && !j.removed);
+  const orderedSeatNames: string[] = [];
+  for (const j of activeSeats) {
+    if (j.seat && !orderedSeatNames.includes(j.seat)) orderedSeatNames.push(j.seat);
+  }
+  for (const seat of Object.keys(ackMap)) {
+    if (seat && !orderedSeatNames.includes(seat)) orderedSeatNames.push(seat);
+  }
+  const seatOutcomeByName = new Map<string, Phase1StatementSeatInput>();
+  for (const j of activeSeats) {
+    if (j.seat) seatOutcomeByName.set(j.seat, j);
+  }
+  const enteredConceded = Array.isArray(state.phase2_entered_conceded) ? state.phase2_entered_conceded : [];
+
+  const ledger = Array.isArray(state.phase2_ledger) ? state.phase2_ledger : [];
+  const items: StudentBadTestimonyReportItem[] = ledger.map(entry => {
+    const sideLabel: 'Defender' | 'Challenger' = entry.side === 'DEFENDER' ? 'Defender' : 'Challenger';
+    const roundNum = roundKeyToRoundNum(entry.round);
+    const answered = entry.status === 'ANSWERED';
+    const ly = answered
+      ? formatAnsweredEntryLayers(entry, kjvMap, lexiconMap)
+      : formatEntryLayersFromCard(entry.card, kjvMap, lexiconMap);
+    const layersStr = `[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`;
+    const pageNum = extras.btPageNumByLedgerNum.get(entry.num);
+
+    const isCountableEntry =
+      entry.count > 0 &&
+      entry.status !== 'ANSWERED' &&
+      entry.status !== 'DISPUTED' &&
+      entry.status !== 'NOT_SHOWN' &&
+      entry.status !== 'CORRECTED_BY_SIDE';
+    const linkIdUp = entry.link_id ? entry.link_id.trim().toUpperCase() : '';
+    const matchingConcedeRef = linkIdUp
+      ? enteredConceded.find(ec => {
+          if (ec.side !== entry.side || ec.id.trim().toUpperCase() !== linkIdUp) return false;
+          if (ec.source === 'KEYSTONE_SELF_CONCEDE') {
+            const pageNums =
+              Array.isArray(ec.page_line_nums) && ec.page_line_nums.length > 0
+                ? ec.page_line_nums
+                : Array.isArray(ec.line_nums)
+                  ? ec.line_nums
+                  : [];
+            return pageNum != null && (pageNums.length === 0 || pageNums.includes(pageNum));
+          }
+          if (!isCountableEntry) return false;
+          const ledgerNums = Array.isArray(ec.line_nums) ? ec.line_nums : [];
+          return ledgerNums.length === 0 || ledgerNums.includes(entry.num);
+        })
+      : undefined;
+
+    const judgesSaid: StudentBadTestimonyJudgeSay[] = [];
+    let yesCount = 0;
+    let noCount = 0;
+    let agreeCount = 0;
+    let overrideCount = 0;
+
+    for (const seat of orderedSeatNames) {
+      const seatAcks = ackMap[seat] || [];
+      const ackHit = pageNum != null ? seatAcks.find(a => a.num === pageNum) : undefined;
+      const ackVal = ackHit ? ackHit.against : null;
+      if (ackVal === 'YES') yesCount++;
+      else if (ackVal === 'NO') noCount++;
+
+      let concedeVal: 'AGREE' | 'OVERRIDE' | null = null;
+      if (linkIdUp && (matchingConcedeRef || (enteredConceded.length === 0 && isCountableEntry))) {
+        const outcome = seatOutcomeByName.get(seat);
+        const ca = (outcome?.verdict_ledger?.concede_answers || []).find(
+          x => String(x.id || '').trim().toUpperCase() === linkIdUp,
+        );
+        if (ca && (ca.answer === 'AGREE' || ca.answer === 'OVERRIDE')) {
+          concedeVal = ca.answer;
+          if (concedeVal === 'AGREE') agreeCount++;
+          else overrideCount++;
+        }
+      }
+      if (ackVal || concedeVal) {
+        judgesSaid.push({ seat, ack: ackVal, concede: concedeVal });
+      }
+    }
+
+    const majorityNo = noCount > 0 && noCount > yesCount;
+    const concedeOverridden = overrideCount > 0 && overrideCount > agreeCount;
+    const judgesDisagreed = majorityNo || concedeOverridden;
+    const disputed = entry.status === 'DISPUTED';
+    const classPhrase = formatStudentClassPhrase(entry.class);
+
+    let secondLine: string;
+    let faultLine: string | null;
+    if (answered) {
+      secondLine = `This line was questioned. It stands, on these layers: ${layersStr}`;
+      faultLine = null;
+    } else if (judgesDisagreed) {
+      const cleanPhrase = classPhrase.replace(/\.+$/, '');
+      secondLine = `It was entered as ${cleanPhrase}. The judges did not agree.`;
+      faultLine = secondLine;
+    } else {
+      secondLine = `What is wrong with it: ${classPhrase}`;
+      faultLine = classPhrase;
+    }
+
+    const judgesSaidLine =
+      judgesSaid.length > 0
+        ? judgesSaid
+            .map(js => {
+              if (js.ack && js.concede) return `${js.seat}: ${js.ack} (${js.concede})`;
+              return `${js.seat}: ${js.ack || js.concede}`;
+            })
+            .join(', ')
+        : 'none';
+
+    return {
+      num: entry.num,
+      side: entry.side,
+      side_label: sideLabel,
+      round: entry.round,
+      round_num: roundNum,
+      quote: entry.quote,
+      status: entry.status,
+      class: entry.class,
+      answered,
+      disputed,
+      judges_disagreed: judgesDisagreed,
+      second_line: secondLine,
+      fault_line: faultLine,
+      scripture_layers: ly,
+      scripture_line: layersStr,
+      side_action: formatStudentSideAction(entry),
+      judges_said: judgesSaid,
+      judges_said_line: judgesSaidLine,
+      glm_reading: entry.glm_reading ?? null,
+      luna_reading: entry.luna_reading ?? null,
+    };
+  });
+
+  const readingNotes = (state.phase2_reading_notes || [])
+    .map(n => String(n || '').trim())
+    .filter(Boolean);
+
+  return {
+    enabled: true,
+    heading: 'BAD TESTIMONY REPORT',
+    items,
+    reading_notes: readingNotes,
+  };
+}
+
+/**
+ * Draft 11 Slice (d) D3: renders the `## BAD TESTIMONY REPORT` student-view section placed at
+ * the END of the debate transcript. Returns `''` when `studentViewEnabled !== true` (0-byte diff).
+ */
+export function renderStudentBadTestimonyReportSection(
+  state: BadTestimonyDashboardState | null | undefined,
+  seatOutcomes?: Phase1StatementSeatInput[],
+  rounds?: Record<string, string | null | undefined> | null,
+  kjvMap?: Map<string, string> | Record<string, string>,
+  lexiconMap?: Map<string, string> | Record<string, string>,
+): string {
+  const report = buildStudentBadTestimonyReportJson(state, seatOutcomes, rounds, kjvMap, lexiconMap);
+  if (!report) return '';
+
+  const lines: string[] = ['## BAD TESTIMONY REPORT', ''];
+  if (report.items.length === 0) {
+    lines.push('No bad testimony entries were recorded for this debate.');
+  } else {
+    for (let i = 0; i < report.items.length; i++) {
+      const it = report.items[i];
+      if (i > 0) lines.push('');
+      lines.push(`What was said: "${it.quote}" (${it.side_label}, Round ${it.round_num})`);
+      lines.push(it.second_line);
+      if (!it.answered) {
+        lines.push(`What the scripture shows: ${it.scripture_line}`);
+      }
+      lines.push(`What the side did about it: ${it.side_action}`);
+      lines.push(`What the judges said: ${it.judges_said_line}`);
+      if (it.disputed) {
+        lines.push('Status: DISPUTED');
+        if (it.glm_reading) lines.push(`GLM reading: ${it.glm_reading}`);
+        if (it.luna_reading) lines.push(`Luna reading: ${it.luna_reading}`);
+      }
+    }
+  }
+  if (report.reading_notes.length > 0) {
+    lines.push('');
+    lines.push('Reading notices:');
+    for (const note of report.reading_notes) {
+      lines.push(`- ${note}`);
+    }
+  }
+  return lines.join('\n').trimEnd();
 }

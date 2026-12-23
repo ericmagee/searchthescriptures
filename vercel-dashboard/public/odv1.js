@@ -172,6 +172,37 @@ function odPoll(){
   else{listHTML('<div class="loading">Running &middot; '+esc(window.__odtok)+' &middot; check '+window.__odn+'<br><span class="stamp">checking every 15 s</span></div>');}
  }).catch(function(e){});
 }
+/* Draft 11 Slice (d) D3: gated plain-language student Bad Testimony Report card (renders nothing when absent or disabled). */
+function renderBadTestimonyStudentReportCard(rep){
+ if(!rep||rep.enabled!==true)return '';
+ var items=Array.isArray(rep.items)?rep.items:[];
+ var notes=Array.isArray(rep.reading_notes)?rep.reading_notes:[];
+ var body='';
+ if(!items.length){
+  body='<div class="item"><div class="g"><span class="sub" style="white-space:normal">No bad testimony entries were recorded for this debate.</span></div></div>';
+ }else{
+  body=items.map(function(it){
+   var quoteLine='&ldquo;'+esc(it.quote||'')+'&rdquo; ('+esc(it.side_label||it.side||'')+', Round '+esc(String(it.round_num||''))+')';
+   var detail='<span class="ttl" style="white-space:normal">What was said: '+quoteLine+'</span>';
+   detail+='<span class="sub" style="white-space:normal">'+esc(it.second_line||'')+'</span>';
+   if(!it.answered&&it.scripture_line){
+    detail+='<span class="sub" style="white-space:normal">What the scripture shows: '+esc(it.scripture_line)+'</span>';
+   }
+   detail+='<span class="sub" style="white-space:normal">What the side did about it: '+esc(it.side_action||'')+'</span>';
+   detail+='<span class="sub" style="white-space:normal">What the judges said: '+esc(it.judges_said_line||'none')+'</span>';
+   if(it.disputed){
+    detail+='<span class="sub" style="white-space:normal">Status: DISPUTED</span>';
+    if(it.glm_reading)detail+='<span class="sub" style="white-space:normal">GLM reading: '+esc(it.glm_reading)+'</span>';
+    if(it.luna_reading)detail+='<span class="sub" style="white-space:normal">Luna reading: '+esc(it.luna_reading)+'</span>';
+   }
+   return '<div class="item od-item"><div class="g">'+detail+'</div></div>';
+  }).join('');
+ }
+ if(notes.length){
+  body+='<div class="item"><div class="g"><span class="sub" style="white-space:normal">Reading notices: '+notes.map(function(n){return esc(n);}).join(' &middot; ')+'</span></div></div>';
+ }
+ return '<div class="h2">Bad Testimony Report</div><div class="card">'+body+'</div>';
+}
 function odOpen(id){
  var sh=document.getElementById('sheet');sh.innerHTML='<div class="loading">Loading transcript...</div>';document.getElementById('ov').classList.add('on');
  rpc('odv1_by_id',{p_id:id}).then(function(d){
@@ -208,6 +239,7 @@ function odOpen(id){
   if(d.def_r4) h+=turn('Defender &mdash; '+esc(D)+' &middot; Closing Statement [CR4]','who-def',odSAN(d.def_r4));
   if(d.cha_r4) h+=turn('Challenger &mdash; '+esc(C)+' &middot; Closing Statement [DR4]','who-cha',odSAN(d.cha_r4));
   J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j,d)),'who-syn',odSAN(j.verdict_raw));});
+  if(d.bad_testimony_student_report&&d.bad_testimony_student_report.enabled===true){h+=renderBadTestimonyStudentReportCard(d.bad_testimony_student_report);}
   sh.innerHTML=h;
  }).catch(sheetFail);
 }

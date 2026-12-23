@@ -5053,8 +5053,13 @@ export function auditSynthesisChecksSK(
   }
 
   // S-E: synthesis attributes a concession/withdrawal not supported by that side's rounds
-  const synGive = extractSynthesisGiveGroundClaims(sy, rounds);
-  for (const g of synGive) {
+  const synGiveMeta = extractSynthesisGiveGroundClaimsWithMeta(sy, rounds);
+  if (synGiveMeta.truncatedCount > 0) {
+    checks.push(
+      `[AUDIT: SYNTHESIS CHECK (S-E CAP) -- E-SYN claim extractor hit cap of ${synGiveMeta.cap}; ${synGiveMeta.truncatedCount} additional give-ground claim(s) were not queued]`,
+    );
+  }
+  for (const g of synGiveMeta.items) {
     if (g.own_give_ground === '(none found)') {
       checks.push(
         `[AUDIT: SYNTHESIS CHECK (S-E) -- synthesis says the ${g.side.toLowerCase()} ${g.verb}, but no ${g.side.toLowerCase()} round holds explicit give-ground wording: "${cut(g.sentence)}"]`,
@@ -8365,22 +8370,38 @@ export interface SynthesisEnforcerItem {
 }
 
 const SYN_GIVE_GROUND_RE =
-  /\b(defender|challenger)\b[^.;:]{0,60}?\b(withdr(?:ew|awn|aws)|conced(?:ed|es)|grant(?:ed|s)|dropp?(?:ed|s)|narrow(?:ed|s|ings?))\b/i;
+  /\b(defender|challenger)\b[^.;:]{0,60}?\b(withdr(?:ew|awn|aws|awals?)|conced(?:ed|es)|concessions?|grant(?:ed|s)|dropp?(?:ed|s)|narrow(?:ed|s|ings?))\b/i;
+
+const SYN_EXCLUDED_BULLET_HEADING_RE =
+  /\b(?:CITED-WITH-FOOTING|NO-FOOTING-EXHIBITED|OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|MY\s+OPPONENT\s+GRANTS|GAPS\s+LEFT\s+OPEN|OPEN\s+QUESTIONS|KEY\s+SCRIPTURAL\s+COLLISIONS|OPENING\s+CHAINS|HOW\s+TO\s+READ)\b/i;
+
+const SYN_NONE_BULLET_RE =
+  /^(?:\(?none\)?|none\s+(?:found|recorded|stated|made|listed)|no\s+(?:grants?|concessions?|narrowings?|withdrawals?|drops?)(?:\s+(?:found|recorded|stated|made|listed|in\s+(?:these|the)\s+rounds?))?|nothing\s+(?:granted|conceded|narrowed|withdrawn|dropped)(?:\s+(?:found|recorded|stated|made|listed|in\s+(?:these|the)\s+rounds?))?)\.?$/i;
+
+const MAX_SYN_GIVE_GROUND_ITEMS = 80;
 
 const OWN_GIVE_GROUND_RE =
   /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|concede|grant|drop|narrow)\b|\b(?:LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED|NARROWED\s+TO)\b/i;
 
+export interface SynthesisEnforcerExtractionResult {
+  items: SynthesisEnforcerItem[];
+  truncatedCount: number;
+  cap: number;
+}
+
 /**
- * Pure deterministic `E-SYN` synthesis give-ground claim extractor (matches live Rev 49 `LIB[3156]`,
- * `pkgACT ASK 275`): harvests up to 20 synthesis sentences attributing a withdrawal/concession/
- * grant/drop/narrowing to either side alongside that side's own give-ground sentences from the rounds.
+ * Pure deterministic `E-SYN` synthesis give-ground claim extractor with explicit cap-truncation
+ * accounting (matches live Rev 49 `LIB[3156]`, `pkgACT ASK 275`, plus Draft 11 Slice (d) W4/W1
+ * 3-point fix): harvests up to `MAX_SYN_GIVE_GROUND_ITEMS` (80) synthesis sentences/bullets
+ * attributing a withdrawal/concession/grant/drop/narrowing to either side and explicitly reports
+ * `truncatedCount` (never silently drops items above the cap).
  */
-export function extractSynthesisGiveGroundClaims(
+export function extractSynthesisGiveGroundClaimsWithMeta(
   synthesisText: string | null | undefined,
   rounds: DebateCheckpoint['rounds'],
-): SynthesisEnforcerItem[] {
+): SynthesisEnforcerExtractionResult {
   const sy = String(synthesisText || '').trim();
-  if (!sy) return [];
+  if (!sy) return { items: [], truncatedCount: 0, cap: MAX_SYN_GIVE_GROUND_ITEMS };
 
   const normQuoteSearch = (raw: string): string =>
     String(raw || '')
@@ -8526,35 +8547,123 @@ export function extractSynthesisGiveGroundClaims(
     return `${prefix}${lineText.slice(winStart, winEnd).trim()}${suffix}`;
   };
 
+  const extractLeadingBulletQuotes = (
+    rawBullet: string,
+  ): {
+    primaryQuotes: string[];
+    hasDashExplanation: boolean;
+    citedRoundTags: Set<string>;
+  } => {
+    const dashParts = String(rawBullet || '').split(/\s+(?:--|\u2014|\u2013)\s+/);
+    const preDash = (dashParts[0] || rawBullet).trim();
+    const hasDashExplanation = dashParts.length > 1;
+    const preDashTags = new Set<string>(
+      [...preDash.matchAll(/\[\s*(CR[1-4]|DR[1-4])\s*\]/gi)].map(m => m[1].toUpperCase()),
+    );
+    const citedRoundTags =
+      preDashTags.size > 0
+        ? preDashTags
+        : new Set<string>([...String(rawBullet || '').matchAll(/\[\s*(CR[1-4]|DR[1-4])\s*\]/gi)].map(m => m[1].toUpperCase()));
+
+    const primaryQuotes: string[] = [];
+    const pushQuote = (raw: string): void => {
+      const nq = normQuoteSearch(raw);
+      if (nq.split(' ').filter(Boolean).length >= 3 && !primaryQuotes.includes(nq)) {
+        primaryQuotes.push(nq);
+      }
+    };
+
+    const strippedLead = preDash.replace(/^[-*\u2022]\s+/, '').trim();
+    const tagMatch = strippedLead.match(/\[\s*(CR[1-4]|DR[1-4])\s*\]/i);
+    if (tagMatch && typeof tagMatch.index === 'number') {
+      const afterFirstTag = strippedLead.slice(tagMatch.index + tagMatch[0].length);
+      const nextTagM = afterFirstTag.match(/\[\s*(?:CR|DR)[1-4]\s*\]/i);
+      const firstSeg =
+        nextTagM && typeof nextTagM.index === 'number'
+          ? afterFirstTag.slice(0, nextTagM.index).trim()
+          : afterFirstTag.trim();
+      const openM = firstSeg.match(/^[:,-]?\s*(["\u201c'])/);
+      if (openM) {
+        const openCh = openM[1];
+        const startPos = openM[0].length;
+        const closePos =
+          openCh === "'"
+            ? firstSeg.lastIndexOf("'")
+            : Math.max(firstSeg.lastIndexOf('"'), firstSeg.lastIndexOf('\u201d'));
+        if (closePos > startPos) {
+          pushQuote(firstSeg.slice(startPos, closePos));
+        }
+      }
+    }
+
+    for (const qm of preDash.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
+      pushQuote(qm[1]);
+    }
+    for (const sqm of preDash.matchAll(/(?:^|[:\s])'([^'\n]{16,240})'(?=\s|$|[.,;])/g)) {
+      pushQuote(sqm[1]);
+    }
+    return { primaryQuotes, hasDashExplanation, citedRoundTags };
+  };
+
   const findQuotedRoundLines = (
     sentence: string,
     keys: Array<keyof DebateCheckpoint['rounds']>,
     maxHits = 6,
     side?: 'DEFENDER' | 'CHALLENGER',
     listQuote = false,
+    preferLeadingQuote = false,
   ): string[] => {
-    const quotes: string[] = [];
-    for (const qm of sentence.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
-      const nq = normQuoteSearch(qm[1]);
-      if (nq.split(' ').filter(Boolean).length >= 3) {
-        quotes.push(nq);
+    let orderedQuotes: string[];
+    let citedRoundTags: Set<string>;
+    if (preferLeadingQuote) {
+      // Draft 11 Slice (d) W4/W1 agreed E-SYN fix #2 (`WALL-16913`/`16914`): look up the round line
+      // by the listed words standing FIRST after the round tag (handling inner double quotes cleanly),
+      // so a longer trailing `-- referring to <Verse>, "<KJV verse>"` quote NEVER hijacks or masks it.
+      const lead = extractLeadingBulletQuotes(sentence);
+      citedRoundTags = lead.citedRoundTags;
+      if (lead.primaryQuotes.length > 0 && lead.hasDashExplanation) {
+        orderedQuotes = lead.primaryQuotes;
+      } else {
+        const restQuotes: string[] = [];
+        for (const qm of sentence.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
+          const nq = normQuoteSearch(qm[1]);
+          if (nq.split(' ').filter(Boolean).length >= 3 && !lead.primaryQuotes.includes(nq)) {
+            restQuotes.push(nq);
+          }
+        }
+        for (const sqm of sentence.matchAll(/(?:^|[:\s])'([^'\n]{16,240})'(?=\s|$|[.,;])/g)) {
+          const nq = normQuoteSearch(sqm[1]);
+          if (nq.split(' ').filter(Boolean).length >= 3 && !lead.primaryQuotes.includes(nq)) {
+            restQuotes.push(nq);
+          }
+        }
+        restQuotes.sort((a, b) => b.length - a.length);
+        orderedQuotes = [...lead.primaryQuotes, ...restQuotes];
       }
-    }
-    for (const sqm of sentence.matchAll(/(?:^|[:\s])'([^'\n]{16,240})'(?=\s|$|[.,;])/g)) {
-      const nq = normQuoteSearch(sqm[1]);
-      if (nq.split(' ').filter(Boolean).length >= 3) {
-        quotes.push(nq);
+    } else {
+      const quotes: string[] = [];
+      for (const qm of sentence.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
+        const nq = normQuoteSearch(qm[1]);
+        if (nq.split(' ').filter(Boolean).length >= 3) {
+          quotes.push(nq);
+        }
       }
+      for (const sqm of sentence.matchAll(/(?:^|[:\s])'([^'\n]{16,240})'(?=\s|$|[.,;])/g)) {
+        const nq = normQuoteSearch(sqm[1]);
+        if (nq.split(' ').filter(Boolean).length >= 3) {
+          quotes.push(nq);
+        }
+      }
+      // Wave S (`BUG-TS16-10`): prioritize longer substantive quotes over short section-title quotes
+      // (e.g. `"It is feminine, and its antecedent is Mary. I grant this."` over `"OPPONENT'S GRANTS"`),
+      // and scan any round tag(s) explicitly cited in `sentence` (e.g. `[DR4]` on Run 16 `SYN L69`)
+      // FIRST so earlier rounds (`DR2`/`DR3`) cannot exhaust the hit cap before `[DR4]` is searched.
+      orderedQuotes = [...quotes].sort((a, b) => b.length - a.length);
+      citedRoundTags = new Set<string>(
+        [...sentence.matchAll(/\[\s*(CR[1-4]|DR[1-4])\s*\]/gi)].map(m => m[1].toUpperCase()),
+      );
     }
-    if (!quotes.length) return [];
-    // Wave S (`BUG-TS16-10`): prioritize longer substantive quotes over short section-title quotes
-    // (e.g. `"It is feminine, and its antecedent is Mary. I grant this."` over `"OPPONENT'S GRANTS"`),
-    // and scan any round tag(s) explicitly cited in `sentence` (e.g. `[DR4]` on Run 16 `SYN L69`)
-    // FIRST so earlier rounds (`DR2`/`DR3`) cannot exhaust the hit cap before `[DR4]` is searched.
-    const sortedQuotes = [...quotes].sort((a, b) => b.length - a.length);
-    const citedRoundTags = new Set<string>(
-      [...sentence.matchAll(/\[\s*(CR[1-4]|DR[1-4])\s*\]/gi)].map(m => m[1].toUpperCase()),
-    );
+    if (!orderedQuotes.length) return [];
     const orderedKeys: Array<keyof DebateCheckpoint['rounds']> =
       citedRoundTags.size > 0
         ? [
@@ -8566,7 +8675,7 @@ export function extractSynthesisGiveGroundClaims(
     const hits: string[] = [];
     const seen = new Set<string>();
     const cap = Math.max(1, Math.min(30, maxHits));
-    for (const q of sortedQuotes) {
+    for (const q of orderedQuotes) {
       for (const k of orderedKeys) {
         const t = String(rounds[k] || '');
         let inExcludedSection = false;
@@ -8617,6 +8726,7 @@ export function extractSynthesisGiveGroundClaims(
           }
         }
       }
+      if (preferLeadingQuote && hits.length > 0) return hits;
     }
     return hits;
   };
@@ -8676,19 +8786,29 @@ export function extractSynthesisGiveGroundClaims(
   const ownDefList = ownSideLines(defKeys, 'DEFENDER');
   const ownChalList = ownSideLines(chalKeys, 'CHALLENGER');
 
-  // Wave BJ Hotfix 14 (W1 Bug 4): when the synthesis groups grants/narrowings under a standalone
-  // heading (`**Challenger grants concerning ...**` / `**Defender grants and narrowings**`) followed
-  // immediately by quoted bullet items, collect those bullet lines so `findQuotedRoundLines` matches
-  // the actual quoted round text instead of returning `(none found)` on quote-free heading lines.
+  // Draft 11 Slice (d) W4/W1 agreed 3-point E-SYN fix (`WALL-16913`/`16914` + `#5298`):
+  // (1) Under side-scoped grants/narrowings/concessions/withdrawals headings (strictly excluding
+  //     non-grant headings like CITED-WITH-FOOTING, NO-FOOTING-EXHIBITED, OPPONENT'S GRANTS),
+  //     emit ONE `Y<n>.1` item per listed bullet (skipping NONE/no-grant bullets, deduping by
+  //     side + normalized leading quote, and excluding consumed bullet sentences from prose re-emit).
+  // (2) Look up each listed bullet's round line by the leading listed words standing FIRST after
+  //     the round tag (never hijacked by a longer trailing `-- referring to <Verse>, "<KJV>"`).
+  // (3) Raise the item cap from 20 to 80 (`MAX_SYN_GIVE_GROUND_ITEMS`) so large grant lists
+  //     (such as Run 77's 16 Defender + 5 Challenger bullets + prose) never drop silently.
   const rawSynLines = sy.split(/\r?\n/);
-  const headingBulletText = new Map<string, string>();
+  const headingBulletLines = new Map<string, string[]>();
+  const consumedBulletSentences = new Set<string>();
   for (let li = 0; li < rawSynLines.length; li++) {
     const trimmed = rawSynLines[li].trim();
     if (!trimmed) continue;
     const isHeadingLine =
       /^#{1,6}\s+/.test(trimmed) ||
       (/^\*\*[^*\n]+\*\*\s*:?$/.test(trimmed) && !/^[-*\u2022]\s+/.test(trimmed));
-    if (!isHeadingLine || !SYN_GIVE_GROUND_RE.test(trimmed)) continue;
+    if (!isHeadingLine) continue;
+    if (SYN_EXCLUDED_BULLET_HEADING_RE.test(trimmed)) continue;
+    const hm = trimmed.match(SYN_GIVE_GROUND_RE);
+    if (!hm || hm.index === undefined) continue;
+    if (/\b(?:no|not|never|neither|nothing|none)\b/i.test(trimmed.slice(0, hm.index + hm[0].length))) continue;
     const bullets: string[] = [];
     for (let lj = li + 1; lj < rawSynLines.length; lj++) {
       const bl = rawSynLines[lj].trim();
@@ -8700,15 +8820,25 @@ export function extractSynthesisGiveGroundClaims(
       }
     }
     if (bullets.length > 0) {
-      headingBulletText.set(trimmed, bullets.join('\n'));
+      headingBulletLines.set(trimmed, bullets);
+      for (const bl of bullets) {
+        consumedBulletSentences.add(bl);
+        for (const subSent of splitSynSentencesQuoteAware(bl)) {
+          const st = subSent.trim();
+          if (st) consumedBulletSentences.add(st);
+        }
+      }
     }
   }
 
   const out: SynthesisEnforcerItem[] = [];
+  const seenBulletKeys = new Set<string>();
   let si = 0;
+  let truncatedCount = 0;
   for (const sRaw of splitSynSentencesQuoteAware(sy)) {
     const s = sRaw.trim();
     if (!s) continue;
+    if (consumedBulletSentences.has(s)) continue;
     const m = s.match(SYN_GIVE_GROUND_RE);
     if (!m || m.index === undefined) continue;
     if (/\b(?:no|not|never|neither|nothing|none)\b/i.test(s.slice(0, m.index + m[0].length))) continue;
@@ -8722,46 +8852,57 @@ export function extractSynthesisGiveGroundClaims(
     const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(sideWord) ? 'DEFENDER' : 'CHALLENGER';
     const sideKeys = side === 'DEFENDER' ? defKeys : chalKeys;
     const baseList = side === 'DEFENDER' ? ownDefList : ownChalList;
-    const bulletBlock = headingBulletText.get(s);
-    const bulletLines = bulletBlock ? bulletBlock.split(/\r?\n/).filter(Boolean) : [];
-    // Wave BJ Hotfix 15 (`WALL-16495` Point 2): when a synthesis heading groups multiple quoted
-    // grant bullets across rounds (e.g. Run 74 `Y1.1` with 21 bullets across `[CR2]`, `[CR3]`,
-    // `[CR4]`), resolve each bullet against its own cited round first (bounded at 30 bullets)
-    // so early `[CR2]` matches never starve `[CR3]`/`[CR4]` bullets at the old 6-line cap.
-    let quotedHits: string[];
-    if (bulletLines.length > 0) {
-      const seenQ = new Set<string>();
-      const collected: string[] = [];
-      const bulletLimit = Math.min(30, bulletLines.length);
-      for (let bi = 0; bi < bulletLimit; bi++) {
-        const blHits = findQuotedRoundLines(bulletLines[bi], sideKeys, 1, side);
-        for (const h of blHits) {
-          if (!seenQ.has(h)) {
-            seenQ.add(h);
-            collected.push(h);
+    const bullets = headingBulletLines.get(s);
+
+    if (bullets && bullets.length > 0) {
+      for (const bl of bullets) {
+        const cleanBody = bl.replace(/^[-*\u2022]\s+/, '').replace(/[*_`]+/g, '').trim();
+        if (!cleanBody || SYN_NONE_BULLET_RE.test(cleanBody)) continue;
+        const lead = extractLeadingBulletQuotes(bl);
+        const dedupSig = `${side}|${lead.primaryQuotes[0] || normQuoteSearch(cleanBody)}`;
+        if (seenBulletKeys.has(dedupSig)) continue;
+        seenBulletKeys.add(dedupSig);
+
+        const blHits = findQuotedRoundLines(bl, sideKeys, 2, side, false, true);
+        const merged: string[] = [];
+        for (const ln of [...blHits, ...baseList]) {
+          if (!merged.includes(ln)) {
+            merged.push(ln);
+            if (merged.length >= 12) break;
           }
         }
+        si++;
+        if (si > MAX_SYN_GIVE_GROUND_ITEMS) {
+          truncatedCount++;
+          continue;
+        }
+        out.push({
+          id: `Y${si}.1`,
+          side,
+          verb: m[2].toLowerCase(),
+          sentence: `${s} -- ${bl}`.slice(0, 700),
+          own_give_ground: merged.join('\n') || '(none found)',
+        });
       }
-      quotedHits = collected;
-    } else {
-      // Wave BJ Hotfix 16 Rev 4 (`WALL-16612 F5` / `phase25 WS-10`): a synthesis sentence about
-      // the side's own `OPPONENT'S GRANTS` list is shown the exact list line it quotes.
-      quotedHits = findQuotedRoundLines(s, sideKeys, 6, side, /\bOPPONENT['\u2019]?S\s+GRANTS\b/i.test(s));
+      continue;
     }
-    // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F6`): reserve at least 12 trailing slots for
-    // `baseList` (bounded at 42 total) so existing narrowings, limb drops, and grants from
-    // `ownSideLines` (Runs 67/70/71) are never crowded out after `quotedHits`.
-    const mergeLimit = bulletLines.length > 0 ? Math.min(42, Math.max(12, quotedHits.length + 12)) : 12;
+
+    // Wave BJ Hotfix 16 Rev 4 (`WALL-16612 F5` / `phase25 WS-10`): a synthesis sentence about
+    // the side's own `OPPONENT'S GRANTS` list is shown the exact list line it quotes.
+    const quotedHits = findQuotedRoundLines(s, sideKeys, 6, side, /\bOPPONENT['\u2019]?S\s+GRANTS\b/i.test(s));
     const merged: string[] = [];
     for (const ln of [...quotedHits, ...baseList]) {
       if (!merged.includes(ln)) {
         merged.push(ln);
-        if (merged.length >= mergeLimit) break;
+        if (merged.length >= 12) break;
       }
     }
 
     si++;
-    if (si > 20) break;
+    if (si > MAX_SYN_GIVE_GROUND_ITEMS) {
+      truncatedCount++;
+      continue;
+    }
     out.push({
       id: `Y${si}.1`,
       side,
@@ -8770,7 +8911,19 @@ export function extractSynthesisGiveGroundClaims(
       own_give_ground: merged.join('\n') || '(none found)',
     });
   }
-  return out;
+  if (truncatedCount > 0) {
+    console.warn(
+      `[E-SYN CAP] extractSynthesisGiveGroundClaims hit cap=${MAX_SYN_GIVE_GROUND_ITEMS}; truncatedCount=${truncatedCount}`,
+    );
+  }
+  return { items: out, truncatedCount, cap: MAX_SYN_GIVE_GROUND_ITEMS };
+}
+
+export function extractSynthesisGiveGroundClaims(
+  synthesisText: string | null | undefined,
+  rounds: DebateCheckpoint['rounds'],
+): SynthesisEnforcerItem[] {
+  return extractSynthesisGiveGroundClaimsWithMeta(synthesisText, rounds).items;
 }
 
 const E_SYN_RULES =
@@ -9547,7 +9700,8 @@ export async function stagePrePanelAssumeAndSyn(
   const newLogs = [...cp.enforcer_log];
   const prevState = defaultEnforcerState(cp);
   const acxLog: EnforcerLogEntry[] = [...prevState.acx_log];
-  const synClaims = extractSynthesisGiveGroundClaims(cp.synthesis, cp.rounds);
+  const synClaimsMeta = extractSynthesisGiveGroundClaimsWithMeta(cp.synthesis, cp.rounds);
+  const synClaims = synClaimsMeta.items;
 
   const [acxResult, synLogs] = await Promise.all([
     (async () => {
@@ -9653,6 +9807,20 @@ export async function stagePrePanelAssumeAndSyn(
       }
       let synFullReply = synRes.text;
       const synTelemetryLogs: EnforcerLogEntry[] = [];
+      if (synClaimsMeta.truncatedCount > 0) {
+        synTelemetryLogs.push({
+          run_token: cp.run_token,
+          seat: 'synthesis',
+          seat_role: 'synthesis',
+          judge_model: cp.seats?.synthesis?.api_model || null,
+          kind: 'enforcer_check',
+          rule: 'E-SYN-CAP-WARNING',
+          item: 'SYNTHESIS_CAP_TRUNCATED',
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `E-SYN cap notice: extractor hit cap=${synClaimsMeta.cap}; ${synClaimsMeta.truncatedCount} additional give-ground claim(s) were not queued`,
+          at: nowIso,
+        });
+      }
       if (synRetrySpec.length > 0) {
         const hasFormatFailures = synRetrySpec.some(s => s.isFormat);
         const retryItemsText = synRetrySpec

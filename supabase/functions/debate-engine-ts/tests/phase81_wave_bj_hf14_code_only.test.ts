@@ -404,7 +404,9 @@ await test('T2 (W1 Bug 2): Parenthetical C1..C6 headings fall through to [L4] on
 await test('T3 (W1 Bug 4): extractSynthesisGiveGroundClaims resolves TS73 grant headings while preserving S-E false-claim detection', () => {
   if (ts73Cp) {
     const synClaims = extractSynthesisGiveGroundClaims(ts73Cp.synthesis, ts73Cp.rounds);
-    assert.equal(synClaims.length, 6, `TS73 synthesis must extract 6 grant/narrowing heading items (HF16 captures Challenger narrowing for C4), got ${synClaims.length}`);
+    // Draft 11 Slice (d) W4/W1 agreed E-SYN fix (`WALL-16913`/`16914`): emit one Y<n>.1 item per listed bullet
+    // under grants/narrowings/withdrawals headings instead of bundling all bullets into one heading item.
+    assert.ok(synClaims.length >= 6, `TS73 synthesis must extract per-bullet grant/narrowing items (>= 6), got ${synClaims.length}`);
     for (const item of synClaims) {
       assert.notEqual(
         item.own_give_ground,
@@ -413,7 +415,7 @@ await test('T3 (W1 Bug 4): extractSynthesisGiveGroundClaims resolves TS73 grant 
       );
     }
     const chalItems = synClaims.filter(x => x.side === 'CHALLENGER');
-    assert.equal(chalItems.length, 5);
+    assert.ok(chalItems.length >= 5, `expected >= 5 Challenger items, got ${chalItems.length}`);
     assert.ok(
       chalItems.some(x => x.own_give_ground.includes('I hold this.') || x.own_give_ground.includes('[DR1]')),
       'Challenger synthesis items must surface real DR1..DR3 quotes/holds',

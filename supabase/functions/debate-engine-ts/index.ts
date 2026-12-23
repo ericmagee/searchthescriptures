@@ -9,6 +9,7 @@ import {
 } from './core/contracts.ts';
 import { executeHandler } from './handlers/index.ts';
 import { createInitialCheckpoint, stepDebate } from './orchestrator/runner.ts';
+import { buildStudentBadTestimonyReportForCheckpoint } from './orchestrator/stages_persist.ts';
 import { createLiveTransportsFromEnv } from './orchestrator/transports.ts';
 import type { DebateCheckpoint, DebateRequestInput, OrchestratorTransports } from './orchestrator/types.ts';
 
@@ -388,6 +389,10 @@ function scheduleAutoChain(
 }
 
 function summarizeCheckpoint(cp: DebateCheckpoint) {
+  const studentReport =
+    cp.bad_testimony_dashboard?.enabled && cp.bad_testimony_dashboard?.config?.studentViewEnabled
+      ? buildStudentBadTestimonyReportForCheckpoint(cp)
+      : null;
   return {
     ok: true,
     run_token: cp.run_token,
@@ -403,6 +408,7 @@ function summarizeCheckpoint(cp: DebateCheckpoint) {
     salvage_written: cp.salvage_written,
     call_costs_count: cp.call_costs.length,
     error: cp.error,
+    ...(studentReport ? { bad_testimony_student_report: studentReport } : {}),
   };
 }
 

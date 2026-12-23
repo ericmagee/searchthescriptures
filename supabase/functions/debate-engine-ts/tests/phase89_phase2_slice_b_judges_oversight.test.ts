@@ -1462,7 +1462,7 @@ test('Slice (b) Test 9: B-1 reserve sub Two-Call routing, M-1 A6 commitments 1/9
 // TEST 10: B-2a/B-2b (D1 + D4 judge page rendering & facts_marked_not_stated persistence) + B-3 & M-5 (Ack KJV & round verify)
 // ============================================================================
 test('Slice (b) Test 10: B-2a/B-2b D1+D4 page printing & persistence, B-3 KJV+engine_faults, M-5 round tag check', async () => {
-  // B-2a: Judge page prints D1 BAD TESTIMONY (incl. NOT SHOWN & ANSWER_DISPUTED, excl. ENTRY_MISMATCH) + D4 FACTS MARKED NOT STATED
+  // B-2a: Judge page prints D1 BAD TESTIMONY (excl. ALL DISPUTED -- both ENTRY_MISMATCH & ANSWER_DISPUTED per Draft 11 D2 / DEFECT-SLICE-D-3) + D4 FACTS MARKED NOT STATED
   const dash = makeSampleDashboard({
     phase2_ledger: [
       {
@@ -1514,17 +1514,16 @@ test('Slice (b) Test 10: B-2a/B-2b D1+D4 page printing & persistence, B-3 KJV+en
   assert.ok(block.includes('FACTS MARKED NOT STATED.'));
   assert.ok(block.includes('7. No row states Mary was of Judah.'));
   assert.ok(!block.includes('7. Defender bad testimony line one.'));
-  assert.ok(block.includes('8. [DR2] "Challenger answer disputed line."'));
-  assert.ok(block.includes('counts nothing (DISPUTED)'));
-  assert.ok(block.includes('9. No row states Luke 3 is Mary.'));
+  assert.ok(!block.includes('Challenger answer disputed line.'));
+  assert.ok(!block.includes('counts nothing (DISPUTED)'));
+  assert.ok(block.includes('8. No row states Luke 3 is Mary.'));
 
   const pageItems = collectPageNumberedItems(dash);
   assert.ok(pageItems.all_items.some(i => i.num === 6 && i.kind === 'BAD_TESTIMONY'));
   assert.equal(pageItems.bt_page_num_by_ledger_num?.get(1), 6);
   assert.ok(pageItems.all_items.some(i => i.num === 7 && i.kind === 'NOT_STATED'));
-  assert.ok(pageItems.all_items.some(i => i.num === 8 && i.kind === 'BAD_TESTIMONY'));
-  assert.equal(pageItems.bt_page_num_by_ledger_num?.get(3), 8);
-  assert.ok(pageItems.all_items.some(i => i.num === 9 && i.kind === 'NOT_STATED'));
+  assert.equal(pageItems.bt_page_num_by_ledger_num?.get(3), undefined);
+  assert.ok(pageItems.all_items.some(i => i.num === 8 && i.kind === 'NOT_STATED'));
 
   // 0-byte diff when Phase II switches are OFF!
   const dashOff = makeSampleDashboard({

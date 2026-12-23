@@ -345,17 +345,19 @@ await test('T2 (BUG-TS75-4 / W4 Bug 5): extractSynthesisGiveGroundClaims capture
   const ts75 = loadRequiredCp('ts75');
   assert.ok(ts75.rounds && ts75.synthesis, 'TS75 checkpoint must carry rounds and synthesis');
   const claims75 = extractSynthesisGiveGroundClaims(ts75.synthesis, ts75.rounds);
-  assert.equal(claims75.length, 3, `TS75 must extract 3 claims (Def grants, Def narrowings, Chal grants), got ${claims75.length}`);
+  assert.ok(claims75.length >= 3, `TS75 must extract per-bullet claims across Def grants, Def narrowings, Chal grants (>= 3), got ${claims75.length}`);
   const defNarrow = claims75.find(c => c.side === 'DEFENDER' && /narrowings/i.test(c.sentence));
   assert.ok(defNarrow, 'TS75 must capture **Defender narrowings and wording changes on the record**');
   assert.notEqual(defNarrow!.own_give_ground, '(none found)');
-  const chalGrant = claims75.find(c => c.side === 'CHALLENGER');
-  assert.ok(chalGrant, 'TS75 must extract Challenger grants claim');
-  assert.ok(
-    !chalGrant!.own_give_ground.includes('G2 [CR4]') &&
-      !chalGrant!.own_give_ground.includes('Joseph\'s house is the child\'s by that register, as I grant'),
-    `TS75 Challenger grant claim must NOT include Defender G2 [CR4]; got:\n${chalGrant!.own_give_ground}`,
-  );
+  const chalGrants = claims75.filter(c => c.side === 'CHALLENGER');
+  assert.ok(chalGrants.length >= 1, 'TS75 must extract Challenger grants claim(s)');
+  for (const chalGrant of chalGrants) {
+    assert.ok(
+      !chalGrant.own_give_ground.includes('G2 [CR4]') &&
+        !chalGrant.own_give_ground.includes('Joseph\'s house is the child\'s by that register, as I grant'),
+      `TS75 Challenger grant claim must NOT include Defender G2 [CR4]; got:\n${chalGrant.own_give_ground}`,
+    );
+  }
 });
 
 // ---------------------------------------------------------------------------

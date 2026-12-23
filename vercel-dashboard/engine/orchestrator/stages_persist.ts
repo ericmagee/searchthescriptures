@@ -1,7 +1,11 @@
 import {
+  buildCheckpointKjvAndLexiconMaps,
+  buildStudentBadTestimonyReportJson,
   isBadTestimonyDashboardEnabled,
   renderBadTestimonyDashboardTranscriptSection,
+  renderStudentBadTestimonyReportSection,
   resolveBadTestimonyDashboardConfig,
+  type StudentBadTestimonyReportPayload,
 } from '../core/bad_testimony_dashboard.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
@@ -1107,7 +1111,21 @@ export function formatDebateMarkdown(
   const namedHowToRead = nameGuards(howToRead, guardsTitleMap);
   const namedRoundsSec = nameGuards(roundsSec, guardsTitleMap);
   const namedSynthSec = nameGuards(synthSec, guardsTitleMap);
-  const dashboardSec = renderBadTestimonyDashboardTranscriptSection(cp.bad_testimony_dashboard, seated, cp.rounds);
+  const { kjvMap: dashKjvMap, lexiconMap: dashLexiconMap } = buildCheckpointKjvAndLexiconMaps(cp);
+  const dashboardSec = renderBadTestimonyDashboardTranscriptSection(
+    cp.bad_testimony_dashboard,
+    seated,
+    cp.rounds,
+    dashKjvMap,
+    dashLexiconMap,
+  );
+  const studentReportSec = renderStudentBadTestimonyReportSection(
+    cp.bad_testimony_dashboard,
+    seated,
+    cp.rounds,
+    dashKjvMap,
+    dashLexiconMap,
+  );
   const namedJudgesSec = nameGuards(judgesSec, guardsTitleMap);
 
   // P0-21: Place ## Result at the top immediately under # TRUTH App Debate
@@ -1139,7 +1157,34 @@ export function formatDebateMarkdown(
   mdHead = expandPlainRuleLines(mdHead);
   void countPlainRuleCodesLeft(mdHead);
 
-  return [mdHead, agreementSec, sentSec, costSec].filter(Boolean).join('\n\n');
+  return [mdHead, agreementSec, sentSec, costSec, studentReportSec].filter(Boolean).join('\n\n');
+}
+
+/**
+ * Draft 11 Slice (d) D3: builds the gated student-view report payload for app/API consumers
+ * with hydrated KJV verse text and served lexicon entries from the checkpoint.
+ * Returns `null` when `studentViewEnabled !== true` (0-byte diff when OFF).
+ */
+export function buildStudentBadTestimonyReportForCheckpoint(
+  cp: DebateCheckpoint,
+  seatOutcomes?: JudgeSeatOutcome[],
+): StudentBadTestimonyReportPayload | null {
+  const outcomes =
+    seatOutcomes ||
+    [
+      ...(cp.panel_judgments || []),
+      ...(cp.alt1_judgments || []),
+      ...(cp.alt2_judgments || []),
+      ...(cp.alt3_judgments || []),
+    ].filter(j => j && !j.removed);
+  const { kjvMap, lexiconMap } = buildCheckpointKjvAndLexiconMaps(cp);
+  return buildStudentBadTestimonyReportJson(
+    cp.bad_testimony_dashboard,
+    outcomes,
+    cp.rounds,
+    kjvMap,
+    lexiconMap,
+  );
 }
 
 /**
