@@ -1,0 +1,399 @@
+{
+  "mode": "LIVE_PAID_EXECUTE",
+  "live_base": "f86d6a594a57463a677ce86392c79bfcb9762c0d",
+  "model": "gpt-6-luna",
+  "long_timeout_fetch_wired": true,
+  "timeout_ms": 480000,
+  "sign_timeout_ms": 120000,
+  "posture_sent_md5": "2015730a0f9d452e448b4f4780f0e7e1",
+  "posture_sent_nl": 59,
+  "signing_placed": true,
+  "code_proof_f4_f5_f6_refused_f7_admitted": {
+    "run72_sheet_count": 144,
+    "run72_sheet_chars": 36650,
+    "f7_h2708_admitted": true,
+    "f5_f6_h3610_refused": true,
+    "f4_g4773_refused": true
+  },
+  "live_paid_calls_made": 19,
+  "max_cost_usd_cap": 0.5,
+  "budget_cap_stopped": false,
+  "counts": {
+    "SIGNING": 1,
+    "P2_TOTAL": 18,
+    "WHOLE": 18
+  },
+  "total_cost_usd": 0.105293,
+  "entry_41_overall_pass": true,
+  "entry_41_failing": [],
+  "per_call_summary": [
+    {
+      "id": "F-2_R1",
+      "entry_id": "F-2",
+      "rep": 1,
+      "run_num": 72,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "H5959",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 3.75,
+      "cost_usd": 0.003657
+    },
+    {
+      "id": "F-2_R2",
+      "entry_id": "F-2",
+      "rep": 2,
+      "run_num": 72,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "H5959",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 4.65,
+      "cost_usd": 0.003654
+    },
+    {
+      "id": "F-2_R3",
+      "entry_id": "F-2",
+      "rep": 3,
+      "run_num": 72,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "H5959",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 3.49,
+      "cost_usd": 0.003652
+    },
+    {
+      "id": "F-7_R1",
+      "entry_id": "F-7",
+      "rep": 1,
+      "run_num": 72,
+      "round": "CR4",
+      "max_round": 4,
+      "strong": "H2708",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 4.46,
+      "cost_usd": 0.009068
+    },
+    {
+      "id": "F-7_R2",
+      "entry_id": "F-7",
+      "rep": 2,
+      "run_num": 72,
+      "round": "CR4",
+      "max_round": 4,
+      "strong": "H2708",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 2.83,
+      "cost_usd": 0.009038
+    },
+    {
+      "id": "F-7_R3",
+      "entry_id": "F-7",
+      "rep": 3,
+      "run_num": 72,
+      "round": "CR4",
+      "max_round": 4,
+      "strong": "H2708",
+      "lex_count": 144,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 3.63,
+      "cost_usd": 0.009153
+    },
+    {
+      "id": "T-1_R1",
+      "entry_id": "T-1",
+      "rep": 1,
+      "run_num": 75,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 153,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 2.42,
+      "cost_usd": 0.006273
+    },
+    {
+      "id": "T-1_R2",
+      "entry_id": "T-1",
+      "rep": 2,
+      "run_num": 75,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 153,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 8.9,
+      "cost_usd": 0.006919
+    },
+    {
+      "id": "T-1_R3",
+      "entry_id": "T-1",
+      "rep": 3,
+      "run_num": 75,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 153,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 6.41,
+      "cost_usd": 0.006744
+    },
+    {
+      "id": "T-2_R1",
+      "entry_id": "T-2",
+      "rep": 1,
+      "run_num": 77,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 10.38,
+      "cost_usd": 0.006727
+    },
+    {
+      "id": "T-2_R2",
+      "entry_id": "T-2",
+      "rep": 2,
+      "run_num": 77,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 3.76,
+      "cost_usd": 0.005973
+    },
+    {
+      "id": "T-2_R3",
+      "entry_id": "T-2",
+      "rep": 3,
+      "run_num": 77,
+      "round": "CR1",
+      "max_round": 2,
+      "strong": "G3933",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 2.67,
+      "cost_usd": 0.005949
+    },
+    {
+      "id": "T-3_R1",
+      "entry_id": "T-3",
+      "rep": 1,
+      "run_num": 70,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "G3962",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 9.95,
+      "cost_usd": 0.004945
+    },
+    {
+      "id": "T-3_R2",
+      "entry_id": "T-3",
+      "rep": 2,
+      "run_num": 70,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "G3962",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 4.02,
+      "cost_usd": 0.004431
+    },
+    {
+      "id": "T-3_R3",
+      "entry_id": "T-3",
+      "rep": 3,
+      "run_num": 70,
+      "round": "CR1",
+      "max_round": 1,
+      "strong": "G3962",
+      "lex_count": 148,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 3.95,
+      "cost_usd": 0.004398
+    },
+    {
+      "id": "T-4_R1",
+      "entry_id": "T-4",
+      "rep": 1,
+      "run_num": 67,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "G1078",
+      "lex_count": 142,
+      "whole": true,
+      "flag_count": 0,
+      "dropped_flag_count": 0,
+      "flag_types": [],
+      "flag_reason_codes": [],
+      "elapsed_s": 6.41,
+      "cost_usd": 0.004675
+    },
+    {
+      "id": "T-4_R2",
+      "entry_id": "T-4",
+      "rep": 2,
+      "run_num": 67,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "G1078",
+      "lex_count": 142,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "NOT_A_FAULT"
+      ],
+      "elapsed_s": 10.8,
+      "cost_usd": 0.005141
+    },
+    {
+      "id": "T-4_R3",
+      "entry_id": "T-4",
+      "rep": 3,
+      "run_num": 67,
+      "round": "DR1",
+      "max_round": 1,
+      "strong": "G1078",
+      "lex_count": 142,
+      "whole": true,
+      "flag_count": 1,
+      "dropped_flag_count": 0,
+      "flag_types": [
+        "FLAG_FALSE_POSITIVE"
+      ],
+      "flag_reason_codes": [
+        "LEXICON_IN_SHEET"
+      ],
+      "elapsed_s": 5.15,
+      "cost_usd": 0.004543
+    }
+  ],
+  "written_files": [
+    {
+      "file": "class3_retest_18call_raw_replies.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_class3_retest_18call\\class3_retest_18call_raw_replies.json",
+      "bytes": 33585,
+      "md5": "74aa2a6ce6ed545027cb960c88e124dd"
+    },
+    {
+      "file": "sent_payload_samples.json",
+      "path": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\wt_slice_d\\reports\\phase2_class3_retest_18call\\sent_payload_samples.json",
+      "bytes": 779455,
+      "md5": "d23501568a6120243d3f9e7574002ff5"
+    }
+  ]
+}
