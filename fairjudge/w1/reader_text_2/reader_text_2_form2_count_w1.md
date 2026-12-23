@@ -21,10 +21,16 @@ Run 74 is wrong 12 of 12 times; the other runs are right 22 of 24 times. The rul
 What the backup was SENT differs. The ground and reason the admin wrote with the Defender's step through Mary:
 - Run 72: "Since sections 1 to 5 exclude Joseph's begetting", reason "the side's own excluded-begetting answer". Kept 11 of 12.
 - Run 75: reason "no man begat Christ". Kept 6 of 6.
-- Run 74, Round 2: ground "His flesh is conceived in Mary of the Holy Ghost", reason BLANK. Round 3: grounds "of the Holy Ghost", reason "the disputed Holy Ghost conception".
+- Run 74, Round 2: ground "His flesh is conceived in Mary of the Holy Ghost", the `reason` field blank, the card saying "'conceived in Mary of the Holy Ghost,' which is the Defender's own answer to the topic". Round 3: grounds "of the Holy Ghost", reason "the disputed Holy Ghost conception".
 
 Where the admin names the side's own answer, the backup keeps the step. Where the admin names "of the Holy Ghost", a row both sides grant, the backup clears it, and says so: that ground "is not the Defender's answer". The class text says the same: "A row laid in the record, or words that restate one, are not the matter in dispute."
 
-The five false charges on the Oracle in Run 74 have the same shape: the ground given is "The seed rows require seed out of a man's body", which restates rows, and one reason is blank.
+The five false charges on the Oracle in Run 74 have the same shape: the ground given is "The seed rows require seed out of a man's body", which restates rows.
 
-LIMIT: this is a pattern over four runs, not a proven cause. No call has been run with a corrected entry.
+## The text the readers were sent contradicts itself on Run 74
+Standing in P1, P2 and P3, and live now: "A row laid in the record, or words that restate one, are not the matter in dispute. Where no such words stand there, there is no CLASS 1 entry."
+Added by form 1: "... is CLASS 1, even where its ground states that answer in other words." Added by form 2: "... is circular, also where its ground only restates a row."
+Both forms left the standing lines in. In Run 74 the Defender's block gives only restated rows as its ground (Matthew 1:20, Galatians 4:4) and never writes there that no man begat him. By the standing lines it is no CLASS 1 entry; by the added sentence it is. The Oracle's three lines give restated rows too.
+Error (W1): I compared neither form with the standing lines before posting them.
+
+LIMIT: Run 75's ground also restates rows and was kept 6 of 6, with a reason that names "no man begat Christ". So this is a pattern over four runs, not a proven cause. No call has been run with the contradiction removed.
