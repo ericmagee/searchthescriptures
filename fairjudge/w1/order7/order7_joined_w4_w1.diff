@@ -1,0 +1,458 @@
+diff -urN '--exclude=*.orig' clean/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts w4t/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts	2026-12-23 20:50:25.000000000 +0000
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts	2026-12-23 21:01:09.173544112 +0000
+@@ -3429,7 +3429,7 @@
+                 ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+                 : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+             lines.push(
+-              `This line affirms as that side's own position what ${jl.row_ref} says, a row laid in the other side's keystone. ${factSentence}`,
++              `This line affirms as that side's own position what ${jl.row_ref} ${jl.row_ref.includes(' and ') ? 'say, rows' : 'says, a row'} laid in the other side's keystone. ${factSentence}`,
+             );
+             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
+             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+@@ -8730,8 +8730,16 @@
+ export function extractOrder7KeystoneRefs(
+   keystoneLine: string | null | undefined,
+ ): Array<{ book: string; chapter: number; verse: number; ref: string; key: string }> {
+-  const src = String(keystoneLine || '').trim();
+-  if (!src || src === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
++  const raw = String(keystoneLine || '').trim();
++  if (!raw || raw === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
++  // "1:34 to 35", "1:18 through 1:20" are ranges; "1:2 and 1:18", "1:2 & 18" are lists.
++  const src = raw
++    .replace(
++      /\b(\d{1,3}):(\d{1,3})\s+(?:to|through)\s+(?:(\d{1,3}):)?(\d{1,3})\b(?!\s*:)/g,
++      (full, ch: string, v1: string, ch2: string | undefined, v2: string) =>
++        (!ch2 || ch2 === ch) && Number(v2) > Number(v1) ? `${ch}:${v1}-${v2}` : full,
++    )
++    .replace(/(\d{1,3}:\d{1,3}(?:\s*[-\u2013,]\s*\d{1,3})*)\s*,?\s*(?:and|&)\s+(?=\d{1,3}\b)/g, '$1, ');
+   // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4, 2:48" or "Romans 1:3, 9:5, 11:1"
+   // while guarding comma-verse tokens against eating the start of a later ch:v or numbered book (e.g. "1 Chronicles").
+   const expanded = src.replace(
+@@ -8929,6 +8937,28 @@
+   return firstC || firstD || 'the quoted row';
+ }
+ 
++/** Rows of the other side's keystone that a reader laid, [L1] first, then [L3]. */
++export function order7KeystoneRowsLaid(
++  ly: Order7FourLayers,
++  otherKeystoneRefs: Array<{ ref: string; key: string }>,
++): string[] {
++  const named = new Map(otherKeystoneRefs.map(r => [r.key, r.ref]));
++  const out: string[] = [];
++  for (const src of [ly.l1, ly.l3]) {
++    for (const r of extractOrder7KeystoneRefs(src)) {
++      const ref = named.get(r.key);
++      if (ref && !out.includes(ref)) out.push(ref);
++    }
++  }
++  return out;
++}
++
++/** The row both readers laid; where they share none, the first of each. */
++export function order7PrintedRow(cRows: string[], dRows: string[]): string {
++  const shared = cRows.find(r => dRows.includes(r));
++  return shared || `${cRows[0]} and ${dRows[0]}`;
++}
++
+ export function evaluateOrder7KeystoneJoin(params: {
+   side: BadTestimonySide;
+   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
+@@ -8939,6 +8969,8 @@
+   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+   terraCItems: Order7KeystoneItem[];
+   terraDItems: Order7KeystoneItem[];
++  /** Canonical rows named in the OTHER side's keystone (`extractOrder7KeystoneRefs`). */
++  otherKeystoneRefs: Array<{ ref: string; key: string }>;
+ }): {
+   sideState: Order7KeystoneSideState;
+   decision: Phase2KeystoneConcedeDecision | null;
+@@ -8947,8 +8979,11 @@
+   const { side, keystoneEntry, candidateLines, lineFacts, rounds, terraCStatus, terraDStatus } = params;
+   const warnings: string[] = [];
+ 
+-  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
+-  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') {
++  const incomplete = (): {
++    sideState: Order7KeystoneSideState;
++    decision: null;
++    warnings: string[];
++  } => {
+     return {
+       sideState: {
+         side,
+@@ -8963,6 +8998,17 @@
+       decision: null,
+       warnings,
+     };
++  };
++  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
++  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') return incomplete();
++  // A reply that leaves out a numbered line is not a whole reading.
++  for (const [label, items] of [['terra-C', params.terraCItems], ['terra-D', params.terraDItems]] as const) {
++    const answered = new Set(items.map(it => it.num));
++    const missing = candidateLines.filter(cl => !answered.has(cl.num)).map(cl => cl.num);
++    if (missing.length > 0) {
++      warnings.push(`Order 7 (${side}, ${label}): line number(s) ${missing.join(', ')} not answered; reading not whole.`);
++      return incomplete();
++    }
+   }
+ 
+   const ownKeys: BadTestimonyRoundKey[] =
+@@ -9016,6 +9062,15 @@
+     const cLayers = cItem?.layers || emptyLayers;
+     const dLayers = dItem?.layers || emptyLayers;
+ 
++    const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
++    const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
++    if ((cJoin.joined && cRows.length === 0) || (dJoin.joined && dRows.length === 0)) {
++      warnings.push(
++        `Order 7 (${side}, line ${cl.num}): not entered; a reader laid no row of the other side's keystone at [L1] or [L3].`,
++      );
++      continue;
++    }
++
+     if (cJoin.joined && dJoin.joined) {
+       // WALL-17299 #2(c): if both readers join the same line to different LINE facts, preserve BOTH facts!
+       const facts =
+@@ -9026,7 +9081,7 @@
+         line_num: cl.num,
+         round: cl.round,
+         line: cl.quote,
+-        row_ref: extractOrder7RowRef(cLayers, dLayers),
++        row_ref: order7PrintedRow(cRows, dRows),
+         facts,
+         terra_c_fact: cJoin.factText,
+         terra_d_fact: dJoin.factText,
+@@ -9048,6 +9103,11 @@
+     }
+   }
+ 
++  if (joinedLines.length > 0 && !ksVerified) {
++    warnings.push(`Order 7 (${side}): keystone line not found in that side's rounds; nothing entered.`);
++    return incomplete();
++  }
++
+   const decision: Phase2KeystoneConcedeDecision | null =
+     joinedLines.length > 0 && ksVerified
+       ? {
+diff -urN '--exclude=*.orig' clean/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts w4t/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts	2026-12-23 20:50:25.000000000 +0000
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts	2026-12-23 21:01:27.679417975 +0000
+@@ -2227,7 +2227,7 @@
+ // (WALL-17293..17303)
+ // ============================================================================
+ 
+-async function signSingleOrder7Reader(params: {
++async function signSingleOrder7ReaderOnce(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+   cfg: BadTestimonyDashboardConfig;
+@@ -2265,6 +2265,16 @@
+   }
+ }
+ 
++/** A lost or unaccepted signing is asked once more, when the step still has time for it. */
++async function signSingleOrder7Reader(
++  params: Parameters<typeof signSingleOrder7ReaderOnce>[0],
++): Promise<{ accepted: boolean; reply: string }> {
++  const first = await signSingleOrder7ReaderOnce(params);
++  if (first.accepted || params.stepDeadlineMs - Date.now() < 30_000) return first;
++  const second = await signSingleOrder7ReaderOnce(params);
++  return second.accepted || !first.reply ? second : first;
++}
++
+ export async function ensureOrder7PostureSigned(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+@@ -2273,12 +2283,13 @@
+   addedCosts: CallCostEntry[];
+   stepDeadlineMs?: number;
+ }): Promise<Order7PostureSignState> {
+-  if (params.prevDash?.order7_posture) {
+-    return params.prevDash.order7_posture;
++  const stored = params.prevDash?.order7_posture;
++  if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
++    return stored;
+   }
+   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+   const [cSign, dSign] = await Promise.all([
+-    signSingleOrder7Reader({
++    stored?.terra_c_accepted ? { accepted: true, reply: stored.terra_c_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2286,7 +2297,7 @@
+       addedCosts: params.addedCosts,
+       stepDeadlineMs: effectiveDeadlineMs,
+     }),
+-    signSingleOrder7Reader({
++    stored?.terra_d_accepted ? { accepted: true, reply: stored.terra_d_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2489,7 +2500,7 @@
+   const sidesToAsk = keystoneGrantsEntries.filter(
+     ke => (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+   );
+-  if (sidesToAsk.length > 0 && !order7Posture) {
++  if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
+     order7Posture = await ensureOrder7PostureSigned({
+       cp,
+       transports,
+@@ -2635,6 +2646,7 @@
+         terraDStatus: dRes.record.attempt_status,
+         terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [],
+         terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [],
++        otherKeystoneRefs: otherRefs,
+       });
+ 
+       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3: resolve whole KJV [L1] verse(s) cited by either
+diff -urN '--exclude=*.orig' clean/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts w4t/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts
+--- a/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts	2026-12-23 20:50:25.000000000 +0000
++++ b/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts	2026-12-23 21:01:27.685856107 +0000
+@@ -28,6 +28,7 @@
+   type BadTestimonyDashboardState,
+ } from '../core/bad_testimony_dashboard.ts';
+ import {
++  ensureOrder7PostureSigned,
+   stageBadTestimonyDashboard,
+   stageBadTestimonyDashboardStep2,
+   stagePhase2ReadingsStep1,
+@@ -1413,3 +1414,26 @@
+   );
+   assert.ok(entries.length >= 2);
+ });
++
++test('O7-14 (W1): a lost signing is asked once more; a stored signing that was not accepted is asked again, an accepted one is not', async () => {
++  const seen: string[] = [];
++  let failC = 1;
++  const t = makeMockTransports(async req => {
++    seen.push(String(req.seat));
++    if (req.seat === 'terra-C' && failC-- > 0) throw new Error('lost');
++    return { text: READER_POSTURE_ACCEPT_LINE };
++  });
++  const cfg = resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, order7KeystoneConcedeEnabled: true });
++  const base = { cp: makeOrder7Cp({ order7Enabled: true }), transports: t, cfg, addedCosts: [] };
++  const first = await ensureOrder7PostureSigned(base);
++  assert.deepEqual([first.terra_c_accepted, first.terra_d_accepted], [true, true]);
++  assert.deepEqual([...seen].sort(), ['terra-C', 'terra-C', 'terra-D']);
++  seen.length = 0;
++  const again = await ensureOrder7PostureSigned({
++    ...base,
++    prevDash: { order7_posture: { terra_c_accepted: false, terra_c_reply: '', terra_d_accepted: true, terra_d_reply: 'kept' } } as unknown as BadTestimonyDashboardState,
++  });
++  assert.deepEqual(seen, ['terra-C']);
++  assert.equal(again.terra_c_accepted, true);
++  assert.equal(again.terra_d_reply, 'kept');
++});
+diff -urN '--exclude=*.orig' clean/vercel-dashboard/engine/core/bad_testimony_dashboard.ts w4t/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts	2026-12-23 20:50:25.000000000 +0000
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts	2026-12-23 21:02:32.939915443 +0000
+@@ -3429,7 +3429,7 @@
+                 ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+                 : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+             lines.push(
+-              `This line affirms as that side's own position what ${jl.row_ref} says, a row laid in the other side's keystone. ${factSentence}`,
++              `This line affirms as that side's own position what ${jl.row_ref} ${jl.row_ref.includes(' and ') ? 'say, rows' : 'says, a row'} laid in the other side's keystone. ${factSentence}`,
+             );
+             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
+             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+@@ -8730,8 +8730,16 @@
+ export function extractOrder7KeystoneRefs(
+   keystoneLine: string | null | undefined,
+ ): Array<{ book: string; chapter: number; verse: number; ref: string; key: string }> {
+-  const src = String(keystoneLine || '').trim();
+-  if (!src || src === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
++  const raw = String(keystoneLine || '').trim();
++  if (!raw || raw === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
++  // "1:34 to 35", "1:18 through 1:20" are ranges; "1:2 and 1:18", "1:2 & 18" are lists.
++  const src = raw
++    .replace(
++      /\b(\d{1,3}):(\d{1,3})\s+(?:to|through)\s+(?:(\d{1,3}):)?(\d{1,3})\b(?!\s*:)/g,
++      (full, ch: string, v1: string, ch2: string | undefined, v2: string) =>
++        (!ch2 || ch2 === ch) && Number(v2) > Number(v1) ? `${ch}:${v1}-${v2}` : full,
++    )
++    .replace(/(\d{1,3}:\d{1,3}(?:\s*[-\u2013,]\s*\d{1,3})*)\s*,?\s*(?:and|&)\s+(?=\d{1,3}\b)/g, '$1, ');
+   // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4, 2:48" or "Romans 1:3, 9:5, 11:1"
+   // while guarding comma-verse tokens against eating the start of a later ch:v or numbered book (e.g. "1 Chronicles").
+   const expanded = src.replace(
+@@ -8929,6 +8937,28 @@
+   return firstC || firstD || 'the quoted row';
+ }
+ 
++/** Rows of the other side's keystone that a reader laid, [L1] first, then [L3]. */
++export function order7KeystoneRowsLaid(
++  ly: Order7FourLayers,
++  otherKeystoneRefs: Array<{ ref: string; key: string }>,
++): string[] {
++  const named = new Map(otherKeystoneRefs.map(r => [r.key, r.ref]));
++  const out: string[] = [];
++  for (const src of [ly.l1, ly.l3]) {
++    for (const r of extractOrder7KeystoneRefs(src)) {
++      const ref = named.get(r.key);
++      if (ref && !out.includes(ref)) out.push(ref);
++    }
++  }
++  return out;
++}
++
++/** The row both readers laid; where they share none, the first of each. */
++export function order7PrintedRow(cRows: string[], dRows: string[]): string {
++  const shared = cRows.find(r => dRows.includes(r));
++  return shared || `${cRows[0]} and ${dRows[0]}`;
++}
++
+ export function evaluateOrder7KeystoneJoin(params: {
+   side: BadTestimonySide;
+   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
+@@ -8939,6 +8969,8 @@
+   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+   terraCItems: Order7KeystoneItem[];
+   terraDItems: Order7KeystoneItem[];
++  /** Canonical rows named in the OTHER side's keystone (`extractOrder7KeystoneRefs`). */
++  otherKeystoneRefs: Array<{ ref: string; key: string }>;
+ }): {
+   sideState: Order7KeystoneSideState;
+   decision: Phase2KeystoneConcedeDecision | null;
+@@ -8947,8 +8979,11 @@
+   const { side, keystoneEntry, candidateLines, lineFacts, rounds, terraCStatus, terraDStatus } = params;
+   const warnings: string[] = [];
+ 
+-  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
+-  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') {
++  const incomplete = (): {
++    sideState: Order7KeystoneSideState;
++    decision: null;
++    warnings: string[];
++  } => {
+     return {
+       sideState: {
+         side,
+@@ -8963,6 +8998,17 @@
+       decision: null,
+       warnings,
+     };
++  };
++  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
++  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') return incomplete();
++  // A reply that leaves out a numbered line is not a whole reading.
++  for (const [label, items] of [['terra-C', params.terraCItems], ['terra-D', params.terraDItems]] as const) {
++    const answered = new Set(items.map(it => it.num));
++    const missing = candidateLines.filter(cl => !answered.has(cl.num)).map(cl => cl.num);
++    if (missing.length > 0) {
++      warnings.push(`Order 7 (${side}, ${label}): line number(s) ${missing.join(', ')} not answered; reading not whole.`);
++      return incomplete();
++    }
+   }
+ 
+   const ownKeys: BadTestimonyRoundKey[] =
+@@ -9016,6 +9062,15 @@
+     const cLayers = cItem?.layers || emptyLayers;
+     const dLayers = dItem?.layers || emptyLayers;
+ 
++    const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
++    const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
++    if ((cJoin.joined && cRows.length === 0) || (dJoin.joined && dRows.length === 0)) {
++      warnings.push(
++        `Order 7 (${side}, line ${cl.num}): not entered; a reader laid no row of the other side's keystone at [L1] or [L3].`,
++      );
++      continue;
++    }
++
+     if (cJoin.joined && dJoin.joined) {
+       // WALL-17299 #2(c): if both readers join the same line to different LINE facts, preserve BOTH facts!
+       const facts =
+@@ -9026,7 +9081,7 @@
+         line_num: cl.num,
+         round: cl.round,
+         line: cl.quote,
+-        row_ref: extractOrder7RowRef(cLayers, dLayers),
++        row_ref: order7PrintedRow(cRows, dRows),
+         facts,
+         terra_c_fact: cJoin.factText,
+         terra_d_fact: dJoin.factText,
+@@ -9048,6 +9103,11 @@
+     }
+   }
+ 
++  if (joinedLines.length > 0 && !ksVerified) {
++    warnings.push(`Order 7 (${side}): keystone line not found in that side's rounds; nothing entered.`);
++    return incomplete();
++  }
++
+   const decision: Phase2KeystoneConcedeDecision | null =
+     joinedLines.length > 0 && ksVerified
+       ? {
+diff -urN '--exclude=*.orig' clean/vercel-dashboard/engine/orchestrator/stages_dashboard.ts w4t/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+--- a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts	2026-12-23 20:50:25.000000000 +0000
++++ b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts	2026-12-23 21:02:32.937044231 +0000
+@@ -2227,7 +2227,7 @@
+ // (WALL-17293..17303)
+ // ============================================================================
+ 
+-async function signSingleOrder7Reader(params: {
++async function signSingleOrder7ReaderOnce(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+   cfg: BadTestimonyDashboardConfig;
+@@ -2265,6 +2265,16 @@
+   }
+ }
+ 
++/** A lost or unaccepted signing is asked once more, when the step still has time for it. */
++async function signSingleOrder7Reader(
++  params: Parameters<typeof signSingleOrder7ReaderOnce>[0],
++): Promise<{ accepted: boolean; reply: string }> {
++  const first = await signSingleOrder7ReaderOnce(params);
++  if (first.accepted || params.stepDeadlineMs - Date.now() < 30_000) return first;
++  const second = await signSingleOrder7ReaderOnce(params);
++  return second.accepted || !first.reply ? second : first;
++}
++
+ export async function ensureOrder7PostureSigned(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+@@ -2273,12 +2283,13 @@
+   addedCosts: CallCostEntry[];
+   stepDeadlineMs?: number;
+ }): Promise<Order7PostureSignState> {
+-  if (params.prevDash?.order7_posture) {
+-    return params.prevDash.order7_posture;
++  const stored = params.prevDash?.order7_posture;
++  if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
++    return stored;
+   }
+   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+   const [cSign, dSign] = await Promise.all([
+-    signSingleOrder7Reader({
++    stored?.terra_c_accepted ? { accepted: true, reply: stored.terra_c_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2286,7 +2297,7 @@
+       addedCosts: params.addedCosts,
+       stepDeadlineMs: effectiveDeadlineMs,
+     }),
+-    signSingleOrder7Reader({
++    stored?.terra_d_accepted ? { accepted: true, reply: stored.terra_d_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2489,7 +2500,7 @@
+   const sidesToAsk = keystoneGrantsEntries.filter(
+     ke => (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+   );
+-  if (sidesToAsk.length > 0 && !order7Posture) {
++  if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
+     order7Posture = await ensureOrder7PostureSigned({
+       cp,
+       transports,
+@@ -2635,6 +2646,7 @@
+         terraDStatus: dRes.record.attempt_status,
+         terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [],
+         terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [],
++        otherKeystoneRefs: otherRefs,
+       });
+ 
+       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3: resolve whole KJV [L1] verse(s) cited by either

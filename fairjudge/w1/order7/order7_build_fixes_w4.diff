@@ -1,0 +1,147 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -3429,7 +3429,7 @@
+                 ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+                 : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+             lines.push(
+-              `This line affirms as that side's own position what ${jl.row_ref} says, a row laid in the other side's keystone. ${factSentence}`,
++              `This line affirms as that side's own position what ${jl.row_ref} ${jl.row_ref.includes(' and ') ? 'say, rows' : 'says, a row'} laid in the other side's keystone. ${factSentence}`,
+             );
+             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
+             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+@@ -8730,8 +8730,16 @@
+ export function extractOrder7KeystoneRefs(
+   keystoneLine: string | null | undefined,
+ ): Array<{ book: string; chapter: number; verse: number; ref: string; key: string }> {
+-  const src = String(keystoneLine || '').trim();
+-  if (!src || src === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
++  const raw = String(keystoneLine || '').trim();
++  if (!raw || raw === PART_A_KEYSTONE_NOT_FOUND_LABEL) return [];
++  // "1:34 to 35", "1:18 through 1:20" are ranges; "1:2 and 1:18", "1:2 & 18" are lists.
++  const src = raw
++    .replace(
++      /\b(\d{1,3}):(\d{1,3})\s+(?:to|through)\s+(?:(\d{1,3}):)?(\d{1,3})\b(?!\s*:)/g,
++      (full, ch: string, v1: string, ch2: string | undefined, v2: string) =>
++        (!ch2 || ch2 === ch) && Number(v2) > Number(v1) ? `${ch}:${v1}-${v2}` : full,
++    )
++    .replace(/(\d{1,3}:\d{1,3}(?:\s*[-\u2013,]\s*\d{1,3})*)\s*,?\s*(?:and|&)\s+(?=\d{1,3}\b)/g, '$1, ');
+   // Expand same-book chapter:verse continuations such as "Luke 1:27, 2:4, 2:48" or "Romans 1:3, 9:5, 11:1"
+   // while guarding comma-verse tokens against eating the start of a later ch:v or numbered book (e.g. "1 Chronicles").
+   const expanded = src.replace(
+@@ -8929,6 +8937,28 @@
+   return firstC || firstD || 'the quoted row';
+ }
+ 
++/** Rows of the other side's keystone that a reader laid, [L1] first, then [L3]. */
++export function order7KeystoneRowsLaid(
++  ly: Order7FourLayers,
++  otherKeystoneRefs: Array<{ ref: string; key: string }>,
++): string[] {
++  const named = new Map(otherKeystoneRefs.map(r => [r.key, r.ref]));
++  const out: string[] = [];
++  for (const src of [ly.l1, ly.l3]) {
++    for (const r of extractOrder7KeystoneRefs(src)) {
++      const ref = named.get(r.key);
++      if (ref && !out.includes(ref)) out.push(ref);
++    }
++  }
++  return out;
++}
++
++/** The row both readers laid; where they share none, the first of each. */
++export function order7PrintedRow(cRows: string[], dRows: string[]): string {
++  const shared = cRows.find(r => dRows.includes(r));
++  return shared || `${cRows[0]} and ${dRows[0]}`;
++}
++
+ export function evaluateOrder7KeystoneJoin(params: {
+   side: BadTestimonySide;
+   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
+@@ -8939,6 +8969,8 @@
+   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+   terraCItems: Order7KeystoneItem[];
+   terraDItems: Order7KeystoneItem[];
++  /** Canonical rows named in the OTHER side's keystone (`extractOrder7KeystoneRefs`). */
++  otherKeystoneRefs: Array<{ ref: string; key: string }>;
+ }): {
+   sideState: Order7KeystoneSideState;
+   decision: Phase2KeystoneConcedeDecision | null;
+@@ -8947,8 +8979,11 @@
+   const { side, keystoneEntry, candidateLines, lineFacts, rounds, terraCStatus, terraDStatus } = params;
+   const warnings: string[] = [];
+ 
+-  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
+-  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') {
++  const incomplete = (): {
++    sideState: Order7KeystoneSideState;
++    decision: null;
++    warnings: string[];
++  } => {
+     return {
+       sideState: {
+         side,
+@@ -8963,6 +8998,17 @@
+       decision: null,
+       warnings,
+     };
++  };
++  // WALL-17299 #2(b): Lost reading on EITHER reader enters NOTHING and prints NOTHING as DISPUTED.
++  if (terraCStatus !== 'OK' || terraDStatus !== 'OK') return incomplete();
++  // A reply that leaves out a numbered line is not a whole reading.
++  for (const [label, items] of [['terra-C', params.terraCItems], ['terra-D', params.terraDItems]] as const) {
++    const answered = new Set(items.map(it => it.num));
++    const missing = candidateLines.filter(cl => !answered.has(cl.num)).map(cl => cl.num);
++    if (missing.length > 0) {
++      warnings.push(`Order 7 (${side}, ${label}): line number(s) ${missing.join(', ')} not answered; reading not whole.`);
++      return incomplete();
++    }
+   }
+ 
+   const ownKeys: BadTestimonyRoundKey[] =
+@@ -9016,6 +9062,15 @@
+     const cLayers = cItem?.layers || emptyLayers;
+     const dLayers = dItem?.layers || emptyLayers;
+ 
++    const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
++    const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
++    if ((cJoin.joined && cRows.length === 0) || (dJoin.joined && dRows.length === 0)) {
++      warnings.push(
++        `Order 7 (${side}, line ${cl.num}): not entered; a reader laid no row of the other side's keystone at [L1] or [L3].`,
++      );
++      continue;
++    }
++
+     if (cJoin.joined && dJoin.joined) {
+       // WALL-17299 #2(c): if both readers join the same line to different LINE facts, preserve BOTH facts!
+       const facts =
+@@ -9026,7 +9081,7 @@
+         line_num: cl.num,
+         round: cl.round,
+         line: cl.quote,
+-        row_ref: extractOrder7RowRef(cLayers, dLayers),
++        row_ref: order7PrintedRow(cRows, dRows),
+         facts,
+         terra_c_fact: cJoin.factText,
+         terra_d_fact: dJoin.factText,
+@@ -9048,6 +9103,11 @@
+     }
+   }
+ 
++  if (joinedLines.length > 0 && !ksVerified) {
++    warnings.push(`Order 7 (${side}): keystone line not found in that side's rounds; nothing entered.`);
++    return incomplete();
++  }
++
+   const decision: Phase2KeystoneConcedeDecision | null =
+     joinedLines.length > 0 && ksVerified
+       ? {
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -2635,6 +2635,7 @@
+         terraDStatus: dRes.record.attempt_status,
+         terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [],
+         terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [],
++        otherKeystoneRefs: otherRefs,
+       });
+ 
+       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3: resolve whole KJV [L1] verse(s) cited by either
