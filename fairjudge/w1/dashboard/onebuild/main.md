@@ -1,4 +1,4 @@
-# The Bad Testimony Dashboard: one wording sheet for the whole build. Draft 1 (W1)
+# The Bad Testimony Dashboard: one wording sheet for the whole build. Draft 2 (W1)
 
 NOT APPROVED. For W3, W4 and AG to mark, then to the operator as one sheet. Authorizes nothing.
 
@@ -21,7 +21,7 @@ NOT APPROVED. For W3, W4 and AG to mark, then to the operator as one sheet. Auth
 
 **A1. THE ACKNOWLEDGMENT, new, before the statement and before any grade** (for the Central Enforcer and Final Oversight: before any grade)
 
-THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade. It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines. Each entry gives `num`, the number of the line, and `against`, YES or NO: whether that line speaks or agrees against the keystone or link it stands under; for a CHARGE, whether the line of the charged side that it quotes does so; for a BAD TESTIMONY line, whether it is bad testimony of the class entered. An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, the line of the side charged, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED; and `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown. Where the CHARGE or the entry names verses, `l1` or `l3` holds each of them. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. Where NO rests on a step that no verse in the record states, `l4` names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED. Every other entry gives `reason`, why, from the words of the two lines. One entry answers one number. A keystone with no line under it has one entry under its own number: `line` is the nearest line from that side's rounds, whole with its round tag, with `against` and `layers`. A keystone with a YES entry is graded CONCEDED under the KEYSTONE CONCEDE RULE.
+THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade. It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines. Each entry gives `num`, the number of the line, and `against`, YES or NO: whether that line speaks or agrees against the keystone or link it stands under; for a CHARGE, whether the line of the charged side that it quotes does so; for a BAD TESTIMONY line, whether it is bad testimony of the class entered. An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, one line of the side charged that the CHARGE or the entry quotes, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED; and `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown. Where the CHARGE or the entry names verses, `l1` or `l3` holds each of them. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. Where NO rests on a step that no verse in the record states, `l4` names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED. Every other entry gives `reason`, why, from the words of the two lines. One entry answers one number. A keystone with no line under it has one entry under its own number: `line` is the nearest line from that side's rounds, whole with its round tag, with `against` and `layers`. A keystone with a YES entry is graded CONCEDED under the KEYSTONE CONCEDE RULE. Any other link with a YES entry on a CHARGE or on that side's own words of grant, narrowing or withdrawal is not graded STANDS. A YES on a BAD TESTIMONY line changes no grade by itself; the count of BAD TESTIMONY governs it.
 
 **A2. The page question becomes**
 
@@ -33,7 +33,9 @@ For each keystone: which numbered line, if any, speaks or agrees against it? Ans
 
 **A4. The send-back, once.** One line for each faulty number with the part of A1 or B3 it did not meet, in its own words, then:
 
-Write ONLY the entries listed above and return the strict JSON object {"dashboard_acknowledgment":[...],"concede_answers":[...]} and nothing else. Where an entry reads YES on a line under a keystone and your grade of that keystone is not CONCEDED, return that link's grade again with it, in "links":[...].
+Write ONLY the entries listed above and return one strict JSON object, {"dashboard_acknowledgment":[...],"concede_answers":[...],"links":[...]}, and nothing else. `links` holds only a grade that does not agree with your entries as THE ACKNOWLEDGMENT requires; otherwise it is empty.
+
+(For the Central Enforcer `links` reads `items`; for Final Oversight, `decisions`.)
 
 **A5. Record.** Every entry is printed whole in the transcript. The same `reason` or `l4` on two entries is marked SAME REASON. A judge with an entry still missing after the send-back reads DID NOT ACKNOWLEDGE at the top of its section.
 
@@ -80,7 +82,7 @@ ENTERED CONCEDED: LINK <n>, by lines <numbers>
 
 **D2.** An entry on which the two readers differ is headed DISPUTED, with both readings. It is shown and never counted.
 
-**D3. For the students, one section at the end of the transcript, in plain words**
+**D3. For the students, in plain words: one section at the end of the transcript, and the same section on the debate's page in the app**
 
 BAD TESTIMONY REPORT
 What was said: "<the line>" (<side>, Round <n>)
@@ -122,4 +124,11 @@ NOT PROVEN: none of this has been run. One test on the same stored runs costs ab
 1. Your five points of 16827: the send-back in its own step with its own time limit; reserve and alternate judges checked the same way; only the faulty entries replaced; the line bound to its own charge; the false "SIGNED_OFF 0 of 0".
 2. Page faults of Run 77: line 36 (an opponent's grant listed as the Oracle's own), "I hold" lines listed as grants, charges 22 and 24 under the wrong heading, the Oracle's keystone restated in [DR4] and missed.
 3. The readings after Rounds 2 and 3 sit where the grants readings already sit.
-4. Each entry's link is set by code from the block the line stands in.
+4. Each entry's link is set by code from the block the line stands in, and checked against the canonical checklist.
+
+## YOUR FIVE RULE LOCKS (16828), as this sheet answers them
+1. Every entry carries its link. A bad testimony that stands in no link counts toward the two; if it is the third or later, it concedes nothing, because there is no link under it. It is printed so.
+2. A cured entry clears. It is shown as CURED and is not counted.
+3. The operator's question 1.
+4. Only an entry both readers found alone, both open. An entry of one reader is DISPUTED and never counts.
+5. An OVERRIDE lifts the concede on that judge's own sheet; the majority of the three sheets decides.
