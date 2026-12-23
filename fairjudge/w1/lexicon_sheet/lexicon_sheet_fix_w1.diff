@@ -1,0 +1,44 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -2297,20 +2297,36 @@
+   l2Sheets?: Record<string, string> | null,
+ ): DedupLexiconSheetResult {
+   const map = new Map<string, string>();
++  // The sheet prints an entry in two forms: "H5959 almah: <gloss>" and, for most words,
++  // "Leviticus 19:19 -- H2708 chu.ko.Ta/i: <gloss>". Both are served entries. The first form
++  // is kept where a word has both.
++  const underVerse = new Map<string, string>();
+   const sheetKeys = ['C2', 'C3', 'C4', 'D2', 'D3', 'D4'];
+   for (const rk of sheetKeys) {
+     const raw = String((l2Sheets && l2Sheets[rk]) || '');
+     for (const rawLine of raw.split(/\r?\n/)) {
+       const ln = rawLine.trim();
+       const m = ln.match(/^([GH]\d{1,5})\s+(.*)$/);
+-      if (!m) continue;
+-      const code = m[1].toUpperCase();
+-      const prev = map.get(code);
+-      if (prev === undefined || ln.length > prev.length) {
+-        map.set(code, ln);
++      if (m) {
++        const code = m[1].toUpperCase();
++        const prev = map.get(code);
++        if (prev === undefined || ln.length > prev.length) {
++          map.set(code, ln);
++        }
++        continue;
++      }
++      const v = ln.match(/^[1-3A-Z][^:]*?\d+:\d+ -- (([GH]\d{1,5})\s+[^:]+:\s*\S.*)$/);
++      if (!v) continue;
++      const code = v[2].toUpperCase();
++      const prev = underVerse.get(code);
++      if (prev === undefined || v[1].length > prev.length) {
++        underVerse.set(code, v[1]);
+       }
+     }
+   }
++  for (const [code, ln] of underVerse) {
++    if (!map.has(code)) map.set(code, ln);
++  }
+   const codes = [...map.keys()].sort((a, b) => {
+     if (a[0] !== b[0]) return a.localeCompare(b);
+     return Number(a.slice(1)) - Number(b.slice(1));
