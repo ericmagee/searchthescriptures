@@ -5,6 +5,7 @@ import {
   buildAdminSendBackUserPrompt,
   buildBackupAuditUserPrompt,
   buildCheckpointKjvAndLexiconMaps,
+  buildDashboardLexiconSheet,
   buildDashboardSignOffRetryMessage,
   buildKeystoneVsGrantsEntries,
   buildStudentBadTestimonyReportJson,
@@ -14,18 +15,19 @@ import {
   buildUserPromptP5Response,
   buildUserPromptStep1,
   computePhase2ConcedeCounts,
-  dedupServedLexiconSheet,
   diffMissedClass1Candidates,
   evaluateOrder7KeystoneJoin,
   evaluateOrder7SortAgreement,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
+  extractUnnumberedL2Candidates,
   formatDeterministicRefusalNote,
   extractOrder7KeystoneRefs,
   hasApprovedPartAPrompts,
   injectReaderPostureMessages,
   isOpenCloseState,
   matchDualReaderEntries,
+  matchUnnumberedL2Candidates,
   mergeDashboardSignOffRetry,
   mergeStep2Decisions,
   normalizeOverlapText,
@@ -67,12 +69,14 @@ import {
   type BadTestimonySignOffRole,
   type BadTestimonySignOffScope,
   type BadTestimonyValidationResult,
+  type DashboardLexiconSheetResult,
   type Order7KeystoneSideState,
   type Order7PostureSignState,
   type Order7SortState,
   type Phase2KeystoneConcedeDecision,
   type Phase2LedgerEntry,
   type Phase2PendingStepState,
+  type UnnumberedL2AddedWord,
 } from '../core/bad_testimony_dashboard.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { runEarlyAssumeCheckForPhase2 } from './stages_rounds.ts';
@@ -83,7 +87,105 @@ import type {
   LlmCallResponse,
   OrchestratorTransports,
   StageId,
+  VerseRef,
 } from './types.ts';
+
+const ROUND_KEY_SORT_INDEX: Record<string, number> = Object.fromEntries(
+  ROUND_ORDER.map(([rk], i) => [rk, i]),
+);
+
+function attachUnnumberedAddedToCp(
+  cp: DebateCheckpoint,
+  added: UnnumberedL2AddedWord[],
+): DebateCheckpoint {
+  if (!added.length) return cp;
+  const baseDash = cp.bad_testimony_dashboard;
+  return {
+    ...cp,
+    bad_testimony_dashboard: baseDash
+      ? { ...baseDash, unnumbered_l2_added: added }
+      : ({ unnumbered_l2_added: added } as unknown as BadTestimonyDashboardState),
+  };
+}
+
+/**
+ * Shared async resolver feeding all 4 dashboard stage callers (WALL-17431..17442):
+ * Scans unnumbered [L2] lines up to `maxRound`, fetches `original_words`, `kjv_word_map`, and
+ * `lexicon_words` for those lines' cited verses, matches ONLY the word named by spelling or KJV
+ * word (narrow form (c), no whole-verse fallback), merges with prior `unnumbered_l2_added`, and
+ * builds the enlarged dashboard sheet via `buildDashboardLexiconSheet`.
+ */
+export async function resolveDashboardLexiconSheet(
+  cp: DebateCheckpoint,
+  transports?: OrchestratorTransports,
+  maxRound?: 2 | 3 | 4,
+): Promise<{
+  lex: DashboardLexiconSheetResult;
+  unnumberedAdded: UnnumberedL2AddedWord[];
+  cpWithAdded: DebateCheckpoint;
+}> {
+  const baseLex = buildDashboardLexiconSheet(cp);
+  const servedMap = baseLex.servedMap;
+  const priorAdded = baseLex.addedEntries;
+  const candidates = extractUnnumberedL2Candidates(
+    (cp.rounds || {}) as Record<string, string | undefined>,
+    maxRound,
+  );
+
+  let freshAdded: UnnumberedL2AddedWord[] = [];
+  if (candidates.length > 0 && transports?.db) {
+    const uniqueRefs: VerseRef[] = [];
+    const seenRef = new Set<string>();
+    for (const c of candidates) {
+      for (const r of [c.l1_ref, ...c.block_refs]) {
+        if (!r || seenRef.has(r.key)) continue;
+        seenRef.add(r.key);
+        uniqueRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
+      }
+    }
+    if (uniqueRefs.length > 0) {
+      const [owRows, kmRows] = await Promise.all([
+        transports.db.readOriginalWords ? transports.db.readOriginalWords(uniqueRefs).catch(() => []) : Promise.resolve([]),
+        transports.db.readKjvWordMap ? transports.db.readKjvWordMap(uniqueRefs).catch(() => []) : Promise.resolve([]),
+      ]);
+      const strongsSet = new Set<string>();
+      for (const row of owRows) {
+        const sn = String(row?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+        if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
+      }
+      for (const row of kmRows) {
+        const rawSn = String(row?.strongs_number || '').trim();
+        for (const part of rawSn.split('+')) {
+          const sn = part.trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+          if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
+        }
+      }
+      const lxRows =
+        strongsSet.size > 0 && transports.db.readLexiconWords
+          ? await transports.db.readLexiconWords([...strongsSet]).catch(() => [])
+          : [];
+      freshAdded = matchUnnumberedL2Candidates(candidates, servedMap, owRows, kmRows, lxRows);
+    }
+  }
+
+  const mergedByKey = new Map<string, UnnumberedL2AddedWord>();
+  for (const item of [...priorAdded, ...freshAdded]) {
+    if (servedMap.has(item.strongs_number)) continue;
+    const key = `${item.round}|${item.side}|${item.strongs_number}`;
+    if (!mergedByKey.has(key)) mergedByKey.set(key, item);
+  }
+  const unnumberedAdded = [...mergedByKey.values()].sort((a, b) => {
+    const ra = ROUND_KEY_SORT_INDEX[a.round] ?? 99;
+    const rb = ROUND_KEY_SORT_INDEX[b.round] ?? 99;
+    if (ra !== rb) return ra - rb;
+    if (a.strongs_number[0] !== b.strongs_number[0]) return a.strongs_number.localeCompare(b.strongs_number);
+    return Number(a.strongs_number.slice(1)) - Number(b.strongs_number.slice(1));
+  });
+
+  const cpWithAdded = attachUnnumberedAddedToCp(cp, unnumberedAdded);
+  const lex = buildDashboardLexiconSheet(cpWithAdded);
+  return { lex, unnumberedAdded, cpWithAdded };
+}
 
 function toDashboardCallCostEntry(
   stage: string,
@@ -1134,8 +1236,8 @@ export async function stageBadTestimonyDashboard(
     cfg.backupModel,
     warnings,
   );
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
-  const step1UserPrompt = buildUserPromptStep1(cp);
+  const { lex, unnumberedAdded, cpWithAdded } = await resolveDashboardLexiconSheet(cp, transports);
+  const step1UserPrompt = buildUserPromptStep1(cpWithAdded);
 
   // Step 1: Blind independent Admin + Backup passes in parallel.
   const [adminStep1Res, backupStep1Res] = await Promise.all([
@@ -1188,7 +1290,8 @@ export async function stageBadTestimonyDashboard(
       ? validateCardsDeterministic(
           backupStep1Res.parsedObj.entries as unknown[],
           roundsRec,
-          lex.map,
+          lex.servedMap,
+          { addedSheetMap: lex.addedMap },
         )
       : null;
 
@@ -1242,6 +1345,7 @@ export async function stageBadTestimonyDashboard(
       final_entries: backupOnlyEntries,
       warnings,
       sign_offs: [],
+      ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       completed_at: new Date().toISOString(),
     };
     return {
@@ -1255,7 +1359,8 @@ export async function stageBadTestimonyDashboard(
   const adminStep1Validation = validateCardsDeterministic(
     adminStep1Res.parsedObj.entries as unknown[],
     roundsRec,
-    lex.map,
+    lex.servedMap,
+    { addedSheetMap: lex.addedMap },
   );
   const missedClass1Candidates = backupStep1Validation
     ? diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept)
@@ -1287,6 +1392,7 @@ export async function stageBadTestimonyDashboard(
     final_entries: [],
     warnings,
     sign_offs: [],
+    ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     completed_at: null,
   };
 
@@ -1322,7 +1428,10 @@ export async function stageBadTestimonyDashboardStep2(
   const cfg = prev.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const { prompts } = resolveBadTestimonyPrompts(cfg);
   const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const { lex, unnumberedAdded, cpWithAdded } =
+    prev.unnumbered_l2_added !== undefined
+      ? { lex: buildDashboardLexiconSheet(cp), unnumberedAdded: prev.unnumbered_l2_added, cpWithAdded: cp }
+      : await resolveDashboardLexiconSheet(cp, transports);
   const addedCosts: CallCostEntry[] = [];
   const warnings = [...(prev.warnings || [])];
   const adminStep1Validation = prev.admin_step1_validation;
@@ -1338,7 +1447,7 @@ export async function stageBadTestimonyDashboardStep2(
       cfg.backupModel,
       warnings,
     );
-    const auditUserPrompt = buildBackupAuditUserPrompt(cp, adminOpenEntries);
+    const auditUserPrompt = buildBackupAuditUserPrompt(cpWithAdded, adminOpenEntries);
     const auditRes = await callDashboardModelWithRetry(
       cp,
       transports,
@@ -1396,7 +1505,7 @@ export async function stageBadTestimonyDashboardStep2(
       warnings,
     );
     const sendBackUserPrompt = buildAdminSendBackUserPrompt(
-      cp,
+      cpWithAdded,
       adminStep1Validation.kept,
       adminStep1Validation.diagnostics,
       verifiedBackupFlags,
@@ -1431,7 +1540,9 @@ export async function stageBadTestimonyDashboardStep2(
         adminSendBackDecisions,
         adminSendBackMissedC1Decisions,
       );
-      adminStep2Validation = validateCardsDeterministic(candidateStep2List, roundsRec, lex.map);
+      adminStep2Validation = validateCardsDeterministic(candidateStep2List, roundsRec, lex.servedMap, {
+        addedSheetMap: lex.addedMap,
+      });
     } else if (sbRes.record.attempt_status === 'NO_RESULT') {
       warnings.push(
         `Admin Send-Back Step 2 (${cfg.adminModel}) ended NO_RESULT after ${sbRes.record.attempts.length} attempts; retaining Step 1 validated entries.`,
@@ -1464,6 +1575,7 @@ export async function stageBadTestimonyDashboardStep2(
     admin_step2_validation: adminStep2Validation,
     final_entries: finalEntries,
     warnings,
+    ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     completed_at: new Date().toISOString(),
   };
 
@@ -1528,7 +1640,11 @@ export async function stagePhase2ReadingsStep1(
     rounds: cappedRounds as DebateCheckpoint['rounds'],
   };
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(cappedRounds, cp.canonical_checklist);
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const { lex, unnumberedAdded, cpWithAdded: cappedCpWithAdded } = await resolveDashboardLexiconSheet(
+    cappedCp,
+    transports,
+    afterRound,
+  );
   const addedCosts: CallCostEntry[] = [];
   const prevDash = cp.bad_testimony_dashboard;
   const prevPending =
@@ -1607,6 +1723,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
       ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
       ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -1696,6 +1813,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
       ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
       ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -1915,7 +2033,7 @@ export async function stagePhase2ReadingsStep1(
   const adminAlreadyOk = prevAdminRec?.attempt_status === 'OK' && prevAdminVal !== null;
   const backupAlreadyOk = prevBackupRec?.attempt_status === 'OK' && prevBackupVal !== null;
 
-  const p1UserPrompt = buildUserPromptStep1(cappedCp, {
+  const p1UserPrompt = buildUserPromptStep1(cappedCpWithAdded, {
     maxRound: afterRound,
     factsMarkedNotStated,
   });
@@ -1986,8 +2104,8 @@ export async function stagePhase2ReadingsStep1(
     adminStep1Validation = validateCardsDeterministic(
       glmP1Call.parsedObj.entries as unknown[],
       cappedRounds,
-      lex.map,
-      { enforceClass1DisputedGround: true },
+      lex.servedMap,
+      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
     );
     // W4 WALL-17063 F1: ignore any model-supplied step1_idx/orig_step1_idx in raw P1 JSON so
     // orig_step1_idx always matches the canonical Step 1 index shown to the backup in P2.
@@ -2001,8 +2119,8 @@ export async function stagePhase2ReadingsStep1(
     backupStep1Validation = validateCardsDeterministic(
       lunaP1Call.parsedObj.entries as unknown[],
       cappedRounds,
-      lex.map,
-      { enforceClass1DisputedGround: true },
+      lex.servedMap,
+      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
     );
   }
 
@@ -2062,6 +2180,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
       ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
       ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -2128,6 +2247,7 @@ export async function stagePhase2ReadingsStep1(
     phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
     phase2_reading_notes: readingNotes,
     phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+    ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
     ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
     ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -2184,7 +2304,10 @@ export async function stagePhase2ReadingsStep2(
     rounds: cappedRounds as DebateCheckpoint['rounds'],
   };
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(cappedRounds, cp.canonical_checklist);
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const { lex, unnumberedAdded, cpWithAdded: cappedCpWithAdded } =
+    prevDash.unnumbered_l2_added !== undefined
+      ? { lex: buildDashboardLexiconSheet(cappedCp), unnumberedAdded: prevDash.unnumbered_l2_added, cpWithAdded: cappedCp }
+      : await resolveDashboardLexiconSheet(cappedCp, transports, afterRound);
   const addedCosts: CallCostEntry[] = [];
   const warnings = [...(prevDash.warnings || [])];
   const readingNotes = [...(prevDash.phase2_reading_notes || [])];
@@ -2274,6 +2397,7 @@ export async function stagePhase2ReadingsStep2(
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: refusalNotes,
+      ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
       completed_at: afterRound === 4 ? new Date().toISOString() : null,
@@ -2281,7 +2405,7 @@ export async function stagePhase2ReadingsStep2(
       ...overrides,
     };
     if (cfg.studentViewEnabled) {
-      const { kjvMap: srKjvMap, lexiconMap: srLexMap } = buildCheckpointKjvAndLexiconMaps(cappedCp);
+      const { kjvMap: srKjvMap, lexiconMap: srLexMap } = buildCheckpointKjvAndLexiconMaps(cappedCpWithAdded);
       updatedState.student_report = buildStudentBadTestimonyReportJson(
         updatedState,
         [],
@@ -2315,6 +2439,7 @@ export async function stagePhase2ReadingsStep2(
       phase2_ledger: currentLedger,
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: refusalNotes,
+      ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: nextPending,
       completed_at: null,
@@ -2371,7 +2496,7 @@ export async function stagePhase2ReadingsStep2(
         cfg.backupModel,
         warnings,
       );
-      const p2UserPrompt = buildBackupAuditUserPrompt(cappedCp, adminOpen, { maxRound: afterRound });
+      const p2UserPrompt = buildBackupAuditUserPrompt(cappedCpWithAdded, adminOpen, { maxRound: afterRound });
       const p2Res = await callDashboardModelWithRetry(
         cappedCp,
         transports,
@@ -2500,7 +2625,7 @@ export async function stagePhase2ReadingsStep2(
     const verifiedFlags = backupAuditFlags.filter(f => f.evidence_verified);
 
     const p3UserPrompt = buildAdminSendBackUserPrompt(
-      cappedCp,
+      cappedCpWithAdded,
       adminStep1Validation.kept,
       adminStep1Validation.diagnostics,
       verifiedFlags,
@@ -2554,8 +2679,9 @@ export async function stagePhase2ReadingsStep2(
       adminSendBackDecisions,
       adminSendBackMissedC1Decisions,
     );
-    const adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.map, {
+    const adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.servedMap, {
       enforceClass1DisputedGround: true,
+      addedSheetMap: lex.addedMap,
     });
     commitRefusalNotes([formatDeterministicRefusalNote(afterRound, 'P3 admin', adminStep2Validation)]);
 

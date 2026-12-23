@@ -2,7 +2,7 @@ import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
-import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
@@ -824,6 +824,8 @@ export interface BadTestimonyDashboardState {
   phase2_reading_notes?: string[];
   /** Item C (WALL-17040): internal deterministic refusal visibility notes (never printed on Judges Page or Student Report). */
   phase2_refusal_notes?: string[];
+  /** WALL-17431..17442: unnumbered [L2] words resolved by narrow form (c) and appended to the readers' sheet. */
+  unnumbered_l2_added?: UnnumberedL2AddedWord[];
   phase2_pending_step?: Phase2PendingStepState | null;
   facts_marked_not_stated?: string[];
   // Draft 11 Slice (b) persistent judge acknowledgments, sealed statements, violations, records, and oversight V4/V5 state
@@ -2357,11 +2359,413 @@ export function dedupServedLexiconSheet(
   return { count: codes.length, map, text };
 }
 
+export type UnnumberedL2MatchMethod = 'spelling' | 'kjv_word';
+
+export interface UnnumberedL2AddedWord {
+  strongs_number: string;
+  line: string;
+  round: BadTestimonyRoundKey;
+  side: BadTestimonySide;
+  l2_words: string;
+  match_method: UnnumberedL2MatchMethod;
+}
+
+export interface UnnumberedL2VerseRef {
+  book: string;
+  chapter: number;
+  verse: number;
+  key: string;
+}
+
+export interface UnnumberedL2Candidate {
+  round: BadTestimonyRoundKey;
+  side: BadTestimonySide;
+  l2_words: string;
+  l2_text: string;
+  l1_ref: UnnumberedL2VerseRef | null;
+  block_refs: UnnumberedL2VerseRef[];
+}
+
+export interface DashboardLexiconSheetResult extends DedupLexiconSheetResult {
+  servedMap: Map<string, string>;
+  addedMap: Map<string, string>;
+  addedCodes: Set<string>;
+  addedEntries: UnnumberedL2AddedWord[];
+}
+
+export const CLASS3_WORD_ADDED_UNNUMBERED_HOLD = 'CLASS3_WORD_ADDED_UNNUMBERED_HOLD';
+
+const UNNUMBERED_L2_KJV_STOP = new Set<string>(
+  'the a an of to and in is was be he she his her it that for with on as from by not or i they you this which used word words hebrew greek sense marking who whom at into'.split(
+    ' ',
+  ),
+);
+
+function normUnnumberedStrong(raw: unknown): string {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!/^[GH]\d{1,5}$/.test(s)) return '';
+  return s.replace(/^([GH])0+(\d+)$/, '$1$2');
+}
+
+function normUnnumberedLexToken(raw: unknown): string {
+  return String(raw || '')
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ph/g, 'f')
+    .replace(/ch/g, 'h')
+    .replace(/kh/g, 'h')
+    .replace(/ts/g, 's')
+    .replace(/tz/g, 's')
+    .replace(/[^a-z\u03b1-\u03c9\u05d0-\u05ea]/g, '')
+    .replace(/\u03c2/g, '\u03c3');
+}
+
+function cleanUnnumberedLexGloss(raw: unknown): string {
+  return String(raw || '')
+    .replace(/\s*\[source:\s*([^\]]+)\]\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractOrderedCanonicalRefsForL2(text: string): UnnumberedL2VerseRef[] {
+  const out: UnnumberedL2VerseRef[] = [];
+  const src = String(text || '');
+  if (!src) return out;
+  const rx = /((?:[123]\s+)?(?:Song of Solomon|[A-Z][a-z]+))\s+(\d{1,3}):(\d{1,3})(?:[-\u2013](\d{1,3}))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(src)) !== null) {
+    const dbBook = e4lCanonDbBook(m[1]);
+    if (!dbBook) continue;
+    const ch = Number(m[2]);
+    const vStart = Number(m[3]);
+    const vEnd = m[4] ? Number(m[4]) : vStart;
+    if (!Number.isInteger(ch) || ch < 1 || !Number.isInteger(vStart) || vStart < 1) continue;
+    out.push({ book: dbBook, chapter: ch, verse: vStart, key: `${dbBook} ${ch}:${vStart}` });
+    if (m[4] && vEnd > vStart && vEnd - vStart < 4) {
+      for (let v = vStart + 1; v <= vEnd; v++) {
+        out.push({ book: dbBook, chapter: ch, verse: v, key: `${dbBook} ${ch}:${v}` });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Narrow form (c) candidate extractor (WALL-17431 #2, WALL-17434 #1, WALL-17435; W1 blocks_w1.py):
+ * Finds every [L2] segment lacking a Strong's number and binds it to the nearest preceding KJV verse
+ * (`l1_ref`) plus the other verses cited in its enclosing block (`block_refs`).
+ */
+export function extractUnnumberedL2Candidates(
+  rounds?: Record<string, string | undefined> | null,
+  maxRound?: 2 | 3 | 4,
+): UnnumberedL2Candidate[] {
+  if (!rounds) return [];
+  const out: UnnumberedL2Candidate[] = [];
+  for (const [rk] of ROUND_ORDER) {
+    const rNum = Number(rk.slice(2)) || 4;
+    if (maxRound && rNum > maxRound) continue;
+    const raw = String(rounds[rk] || '');
+    if (!raw.trim()) continue;
+    const side: BadTestimonySide = rk.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER';
+    const l1Starts: number[] = [];
+    const l1Rx = /\[L1\]/g;
+    let lm: RegExpExecArray | null;
+    while ((lm = l1Rx.exec(raw)) !== null) {
+      l1Starts.push(lm.index);
+    }
+    const bounds: number[] =
+      l1Starts.length > 0
+        ? l1Starts[0] > 0 && /\[L2\]/i.test(raw.slice(0, l1Starts[0]))
+          ? [0, ...l1Starts, raw.length]
+          : [...l1Starts, raw.length]
+        : [0, raw.length];
+
+    for (let bi = 0; bi < bounds.length - 1; bi++) {
+      const a = bounds[bi];
+      const b = bounds[bi + 1];
+      const blk = raw.slice(a, b);
+      const l2Rx = /\[L2\]([^\r\n]*?)(?=\[L[1234]\]|\r|\n|$)/gi;
+      let m: RegExpExecArray | null;
+      while ((m = l2Rx.exec(blk)) !== null) {
+        const t = m[1].trim();
+        if (t.length < 4) continue;
+        if (/\b[GH]\d{1,5}\b/i.test(t)) continue;
+        const ls = blk.lastIndexOf('\n', m.index) + 1;
+        const leRaw = blk.indexOf('\n', m.index);
+        const le = leRaw < 0 ? blk.length : leRaw;
+        const row = blk.slice(ls, le);
+        const isMeansRow = row.includes('-- MEANS');
+        const unit = isMeansRow ? row : blk.slice(0, 4000);
+        const bef = isMeansRow ? row.slice(0, Math.max(0, m.index - ls)) : blk.slice(0, m.index);
+
+        const befRefs = extractOrderedCanonicalRefsForL2(bef);
+        const blkBefRefs = befRefs.length ? befRefs : extractOrderedCanonicalRefsForL2(blk.slice(0, m.index));
+        const preRefs = blkBefRefs.length
+          ? blkBefRefs
+          : extractOrderedCanonicalRefsForL2(raw.slice(Math.max(0, a - 300), a));
+        const l1Ref = preRefs.length > 0 ? preRefs[preRefs.length - 1] : null;
+
+        const seen = new Set<string>();
+        if (l1Ref) seen.add(l1Ref.key);
+        const blockRefs: UnnumberedL2VerseRef[] = [];
+        for (const r of extractOrderedCanonicalRefsForL2(unit)) {
+          if (seen.has(r.key)) continue;
+          seen.add(r.key);
+          blockRefs.push(r);
+        }
+        if (!l1Ref && blockRefs.length === 0) continue;
+        out.push({
+          round: rk,
+          side,
+          l2_words: t.slice(0, 240),
+          l2_text: t.slice(0, 1500),
+          l1_ref: l1Ref,
+          block_refs: blockRefs,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Narrow form (c) matcher (WALL-17431 #2, WALL-17434 #1, WALL-17435; W1 measure_w1.py):
+ * Matches ONLY the word the [L2] line names (no whole-verse fallback):
+ * 1) lexicon transliteration, Hebrew/Greek letters, or original_words source form in `l1_ref` first,
+ *    then in `block_refs` (`match_method = 'spelling'`);
+ * 2) if no spelling hit, KJV word in `kjv_word_map` for `l1_ref` first, then `block_refs`
+ *    (`match_method = 'kjv_word'`, stopwords excluded).
+ * Returns ONLY words absent from `servedMap`, preserving per-(round, side, strongs_number) 1(b) logs.
+ */
+export function matchUnnumberedL2Candidates(
+  candidates: UnnumberedL2Candidate[],
+  servedMap: Map<string, string>,
+  owRows: Array<Record<string, unknown>>,
+  kjvWordMapRows: Array<Record<string, unknown>>,
+  lxRows: Array<Record<string, unknown>>,
+): UnnumberedL2AddedWord[] {
+  if (!candidates.length || !lxRows.length) return [];
+
+  const lxBySn = new Map<string, { transliteration: string; original_script: string; anchor_gloss: string }>();
+  for (const row of lxRows) {
+    const sn = normUnnumberedStrong(row?.strongs_number);
+    if (!sn || lxBySn.has(sn)) continue;
+    lxBySn.set(sn, {
+      transliteration: String(row?.transliteration || row?.lemma || '').replace(/\s+/g, ' ').trim(),
+      original_script: String(row?.original_script || '').trim(),
+      anchor_gloss: cleanUnnumberedLexGloss(row?.anchor_gloss || row?.gloss || row?.definition || row?.kjv_def || ''),
+    });
+  }
+  if (!lxBySn.size) return [];
+
+  const owByVerse = new Map<string, Array<{ sn: string; transliteration: string; original_script: string }>>();
+  for (const row of owRows) {
+    const book = e4lCanonDbBook(String(row?.book || '')) || String(row?.book || '').trim();
+    const ch = Number(row?.chapter);
+    const vs = Number(row?.verse);
+    const sn = normUnnumberedStrong(row?.strongs_number);
+    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !sn) continue;
+    const key = `${book} ${ch}:${vs}`;
+    let arr = owByVerse.get(key);
+    if (!arr) {
+      arr = [];
+      owByVerse.set(key, arr);
+    }
+    arr.push({
+      sn,
+      transliteration: String(row?.transliteration || ''),
+      original_script: String(row?.original_script || ''),
+    });
+  }
+
+  const kjvByVerse = new Map<string, Array<{ kjv_word: string; strongs: string[] }>>();
+  for (const row of kjvWordMapRows) {
+    const book = e4lCanonDbBook(String(row?.book || '')) || String(row?.book || '').trim();
+    const ch = Number(row?.chapter);
+    const vs = Number(row?.verse);
+    const word = String(row?.kjv_word || '').trim();
+    const rawSn = String(row?.strongs_number || '').trim();
+    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !word || !rawSn) continue;
+    const strongs = rawSn.split('+').map(normUnnumberedStrong).filter(Boolean);
+    if (!strongs.length) continue;
+    const key = `${book} ${ch}:${vs}`;
+    let arr = kjvByVerse.get(key);
+    if (!arr) {
+      arr = [];
+      kjvByVerse.set(key, arr);
+    }
+    arr.push({ kjv_word: word, strongs });
+  }
+
+  const out: UnnumberedL2AddedWord[] = [];
+  const seenLogKey = new Set<string>();
+
+  for (const cand of candidates) {
+    const rawTokens = cand.l2_text.match(/[\p{L}][\p{L}\p{M}'\u02be\u02bf\u2019\u2018\u02bc-]*/gu) || [];
+    const tokenSet = new Set<string>();
+    for (const tok of rawTokens) {
+      const nt = normUnnumberedLexToken(tok);
+      if (nt.length > 2) tokenSet.add(nt);
+    }
+    if (!tokenSet.size) continue;
+
+    const collectSpellingHits = (refs: UnnumberedL2VerseRef[]): Set<string> => {
+      const hits = new Set<string>();
+      for (const ref of refs) {
+        for (const ow of owByVerse.get(ref.key) || []) {
+          const lx = lxBySn.get(ow.sn);
+          if (!lx) continue;
+          const forms = [
+            normUnnumberedLexToken(lx.transliteration),
+            normUnnumberedLexToken(lx.original_script),
+            normUnnumberedLexToken(ow.transliteration.replace(/[./]/g, '')),
+            normUnnumberedLexToken(ow.original_script),
+          ];
+          if (forms.some(f => f.length > 2 && tokenSet.has(f))) {
+            hits.add(ow.sn);
+          }
+        }
+      }
+      return hits;
+    };
+
+    const collectKjvHits = (refs: UnnumberedL2VerseRef[]): Set<string> => {
+      const hits = new Set<string>();
+      for (const ref of refs) {
+        for (const km of kjvByVerse.get(ref.key) || []) {
+          if (km.kjv_word.length <= 2) continue;
+          if (UNNUMBERED_L2_KJV_STOP.has(km.kjv_word.toLowerCase())) continue;
+          const nw = normUnnumberedLexToken(km.kjv_word);
+          if (nw.length <= 2 || !tokenSet.has(nw)) continue;
+          for (const sn of km.strongs) {
+            if (lxBySn.has(sn)) hits.add(sn);
+          }
+        }
+        if (hits.size > 0) break;
+      }
+      return hits;
+    };
+
+    const l1List = cand.l1_ref ? [cand.l1_ref] : [];
+    let matchedMethod: UnnumberedL2MatchMethod | null = null;
+    let hits = collectSpellingHits(l1List);
+    if (hits.size === 0 && cand.block_refs.length > 0) {
+      hits = collectSpellingHits(cand.block_refs);
+    }
+    if (hits.size > 0) {
+      matchedMethod = 'spelling';
+    } else {
+      hits = collectKjvHits(l1List);
+      if (hits.size === 0 && cand.block_refs.length > 0) {
+        hits = collectKjvHits(cand.block_refs);
+      }
+      if (hits.size > 0) matchedMethod = 'kjv_word';
+    }
+    if (!matchedMethod || hits.size === 0) continue;
+
+    const sortedHits = [...hits].sort((a, b) => {
+      if (a[0] !== b[0]) return a.localeCompare(b);
+      return Number(a.slice(1)) - Number(b.slice(1));
+    });
+    for (const sn of sortedHits) {
+      if (servedMap.has(sn)) continue;
+      const lx = lxBySn.get(sn);
+      if (!lx) continue;
+      const logKey = `${cand.round}|${cand.side}|${sn}`;
+      if (seenLogKey.has(logKey)) continue;
+      seenLogKey.add(logKey);
+      const line = `${sn}${lx.transliteration ? ` ${lx.transliteration}` : ''}: ${lx.anchor_gloss}`;
+      out.push({
+        strongs_number: sn,
+        line,
+        round: cand.round,
+        side: cand.side,
+        l2_words: cand.l2_words,
+        match_method: matchedMethod,
+      });
+    }
+  }
+  return out;
+}
+
 export interface DashboardCheckpointLike {
   run_token?: string;
   request?: { topic?: string };
   rounds?: Record<string, string | undefined>;
   l2_sheets?: Record<string, string> | null;
+  bad_testimony_dashboard?: { unnumbered_l2_added?: UnnumberedL2AddedWord[] | null } | null;
+  unnumbered_l2_added?: UnnumberedL2AddedWord[] | null;
+}
+
+/**
+ * ONE shared dashboard lexicon helper feeding all 8 dashboard callers (WALL-17435, WALL-17438 #3,
+ * WALL-17440 #1). Appends resolved unnumbered-[L2] entries AFTER the served entries and OUTSIDE
+ * the 40,000-char round-sheet cap, and returns `servedMap`, `addedMap`, `addedCodes`, and `addedEntries`
+ * alongside the enlarged `map` and `text`. Leaves `stages_rounds.ts` (debaters' rounds) untouched.
+ */
+export function buildDashboardLexiconSheet(rawCp: unknown): DashboardLexiconSheetResult {
+  const cp = unwrapCheckpointLike(rawCp);
+  const served = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const servedMap = new Map<string, string>(served.map);
+  const rawAdded = Array.isArray(cp.bad_testimony_dashboard?.unnumbered_l2_added)
+    ? cp.bad_testimony_dashboard!.unnumbered_l2_added!
+    : Array.isArray(cp.unnumbered_l2_added)
+      ? cp.unnumbered_l2_added!
+      : [];
+
+  const addedMap = new Map<string, string>();
+  const addedEntries: UnnumberedL2AddedWord[] = [];
+  const seenLogKey = new Set<string>();
+  for (const item of rawAdded) {
+    if (!item || typeof item !== 'object') continue;
+    const sn = normUnnumberedStrong(item.strongs_number);
+    const line = String(item.line || '').trim();
+    if (!sn || !line || servedMap.has(sn)) continue;
+    const prev = addedMap.get(sn);
+    if (prev === undefined || line.length > prev.length) {
+      addedMap.set(sn, line);
+    }
+    const logKey = `${item.round}|${item.side}|${sn}`;
+    if (!seenLogKey.has(logKey)) {
+      seenLogKey.add(logKey);
+      addedEntries.push({
+        strongs_number: sn,
+        line,
+        round: item.round,
+        side: item.side,
+        l2_words: String(item.l2_words || '').trim(),
+        match_method: item.match_method === 'kjv_word' ? 'kjv_word' : 'spelling',
+      });
+    }
+  }
+
+  const addedCodesList = [...addedMap.keys()].sort((a, b) => {
+    if (a[0] !== b[0]) return a.localeCompare(b);
+    return Number(a.slice(1)) - Number(b.slice(1));
+  });
+  const map = new Map<string, string>(servedMap);
+  for (const c of addedCodesList) {
+    map.set(c, addedMap.get(c) as string);
+  }
+  const text =
+    addedCodesList.length > 0
+      ? [
+          served.text,
+          '[L2] ADDED FROM UNNUMBERED [L2] WORDS (outside 40,000-char round sheet cap):',
+          ...addedCodesList.map(c => addedMap.get(c) as string),
+        ].join('\n')
+      : served.text;
+
+  return {
+    count: map.size,
+    map,
+    text,
+    servedMap,
+    addedMap,
+    addedCodes: new Set<string>(addedCodesList),
+    addedEntries,
+  };
 }
 
 export function unwrapCheckpointLike(raw: unknown): DashboardCheckpointLike {
@@ -2378,7 +2782,7 @@ export function buildUserPromptStep1(
   opts?: { maxRound?: 2 | 3 | 4; factsMarkedNotStated?: string[] },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const lex = buildDashboardLexiconSheet(cp);
   const parts = [
     `RUN TOKEN: ${cp.run_token || ''}`,
     `TOPIC: ${cp.request?.topic || ''}`,
@@ -2589,7 +2993,7 @@ export function buildBackupAuditUserPrompt(
   opts?: { maxRound?: 2 | 3 | 4 },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const lex = buildDashboardLexiconSheet(cp);
   const parts = [
     `RUN TOKEN: ${cp.run_token || ''}`,
     `TOPIC: ${cp.request?.topic || ''}`,
@@ -2620,7 +3024,7 @@ export function buildAdminSendBackUserPrompt(
   opts?: { maxRound?: 2 | 3 | 4 },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
-  const lex = dedupServedLexiconSheet(cp.l2_sheets || {});
+  const lex = buildDashboardLexiconSheet(cp);
   const parts = [
     `RUN TOKEN: ${cp.run_token || ''}`,
     `TOPIC: ${cp.request?.topic || ''}`,
@@ -2841,6 +3245,42 @@ export function class3WordInServedSheet(
 }
 
 /**
+ * WALL-17440 #1: checks whether a CLASS 3 entry names a word in `addedMap` (by Strong's number,
+ * spelling/transliteration, Hebrew/Greek letters, or KJV rendering) so code refuses it with
+ * `CLASS3_WORD_ADDED_UNNUMBERED_HOLD` until the 9-call backup test passes.
+ */
+export function class3WordMatchesAddedMap(
+  strongKey: string,
+  addedMap: Map<string, string>,
+): boolean {
+  if (!addedMap || addedMap.size === 0) return false;
+  if (class3WordInServedSheet(strongKey, addedMap)) return true;
+  const stripped = String(strongKey || '')
+    .replace(/^\s*WORD\s*:/i, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .trim();
+  if (!stripped) return false;
+  if (class3WordInServedSheet(stripped, addedMap)) return true;
+  const keyTok = normUnnumberedLexToken(stripped);
+  if (keyTok.length <= 2) return false;
+  for (const line of addedMap.values()) {
+    const head = /^[GH]\d+\s+([^:]+):/i.exec(line);
+    if (head && normUnnumberedLexToken(head[1]) === keyTok) return true;
+    const at = line.indexOf(':--');
+    if (
+      at >= 0 &&
+      line
+        .slice(at + 3)
+        .split(/[,;.]/)
+        .some(x => normUnnumberedLexToken(x.replace(/\([^)]*\)/g, '')) === keyTok)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Item D (WALL-17094 / WALL-17095 #3): when a CLASS 1 reader puts the ground in the quote field,
  * locate the last [L4] mark at or before the quoted line inside the same block.
  */
@@ -2902,7 +3342,10 @@ export function validateCardsDeterministic(
   entries: unknown[],
   rounds: Record<string, string | undefined>,
   sheetMap?: Map<string, string> | null,
-  validateOpts?: { enforceClass1DisputedGround?: boolean },
+  validateOpts?: {
+    enforceClass1DisputedGround?: boolean;
+    addedSheetMap?: Map<string, string> | null;
+  },
 ): BadTestimonyValidationResult {
   const sideRounds: Record<BadTestimonySide, BadTestimonyRoundKey[]> = {
     DEFENDER: ['CR1', 'CR2', 'CR3', 'CR4'],
@@ -3020,6 +3463,14 @@ export function validateCardsDeterministic(
     if (cls === 'CLASS 3') {
       if (strongKey.toUpperCase() === 'NONE' || cLex.served_gloss_check === 'MATCHES_SHEET') {
         reject('CLASS3_NO_OUTSIDE_WORD_SENSE');
+        return;
+      }
+      if (
+        validateOpts?.addedSheetMap &&
+        validateOpts.addedSheetMap.size > 0 &&
+        class3WordMatchesAddedMap(strongKey, validateOpts.addedSheetMap)
+      ) {
+        reject(CLASS3_WORD_ADDED_UNNUMBERED_HOLD);
         return;
       }
       if (sheetMap && !class3WordInServedSheet(strongKey, sheetMap)) {
@@ -3865,6 +4316,8 @@ export function formatDashboardPartBBlock(
 export function buildCheckpointKjvAndLexiconMaps(cp: {
   verse_sheets?: Record<string, Array<{ book?: string; chapter?: number; verse?: number; text?: string }>> | null;
   l2_sheets?: Record<string, string> | null;
+  bad_testimony_dashboard?: { unnumbered_l2_added?: UnnumberedL2AddedWord[] | null } | null;
+  unnumbered_l2_added?: UnnumberedL2AddedWord[] | null;
 } | null | undefined): {
   kjvMap: Map<string, string>;
   lexiconMap: Map<string, string>;
@@ -3879,7 +4332,7 @@ export function buildCheckpointKjvAndLexiconMaps(cp: {
       }
     }
   }
-  const lexiconMap = dedupServedLexiconSheet(cp?.l2_sheets || {}).map;
+  const lexiconMap = buildDashboardLexiconSheet(cp).map;
   return { kjvMap, lexiconMap };
 }
 
@@ -4855,6 +5308,17 @@ export function renderBadTestimonyDashboardTranscriptSection(
     for (const note of state.phase2_refusal_notes) {
       const clean = String(note || '').trim();
       if (clean) lines.push(`- ${clean}`);
+    }
+  }
+  if (Array.isArray(state.unnumbered_l2_added) && state.unnumbered_l2_added.length > 0) {
+    lines.push('');
+    lines.push('### Unnumbered [L2] Words Added to Readers\' Lexicon Sheet');
+    for (const item of state.unnumbered_l2_added) {
+      const sn = String(item.strongs_number || '').trim();
+      if (!sn) continue;
+      lines.push(
+        `- [${item.round}] ${item.side}: ${sn} (${item.match_method}) -- "${item.l2_words}"`,
+      );
     }
   }
 
@@ -8493,6 +8957,7 @@ export interface StudentBadTestimonyReportPayload {
   heading: 'BAD TESTIMONY REPORT';
   items: StudentBadTestimonyReportItem[];
   reading_notes: string[];
+  unnumbered_l2_added?: UnnumberedL2AddedWord[];
 }
 
 function formatStudentClassPhrase(cls: BadTestimonyClass): string {
@@ -8903,12 +9368,16 @@ export function buildStudentBadTestimonyReportJson(
   const readingNotes = (state.phase2_reading_notes || [])
     .map(n => String(n || '').trim())
     .filter(Boolean);
+  const unnumberedAdded = Array.isArray(state.unnumbered_l2_added)
+    ? state.unnumbered_l2_added.filter(x => x && String(x.strongs_number || '').trim())
+    : [];
 
   return {
     enabled: true,
     heading: 'BAD TESTIMONY REPORT',
     items,
     reading_notes: readingNotes,
+    ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
   };
 }
 
@@ -8969,6 +9438,13 @@ export function renderStudentBadTestimonyReportSection(
     lines.push('Reading notices:');
     for (const note of report.reading_notes) {
       lines.push(`- ${note}`);
+    }
+  }
+  if (Array.isArray(report.unnumbered_l2_added) && report.unnumbered_l2_added.length > 0) {
+    lines.push('');
+    lines.push('Lexicon entries added for unnumbered [L2] words:');
+    for (const item of report.unnumbered_l2_added) {
+      lines.push(`- [${item.round}] ${item.side}: ${item.strongs_number} (${item.match_method}) -- "${item.l2_words}"`);
     }
   }
   return lines.join('\n').trimEnd();
