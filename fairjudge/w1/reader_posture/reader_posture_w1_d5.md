@@ -69,7 +69,7 @@ I ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.
 | No ban on training knowledge | R1 |
 | P6 has no comprehension line | R2 |
 | No word on what to do when the text does not hold what is asked | R4 |
-| P4 and P5 do not say that an inferred act is tested by its footing (the admin charged five such lines of the Oracle in Run 74) | R3 |
+| P4 and P5 do not say that an inferred act is tested by its footing (the admin charged such lines of the Oracle in Runs 74 and 77) | R3 |
 | No word that the reason field must be filled (Run 74, Round 2: the admin left it blank on both CLASS 1 entries; the explanation stood in the card) | R9 |
 | No prompt states the whole work of each seat | WHAT IS EXPECTED OF YOU |
 | No word on a line that no class rule reaches | R5 |

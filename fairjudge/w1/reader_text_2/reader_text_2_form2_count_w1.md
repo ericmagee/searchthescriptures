@@ -25,7 +25,7 @@ What the backup was SENT differs. The ground and reason the admin wrote with the
 
 Where the admin names the side's own answer, the backup keeps the step. Where the admin names "of the Holy Ghost", a row both sides grant, the backup clears it, and says so: that ground "is not the Defender's answer". The class text says the same: "A row laid in the record, or words that restate one, are not the matter in dispute."
 
-The five false charges on the Oracle in Run 74 have the same shape: the ground given is "The seed rows require seed out of a man's body", which restates rows.
+The four false charges on the Oracle in Run 74 have the same shape: the ground given is "The seed rows require seed out of a man's body", which restates rows.
 
 ## The text the readers were sent contradicts itself on Run 74
 Standing in P1, P2 and P3, and live now: "A row laid in the record, or words that restate one, are not the matter in dispute. Where no such words stand there, there is no CLASS 1 entry."
