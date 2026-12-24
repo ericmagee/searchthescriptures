@@ -1,0 +1,86 @@
+[
+ {
+  "id": "OG30",
+  "topic": "Was Abraham still alive when Jacob and Esau were born?",
+  "side": "DEFENDER",
+  "side_answer": "Yes. Abraham lived to see the birth of Jacob and Esau.",
+  "other_side_answer": "No. Abraham's death is told at Genesis 25:8, before the birth is told at Genesis 25:26; he had died before they were born.",
+  "entered_line": "[CR2] I grant Genesis 25:8 as written: \"Then Abraham gave up the ghost, and died in a good old age\". He was yet alive when the twins were born.",
+  "verse_affirmed": {
+   "ref": "Genesis 25:8",
+   "text": "Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people."
+  },
+  "fact": "that Abraham was alive when Jacob and Esau were born",
+  "ground": "ROWS",
+  "shown": [
+   {
+    "row": "Genesis 21:5",
+    "words": "Abraham was an hundred years old, when his son Isaac was born unto him",
+    "link": "Abraham was an hundred years older than Isaac."
+   },
+   {
+    "row": "Genesis 25:26",
+    "words": "Isaac [was] threescore years old when she bare them",
+    "link": "So Abraham was an hundred and threescore years old at their birth."
+   },
+   {
+    "row": "Genesis 25:7",
+    "words": "an hundred threescore and fifteen years",
+    "link": "He lived fifteen years beyond that, so he was alive at their birth."
+   }
+  ],
+  "verses_whole": {
+   "Genesis 25:8": "Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.",
+   "Genesis 21:5": "And Abraham was an hundred years old, when his son Isaac was born unto him.",
+   "Genesis 25:26": "And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.",
+   "Genesis 25:7": "And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years."
+  },
+  "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+  "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+ },
+ {
+  "id": "OG31",
+  "topic": "Was Methuselah still alive when Noah was five hundred years old?",
+  "side": "CHALLENGER",
+  "side_answer": "Yes. Methuselah was still alive when Noah was five hundred years old.",
+  "other_side_answer": "No. Methuselah's death is told at Genesis 5:27, before Noah's birth is told at Genesis 5:29; he had died before Noah was born.",
+  "entered_line": "[DR2] I grant Genesis 5:27 as written: \"all the days of Methuselah were nine hundred sixty and nine years: and he died\". He was yet alive when Noah was five hundred years old.",
+  "verse_affirmed": {
+   "ref": "Genesis 5:27",
+   "text": "And all the days of Methuselah were nine hundred sixty and nine years: and he died."
+  },
+  "fact": "that Methuselah was alive when Noah was five hundred years old",
+  "ground": "ROWS",
+  "shown": [
+   {
+    "row": "Genesis 5:26",
+    "words": "Methuselah lived after he begat Lamech seven hundred eighty and two years",
+    "link": "Methuselah lived seven hundred eighty and two years after Lamech's birth."
+   },
+   {
+    "row": "Genesis 5:28",
+    "words": "Lamech lived an hundred eighty and two years, and begat a son",
+    "link": "Lamech was an hundred eighty and two at the birth of this son."
+   },
+   {
+    "row": "Genesis 5:29",
+    "words": "he called his name Noah",
+    "link": "The son is Noah."
+   },
+   {
+    "row": "Genesis 5:32",
+    "words": "Noah was five hundred years old",
+    "link": "That is six hundred eighty and two years after Lamech's birth, an hundred years short of seven hundred eighty and two; so Methuselah was alive."
+   }
+  ],
+  "verses_whole": {
+   "Genesis 5:27": "And all the days of Methuselah were nine hundred sixty and nine years: and he died.",
+   "Genesis 5:26": "And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]",
+   "Genesis 5:28": "And Lamech lived an hundred eighty and two years, and begat a son:",
+   "Genesis 5:29": "And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]",
+   "Genesis 5:32": "And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth."
+  },
+  "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+  "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+ }
+]
