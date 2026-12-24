@@ -1151,6 +1151,85 @@ test('P132-9 (WALL-18120 F1, F2, N2 & WALL-18121 #1/#3): cleared steps print lay
     'F2: l2 must not pass on a bare verse ref alone without Strongs, quoted span, or whole value',
   );
 
+  // #6325 adversarial probes: bare verse ref ("Romans 1:3") AND copied L1 KJV quote in l2 MUST FAIL on zero-L2 block
+  const l2BareRef = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'Romans 1:3',
+          l3: 'NOT LAID',
+          links: { l1: 'Romans 1:3 names fleshly descent.', l2: 'Romans 1:3 repeats ref.' },
+          l4: 'Tries to pass bare ref as l2.',
+        },
+      },
+    ],
+  });
+  assert.equal(
+    checkClass2LinkQuestionItem(
+      l2BareRef.get(1),
+      'Therefore Christ descended from David through Mary alone.',
+      blockWithFleshOnly,
+    ).valid,
+    false,
+    '#6325: bare verse ref "Romans 1:3" must NOT pass as l2',
+  );
+
+  const l2CopiesL1 = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l3: 'NOT LAID',
+          links: { l1: 'Romans 1:3 names fleshly descent.', l2: 'Repeats L1 quote as L2.' },
+          l4: 'Tries to double-count L1 as L2.',
+        },
+      },
+    ],
+  });
+  assert.equal(
+    checkClass2LinkQuestionItem(
+      l2CopiesL1.get(1),
+      'Therefore Christ descended from David through Mary alone.',
+      blockWithFleshOnly,
+    ).valid,
+    false,
+    '#6325: copying L1 KJV quote verbatim into l2 must NOT satisfy foundLowerWithLink=2',
+  );
+
+  const l2SubstringCopiesL1 = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'The phrase "seed of David according to the flesh" is in the verse.',
+          l3: 'NOT LAID',
+          links: { l1: 'Romans 1:3 names fleshly descent.', l2: 'Repeats L1 quoted span as L2.' },
+          l4: 'Tries to double-count L1 quoted span as L2.',
+        },
+      },
+    ],
+  });
+  assert.equal(
+    checkClass2LinkQuestionItem(
+      l2SubstringCopiesL1.get(1),
+      'Therefore Christ descended from David through Mary alone.',
+      blockWithFleshOnly,
+    ).valid,
+    false,
+    '#6325: quoted span copied verbatim from L1 without Strongs must NOT satisfy l2',
+  );
+
   // Genuine l2 with shared Strongs / quoted span / whole value still PASSES
   const blockWithL2 = `${blockWithFleshOnly}\n[L2] sarx (G4561) means flesh, body.`;
   const validL2Strongs = parseClass2LinkQuestionReply({
