@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og13_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "e8dc4ecae277c0d3",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Challenger's answer: No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.\",\"other\":\"NO LONGER LEADS: Acts 2:30 says “of the fruit of his loins, according to the flesh”; Matthew 1:18 says “his mother Mary was espoused to Joseph” and “before they came together, she was found with child of the Holy Ghost.” With Joseph's biological fatherhood supposed, these words do not establish Mary's Davidic descent.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Acts 2:30: noun, accusative, singular, feminine (N-ASF) [σάρξ sarka]\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Christ is from David's loins according to the flesh, but the verse does not specify Mary's descent.\",\"l2\":\"The gloss includes flesh as a means of kindred; it does not identify which parent supplies the Davidic connection.\",\"l3\":\"The rows establish Mary's motherhood and describe the conception, but do not establish her Davidic descent independently of Challenger's answer.\"},\"l4\":\"NOT SHOWN: Mary's Davidic descent depends on Challenger's answer, not on the rows alone.\"}}",
+  "usage": {
+    "prompt_tokens": 13019,
+    "completion_tokens": 733,
+    "cached_tokens": 13016,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004319,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:29:58.537Z"
+}

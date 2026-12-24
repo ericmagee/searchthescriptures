@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b42fa677e35da3ee",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 1:45 says, “Philip findeth Nathanael, and saith unto him ... Jesus of Nazareth, the son of Joseph”; Luke 1:27 says, “a man whose name was Joseph, of the house of David.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"“son”: G5207 υἱός huiós: apparently a primary word; a \\\"son\\\" (sometimes of animals), used very widely of immediate, remote or figuratively, kinship:--child, foal, son. Luke 3:23 form: noun, nominative, singular, masculine (N-NSM).\",\"l3\":\"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\\nLuke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Luke 3:23 connects Jesus and Joseph as supposed son and father; the fact does not require that supposition to be biologically correct.\",\"l2\":\"The supplied range of “son” is broad and does not itself establish biological fatherhood.\",\"l3\":\"John reports Philip calling Jesus the son of Joseph; Luke identifies Mary's espoused Joseph as of David's house.\"},\"l4\":\"SHOWN: The rows lead to both parts without assuming Joseph was Jesus's biological father.\"}}",
+  "usage": {
+    "prompt_tokens": 8887,
+    "completion_tokens": 660,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.012187,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:30:07.772Z"
+}

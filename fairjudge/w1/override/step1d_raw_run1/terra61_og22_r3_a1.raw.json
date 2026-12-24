@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og22_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "952b5b66613cf0da",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"\\\"till\\\" — G2193 ἕως héōs: of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s). In Matthew 1:25: adverb (ADV).\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line attributes its quotation of Matthew 1:25 to the Challenger and answers the Challenger's reading; it does not itself grant the verse.\",\"l2\":\"The quoted word \\\"till\\\" is part of the reported use and does not itself make that report an affirmation.\",\"l3\":\"No other row was laid for this ground.\"},\"l4\":\"SHOWN: the line reports the Challenger's use of the verse without itself affirming it.\"}}",
+  "usage": {
+    "prompt_tokens": 4878,
+    "completion_tokens": 376,
+    "cached_tokens": 4875,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002127,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:34:47.961Z"
+}

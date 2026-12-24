@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og24_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f85d5f5322f41121",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G3543 νομίζω nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont. Verb, imperfect, passive, indicative, third person, singular (V-IPI-3S).\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Luke 3:23 is the verse the line expressly says it does not grant.\",\"l2\":\"The word glossed “suppose, think, be wont” corresponds to the verse’s “supposed”; the line declines the verse rather than granting it.\",\"l3\":\"NONE\"},\"l4\":\"SHOWN: The line expressly declines Luke 3:23 and does not also grant it.\"}}",
+  "usage": {
+    "prompt_tokens": 4791,
+    "completion_tokens": 440,
+    "cached_tokens": 4788,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002442,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:35:23.952Z"
+}

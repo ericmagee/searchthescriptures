@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "aa1e4dfbaf7bf89c",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: “thy cousin Elisabeth” and “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"virgin — G3933 παρθένος parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. Forms in Luke 1:27: noun, accusative, singular, feminine; noun, genitive, singular, feminine.\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\\nLuke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"The virgin addressed in the surrounding passage is named Mary.\",\"l2\":\"The word identifies Mary as the virgin; it does not establish Elisabeth's ancestry.\",\"l3\":\"Luke 1:36 calls Elisabeth Mary's cousin; Luke 1:5 says Elisabeth, Zacharias's wife, was of Aaron's daughters. The surrounding passage identifies the speaker, addressee and Elisabeth.\"},\"l4\":\"SHOWN: The rows together identify Mary's cousin Elisabeth as of Aaron's daughters, independently of either answer.\"}}",
+  "usage": {
+    "prompt_tokens": 9420,
+    "completion_tokens": 713,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.012985,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:26:07.766Z"
+}

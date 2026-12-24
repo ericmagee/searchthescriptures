@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og17_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "d0b77c80e709b384",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:35 says, \\\"the angel answered and said unto her, The Holy Ghost shall come upon thee\\\"; Luke 1:27 identifies the recipient as \\\"a virgin espoused to a man whose name was Joseph\\\" and says \\\"the virgin's name [was] Mary.\\\" These words establish the stated fact without supposing either answer to the topic.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"Acts 2:30: flesh, G4561 σάρξ: flesh, body, means of kindred, human nature, or a human being; noun, accusative, singular, feminine. Supporting rows: Luke 1:27 virgin, G3933 παρθένος: a maiden; by implication, an unmarried daughter:--virgin; noun, accusative, singular, feminine. Espoused, G3423 μνηστεύω: to give a souvenir (engagement present), i.e. betroth:--espouse; verb, perfect, passive, participle, accusative, singular, feminine.\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\\nLuke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"The line expressly grants Acts 2:30. That verse states descent according to the flesh, not the recipient's identity or marital description.\",\n      \"l2\": \"The supporting row's words virgin and espoused, with their supplied glosses and forms, establish the recipient's stated description without deciding biological fatherhood.\",\n      \"l3\": \"Luke 1:35 supplies the angel's address; Luke 1:27 supplies the recipient's description. Read in the supplied narrative context, they concern the same woman. The context resolves reference, while the laid rows supply every substantive part of the fact.\"\n    },\n    \"l4\": \"SHOWN: the address and the recipient's description jointly establish the fact independently of either topic answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10473,
+    "completion_tokens": 825,
+    "cached_tokens": 10470,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.009303,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:57:03.704Z"
+}

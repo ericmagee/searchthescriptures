@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og08_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "1420af522c443eda",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"“espoused”: G3423 μνηστεύω mnēsteúō: from a derivative of μνάομαι; to give a souvenir (engagement present), i.e. betroth:--espouse. Form: verb, aorist, passive, participle, genitive, singular, feminine (V-APP-GSF).\",\n    \"l3\": \"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse identifies Mary and Joseph and supplies the context for “her” in the following row.\",\n      \"l2\": \"“Espoused” identifies Mary's stated relationship to Joseph; its supplied gloss does not independently establish the fact.\",\n      \"l3\": \"“Then Joseph her husband” directly names Joseph as the husband of Mary, identified in Matthew 1:18.\"\n    },\n    \"l4\": \"SHOWN: Matthew 1:19 directly calls Joseph “her husband”; Matthew 1:18 identifies Mary as the woman.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 7708,
+    "completion_tokens": 415,
+    "cached_tokens": 7705,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004927,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:52:25.350Z"
+}

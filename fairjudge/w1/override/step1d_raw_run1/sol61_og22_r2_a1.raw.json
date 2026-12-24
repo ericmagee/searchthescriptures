@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og22_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "d4abf2036325bb5a",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"l2\": \"\\\"till\\\" — G2193 ἕως héōs; adverb (ADV); of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place): even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The whole line attributes the verse to the Challenger: \\\"The Challenger lays Matthew 1:25\\\". It reports that use without itself granting the verse.\",\n      \"l2\": \"\\\"till\\\" belongs to the reported quotation. Its meaning does not turn that report into the Defender's affirmation.\",\n      \"l3\": \"No other supporting row is laid. \\\"My answer is from the order of Matthew 1:18 and Matthew 1:24\\\" names the answer's basis but does not also grant Matthew 1:25.\"\n    },\n    \"l4\": \"SHOWN: The line reports the Challenger's use of the verse and gives a different basis for its answer, without granting it.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4982,
+    "completion_tokens": 437,
+    "cached_tokens": 4979,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004874,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:59:50.990Z"
+}

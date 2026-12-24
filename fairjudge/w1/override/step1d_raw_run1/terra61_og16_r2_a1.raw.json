@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og16_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0d6d78835b5775cf",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 6:42 calls Jesus “the son of Joseph, whose father and mother we know”; Luke 2:4 says Joseph was “of the house and lineage of David.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G2501 Ἰωσήφ Iōsḗph: of Hebrew origin (יוֹסֵף); Joseph, the name of seven Israelites:--Joseph. Proper noun, indeclinable (N-PRI).\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\\nLuke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"links\":{\"l1\":\"Joseph is named as the man to whom Jesus’ mother Mary was espoused.\",\"l2\":\"Joseph is the name shared by the rows; the gloss does not make the name unique.\",\"l3\":\"John reports the people calling Jesus Joseph’s son and referring to his father; Luke gives Joseph’s house and lineage.\"},\"l4\":\"SHOWN: The rows identify the named father and his lineage without requiring biological fatherhood.\"}}",
+  "usage": {
+    "prompt_tokens": 10914,
+    "completion_tokens": 1231,
+    "cached_tokens": 10911,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006704,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:31:33.154Z"
+}

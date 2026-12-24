@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og25_r3_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f29eee20e4c2143b",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"\\\"evident\\\" — G4271 πρόδηλος pródēlos: plain before all men, i.e. obvious:--evident, manifest (open) beforehand. Adjective, nominative, singular, neuter (A-NSN). No word of the verse is decisive by itself.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line identifies Hebrews 7:14 as the row it does not grant.\",\"l2\":\"The line does not grant that it is evident, or otherwise grant the verse; its express refusal covers the whole verse.\",\"l3\":\"No other row was laid by the side.\"},\"l4\":\"SHOWN: The line says it does not grant Hebrews 7:14, and nothing else in the line grants it.\"}}",
+  "usage": {
+    "prompt_tokens": 5495,
+    "completion_tokens": 423,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00761,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:35:46.417Z"
+}

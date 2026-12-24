@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og07_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "8d67984dc3d08355",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Noun, genitive, singular, feminine (N-GSF).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"DR1 expressly grants Acts 2:30 as written; it disputes the step to Joseph's begetting.\",\n      \"l2\": \"The gloss for “loins” does not change the line's express grant of the verse.\",\n      \"l3\": \"NONE\"\n    },\n    \"l4\": \"NOT SHOWN: DR1 grants the verse and disputes a further step; DR3 marks Mary's descent as an inference.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6393,
+    "completion_tokens": 916,
+    "cached_tokens": 6390,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004902,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:27:46.698Z"
+}

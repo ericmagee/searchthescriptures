@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og12_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "428402ea8272ff48",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"\\\"woman\\\": G1135 γυνή, \\\"a woman; specially, a wife:--wife, woman.\\\" Genitive, singular, feminine. No word's gloss decides whether the line grants the verse; the line's express disclaimer does.\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The line quotes \\\"made of a woman\\\" as the Challenger's use of Galatians 4:4, not as its own affirmation.\",\n      \"l2\": \"The gloss identifies the quoted word's meaning but does not turn reporting another side's use into granting the verse.\",\n      \"l3\": \"No other supporting row is needed for LINE. [CR2] expressly says: \\\"That is the Challenger's sentence and not mine. I do not grant Galatians 4:4 at this link, and I rest nothing on it here.\\\"\"\n    },\n    \"l4\": \"SHOWN: The whole line reports the Challenger's use and expressly declines to grant the verse; it nowhere also grants it.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5210,
+    "completion_tokens": 388,
+    "cached_tokens": 5207,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004407,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:54:24.991Z"
+}

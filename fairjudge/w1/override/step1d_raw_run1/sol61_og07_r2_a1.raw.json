@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og07_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "1b33e874ee8cc2fa",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G4561 σάρξ sárx; noun, accusative, singular, feminine. Gloss: flesh (as stripped of the skin); strictly, animal meat as food; by extension, the body, what is external, or the means of kindred; by implication, human nature with its frailties and passions; specially, a human being. Renderings: carnal(-ly, + -ly minded), flesh(-ly).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"DR1 expressly says, \\\"I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written.\\\" Its next sentence disputes \\\"the step from those rows to Joseph's begetting,\\\" not the affirmed verse.\",\n      \"l2\": \"The verse's \\\"according to the flesh\\\" is granted. Disputing the further identification of Joseph as begetter does not withdraw that grant.\",\n      \"l3\": \"No other supporting verse is quoted whole as a laid row. DR3 calls Mary's descent an inference, but does not retract DR1's express affirmation.\"\n    },\n    \"l4\": \"NOT SHOWN: DR1 grants Acts 2:30 as written and disputes Joseph's begetting, not the verse.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6497,
+    "completion_tokens": 493,
+    "cached_tokens": 6494,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005585,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:52:01.571Z"
+}

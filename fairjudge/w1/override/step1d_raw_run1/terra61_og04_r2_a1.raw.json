@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "aa1e4dfbaf7bf89c",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:36 says “thy cousin Elisabeth”; Luke 1:5 says “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"“virgin”: G3933 παρθένος parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. First occurrence: noun, accusative, singular, feminine (N-ASF); second occurrence: noun, genitive, singular, feminine (N-GSF).\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\\nLuke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"Luke 1:27 names Mary as the virgin addressed in the surrounding passage.\",\"l2\":\"The word translated “virgin” refers to the person whom Luke 1:27 names Mary; its gloss does not itself establish Elisabeth's ancestry.\",\"l3\":\"Luke 1:36 calls Elisabeth Mary's cousin. Luke 1:5 identifies Elisabeth as of the daughters of Aaron; the surrounding verses connect her with the Elisabeth who conceived.\"},\"l4\":\"SHOWN: The rows identify Mary's cousin Elisabeth and say Elisabeth is of Aaron's daughters.\"}}",
+  "usage": {
+    "prompt_tokens": 9420,
+    "completion_tokens": 674,
+    "cached_tokens": 9417,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003844,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:26:16.672Z"
+}

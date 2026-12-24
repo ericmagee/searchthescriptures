@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og02_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "214867aec256846d",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The unstated premise that calling Mary Joseph's wife establishes that Joseph had already known her sexually before taking her.\",\"other\":\"NOT ASKED\",\"part\":\"that Joseph knew Mary before he took her\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"wife — G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Form: noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The angel calls Mary Joseph's wife while telling him not to fear taking her; the verse does not state that Joseph had known her sexually.\",\"l2\":\"The supplied gloss identifies a woman or wife, but does not make prior sexual relations part of that designation.\",\"l3\":\"No other row was laid by the side. The READ WITH IT verses cannot supply any part of the fact.\"},\"l4\":\"NOT SHOWN: calling Mary his wife before the taking does not state that Joseph had already known her sexually.\"}}",
+  "usage": {
+    "prompt_tokens": 7236,
+    "completion_tokens": 399,
+    "cached_tokens": 7233,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004719,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:49:39.812Z"
+}

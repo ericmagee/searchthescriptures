@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og17_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "721a68b4f26f5686",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:35 says “the angel answered and said unto her, The Holy Ghost shall come upon thee”; Luke 1:27 describes that addressee as “a virgin espoused to a man whose name was Joseph”.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\",\n    \"l2\": \"“of” in “of the fruit”: G1537 ἐκ ek, preposition (PREP), denoting origin: from, out (of place, time, or cause; literal or figurative; direct or remote).\",\n    \"l3\": \"Luke 1:35: And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\nLuke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\",\n    \"links\": {\n      \"l1\": \"The verse affirms fleshly descent from David without naming the intervening parent; the narrower fact concerns the angel's addressee, not the route of descent.\",\n      \"l2\": \"The origin expressed by ἐκ can be direct or remote, so the word does not require a conclusion about the immediate parent before the Luke rows are read together.\",\n      \"l3\": \"Luke 1:35 gives the angel's words to her; Luke 1:27 describes the same addressee as a virgin espoused to Joseph. Neither description depends on who fathered Christ.\"\n    },\n    \"l4\": \"SHOWN: The Luke rows identify the angel's addressee as a virgin espoused to a man without settling paternity.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10470,
+    "completion_tokens": 584,
+    "cached_tokens": 10467,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006893,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:44:05.090Z"
+}

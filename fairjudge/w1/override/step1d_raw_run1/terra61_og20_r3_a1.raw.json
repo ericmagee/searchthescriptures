@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og20_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b3272188069a43d4",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Verb, present, active, indicative, first person, singular (V-PAI-1S).\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says Luke 1:34 “stands as written” and quotes Mary's words.\",\"l2\":\"The present form does not show that the line denies the verse.\",\"l3\":\"No other row was laid.\"},\"l4\":\"NOT SHOWN: The line affirms the verse and disputes whether Mary's words reach beyond the hour she spoke.\"}}",
+  "usage": {
+    "prompt_tokens": 4700,
+    "completion_tokens": 376,
+    "cached_tokens": 4697,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002118,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:34:11.090Z"
+}

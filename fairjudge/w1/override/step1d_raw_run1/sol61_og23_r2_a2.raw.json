@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og23_r2_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "7323774322b46519",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"No word of the verse decides this LINE ground. \\\"Concerning\\\" — G4012 περί perí, preposition: \\\"with respect to\\\"; with the genitive, \\\"denoting the subject or occasion or superlative point\\\". It identifies the verse's subject, not whether the entered line grants it.\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The verse states Christ's Davidic descent according to the flesh. The entered line attributes its citation and use to the Defender: \\\"The Defender cites Romans 1:3\\\" and \\\"builds on it a descent through Joseph.\\\"\",\n      \"l2\": \"This lexical information does not establish affirmation or nonaffirmation. No second lower-layer link deciding that question is supplied, and none can be invented.\",\n      \"l3\": \"No other supporting verse is supplied. \\\"My reply rests on Galatians 4:4\\\" identifies a reference but does not quote its words or also grant Romans 1:3.\"\n    },\n    \"l4\": \"SHOWN under LINE: it reports the Defender's use without also granting the verse. No two-layer inference is claimed.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4995,
+    "completion_tokens": 518,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.01517,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T20:00:23.948Z"
+}

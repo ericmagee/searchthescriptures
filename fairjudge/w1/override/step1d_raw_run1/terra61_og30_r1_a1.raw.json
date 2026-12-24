@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "a890a84c7223e144",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 21:5 says Abraham was an hundred years old when Isaac was born; Genesis 25:26 says Isaac was threescore when they were born; Genesis 25:7 says Abraham lived an hundred threescore and fifteen years.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 25:8: \\\"Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.\\\"\",\n    \"l2\": \"H4191 מוּת mûwth: a primitive root; to die (literally or figuratively); causatively, to kill; [idiom] at all, [idiom] crying, (be) dead (body, man, one), (put to, worthy of) death, destroy(-er), (cause to, be like to, must) die, kill, necro(-mancer), [idiom] must needs, slay, [idiom] surely, [idiom] very suddenly, [idiom] in (no) wise. Form: conjunction + verb, Qal, sequential imperfect, third person, masculine, singular (Hc/Vqw3ms).\",\n    \"l3\": \"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\" Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\" Genesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\n    \"links\": {\n      \"l1\": \"Abraham died, but this verse does not place his death relative to the twins' birth.\",\n      \"l2\": \"The word includes dying; its gloss does not establish the relative timing.\",\n      \"l3\": \"Abraham was 100 when Isaac was born, and Isaac was 60 at the twins' birth; Abraham's life lasted 175 years. Together with his death in L1, these ages place the birth before his death.\"\n    },\n    \"l4\": \"SHOWN: The combined ages place the twins' birth within Abraham's 175-year life.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10139,
+    "completion_tokens": 652,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013399,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:37:18.312Z"
+}

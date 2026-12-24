@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og02_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b1ba8d9366fd92ef",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A statement that Joseph knew Mary before he took her.\",\"other\":\"NOT ASKED\",\"part\":\"that Joseph knew Mary before he took her\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Matthew 1:20: noun, accusative, singular, feminine (N-ASF) [γυνή gunaika]\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse calls Mary Joseph’s wife before the taking, but does not state that he knew her before it.\",\"l2\":\"The gloss gives wife and woman; it does not state that Joseph knew Mary before taking her.\",\"l3\":\"No other row was laid.\"},\"l4\":\"NOT SHOWN: The row calls Mary his wife before the taking but does not state that he knew her before it.\"}}",
+  "usage": {
+    "prompt_tokens": 7132,
+    "completion_tokens": 509,
+    "cached_tokens": 7129,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002904,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:25:19.104Z"
+}

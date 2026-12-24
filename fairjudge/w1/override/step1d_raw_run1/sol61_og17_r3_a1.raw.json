@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og17_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "d0b77c80e709b384",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:35 says, \\\"the angel answered and said unto her, The Holy Ghost shall come upon thee\\\"; Luke 1:27 identifies the addressee as \\\"a virgin espoused to a man whose name was Joseph\\\" and says \\\"the virgin's name [was] Mary.\\\" These words identify her and describe her independently of either answer about biological fatherhood.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"Acts 2:30: 'flesh', G4561 σάρξ, noun, accusative, singular, feminine: flesh, body, kindred, human nature, or a human being. This does not identify the angel's addressee. Supporting Luke 1:27: 'virgin', G3933 παρθένος, noun, accusative, singular, feminine: a maiden; by implication, an unmarried daughter:--virgin. 'espoused', G3423 μνηστεύω, perfect passive participle, accusative, singular, feminine: to give a souvenir (engagement present), i.e. betroth:--espouse.\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\\nLuke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"The entered line expressly grants this verse. Its statement about David's loins does not decide the separate fact concerning the angel's addressee.\",\n      \"l2\": \"The supporting row's supplied words and forms identify 'virgin' and 'espoused' as descriptions of the woman, without requiring either side's answer to the topic.\",\n      \"l3\": \"Luke 1:35 supplies the angel's words to her; Luke 1:27 supplies her description as a virgin espoused to a man. Read with the supplied speaker-and-addressee context, these establish every part of the fact.\"\n    },\n    \"l4\": \"SHOWN: the linked rows and supplied word meanings establish the addressee's description without either topic answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10473,
+    "completion_tokens": 880,
+    "cached_tokens": 10470,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.009853,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:57:19.920Z"
+}

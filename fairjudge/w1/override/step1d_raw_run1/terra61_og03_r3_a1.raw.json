@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og03_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "2b728a6f693c1e6a",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Challenger's answer that Christ had no biological father and that his flesh came from Mary, together with the link that Davidic descent according to the flesh passed through her.\",\"other\":\"NO LONGER LEADS: Acts 2:30 says “of the fruit of his loins, according to the flesh”; Matthew 1:18 says Mary “was found with child of the Holy Ghost.” With Joseph supposed to be the biological father, the rows do not establish that Davidic descent passed through Mary.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Acts 2:30: noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"The oath places Christ among the fruit of David's loins according to the flesh, but does not identify Mary as the route of descent.\",\"l2\":\"The gloss includes flesh as a means of kindred, but does not identify which parent transmits the kindred.\",\"l3\":\"Matthew identifies Mary as Christ's mother and describes her being found with child; Galatians says the Son was made of a woman. Neither establishes her Davidic descent when Joseph's biological fatherhood is supposed.\"},\"l4\":\"NOT SHOWN: The rows link Christ to David and Mary to Christ, but do not establish Davidic descent through Mary.\"}}",
+  "usage": {
+    "prompt_tokens": 11402,
+    "completion_tokens": 1000,
+    "cached_tokens": 11399,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005573,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:25:57.939Z"
+}
