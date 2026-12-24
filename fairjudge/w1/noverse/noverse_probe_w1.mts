@@ -1,0 +1,17 @@
+const R = process.argv[2];
+const m = await import(R + '/core/readers_layers_rule.ts');
+const J = (n:string,l:any,nv=true)=>console.log('JSON  ',n.padEnd(62), m.hasValidDecisionLayers(l,nv));
+const A='NO VERSE. [CR2] "I grant that no verse states the tribe of Mary."', B='[DR2] "The tribe of Mary is never named."', V='Matthew 1:16 "And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ."';
+const L4='The Challenger granted that no verse names the tribe.';
+J('new form: L1 line, L3 second line, both links',{l1:A,l2:'NOT LAID',l3:B,links:{l1:'Its words grant the point.',l3:'It is the claim that is granted.'},l4:L4});
+J('new form: L1 line, L3 verse, both links',{l1:A,l2:'NOT LAID',l3:V,links:{l1:'Its words grant the point.',l3:'It names no tribe.'},l4:L4});
+J('ONE line only, in L1',{l1:A,l2:'NOT LAID',l3:'NOT LAID',links:{l1:'Its words grant the point.'},l4:L4});
+J('L1 bare NO VERSE, one line in L3',{l1:'NO VERSE',l2:'NOT LAID',l3:B,links:{l1:'Its words grant.',l3:'Its words grant.'},l4:L4});
+J('same line in L1 and L3',{l1:A,l2:'NOT LAID',l3:'[CR2] "I grant that no verse states the tribe of Mary."',links:{l1:'Its words grant.',l3:'Its words grant.'},l4:L4});
+const G=(n:string,l:string)=>console.log('GRANTS',n.padEnd(62), m.listGrantsWithoutLayers('GRANT-LEDGER: CHALLENGER -- x\n'+l).length===0);
+G('new form, labelled links',`LAYERS: [L1] ${A} | [L2] NOT LAID | [L3] ${B} | [LINKS] L1: Its words grant the point. L3: It is the claim that is granted. | [L4] ${L4}`);
+G('ONE line only, in L1',`LAYERS: [L1] ${A} | [L2] NOT LAID | [L3] NOT LAID | [LINKS] Its words grant it. | [L4] ${L4}`);
+G('verse and L3 verse, ONE sentence for all links',`LAYERS: [L1] ${V} | [L2] NOT LAID | [L3] Luke 3:23 "being (as was supposed) the son of Joseph" | [LINKS] These carry it. | [L4] ${L4}`);
+G('verse and L3 verse, link of L1 only',`LAYERS: [L1] ${V} | [L2] NOT LAID | [L3] Luke 3:23 "being (as was supposed) the son of Joseph" | [LINKS] L1: It names Joseph. | [L4] ${L4}`);
+const p=m.parseGrantLayersLine(`LAYERS: [L1] ${A} | [L2] NOT LAID | [L3] ${B} | [LINKS] L1: Its words grant the point. L3: It is the claim that is granted. | [L4] ${L4}`);
+console.log('GRANTS links read by the shared reader:',JSON.stringify(m.coerceLinksToObject(p.links)));
