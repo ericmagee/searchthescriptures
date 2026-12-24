@@ -848,7 +848,7 @@ export async function populateMissingEnforcerKjvMap(
 }
 
 export const JUDGES_WHOLE_VERSE_KJV_HEADER =
-  'WHOLE KJV VERSES CITED IN THE ROUNDS AND CHECKLIST (from kjv_verses -- quote each verse whole in `l1`/`l3` from here; do not pull verses from outside memory):';
+  'WHOLE KJV VERSES NAMED IN THE ROUNDS AND THE CHECKLIST (1611 KJV): quote each verse whole in `l1` and `l3` from here, and bring in no verse from outside memory. This list adds no argument to either side:';
 
 export function collectJudgeCitedKjvTexts(
   cp: DebateCheckpoint,
