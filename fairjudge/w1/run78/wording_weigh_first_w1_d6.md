@@ -1,0 +1,44 @@
+# WEIGH FIRST, draft 6 (W1), with the fields `meanings` and `rows_answered`
+
+Status: NOT TESTED, NOT LIVE. Replaces draft 5 (git fc8c25992). Takes in W4's marks (Wall 17730) and W3's S1, S2 and S4 (Wall 17731). The operator sees these words before anything goes live. Both sides alike. The override text of draft 3 is unchanged. It is turned on only with the judges' layers switch on.
+
+## 1. WEIGH FIRST, whole
+
+WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse's own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, the layers it laid for that meaning, and your ruling. "RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with; that no row states it is never a reason. "UNFOOTED": its side shows fewer than two lower layers for it: "An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding." "AGREES": neither. Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. The checklist prints the rows each side laid at that verse. For a meaning ruled against, `rows_answered` answers every printed row of that side. A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning supports no grade; it is no break, and a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse. That a point is disputed or contested is never a reason to leave it open. Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against does not meet the verse.
+
+New against draft 5: the three rulings defined, "UNFOOTED" added (W3's S4), the sentence on two "AGREES" (W4, 1). Taken out of draft 5: the sentence "Where your grade leaves a link standing, `layers` shows the lower layers ...", now covered for both sides by "UNFOOTED". The quoted words are Follow the Precepts, Volume 1, Chapter 2, word for word.
+
+## 2. The fields
+
+On every collision, whatever the grade:
+
+"meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V","<[L2] word>"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only where both rulings are AGREES>"
+
+A side that shows no meaning for the verse: "meaning":"NOT SHOWN", with no ruling. The present rule for an unanswered verse governs there.
+
+Where a meaning is ruled against, and on every MISSES:
+
+"rows_answered":[{"rows":["Book Ch:V","Book Ch:V"],"words":"<words quoted from one of these rows>","answer":"<one sentence: how these rows agree with your ruling>"}]
+
+Rows with one answer stand in one entry. A MISSES given for a half answer, with that side's meaning not ruled against, adds "missed_half":"<the words of the pressed verse the answer leaves out>".
+
+`rows_answered` takes the place of `answer_rows`. The same fields stand on the reply where a judge ACCEPTS a changed grade from the Central Enforcer.
+
+## 3. The check in code, form only
+
+1. The checklist prints, at each pressed verse, the rows each side laid there: from its ANSWER blocks and from the [L2] and [L3] of its press lines, all rounds, pressed verse left out, every reference, no cut.
+2. A collision goes back once when: a side's entry is missing from `meanings`; both rulings are AGREES and `both_agree` is empty; a printed row of a side ruled against is in no entry of `rows_answered`; `words` is not found in any row of its entry; or the ruling and the grade do not agree.
+3. Ruling and grade agree so: DEFENDER_LINK_BROKEN needs the Defender's meaning RULED AGAINST; CHALLENGER_LINK_BROKEN the Challenger's; UNDERDETERMINED needs both AGREES; STANDS needs the link's own side AGREES. Where the link's own side is NOT SHOWN, no check of this item runs.
+4. At a verse that is also a collision's pressed verse, an answer check goes back once when: MEETS stands beside that side RULED AGAINST; or MISSES stands beside that side AGREES with no `missed_half`.
+5. [L2] words are never marked as rows not laid; no rows printed, nothing goes back for rows; after the one send-back the grade stands as cast and the lack is printed: ROWS NOT ANSWERED, or RULING AND GRADE DIFFER.
+6. No vote is changed by code.
+
+## 4. Test and pass mark (set before any reply is seen)
+
+The same six Spark inputs, each run THROUGH the one send-back. Then one Sol and one Terra on Run 73.
+It passes when, after the send-back:
+(i) no break or MISSES leaves a printed row unanswered;
+(ii) W3 and W4, apart, find no answer that does not speak to its row's own words;
+(iii) no two AGREES stand without `both_agree`;
+(iv) the same test is laid on both sides, the Challenger's meaning at Acts 2:30 on Run 73 included.
+Breaks and MISSES are counted by side, before and after the send-back. Breaks on one side only are not a failure by themselves; each is read line by line.
