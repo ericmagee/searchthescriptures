@@ -12,7 +12,7 @@ No Debate Oracle sat in this run. No fault below changed who won: without the re
 | J5 | C4, P10 | David's line through Mary is stated by no verse, and the Defender said so. All three judges rule C4 STANDS and none answers it. | Challenger | W3 and W4: confirmed | Circular step draft 5; the judge must answer each fact that both enforcers find NOT STATED (Wall 18263 item 3 f). | Circular step BUILT, OFF, W4 PASS, test not run. 3 f: free count on Runs 72 to 78 first |
 | J6 | V2, V7 | Spark 1.3 names a lack ("missing no-father point", "partly met") and still marks MEETS. | Defender | W3 and W4: confirmed | Carrying check: each ruling is asked whether its own reason carries it. | AGREED, NOT TESTED |
 | J7 | C6 | All three first ruled STANDS. CONCEDED is right: "Joseph knew" became "fit a man who knew". | None left | W3: lines there; W4: confirmed | None needed; the step worked. | LIVE |
-| J8 | D2 | The Defender's last line on D2, "Joseph is of David's house", states less than the declared link. No judge and no enforcer was made to test it by the rule used on C6. | Defender | W4: UNTESTED, not narrowed; W3: a grant | The same narrowing rule is put to every link of both sides. | NO BUILD NAMED YET |
+| J8 | D2 | The Defender's last line on D2, "Joseph is of David's house", states less than the declared link. CORRECTED (W2, Wall 18285 D 11): the Central Enforcer weighed the Defender's grant on this link, but did not set the closing words beside the declared link. | Defender | W4: UNTESTED, not narrowed; W3: a grant | The same narrowing rule is put to every link of both sides. | W2, words fairjudge/w1/last_words/last_words_check_w1_d1.md |
 | J9 | CK | All three judges overrode the forced concede of the keystone and named no verse for the fact. | Challenger | W4: no override states the fact | Override words draft 4: the verse is named, or the concede stands. | TESTED on 31 cases, no model passed all; card to the operator |
 
 ## For the one report, in this order
@@ -22,4 +22,4 @@ No Debate Oracle sat in this run. No fault below changed who won: without the re
 4. J1, J6, J8: the record.
 
 ## Open
-J8 has no build. J1 has no build. Both need an owner.
+W2 takes J1 and J8 after the sheet in parts (Wall 18285).
