@@ -6,6 +6,7 @@ import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts'
 import {
   applyReadersLayersRule,
   hasValidDecisionLayers,
+  leftOutLayersConsequenceEnabled,
   readersLayersRuleEnabled,
 } from './readers_layers_rule.ts';
 import {
@@ -862,7 +863,7 @@ export interface Phase2LayerConsequenceRecord {
     | 'MID_DEBATE_GRANTS';
   reader: 'GLM' | 'LUNA' | 'CENTRAL_ENFORCER' | 'FINAL_OVERSIGHT' | 'MID_DEBATE_GRANTS';
   id: string;
-  side: BadTestimonySide | 'BOTH';
+  side: BadTestimonySide | 'BOTH' | 'SIDE NOT READABLE';
   round?: BadTestimonyRoundKey | null;
   class?: BadTestimonyClass | null;
   quote: string;
@@ -5705,7 +5706,9 @@ export function applyP1EntriesLayersConsequence(
   const records: Phase2LayerConsequenceRecord[] = [];
   const phase = params.reader === 'GLM' ? 'P1_ADMIN' : 'P1_BACKUP';
   rawEntries.forEach((raw, idx) => {
-    const r = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+    // WALL-17702 A.5: stray non-object elements (e.g. stray strings) are ignored, never attributed to DEFENDER.
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const r = raw as Record<string, unknown>;
     const cls = String(r.class || '').toUpperCase().trim();
     const noVerseAllowed = cls !== 'CLASS 1';
     if (hasValidDecisionLayers(r.layers, noVerseAllowed)) {
@@ -5713,7 +5716,12 @@ export function applyP1EntriesLayersConsequence(
       return;
     }
     const sideRaw = String(r.side || '').toUpperCase().trim();
-    const side: BadTestimonySide = sideRaw === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER';
+    const side: BadTestimonySide | 'SIDE NOT READABLE' =
+      sideRaw === 'DEFENDER'
+        ? 'DEFENDER'
+        : sideRaw === 'CHALLENGER'
+          ? 'CHALLENGER'
+          : 'SIDE NOT READABLE';
     const roundRaw = String(r.round || '').toUpperCase().trim() as BadTestimonyRoundKey;
     records.push({
       after_round: params.afterRound,
@@ -5889,7 +5897,12 @@ export function applyP3DecisionsLayersConsequence(
     }
     const acc = (m.accepted_entry || {}) as Record<string, unknown>;
     const sideRaw = String(acc.side || '').toUpperCase().trim();
-    const side: BadTestimonySide = sideRaw === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER';
+    const side: BadTestimonySide | 'SIDE NOT READABLE' =
+      sideRaw === 'DEFENDER'
+        ? 'DEFENDER'
+        : sideRaw === 'CHALLENGER'
+          ? 'CHALLENGER'
+          : 'SIDE NOT READABLE';
     records.push({
       after_round: params.afterRound,
       phase: 'P3_ADMIN',
@@ -7464,18 +7477,46 @@ export function applyP5ResponseUpdates(
     if (!roundText.trim()) return null;
     const normR = normalizeOverlapText(roundText);
     if (normQ.length >= 12 && normR.includes(normQ)) return rk;
-    // Require ALL cited verse references in response_quote to appear in rounds[rk]
-    const verseRefs = q.match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/g) || [];
+    // WALL-17702 E (#5950 #3 & #5978 Defect 2): do NOT accept a bare verse reference or
+    // fabricated prose response_quote solely because a verse reference appears in rounds[rk].
+    // Match double-quoted spans separately from whole-token single-quoted spans (never pairing
+    // mid-word apostrophes like "Defender's" with a double quote). Every quoted span (>=8
+    // normalized chars) must match rounds[rk] verbatim; without quoted spans, non-empty residue
+    // text (>=6 normalized chars) outside verse refs/tags must match rounds[rk] verbatim.
+    const verseRefRe = /\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:-\d+)?\b/g;
+    const verseRefs = q.match(verseRefRe) || [];
     if (verseRefs.length > 0 && verseRefs.every(v => roundText.toLowerCase().includes(v.toLowerCase()))) {
-      return rk;
+      const quotedSpans = [
+        ...[...q.matchAll(/"([^"\n]{8,})"/g)].map(m => m[1]),
+        ...[...q.matchAll(/\u201c([^\u201d\n]{8,})\u201d/g)].map(m => m[1]),
+        ...[...q.matchAll(/(?:^|[\s([,;:])'([^'\n]{8,})'(?=$|[\s)\],;:.!?])/g)].map(m => m[1]),
+      ]
+        .map(s => normalizeOverlapText(s))
+        .filter(s => s.length >= 8);
+      if (quotedSpans.length > 0) {
+        if (quotedSpans.every(sp => normR.includes(sp))) return rk;
+        return null;
+      }
+      const residue = normalizeOverlapText(
+        q.replace(verseRefRe, ' ').replace(/\[(?:CR|DR)[1-4]\]/gi, ' ').replace(/\[L[1-4]\]/gi, ' '),
+      );
+      if (residue.length >= 6 && normR.includes(residue)) {
+        return rk;
+      }
     }
     return null;
   };
 
   const effectiveResponse = (r: Phase2P5ResponseItem): Phase2P5ResponseItem['response'] => {
     const carriesUp = String(r.carries || '').trim().toUpperCase();
-    if ((r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') && carriesUp === 'NOT CARRIED') {
-      return 'NONE';
+    if (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') {
+      if (
+        !carriesUp ||
+        carriesUp === 'NOT CARRIED' ||
+        /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(carriesUp)
+      ) {
+        return 'NONE';
+      }
     }
     return r.response;
   };
@@ -9687,31 +9728,39 @@ export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase
   const strOrNull = (v: unknown): string | null =>
     typeof v === 'string' && v.trim() && v.trim().toLowerCase() !== 'null' ? v.trim() : null;
 
-  const items: Phase2P6AuditItem[] = Array.isArray(rawObj.items)
-    ? rawObj.items
-        .filter(x => x && typeof x === 'object' && !Array.isArray(x))
-        .map(x => {
-          const r = x as Record<string, unknown>;
-          const side: BadTestimonySide = String(r.side || '').toUpperCase().startsWith('CHAL')
-            ? 'CHALLENGER'
-            : 'DEFENDER';
-          const point: 'STRONGEST' | 'WEAKEST' = String(r.point || '').toUpperCase().startsWith('STRONG')
-            ? 'STRONGEST'
-            : 'WEAKEST';
-          const itemLayers = parseLayersRecord(r.layers);
-          return {
-            side,
-            point,
-            named: ynNull(r.named),
-            void_ground: ynNull(r.void_ground),
-            none_unanswered: ynNull(r.none_unanswered),
-            taken_back: ynNull(r.taken_back),
-            passed_over: ynNull(r.passed_over),
-            unanswered: ynNull(r.unanswered),
-            ...(itemLayers ? { layers: itemLayers } : {}),
-          };
-        })
-    : [];
+  const items: Phase2P6AuditItem[] = [];
+  if (Array.isArray(rawObj.items)) {
+    for (const x of rawObj.items) {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
+      const r = x as Record<string, unknown>;
+      const sideUp = String(r.side || '').trim().toUpperCase();
+      const pointUp = String(r.point || '').trim().toUpperCase();
+      // WALL-17702 E (#5950 #5): drop malformed P6 items instead of defaulting garbage to DEFENDER / WEAKEST.
+      const side: BadTestimonySide | null = sideUp.startsWith('DEF')
+        ? 'DEFENDER'
+        : sideUp.startsWith('CHAL')
+          ? 'CHALLENGER'
+          : null;
+      const point: 'STRONGEST' | 'WEAKEST' | null = pointUp.startsWith('STRONG')
+        ? 'STRONGEST'
+        : pointUp.startsWith('WEAK')
+          ? 'WEAKEST'
+          : null;
+      if (!side || !point) continue;
+      const itemLayers = parseLayersRecord(r.layers);
+      items.push({
+        side,
+        point,
+        named: ynNull(r.named),
+        void_ground: ynNull(r.void_ground),
+        none_unanswered: ynNull(r.none_unanswered),
+        taken_back: ynNull(r.taken_back),
+        passed_over: ynNull(r.passed_over),
+        unanswered: ynNull(r.unanswered),
+        ...(itemLayers ? { layers: itemLayers } : {}),
+      });
+    }
+  }
 
   const validKinds = new Set([
     'named',
@@ -9823,11 +9872,10 @@ export function matchDualP6Violations(params: {
     expectedPoint: 'STRONGEST' | 'WEAKEST',
   ): BadTestimonySide | null => {
     const idUp = String(gv.id || '').trim().toUpperCase();
-    const whyUp = `${idUp} ${String(gv.why || '').toUpperCase()}`;
+    // WALL-17702 E (#5950 #7): infer side ONLY from structured `id`, `sealedStatement`, or `pageItems`
+    // -- never from free prose in `why` (which can mention the opposite side).
     if (/^D\d+\b/.test(idUp) || /\bDEFENDER\b/.test(idUp)) return 'DEFENDER';
     if (/^(?:C\d+|CK)\b/.test(idUp) || /\bCHALLENGER\b/.test(idUp)) return 'CHALLENGER';
-    if (/\bDEFENDER\b/.test(whyUp) && !/\bCHALLENGER\b/.test(whyUp)) return 'DEFENDER';
-    if (/\bCHALLENGER\b/.test(whyUp) && !/\bDEFENDER\b/.test(whyUp)) return 'CHALLENGER';
     // Fallback 1: resolve against sealedStatement entry for expectedPoint
     if (params.sealedStatement && idUp) {
       const matchedStmt = params.sealedStatement.filter(
@@ -9847,10 +9895,12 @@ export function matchDualP6Violations(params: {
     return null;
   };
 
+  const requireP6Layers = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
   const out: Phase2ViolationStatement[] = [];
   let nextNum = params.startNum ?? 1;
   const seenKey = new Set<string>();
   for (const gv of params.glm.violations) {
+    if (requireP6Layers && !hasValidDecisionLayers(gv.layers, true)) continue;
     const isGlobal = agreedGlobalKinds.has(gv.kind);
     if (!isGlobal) {
       if (!pointFlagSet.has(gv.kind)) continue;

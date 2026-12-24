@@ -48,7 +48,13 @@ const PROMPTS = {
   GRANTS: MID_DEBATE_GRANTS_SYS,
 } as const;
 
-const whole = { l1: 'Luke 1:35 "x"', l2: 'NOT LAID', l3: 'John 3:6 "y"', links: 'z', l4: 'q' };
+const whole = {
+  l1: 'Luke 1:35 "x"',
+  l2: 'NOT LAID',
+  l3: 'John 3:6 "y"',
+  links: { l1: 'l1 carries it', l3: 'l3 carries it' },
+  l4: 'q',
+};
 
 function withLayersSwitch<T>(val: string | undefined, fn: () => T): T {
   const prev = process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED;
@@ -131,7 +137,7 @@ test('LR-2: Final Oversight and grants messages carry the rule only when the swi
 });
 
 test('LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 and Central Enforcer', () => {
-  const nv = { l1: 'NO VERSE "x" [CR1]', links: 'z', l4: 'q' };
+  const nv = { l1: 'NO VERSE "x" [CR1]', links: { l1: 'l1 carries it' }, l4: 'q' };
   assert.deepEqual(
     listDecisionsWithoutLayers({
       entries: [
@@ -361,7 +367,7 @@ test('LR-7: all Dashboard/Oversight parsers preserve layers + links, and Final O
   assert.equal(formatViolationStatementV1(baseViol).includes('FINAL OVERSIGHT LAYERS:'), false);
   const withOvLayers = formatViolationStatementV1({ ...baseViol, oversight_layers: whole });
   assert.ok(withOvLayers.includes('FINAL OVERSIGHT LAYERS: [L1] Luke 1:35 "x"'));
-  assert.ok(withOvLayers.includes('[LINKS] z'));
+  assert.ok(withOvLayers.includes('[LINKS] l1: l1 carries it; l3: l3 carries it'));
 });
 
 test('LR-8: existing enforcers (Assumption Check, Press Check, Closing Enforcer) update [L2] line only when switch is ON', () => {

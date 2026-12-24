@@ -4836,10 +4836,13 @@ export async function stageMidDebateGrants(
     if (readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled() && grantsMissingAfter.length > 0) {
       const split = splitGrantsByValidLayers(effectiveGrantsText);
       const missingParsed = parseMidDebateGrantsReply(split.missingText);
+      // WALL-17702 A.1(a): BOTH normal non-entry AND failed send-back remove unlayered grants
+      // from `parsedEntries` so a held grant NEVER enters or serves onward; held grants are
+      // printed once apart with `HELD: SEND-BACK CALL FAILED | NOT COMPLETE`.
+      parsedEntries = parseMidDebateGrantsReply(split.validText);
       if (grantsSendBackFailed) {
         heldNoLayers = missingParsed;
       } else {
-        parsedEntries = parseMidDebateGrantsReply(split.validText);
         notEnteredNoLayers = missingParsed;
         for (const e of notEnteredNoLayers) {
           const note = `LAYERS RULE (${stageId}): NOT ENTERED: NO LAYERS (${e.side} [${e.round}] ${e.kind}): "${e.quote}"`;

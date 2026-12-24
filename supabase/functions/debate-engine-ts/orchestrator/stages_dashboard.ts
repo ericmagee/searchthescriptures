@@ -2186,10 +2186,15 @@ export async function stagePhase2ReadingsStep1(
     const p5LayersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
     const ledgerByNum = new Map(ledger.map(e => [e.num, e]));
     let p5HadLayerDropOrHold = false;
+    // WALL-17702 A.6: track initial P5 item numbers separately from retry item numbers so a
+    // failed retry layers send-back marks ONLY that retry's missing items as HELD (never
+    // mislabeling items from the initial call).
     const filterP5ByLayers = (
       items: ReturnType<typeof parseP5ResponseReply>,
       reader: 'GLM' | 'LUNA',
-      sendBackFailed: boolean,
+      initialNums: Set<number>,
+      initialSendBackFailed: boolean,
+      retrySendBackFailed: boolean,
     ) => {
       if (!p5LayersConseqOn) return items;
       const kept: typeof items = [];
@@ -2202,40 +2207,53 @@ export async function stagePhase2ReadingsStep1(
           continue;
         }
         p5HadLayerDropOrHold = true;
+        const itemSendBackFailed = initialNums.has(it.num)
+          ? initialSendBackFailed
+          : retrySendBackFailed;
         const rec: Phase2LayerConsequenceRecord = {
           after_round: afterRound,
           phase: 'P5_RESPONSE',
           reader,
           id: `items[${idx}]`,
-          side: target?.side || 'DEFENDER',
+          side: target?.side || 'SIDE NOT READABLE',
           round: target?.round || null,
           class: target?.class || null,
           quote: target?.quote || `entry #${it.num}`,
           action: it.response,
-          mark: sendBackFailed
+          mark: itemSendBackFailed
             ? 'HELD: SEND-BACK CALL FAILED'
             : it.response === 'WITHDRAWN'
               ? 'WITHDRAWAL IGNORED: NO LAYERS'
               : 'NOT ENTERED: NO LAYERS',
-          reason: sendBackFailed
+          reason: itemSendBackFailed
             ? 'P5 layers send-back failed or ran out of step time; response update held.'
             : 'P5 response update lacked valid layers after send-back; changes nothing.',
         };
-        if (sendBackFailed) heldLayerDecisions.push(rec);
+        if (itemSendBackFailed) heldLayerDecisions.push(rec);
         else droppedLayerDecisions.push(rec);
       }
       return kept;
     };
 
-    const glmP5SendBackFailed =
-      Boolean(glmP5.record.layers_sendback_failed) || glmP5Completed.retryLayersSendBackFailed;
-    const lunaP5SendBackFailed =
-      Boolean(lunaP5.record.layers_sendback_failed) || lunaP5Completed.retryLayersSendBackFailed;
+    const glmInitialP5Nums = new Set(parseP5ResponseReply(glmP5.parsedObj).map(x => x.num));
+    const lunaInitialP5Nums = new Set(parseP5ResponseReply(lunaP5.parsedObj).map(x => x.num));
 
     ledger = applyP5ResponseUpdates(
       ledger,
-      filterP5ByLayers([...glmP5Completed.byNum.values()], 'GLM', glmP5SendBackFailed),
-      filterP5ByLayers([...lunaP5Completed.byNum.values()], 'LUNA', lunaP5SendBackFailed),
+      filterP5ByLayers(
+        [...glmP5Completed.byNum.values()],
+        'GLM',
+        glmInitialP5Nums,
+        Boolean(glmP5.record.layers_sendback_failed),
+        Boolean(glmP5Completed.retryLayersSendBackFailed),
+      ),
+      filterP5ByLayers(
+        [...lunaP5Completed.byNum.values()],
+        'LUNA',
+        lunaInitialP5Nums,
+        Boolean(lunaP5.record.layers_sendback_failed),
+        Boolean(lunaP5Completed.retryLayersSendBackFailed),
+      ),
       afterRound as 3 | 4,
       cappedRounds,
       lex.text,

@@ -17,9 +17,12 @@ import {
   applyP1EntriesLayersConsequence,
   applyP2FlagsLayersConsequence,
   applyP3DecisionsLayersConsequence,
+  applyP5ResponseUpdates,
   formatDashboardPartABlock,
+  matchDualP6Violations,
   matchDualReaderEntries,
   mergeStep2Decisions,
+  parseP6AuditReply,
   PHASE2_BACKUP_P2_PROMPT,
   PHASE2_P6_AUDIT_PROMPT,
   PHASE2_READER_P1_PROMPT,
@@ -100,7 +103,11 @@ const VALID_LAYERS = {
   l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
   l2: 'G4690 sperma: seed, offspring.',
   l3: 'Acts 2:30 "that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"',
-  links: 'l1 states Christ was made of David seed; l2 confirms sperma is seed; l3 confirms fruit of loins.',
+  links: {
+    l1: 'l1 states Christ was made of David seed.',
+    l2: 'l2 confirms sperma is seed.',
+    l3: 'l3 confirms fruit of loins.',
+  },
   l4: 'Line takes disputed conclusion as ground.',
 };
 
@@ -108,7 +115,7 @@ const UNDER_FOOTED_LAYERS = {
   l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
   l2: 'NOT LAID',
   l3: 'NOT LAID',
-  links: 'l1 states Christ was made of David seed.',
+  links: { l1: 'l1 states Christ was made of David seed.' },
   l4: 'Only one lower layer shown.',
 };
 
@@ -116,7 +123,7 @@ const VALID_NO_VERSE_LAYERS = {
   l1: 'NO VERSE. [CR2] "The Defender narrowed this point without saying so."',
   l2: 'NOT LAID',
   l3: 'NOT LAID',
-  links: 'Quoted words from [CR2] show the narrowing.',
+  links: { l1: 'Quoted words from [CR2] show the narrowing.' },
   l4: 'Decision stands on quoted record words.',
 };
 
@@ -700,9 +707,11 @@ test('C10-6: Central Enforcer & Final Oversight one-shot layers send-back fills 
       );
       assert.ok(ovCalls.some(c => c.stage === 'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK'));
       const ovWarns = afterOv.bad_testimony_dashboard?.warnings || [];
-      assert.ok(ovWarns.some(w => w.includes('HELD: SEND-BACK CALL FAILED') && w.includes('NOT COMPLETE')));
+      assert.ok(ovWarns.some(w => w.includes('HELD: SEND-BACK CALL FAILED') && w.includes('NOT COMPLETE') && w.includes('NOT REVIEWED')));
       const ovLog = afterOv.enforcer_log.find(e => e.rule === 'E-OVERSIGHT-FINAL');
-      assert.ok(String(ovLog?.cure_reason || '').includes('VETOS=[spark:D1]'), 'Oversight VETO vote MUST stay untouched');
+      // WALL-17702 A.1(c): failed send-back removes held Oversight VETO from acting and marks NOT REVIEWED
+      assert.equal(String(ovLog?.cure_reason || '').includes('VETOS=[spark:D1]'), false, 'Failed send-back held Oversight VETO must NOT act');
+      assert.ok(String(ovLog?.cure_reason || '').includes('NOT REVIEWED'));
 
       // (c) P6 Reader: unlayered violation sent back once; if NONE returned, unlayered violation is NOT entered
       const p6Cp = makePhase2Cp();
@@ -778,6 +787,10 @@ test('C10-6: Central Enforcer & Final Oversight one-shot layers send-back fills 
       assert.ok(p6Calls.some(c => c.stage.endsWith('_LAYERS_SENDBACK')));
       assert.ok((afterP6.bad_testimony_dashboard?.warnings || []).some(w => w.includes('NOT ENTERED: NO LAYERS')));
       assert.equal(afterP6.panel_judgments[0].phase2_violations?.length || 0, 0, 'Unlayered P6 violation must not be entered');
+      // WALL-17702 A.4: P6 with dropped unlayered findings must mark p6Complete=false (NOT_CHECKED), not VIOLATIONS: 0
+      assert.equal(afterP6.bad_testimony_dashboard?.phase2_p6_audit_records?.spark?.complete, false, 'P6 complete must be false when findings dropped for missing layers');
+      const p6Log = afterP6.enforcer_log.find(e => e.rule === 'P6-VIOLATION-AUDIT');
+      assert.equal(p6Log?.cure_status, 'NOT_CHECKED');
     },
   );
 });
@@ -935,14 +948,46 @@ test('C10-8 (#5868 Defects 1 & 2): mergeLayersSendBackReply refuses positional o
   assert.deepEqual(mOv.stillMissingIds, ['decisions[0]']);
   assert.equal((mOv.mergedObj.decisions as Array<{ layers?: unknown }>)[0].layers, undefined);
 
-  // Defect 2: hasValidDecisionLayers rejects NONE, NOT LAID, null, N/A, {}, [] in links and l4
+  // Defect 2 + WALL-17702 A.2: hasValidDecisionLayers rejects NONE, NOT LAID, null, N/A, OMITTED, {}, [],
+  // bare string links, 1-of-2 links, placeholder link values, and links only for an unshown layer.
   assert.equal(hasValidDecisionLayers({ ...VALID_LAYERS, links: 'NONE', l4: 'NOT LAID' }, true), false);
   assert.equal(hasValidDecisionLayers({ ...VALID_LAYERS, links: {}, l4: 'null' }, true), false);
   assert.equal(hasValidDecisionLayers({ ...VALID_LAYERS, links: [], l4: 'N/A' }, true), false);
   assert.equal(hasValidDecisionLayers({ ...VALID_LAYERS, links: { l1: 'NONE', l2: 'NOT LAID' } }, true), false);
+  // W4 4 mandatory A.2 cases:
+  const twoShownLayers = {
+    l1: VALID_LAYERS.l1,
+    l2: 'NOT LAID',
+    l3: VALID_LAYERS.l3,
+    l4: VALID_LAYERS.l4,
+  };
   assert.equal(
-    hasValidDecisionLayers({ ...VALID_LAYERS, links: { l1: 'Romans 1:3 grounds Davidic seed.' } }, true),
+    hasValidDecisionLayers({ ...twoShownLayers, links: { l1: 'Romans 1:3 grounds Davidic seed.' } }, true),
+    false,
+    'A.2 case 1: 1 link of 2 shown layers must fail',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...twoShownLayers, links: { l1: 'Romans 1:3 grounds it.', l3: 'NOT LAID' } }, true),
+    false,
+    'A.2 case 2: link value NOT LAID must fail',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...twoShownLayers, links: { l2: 'Link only for unshown layer.' } }, true),
+    false,
+    'A.2 case 3: link only for layer not laid must fail',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...twoShownLayers, links: 'Bare string link must be refused.' }, true),
+    false,
+    'A.2 case 4: bare string links must fail',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      { ...twoShownLayers, links: { l1: 'Romans 1:3 grounds it.', l3: 'Acts 2:30 confirms it.' } },
+      true,
+    ),
     true,
+    'Valid object links covering every shown lower layer must pass',
   );
 });
 
@@ -1211,4 +1256,347 @@ test('C10-10 (#5868 Defect 5a/5b/5c): mergeStep2Decisions preserves REVISE/ACCEP
   assert.ok(opMd.includes('### Backup Reader Objections & Layers (2)'), '5c: must collect P2 objection layers across R2 + R3');
   assert.ok(opMd.includes('[R2] Objection step1_idx=0'));
   assert.ok(opMd.includes('[R3] Objection step1_idx=1'));
+});
+
+test('C10-11 (WALL-17702 A.5, A.6 & E / #5950 P5 & P6 hardening): SIDE NOT READABLE, stray strings skipped, P5 fabricated quote & blank carries refused, P6 invalid side dropped & layerless/free-prose violations blocked', () => {
+  // A.5: stray non-object strings are NOT sent back and NOT attributed to DEFENDER; unreadable side prints SIDE NOT READABLE
+  const rawWithStrays = {
+    entries: [
+      'stray string 1 from Luna',
+      { side: 'UNKNOWN_GARBAGE', round: 'CR1', class: 'CLASS 1', quote: 'Some quote.' },
+      'stray string 2 from Luna',
+    ],
+  };
+  const missingIds = listDecisionsWithoutLayers(rawWithStrays);
+  assert.deepEqual(missingIds, ['entries[1]'], 'Stray strings must NOT be sent back');
+  const p1Res = applyP1EntriesLayersConsequence(rawWithStrays.entries, {
+    afterRound: 4,
+    reader: 'LUNA',
+    sendBackFailed: false,
+  });
+  assert.equal(p1Res.keptRawEntries.length, 0);
+  assert.equal(p1Res.records.length, 1, 'Stray strings must NOT emit records against DEFENDER');
+  assert.equal(p1Res.records[0].side, 'SIDE NOT READABLE');
+
+  // E (#5950 #3 & #4): applyP5ResponseUpdates refuses fabricated prose containing a laid verse ref AND refuses blank/NOT LAID carries
+  const openLedger = [
+    {
+      num: 1,
+      side: 'DEFENDER' as const,
+      round: 'CR1' as const,
+      entered_after_round: 2 as const,
+      line_pos_in_round: 1,
+      link_id: 'D1',
+      quote: 'Defender claim.',
+      class: 'CLASS 1' as const,
+      card: {
+        l1_verse: 'Romans 1:3',
+        l2_lexicon: { strong: null, served_gloss_check: 'NOT_AT_ISSUE' as const, served_gloss_snippet: null },
+        l3_support: 'Acts 2:30',
+        l4_footing: { tagged_l4: true, lower_layers_shown: 2, presupposes_final_answer: true, disputed_ground_used: 'x' },
+        establishment: 'Test.',
+      },
+      status: 'OPEN' as const,
+      count: 1,
+      laid_in_rounds: ['CR1' as const],
+      laid_quotes: ['Defender claim.'],
+    },
+  ];
+  const fabricatedResp = [
+    {
+      num: 1,
+      laid_again: 'NO' as const,
+      laid_quote: null,
+      response: 'ANSWERED' as const,
+      response_quote: 'COMPLETELY FABRICATED QUOTE citing Romans 1:3',
+      layers_round: 'CR1',
+      carries: 'Romans 1:3 carries the Davidic seed directly.',
+      why: 'Test',
+    },
+  ];
+  const afterFab = applyP5ResponseUpdates(openLedger, fabricatedResp, fabricatedResp, 3, SYNTH_ROUNDS);
+  assert.equal(afterFab[0].status, 'OPEN', 'Fabricated response_quote must NOT clear OPEN solely via verse ref');
+  assert.equal(afterFab[0].count, 1);
+
+  const blankCarriesResp = [
+    {
+      num: 1,
+      laid_again: 'NO' as const,
+      laid_quote: null,
+      response: 'ANSWERED' as const,
+      response_quote: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh',
+      layers_round: 'CR1',
+      carries: 'NOT LAID',
+      why: 'Test',
+    },
+  ];
+  const afterBlankCarries = applyP5ResponseUpdates(openLedger, blankCarriesResp, blankCarriesResp, 3, SYNTH_ROUNDS);
+  assert.equal(afterBlankCarries[0].status, 'OPEN', 'NOT LAID carries must NOT clear OPEN');
+  assert.equal(afterBlankCarries[0].count, 1);
+
+  // #5978 Defect 2a: bare verse reference ("Romans 1:3" / "Romans 1:3, Acts 2:30") must NOT clear OPEN
+  const bareRefResp = [
+    {
+      num: 1,
+      laid_again: 'NO' as const,
+      laid_quote: null,
+      response: 'ANSWERED' as const,
+      response_quote: 'Romans 1:3, Acts 2:30',
+      layers_round: 'CR1',
+      carries: 'Romans 1:3 and Acts 2:30 carry the claim directly.',
+      why: 'Test',
+    },
+  ];
+  const afterBareRef = applyP5ResponseUpdates(openLedger, bareRefResp, bareRefResp, 3, SYNTH_ROUNDS);
+  assert.equal(afterBareRef[0].status, 'OPEN', 'Bare verse reference without round quote must NOT clear OPEN');
+
+  // #5978 Defect 2b & 2c: possessive apostrophe in response_quote must NOT break double-quoted verbatim match,
+  // and substantive carries starting with "None of..." must NOT be coerced to NONE.
+  const apostropheAndNoneProseResp = [
+    {
+      num: 1,
+      laid_again: 'NO' as const,
+      laid_quote: null,
+      response: 'ANSWERED' as const,
+      response_quote: "Defender's reply citing Romans 1:3 \"which was made of the seed of David according to the flesh\"",
+      layers_round: 'CR1',
+      carries: 'None of the challenger objections defeat Romans 1:3; it carries the claim.',
+      why: 'Test',
+    },
+  ];
+  const afterApostrophe = applyP5ResponseUpdates(
+    openLedger,
+    apostropheAndNoneProseResp,
+    apostropheAndNoneProseResp,
+    3,
+    SYNTH_ROUNDS,
+  );
+  assert.equal(afterApostrophe[0].status, 'ANSWERED', 'Apostrophe + "None of..." prose carries must pass cleanly');
+  assert.equal(afterApostrophe[0].count, 0);
+
+  // #5978 Defect 3a & 3b: hasValidDecisionLayers accepts prose l4/links starting with "No verse..." or "None of...",
+  // and requires links.l1 whenever l1 is NO VERSE even when l3 is also shown.
+  assert.equal(
+    hasValidDecisionLayers(
+      {
+        l1: 'NO VERSE. [CR2] "I grant that he is of David."',
+        l2: 'NOT LAID',
+        l3: 'NOT LAID',
+        links: { l1: 'No verse was cited by Defender; the quoted [CR2] line carries the narrowing.' },
+        l4: 'No verse was laid; [CR2] proves the narrowing.',
+      },
+      true,
+    ),
+    true,
+    'Defect 3a: valid prose starting with "No verse..." must pass on l4 and links',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      {
+        ...VALID_LAYERS,
+        l4: 'None of the challenger readings survive Romans 1:3 and Acts 2:30.',
+      },
+      true,
+    ),
+    true,
+    'Defect 3a: valid prose starting with "None of..." must pass on l4',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      {
+        l1: 'NO VERSE. [CR2] "Quote"',
+        l2: 'NOT LAID',
+        l3: 'Acts 2:30 "fruit of his loins"',
+        links: { l3: 'Acts 2:30 confirms it.' },
+        l4: 'Stands.',
+      },
+      true,
+    ),
+    false,
+    'Defect 3b: NO VERSE with l3 shown MUST still require links.l1',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      {
+        l1: 'NO VERSE. [CR2] "Quote"',
+        l2: 'NOT LAID',
+        l3: 'Acts 2:30 "fruit of his loins"',
+        links: { l1: 'The [CR2] quote states the concession.', l3: 'Acts 2:30 confirms it.' },
+        l4: 'Stands.',
+      },
+      true,
+    ),
+    true,
+    'Defect 3b: NO VERSE with l3 shown passes when BOTH links.l1 and links.l3 are present',
+  );
+
+  // E (#5950 #5, #6, #7): parseP6AuditReply drops invalid side/point; matchDualP6Violations blocks layers:null (switch ON) and prose-only side misattribution
+  const p6Parsed = parseP6AuditReply({
+    items: [
+      { side: 'UNKNOWN_GARBAGE', point: 'BOGUS_POINT', named: 'YES' },
+      { side: 'DEFENDER', point: 'WEAKEST', named: 'YES' },
+    ],
+    unequal: 'NO',
+    outside: 'NO',
+    taken_as_given: 'NO',
+    violations: [],
+  });
+  assert.equal(p6Parsed?.items.length, 1, 'Invalid side/point P6 item must be dropped, not defaulted to DEFENDER/WEAKEST');
+  assert.equal(p6Parsed?.items[0].side, 'DEFENDER');
+
+  withSwitches(
+    { READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true', LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true' },
+    () => {
+      const commitTxt = 'I will apply the exact same standard to both sides in every link.';
+      const judgeTxt = 'Weakest link failed to rebut Defender claim.';
+      const p6ReplyLayerless = parseP6AuditReply({
+        items: [{ side: 'DEFENDER', point: 'WEAKEST', named: 'YES' }],
+        unequal: 'YES',
+        outside: 'NO',
+        taken_as_given: 'NO',
+        violations: [
+          {
+            kind: 'unequal',
+            id: 'D1',
+            commitment: 1,
+            sentence: commitTxt,
+            judge_words: judgeTxt,
+            why: 'Unequal measure.',
+            layers: null,
+          },
+          {
+            kind: 'named',
+            id: '',
+            commitment: 1,
+            sentence: commitTxt,
+            judge_words: judgeTxt,
+            why: 'Weakest link failed to rebut Defender claim.',
+            layers: VALID_LAYERS,
+          },
+        ],
+      });
+      const matched = matchDualP6Violations({
+        seat: 'spark',
+        glm: p6ReplyLayerless,
+        luna: p6ReplyLayerless,
+        commitmentsText: commitTxt,
+        judgeReplyText: judgeTxt,
+      });
+      assert.equal(matched.length, 0, 'Both layers:null violation and empty-id prose-only Defender violation must be blocked');
+    },
+  );
+});
+
+test('C10-12 (WALL-17702 A.6 & A.4 codeViols): P5 retry send-back failure marks ONLY retry items HELD while initial unlayered items stay NOT ENTERED; P6 codeViols survive p6Complete=false', async () => {
+  await withSwitchesAsync(
+    {
+      READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true',
+      LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true',
+    },
+    async () => {
+      const makeEntry = (num: number, quote: string) => ({
+        num,
+        entered_after_round: 2 as const,
+        side: 'CHALLENGER' as const,
+        round: 'DR1' as const,
+        link_id: `C${num}`,
+        quote,
+        class: 'CLASS 1' as const,
+        card: {
+          l1_verse: 'Matthew 1:18',
+          l2_lexicon: { strong: 'G4690', served_gloss_check: 'NOT_AT_ISSUE' as const, served_gloss_snippet: null },
+          l3_support: 'Romans 1:3',
+          l4_footing: { tagged_l4: true, lower_layers_shown: 2, presupposes_final_answer: true, disputed_ground_used: 'virgin' },
+          establishment: 'Circular',
+        },
+        status: 'OPEN' as const,
+        count: 1,
+        laid_in_rounds: ['DR1' as const],
+        laid_quotes: [quote],
+      });
+
+      const cp = makePhase2Cp();
+      cp.bad_testimony_dashboard = {
+        enabled: true,
+        zero_verdict_authority: true,
+        prompts_status: 'LIVE',
+        status: 'PART_A_ONLY',
+        config: cp.request.bad_testimony_dashboard as never,
+        keystone_grants_entries: [],
+        admin_step1: null,
+        backup_step1: null,
+        admin_step1_validation: null,
+        backup_step1_validation: null,
+        missed_class1_candidates: [],
+        step2_skipped_reason: null,
+        backup_audit_step2: null,
+        backup_audit_flags: [],
+        admin_sendback_step2: null,
+        admin_sendback_decisions: [],
+        admin_sendback_missed_class1_decisions: [],
+        admin_step2_validation: null,
+        final_entries: [],
+        warnings: [],
+        sign_offs: [],
+        phase2_ledger: [makeEntry(1, 'Quote one.'), makeEntry(2, 'Quote two.')],
+        phase2_reading_notes: [],
+        dropped_layer_decisions: [],
+        held_layer_decisions: [],
+        completed_at: null,
+      };
+
+      const res = await stagePhase2ReadingsStep1(
+        cp,
+        makeMockTransports(req => {
+          // Initial GLM P5 returns ONLY num=1 (missing layers); num=2 is omitted -> triggers retry!
+          if (req.stage === 'BAD_TESTIMONY_P5_R3_GLM') {
+            return {
+              text: JSON.stringify({
+                items: [{ num: 1, laid_again: 'NO', response: 'WITHDRAWN', why: 'Withdrew 1' }],
+              }),
+              finish_reason: 'stop',
+            };
+          }
+          // Initial GLM send-back succeeds and returns NONE for num=1 -> NOT ENTERED / WITHDRAWAL IGNORED
+          if (req.stage === 'BAD_TESTIMONY_P5_R3_GLM_LAYERS_SENDBACK') {
+            return { text: JSON.stringify({ 'items[0]': 'NONE' }), finish_reason: 'stop' };
+          }
+          // Retry GLM P5 returns num=2 (missing layers)
+          if (req.stage === 'BAD_TESTIMONY_P5_R3_GLM_MISSING') {
+            return {
+              text: JSON.stringify({
+                items: [{ num: 2, laid_again: 'NO', response: 'WITHDRAWN', why: 'Withdrew 2' }],
+              }),
+              finish_reason: 'stop',
+            };
+          }
+          // Retry GLM send-back FAILS -> ONLY num=2 should be HELD: SEND-BACK CALL FAILED!
+          if (req.stage === 'BAD_TESTIMONY_P5_R3_GLM_MISSING_LAYERS_SENDBACK') {
+            throw new Error('503 retry layers send-back down');
+          }
+          // Luna handles both cleanly with valid layers
+          return {
+            text: JSON.stringify({
+              items: [
+                { num: 1, laid_again: 'NO', response: 'WITHDRAWN', why: 'Withdrew 1', layers: VALID_LAYERS },
+                { num: 2, laid_again: 'NO', response: 'WITHDRAWN', why: 'Withdrew 2', layers: VALID_LAYERS },
+              ],
+            }),
+            finish_reason: 'stop',
+          };
+        }),
+        3,
+        [],
+      );
+
+      const dropped = res.bad_testimony_dashboard?.dropped_layer_decisions || [];
+      const held = res.bad_testimony_dashboard?.held_layer_decisions || [];
+      assert.equal(dropped.length, 1, 'Initial-call num=1 must stay dropped (not mislabeled HELD)');
+      assert.equal(dropped[0].quote, 'Quote one.');
+      assert.equal(dropped[0].mark, 'WITHDRAWAL IGNORED: NO LAYERS');
+      assert.equal(held.length, 1, 'ONLY retry-call num=2 must be HELD: SEND-BACK CALL FAILED');
+      assert.equal(held[0].quote, 'Quote two.');
+      assert.equal(held[0].mark, 'HELD: SEND-BACK CALL FAILED');
+    },
+  );
 });

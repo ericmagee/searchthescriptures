@@ -87,7 +87,11 @@ const VALID_LAYERS = {
   l1: 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
   l2: 'G4690 sperma: seed, offspring.',
   l3: 'Acts 2:30 "that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"',
-  links: 'l1 states Christ was made of David seed; l2 confirms sperma is seed; l3 confirms fruit of loins.',
+  links: {
+    l1: 'Romans 1:3 states Christ was made of David seed according to the flesh.',
+    l2: 'G4690 sperma confirms seed means literal offspring.',
+    l3: 'Acts 2:30 confirms fruit of David loins according to the flesh.',
+  },
   l4: 'Seed of David according to the flesh stands on both rows.',
 };
 
@@ -426,10 +430,11 @@ test('C10b-2 (Row 10 Central Enforcer): Symmetric non-entry for Defender & Chall
           };
         }),
       );
+      // WALL-17702 A.1(b): failed send-back removes held items & held concede answers from acting
       assert.deepEqual(
         (afterFail.central_enforcer_ref?.items || []).map(x => x.id),
-        ['D1'],
-        'Failed send-back must NOT drop decision',
+        [],
+        'Failed send-back MUST remove unlayered item from acting (never sent to E-RECON/judges)',
       );
       assert.ok(
         (afterFail.bad_testimony_dashboard?.warnings || []).some(
@@ -437,6 +442,36 @@ test('C10b-2 (Row 10 Central Enforcer): Symmetric non-entry for Defender & Chall
         ),
       );
       assert.equal(afterFail.bad_testimony_dashboard?.held_layer_decisions?.length, 1);
+
+      // (c2) Failed send-back on Central Enforcer concede_answers removes held concede answer from acting
+      const afterFailConcede = await stageEnforcers(
+        cp,
+        makeMockTransports(req => {
+          if (req.stage === 'WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK') {
+            throw new Error('504 central concede layers send-back timeout');
+          }
+          return {
+            text: JSON.stringify({
+              items: [{ id: 'D1', kind: 'link', grade: 'STANDS', layers: VALID_LAYERS, reason: 'D1 ok' }],
+              concede_answers: [
+                { id: 'D1', answer: 'AGREE', lines: ['[CR2] "x"'] },
+                { id: 'C1', answer: 'AGREE', lines: ['[DR2] "y"'], layers: VALID_LAYERS },
+              ],
+            }),
+            finish_reason: 'stop',
+          };
+        }),
+      );
+      assert.deepEqual(
+        (afterFailConcede.bad_testimony_dashboard?.phase2_central_concede_answers || []).map(x => x.id),
+        ['C1'],
+        'Failed send-back must remove unlayered concede_answer from phase2_central_concede_answers',
+      );
+      assert.ok(
+        (afterFailConcede.bad_testimony_dashboard?.held_layer_decisions || []).some(
+          r => r.phase === 'CENTRAL_ENFORCER' && r.mark === 'HELD: SEND-BACK CALL FAILED' && r.quote.includes('D1'),
+        ),
+      );
 
       // (d) Send-back-repaired concede_answer keyed by `link_id` refreshes `phase2_central_concede_answers` (`#5924` Defect 2)
       const afterLinkIdRepair = await stageEnforcers(
@@ -734,6 +769,143 @@ test('C10b-3 (Row 11 Final Oversight + L3991): Unlayered VETO/ENFORCE_CONCEDED/A
       const sparkViols = afterV4.bad_testimony_dashboard?.phase2_judge_violations?.spark || [];
       assert.equal(sparkViols.find(v => v.num === 1)?.oversight_verdict, undefined, 'Unlayered violation_review[0] stays NOT REVIEWED');
       assert.equal(sparkViols.find(v => v.num === 2)?.oversight_verdict, 'UPHELD', 'Layered violation_review[1] applies');
+
+      // (e) WALL-17702 A.1(c): Failed layers send-back on Final Oversight removes held decisions,
+      // violation_reviews, and concede_answers from acting and marks them HELD: SEND-BACK CALL FAILED (NOT COMPLETE, NOT REVIEWED).
+      const afterOvFail = await stageSendbackRereadGate(
+        ovV4Cp,
+        makeMockTransports(req => {
+          if (req.stage === 'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK') {
+            throw new Error('504 oversight layers send-back timeout');
+          }
+          return {
+            text: JSON.stringify({
+              decisions: [{ seat: 'spark', item_id: 'D1', verdict: 'VETO', reason: 'Unlayered VETO' }],
+              violation_reviews: [
+                { seat: 'spark', num: 1, verdict: 'UPHELD', reason: 'No layers' },
+                { seat: 'spark', num: 2, verdict: 'UPHELD', layers: VALID_LAYERS, reason: 'Valid layers' },
+              ],
+            }),
+            finish_reason: 'stop',
+          };
+        }),
+      );
+      assert.equal(
+        afterOvFail.bad_testimony_dashboard?.phase2_oversight_pending_findings?.spark?.length || 0,
+        0,
+        'Failed send-back held VETO must NOT act or enter pending findings',
+      );
+      const sparkViolsFail = afterOvFail.bad_testimony_dashboard?.phase2_judge_violations?.spark || [];
+      assert.equal(
+        sparkViolsFail.find(v => v.num === 1)?.oversight_verdict,
+        undefined,
+        'Failed send-back held violation_review[0] must NOT act (stays NOT REVIEWED)',
+      );
+      assert.equal(
+        sparkViolsFail.find(v => v.num === 2)?.oversight_verdict,
+        'UPHELD',
+        'Layered violation_review[1] still applies',
+      );
+      const heldOv = afterOvFail.bad_testimony_dashboard?.held_layer_decisions || [];
+      assert.ok(
+        heldOv.some(r => r.phase === 'FINAL_OVERSIGHT' && r.mark === 'HELD: SEND-BACK CALL FAILED' && String(r.reason).includes('NOT REVIEWED')),
+      );
+
+      // (f) #5978 Defect 1: Final Oversight concede_answers layers send-back + drop + failed-send-back
+      // AND Phase 2 send-back non-bypass (unlayered concede_answers NEVER re-entered via Phase 2 send-back).
+      const ovConCp = makeBaseCp();
+      ovConCp.request = {
+        ...ovConCp.request,
+        bad_testimony_dashboard: {
+          ...ovConCp.request.bad_testimony_dashboard,
+          concedeByCountEnabled: true,
+        },
+      };
+      ovConCp.wave_bj_phase = 'RECON_DONE';
+      ovConCp.wave_bj_recon_replies = {};
+      ovConCp.wave_bj_blind_majority_disagreed = [];
+      ovConCp.canonical_checklist = {
+        links: [{ id: 'D1', side: 'DEFENDER', num: 1, claim: 'Defender link 1 line in CR1.', is_keystone: true }],
+        answer_checks: [],
+        collisions: [],
+      } as never;
+      ovConCp.bad_testimony_dashboard = {
+        ...ovCp.bad_testimony_dashboard!,
+        config: {
+          ...ovCp.bad_testimony_dashboard!.config,
+          concedeByCountEnabled: true,
+        },
+        phase2_entered_conceded: [{ id: 'D1', side: 'DEFENDER', source: 'COUNT', line_nums: [1, 2, 3] }],
+        warnings: [],
+        dropped_layer_decisions: [],
+        held_layer_decisions: [],
+      };
+      ovConCp.panel_judgments = [
+        {
+          ...ovCp.panel_judgments[0],
+          verdict_ledger: {
+            links: [{ id: 'D1', side: 'DEFENDER', status: 'CONCEDED', reason: 'Conceded' }],
+            answer_checks: [],
+            collisions: [],
+          },
+        } as JudgeSeatOutcome,
+      ];
+      const ovConStages: string[] = [];
+      const afterOvConDrop = await stageSendbackRereadGate(
+        ovConCp,
+        makeMockTransports(req => {
+          ovConStages.push(req.stage);
+          if (req.stage === 'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK') {
+            return { text: JSON.stringify({ 'concede_answers[0]': 'NONE' }), finish_reason: 'stop' };
+          }
+          if (req.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK') {
+            return {
+              text: JSON.stringify({
+                concede_answers: [{ id: 'D1', answer: 'AGREE', lines: ['[CR2] "Acts 2:30"'] }],
+              }),
+              finish_reason: 'stop',
+            };
+          }
+          return {
+            text: JSON.stringify({
+              decisions: [{ seat: 'spark', item_id: 'D1', verdict: 'APPROVE', layers: VALID_LAYERS, reason: 'Ok' }],
+              concede_answers: [{ id: 'D1', answer: 'AGREE', lines: ['[CR2] "Acts 2:30"'] }],
+            }),
+            finish_reason: 'stop',
+          };
+        }),
+      );
+      assert.ok(ovConStages.includes('WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK'), 'Unlayered Oversight concede_answers MUST trigger layers send-back');
+      assert.equal(ovConStages.includes('WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK'), false, 'Dropped Oversight concede_answer must NOT be re-requested via Phase 2 send-back');
+      assert.deepEqual(afterOvConDrop.bad_testimony_dashboard?.phase2_oversight_concede_answers || [], [], 'Dropped Oversight concede_answer must NOT enter phase2_oversight_concede_answers');
+      assert.ok(
+        (afterOvConDrop.bad_testimony_dashboard?.dropped_layer_decisions || []).some(
+          r => r.phase === 'FINAL_OVERSIGHT' && r.id === 'concede_answers[0]' && r.mark === 'NOT ENTERED: NO LAYERS',
+        ),
+      );
+
+      // (f2) Repaired Final Oversight concede_answer layers are written back onto parsedOvObj and kept!
+      const afterOvConRepair = await stageSendbackRereadGate(
+        ovConCp,
+        makeMockTransports(req => {
+          if (req.stage === 'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK') {
+            return { text: JSON.stringify({ 'concede_answers[0]': VALID_LAYERS }), finish_reason: 'stop' };
+          }
+          return {
+            text: JSON.stringify({
+              decisions: [{ seat: 'spark', item_id: 'D1', verdict: 'APPROVE', layers: VALID_LAYERS, reason: 'Ok' }],
+              concede_answers: [{ id: 'D1', answer: 'AGREE', lines: ['[CR2] "Acts 2:30"'] }],
+            }),
+            finish_reason: 'stop',
+          };
+        }),
+      );
+      assert.equal(afterOvConRepair.bad_testimony_dashboard?.phase2_oversight_concede_answers?.length, 1);
+      assert.deepEqual(
+        afterOvConRepair.bad_testimony_dashboard?.phase2_oversight_concede_answers?.[0].layers,
+        VALID_LAYERS,
+        'Repaired Oversight concede_answer layers must be preserved',
+      );
     },
   );
 });
@@ -860,7 +1032,8 @@ test('C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing en
       assert.equal(outDefDrop.mid_debate_grants?.after_r2?.entries[0].side, 'CHALLENGER');
       assert.equal(outDefDrop.mid_debate_grants?.after_r2?.not_entered_no_layers?.[0].side, 'DEFENDER');
 
-      // (d) Send-back throws/times out -> entries held untouched, HELD: SEND-BACK CALL FAILED + NOT COMPLETE recorded!
+      // (d) WALL-17702 A.1(a): Send-back throws/times out -> held grant is REMOVED from entries (not served onward),
+      // recorded in held_no_layers, and printed ONCE apart with HELD: SEND-BACK CALL FAILED | NOT COMPLETE!
       const outFail = await stageMidDebateGrants(
         makeBaseCp(),
         makeMockTransports(req => {
@@ -873,20 +1046,20 @@ test('C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing en
         { timeoutMs: 200 },
       );
       const r2Fail = outFail.mid_debate_grants?.after_r2!;
-      assert.equal(r2Fail.entries.length, 2, 'Failed send-back must NOT drop grant entry');
+      assert.equal(r2Fail.entries.length, 1, 'Failed send-back MUST remove unlayered grant from entries (not served onward)');
+      assert.equal(r2Fail.entries[0].side, 'DEFENDER');
       assert.equal(r2Fail.layers_sendback_failed, true);
       assert.equal(r2Fail.held_no_layers?.length, 1);
+      assert.equal(r2Fail.held_no_layers?.[0].side, 'CHALLENGER');
       assert.ok(
         (outFail.enforcer_state?.review_notes || []).some(
           n => n.includes('HELD: SEND-BACK CALL FAILED') && n.includes('NOT COMPLETE'),
         ),
       );
       const transcriptFail = formatDebateMarkdown(outFail, false);
-      assert.ok(
-        transcriptFail.includes('HELD: SEND-BACK CALL FAILED') &&
-          transcriptFail.includes('NOT COMPLETE') &&
-          transcriptFail.includes('I grant that no verse states Mary tribe.'),
-      );
+      const heldMatches = transcriptFail.match(/HELD: SEND-BACK CALL FAILED\*\* \| \*\*NOT COMPLETE\*\* \(MID_DEBATE_GRANTS_R2/g) || [];
+      assert.equal(heldMatches.length, 1, 'Held grant line must be printed once with HELD: SEND-BACK CALL FAILED | NOT COMPLETE');
+      assert.ok(transcriptFail.includes('I grant that no verse states Mary tribe.'));
     },
   );
 });

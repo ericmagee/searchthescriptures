@@ -275,7 +275,21 @@ export function placeForReaderKey(key: string, prompt = ''): ReadersLayersPlace 
   return key === 'entries' ? 'P1' : key === 'flags' ? 'P2' : key === 'decisions' ? 'P3' : null;
 }
 
-/** Single source of truth for checking whether a decision's `layers` satisfies the four-layer rule. */
+function isSubstantiveLayerString(s: string, isLowerLayer = false): boolean {
+  const t = String(s || '').trim();
+  if (!t) return false;
+  if (/^[\s\-\u2013\u2014.,:;()[\]{}]+$/.test(t)) return false;
+  // Whole-value placeholders are always refused on any layer (l1..l4, links).
+  if (/^(?:NOT\s+LAID|NONE|NULL|N\/A|NA|OMITTED|NO\s+VERSE)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i.test(t)) {
+    return false;
+  }
+  // On lower layers (l1/l2/l3), leading NOT LAID / NO VERSE tags (e.g. "NOT LAID -- no Greek") are
+  // placeholders, while ordinary prose on l4/links ("No verse was laid...", "None of the...") stays valid.
+  if (isLowerLayer && /^(?:NOT\s+LAID|NO\s+VERSE)\b/i.test(t)) return false;
+  return true;
+}
+
+/** Single source of truth for checking whether a JSON decision's `layers` satisfies the four-layer rule. */
 export function hasValidDecisionLayers(
   rawLayers: unknown,
   noVerseAllowed: boolean,
@@ -290,25 +304,46 @@ export function hasValidDecisionLayers(
     return '';
   };
   const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
-  const shown = (s: string) => Boolean(s) && !/^(?:NOT LAID|NONE|null|N\/A)\b/i.test(s);
-  const hasSubstantiveLinks = (raw: unknown): boolean => {
-    if (typeof raw === 'string') return shown(raw.trim());
-    if (Array.isArray(raw)) {
-      return raw.some(item => (typeof item === 'string' ? shown(item.trim()) : hasSubstantiveLinks(item)));
-    }
-    if (raw && typeof raw === 'object') {
-      const vals = Object.values(raw as Record<string, unknown>);
-      return vals.length > 0 && vals.some(val => (typeof val === 'string' ? shown(val.trim()) : hasSubstantiveLinks(val)));
-    }
-    return false;
-  };
-  const lower = ['l1', 'l2', 'l3'].filter(
-    k => shown(v(k)) && !(k === 'l1' && noVerse(v(k)) && !/["\u201c]/.test(v(k))),
-  ).length;
+  const shownLower = (s: string) => isSubstantiveLayerString(s, true);
+  const shownProse = (s: string) => isSubstantiveLayerString(s, false);
   const isNoVerse = noVerse(v('l1'));
+  const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(v(k)));
   const quoted =
     isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
-  return shown(v('l4')) && hasSubstantiveLinks(l.links) && (isNoVerse ? noVerseAllowed && quoted : lower >= 2);
+  const lowerOk = isNoVerse ? noVerseAllowed && quoted : shownLowerKeys.length >= 2;
+  if (!lowerOk || !shownProse(v('l4'))) return false;
+
+  // WALL-17702 A.2 + 17701 B + #5978 Defect 3b: `links` MUST be a plain object with a substantive
+  // sentence for EVERY shown lower layer (and `l1` whenever `isNoVerse && quoted`, even if `l3` is
+  // also shown). Bare strings, 1-of-2 links, unshown-layer-only links, and placeholder values fail.
+  const rawLinks = l.links;
+  if (!rawLinks || typeof rawLinks !== 'object' || Array.isArray(rawLinks)) return false;
+  const linksMap = new Map<string, string>();
+  for (const [lk, lv] of Object.entries(rawLinks as Record<string, unknown>)) {
+    const normKey = lk.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
+    if (typeof lv === 'string') linksMap.set(normKey, lv.trim());
+  }
+  const requiredLinkKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
+    ? (Array.from(new Set(['l1', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
+    : shownLowerKeys;
+  if (requiredLinkKeys.length === 0) return false;
+  return requiredLinkKeys.every(k => shownProse(linksMap.get(k) || ''));
+}
+
+/** Validates a flat Mid-Debate Grants `LAYERS: [L1] ... | [L2] ... | [L3] ... | [LINKS] ... | [L4] ...` line. */
+function hasValidGrantLayers(
+  parsed: { l1: string; l2: string; l3: string; links: string; l4: string },
+): boolean {
+  const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
+  const shownLower = (s: string) => isSubstantiveLayerString(s, true);
+  const shownProse = (s: string) => isSubstantiveLayerString(s, false);
+  const isNoVerse = noVerse(parsed.l1);
+  const lower = [parsed.l1, parsed.l2, parsed.l3].filter(val => shownLower(val)).length;
+  const quoted =
+    isNoVerse &&
+    /["\u201c]/.test(`${parsed.l1}${parsed.l3}`) &&
+    /\[?[CD]R[1-4]\]?/.test(`${parsed.l1}${parsed.l3}`);
+  return shownProse(parsed.l4) && shownProse(parsed.links) && (isNoVerse ? quoted : lower >= 2);
 }
 
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
@@ -342,7 +377,10 @@ export function listDecisionsWithoutLayers(
     const arr = obj[key];
     if (!Array.isArray(arr)) continue;
     arr.forEach((raw, i) => {
-      const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+      // WALL-17702 A.5: ignore stray non-object array elements (e.g. stray strings from a reader);
+      // never send a stray string back or default it to DEFENDER.
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+      const r = raw as Record<string, unknown>;
       // W3 Point 3 (WALL-17495 / WALL-17493 #2): skip a P6 items[] object whose answers are all null.
       if (key === 'items' && p6ItemAnswerKeys.some(k => k in r)) {
         const hasNonNullAnswer = p6ItemAnswerKeys.some(k => {
@@ -649,7 +687,7 @@ export function listGrantsWithoutLayers(replyText: string): string[] {
     n++;
     const next = lines[i + 1] || '';
     const parsed = parseGrantLayersLine(next);
-    if (!parsed || !hasValidDecisionLayers(parsed, true)) missing.push(`grant line ${n}`);
+    if (!parsed || !hasValidGrantLayers(parsed)) missing.push(`grant line ${n}`);
   });
   return missing;
 }
@@ -720,7 +758,7 @@ export function mergeGrantsLayersSendBackReply(
       const t = lineOrObj.trim();
       if (!t || /^NONE$/i.test(t)) return;
       const parsed = parseGrantLayersLine(t);
-      if (parsed && hasValidDecisionLayers(parsed, true)) {
+      if (parsed && hasValidGrantLayers(parsed)) {
         candById.set(key, formatGrantLayersLine(parsed));
       }
       return;
@@ -804,7 +842,7 @@ export function mergeGrantsLayersSendBackReply(
         pendingId = null;
       } else {
         const parsed = parseGrantLayersLine(line);
-        if (parsed && hasValidDecisionLayers(parsed, true)) {
+        if (parsed && hasValidGrantLayers(parsed)) {
           standaloneValidLayers.push(formatGrantLayersLine(parsed));
         }
       }
@@ -858,7 +896,7 @@ export function splitGrantsByValidLayers(replyText: string): {
     n++;
     const next = lines[i + 1] || '';
     const parsed = parseGrantLayersLine(next);
-    if (parsed && hasValidDecisionLayers(parsed, true)) {
+    if (parsed && hasValidGrantLayers(parsed)) {
       validOut.push(line, next);
       i++;
     } else {
