@@ -1048,7 +1048,7 @@ test('P132-7 (WALL-18060 limit c -- Plan D cure check): LINK_QUESTION cure requi
   assert.equal(bogusCuredLedger[0].count, 1);
 });
 
-test('P132-8 (WALL-18066 #3): computeLowerLayersShown rejects [L1] NOT LAID and [L3] NOT LAID even when a verse ref is mentioned', () => {
+test('P132-8 (WALL-18066 #3 & WALL-18071 #1(g)): computeLowerLayersShown rejects NOT LAID lines while keeping a subsequent real layer line', () => {
   const notLaidBlock = [
     'CLAIM 1',
     '[L1] NOT LAID -- Romans 1:3 was mentioned elsewhere, not quoted here.',
@@ -1065,19 +1065,23 @@ test('P132-8 (WALL-18066 #3): computeLowerLayersShown rejects [L1] NOT LAID and 
   assert.equal(auditNotLaid.has_l3, false);
   assert.equal(auditNotLaid.computed_lower_layers, 0);
 
-  const validBlock = [
+  // WALL-18071 #1(g): first line NOT LAID + second line lays a real layer -> counts the real layer across [L1], [L2], [L3]
+  const mixedBlock = [
     'CLAIM 2',
+    '[L1] NOT LAID for the opening premise.',
     '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
-    '[L2] NOT LAID',
+    '[L2] NOT LAID for the first term.',
+    '[L2] sperma (G4690) seed, offspring.',
+    '[L3] NOT LAID for the first witness.',
     '[L3] Acts 2:30 "of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"',
     '[L4] Therefore Davidic descent runs through fleshly seed.',
   ].join('\n');
-  const auditValid = computeLowerLayersShown(
-    validBlock,
+  const auditMixed = computeLowerLayersShown(
+    mixedBlock,
     'Therefore Davidic descent runs through fleshly seed.',
   );
-  assert.equal(auditValid.has_l1, true);
-  assert.equal(auditValid.has_l2, false);
-  assert.equal(auditValid.has_l3, true);
-  assert.equal(auditValid.computed_lower_layers, 2);
+  assert.equal(auditMixed.has_l1, true);
+  assert.equal(auditMixed.has_l2, true);
+  assert.equal(auditMixed.has_l3, true);
+  assert.equal(auditMixed.computed_lower_layers, 3);
 });
