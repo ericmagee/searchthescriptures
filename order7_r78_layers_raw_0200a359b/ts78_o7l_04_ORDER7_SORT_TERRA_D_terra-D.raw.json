@@ -1,0 +1,23 @@
+{
+  "tag": "ts78_o7l_04_ORDER7_SORT_TERRA_D_terra-D",
+  "seq": 4,
+  "stage": "ORDER7_SORT_TERRA_D",
+  "seat": "terra-D",
+  "model": "gpt-6.1-terra",
+  "messages_sha256_16": "38bb0c86d0ea346f",
+  "messages_bytes": 10330,
+  "usage": {
+    "model_key": "gpt-6.1-terra",
+    "prompt_tokens_total": 2491,
+    "uncached_input_tokens": 2491,
+    "cache_read_tokens": 0,
+    "output_tokens": 1008,
+    "reasoning_tokens": 423,
+    "elapsed_ms": 13688,
+    "finish_reason": "stop",
+    "cost_usd": 0.007531
+  },
+  "cumulative_usd": 0.012571,
+  "raw_text": "{\n  \"items\": [\n    {\n      \"num\": 1,\n      \"sort\": \"OTHER\",\n      \"person\": \"NONE\",\n      \"layers\": {\n        \"l1\": \"Luke 1:35 \\\"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n        \"l2\": \"pneûma (G4151), noun: breath, breeze, human spirit or disposition, angel, demon, God, Christ's spirit, or the Holy Spirit; gennáō (G1080), verb: procreate of a father or, by extension, of a mother; figuratively regenerate\",\n        \"l3\": \"Luke 1:34 \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\n        \"links\": {\n          \"l1\": \"The row names God's power in connection with the birth, not a person's house or line.\",\n          \"l2\": \"The supplied ranges include spirit and procreation, rather than stating a named person's lineage.\",\n          \"l3\": \"Mary's words concern knowing a man, not a named person's house or line.\"\n        },\n        \"l4\": \"OTHER: the fact concerns whether a man's begetting is excluded, not a named person's lineage.\"\n      },\n      \"note\": \"NONE\"\n    },\n    {\n      \"num\": 2,\n      \"sort\": \"LINE\",\n      \"person\": \"Mary\",\n      \"layers\": {\n        \"l1\": \"Luke 1:27 \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name was Mary.\\\"\",\n        \"l2\": \"NOT LAID\",\n        \"l3\": \"Romans 1:3 \\\"which was made of the seed of David according to the flesh;\\\"; Galatians 4:4 \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"; Luke 1:42 \\\"Blessed art thou among women, and blessed is the fruit of thy womb.\\\"\",\n        \"links\": {\n          \"l1\": \"The row names Joseph with the house of David but does not say that Mary is of that house.\",\n          \"l3\": \"The rows speak of David's seed, a woman, and the fruit of the womb, but do not say that Mary is of David's house.\"\n        },\n        \"l4\": \"LINE: the fact concerns Mary's house, but the laid rows do not say she is of David's house.\"\n      },\n      \"note\": \"NONE\"\n    }\n  ]\n}",
+  "at": "2026-12-24T13:56:27.686Z"
+}

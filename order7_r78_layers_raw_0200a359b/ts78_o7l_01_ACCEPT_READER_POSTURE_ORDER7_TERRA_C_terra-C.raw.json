@@ -1,0 +1,23 @@
+{
+  "tag": "ts78_o7l_01_ACCEPT_READER_POSTURE_ORDER7_TERRA_C_terra-C",
+  "seq": 1,
+  "stage": "ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+  "seat": "terra-C",
+  "model": "gpt-6.1-terra",
+  "messages_sha256_16": "c046048e56b88299",
+  "messages_bytes": 6484,
+  "usage": {
+    "model_key": "gpt-6.1-terra",
+    "prompt_tokens_total": 1520,
+    "uncached_input_tokens": 1520,
+    "cache_read_tokens": 0,
+    "output_tokens": 186,
+    "reasoning_tokens": 37,
+    "elapsed_ms": 3614,
+    "finish_reason": "stop",
+    "cost_usd": 0.00245
+  },
+  "cumulative_usd": 0.00245,
+  "raw_text": "R1. I will use only the permitted sources and suspend outside knowledge.\nR2. I will read each line in its full context, not rely on word counting.\nR3. I will apply the four layers and their stated requirements.\nR4. I will quote exactly and will not fill gaps or invent grounds.\nR5. I will apply only the rules given.\nR6. I will scrutinize both sides equally.\nR7. I will give no verdict or preference.\nR8. I will resolve disagreements using the specified words and rules.\nR9. I will answer every required item in the requested form.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "at": "2026-12-24T13:56:13.957Z"
+}
