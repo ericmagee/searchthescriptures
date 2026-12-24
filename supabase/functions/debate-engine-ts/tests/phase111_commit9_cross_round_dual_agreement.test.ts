@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 
 import {
   dualReaderCrossRoundAgreementEnabled,
+  isValidVerifiedCuringQuote,
   matchDualReaderEntries,
   resolveEffectiveCanonicalChecklist,
+  validateCardsDeterministic,
   type BadTestimonyEntry,
   type Phase2LedgerEntry,
 } from '../core/bad_testimony_dashboard.ts';
@@ -187,18 +189,34 @@ test('C9-2: switch ON joins same-reading cross-round/cross-quote dual findings a
     assert.deepEqual(ledRun78[0].laid_in_rounds, ['DR1', 'DR3']);
     assert.equal(ledRun78[0].backup_objected, undefined);
 
-    // P3 REVISE to CURED after Luna's P2 objection also cannot downgrade a dual-solo-agreed entry
+    // Commit 9 F1 (WALL-17681): P3 REVISE to CURED with a VERIFIED later-round curing quote of that side
+    // (distinct from the charged line, laid in DR2/DR3 <= afterRound) is KEPT and entered CORRECTED_BY_SIDE (count 0).
     const gRevisedCured: BadTestimonyEntry = {
       ...gDr1,
       orig_step1_idx: 0,
       status_at_close: 'CURED',
-      curing_quote: 'Closing restatement of Mary Davidic line.',
+      curing_quote: 'Challenger defends virgin conception and Mary Davidic flesh line in DR2.',
     };
     const ledRevised = matchDualReaderEntries([gRevisedCured], [lDr3], [], 3, SYNTH_ROUNDS, cl, null, null, [gDr1]);
     assert.equal(ledRevised.length, 1);
-    assert.equal(ledRevised[0].status, 'OPEN');
-    assert.equal(ledRevised[0].count, 1);
+    assert.equal(ledRevised[0].status, 'CORRECTED_BY_SIDE');
+    assert.equal(ledRevised[0].count, 0);
     assert.equal(ledRevised[0].link_id, 'C4');
+    assert.equal(ledRevised[0].response_quote, gRevisedCured.curing_quote);
+
+    // P3 REVISE to CURED with an INVALID curing quote (e.g. self-identical or future round DR4 > afterRound=3)
+    // is NOT kept and still enters OPEN, count=1.
+    const gBadCured: BadTestimonyEntry = {
+      ...gDr1,
+      orig_step1_idx: 0,
+      status_at_close: 'CURED',
+      curing_quote: gDr1.quote,
+    };
+    const ledBadCured = matchDualReaderEntries([gBadCured], [lDr3], [], 3, SYNTH_ROUNDS, cl, null, null, [gDr1]);
+    assert.equal(ledBadCured.length, 1);
+    assert.equal(ledBadCured[0].status, 'OPEN');
+    assert.equal(ledBadCured[0].count, 1);
+    assert.equal(ledBadCured[0].link_id, 'C4');
   });
 });
 
@@ -370,17 +388,167 @@ test('C9-6: 2-entry same-link P3 CURED downgrade does not steal exact-quote Luna
       curing_quote: 'Defender link 1 restatement in CR3.',
     };
 
-    // Case A: P3 withdraws b1 and revises b2 to CURED -> blind dual agreement still enters 1 OPEN row, 0 DISPUTED.
+    // Case A (Commit 9 F1 WALL-17681): P3 withdraws b1 and revises b2 to CURED with verified later CR3 quote ->
+    // b2Cured enters CORRECTED_BY_SIDE (count 0), consuming exact-quote l2; withdrawn b1 has no remaining Luna match.
     const ledA = matchDualReaderEntries([b2Cured], [l2], [], 3, SYNTH_ROUNDS, cl, null, null, [b1, b2]);
-    assert.equal(ledA.filter(e => e.status === 'OPEN').length, 1);
+    assert.equal(ledA.filter(e => e.status === 'CORRECTED_BY_SIDE').length, 1);
+    assert.equal(ledA.filter(e => e.status === 'CORRECTED_BY_SIDE')[0].count, 0);
+    assert.equal(ledA.filter(e => e.status === 'OPEN').length, 0);
     assert.equal(ledA.filter(e => e.status === 'DISPUTED').length, 0);
-    assert.equal(ledA.filter(e => e.status === 'CORRECTED_BY_SIDE').length, 0);
 
-    // Case B: P3 keeps b1 OPEN and revises b2 to CURED -> 1 OPEN row, 0 DISPUTED, 0 CORRECTED_BY_SIDE.
+    // Case B (Commit 9 F1 WALL-17681): P3 keeps b1 OPEN and revises b2 to CURED with verified later CR3 quote ->
+    // b2Cured consumes exact-quote l2 as CORRECTED_BY_SIDE (count 0); solo b1Kept stays DISPUTED (count 0); 0 OPEN.
     const b1Kept: BadTestimonyEntry = { ...b1, orig_step1_idx: 0 };
     const ledB = matchDualReaderEntries([b1Kept, b2Cured], [l2], [], 3, SYNTH_ROUNDS, cl, null, null, [b1, b2]);
-    assert.equal(ledB.filter(e => e.status === 'OPEN').length, 1);
-    assert.equal(ledB.filter(e => e.status === 'DISPUTED').length, 0);
-    assert.equal(ledB.filter(e => e.status === 'CORRECTED_BY_SIDE').length, 0);
+    assert.equal(ledB.filter(e => e.status === 'CORRECTED_BY_SIDE').length, 1);
+    assert.equal(ledB.filter(e => e.status === 'CORRECTED_BY_SIDE')[0].count, 0);
+    assert.equal(ledB.filter(e => e.status === 'OPEN').length, 0);
+    assert.equal(ledB.filter(e => e.status === 'DISPUTED').length, 1);
+    assert.equal(ledB.filter(e => e.status === 'DISPUTED')[0].count, 0);
   });
+});
+
+test('C9-7 (WALL-17681 F1 + #5950 #1): symmetric DEFENDER & CHALLENGER verified CURED vs WITHDRAW + self-identical CURED guard', () => {
+  const cl = resolveEffectiveCanonicalChecklist(SYNTH_ROUNDS);
+  withCrossRoundSwitch('true', () => {
+    // 1) Symmetric DEFENDER case: blind P1 dual agreement on D1 (CR1), P3 marks CURED with CR2 own line -> CORRECTED_BY_SIDE count 0
+    const defBlind = mkEntry({
+      side: 'DEFENDER',
+      round: 'CR1',
+      class: 'CLASS 1',
+      step1_idx: 0,
+      quote: 'Defender link 1 line in CR1.',
+    });
+    const defLuna = mkEntry({
+      side: 'DEFENDER',
+      round: 'CR1',
+      class: 'CLASS 1',
+      quote: 'Defender link 1 line in CR1.',
+    });
+    const defCured: BadTestimonyEntry = {
+      ...defBlind,
+      orig_step1_idx: 0,
+      status_at_close: 'CURED',
+      curing_quote: 'Defender link 1 restatement in CR2.',
+    };
+    const defCuredLed = matchDualReaderEntries([defCured], [defLuna], [], 2, SYNTH_ROUNDS, cl, null, null, [defBlind]);
+    assert.equal(defCuredLed.length, 1);
+    assert.equal(defCuredLed[0].side, 'DEFENDER');
+    assert.equal(defCuredLed[0].status, 'CORRECTED_BY_SIDE');
+    assert.equal(defCuredLed[0].count, 0);
+    assert.equal(defCuredLed[0].response_quote, 'Defender link 1 restatement in CR2.');
+
+    // DEFENDER P3 WITHDRAW still enters OPEN, count 1!
+    const defWithdrawLed = matchDualReaderEntries([], [defLuna], [], 2, SYNTH_ROUNDS, cl, null, null, [defBlind]);
+    assert.equal(defWithdrawLed.length, 1);
+    assert.equal(defWithdrawLed[0].side, 'DEFENDER');
+    assert.equal(defWithdrawLed[0].status, 'OPEN');
+    assert.equal(defWithdrawLed[0].count, 1);
+
+    // 2) Symmetric CHALLENGER case: blind P1 dual agreement on C4 (DR1/DR3), P3 marks CURED with DR2 own line -> CORRECTED_BY_SIDE count 0
+    const chalBlind = mkEntry({
+      side: 'CHALLENGER',
+      round: 'DR1',
+      class: 'CLASS 1',
+      step1_idx: 0,
+      quote: "Since he is David's fruit, and Links 1 to 3 place his conception in a virgin by the Holy Ghost, I infer that David's line reached his flesh through Mary.",
+    });
+    const chalLuna = mkEntry({
+      side: 'CHALLENGER',
+      round: 'DR3',
+      class: 'CLASS 1',
+      quote: "The human source of flesh these rows leave is his mother, so I infer that David's line came through her.",
+    });
+    const chalCured: BadTestimonyEntry = {
+      ...chalBlind,
+      orig_step1_idx: 0,
+      status_at_close: 'CURED',
+      curing_quote: 'Challenger defends virgin conception and Mary Davidic flesh line in DR2.',
+    };
+    const chalCuredLed = matchDualReaderEntries([chalCured], [chalLuna], [], 3, SYNTH_ROUNDS, cl, null, null, [chalBlind]);
+    assert.equal(chalCuredLed.length, 1);
+    assert.equal(chalCuredLed[0].side, 'CHALLENGER');
+    assert.equal(chalCuredLed[0].status, 'CORRECTED_BY_SIDE');
+    assert.equal(chalCuredLed[0].count, 0);
+    assert.equal(chalCuredLed[0].response_quote, chalCured.curing_quote);
+
+    // CHALLENGER P3 WITHDRAW still enters OPEN, count 1!
+    const chalWithdrawLed = matchDualReaderEntries([], [chalLuna], [], 3, SYNTH_ROUNDS, cl, null, null, [chalBlind]);
+    assert.equal(chalWithdrawLed.length, 1);
+    assert.equal(chalWithdrawLed[0].side, 'CHALLENGER');
+    assert.equal(chalWithdrawLed[0].status, 'OPEN');
+    assert.equal(chalWithdrawLed[0].count, 1);
+  });
+
+  // 3) #5950 #1 + isValidVerifiedCuringQuote edge guards (both sides):
+  //    reject self-identical, substring slice, earlier-round, and other-side curing quotes;
+  //    accept strictly later same-round and later-round own-side curing quotes.
+  const sameRoundTestRounds = {
+    ...SYNTH_ROUNDS,
+    CR1: 'Earlier preamble sentence in CR1.\nDefender link 1 line in CR1.\nLater same-round retraction in CR1.',
+  };
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR1', 'Defender link 1 line in CR1.', 'Defender link 1 line in CR1.', sameRoundTestRounds),
+    false,
+    'self-identical curing_quote must be rejected',
+  );
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR1', 'Defender link 1 line in CR1.', 'Defender link 1 line', sameRoundTestRounds),
+    false,
+    'substring of charged quote must be rejected',
+  );
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR1', 'Defender link 1 line in CR1.', 'Earlier preamble sentence in CR1.', sameRoundTestRounds),
+    false,
+    'earlier line in same round must be rejected',
+  );
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR2', 'Defender link 1 restatement in CR2.', 'Defender link 1 line in CR1.', sameRoundTestRounds),
+    false,
+    'earlier round line must be rejected',
+  );
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR1', 'Defender link 1 line in CR1.', 'Challenger defends virgin conception and Mary Davidic flesh line in DR2.', sameRoundTestRounds),
+    false,
+    'other side line must be rejected',
+  );
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR1', 'Defender link 1 line in CR1.', 'Later same-round retraction in CR1.', sameRoundTestRounds),
+    true,
+    'strictly later line in same round is accepted',
+  );
+  assert.equal(
+    isValidVerifiedCuringQuote('DEFENDER', 'CR1', 'Defender link 1 line in CR1.', 'Defender link 1 restatement in CR2.', sameRoundTestRounds, 2),
+    true,
+    'later round own-side line is accepted',
+  );
+
+  // validateCardsDeterministic rejects self-identical CURED (#5950 #1) on BOTH sides!
+  const selfIdenticalVal = validateCardsDeterministic(
+    [
+      mkEntry({
+        side: 'DEFENDER',
+        round: 'CR1',
+        class: 'CLASS 1',
+        status_at_close: 'CURED',
+        quote: 'Defender link 1 line in CR1.',
+        curing_quote: 'Defender link 1 line in CR1.',
+      }),
+      mkEntry({
+        side: 'CHALLENGER',
+        round: 'DR1',
+        class: 'CLASS 1',
+        status_at_close: 'CURED',
+        quote: 'Mary conceived without a man.',
+        curing_quote: 'Mary conceived without a man.',
+      }),
+    ],
+    sameRoundTestRounds,
+    new Map(),
+  );
+  assert.equal(selfIdenticalVal.kept_count, 0);
+  assert.deepEqual(
+    selfIdenticalVal.rejected.map(r => r.reject_code),
+    ['CURED_WITHOUT_VALID_CURING_QUOTE', 'CURED_WITHOUT_VALID_CURING_QUOTE'],
+  );
 });

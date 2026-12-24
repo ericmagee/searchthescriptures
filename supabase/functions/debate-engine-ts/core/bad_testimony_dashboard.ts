@@ -3521,17 +3521,14 @@ export function validateCardsDeterministic(
     }
 
     const cq = e.curing_quote ? String(e.curing_quote) : '';
-    const ncq = normText(cq);
     if (closeState === 'CURED') {
-      const openIdx = ownKeys.indexOf(openRk);
-      const scanKeys = ownKeys.slice(openIdx);
-      const cqValid = Boolean(
-        cq &&
-          ncq &&
-          scanKeys.some(k => {
-            const rt = String(rounds?.[k] || '');
-            return rt.includes(cq) || normText(rt).includes(ncq);
-          }),
+      const chargedRk = ownKeys.indexOf(rk) >= ownKeys.indexOf(openRk) ? rk : openRk;
+      const cqValid = isValidVerifiedCuringQuote(
+        side as BadTestimonySide,
+        chargedRk,
+        q,
+        cq,
+        rounds,
       );
       if (!cqValid) {
         reject('CURED_WITHOUT_VALID_CURING_QUOTE');
@@ -6258,6 +6255,59 @@ function normCanonicalLinkId(linkId: string | null | undefined): string | null {
   return s || null;
 }
 
+/**
+ * Commit 9 F1 (`WALL-17681`) + `#5950 #1`: verifies that `curingQuote` is (1) that side's own line,
+ * (2) NOT the charged line itself (neither equal nor a substring slice of the charged quote), and
+ * (3) laid strictly LATER than the charged line (either in a later round of that side up to
+ * `maxAfterRound`, or strictly after the charged line's end offset within the same round).
+ */
+export function isValidVerifiedCuringQuote(
+  side: BadTestimonySide,
+  chargedRound: BadTestimonyRoundKey,
+  chargedQuote: string,
+  curingQuote: string | null | undefined,
+  rounds: Record<string, string | null | undefined>,
+  maxAfterRound?: 2 | 3 | 4,
+): boolean {
+  const cq = String(curingQuote || '').trim();
+  const ncq = normText(cq);
+  const q = String(chargedQuote || '').trim();
+  const nq = normText(q);
+  if (!cq || !ncq) return false;
+  if (nq && (ncq === nq || nq.includes(ncq))) return false;
+
+  const ownKeys = SIDE_ROUNDS[side];
+  const chargedIdx = ownKeys.indexOf(chargedRound);
+  if (chargedIdx < 0) return false;
+  const maxOrd = maxAfterRound ?? 4;
+
+  // 1) Check strictly later rounds of the same side (within maxAfterRound).
+  for (let i = chargedIdx + 1; i < ownKeys.length; i++) {
+    const k = ownKeys[i];
+    if ((PHASE2_ROUND_ORDER[k] || 99) > maxOrd) continue;
+    const rt = String(rounds?.[k] || '');
+    if (rt && (rt.includes(cq) || normText(rt).includes(ncq))) return true;
+  }
+
+  // 2) Check strictly AFTER the charged line within the same round (never at or before it).
+  if ((PHASE2_ROUND_ORDER[chargedRound] || 99) <= maxOrd) {
+    const sameRoundRaw = String(rounds?.[chargedRound] || '');
+    if (sameRoundRaw) {
+      const rawQIdx = q ? sameRoundRaw.indexOf(q) : -1;
+      if (rawQIdx >= 0) {
+        const tailRaw = sameRoundRaw.slice(rawQIdx + q.length);
+        if (tailRaw.includes(cq) || normText(tailRaw).includes(ncq)) return true;
+      } else if (nq) {
+        const normSame = normText(sameRoundRaw);
+        const normQIdx = normSame.indexOf(nq);
+        if (normQIdx >= 0 && normSame.slice(normQIdx + nq.length).includes(ncq)) return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 function isEntryMismatchLedgerRow(ex: Phase2LedgerEntry): boolean {
   return (
     ex.status === 'DISPUTED' &&
@@ -6516,15 +6566,79 @@ export function matchDualReaderEntries(
   const hasExistingMismatch = (side: BadTestimonySide, quote: string): boolean =>
     Boolean(findExistingMismatch(side, quote));
 
-  // Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): when switch is ON, protect any blind P1
-  // GLM OPEN entry that already independently matched Luna (in P1 or prior Luna-solo mismatch)
-  // from being removed or downgraded by Luna's P2 objection / GLM's P3 send-back withdrawal.
+  // Commit 9 (`WALL-17515 item (a)` / `WALL-17546`) + Commit 9 F1 (`WALL-17681`):
+  // - When switch is ON, protect any blind P1 GLM OPEN entry that already independently matched Luna
+  //   (in P1 or prior Luna-solo mismatch) from being removed by Luna's P2 objection / GLM's P3 WITHDRAW.
+  // - F1 (`WALL-17681`): when GLM in P3 marks that entry `CURED` with a VERIFIED later-line curing quote
+  //   (that side's own line, laid later than the charged line and not the charged line itself), KEEP the
+  //   `CURED` so it enters `CORRECTED_BY_SIDE` (count 0) instead of discarding the side's own correction!
+  //   A P3 `WITHDRAW` or an unverified/self-identical/earlier `CURED` still takes nothing off.
   let effectiveGlmStanding: BadTestimonyEntry[] = glmStanding;
+  const verifiedDualCuredEntries = new Set<BadTestimonyEntry>();
   if (dualStepMatchEnabled && Array.isArray(glmBlindStep1) && glmBlindStep1.length > 0) {
     effectiveGlmStanding = [...glmStanding];
-    for (const b of glmBlindStep1) {
+    const curedConsumedLunaIdxs = new Set<number>();
+    const blindHandledByVerifiedCure = new Set<number>();
+
+    // Pass 1: identify P3 CURED entries with verified later-line curing quotes and reserve their Luna twins
+    // so a separate withdrawn blind entry on the same link does not steal the cured entry's Luna match.
+    for (let bi = 0; bi < glmBlindStep1.length; bi++) {
+      const b = glmBlindStep1[bi];
       if (!isOpenCloseState(b.status_at_close)) continue;
       if (!isEntryAlreadyDualSoloAgreed(b, lunaFirstReading, ledger, afterRound, rounds, effectiveChecklist)) {
+        continue;
+      }
+      const bStep1Idx = typeof b.step1_idx === 'number' ? b.step1_idx : null;
+      if (bStep1Idx === null) continue;
+      const curedRev = effectiveGlmStanding.find(
+        e => e.orig_step1_idx === bStep1Idx && !isOpenCloseState(e.status_at_close),
+      );
+      if (
+        curedRev &&
+        isValidVerifiedCuringQuote(
+          curedRev.side,
+          curedRev.round,
+          curedRev.quote,
+          curedRev.curing_quote,
+          rounds,
+          afterRound,
+        )
+      ) {
+        verifiedDualCuredEntries.add(curedRev);
+        blindHandledByVerifiedCure.add(bi);
+        const exactLunaIdx = lunaFirstReading.findIndex(
+          (l, idx) =>
+            !curedConsumedLunaIdxs.has(idx) &&
+            l.side === curedRev.side &&
+            l.class === curedRev.class &&
+            isOpenCloseState(l.status_at_close) &&
+            quotesContainEachOther(curedRev.quote, l.quote),
+        );
+        if (exactLunaIdx >= 0) {
+          curedConsumedLunaIdxs.add(exactLunaIdx);
+        } else {
+          const cBound = resolveLinkIdForQuotedLine(curedRev.side, curedRev.round, curedRev.quote, rounds, effectiveChecklist);
+          const cLinkId = normCanonicalLinkId(cBound.link_id);
+          if (cLinkId) {
+            const stepLunaIdx = lunaFirstReading.findIndex((l, idx) => {
+              if (curedConsumedLunaIdxs.has(idx)) return false;
+              if (l.side !== curedRev.side || l.class !== curedRev.class || !isOpenCloseState(l.status_at_close)) return false;
+              const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+              return normCanonicalLinkId(lBound.link_id) === cLinkId;
+            });
+            if (stepLunaIdx >= 0) curedConsumedLunaIdxs.add(stepLunaIdx);
+          }
+        }
+      }
+    }
+
+    // Pass 2: restore any remaining dual-solo-agreed blind P1 entries that P3 withdrew or gave an invalid CURED.
+    const remainingLunaForRestore = lunaFirstReading.filter((_, idx) => !curedConsumedLunaIdxs.has(idx));
+    for (let bi = 0; bi < glmBlindStep1.length; bi++) {
+      if (blindHandledByVerifiedCure.has(bi)) continue;
+      const b = glmBlindStep1[bi];
+      if (!isOpenCloseState(b.status_at_close)) continue;
+      if (!isEntryAlreadyDualSoloAgreed(b, remainingLunaForRestore, ledger, afterRound, rounds, effectiveChecklist)) {
         continue;
       }
       const bBound = resolveLinkIdForQuotedLine(b.side, b.round, b.quote, rounds, effectiveChecklist);
@@ -6566,8 +6680,9 @@ export function matchDualReaderEntries(
   const exactQuoteReservedLunaIdxs = new Set<number>();
   if (dualStepMatchEnabled) {
     for (const g of effectiveGlmStanding) {
-      if (!isOpenCloseState(g.status_at_close)) continue;
-      if (isAlreadyEntered(g.side, g.round, g.quote, true)) continue;
+      const isVerifiedDualCured = verifiedDualCuredEntries.has(g);
+      if (!isOpenCloseState(g.status_at_close) && !isVerifiedDualCured) continue;
+      if (isAlreadyEntered(g.side, g.round, g.quote, isOpenCloseState(g.status_at_close))) continue;
       const exactIdx = lunaFirstReading.findIndex(
         (l, idx) =>
           !exactQuoteReservedLunaIdxs.has(idx) &&
@@ -6585,8 +6700,94 @@ export function matchDualReaderEntries(
     const gLinkId = normCanonicalLinkId(bound.link_id);
     if (isAlreadyEntered(g.side, g.round, g.quote, isOpenCloseState(g.status_at_close))) continue;
 
-    // Self-corrected before entry (`Part Three #2` + Item 9): match readers by strict containment ONLY.
+    // Self-corrected before entry (`Part Three #2` + Item 9 + Commit 9 F1 `WALL-17681`):
     if (!isOpenCloseState(g.status_at_close)) {
+      if (dualStepMatchEnabled && verifiedDualCuredEntries.has(g)) {
+        // Consume the matching blind Luna OPEN sighting (exact quote first, then same step)
+        // so the verified side-correction enters cleanly as CORRECTED_BY_SIDE (count 0) with 0 spurious DISPUTED rows.
+        let curedLunaIdx = lunaFirstReading.findIndex(
+          (l, idx) =>
+            !matchedLunaIdxs.has(idx) &&
+            l.side === g.side &&
+            l.class === g.class &&
+            isOpenCloseState(l.status_at_close) &&
+            quotesContainEachOther(g.quote, l.quote),
+        );
+        if (curedLunaIdx < 0 && gLinkId) {
+          curedLunaIdx = lunaFirstReading.findIndex(
+            (l, idx) =>
+              !matchedLunaIdxs.has(idx) &&
+              !exactQuoteReservedLunaIdxs.has(idx) &&
+              l.side === g.side &&
+              l.class === g.class &&
+              isOpenCloseState(l.status_at_close) &&
+              normCanonicalLinkId(lunaBounds[idx]?.link_id) === gLinkId,
+          );
+        }
+        const curedLuna = curedLunaIdx >= 0 ? lunaFirstReading[curedLunaIdx] : null;
+        const curedLunaBound = curedLunaIdx >= 0 ? lunaBounds[curedLunaIdx] : null;
+        if (curedLunaIdx >= 0) matchedLunaIdxs.add(curedLunaIdx);
+
+        const existingMismatchForVerifiedCure =
+          findExistingMismatch(g.side, g.quote) ??
+          (curedLuna ? findExistingMismatch(curedLuna.side, curedLuna.quote) : undefined) ??
+          (gLinkId ? findExistingMismatchByStep(g.side, gLinkId, g.class, 'LUNA_SOLO') : undefined);
+        const curedLaid = curedLuna
+          ? mergeLaidSightings(
+              [g.round],
+              [g.quote],
+              [bound.line_pos],
+              curedLuna.round,
+              curedLuna.quote,
+              curedLunaBound?.line_pos ?? 0,
+            )
+          : { laid_in_rounds: [g.round], laid_quotes: [g.quote], laid_line_positions: [bound.line_pos] };
+
+        if (existingMismatchForVerifiedCure) {
+          const mergedPrior = mergeLaidSightings(
+            existingMismatchForVerifiedCure.laid_in_rounds,
+            existingMismatchForVerifiedCure.laid_quotes,
+            existingMismatchForVerifiedCure.laid_line_positions,
+            g.round,
+            g.quote,
+            bound.line_pos,
+          );
+          existingMismatchForVerifiedCure.status = 'CORRECTED_BY_SIDE';
+          existingMismatchForVerifiedCure.dispute_kind = null;
+          existingMismatchForVerifiedCure.dispute_note = null;
+          existingMismatchForVerifiedCure.count = 0;
+          existingMismatchForVerifiedCure.response_quote = g.curing_quote;
+          existingMismatchForVerifiedCure.link_id = bound.link_id;
+          existingMismatchForVerifiedCure.laid_in_rounds = mergedPrior.laid_in_rounds;
+          existingMismatchForVerifiedCure.laid_quotes = mergedPrior.laid_quotes;
+          existingMismatchForVerifiedCure.laid_line_positions = mergedPrior.laid_line_positions;
+          if (g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
+            existingMismatchForVerifiedCure.bound_from_dr3 = true;
+          }
+          continue;
+        }
+        ledger.push({
+          num: nextNum++,
+          side: g.side,
+          round: g.round,
+          entered_after_round: afterRound,
+          line_pos_in_round: bound.line_pos,
+          link_id: bound.link_id,
+          ...(g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
+          quote: g.quote,
+          class: g.class,
+          card: g.card,
+          status: 'CORRECTED_BY_SIDE',
+          dispute_kind: null,
+          count: 0,
+          laid_in_rounds: curedLaid.laid_in_rounds,
+          laid_quotes: curedLaid.laid_quotes,
+          laid_line_positions: curedLaid.laid_line_positions,
+          response_quote: g.curing_quote,
+        });
+        continue;
+      }
+
       const lunaOpenConflictIdx = lunaFirstReading.findIndex(
         (l, idx) =>
           !matchedLunaIdxs.has(idx) &&
