@@ -850,7 +850,9 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
     checklist,
     kjvMap,
   );
-  assert.ok(dFalseNotShown.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes('NOT SHOWN')));
+  assert.ok(
+    dFalseNotShown.some(d => d.code === 'WEIGH_FIRST_MEANING_LAID_BUT_MARKED_NOT_SHOWN' && d.reason.includes('NOT SHOWN')),
+  );
 
   // 3. Both AGREES without both_agree -> bounced; with both_agree -> passes
   const dNoBothAgree = validateWeighFirstCollision(
@@ -869,7 +871,7 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
     checklist,
     kjvMap,
   );
-  assert.ok(dNoBothAgree.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes('both_agree')));
+  assert.ok(dNoBothAgree.some(d => d.code === 'WEIGH_FIRST_FIELD_LEFT_EMPTY' && d.reason.includes('both_agree')));
 
   const defFooting = [
     {

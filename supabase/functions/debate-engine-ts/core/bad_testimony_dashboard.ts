@@ -8,22 +8,28 @@ import {
   E4L_L2_NA_SENTINEL_RE,
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
+  FIELD_LEFT_EMPTY_LABEL,
   judgesWeighFirstOverrideEnabled,
+  MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL,
   overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULED_AGAINST_WITHOUT_ROW_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
   UNFOOTED_WITHOUT_PART_LABEL,
+  VERSE_NOT_OF_THIS_COLLISION_LABEL,
 } from './panel_pipeline.ts';
 export {
   AGREES_WITHOUT_FOOTING_LABEL,
   ANSWER_ROWS_NOT_SHOWN_LABEL,
+  FIELD_LEFT_EMPTY_LABEL,
   judgesWeighFirstOverrideEnabled,
+  MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL,
   overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULED_AGAINST_WITHOUT_ROW_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
   UNFOOTED_WITHOUT_PART_LABEL,
+  VERSE_NOT_OF_THIS_COLLISION_LABEL,
 };
 import {
   applyReadersLayersRule,
@@ -9840,6 +9846,12 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
       return 'a meaning marked AGREES without valid footing from that side\'s own rounds';
     case 'WEIGH_FIRST_UNFOOTED_WITHOUT_PART':
       return 'a meaning marked UNFOOTED without quoting the unlinked part of the meaning';
+    case 'WEIGH_FIRST_MEANING_LAID_BUT_MARKED_NOT_SHOWN':
+      return 'a side marked NOT SHOWN though it laid an answer or Layer 1 block at that verse';
+    case 'WEIGH_FIRST_VERSE_NOT_OF_THIS_COLLISION':
+      return 'the collision verse is not one of that collision\'s verses';
+    case 'WEIGH_FIRST_FIELD_LEFT_EMPTY':
+      return 'a required weigh-first field was left empty or filled with a placeholder';
     case 'WEIGH_FIRST_RULING_GRADE_DIFFER':
       return 'the meaning ruling and the grade do not agree';
     case 'MISSING_CONCEDE_ANSWER':

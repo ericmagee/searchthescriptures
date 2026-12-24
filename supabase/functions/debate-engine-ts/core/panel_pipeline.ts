@@ -9680,7 +9680,6 @@ function collectLaidVersesAndMetaInRounds(
     let blockLines: string[] = [];
     const flushBlock = () => {
       if (!blockLines.length) return;
-      hasAnswerBlock = true;
       for (const l of blockLines) {
         if (/\[L2\]/i.test(l) && isSubstantiveL2Clause(l.slice(l.search(/\[L2\]/i)))) {
           hasL2 = true;
@@ -9691,6 +9690,7 @@ function collectLaidVersesAndMetaInRounds(
       const blockRefs = extractBlockRefs(sourceText).filter(v => !targetKeySet.has(v.toLowerCase()));
       lastQuotingBlockRefs = blockRefs;
       if (targetIsExplicitAnswer) {
+        hasAnswerBlock = true;
         sawExplicitAnswerBlock = true;
         lastAnswerBlockRefs = blockRefs;
       }
@@ -9764,15 +9764,14 @@ function collectLaidVersesAndMetaInRounds(
         if (inTarget) flushBlock();
         if (matchesTarget && !/^(?:OPPONENT['\u2019]?S\s+|GAPS\s+LEFT\s+OPEN)/i.test(cleanLine)) {
           inTarget = true;
-          targetIsExplicitAnswer =
-            /^ANSWER\b/i.test(cleanLine) || (inAnswerSection && !/^(?:LINK\s+\d+\b|[DC]\d+\b)/i.test(cleanLine));
+          targetIsExplicitAnswer = /^ANSWER\s*:/i.test(cleanLine);
           blockLines = [rawLine];
         } else {
           inTarget = false;
         }
       } else if (isDirectL1TargetHead) {
         inTarget = true;
-        targetIsExplicitAnswer = inAnswerSection;
+        targetIsExplicitAnswer = false;
         blockLines = [rawLine];
       } else if (inTarget) {
         if (!cleanLine && blockLines.some(l => /\[L4\]/i.test(l))) {
@@ -9861,6 +9860,9 @@ export const ROWS_NOT_ANSWERED_LABEL = 'ROWS NOT ANSWERED';
 export const RULED_AGAINST_WITHOUT_ROW_LABEL = 'RULED AGAINST WITHOUT A ROW';
 export const AGREES_WITHOUT_FOOTING_LABEL = 'AGREES WITHOUT FOOTING';
 export const UNFOOTED_WITHOUT_PART_LABEL = 'UNFOOTED WITHOUT THE PART';
+export const MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL = 'MEANING LAID BUT MARKED NOT SHOWN';
+export const VERSE_NOT_OF_THIS_COLLISION_LABEL = 'VERSE NOT OF THIS COLLISION';
+export const FIELD_LEFT_EMPTY_LABEL = 'FIELD LEFT EMPTY';
 export const RULING_AND_GRADE_DIFFER_LABEL = 'RULING AND GRADE DIFFER';
 export const ANSWER_ROWS_NOT_SHOWN_LABEL = ROWS_NOT_ANSWERED_LABEL;
 

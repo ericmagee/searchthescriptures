@@ -6,10 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 import {
   AGREES_WITHOUT_FOOTING_LABEL,
+  FIELD_LEFT_EMPTY_LABEL,
+  MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL,
   ROWS_NOT_ANSWERED_LABEL,
   RULED_AGAINST_WITHOUT_ROW_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
   UNFOOTED_WITHOUT_PART_LABEL,
+  VERSE_NOT_OF_THIS_COLLISION_LABEL,
   WEIGH_FIRST_DRAFT8_RULE,
   WEIGH_FIRST_MEANINGS_SPEC,
   WEIGH_FIRST_ROWS_ANSWERED_SPEC,
@@ -843,7 +846,7 @@ test('P135-7: W4 WALL-18122 H1-H5 guards (false NOT SHOWN on [L1] block, verse o
     cl,
     KJV_FIXTURE,
   );
-  assert.ok(dH1.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes('NOT SHOWN')));
+  assert.ok(dH1.some(d => d.code === 'WEIGH_FIRST_MEANING_LAID_BUT_MARKED_NOT_SHOWN' && d.reason.includes('NOT SHOWN')));
 
   // H2: `verse` outside collision's `verses` (`Luke 1:34` on a `Matthew 1:19` collision) -> must fail!
   const dH2 = validateWeighFirstCollision(
@@ -873,7 +876,9 @@ test('P135-7: W4 WALL-18122 H1-H5 guards (false NOT SHOWN on [L1] block, verse o
     cl,
     KJV_FIXTURE,
   );
-  assert.ok(dH2.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes("not one of that collision's verses")));
+  assert.ok(
+    dH2.some(d => d.code === 'WEIGH_FIRST_VERSE_NOT_OF_THIS_COLLISION' && d.reason.includes("not one of that collision's verses")),
+  );
 
   // H3 + H4: N/A / NONE / NOT LAID / NOT SHOWN count as empty in both_agree, link, why, answer
   const dH4BothAgreeNA = validateWeighFirstCollision(
@@ -903,8 +908,8 @@ test('P135-7: W4 WALL-18122 H1-H5 guards (false NOT SHOWN on [L1] block, verse o
     cl,
     KJV_FIXTURE,
   );
-  assert.ok(dH4BothAgreeNA.some(d => d.code === 'WEIGH_FIRST_AGREES_WITHOUT_FOOTING' && d.reason.includes('empty link')));
-  assert.ok(dH4BothAgreeNA.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes('both_agree is empty')));
+  assert.ok(dH4BothAgreeNA.some(d => d.code === 'WEIGH_FIRST_FIELD_LEFT_EMPTY' && d.reason.includes('empty link')));
+  assert.ok(dH4BothAgreeNA.some(d => d.code === 'WEIGH_FIRST_FIELD_LEFT_EMPTY' && d.reason.includes('both_agree is empty')));
 
   const dH3EmptyWhy = validateWeighFirstCollision(
     {
@@ -932,7 +937,7 @@ test('P135-7: W4 WALL-18122 H1-H5 guards (false NOT SHOWN on [L1] block, verse o
     cl,
     KJV_FIXTURE,
   );
-  assert.ok(dH3EmptyWhy.some(d => d.code === 'WEIGH_FIRST_RULED_AGAINST_WITHOUT_ROW' && d.reason.includes('empty against.why')));
+  assert.ok(dH3EmptyWhy.some(d => d.code === 'WEIGH_FIRST_FIELD_LEFT_EMPTY' && d.reason.includes('empty against.why')));
 
   // H5: DEFENDER laid [L2] paradeigmatizo (G3856) with 0 extra [L3] verse rows -> 0 verse rows owed, passes without rows_answered!
   const dH5OnlyL2 = validateWeighFirstCollision(
@@ -962,4 +967,64 @@ test('P135-7: W4 WALL-18122 H1-H5 guards (false NOT SHOWN on [L1] block, verse o
     KJV_FIXTURE,
   );
   assert.deepEqual(dH5OnlyL2, [], 'H5: [L2]-only answer with 0 marked verse rows must NOT require rows_answered');
+});
+
+test('P135-8: 6ce609410 Item 6 all 8 lack labels + Run 73 DR3/DR4 Matthew 1:19 marked-row fix + missed_half placeholder', () => {
+  // 1. All 8 exact 6ce609410 s3.6 lack labels stamped in canonical order + plain-English faults
+  const ledger = parseJudgeLedgerJson(
+    JSON.stringify({
+      links: [],
+      answer_checks: [{ id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:19', grade: 'MISSES', missed_half: 'NOT SHOWN' }],
+      collisions: [{ id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:19', grade: 'STANDS' }],
+    }),
+  )!;
+  const all8Defects = [
+    { item_id: 'P1', code: 'WEIGH_FIRST_ROWS_NOT_ANSWERED' as const, reason: 'r1' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_RULED_AGAINST_WITHOUT_ROW' as const, reason: 'r2' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_AGREES_WITHOUT_FOOTING' as const, reason: 'r3' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_UNFOOTED_WITHOUT_PART' as const, reason: 'r4' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_MEANING_LAID_BUT_MARKED_NOT_SHOWN' as const, reason: 'r5' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_VERSE_NOT_OF_THIS_COLLISION' as const, reason: 'r6' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_FIELD_LEFT_EMPTY' as const, reason: 'r7' },
+    { item_id: 'P1', code: 'WEIGH_FIRST_RULING_GRADE_DIFFER' as const, reason: 'r8' },
+  ];
+  for (const d of all8Defects) {
+    assert.equal(isWeighFirstFormDefect(d), true);
+    assert.ok(toPlainEnglishV3Fault(d.code).length > 10);
+  }
+  stampUnresolvedWeighFirstLacks(ledger, all8Defects);
+  assert.deepEqual(ledger.collisions[0].weigh_first_lacks, [
+    ROWS_NOT_ANSWERED_LABEL,
+    RULED_AGAINST_WITHOUT_ROW_LABEL,
+    AGREES_WITHOUT_FOOTING_LABEL,
+    UNFOOTED_WITHOUT_PART_LABEL,
+    MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL,
+    VERSE_NOT_OF_THIS_COLLISION_LABEL,
+    FIELD_LEFT_EMPTY_LABEL,
+    RULING_AND_GRADE_DIFFER_LABEL,
+  ]);
+  assert.equal(MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL, 'MEANING LAID BUT MARKED NOT SHOWN');
+  assert.equal(VERSE_NOT_OF_THIS_COLLISION_LABEL, 'VERSE NOT OF THIS COLLISION');
+  assert.equal(FIELD_LEFT_EMPTY_LABEL, 'FIELD LEFT EMPTY');
+
+  // 2. missed_half placeholder ("NOT SHOWN") rejected even without pressedText
+  const dMh = validateWeighFirstAnswerCheck(
+    { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:19', grade: 'MISSES', missed_half: 'NOT SHOWN' },
+    [],
+    {},
+  );
+  assert.ok(dMh.some(d => d.code === 'WEIGH_FIRST_FIELD_LEFT_EMPTY'));
+
+  // 3. Real Run 73 checkpoint: CHALLENGER at Matthew 1:19 gets DR4 C5 ['Deuteronomy 22:24', 'Matthew 1:20']
+  const ts73Path = path.resolve(REPO_ROOT, 'inputs/ts73/checkpoint.json');
+  if (fs.existsSync(ts73Path)) {
+    const raw = JSON.parse(fs.readFileSync(ts73Path, 'utf8'));
+    const rounds = (raw.checkpoint || raw).rounds as Record<string, string>;
+    const chalMeta = extractLaidRowsAtVerse(rounds, 'CHALLENGER', 'Matthew 1:19');
+    assert.equal(chalMeta.has_answer_block, false);
+    assert.deepEqual(chalMeta.marked, ['Deuteronomy 22:24', 'Matthew 1:20']);
+    const defMeta = extractLaidRowsAtVerse(rounds, 'DEFENDER', 'Matthew 1:19');
+    assert.equal(defMeta.has_answer_block, true);
+    assert.deepEqual(defMeta.marked, ['Matthew 1:18', 'Matthew 1:24']);
+  }
 });
