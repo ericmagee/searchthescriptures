@@ -346,7 +346,7 @@ function extractLabelledLinksFromString(raw: string, out: Record<string, string>
 
 /**
  * Shared `WALL-17733 item 2` + `WALL-17749 #5` + `WALL-17753 #1b` + `WALL-17790 #2` + `WALL-17791 R3`
- * `links` reader used across Readers, Enforcers, Final Oversight, and Judges. Coerces a plain object,
+ * `links` reader used across Readers, Enforcers, Final Oversight, Judges, and Order 7. Coerces a plain object,
  * a labelled string (opening at head of string/list item/sentence including possessive `'s`, or anywhere
  * with a colon, for `L1`/`L2`/`L3` and `Layer 1`/`Layer 2`/`Layer 3`), or a labelled string list into
  * `{ l1?, l2?, l3? }`. Returns `null` when no explicit layer link opens.
@@ -426,7 +426,6 @@ function hasValidGrantLayers(
     /\[?[CD]R[1-4]\]?/.test(`${parsed.l1}${parsed.l3}`);
   return shownProse(parsed.l4) && shownProse(parsed.links) && (isNoVerse ? quoted : lower >= 2);
 }
-
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(
   obj: Record<string, unknown>,

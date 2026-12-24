@@ -17,6 +17,7 @@ import {
   buildUserPromptP4Keystone,
   buildUserPromptP5Response,
   buildUserPromptStep1,
+  classifyOrder7SortItemLayers,
   computePhase2ConcedeCounts,
   diffMissedClass1Candidates,
   entriesOverlapSameLine,
@@ -27,7 +28,10 @@ import {
   extractUnnumberedL2Candidates,
   formatDeterministicRefusalNote,
   extractOrder7KeystoneRefs,
+  getEffectiveOrder7KeystoneSystemPrompt,
+  getEffectiveOrder7SortSystemPrompt,
   hasApprovedPartAPrompts,
+  hasValidOrder7Layers,
   injectReaderPostureMessages,
   isOpenCloseState,
   matchDualReaderEntries,
@@ -37,6 +41,7 @@ import {
   normalizeOverlapText,
   normText,
   ORDER7_KEYSTONE_ROW_NOT_FOUND,
+  ORDER7_LINKS_RULE_LINE,
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   p4ReplyNamesPageLine,
@@ -3620,10 +3625,29 @@ export async function runOrder7PostureAndSort(params: {
       }),
     };
   }
+  const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
   if (
     prevDash?.order7_sort &&
     prevDash.order7_sort.facts_hash === factsHash &&
-    prevDash.order7_sort.status === 'COMPLETED'
+    prevDash.order7_sort.status === 'COMPLETED' &&
+    (!enforceOrder7Layers ||
+      (prevDash.order7_sort.layers_enforced === true &&
+        prevDash.order7_sort.facts.every(f => {
+          const allowNoRow = !String(f.rows_laid || '').trim();
+          const cOk =
+            !f.terra_c ||
+            f.terra_c.sort !== 'LINE' ||
+            f.terra_c.not_entered_no_layers === true ||
+            f.terra_c.no_row_laid === true ||
+            hasValidOrder7Layers(f.terra_c.layers, { allowNoRow });
+          const dOk =
+            !f.terra_d ||
+            f.terra_d.sort !== 'LINE' ||
+            f.terra_d.not_entered_no_layers === true ||
+            f.terra_d.no_row_laid === true ||
+            hasValidOrder7Layers(f.terra_d.layers, { allowNoRow });
+          return cOk && dOk;
+        })))
   ) {
     return {
       order7Posture: prevDash.order7_posture ?? null,
@@ -3641,6 +3665,8 @@ export async function runOrder7PostureAndSort(params: {
     warnings,
   });
 
+  const sortSysPrompt = getEffectiveOrder7SortSystemPrompt(enforceOrder7Layers);
+
   const [cRes, dRes] = await Promise.all([
     callDashboardModelWithRetry(
       cp,
@@ -3655,7 +3681,7 @@ export async function runOrder7PostureAndSort(params: {
         temperature: null,
         timeoutMs: cfg.order7TimeoutMs,
         stream: false,
-        systemPrompt: ORDER7_V2_SORT_SYSTEM_PROMPT,
+        systemPrompt: sortSysPrompt,
         userPrompt,
         requiredArrayKey: 'items',
         postureTurns: {
@@ -3681,7 +3707,7 @@ export async function runOrder7PostureAndSort(params: {
         temperature: null,
         timeoutMs: cfg.order7TimeoutMs,
         stream: false,
-        systemPrompt: ORDER7_V2_SORT_SYSTEM_PROMPT,
+        systemPrompt: sortSysPrompt,
         userPrompt,
         requiredArrayKey: 'items',
         postureTurns: {
@@ -3696,14 +3722,124 @@ export async function runOrder7PostureAndSort(params: {
     ),
   ]);
 
+  let terraCItems = cRes.record.attempt_status === 'OK' ? parseOrder7SortReply(cRes.parsedObj) : [];
+  let terraDItems = dRes.record.attempt_status === 'OK' ? parseOrder7SortReply(dRes.parsedObj) : [];
+
+  // WALL-17686 A.1 / WALL-17701 Item 2: 1-shot send-back on ORDER7_SORT items lacking valid layers;
+  // failed send-back call -> HELD (status='INCOMPLETE', held_sendback_error=true, enters nothing).
+  if (enforceOrder7Layers && cRes.record.attempt_status === 'OK' && dRes.record.attempt_status === 'OK') {
+    const factByNum = new Map(orderedFacts.map(f => [f.num, f]));
+    const sendBackSortReader = async (
+      seatLabel: 'terra-C' | 'terra-D',
+      stageName: string,
+      items: ReturnType<typeof parseOrder7SortReply>,
+      postureReply: string,
+      postureAccepted: boolean,
+    ): Promise<{ ok: true; items: ReturnType<typeof parseOrder7SortReply> } | { ok: false; error: string }> => {
+      const missingNums = items
+        .filter(it => {
+          const f = factByNum.get(it.num);
+          const hasRowLaid = Boolean(String(f?.rows_laid || '').trim());
+          return it.sort === 'LINE' && classifyOrder7SortItemLayers(it, hasRowLaid) === 'NOT_ENTERED_NO_LAYERS';
+        })
+        .map(it => it.num);
+      if (missingNums.length === 0) return { ok: true, items };
+      const sbPrompt = [
+        `The following numbered fact(s) are missing required \`layers\`, \`links\`, or \`note\`: ${missingNums.join(', ')}.`,
+        ORDER7_LINKS_RULE_LINE,
+        'Where no row is laid and fewer than two lower layers are shown, `l4` reads NOT LAID and `note` holds the reason, with no links.',
+        'Return complete `layers` (`l1`, `l2`, `l3`, `links`, `l4`) and `note` for those exact fact number(s) without changing your sort.',
+        '',
+        userPrompt,
+      ].join('\n');
+      const sbRes = await callDashboardModelWithRetry(
+        cp,
+        transports,
+        {
+          role: 'ORDER7_SORT',
+          stage: stageName,
+          seat: seatLabel,
+          model: cfg.order7Model,
+          fam: cfg.order7Fam,
+          maxTokens: cfg.order7MaxCompletionTokens,
+          temperature: null,
+          timeoutMs: cfg.order7TimeoutMs,
+          stream: false,
+          systemPrompt: sortSysPrompt,
+          userPrompt: sbPrompt,
+          requiredArrayKey: 'items',
+          postureTurns: {
+            prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
+            reply: postureReply,
+            accepted: postureAccepted,
+          },
+        },
+        addedCosts,
+        effectiveDeadlineMs,
+        warnings,
+      );
+      if (sbRes.record.attempt_status !== 'OK') {
+        return { ok: false, error: sbRes.record.error || 'send-back failed' };
+      }
+      const patched = parseOrder7SortReply(sbRes.parsedObj);
+      const patchByNum = new Map(patched.map(p => [p.num, p]));
+      const missingNumSet = new Set(missingNums);
+      const merged = items.map(it => {
+        if (!missingNumSet.has(it.num)) return it;
+        const p = patchByNum.get(it.num);
+        return p
+          ? { ...it, layers: p.layers, ...(p.note !== undefined ? { note: p.note } : {}) }
+          : it;
+      });
+      return { ok: true, items: merged };
+    };
+
+    const [cSb, dSb] = await Promise.all([
+      sendBackSortReader(
+        'terra-C',
+        'ORDER7_SORT_TERRA_C_LAYERS_SENDBACK',
+        terraCItems,
+        order7Posture.terra_c_reply,
+        order7Posture.terra_c_accepted,
+      ),
+      sendBackSortReader(
+        'terra-D',
+        'ORDER7_SORT_TERRA_D_LAYERS_SENDBACK',
+        terraDItems,
+        order7Posture.terra_d_reply,
+        order7Posture.terra_d_accepted,
+      ),
+    ]);
+    if (!cSb.ok || !dSb.ok) {
+      warnings.push(
+        `HELD: Order 7 SORT layers send-back failed (terra-C=${cSb.ok ? 'ok' : cSb.error}; terra-D=${dSb.ok ? 'ok' : dSb.error}). Nothing entered.`,
+      );
+      const heldSort: Order7SortState = {
+        facts_hash: factsHash,
+        topic,
+        status: 'INCOMPLETE',
+        terra_c_status: cSb.ok ? 'OK' : 'NO_RESULT',
+        terra_d_status: dSb.ok ? 'OK' : 'NO_RESULT',
+        facts: [],
+        agreed_line_facts_by_side: { DEFENDER: [], CHALLENGER: [] },
+        held_sendback_error: true,
+      };
+      return { order7Posture, order7Sort: heldSort };
+    }
+    terraCItems = cSb.items;
+    terraDItems = dSb.items;
+  }
+
   const order7Sort = evaluateOrder7SortAgreement({
     topic,
     factsHash,
     orderedFacts,
     terraCStatus: cRes.record.attempt_status,
     terraDStatus: dRes.record.attempt_status,
-    terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7SortReply(cRes.parsedObj) : [],
-    terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7SortReply(dRes.parsedObj) : [],
+    terraCItems,
+    terraDItems,
+    enforceLayers: enforceOrder7Layers,
+    warningsOut: warnings,
   });
   if (order7Sort.status === 'INCOMPLETE') {
     warnings.push(
@@ -3897,6 +4033,8 @@ export async function runOrder7AfterRound4(params: {
         otherKjvMap,
       );
       const posture = order7Posture!;
+      const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
+      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers);
 
       const [cRes, dRes] = await Promise.all([
         callDashboardModelWithRetry(
@@ -3912,7 +4050,7 @@ export async function runOrder7AfterRound4(params: {
             temperature: null,
             timeoutMs: cfg.order7TimeoutMs,
             stream: false,
-            systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+            systemPrompt: ksSysPrompt,
             userPrompt,
             requiredArrayKey: 'items',
             postureTurns: {
@@ -3938,7 +4076,7 @@ export async function runOrder7AfterRound4(params: {
             temperature: null,
             timeoutMs: cfg.order7TimeoutMs,
             stream: false,
-            systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+            systemPrompt: ksSysPrompt,
             userPrompt,
             requiredArrayKey: 'items',
             postureTurns: {
@@ -3998,7 +4136,7 @@ export async function runOrder7AfterRound4(params: {
               temperature: null,
               timeoutMs: cfg.order7TimeoutMs,
               stream: false,
-              systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+              systemPrompt: ksSysPrompt,
               requiredArrayKey: 'items',
               postureTurns: {
                 prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
@@ -4027,7 +4165,7 @@ export async function runOrder7AfterRound4(params: {
               temperature: null,
               timeoutMs: cfg.order7TimeoutMs,
               stream: false,
-              systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
+              systemPrompt: ksSysPrompt,
               requiredArrayKey: 'items',
               postureTurns: {
                 prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
@@ -4044,6 +4182,115 @@ export async function runOrder7AfterRound4(params: {
         terraDItems = [...dCompleted.byNum.values()];
       }
 
+      // WALL-17686 A.1 / WALL-17701 Item 2: 1-shot send-back on ORDER7_KEYSTONE join items missing valid
+      // 4-layers/`links` or empty `line`; failed send-back -> HELD (INCOMPLETE, enters nothing).
+      if (enforceOrder7Layers && cRes.record.attempt_status === 'OK' && dRes.record.attempt_status === 'OK') {
+        const sendBackKsReader = async (
+          seatLabel: 'terra-C' | 'terra-D',
+          stageName: string,
+          items: ReturnType<typeof parseOrder7KeystoneReply>,
+          postureReply: string,
+          postureAccepted: boolean,
+        ): Promise<{ ok: true; items: ReturnType<typeof parseOrder7KeystoneReply> } | { ok: false; error: string }> => {
+          const badNums = items
+            .filter(
+              it =>
+                it.grants === 'YES' &&
+                it.fact !== null &&
+                (!String(it.line || '').trim() || !hasValidOrder7Layers(it.layers, { allowNoRow: false })),
+            )
+            .map(it => it.num);
+          if (badNums.length === 0) return { ok: true, items };
+          const sbPrompt = [
+            `The following numbered line(s) are missing required \`line\`, \`layers\`, or \`links\`: ${badNums.join(', ')}.`,
+            ORDER7_LINKS_RULE_LINE,
+            'Return complete `line` and `layers` (`l1`, `l2`, `l3`, `links`, `l4`) for those exact line number(s) without changing your answers.',
+            '',
+            userPrompt,
+          ].join('\n');
+          const sbRes = await callDashboardModelWithRetry(
+            cp,
+            transports,
+            {
+              role: 'ORDER7_KEYSTONE',
+              stage: stageName,
+              seat: seatLabel,
+              model: cfg.order7Model,
+              fam: cfg.order7Fam,
+              maxTokens: cfg.order7MaxCompletionTokens,
+              temperature: null,
+              timeoutMs: cfg.order7TimeoutMs,
+              stream: false,
+              systemPrompt: ksSysPrompt,
+              userPrompt: sbPrompt,
+              requiredArrayKey: 'items',
+              postureTurns: {
+                prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
+                reply: postureReply,
+                accepted: postureAccepted,
+              },
+            },
+            addedCosts,
+            effectiveDeadlineMs,
+            warnings,
+          );
+          if (sbRes.record.attempt_status !== 'OK') {
+            return { ok: false, error: sbRes.record.error || 'send-back failed' };
+          }
+          const patched = parseOrder7KeystoneReply(sbRes.parsedObj);
+          const patchByNum = new Map(patched.map(p => [p.num, p]));
+          const badNumSet = new Set(badNums);
+          const merged = items.map(it => {
+            if (!badNumSet.has(it.num)) return it;
+            const p = patchByNum.get(it.num);
+            if (!p) return it;
+            return {
+              ...it,
+              line: String(p.line || '').trim() || it.line,
+              layers: p.layers,
+            };
+          });
+          return { ok: true, items: merged };
+        };
+
+        const [cKsSb, dKsSb] = await Promise.all([
+          sendBackKsReader(
+            'terra-C',
+            `ORDER7_KEYSTONE_${ke.side}_TERRA_C_LAYERS_SENDBACK`,
+            terraCItems,
+            posture.terra_c_reply,
+            posture.terra_c_accepted,
+          ),
+          sendBackKsReader(
+            'terra-D',
+            `ORDER7_KEYSTONE_${ke.side}_TERRA_D_LAYERS_SENDBACK`,
+            terraDItems,
+            posture.terra_d_reply,
+            posture.terra_d_accepted,
+          ),
+        ]);
+        if (!cKsSb.ok || !dKsSb.ok) {
+          warnings.push(
+            `HELD: Order 7 KEYSTONE (${ke.side}) layers send-back failed (terra-C=${cKsSb.ok ? 'ok' : cKsSb.error}; terra-D=${dKsSb.ok ? 'ok' : dKsSb.error}). Nothing entered.`,
+          );
+          order7Keystone[ke.side] = {
+            side: ke.side,
+            keystone_id: ke.keystone_id,
+            line_facts: [...sideLineFacts],
+            status: 'INCOMPLETE',
+            terra_c_status: cKsSb.ok ? 'OK' : 'NO_RESULT',
+            terra_d_status: dKsSb.ok ? 'OK' : 'NO_RESULT',
+            joined_lines: [],
+            disputed_lines: [],
+            held_sendback_error: true,
+          };
+          pushKeystoneNotComplete(ke.side);
+          return;
+        }
+        terraCItems = cKsSb.items;
+        terraDItems = dKsSb.items;
+      }
+
       const evaluated = evaluateOrder7KeystoneJoin({
         side: ke.side,
         keystoneEntry: ke,
@@ -4055,6 +4302,7 @@ export async function runOrder7AfterRound4(params: {
         terraCItems,
         terraDItems,
         otherKeystoneRefs: otherRefs,
+        enforceLayers: enforceOrder7Layers,
       });
 
       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)

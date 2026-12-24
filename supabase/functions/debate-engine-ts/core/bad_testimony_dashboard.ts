@@ -5,7 +5,9 @@ import { buildGrantsLists } from './panel_artifacts.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import {
   applyReadersLayersRule,
+  coerceLinksToObject,
   hasValidDecisionLayers,
+  isSubstantiveLinkValue,
   leftOutLayersConsequenceEnabled,
   readersLayersRuleEnabled,
 } from './readers_layers_rule.ts';
@@ -87,6 +89,36 @@ export const ORDER7_V2_KEYSTONE_SYSTEM_PROMPT = [
   'This is more about comprehension than word counting.',
   'Here is a side\'s keystone, whole, the other side\'s keystone, whole, and numbered lines of the first side, each whole with its round tag and the paragraph it stands in. KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. Words quoted from the other side are not that side\'s own words. For each line: does it speak against the keystone or agree with the other side against it? Numbered facts of that side are also given: facts its steps take for granted, which two checks found stated in no row it quoted. Then give two more answers for each line. `grants`: does the line affirm, as that side\'s own position, what a row laid at [L1] or [L3] in the other side\'s keystone says? A line that only quotes or cites the row, and does not say that side holds it, is NO. The row alone is judged: a line that affirms what the row says is YES, even where the same line denies the other side\'s keystone. `fact`: the number of the fact that side must take for granted to hold this line beside its own keystone, or null where it holds the two together without any of them. L4 field length MAX is 130 char. Return strict JSON and nothing else: {"items":[{"num":<n>,"answer":"YES|NO","grants":"YES|NO","fact":<n or null>,"line":"<whole>","layers":{"l1":"...","l2":"...","l3":"...","l4":"<why `grants` and `fact` are answered so, resting on at least two of the lower layers shown>"}}]}',
 ].join('\n');
+
+/** Verbatim line 5 of READERS_ENFORCERS_LAYERS_RULE_130 (zero invented wording, WALL-17686 A.1 / 17701). */
+export const ORDER7_LINKS_RULE_LINE =
+  '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;';
+
+export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
+  if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
+  return ORDER7_V2_SORT_SYSTEM_PROMPT
+    .replace(
+      'L4 field length MAX is 130 char.',
+      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. L4 field length MAX is 130 char.`,
+    )
+    .replace(
+      '"l3":"...","l4":"<why, resting on at least two of the lower layers shown, or on the words of the fact where no row is laid>"}}]}',
+      '"l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why, resting on at least two of the lower layers shown, or NOT LAID where no row is laid and fewer than two lower layers are shown>"},"note":"<where no row is laid and fewer than two lower layers are shown, the reason; otherwise NONE>"}]}',
+    );
+}
+
+export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean): string {
+  if (!enforced) return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+  return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT
+    .replace(
+      'L4 field length MAX is 130 char.',
+      `${ORDER7_LINKS_RULE_LINE} L4 field length MAX is 130 char.`,
+    )
+    .replace(
+      '"l3":"...","l4":"<why',
+      '"l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why',
+    );
+}
 
 // ============================================================================
 // Step 2 (`WALL-16732`, operator-approved 16:05 CST 2026-12-22):
@@ -457,6 +489,7 @@ export interface BadTestimonyDashboardConfig {
   debatersEntriesEnabled: boolean;
   studentViewEnabled: boolean;
   order7KeystoneConcedeEnabled: boolean;
+  order7LayersEnforcementEnabled: boolean;
   adminModel: string;
   adminFam: ProviderFamily;
   backupModel: string;
@@ -709,6 +742,7 @@ export interface Order7FourLayers {
   l1: string;
   l2: string;
   l3: string;
+  links?: Record<string, string> | string;
   l4: string;
 }
 
@@ -719,6 +753,13 @@ export interface Order7SortItem {
   sort: Order7SortVerdict;
   person: string;
   layers: Order7FourLayers;
+  /** Separate sorting note where no row is laid and fewer than two lower layers are shown (WALL-17761 #2 / 17766 #2). */
+  note?: string;
+  /** True when kept in SORT as a no-row-laid sorting note (never printed/stored as [L4]). */
+  no_row_laid?: boolean;
+  sort_status_label?: 'NO ROW LAID' | 'NOT ENTERED: NO LAYERS';
+  not_entered_no_layers?: boolean;
+  not_entered_reason?: string;
 }
 
 export interface Order7FactSortRecord {
@@ -746,6 +787,8 @@ export interface Order7SortState {
   terra_d_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
   facts: Order7FactSortRecord[];
   agreed_line_facts_by_side: Record<BadTestimonySide, string[]>;
+  held_sendback_error?: boolean;
+  layers_enforced?: boolean;
 }
 
 export interface Order7KeystoneItem {
@@ -786,6 +829,16 @@ export interface Order7DisputedLineRecord {
   terra_d_layers: Order7FourLayers;
 }
 
+export interface Order7NotEnteredNoLayersRecord {
+  side: BadTestimonySide;
+  keystone_id: string;
+  line_num: number;
+  round: BadTestimonyRoundKey;
+  line: string;
+  readers: Array<'First reading' | 'Second reading'>;
+  reason: 'NOT ENTERED: NO LAYERS';
+}
+
 export interface Order7KeystoneSideState {
   side: BadTestimonySide;
   keystone_id: string;
@@ -796,6 +849,8 @@ export interface Order7KeystoneSideState {
   keystone_verified?: boolean;
   joined_lines: Order7JoinedLineRecord[];
   disputed_lines: Order7DisputedLineRecord[];
+  not_entered_no_layers_lines?: Order7NotEnteredNoLayersRecord[];
+  held_sendback_error?: boolean;
 }
 
 export type BadTestimonySignOffRole = 'blind_judge' | 'central_enforcer' | 'final_oversight';
@@ -991,6 +1046,7 @@ export const DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG: Readonly<BadTestimonyDashbo
   debatersEntriesEnabled: false,
   studentViewEnabled: false,
   order7KeystoneConcedeEnabled: false,
+  order7LayersEnforcementEnabled: false,
   adminModel: DEFAULT_BAD_TESTIMONY_ADMIN_MODEL,
   adminFam: DEFAULT_BAD_TESTIMONY_ADMIN_FAM,
   backupModel: DEFAULT_BAD_TESTIMONY_BACKUP_MODEL,
@@ -1126,6 +1182,11 @@ export function resolveBadTestimonyDashboardConfig(
     'ORDER7_KEYSTONE_CONCEDE_ENABLED',
     DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.order7KeystoneConcedeEnabled,
   );
+  const order7LayersEnforcementEnabled = readBoolSwitch(
+    override?.order7LayersEnforcementEnabled,
+    'ORDER7_LAYERS_ENFORCEMENT_ENABLED',
+    DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.order7LayersEnforcementEnabled,
+  );
 
   const adminModel =
     (typeof override?.adminModel === 'string' && override.adminModel.trim()) ||
@@ -1215,6 +1276,7 @@ export function resolveBadTestimonyDashboardConfig(
     debatersEntriesEnabled,
     studentViewEnabled,
     order7KeystoneConcedeEnabled,
+    order7LayersEnforcementEnabled,
     adminModel,
     adminFam,
     backupModel,
@@ -4279,7 +4341,11 @@ export function formatDashboardPartABlock(
     const o7Side = state.order7_keystone?.[ke.side];
     const sideO7Joined = o7Side?.status === 'COMPLETED' ? o7Side.joined_lines || [] : [];
     const sideO7Disputed = o7Side?.status === 'COMPLETED' ? o7Side.disputed_lines || [] : [];
-    if (phase2Extras.active && (sideBt.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0)) {
+    const sideO7NotEntered = o7Side?.status === 'COMPLETED' ? o7Side.not_entered_no_layers_lines || [] : [];
+    if (
+      phase2Extras.active &&
+      (sideBt.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0 || sideO7NotEntered.length > 0)
+    ) {
       lines.push('BAD TESTIMONY');
       let sideCount = 0;
       for (const item of sideBt) {
@@ -4355,6 +4421,10 @@ export function formatDashboardPartABlock(
         lines.push(formatOrder7ReaderLayersLine('First reading', dl.terra_c_layers));
         lines.push(formatOrder7ReaderLayersLine('Second reading', dl.terra_d_layers));
       }
+      for (const nl of sideO7NotEntered) {
+        lines.push('KEYSTONE LINE NOT ENTERED: NO LAYERS');
+        lines.push(`[${nl.round}] "${nl.line}" (line ${nl.line_num}): NOT ENTERED: NO LAYERS`);
+      }
     }
 
     // Draft 11 D4: FACTS MARKED NOT STATED block printed under the side that relies on them.
@@ -4363,6 +4433,25 @@ export function formatDashboardPartABlock(
       lines.push(PHASE2_D4_JUDGES_PAGE_HEADER);
       for (const ns of sideNs) {
         lines.push(`${ns.pageNum}. ${ns.fact}`);
+      }
+    }
+    // Order 7 SORT (WALL-17761 #2 / 17766 #2(c) / N1): print NO ROW LAID sorting notes (never as [L4])
+    // and NOT ENTERED: NO LAYERS sort outcomes beside the side's facts when Order 7 layers enforcement is active.
+    if (phase2Extras.active && state.order7_sort?.layers_enforced) {
+      const sideSortSpecial = (state.order7_sort.facts || []).filter(
+        f =>
+          f.side === ke.side &&
+          Boolean(
+            f.terra_c?.no_row_laid ||
+              f.terra_d?.no_row_laid ||
+              f.terra_c?.not_entered_no_layers ||
+              f.terra_d?.not_entered_no_layers,
+          ),
+      );
+      for (const sf of sideSortSpecial) {
+        lines.push(`FACT SORT ${sf.num}. "${sf.fact}"`);
+        if (sf.terra_c) lines.push(formatOrder7SortItemLine('First reading', sf.terra_c));
+        if (sf.terra_d) lines.push(formatOrder7SortItemLine('Second reading', sf.terra_d));
       }
     }
   }
@@ -10361,12 +10450,109 @@ export function buildUserPromptOrder7Keystone(
   ].join('\n');
 }
 
-function parseOrder7LayersObj(raw: unknown): Order7FourLayers {
+const ORDER7_WHOLE_PLACEHOLDER_RE = /^(?:NOT\s+LAID|NO\s+VERSE|NONE|NONE_CITED|N\/A|NA|NULL|[\-\u2013\u2014]+)\.?$/i;
+const ORDER7_LOWER_PREFIX_PLACEHOLDER_RE =
+  /^(?:NOT\s+LAID\b|NO\s+VERSE\b|[\-\u2013\u2014]+(?:\s|$))/i;
+
+export function isOrder7SubstantiveLower(val: unknown): boolean {
+  const s = String(val ?? '').trim();
+  if (!s) return false;
+  if (ORDER7_WHOLE_PLACEHOLDER_RE.test(s)) return false;
+  if (ORDER7_LOWER_PREFIX_PLACEHOLDER_RE.test(s)) return false;
+  return true;
+}
+
+export function isOrder7SubstantiveText(val: unknown): boolean {
+  const s = String(val ?? '').trim();
+  if (!s) return false;
+  if (ORDER7_WHOLE_PLACEHOLDER_RE.test(s)) return false;
+  return true;
+}
+
+function isOrder7SubstantiveLinkValue(val: unknown): boolean {
+  return isSubstantiveLinkValue(String(val ?? ''));
+}
+
+export function coerceOrder7LinksToObject(rawLinks: unknown): Record<string, string> | null {
+  return coerceLinksToObject(rawLinks);
+}
+
+export type Order7SortLayerClass = 'VALID_L4' | 'NO_ROW_LAID' | 'NOT_ENTERED_NO_LAYERS';
+
+/**
+ * Classifies an Order 7 SORT item (`WALL-17761 #2`, `WALL-17762 #1`, `WALL-17766 #2(a)-(c)`):
+ * - Decides by the layers shown FIRST (`hasValidOrder7Layers`): >=2 substantive lower layers with
+ *   valid `links` (shared `coerceLinksToObject` / `WALL-17749 #5`) and substantive `l4` -> `VALID_L4`
+ *   (even where no row was laid, per `17766 #2(b)`).
+ * - Where rows ARE laid (`hasRowLaid=true`), `note` clears NOTHING (`17762 #1`) -> `NOT_ENTERED_NO_LAYERS`.
+ * - Where NO row is laid (`hasRowLaid=false`) and fewer than two valid lower layers/links are shown:
+ *   substantive `note` -> `NO_ROW_LAID` (stored as a sorting note, never printed as `[L4]`);
+ *   empty/placeholder `note` (even if `l4` holds unfooted prose) -> `NOT_ENTERED_NO_LAYERS`.
+ */
+export function classifyOrder7SortItemLayers(
+  item: Pick<Order7SortItem, 'layers' | 'note'> | null | undefined,
+  hasRowLaid: boolean,
+): Order7SortLayerClass {
+  if (!item) return 'NOT_ENTERED_NO_LAYERS';
+  if (hasValidOrder7Layers(item.layers, { allowNoRow: false })) return 'VALID_L4';
+  if (hasRowLaid) return 'NOT_ENTERED_NO_LAYERS';
+  return isOrder7SubstantiveText(item.note) ? 'NO_ROW_LAID' : 'NOT_ENTERED_NO_LAYERS';
+}
+
+export function formatOrder7SortItemLine(
+  label: 'First reading' | 'Second reading',
+  item: Order7SortItem | null | undefined,
+): string {
+  if (!item || item.not_entered_no_layers) {
+    return `${label}: NOT ENTERED: NO LAYERS`;
+  }
+  if (item.no_row_laid) {
+    const cleanNote = String(item.note || '').trim();
+    return cleanNote ? `${label}: NO ROW LAID: ${cleanNote}` : `${label}: NO ROW LAID`;
+  }
+  return formatOrder7ReaderLayersLine(label, item.layers);
+}
+
+export function hasValidOrder7Layers(
+  layers: Order7FourLayers | null | undefined,
+  _opts?: { allowNoRow?: boolean },
+): boolean {
+  if (!layers || typeof layers !== 'object') return false;
+  if (!isOrder7SubstantiveText(layers.l4)) return false;
+  const shownKeys: Array<'l1' | 'l2' | 'l3'> = [];
+  if (isOrder7SubstantiveLower(layers.l1)) shownKeys.push('l1');
+  if (isOrder7SubstantiveLower(layers.l2)) shownKeys.push('l2');
+  if (isOrder7SubstantiveLower(layers.l3)) shownKeys.push('l3');
+
+  if (shownKeys.length < 2) return false;
+
+  const coerced = coerceOrder7LinksToObject(layers.links);
+  if (!coerced) return false;
+  return shownKeys.every(k => isOrder7SubstantiveLinkValue(coerced[k]));
+}
+
+export function parseOrder7LayersObj(raw: unknown): Order7FourLayers {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  let links: Record<string, string> | string | undefined;
+  const coerced = coerceOrder7LinksToObject(obj.links);
+  if (coerced) {
+    links = coerced;
+  } else if (typeof obj.links === 'string' && obj.links.trim()) {
+    links = obj.links.trim();
+  } else if (obj.links && typeof obj.links === 'object' && !Array.isArray(obj.links)) {
+    const rec: Record<string, string> = {};
+    for (const [k, v] of Object.entries(obj.links as Record<string, unknown>)) {
+      const kLow = k.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
+      const val = String(v ?? '').trim();
+      if (kLow && val) rec[kLow] = val;
+    }
+    if (Object.keys(rec).length > 0) links = rec;
+  }
   return {
     l1: String(obj.l1 ?? '').trim() || 'NOT LAID',
     l2: String(obj.l2 ?? '').trim() || 'NOT LAID',
     l3: String(obj.l3 ?? '').trim() || 'NOT LAID',
+    ...(links !== undefined ? { links } : {}),
     l4: String(obj.l4 ?? '').trim() || 'NOT LAID',
   };
 }
@@ -10383,11 +10569,19 @@ export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null |
     const sort: Order7SortVerdict =
       rawSort === 'LINE' ? 'LINE' : rawSort === 'STATED' ? 'STATED' : 'OTHER';
     const person = String(rec.person ?? 'NONE').trim() || 'NONE';
+    const rawLayers = rec.layers && typeof rec.layers === 'object' ? (rec.layers as Record<string, unknown>) : null;
+    const rawNote =
+      typeof rec.note === 'string'
+        ? rec.note.trim()
+        : rawLayers && typeof rawLayers.note === 'string'
+          ? rawLayers.note.trim()
+          : '';
     out.push({
       num,
       sort,
       person,
       layers: parseOrder7LayersObj(rec.layers),
+      ...(rawNote ? { note: rawNote } : {}),
     });
   }
   return out;
@@ -10430,6 +10624,8 @@ export function evaluateOrder7SortAgreement(params: {
   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
   terraCItems: Order7SortItem[];
   terraDItems: Order7SortItem[];
+  enforceLayers?: boolean;
+  warningsOut?: string[];
 }): Order7SortState {
   if (params.orderedFacts.length === 0) {
     return {
@@ -10442,14 +10638,53 @@ export function evaluateOrder7SortAgreement(params: {
       agreed_line_facts_by_side: { DEFENDER: [], CHALLENGER: [] },
     };
   }
+  const enforceLayers = params.enforceLayers === true;
   const cMap = new Map(params.terraCItems.map(it => [it.num, it]));
   const dMap = new Map(params.terraDItems.map(it => [it.num, it]));
   const bothOk = params.terraCStatus === 'OK' && params.terraDStatus === 'OK';
   const agreedBySide: Record<BadTestimonySide, string[]> = { DEFENDER: [], CHALLENGER: [] };
   const factRecords: Order7FactSortRecord[] = params.orderedFacts.map(f => {
-    const tc = cMap.get(f.num) || null;
-    const td = dMap.get(f.num) || null;
-    const agreedLine = Boolean(bothOk && tc?.sort === 'LINE' && td?.sort === 'LINE');
+    let tc = cMap.get(f.num) || null;
+    let td = dMap.get(f.num) || null;
+    const hasRowLaid = Boolean(String(f.rows_laid || '').trim());
+    const applySortLayerRule = (
+      item: Order7SortItem | null,
+      readerLabel: 'terra-C' | 'terra-D',
+    ): Order7SortItem | null => {
+      if (!enforceLayers || !item || item.sort !== 'LINE') return item;
+      const cls = classifyOrder7SortItemLayers(item, hasRowLaid);
+      if (cls === 'VALID_L4') return item;
+      if (cls === 'NO_ROW_LAID') {
+        // WALL-17760 #1 / 17761 #2 / 17766 #2(c): kept as sorting note NO ROW LAID, NEVER printed/stored as [L4].
+        const cleanNote = String(item.note || '').trim();
+        return {
+          ...item,
+          note: cleanNote,
+          no_row_laid: true,
+          sort_status_label: 'NO ROW LAID',
+          layers: { ...item.layers, l4: 'NOT LAID' },
+        };
+      }
+      params.warningsOut?.push(
+        `Order 7 SORT (${f.side}, fact ${f.num}, ${readerLabel}): NOT ENTERED: NO LAYERS.`,
+      );
+      return {
+        ...item,
+        not_entered_no_layers: true,
+        not_entered_reason: 'NOT ENTERED: NO LAYERS',
+        sort_status_label: 'NOT ENTERED: NO LAYERS',
+        layers: hasRowLaid ? item.layers : { ...item.layers, l4: 'NOT LAID' },
+      };
+    };
+    tc = applySortLayerRule(tc, 'terra-C');
+    td = applySortLayerRule(td, 'terra-D');
+    const agreedLine = Boolean(
+      bothOk &&
+        tc?.sort === 'LINE' &&
+        !tc.not_entered_no_layers &&
+        td?.sort === 'LINE' &&
+        !td.not_entered_no_layers,
+    );
     if (agreedLine && !agreedBySide[f.side].includes(f.fact)) {
       agreedBySide[f.side].push(f.fact);
     }
@@ -10471,6 +10706,7 @@ export function evaluateOrder7SortAgreement(params: {
     terra_d_status: params.terraDStatus,
     facts: factRecords,
     agreed_line_facts_by_side: agreedBySide,
+    ...(enforceLayers ? { layers_enforced: true } : {}),
   };
 }
 
@@ -10508,12 +10744,15 @@ export function evaluateOrder7KeystoneJoin(params: {
   terraDItems: Order7KeystoneItem[];
   /** Canonical rows named in the OTHER side's keystone (`extractOrder7KeystoneRefs`). */
   otherKeystoneRefs: Array<{ ref: string; key: string }>;
+  /** Default-OFF (`ORDER7_LAYERS_ENFORCEMENT_ENABLED`): enforce >=2 lower layers, `links`, `l4`, non-empty `line`. */
+  enforceLayers?: boolean;
 }): {
   sideState: Order7KeystoneSideState;
   decision: Phase2KeystoneConcedeDecision | null;
   warnings: string[];
 } {
   const { side, keystoneEntry, candidateLines, lineFacts, rounds, terraCStatus, terraDStatus } = params;
+  const enforceLayers = params.enforceLayers === true;
   const warnings: string[] = [];
 
   const incomplete = (): {
@@ -10565,7 +10804,7 @@ export function evaluateOrder7KeystoneJoin(params: {
     pageLine: string,
     readerLabel: string,
     lineNum: number,
-  ): { joined: boolean; factText: string } => {
+  ): { joined: boolean; factText: string; blockedNoLayers?: boolean; blockedForm?: boolean } => {
     if (!item || item.grants !== 'YES' || item.fact === null) return { joined: false, factText: '' };
     if (item.fact < 1 || item.fact > lineFacts.length) {
       warnings.push(
@@ -10575,20 +10814,32 @@ export function evaluateOrder7KeystoneJoin(params: {
     }
     const normPageLine = normalizeOverlapText(pageLine);
     const lineFoundInRounds = Boolean(normPageLine && ownSideTextNorm.includes(normPageLine));
-    const lineMatchesReply = !item.line || p4ReplyNamesPageLine(item.line, pageLine);
+    const hasLineText = Boolean(String(item.line || '').trim());
+    const lineMatchesReply = enforceLayers
+      ? hasLineText && p4ReplyNamesPageLine(item.line, pageLine)
+      : !hasLineText || p4ReplyNamesPageLine(item.line, pageLine);
     if (!lineFoundInRounds || !lineMatchesReply) {
       warnings.push(
         `Order 7 (${side}, ${readerLabel}, line ${lineNum}): join rejected (${
-          lineMatchesReply ? 'line not found in own-side rounds' : 'reader copied back a different line'
+          !lineFoundInRounds
+            ? 'line not found in own-side rounds'
+            : !hasLineText
+              ? 'empty item.line'
+              : 'reader copied back a different line'
         }).`,
       );
-      return { joined: false, factText: '' };
+      return { joined: false, factText: '', ...(enforceLayers ? { blockedForm: true } : {}) };
+    }
+    if (enforceLayers && !hasValidOrder7Layers(item.layers, { allowNoRow: false })) {
+      warnings.push(`Order 7 (${side}, ${readerLabel}, line ${lineNum}): NOT ENTERED: NO LAYERS.`);
+      return { joined: false, factText: '', blockedNoLayers: true };
     }
     return { joined: true, factText: lineFacts[item.fact - 1] };
   };
 
   const joinedLines: Order7JoinedLineRecord[] = [];
   const disputedLines: Order7DisputedLineRecord[] = [];
+  const notEnteredNoLayersLines: Order7NotEnteredNoLayersRecord[] = [];
   const sortedCandidates = [...candidateLines].sort((a, b) => a.num - b.num);
 
   for (const cl of sortedCandidates) {
@@ -10601,6 +10852,24 @@ export function evaluateOrder7KeystoneJoin(params: {
 
     const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
     const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
+    if (cJoin.blockedNoLayers || dJoin.blockedNoLayers) {
+      const blockedReaders: Array<'First reading' | 'Second reading'> = [];
+      if (cJoin.blockedNoLayers) blockedReaders.push('First reading');
+      if (dJoin.blockedNoLayers) blockedReaders.push('Second reading');
+      notEnteredNoLayersLines.push({
+        side,
+        keystone_id: keystoneEntry.keystone_id,
+        line_num: cl.num,
+        round: cl.round,
+        line: cl.quote,
+        readers: blockedReaders,
+        reason: 'NOT ENTERED: NO LAYERS',
+      });
+      continue;
+    }
+    if (cJoin.blockedForm || dJoin.blockedForm) {
+      continue;
+    }
     if ((cJoin.joined && cRows.length === 0) || (dJoin.joined && dRows.length === 0)) {
       warnings.push(
         `Order 7 (${side}, line ${cl.num}): not entered; a reader laid no row of the other side's keystone at [L1] or [L3].`,
@@ -10669,6 +10938,9 @@ export function evaluateOrder7KeystoneJoin(params: {
       keystone_verified: ksVerified,
       joined_lines: joinedLines,
       disputed_lines: disputedLines,
+      ...(notEnteredNoLayersLines.length > 0
+        ? { not_entered_no_layers_lines: notEnteredNoLayersLines }
+        : {}),
     },
     decision,
     warnings,
