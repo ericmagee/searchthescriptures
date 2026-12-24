@@ -113,7 +113,7 @@ function makeSimpleLedger(
 async function main(): Promise<void> {
   console.log('=== Phase 70: Wave BJ Hotfix 4 (v0.73.4) UNPROVEN Singular Rule Suite ===\n');
 
-  await test('T1: 0 vs 0 Defender wins -> DEF SELF-SUPPORTED, CHAL UNPROVEN, alarm=true, round-trips cleanly', () => {
+  await test('T1: 0 vs 0 with 0 open collisions -> both SELF-SUPPORTED, alarm=true, symmetric UNPROVEN round-trips cleanly', () => {
     assert.equal(SERVICE_VERSION, '0.73.17');
     const ledger = makeSimpleLedger(0, 0);
     const derived = deriveSeatOutcome(ledger);
@@ -122,34 +122,36 @@ async function main(): Promise<void> {
     assert.equal(derived.result_word, 'DEFENDER WINS');
     assert.equal(derived.keystone, 'STANDS');
     assert.equal(derived.defense_standing, 'SELF-SUPPORTED');
-    assert.equal(derived.challenge_standing, 'UNPROVEN');
+    assert.equal(derived.challenge_standing, 'SELF-SUPPORTED');
     assert.equal(derived.dual_self_supported_alarm, true);
     assert.equal(derived.conceded_split, '0v0');
     assert.equal(derived.def_breakdown.total, 0);
     assert.equal(derived.chal_breakdown.total, 0);
 
     const md = renderLedgerMarkdown('sol', ledger, derived);
-    assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED (total=0:'), 'MD emits DEF SELF-SUPPORTED');
-    assert.ok(md.includes('CHALLENGE STANDING: UNPROVEN (total=0:'), 'MD emits CHAL UNPROVEN');
-    assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'), 'MD keeps Ruling 176 alarm');
+    assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits DEF SELF-SUPPORTED with link summary');
+    assert.ok(md.includes('CHALLENGE STANDING: SELF-SUPPORTED -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits CHAL SELF-SUPPORTED with link summary');
+    assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED)'), 'MD keeps Ruling 176 alarm');
 
     const parsed = parseLedgerDetailLine(md);
-    assert.ok(parsed, 'parseLedgerDetailLine parses CHAL UNPROVEN');
+    assert.ok(parsed, 'parseLedgerDetailLine parses symmetric standings');
     assert.equal(parsed!.def_standing, 'SELF-SUPPORTED');
-    assert.equal(parsed!.chal_standing, 'UNPROVEN');
+    assert.equal(parsed!.chal_standing, 'SELF-SUPPORTED');
     assert.equal(parsed!.def_breaks, 0);
     assert.equal(parsed!.chal_breaks, 0);
 
     assert.equal(
       hasDualSelfSupportedStanding(md, derived.defense_standing, derived.challenge_standing),
       true,
-      'hasDualSelfSupportedStanding stays true on SELF-SUPPORTED vs UNPROVEN',
+      'hasDualSelfSupportedStanding stays true on 0 vs 0',
     );
 
-    // Defense standing MUST NEVER accept UNPROVEN
-    const badDefLine =
+    // Symmetric Standing Words (WALL-17665): Defense standing ALSO accepts UNPROVEN
+    const defUnprovenLine =
       '[LEDGER DETAIL -- v0.73.0 | DEF UNPROVEN (breaks=0, unfooted=0, conceded=0, narrow_cap=0, KS=STANDS) | CHAL SELF-SUPPORTED (breaks=0, unfooted=0, conceded=0, narrow_cap=0)]';
-    assert.equal(parseLedgerDetailLine(badDefLine), null, 'DEF UNPROVEN rejected by parseLedgerDetailLine');
+    const parsedDefUnp = parseLedgerDetailLine(defUnprovenLine);
+    assert.ok(parsedDefUnp, 'DEF UNPROVEN accepted symmetrically by parseLedgerDetailLine');
+    assert.equal(parsedDefUnp!.def_standing, 'UNPROVEN');
 
     const validSchema = validateJudgmentOutput({
       seat: 'sol',
@@ -177,8 +179,8 @@ async function main(): Promise<void> {
       standing: { defense: 'UNPROVEN', challenge: 'SELF-SUPPORTED', which_holds: 'DEFENDER' },
       result: { verdict: 'DEFENDER WINS', reason: 'Invalid defense standing' },
     });
-    assert.equal(badDefSchema.valid, false, 'defense=UNPROVEN rejected by schema');
-    assert.ok(badDefSchema.errors.includes('standing.defense: invalid'));
+    assert.equal(badDefSchema.valid, true, 'defense=UNPROVEN accepted symmetrically by schema');
+    assert.equal(badDefSchema.errors.length, 0);
 
     // parseJudgeSeatResponse accepts challenge_standing='UNPROVEN' and rejects defense_standing='UNPROVEN'
     const seatCfg = { seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', provider: 'openai', url: '' };
@@ -213,7 +215,8 @@ async function main(): Promise<void> {
       [],
       'stop',
     );
-    assert.equal(parsedBadDef.removed, true, 'parseJudgeSeatResponse rejects defense_standing=UNPROVEN');
+    assert.equal(parsedBadDef.removed, false, 'parseJudgeSeatResponse accepts defense_standing=UNPROVEN symmetrically');
+    assert.equal(parsedBadDef.defense_standing, 'UNPROVEN');
   });
 
   await test('T2: Zero bleed across 1v0, 0v1, 2v0, 0v2, 2v2, and keystone-broken 0v0', () => {
@@ -301,15 +304,26 @@ async function main(): Promise<void> {
       assert.equal(derived.verdict_tag, 'HELD', `Run 64 ${s.seat} verdict_tag`);
       assert.equal(derived.result_word, 'DEFENDER WINS', `Run 64 ${s.seat} result_word`);
       assert.equal(derived.keystone, 'STANDS', `Run 64 ${s.seat} keystone`);
-      assert.equal(derived.defense_standing, 'SELF-SUPPORTED', `Run 64 ${s.seat} defense_standing`);
-      assert.equal(derived.challenge_standing, 'UNPROVEN', `Run 64 ${s.seat} challenge_standing -> UNPROVEN`);
+      const defOpenCount = derived.def_links_summary?.open_links.length ?? 0;
+      const chalOpenCount = derived.chal_links_summary?.open_links.length ?? 0;
+      assert.equal(
+        derived.defense_standing,
+        defOpenCount > 0 ? 'UNPROVEN' : 'SELF-SUPPORTED',
+        `Run 64 ${s.seat} defense_standing`,
+      );
+      assert.equal(
+        derived.challenge_standing,
+        chalOpenCount > 0 ? 'UNPROVEN' : 'SELF-SUPPORTED',
+        `Run 64 ${s.seat} challenge_standing`,
+      );
       assert.equal(derived.dual_self_supported_alarm, true, `Run 64 ${s.seat} Ruling 176 alarm stays true`);
       assert.equal(derived.conceded_split, '0v0');
 
       const md = renderLedgerMarkdown(s.seat, s.verdict_ledger, derived);
       const parsedDetail = parseLedgerDetailLine(md);
       assert.ok(parsedDetail, `Run 64 ${s.seat} LEDGER DETAIL parsed`);
-      assert.equal(parsedDetail!.chal_standing, 'UNPROVEN');
+      assert.equal(parsedDetail!.def_standing, derived.defense_standing);
+      assert.equal(parsedDetail!.chal_standing, derived.challenge_standing);
 
       panelSummaries.push({ seat: s.seat, derived, removed: false });
       seatOutcomes.push({
@@ -391,16 +405,12 @@ async function main(): Promise<void> {
     } as unknown as DebateCheckpoint;
 
     const transcript = formatDebateMarkdown(cpMock);
-    assert.ok(transcript.includes('CHAL UNPROVEN (0: b=0, u=0, c=0, nc=0)'), 'Transcript renders CHAL UNPROVEN');
-    assert.ok(transcript.includes('[ALARM -- RULING 176] 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'), 'Transcript keeps Ruling 176 alarm banner');
+    assert.ok(transcript.includes('DEF UNPROVEN (0: b=0, u=0, c=0, nc=0, KS=STANDS)'), 'Transcript renders DEF UNPROVEN when open collisions exist');
+    assert.ok(transcript.includes('[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED)'), 'Transcript keeps Ruling 176 alarm banner');
     assert.ok(
-      transcript.includes(
-        'Both sides are graded symmetrically by failed link count (across textual breaks, unfooted inferences, concessions, and narrowings past the second):',
-      ) &&
-        transcript.includes(
-          '- **UNPROVEN (Challenger only):** 0 failed links when the Defender also has 0 failed links (failed to break an unbroken Defense).',
-        ),
-      'Transcript legend accurately defines UNPROVEN by 0 failed links (breaks, unfooted, conceded, narrowings past the second)',
+      transcript.includes('Both sides use the same four symmetric words based on failed links') &&
+        transcript.includes('- **UNPROVEN:** 0 failed links and 1 or more open links.'),
+      'Transcript legend accurately defines symmetric UNPROVEN on both sides',
     );
   });
 
@@ -430,9 +440,11 @@ async function main(): Promise<void> {
     assert.equal(parsed!.def_standing, 'SELF-SUPPORTED');
     assert.equal(parsed!.chal_standing, 'UNPROVEN');
 
-    const badDefLine =
+    const defUnprovenLine =
       '[LEDGER DETAIL -- v0.73.0 | DEF UNPROVEN (breaks=0, unfooted=0, conceded=0, narrow_cap=0, KS=STANDS) | CHAL SELF-SUPPORTED (breaks=0, unfooted=0, conceded=0, narrow_cap=0)]';
-    assert.equal(odLedgerDetail(badDefLine), null, 'odv1.js rejects DEF UNPROVEN');
+    const parsedDefUnp = odLedgerDetail(defUnprovenLine);
+    assert.ok(parsedDefUnp, 'odv1.js accepts DEF UNPROVEN symmetrically');
+    assert.equal(parsedDefUnp!.def_standing, 'UNPROVEN');
 
     assert.equal(
       odJudgeWord({ verdict_raw: lineUnproven, defense_standing: 'SELF-SUPPORTED', challenge_standing: 'UNPROVEN' }),

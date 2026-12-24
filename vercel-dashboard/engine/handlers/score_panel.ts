@@ -293,17 +293,17 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     if (v === 'HELD' && dc >= 2) {
       flags.push({ seat: j.seat, issue: `KB-0030: HELD verdict with ${dc} defender conceded_links` });
     }
-    if (v === 'BROKEN' && ds === 'SELF-SUPPORTED' && cs === 'COLLAPSED' && dc === 0) {
-      flags.push({ seat: j.seat, issue: 'KB-0030: BROKEN verdict while defense SELF-SUPPORTED (0 conceded) and challenge COLLAPSED' });
+    if (v === 'BROKEN' && (ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN') && cs === 'COLLAPSED' && dc === 0) {
+      flags.push({ seat: j.seat, issue: `KB-0030: BROKEN verdict while defense ${ds} (0 conceded) and challenge COLLAPSED` });
     }
-    // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute Dual-SELF-SUPPORTED (0 vs 0) alarm.
+    // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute 0 vs 0 alarm.
     if (hasDualSelfSupportedStanding(j.raw_text || '', ds, cs)) {
-      flags.push({ seat: j.seat, issue: `RULING-176: ${j.seat} 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)` });
+      flags.push({ seat: j.seat, issue: `RULING-176: ${j.seat} 0 vs 0 (DEFENSE ${ds || 'SELF-SUPPORTED'} / CHALLENGE ${cs || 'UNPROVEN'})` });
     }
   }
 
-  // Wave BH (`Ruling 176`): panel-level Dual-SELF-SUPPORTED (0 vs 0) alarm when >= 2 seated judges
-  // end 0 vs 0 OR panel aggregate standing is SELF-SUPPORTED vs SELF-SUPPORTED (0 vs 0).
+  // Wave BH (`Ruling 176`): panel-level 0 vs 0 alarm when >= 2 seated judges
+  // end 0 vs 0 OR panel aggregate standing has 0 failed links on both sides.
   const dualSelfSeats = seated.filter(j =>
     hasDualSelfSupportedStanding(
       j.raw_text || '',
@@ -312,9 +312,10 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     ),
   );
   const majForStand = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
-  const defSelfCount = seated.filter(
-    j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
-  ).length;
+  const defSelfCount = seated.filter(j => {
+    const ds = String(j.defense_standing || '').trim().toUpperCase();
+    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+  }).length;
   const chalSelfCount = seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
     return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
@@ -325,7 +326,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     const alarmSeats = (dualSelfSeats.length > 0 ? dualSelfSeats : seated).map(j => j.seat).join(', ');
     flags.push({
       seat: 'panel',
-      issue: `RULING-176: PANEL 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) -- seats: ${alarmSeats}`,
+      issue: `RULING-176: PANEL 0 vs 0 (0 FAILED vs 0 FAILED) -- seats: ${alarmSeats}`,
     });
   }
 

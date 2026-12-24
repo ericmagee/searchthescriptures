@@ -661,9 +661,10 @@ export function formatDebateMarkdown(
   );
   const dualAlarmSeatSet = new Set(dualAlarmSeats.map(j => j.seat));
   const majForAlarm = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
-  const defSelfAlarmCnt = seated.filter(
-    j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
-  ).length;
+  const defSelfAlarmCnt = seated.filter(j => {
+    const ds = String(j.defense_standing || '').trim().toUpperCase();
+    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+  }).length;
   const chalSelfAlarmCnt = seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
     return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
@@ -685,7 +686,7 @@ export function formatDebateMarkdown(
     `**Outcome:** ${outcome}${panelSplit ? ` (${panelSplit})` : ''}`,
     ...(dualAlarmActive
       ? [
-          `> **[ALARM -- RULING 176] 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN):** ${dualAlarmSeatNames} (${dualAlarmTrails})`,
+          `> **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):** ${dualAlarmSeatNames} (${dualAlarmTrails})`,
         ]
       : []),
     `**Topic:** ${cp.request.topic}`,
@@ -734,7 +735,7 @@ export function formatDebateMarkdown(
     `| Panel Split | ${panelSplit || 'none'} |`,
     ...(dualAlarmActive
       ? [
-          `| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN -- ${dualAlarmSeatNames}) |`,
+          `| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- 0 FAILED vs 0 FAILED -- ${dualAlarmSeatNames}) |`,
         ]
       : []),
     ...seated.map((j, idx) => {
@@ -830,7 +831,7 @@ export function formatDebateMarkdown(
     '**Labels in the judges\' texts.** [CR1], [CR2], [CR3], and [CR4] are the Defender\'s rounds 1 to 4; [DR1], [DR2], [DR3], and [DR4] are the Challenger\'s rounds 1 to 4. D1, D2, and so on are the links of the Defender\'s declared chain in [CR1], where the last link (Dn) is the Defender\'s keystone. C1, C2, and so on are the Challenger\'s premises answered in [DR3] (from the list charged in [CR3]), and CK is the Challenger\'s Round 1 final conclusion keystone.',
     '**How each judge reaches a verdict.** Every judge grades each link, pressed witness, and collision on the shared checklist, and each seat\'s outcome is derived symmetrically from the two chains:',
     [
-      '- **HELD (Defender Wins):** the Defender\'s chain stands and the Challenger\'s chain fails, OR both chains stand (an unbroken Defense holds on 0 vs 0, and the Challenger standing is labeled UNPROVEN).',
+      '- **HELD (Defender Wins):** the Defender\'s chain stands and the Challenger\'s chain fails, OR both chains stand (an unbroken Defense holds on 0 vs 0).',
       '- **BROKEN (Challenger Wins):** the Defender\'s chain collapses (2 or more failed links, or its keystone is broken or conceded) and the Challenger\'s chain stands.',
       '- **UNDERDETERMINED:** both chains collapse, or no valid 2-of-3 panel majority exists.',
     ].join('\n'),
@@ -844,12 +845,12 @@ export function formatDebateMarkdown(
       '- **VOID PREMISE.** A premise charged without a verbatim quote from an earlier round of the opponent, or charged in terms stronger than its quote, is VOID and counts for neither side; a conceded answer to a void premise is not a concession.',
       '- **KEYSTONE (both sides).** The keystone is the last line of each side\'s Round 1 declared chain (or topic answer): Dn for Defender and CK for Challenger. A keystone explicitly withdrawn, conceded, textually broken, or contradicted or agreed against by that side\'s own words in any round (automatic concede) collapses that side\'s chain. In the panel ledger summary at the top of each judge\'s section, the KEYSTONE: line prints the Defender\'s keystone status only (KEYSTONE: STANDS or KEYSTONE: BROKEN; a conceded Defender keystone is printed as KEYSTONE: BROKEN), while a failed or conceded CK collapses the Challenger\'s standing to COLLAPSED.',
     ].join('\n'),
-    '**What the standings mean.** Both sides are graded symmetrically by failed link count (across textual breaks, unfooted inferences, concessions, and narrowings past the second):',
+    '**What the standings mean.** Both sides use the same four symmetric words based on failed links (across textual breaks, unfooted inferences, concessions, and narrowings past the second) and open links (UNDERDETERMINED, UNREADABLE, or NOT ENTERED):',
     [
-      '- **SELF-SUPPORTED:** 0 failed links.',
-      '- **PROP-DEPENDENT:** 1 failed link (with at least 2 links and the keystone standing).',
+      '- **SELF-SUPPORTED:** 0 failed links and 0 open links.',
+      '- **UNPROVEN:** 0 failed links and 1 or more open links.',
+      '- **PROP-DEPENDENT:** 1 failed non-keystone link (with at least 2 links and the keystone standing).',
       '- **COLLAPSED:** 2 or more failed links, or all links failed, or the keystone failed or conceded.',
-      '- **UNPROVEN (Challenger only):** 0 failed links when the Defender also has 0 failed links (failed to break an unbroken Defense).',
     ].join('\n'),
   ].join('\n\n');
 

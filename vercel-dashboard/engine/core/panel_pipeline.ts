@@ -1248,7 +1248,8 @@ export function hasDualSelfSupportedStanding(
   }
   const defStand = (lineDef || String(fallbackDef || '')).trim().toUpperCase();
   const chalStand = (lineChal || String(fallbackChal || '')).trim().toUpperCase();
-  return defStand === 'SELF-SUPPORTED' && (chalStand === 'SELF-SUPPORTED' || chalStand === 'UNPROVEN');
+  const isZeroFailedStanding = (s: string): boolean => s === 'SELF-SUPPORTED' || s === 'UNPROVEN';
+  return isZeroFailedStanding(defStand) && isZeroFailedStanding(chalStand);
 }
 
 /**
@@ -5935,7 +5936,7 @@ export function syncPostSendBackJudgmentLines(
         if (lineCm) return Number(lineCm[1]);
         if (stand === 'COLLAPSED') return Math.max(2, fallbackC ?? 0);
         if (stand === 'PROP-DEPENDENT') return 1;
-        if (stand === 'SELF-SUPPORTED') return 0;
+        if (stand === 'SELF-SUPPORTED' || stand === 'UNPROVEN') return 0;
         return fallbackC;
       };
       // Wave BH (`WALL-15966 B6`): when Gate rejected a side's standing/conceded edit, preserve
@@ -8340,8 +8341,8 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
   if (res.word === 'DEFENDER WINS') {
     const isUnbroken0v0 =
       w === 'HELD' &&
-      i?.dst === 'SELF-SUPPORTED' &&
-      i?.cst === 'SELF-SUPPORTED' &&
+      (i?.dst === 'SELF-SUPPORTED' || i?.dst === 'UNPROVEN') &&
+      (i?.cst === 'SELF-SUPPORTED' || i?.cst === 'UNPROVEN') &&
       i?.cd === 0 &&
       i?.cc === 0 &&
       col.length > 0 &&
@@ -8861,15 +8862,15 @@ export function deriveStandingForErt386(
   if (typeof concededCount !== 'number' || !Number.isFinite(concededCount)) {
     return stated;
   }
-  if (concededCount <= 0) return 'SELF-SUPPORTED';
+  if (concededCount <= 0) return stated === 'UNPROVEN' ? 'UNPROVEN' : 'SELF-SUPPORTED';
   const lines = String(rawText || '')
     .split('\n')
     .map(l => l.trim())
     .filter(Boolean);
   const standRe =
     side === 'DEFENDER'
-      ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i
-      : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i;
+      ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
+      : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
   const sLine = lines.find(l => standRe.test(l.replace(/[*_`]+/g, '')));
   const Lm = sLine ? sLine.replace(/[*_`]+/g, '').match(/\bL\s*=\s*(\d+)/i) : null;
   const statedL = Lm ? Number(Lm[1]) : null;

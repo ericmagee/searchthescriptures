@@ -178,8 +178,8 @@ function main() {
   assert.ok(odv1Src.includes('function isSeatDualSelfSupported'), 'odv1.js must define isSeatDualSelfSupported');
   assert.ok(odv1Src.includes('function isDualSelfSupported'), 'odv1.js must define isDualSelfSupported');
   assert.ok(
-    odv1Src.includes('ALARM: 0 vs 0 BOTH SELF-SUPPORTED'),
-    'odv1.js must render red ALARM: 0 vs 0 BOTH SELF-SUPPORTED tag',
+    odv1Src.includes('ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)'),
+    'odv1.js must render red ALARM: 0 vs 0 (0 FAILED vs 0 FAILED) tag',
   );
   // Evaluate pure helper functions from odv1.js in isolated vm context
   const fnMatch = odv1Src.match(/function isSeatDualSelfSupported[\s\S]*?function isDualSelfSupported[\s\S]*?\n/);
@@ -321,7 +321,7 @@ function main() {
   assert.deepEqual(postDssRows.map(r => r.seat).sort(), ['chatgpt', 'sol']);
   assert.ok(postDssRows.every(r => r.cure_reason.includes('first-read BROKEN DEF COLLAPSED(3)')));
   const dssReviewNotes = (cpScored.enforcer_state?.review_notes || []).filter(n =>
-    n.startsWith('[AUDIT: RULING 176 ALARM -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'),
+    n.startsWith('[AUDIT: RULING 176 ALARM -- 0 vs 0 (0 FAILED vs 0 FAILED)'),
   );
   assert.equal(dssReviewNotes.length, 1, 'must emit 1 consolidated RULING 176 review_note');
   assert.ok(dssReviewNotes[0].includes('sol, chatgpt') && dssReviewNotes[0].includes('pkgRCD'));
@@ -335,9 +335,9 @@ function main() {
   // Surface (b): score_panel consistency_flags
   const r176Flags = (cpScored.score_result?.consistency_flags || []).filter(f => f.issue.startsWith('RULING-176:'));
   assert.equal(r176Flags.length, 3, 'expected 2 seat + 1 panel RULING-176 consistency flags');
-  assert.ok(r176Flags.some(f => f.seat === 'sol' && f.issue.includes('0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)')));
-  assert.ok(r176Flags.some(f => f.seat === 'chatgpt' && f.issue.includes('0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)')));
-  assert.ok(r176Flags.some(f => f.seat === 'panel' && f.issue.includes('PANEL 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)')));
+  assert.ok(r176Flags.some(f => f.seat === 'sol' && f.issue.includes('0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED)')));
+  assert.ok(r176Flags.some(f => f.seat === 'chatgpt' && f.issue.includes('0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED)')));
+  assert.ok(r176Flags.some(f => f.seat === 'panel' && f.issue.includes('PANEL 0 vs 0 (0 FAILED vs 0 FAILED)')));
   // Clean non-0-vs-0 panel emits ZERO RULING-176 flags
   const cleanScore = runScorePanel({
     run_token: 'ODV1-clean',
@@ -351,11 +351,11 @@ function main() {
   // Surface (c): Drive transcript banner + Result table Standing Alarm + [ALARM: 0 vs 0] row tag
   const md = formatDebateMarkdown(cpScored);
   assert.ok(
-    md.includes('> **[ALARM -- RULING 176] 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN):**'),
+    md.includes('> **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):**'),
     'Drive transcript must emit RULING 176 alarm banner under Outcome',
   );
   assert.ok(
-    md.includes('| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN --'),
+    md.includes('| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- 0 FAILED vs 0 FAILED --'),
     'Drive transcript Result table must include Standing Alarm row',
   );
   assert.ok(

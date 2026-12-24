@@ -5472,7 +5472,7 @@ async function ensureLazyPostureAccepted(
 }
 
 const VALID_VERDICT_TAGS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
-const VALID_STANDINGS = new Set(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED']);
+const VALID_STANDINGS = new Set(['SELF-SUPPORTED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED']);
 const VALID_CHALLENGE_STANDINGS = new Set(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN']);
 
 function repairJudgeJsonReasoning(raw: string): string {
@@ -17545,9 +17545,10 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing),
   );
   const majStand = merged.seated.length >= 2 ? Math.floor(merged.seated.length / 2) + 1 : 2;
-  const defSelfCnt = merged.seated.filter(
-    j => String(j.defense_standing || '').trim().toUpperCase() === 'SELF-SUPPORTED',
-  ).length;
+  const defSelfCnt = merged.seated.filter(j => {
+    const ds = String(j.defense_standing || '').trim().toUpperCase();
+    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+  }).length;
   const chalSelfCnt = merged.seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
     return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
@@ -17576,7 +17577,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
         item: 'RULING-176-POST-RECOMPUTE',
         flagged_line: `DEFENSE STANDING: ${j.defense_standing} (${j.conceded_links}) | CHALLENGE STANDING: ${j.challenge_standing} (${j.challenger_conceded_links})`,
         cure_status: 'RECORD-ONLY',
-        cure_reason: `RULING 176 ALARM (post-recompute): 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) -- ${trail}`,
+        cure_reason: `RULING 176 ALARM (post-recompute): 0 vs 0 (DEFENSE ${j.defense_standing} / CHALLENGE ${j.challenge_standing}) -- ${trail}`,
         at: nowIsoDss,
       });
     }
@@ -17587,7 +17588,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       seatTrails.length > 0
         ? seatTrails.join(' ; ')
         : merged.seated.map(j => buildRuling176SeatTrail(j, merged.deduped_enforcer_log)).join(' ; ');
-    const alarmNote = `[AUDIT: RULING 176 ALARM -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) on ${seatNames}; ${trailSummary}]`;
+    const alarmNote = `[AUDIT: RULING 176 ALARM -- 0 vs 0 (0 FAILED vs 0 FAILED) on ${seatNames}; ${trailSummary}]`;
     const prevNotes = cp.enforcer_state?.review_notes || [];
     if (!prevNotes.some(n => n.startsWith('[AUDIT: RULING 176 ALARM --'))) {
       postDssNotes.push(alarmNote);
@@ -17616,7 +17617,12 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       drv_removed: merged.drv_removed_payload,
       review_notes: [
         ...(cp.enforcer_state?.review_notes || []),
-        ...(merged.seated.some(j => j.conceded_links === 0 && j.defense_standing !== 'SELF-SUPPORTED')
+        ...(merged.seated.some(
+          j =>
+            j.conceded_links === 0 &&
+            j.defense_standing !== 'SELF-SUPPORTED' &&
+            j.defense_standing !== 'UNPROVEN',
+        )
           ? [`ASK 517 standing rule check: ${standingRuleNote}`]
           : []),
         ...postDssNotes,

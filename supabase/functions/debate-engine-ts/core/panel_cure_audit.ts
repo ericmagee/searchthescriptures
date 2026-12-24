@@ -370,12 +370,12 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
   }> = [
     {
       side: 'DEFENDER',
-      standRe: /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i,
+      standRe: /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i,
       concRe: /^CONCEDED\s+LINKS\s*:\s*(\d+)\b/i,
     },
     {
       side: 'CHALLENGER',
-      standRe: /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i,
+      standRe: /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i,
       concRe: /^CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*(\d+)\b/i,
     },
   ];
@@ -401,9 +401,10 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
     const effL = computeEffectivePremiseDenominator(L, voidCount, maxPremise);
     const expected = expectedStandingForCount(concededCount, effL);
 
+    const isZeroStanding = standing === 'SELF-SUPPORTED' || standing === 'UNPROVEN';
     const standingIllegal =
-      (concededCount === 0 && standing !== 'SELF-SUPPORTED') ||
-      (concededCount >= 1 && standing === 'SELF-SUPPORTED');
+      (concededCount === 0 && !isZeroStanding) ||
+      (concededCount >= 1 && isZeroStanding);
     const cMismatch = c !== null && c !== concededCount;
     const twoStrikeMissed = expected === 'COLLAPSED' && standing !== 'COLLAPSED';
     const singleStrikeCollapsed = expected === 'PROP-DEPENDENT' && standing === 'COLLAPSED';

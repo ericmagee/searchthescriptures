@@ -795,14 +795,16 @@ await test('T5 (W1 Bug 6 + W4 3(b) + WALL-16458 Item 5 + HF15 WALL-16495/16499):
   assert.equal(kept[0].n, 'Romans 1:3');
 });
 
-await test('T6 (BUG-TS73-3): Ruling 176 display wording aligned (0 vs 0 DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN) without changing Hotfix 4 semantics', () => {
+await test('T6 (BUG-TS73-3): Ruling 176 display wording aligned (0 vs 0 symmetric standings) without breaking dual alarm semantics', () => {
   const ledger: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'SUPPORTED', is_keystone: true, reason: 'Stands' },
       { id: 'C1', side: 'CHALLENGER', status: 'SUPPORTED', is_keystone: false, reason: 'Stands' },
     ],
     answer_checks: [],
-    collisions: [],
+    collisions: [
+      { id: 'P1', def_link: null, chal_link: 'C1', verse: 'Romans 1:3', grade: 'UNDERDETERMINED' },
+    ],
   };
   const derived = deriveSeatOutcome(ledger);
   assert.equal(derived.defense_standing, 'SELF-SUPPORTED');
@@ -811,7 +813,7 @@ await test('T6 (BUG-TS73-3): Ruling 176 display wording aligned (0 vs 0 DEFENSE 
   assert.equal(derived.result_word, 'DEFENDER WINS');
 
   const md = renderLedgerMarkdown('sol', ledger, derived);
-  assert.ok(md.includes('CHALLENGE STANDING: UNPROVEN (total=0:'));
+  assert.ok(md.includes('CHALLENGE STANDING: UNPROVEN -- 0 FAILED; 1 LINK OPEN: C1;'));
   assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'));
   assert.ok(!md.includes('BOTH SIDES SELF-SUPPORTED'), 'ledger markdown must never print contradictory BOTH SIDES SELF-SUPPORTED beside UNPROVEN');
 
@@ -848,7 +850,7 @@ await test('T6 (BUG-TS73-3): Ruling 176 display wording aligned (0 vs 0 DEFENSE 
     'score_panel consistency_flags must not print BOTH SIDES SELF-SUPPORTED',
   );
   assert.ok(
-    scored.consistency_flags.some(f => f.seat === 'panel' && f.issue.includes('0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)')),
+    scored.consistency_flags.some(f => f.seat === 'panel' && f.issue.includes('PANEL 0 vs 0 (0 FAILED vs 0 FAILED)')),
     'score_panel keeps panel RULING-176 alarm with aligned wording',
   );
 
@@ -870,8 +872,8 @@ await test('T6 (BUG-TS73-3): Ruling 176 display wording aligned (0 vs 0 DEFENSE 
   } as unknown as DebateCheckpoint;
   const transcript = formatDebateMarkdown(mockCp);
   assert.ok(!transcript.includes('BOTH SIDES SELF-SUPPORTED'), 'transcript must not print BOTH SIDES SELF-SUPPORTED beside UNPROVEN');
-  assert.ok(transcript.includes('> **[ALARM -- RULING 176] 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN):**'));
-  assert.ok(transcript.includes('| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN --'));
+  assert.ok(transcript.includes('> **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):**'));
+  assert.ok(transcript.includes('| Standing Alarm | ACTIVE (Ruling 176: 0 vs 0 -- 0 FAILED vs 0 FAILED --'));
 });
 
 await test('T7 (W1 Bug 3 + W4 WALL-16445 3(c) code guard): filterUnbackedMidDebateReassertions honors all 5 prior triggers (GRANT, DROPPED/limb drop, WITHDRAWAL, NARROWING, CONCESSION) vs empty prior, symmetrically', () => {

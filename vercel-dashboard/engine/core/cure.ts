@@ -4168,7 +4168,7 @@ export function evaluateCureReplySubstance(
     'i',
   );
   const CORRECTED_STANDING_LINE_RE = new RegExp(
-    `^${CORRECTED_RULE_PFX}(?:CORRECTED\\s+COUNT\\s*:[^\\n]*?(?:--|\\u2014|\\u2013|;|\\|\\|)\\s*)?CORRECTED\\s+STANDING\\s*:\\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\\b`,
+    `^${CORRECTED_RULE_PFX}(?:CORRECTED\\s+COUNT\\s*:[^\\n]*?(?:--|\\u2014|\\u2013|;|\\|\\|)\\s*)?CORRECTED\\s+STANDING\\s*:\\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\\b`,
     'i',
   );
 
@@ -4278,7 +4278,7 @@ export function evaluateCureReplySubstance(
           retracted: false,
         };
       }
-      const restatedSt = respLine?.match(/\b(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
+      const restatedSt = respLine?.match(/\b(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
       const restatedCnt = respLine?.match(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)\b/i);
       if (restatedSt || restatedCnt) {
         const cntVal = restatedCnt ? Number(restatedCnt[1]) : null;
@@ -4295,12 +4295,12 @@ export function evaluateCureReplySubstance(
             retracted: false,
           };
         }
-        if (cntVal !== null && cntVal > 0 && stVal === 'SELF-SUPPORTED') {
+        if (cntVal !== null && cntVal > 0 && (stVal === 'SELF-SUPPORTED' || stVal === 'UNPROVEN')) {
           return {
             rule,
             link,
             status: 'UNCURED',
-            why: `count ${cntVal} contradicts SELF-SUPPORTED standing (LIB[1120])`,
+            why: `count ${cntVal} contradicts ${stVal} standing (LIB[1120])`,
             silent: false,
             trial_skipped: false,
             response_line: respLine,
@@ -4353,24 +4353,24 @@ export function evaluateCureReplySubstance(
           retracted: false,
         };
       }
-      if (n > 0 && st === 'SELF-SUPPORTED') {
+      if (n > 0 && (st === 'SELF-SUPPORTED' || st === 'UNPROVEN')) {
         return {
           rule,
           link,
           status: 'UNCURED',
-          why: `count ${n} makes ${side} standing PROP-DEPENDENT or COLLAPSED; reply reads SELF-SUPPORTED`,
+          why: `count ${n} makes ${side} standing PROP-DEPENDENT or COLLAPSED; reply reads ${st}`,
           silent: false,
           trial_skipped: false,
           response_line: ss[0]?.line || cs[0]?.line || respLine,
           retracted: false,
         };
       }
-      if (n === 0 && st && st !== 'SELF-SUPPORTED') {
+      if (n === 0 && st && st !== 'SELF-SUPPORTED' && st !== 'UNPROVEN') {
         return {
           rule,
           link,
           status: 'UNCURED',
-          why: `count 0 makes ${side} standing SELF-SUPPORTED; reply reads ${st}`,
+          why: `count 0 makes ${side} standing SELF-SUPPORTED or UNPROVEN; reply reads ${st}`,
           silent: false,
           trial_skipped: false,
           response_line: ss[0]?.line || cs[0]?.line || respLine,
@@ -5160,7 +5160,7 @@ export function evaluateCureReplySubstance(
       const ss = parseCorrectedStandings(side);
       const sv = [...new Set(ss.map(s => s.st))];
       const hasForced = /\bFORCED(?:\s*\([^)]*\))?\s*:/i.test(activeLine) && /\bMEANS\b/i.test(activeLine) && /\bANSWER\b/i.test(activeLine);
-      const ok = hasForced || (sv.length === 1 && sv[0] !== 'SELF-SUPPORTED');
+      const ok = hasForced || (sv.length === 1 && sv[0] !== 'SELF-SUPPORTED' && sv[0] !== 'UNPROVEN');
       results.push({
         rule,
         link,

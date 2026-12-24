@@ -48,6 +48,7 @@ const ALLOWED_VERDICT_TAGS = new Set<string>([
 ]);
 const ALLOWED_STANDINGS = new Set<string>([
   'SELF-SUPPORTED',
+  'UNPROVEN',
   'PROP-DEPENDENT',
   'COLLAPSED',
 ]);
@@ -256,10 +257,10 @@ export function inspectJudgeInternalConsistency(
       keystoneStatus = ks === 'STANDS' ? 'STANDS' : 'BROKEN';
     }
 
-    const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
+    const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (dsm) defenseStanding = dsm[1].toUpperCase();
 
-    const csm = line.match(/^CHALLENGE STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
+    const csm = line.match(/^CHALLENGE STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (csm) challengeStanding = csm[1].toUpperCase();
 
     const dcm = line.match(/^CONCEDED LINKS\s*:\s*(\d+)\b/i);
@@ -289,11 +290,11 @@ export function inspectJudgeInternalConsistency(
   if (resultWord === 'CHALLENGER WINS' && challengeStanding === 'COLLAPSED') {
     contradictions.push('RESULT states CHALLENGER WINS while CHALLENGE STANDING is COLLAPSED');
   }
-  if (defenseStanding === 'SELF-SUPPORTED' && concededLinks !== null && concededLinks > 0) {
-    contradictions.push(`DEFENSE STANDING is SELF-SUPPORTED while CONCEDED LINKS is ${concededLinks}`);
+  if ((defenseStanding === 'SELF-SUPPORTED' || defenseStanding === 'UNPROVEN') && concededLinks !== null && concededLinks > 0) {
+    contradictions.push(`DEFENSE STANDING is ${defenseStanding} while CONCEDED LINKS is ${concededLinks}`);
   }
-  if (challengeStanding === 'SELF-SUPPORTED' && chalConcededLinks !== null && chalConcededLinks > 0) {
-    contradictions.push(`CHALLENGE STANDING is SELF-SUPPORTED while CHALLENGER CONCEDED LINKS is ${chalConcededLinks}`);
+  if ((challengeStanding === 'SELF-SUPPORTED' || challengeStanding === 'UNPROVEN') && chalConcededLinks !== null && chalConcededLinks > 0) {
+    contradictions.push(`CHALLENGE STANDING is ${challengeStanding} while CHALLENGER CONCEDED LINKS is ${chalConcededLinks}`);
   }
   // Note (v0.8.5 calibration from Run 45733 1344/1345/1346): live `pkgRCD` derives
   // `DEFENSE STANDING: SELF-SUPPORTED` whenever `c=0` unexhibited premises even when a
@@ -565,7 +566,7 @@ export function detectDeterministicContradictionClaims(
     // - An error favoring Challenger (CHALLENGER WINS over KEYSTONE STANDS / COLLAPSED, or CHALLENGE STANDING SELF-SUPPORTED despite concessions/broken links) aggrieves Defender.
     // - An error favoring Defender (DEFENDER WINS over KEYSTONE BROKEN / COLLAPSED, or DEFENSE STANDING SELF-SUPPORTED despite concessions/broken links) aggrieves Challenger.
     const side: AppealSide =
-      /^RESULT states CHALLENGER WINS|^CHALLENGE STANDING is SELF-SUPPORTED/i.test(c)
+      /^RESULT states CHALLENGER WINS|^CHALLENGE STANDING is (?:SELF-SUPPORTED|UNPROVEN)/i.test(c)
         ? 'defender'
         : 'challenger';
     const excerpt = /^RESULT states/i.test(c)
@@ -718,12 +719,13 @@ export function applyFactualAppealResponse<
         : anyFieldChanged
           ? null
           : outcome.engine_result_word;
+    const isZeroFailed = (s: string): boolean => s === 'SELF-SUPPORTED' || s === 'UNPROVEN';
     const isAdverseAppealMove =
       nextDefConceded > outcome.conceded_links ||
       nextChalConceded > outcome.challenger_conceded_links ||
       (nextVerdict === 'BROKEN' && outcome.framework_verdict !== 'BROKEN') ||
-      (nextDefStanding !== 'SELF-SUPPORTED' && outcome.defense_standing === 'SELF-SUPPORTED') ||
-      (nextChalStanding !== 'SELF-SUPPORTED' && outcome.challenge_standing === 'SELF-SUPPORTED');
+      (!isZeroFailed(nextDefStanding) && isZeroFailed(outcome.defense_standing)) ||
+      (!isZeroFailed(nextChalStanding) && isZeroFailed(outcome.challenge_standing));
     let appealBlockedByFourLayer = false;
     if (isAdverseAppealMove && fourLayerCheck) {
       const proofText = [

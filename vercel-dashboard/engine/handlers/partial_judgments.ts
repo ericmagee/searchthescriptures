@@ -1,7 +1,7 @@
 import { ContractError, PANEL_DEADLINE_MS, PROVIDER_TIMEOUT_MS } from '../core/contracts.ts';
 
 const TAGS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
-const STAND = new Set(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED']);
+const STAND = new Set(['SELF-SUPPORTED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED']);
 
 export interface PartialJudgmentBodyPayload {
   debate_id?: number | string | null;

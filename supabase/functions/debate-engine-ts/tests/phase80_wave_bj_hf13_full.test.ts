@@ -151,12 +151,12 @@ await test('T1 (WALL-16382): Conceded Defender keystone collapses Defender (CHAL
   assert.equal(bothDown.verdict_tag, 'BROKEN');
   assert.equal(bothDown.result_word, 'UNDERDETERMINED');
 
-  // (d) Neither conceded (0 vs 0) -> DEFENDER WINS + UNPROVEN + dual alarm intact
+  // (d) Neither conceded (0 vs 0, 0 open collisions) -> DEFENDER WINS + symmetric SELF-SUPPORTED + dual alarm intact
   const zeroZero = deriveSeatOutcome(mkLedger('STANDS', 'STANDS'));
   assert.equal(zeroZero.verdict_tag, 'HELD');
   assert.equal(zeroZero.result_word, 'DEFENDER WINS');
   assert.equal(zeroZero.defense_standing, 'SELF-SUPPORTED');
-  assert.equal(zeroZero.challenge_standing, 'UNPROVEN');
+  assert.equal(zeroZero.challenge_standing, 'SELF-SUPPORTED');
   assert.equal(zeroZero.dual_self_supported_alarm, true);
 });
 

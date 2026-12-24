@@ -2,7 +2,7 @@ import { ContractError } from '../core/contracts.ts';
 import { stripMiniMaxLeadingThink } from '../schemas/provider_adapter.ts';
 
 const TAGS = ['HELD', 'PARTIAL', 'BROKEN'] as const;
-const STAND = ['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED'] as const;
+const STAND = ['SELF-SUPPORTED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED'] as const;
 const SLOT_NODES = [
   ['Panel Judge 1 openrouter'],
   ['Panel Judge 2 openrouter'],

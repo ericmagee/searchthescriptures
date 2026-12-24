@@ -1974,8 +1974,8 @@ export function scanSck624SelfCheck(
     if (!standLine || !concLine) return;
     const standRe =
       side === 'DEFENDER'
-        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i
-        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i;
+        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
+        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
     const concRe =
       side === 'DEFENDER'
         ? /^CONCEDED\s+LINKS\s*:\s*(\d+|NONE)\b/i
@@ -1995,10 +1995,11 @@ export function scanSck624SelfCheck(
 
     const expected = expectedStandingForCount(c, effL);
     const faults: string[] = [];
-    if (c === 0 && st !== 'SELF-SUPPORTED') {
+    const isZeroStand = st === 'SELF-SUPPORTED' || st === 'UNPROVEN';
+    if (c === 0 && !isZeroStand) {
       faults.push(`${label} (${st}) disagrees with ${concLabel} (0)`);
-    } else if (c > 0 && st === 'SELF-SUPPORTED') {
-      faults.push(`${label} (SELF-SUPPORTED) disagrees with ${concLabel} (${c})`);
+    } else if (c > 0 && isZeroStand) {
+      faults.push(`${label} (${st}) disagrees with ${concLabel} (${c})`);
     } else if (expected === 'COLLAPSED' && st !== 'COLLAPSED') {
       faults.push(
         `${label} (${st}) disagrees with ${effL !== null ? `L=${effL} ` : ''}c=${c} (two-strike collapse: c >= 2 or c >= L is COLLAPSED)`,
@@ -2035,13 +2036,15 @@ export function scanSck624SelfCheck(
   // `PARTIAL` + `KEYSTONE: D<k> -- STANDS` + `RESULT: CHALLENGER WINS` + `WHICH HOLDS: CHALLENGER`
   // is 100% consistent and must NEVER trigger `E-RTL` or `E-WHL` (Run 44 `GPT-6.3 Astra` fix!).
   const defStandVal =
-    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
   const chalStandVal =
-    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
   const option1ChallengerWins =
-    defStandVal === 'COLLAPSED' && (chalStandVal === 'SELF-SUPPORTED' || chalStandVal === 'PROP-DEPENDENT');
+    defStandVal === 'COLLAPSED' &&
+    (chalStandVal === 'SELF-SUPPORTED' || chalStandVal === 'UNPROVEN' || chalStandVal === 'PROP-DEPENDENT');
   const option1DefenderWins =
-    chalStandVal === 'COLLAPSED' && (defStandVal === 'SELF-SUPPORTED' || defStandVal === 'PROP-DEPENDENT');
+    chalStandVal === 'COLLAPSED' &&
+    (defStandVal === 'SELF-SUPPORTED' || defStandVal === 'UNPROVEN' || defStandVal === 'PROP-DEPENDENT');
 
   // 3. E-RTL: RESULT disagrees with DEFENDER LINK BROKEN / KEYSTONE (SOFT 1-time ruling question),
   //    OR RETRACTION LEFT STANDING (HARD)

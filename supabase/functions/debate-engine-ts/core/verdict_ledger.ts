@@ -244,6 +244,14 @@ export interface DeriveSeatOptions {
   concede_answers?: JudgeConcedeAnswer[] | null;
 }
 
+export interface SideStandingLinkSummary {
+  failed_links: string[];
+  open_links: string[];
+  not_pressed_links: string[];
+  misses: number;
+  keystone_id: string | null;
+}
+
 export interface DerivedSeatOutcome {
   verdict_tag: VerdictTag;
   result_word: SeatResultWord;
@@ -252,6 +260,8 @@ export interface DerivedSeatOutcome {
   keystone: 'STANDS' | 'BROKEN';
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
+  def_links_summary?: SideStandingLinkSummary;
+  chal_links_summary?: SideStandingLinkSummary;
   conceded_links: number;
   challenger_conceded_links: number;
   conceded_split: string;
@@ -2998,7 +3008,7 @@ export function deriveSeatOutcome(
     side: LedgerSide,
     brokenSet: Set<string>,
     enteredConcededSet: Set<string>,
-  ): { bd: SideBreakdown; concededSet: Set<string> } => {
+  ): { bd: SideBreakdown; concededSet: Set<string>; failedSet: Set<string>; failedLinks: string[] } => {
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
     const unfootedSet = new Set<string>();
     const concededSet = new Set<string>();
@@ -3023,12 +3033,29 @@ export function deriveSeatOutcome(
       if (!brokenSet.has(ecId) && !unfootedSet.has(ecId)) concededSet.add(ecId);
     }
 
+    const failedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet]);
+    const failedLinks: string[] = [];
+    const seenFailed = new Set<string>();
+    for (const l of sideLinks) {
+      const id = l.id.trim().toUpperCase();
+      if (failedSet.has(id) && !seenFailed.has(id)) {
+        seenFailed.add(id);
+        failedLinks.push(id);
+      }
+    }
+    for (const id of failedSet) {
+      if (!seenFailed.has(id)) {
+        seenFailed.add(id);
+        failedLinks.push(id);
+      }
+    }
+
     const narrowCap = Math.max(0, narrowedSpared - 2);
     const breaks = brokenSet.size;
     const unfooted = unfootedSet.size;
     const conceded = concededSet.size;
     const total = breaks + unfooted + conceded + narrowCap;
-    return { bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total }, concededSet };
+    return { bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total }, concededSet, failedSet, failedLinks };
   };
 
   const defCalc = computeSide('DEFENDER', brokenDef, enteredConcededDef);
@@ -3062,22 +3089,87 @@ export function deriveSeatOutcome(
   const chalKeystoneBroken =
     chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId));
 
+  // Symmetric Standing Words (`WALL-17665`, `17669 #2`, `17673 #5`, `17675 B`, `17676 A`):
+  // - OPEN collisions include `UNDERDETERMINED`, `UNREADABLE`, and `NOT ENTERED` / `NOT_ENTERED`.
+  // - Failed links are listed under FAILED only (never also in OPEN or NOT PRESSED).
+  // - Unpressed links are listed under NOT PRESSED (marking keystone with `(KEYSTONE)` at render).
+  // - MISSES count is tracked per side and printed beside the standing line (does not change the word).
+  const isOpenCollisionGrade = (rawGrade: unknown): boolean => {
+    const u = String(rawGrade || '').trim().toUpperCase().replace(/\s+/g, '_');
+    return u === 'UNDERDETERMINED' || u === 'UNREADABLE' || u === 'NOT_ENTERED';
+  };
+  const buildLinkSummary = (
+    side: LedgerSide,
+    sideLinks: LedgerLinkEntry[],
+    failedSet: Set<string>,
+    failedLinks: string[],
+    sideKeystoneId: string,
+  ): SideStandingLinkSummary => {
+    const pressedSet = new Set<string>();
+    const openCandidateSet = new Set<string>();
+    for (const c of ledger.collisions || []) {
+      const rawId = side === 'DEFENDER' ? c.def_link : c.chal_link;
+      const id = String(rawId || '').trim().toUpperCase();
+      if (!id) continue;
+      pressedSet.add(id);
+      if (isOpenCollisionGrade(c.grade)) {
+        openCandidateSet.add(id);
+      }
+    }
+    const openLinks: string[] = [];
+    const seenOpen = new Set<string>();
+    const notPressedLinks: string[] = [];
+    const seenNotPressed = new Set<string>();
+    for (const l of sideLinks) {
+      const id = l.id.trim().toUpperCase();
+      if (!id) continue;
+      if (openCandidateSet.has(id) && !failedSet.has(id) && !seenOpen.has(id)) {
+        seenOpen.add(id);
+        openLinks.push(id);
+      } else if (!failedSet.has(id) && !pressedSet.has(id) && !seenNotPressed.has(id)) {
+        seenNotPressed.add(id);
+        notPressedLinks.push(id);
+      }
+    }
+    for (const id of openCandidateSet) {
+      if (!failedSet.has(id) && !seenOpen.has(id)) {
+        seenOpen.add(id);
+        openLinks.push(id);
+      }
+    }
+    const misses = (ledger.answer_checks || []).filter(a => a && a.side === side && a.grade === 'MISSES').length;
+    return {
+      failed_links: failedLinks,
+      open_links: openLinks,
+      not_pressed_links: notPressedLinks,
+      misses,
+      keystone_id: sideKeystoneId || null,
+    };
+  };
+
+  const def_links_summary = buildLinkSummary('DEFENDER', defLinks, defCalc.failedSet, defCalc.failedLinks, keystoneId);
+  const chal_links_summary = buildLinkSummary('CHALLENGER', chalLinks, chalCalc.failedSet, chalCalc.failedLinks, chalKeystoneId);
+
   const defense_standing: StandingLabel =
     cfoDef || keystone === 'BROKEN' || defCalc.bd.total >= 2
       ? 'COLLAPSED'
       : defCalc.bd.total === 1
         ? 'PROP-DEPENDENT'
-        : 'SELF-SUPPORTED';
+        : def_links_summary.open_links.length > 0
+          ? 'UNPROVEN'
+          : 'SELF-SUPPORTED';
 
-  const rawChallengeStanding: StandingLabel =
+  const challenge_standing: StandingLabel =
     cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2
       ? 'COLLAPSED'
       : chalCalc.bd.total === 1
         ? 'PROP-DEPENDENT'
-        : 'SELF-SUPPORTED';
+        : chal_links_summary.open_links.length > 0
+          ? 'UNPROVEN'
+          : 'SELF-SUPPORTED';
 
   const def_chain_failed = defense_standing === 'COLLAPSED';
-  const chal_chain_failed = rawChallengeStanding === 'COLLAPSED';
+  const chal_chain_failed = challenge_standing === 'COLLAPSED';
 
   // L1 (`WALL-15993`): verdict_tag strictly HELD (Def stands) or BROKEN (Def breaks), zero PARTIAL.
   const verdict_tag: VerdictTag = def_chain_failed ? 'BROKEN' : 'HELD';
@@ -3089,19 +3181,9 @@ export function deriveSeatOutcome(
       ? 'CHALLENGER WINS'
       : 'UNDERDETERMINED';
 
-  // Ruling 176: 0 vs 0 ringed alarm fires ONLY when both chains are SELF-SUPPORTED (never flips DEFENDER WINS)
+  // Ruling 176: 0 vs 0 ringed alarm keys strictly on raw 0v0 counts (both chains stand with 0 failed links)
   const dual_self_supported_alarm =
-    defense_standing === 'SELF-SUPPORTED' && rawChallengeStanding === 'SELF-SUPPORTED';
-
-  // Wave BJ Hotfix 4 (v0.73.4): singular relabel ONLY when Defender wins AND both sides would otherwise
-  // be SELF-SUPPORTED (0 vs 0). Zero bleed into Ruling 185 matrix, 1 vs 0, 0 vs 1, BROKEN, UNDERDETERMINED,
-  // or Ruling 176 dual_self_supported_alarm.
-  const challenge_standing: StandingLabel =
-    result_word === 'DEFENDER WINS' &&
-    defense_standing === 'SELF-SUPPORTED' &&
-    rawChallengeStanding === 'SELF-SUPPORTED'
-      ? 'UNPROVEN'
-      : rawChallengeStanding;
+    !def_chain_failed && !chal_chain_failed && defCalc.bd.total === 0 && chalCalc.bd.total === 0;
 
   // ASK 517 SQL parity: emit `<SIDE> LINK BROKEN` ONLY when that side's chain actually FAILED (`COLLAPSED`).
   const brokenParts: string[] = [];
@@ -3117,6 +3199,8 @@ export function deriveSeatOutcome(
     keystone,
     def_breakdown: defCalc.bd,
     chal_breakdown: chalCalc.bd,
+    def_links_summary,
+    chal_links_summary,
     conceded_links: defCalc.bd.total,
     challenger_conceded_links: chalCalc.bd.total,
     conceded_split: `${defCalc.bd.total}v${chalCalc.bd.total}`,
@@ -3209,6 +3293,36 @@ export function aggregatePanelOutcomes(seats: PanelSeatSummary[]): PanelVerdictR
     dual_alarm_seats: dualAlarmSeats,
     dual_self_supported_alarm: dualAlarmSeats.length > 0,
   };
+}
+
+export function formatSideStandingLine(
+  label: 'DEFENSE STANDING' | 'CHALLENGE STANDING',
+  standing: StandingLabel,
+  bd: SideBreakdown,
+  summary?: SideStandingLinkSummary,
+): string {
+  const detailTail = `(total=${bd.total}: breaks=${bd.breaks}, unfooted=${bd.unfooted}, conceded=${bd.conceded}, narrow_cap=${bd.narrow_cap})`;
+  if (!summary) {
+    return `${label}: ${standing} ${detailTail}`;
+  }
+  const segments: string[] = [];
+  segments.push(
+    summary.failed_links.length > 0
+      ? `${bd.total} FAILED: ${summary.failed_links.join(', ')}`
+      : `${bd.total} FAILED`,
+  );
+  const openCount = summary.open_links.length;
+  const openHead = openCount === 1 ? '1 LINK OPEN' : `${openCount} LINKS OPEN`;
+  segments.push(openCount > 0 ? `${openHead}: ${summary.open_links.join(', ')}` : openHead);
+  if (summary.not_pressed_links.length > 0) {
+    const ks = summary.keystone_id ? summary.keystone_id.toUpperCase() : '';
+    const npFormatted = summary.not_pressed_links.map(id =>
+      ks && id.toUpperCase() === ks ? `${id} (KEYSTONE)` : id,
+    );
+    segments.push(`NOT PRESSED: ${npFormatted.join(', ')}`);
+  }
+  segments.push(`MISSES: ${summary.misses}`);
+  return `${label}: ${standing} -- ${segments.join('; ')} ${detailTail}`;
 }
 
 /**
@@ -3328,10 +3442,10 @@ export function renderLedgerMarkdown(
     `VERDICT: ${derived.verdict_tag}`,
     `RESULT: ${derived.result_word}`,
     `KEYSTONE: ${derived.keystone}`,
-    `DEFENSE STANDING: ${derived.defense_standing} (total=${d.total}: breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap})`,
-    `CHALLENGE STANDING: ${derived.challenge_standing} (total=${c.total}: breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap})`,
+    formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, d, derived.def_links_summary),
+    formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, c, derived.chal_links_summary),
     ...(derived.dual_self_supported_alarm
-      ? ['ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)']
+      ? [`ALARM: RULING 176 -- 0 vs 0 (DEFENSE ${derived.defense_standing} / CHALLENGE ${derived.challenge_standing})`]
       : []),
     ...phase2AckLines,
     ...statementLines,
@@ -3360,7 +3474,7 @@ export function renderLedgerMarkdown(
 export function parseLedgerDetailLine(rawText: string | null | undefined): ParsedLedgerDetail | null {
   const txt = String(rawText || '');
   const m = txt.match(
-    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/,
+    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/,
   );
   if (!m) return null;
   return {
