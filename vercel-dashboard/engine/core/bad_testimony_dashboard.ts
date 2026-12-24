@@ -203,6 +203,22 @@ export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed
 // ============================================================================
 
 /**
+ * Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): default-OFF switch for cross-round and
+ * cross-quote dual-reader agreement on `(side, non-null link_id, class)` with immunity to
+ * either reader's later objection. OFF when unset or false -> 0-byte behavior change.
+ */
+export function dualReaderCrossRoundAgreementEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    return /^(?:1|true|yes|on)$/i.test(String(e?.DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED ?? '').trim());
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The operator's entry rule of 07:42 CST 2026-12-23: the admin's open entry stands unless the backup objects.
  * OFF until a backup check passes. While off, an entry needs both readers and the debaters and judges are
  * served the sentence that says so.
@@ -3587,17 +3603,14 @@ export function validateCardsDeterministic(
     }
 
     const cq = e.curing_quote ? String(e.curing_quote) : '';
-    const ncq = normText(cq);
     if (closeState === 'CURED') {
-      const openIdx = ownKeys.indexOf(openRk);
-      const scanKeys = ownKeys.slice(openIdx);
-      const cqValid = Boolean(
-        cq &&
-          ncq &&
-          scanKeys.some(k => {
-            const rt = String(rounds?.[k] || '');
-            return rt.includes(cq) || normText(rt).includes(ncq);
-          }),
+      const chargedRk = ownKeys.indexOf(rk) >= ownKeys.indexOf(openRk) ? rk : openRk;
+      const cqValid = isValidVerifiedCuringQuote(
+        side as BadTestimonySide,
+        chargedRk,
+        q,
+        cq,
+        rounds,
       );
       if (!cqValid) {
         reject('CURED_WITHOUT_VALID_CURING_QUOTE');
@@ -4362,6 +4375,11 @@ export function formatDashboardPartABlock(
         lines.push(
           `${item.pageNum}. [${e.round}] "${e.quote}" | ${e.class} | ${linkLabel} | laid in ${laidStr} | ${statusDesc} | ${countDesc}`,
         );
+        if (dualReaderCrossRoundAgreementEnabled()) {
+          for (const later of collectLaterLaidSightings(e)) {
+            lines.push(`[${later.round}] "${later.quote}"`);
+          }
+        }
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
         if (e.quote_set_by_code_note) {
@@ -5742,6 +5760,7 @@ export interface Phase2LedgerEntry {
   prior_count_before_dispute?: number;
   laid_in_rounds: BadTestimonyRoundKey[];
   laid_quotes: string[];
+  laid_sightings?: Array<{ round: BadTestimonyRoundKey; quote: string }>;
   laid_line_positions?: number[];
   response_round?: BadTestimonyRoundKey | null;
   response_quote?: string | null;
@@ -6716,11 +6735,237 @@ export interface Phase2BackupReviewResult {
   flaggedStep1Idxs: Set<number>;
 }
 
+function normCanonicalLinkId(linkId: string | null | undefined): string | null {
+  const s = String(linkId || '').trim().toUpperCase();
+  return s || null;
+}
+
 /**
- * Draft 11 Part Three #2, #3, #5, #12 + WALL-17047/17049/17053: merges GLM standing entries and
- * Luna first-reading entries into the persistent Phase II ledger without rebuilding or double-entering.
+ * Commit 9 F1 (`WALL-17681`) + `#5950 #1`: verifies that `curingQuote` is (1) that side's own line,
+ * (2) NOT the charged line itself (neither equal nor a substring slice of the charged quote), and
+ * (3) laid strictly LATER than the charged line (either in a later round of that side up to
+ * `maxAfterRound`, or strictly after the charged line's end offset within the same round).
+ */
+export function isValidVerifiedCuringQuote(
+  side: BadTestimonySide,
+  chargedRound: BadTestimonyRoundKey,
+  chargedQuote: string,
+  curingQuote: string | null | undefined,
+  rounds: Record<string, string | null | undefined>,
+  maxAfterRound?: 2 | 3 | 4,
+): boolean {
+  const cq = String(curingQuote || '').trim();
+  const ncq = normText(cq);
+  const q = String(chargedQuote || '').trim();
+  const nq = normText(q);
+  if (!cq || !ncq) return false;
+  if (nq && (ncq === nq || nq.includes(ncq))) return false;
+
+  const ownKeys = SIDE_ROUNDS[side];
+  const chargedIdx = ownKeys.indexOf(chargedRound);
+  if (chargedIdx < 0) return false;
+  const maxOrd = maxAfterRound ?? 4;
+
+  // 1) Check strictly later rounds of the same side (within maxAfterRound).
+  for (let i = chargedIdx + 1; i < ownKeys.length; i++) {
+    const k = ownKeys[i];
+    if ((PHASE2_ROUND_ORDER[k] || 99) > maxOrd) continue;
+    const rt = String(rounds?.[k] || '');
+    if (rt && (rt.includes(cq) || normText(rt).includes(ncq))) return true;
+  }
+
+  // 2) Check strictly AFTER the charged line within the same round (never at or before it).
+  if ((PHASE2_ROUND_ORDER[chargedRound] || 99) <= maxOrd) {
+    const sameRoundRaw = String(rounds?.[chargedRound] || '');
+    if (sameRoundRaw) {
+      const rawQIdx = q ? sameRoundRaw.indexOf(q) : -1;
+      if (rawQIdx >= 0) {
+        const tailRaw = sameRoundRaw.slice(rawQIdx + q.length);
+        if (tailRaw.includes(cq) || normText(tailRaw).includes(ncq)) return true;
+      } else if (nq) {
+        const normSame = normText(sameRoundRaw);
+        const normQIdx = normSame.indexOf(nq);
+        if (normQIdx >= 0 && normSame.slice(normQIdx + nq.length).includes(ncq)) return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function isEntryMismatchLedgerRow(ex: Phase2LedgerEntry): boolean {
+  return (
+    ex.status === 'DISPUTED' &&
+    ex.dispute_kind !== 'ANSWER_DISPUTED' &&
+    !(ex.prior_count_before_dispute && ex.prior_count_before_dispute > 0)
+  );
+}
+
+function hasReaderOpenClassReading(
+  reading: string | null | undefined,
+  cls: BadTestimonyClass,
+): boolean {
+  return String(reading || '').trim().toUpperCase().startsWith(`OPEN (${cls})`);
+}
+
+function isPriorLunaSoloOpenMismatch(
+  ex: Phase2LedgerEntry,
+  cls: BadTestimonyClass,
+): boolean {
+  const glm = String(ex.glm_reading || '').trim();
+  return (
+    hasReaderOpenClassReading(ex.luna_reading, cls) &&
+    !/^CURED\b/i.test(glm) &&
+    !hasReaderOpenClassReading(glm, cls)
+  );
+}
+
+function isPriorGlmSoloOpenMismatch(
+  ex: Phase2LedgerEntry,
+  cls: BadTestimonyClass,
+): boolean {
+  const luna = String(ex.luna_reading || '').trim();
+  return (
+    hasReaderOpenClassReading(ex.glm_reading, cls) &&
+    !/^CURED\b/i.test(luna) &&
+    !hasReaderOpenClassReading(luna, cls)
+  );
+}
+
+function collectLaterLaidSightings(
+  e: Pick<Phase2LedgerEntry, 'round' | 'quote' | 'laid_in_rounds' | 'laid_quotes' | 'laid_sightings'>,
+): Array<{ round: BadTestimonyRoundKey; quote: string }> {
+  // Commit 9 F1 (`WALL-17819 #2`): never guess round/quote pairs for pre-commit entries stored
+  // without `laid_sightings` (returns [] so both judges' page and student view print exact switch-OFF text).
+  if (!Array.isArray(e.laid_sightings) || e.laid_sightings.length === 0) {
+    return [];
+  }
+  const normPrimary = normalizeOverlapText(e.quote || '');
+  const seen = new Set<string>();
+  const out: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
+  for (const s of e.laid_sightings) {
+    if (!s || !s.round || !s.quote) continue;
+    const nq = normalizeOverlapText(s.quote);
+    if (!nq) continue;
+    if (s.round === e.round && nq === normPrimary) continue;
+    const key = `${s.round}|${nq}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ round: s.round, quote: s.quote });
+  }
+  out.sort((a, b) => (PHASE2_ROUND_ORDER[a.round] || 99) - (PHASE2_ROUND_ORDER[b.round] || 99));
+  return out;
+}
+
+function mergeLaidSightings(
+  roundsArr: BadTestimonyRoundKey[],
+  quotesArr: string[],
+  posArr: number[] | undefined,
+  addRound: BadTestimonyRoundKey,
+  addQuote: string,
+  addPos: number,
+  sightingsArr?: Array<{ round: BadTestimonyRoundKey; quote: string }>,
+): {
+  laid_in_rounds: BadTestimonyRoundKey[];
+  laid_quotes: string[];
+  laid_line_positions: number[];
+  laid_sightings?: Array<{ round: BadTestimonyRoundKey; quote: string }>;
+} {
+  const laid_in_rounds = [...roundsArr];
+  if (!laid_in_rounds.includes(addRound)) {
+    laid_in_rounds.push(addRound);
+    laid_in_rounds.sort((a, b) => (PHASE2_ROUND_ORDER[a] || 99) - (PHASE2_ROUND_ORDER[b] || 99));
+  }
+  const laid_quotes = [...quotesArr];
+  const laid_line_positions = Array.isArray(posArr) ? [...posArr] : [];
+  const normAdd = normalizeOverlapText(addQuote);
+  const hasQuote = normAdd && laid_quotes.some(q => normalizeOverlapText(q) === normAdd);
+  if (!hasQuote && addQuote) {
+    laid_quotes.push(addQuote);
+    laid_line_positions.push(addPos);
+  }
+  // Commit 9 F1 (`WALL-17819 #2`): if a pre-commit entry lacks stored `laid_sightings` and already
+  // carries multiple quotes or multiple rounds, do NOT guess rounds when merging -- omit `laid_sightings`.
+  const hasStoredPairs = Array.isArray(sightingsArr) && sightingsArr.length > 0;
+  if (!hasStoredPairs && (quotesArr.length > 1 || roundsArr.length > 1)) {
+    return { laid_in_rounds, laid_quotes, laid_line_positions };
+  }
+  const laid_sightings: Array<{ round: BadTestimonyRoundKey; quote: string }> = hasStoredPairs
+    ? sightingsArr!.map(s => ({ round: s.round, quote: s.quote }))
+    : quotesArr
+        .map((q, i) => ({
+          round: (roundsArr[i] || roundsArr[0] || addRound) as BadTestimonyRoundKey,
+          quote: q,
+        }))
+        .filter(s => Boolean(s.quote));
+  if (addQuote) {
+    const hasPair = laid_sightings.some(
+      s => s.round === addRound && normalizeOverlapText(s.quote) === normAdd,
+    );
+    if (!hasPair) laid_sightings.push({ round: addRound, quote: addQuote });
+  }
+  laid_sightings.sort((a, b) => (PHASE2_ROUND_ORDER[a.round] || 99) - (PHASE2_ROUND_ORDER[b.round] || 99));
+  return { laid_in_rounds, laid_quotes, laid_line_positions, laid_sightings };
+}
+
+/**
+ * Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): returns true when an OPEN blind P1 GLM
+ * entry already independently matches a blind Luna OPEN entry (same reading OR prior
+ * Luna-solo `ENTRY_MISMATCH` in `existingLedger`) on `(side, non-null link_id, class)` or
+ * strict quote containment, so neither reader's later P2 objection can take it off.
+ */
+function isEntryAlreadyDualSoloAgreed(
+  entry: BadTestimonyEntry,
+  lunaFirstReading: BadTestimonyEntry[],
+  existingLedger: Phase2LedgerEntry[],
+  afterRound: 2 | 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): boolean {
+  if (!isOpenCloseState(entry.status_at_close)) return false;
+  const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
+  const gBound = resolveLinkIdForQuotedLine(entry.side, entry.round, entry.quote, rounds, effectiveChecklist);
+  const gLinkId = normCanonicalLinkId(gBound.link_id);
+
+  for (const l of lunaFirstReading) {
+    if (!isOpenCloseState(l.status_at_close)) continue;
+    if (l.side !== entry.side || l.class !== entry.class) continue;
+    if (quotesContainEachOther(entry.quote, l.quote)) return true;
+    if (gLinkId) {
+      const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+      if (normCanonicalLinkId(lBound.link_id) === gLinkId) return true;
+    }
+  }
+
+  const hasDr3 = Boolean(String(rounds.DR3 || '').trim());
+  for (const ex of existingLedger) {
+    if (!isEntryMismatchLedgerRow(ex)) continue;
+    if (ex.side !== entry.side || ex.class !== entry.class) continue;
+    if (!isPriorLunaSoloOpenMismatch(ex, entry.class)) continue;
+    const exQuotes = [ex.quote, ...ex.laid_quotes, ...(ex.response_quote ? [ex.response_quote] : [])];
+    if (entriesOverlapSameLine(entry.quote, exQuotes)) return true;
+    if (gLinkId) {
+      const effectiveExLinkId =
+        afterRound >= 3 && hasDr3 && ex.side === 'CHALLENGER' && ex.entered_after_round <= 2 && !ex.bound_from_dr3
+          ? resolveChallengerLinkFromDr3(ex, rounds, effectiveChecklist)
+          : ex.link_id;
+      if (normCanonicalLinkId(effectiveExLinkId) === gLinkId) return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Draft 11 Part Three #2, #3, #5, #12 + WALL-17047/17049/17053 + Commit 9 (`WALL-17515 item (a)` / `WALL-17546`):
+ * merges GLM standing entries and Luna first-reading entries into the persistent Phase II ledger
+ * without rebuilding or double-entering.
  * An open admin entry stands when Luna independently matched it in P1 OR when Luna reviewed it in P2
  * without raising an objection (`backupReview.ok && shown && !flagged`).
+ * When `DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED` is ON: two readers who each independently find
+ * the same step alone (same `side`, same non-null canonical `link_id`, same `class`) have agreed
+ * whichever round each quoted it from (same reading OR across readings via prior `ENTRY_MISMATCH`),
+ * and neither reader's later objection or send-back withdrawal takes it off.
  */
 export function matchDualReaderEntries(
   glmStanding: BadTestimonyEntry[],
@@ -6731,13 +6976,16 @@ export function matchDualReaderEntries(
   checklist?: CanonicalChecklist | null,
   backupReview?: Phase2BackupReviewResult | null,
   backupObjectedLines?: ReadonlyArray<{ side: BadTestimonySide; quote: string }> | null,
+  glmBlindStep1?: BadTestimonyEntry[] | null,
 ): Phase2LedgerEntry[] {
+  const dualStepMatchEnabled = dualReaderCrossRoundAgreementEnabled();
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const ledger: Phase2LedgerEntry[] = existingLedger.map(e => ({
     ...e,
     laid_in_rounds: [...e.laid_in_rounds],
     laid_quotes: [...e.laid_quotes],
     ...(Array.isArray(e.laid_line_positions) ? { laid_line_positions: [...e.laid_line_positions] } : {}),
+    ...(Array.isArray(e.laid_sightings) ? { laid_sightings: e.laid_sightings.map(s => ({ ...s })) } : {}),
   }));
 
   // Item 1 (`WALL-16899` / Part Three #12): after Round 3, unconditionally re-bind ALL Round 2
@@ -6756,12 +7004,10 @@ export function matchDualReaderEntries(
   }
 
   let nextNum = ledger.reduce((mx, e) => Math.max(mx, e.num), 0) + 1;
+  const priorLedgerCount = ledger.length;
   const matchedLunaIdxs = new Set<number>();
 
-  const isEntryMismatchRow = (ex: Phase2LedgerEntry): boolean =>
-    ex.status === 'DISPUTED' &&
-    ex.dispute_kind !== 'ANSWER_DISPUTED' &&
-    !(ex.prior_count_before_dispute && ex.prior_count_before_dispute > 0);
+  const isEntryMismatchRow = (ex: Phase2LedgerEntry): boolean => isEntryMismatchLedgerRow(ex);
 
   // Part Three #3 + Items 10 & 11 (`WALL-16899`):
   // - Never double-enter an already-listed entry (excluding never-entered ENTRY_MISMATCH rows so
@@ -6817,15 +7063,298 @@ export function matchDualReaderEntries(
         ]),
     );
 
+  const findExistingMismatchByStep = (
+    side: BadTestimonySide,
+    linkId: string | null,
+    cls: BadTestimonyClass,
+    soloOwner?: 'LUNA_SOLO' | 'GLM_SOLO',
+  ): Phase2LedgerEntry | undefined => {
+    const normLink = normCanonicalLinkId(linkId);
+    if (!normLink) return undefined;
+    for (let idx = 0; idx < priorLedgerCount; idx++) {
+      const ex = ledger[idx];
+      if (!isEntryMismatchRow(ex)) continue;
+      if (ex.side !== side || ex.class !== cls) continue;
+      if (normCanonicalLinkId(ex.link_id) !== normLink) continue;
+      if (soloOwner === 'LUNA_SOLO' && !isPriorLunaSoloOpenMismatch(ex, cls)) continue;
+      if (soloOwner === 'GLM_SOLO' && !isPriorGlmSoloOpenMismatch(ex, cls)) continue;
+      return ex;
+    }
+    return undefined;
+  };
+
+  const findPriorMismatchByQuote = (side: BadTestimonySide, quote: string): Phase2LedgerEntry | undefined => {
+    for (let idx = 0; idx < priorLedgerCount; idx++) {
+      const ex = ledger[idx];
+      if (
+        ex.side === side &&
+        isEntryMismatchRow(ex) &&
+        entriesOverlapSameLine(quote, [
+          ex.quote,
+          ...ex.laid_quotes,
+          ...(ex.response_quote ? [ex.response_quote] : []),
+        ])
+      ) {
+        return ex;
+      }
+    }
+    return undefined;
+  };
+
   const hasExistingMismatch = (side: BadTestimonySide, quote: string): boolean =>
     Boolean(findExistingMismatch(side, quote));
 
-  for (const g of glmStanding) {
+  // Commit 9 (`WALL-17515 item (a)` / `WALL-17546`) + Commit 9 F1 (`WALL-17681`):
+  // - When switch is ON, protect any blind P1 GLM OPEN entry that already independently matched Luna
+  //   (in P1 or prior Luna-solo mismatch) from being removed by Luna's P2 objection / GLM's P3 WITHDRAW.
+  // - F1 (`WALL-17681`): when GLM in P3 marks that entry `CURED` with a VERIFIED later-line curing quote
+  //   (that side's own line, laid later than the charged line and not the charged line itself), KEEP the
+  //   `CURED` so it enters `CORRECTED_BY_SIDE` (count 0) instead of discarding the side's own correction!
+  //   A P3 `WITHDRAW` or an unverified/self-identical/earlier `CURED` still takes nothing off.
+  let effectiveGlmStanding: BadTestimonyEntry[] = glmStanding;
+  const verifiedDualCuredEntries = new Set<BadTestimonyEntry>();
+  if (dualStepMatchEnabled && Array.isArray(glmBlindStep1) && glmBlindStep1.length > 0) {
+    effectiveGlmStanding = [...glmStanding];
+    const curedConsumedLunaIdxs = new Set<number>();
+    const blindHandledByVerifiedCure = new Set<number>();
+
+    // Commit 9 F2 (WALL-17757): a verified cure must stand strictly later than EVERY open line of
+    // the same step listed by the second reader (Luna); if that side laid the step again after the
+    // cure, the entry stays OPEN (count 1) instead of CORRECTED_BY_SIDE (count 0).
+    const isStepLaidAgainAfterCure = (c: BadTestimonyEntry): boolean => {
+      const cBound = resolveLinkIdForQuotedLine(c.side, c.round, c.quote, rounds, effectiveChecklist);
+      const cLinkId = normCanonicalLinkId(cBound.link_id);
+      return lunaFirstReading.some(l => {
+        if (l.side !== c.side || l.class !== c.class || !isOpenCloseState(l.status_at_close)) {
+          return false;
+        }
+        let sameStep = quotesContainEachOther(c.quote, l.quote);
+        if (!sameStep && cLinkId) {
+          const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+          sameStep = normCanonicalLinkId(lBound.link_id) === cLinkId;
+        }
+        if (!sameStep) return false;
+        return !isValidVerifiedCuringQuote(l.side, l.round, l.quote, c.curing_quote, rounds, afterRound);
+      });
+    };
+
+    // Pass 1: identify P3 CURED entries with verified later-line curing quotes and reserve their Luna twins
+    // so a separate withdrawn blind entry on the same link does not steal the cured entry's Luna match.
+    for (let bi = 0; bi < glmBlindStep1.length; bi++) {
+      const b = glmBlindStep1[bi];
+      if (!isOpenCloseState(b.status_at_close)) continue;
+      if (!isEntryAlreadyDualSoloAgreed(b, lunaFirstReading, ledger, afterRound, rounds, effectiveChecklist)) {
+        continue;
+      }
+      const bStep1Idx = typeof b.step1_idx === 'number' ? b.step1_idx : null;
+      if (bStep1Idx === null) continue;
+      const curedRev = effectiveGlmStanding.find(
+        e => e.orig_step1_idx === bStep1Idx && !isOpenCloseState(e.status_at_close),
+      );
+      if (
+        curedRev &&
+        isValidVerifiedCuringQuote(
+          curedRev.side,
+          curedRev.round,
+          curedRev.quote,
+          curedRev.curing_quote,
+          rounds,
+          afterRound,
+        ) &&
+        !isStepLaidAgainAfterCure(curedRev)
+      ) {
+        verifiedDualCuredEntries.add(curedRev);
+        blindHandledByVerifiedCure.add(bi);
+        const exactLunaIdx = lunaFirstReading.findIndex(
+          (l, idx) =>
+            !curedConsumedLunaIdxs.has(idx) &&
+            l.side === curedRev.side &&
+            l.class === curedRev.class &&
+            isOpenCloseState(l.status_at_close) &&
+            quotesContainEachOther(curedRev.quote, l.quote),
+        );
+        if (exactLunaIdx >= 0) {
+          curedConsumedLunaIdxs.add(exactLunaIdx);
+        } else {
+          const cBound = resolveLinkIdForQuotedLine(curedRev.side, curedRev.round, curedRev.quote, rounds, effectiveChecklist);
+          const cLinkId = normCanonicalLinkId(cBound.link_id);
+          if (cLinkId) {
+            const stepLunaIdx = lunaFirstReading.findIndex((l, idx) => {
+              if (curedConsumedLunaIdxs.has(idx)) return false;
+              if (l.side !== curedRev.side || l.class !== curedRev.class || !isOpenCloseState(l.status_at_close)) return false;
+              const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+              return normCanonicalLinkId(lBound.link_id) === cLinkId;
+            });
+            if (stepLunaIdx >= 0) curedConsumedLunaIdxs.add(stepLunaIdx);
+          }
+        }
+      }
+    }
+
+    // Pass 2: restore any remaining dual-solo-agreed blind P1 entries that P3 withdrew or gave an invalid CURED.
+    const remainingLunaForRestore = lunaFirstReading.filter((_, idx) => !curedConsumedLunaIdxs.has(idx));
+    for (let bi = 0; bi < glmBlindStep1.length; bi++) {
+      if (blindHandledByVerifiedCure.has(bi)) continue;
+      const b = glmBlindStep1[bi];
+      if (!isOpenCloseState(b.status_at_close)) continue;
+      if (!isEntryAlreadyDualSoloAgreed(b, remainingLunaForRestore, ledger, afterRound, rounds, effectiveChecklist)) {
+        continue;
+      }
+      const bBound = resolveLinkIdForQuotedLine(b.side, b.round, b.quote, rounds, effectiveChecklist);
+      const bLinkId = normCanonicalLinkId(bBound.link_id);
+      const bStep1Idx = typeof b.step1_idx === 'number' ? b.step1_idx : null;
+      if (bStep1Idx !== null) {
+        effectiveGlmStanding = effectiveGlmStanding.filter(
+          e => !(e.orig_step1_idx === bStep1Idx && !isOpenCloseState(e.status_at_close)),
+        );
+      }
+      const alreadyKeptOpen = effectiveGlmStanding.some(e => {
+        if (!isOpenCloseState(e.status_at_close)) return false;
+        if (e.side !== b.side || e.class !== b.class) return false;
+        if (bStep1Idx !== null && e.orig_step1_idx === bStep1Idx) return true;
+        if (quotesContainEachOther(e.quote, b.quote)) return true;
+        if (bLinkId) {
+          const eBound = resolveLinkIdForQuotedLine(e.side, e.round, e.quote, rounds, effectiveChecklist);
+          if (normCanonicalLinkId(eBound.link_id) === bLinkId) return true;
+        }
+        return false;
+      });
+      if (!alreadyKeptOpen) {
+        if (bStep1Idx !== null) {
+          effectiveGlmStanding = effectiveGlmStanding.filter(e => e.orig_step1_idx !== bStep1Idx);
+        }
+        effectiveGlmStanding.push({
+          ...b,
+          ...(bStep1Idx !== null ? { orig_step1_idx: bStep1Idx } : {}),
+        });
+      }
+    }
+  }
+
+  // Pre-compute Luna link bindings and reserve exact-quote matches when Commit 9 switch is ON
+  // so a cross-quote/cross-round step match never steals a Luna entry with an exact-quote twin.
+  const lunaBounds = dualStepMatchEnabled
+    ? lunaFirstReading.map(l => resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist))
+    : [];
+  const exactQuoteReservedLunaIdxs = new Set<number>();
+  if (dualStepMatchEnabled) {
+    for (const g of effectiveGlmStanding) {
+      const isVerifiedDualCured = verifiedDualCuredEntries.has(g);
+      if (!isOpenCloseState(g.status_at_close) && !isVerifiedDualCured) continue;
+      if (isAlreadyEntered(g.side, g.round, g.quote, isOpenCloseState(g.status_at_close))) continue;
+      const exactIdx = lunaFirstReading.findIndex(
+        (l, idx) =>
+          !exactQuoteReservedLunaIdxs.has(idx) &&
+          l.side === g.side &&
+          l.class === g.class &&
+          isOpenCloseState(l.status_at_close) &&
+          quotesContainEachOther(g.quote, l.quote),
+      );
+      if (exactIdx >= 0) exactQuoteReservedLunaIdxs.add(exactIdx);
+    }
+  }
+
+  for (const g of effectiveGlmStanding) {
     const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, effectiveChecklist);
+    const gLinkId = normCanonicalLinkId(bound.link_id);
     if (isAlreadyEntered(g.side, g.round, g.quote, isOpenCloseState(g.status_at_close))) continue;
 
-    // Self-corrected before entry (`Part Three #2` + Item 9): match readers by strict containment ONLY.
+    // Self-corrected before entry (`Part Three #2` + Item 9 + Commit 9 F1 `WALL-17681`):
     if (!isOpenCloseState(g.status_at_close)) {
+      if (dualStepMatchEnabled && verifiedDualCuredEntries.has(g)) {
+        // Consume the matching blind Luna OPEN sighting (exact quote first, then same step)
+        // so the verified side-correction enters cleanly as CORRECTED_BY_SIDE (count 0) with 0 spurious DISPUTED rows.
+        let curedLunaIdx = lunaFirstReading.findIndex(
+          (l, idx) =>
+            !matchedLunaIdxs.has(idx) &&
+            l.side === g.side &&
+            l.class === g.class &&
+            isOpenCloseState(l.status_at_close) &&
+            quotesContainEachOther(g.quote, l.quote),
+        );
+        if (curedLunaIdx < 0 && gLinkId) {
+          curedLunaIdx = lunaFirstReading.findIndex(
+            (l, idx) =>
+              !matchedLunaIdxs.has(idx) &&
+              !exactQuoteReservedLunaIdxs.has(idx) &&
+              l.side === g.side &&
+              l.class === g.class &&
+              isOpenCloseState(l.status_at_close) &&
+              normCanonicalLinkId(lunaBounds[idx]?.link_id) === gLinkId,
+          );
+        }
+        const curedLuna = curedLunaIdx >= 0 ? lunaFirstReading[curedLunaIdx] : null;
+        const curedLunaBound = curedLunaIdx >= 0 ? lunaBounds[curedLunaIdx] : null;
+        if (curedLunaIdx >= 0) matchedLunaIdxs.add(curedLunaIdx);
+
+        const existingMismatchForVerifiedCure =
+          findExistingMismatch(g.side, g.quote) ??
+          (curedLuna ? findExistingMismatch(curedLuna.side, curedLuna.quote) : undefined) ??
+          (gLinkId ? findExistingMismatchByStep(g.side, gLinkId, g.class, 'LUNA_SOLO') : undefined);
+        const curedLaid = curedLuna
+          ? mergeLaidSightings(
+              [g.round],
+              [g.quote],
+              [bound.line_pos],
+              curedLuna.round,
+              curedLuna.quote,
+              curedLunaBound?.line_pos ?? 0,
+            )
+          : {
+              laid_in_rounds: [g.round],
+              laid_quotes: [g.quote],
+              laid_line_positions: [bound.line_pos],
+              laid_sightings: [{ round: g.round, quote: g.quote }],
+            };
+
+        if (existingMismatchForVerifiedCure) {
+          const mergedPrior = mergeLaidSightings(
+            existingMismatchForVerifiedCure.laid_in_rounds,
+            existingMismatchForVerifiedCure.laid_quotes,
+            existingMismatchForVerifiedCure.laid_line_positions,
+            g.round,
+            g.quote,
+            bound.line_pos,
+            existingMismatchForVerifiedCure.laid_sightings,
+          );
+          existingMismatchForVerifiedCure.status = 'CORRECTED_BY_SIDE';
+          existingMismatchForVerifiedCure.dispute_kind = null;
+          existingMismatchForVerifiedCure.dispute_note = null;
+          existingMismatchForVerifiedCure.count = 0;
+          existingMismatchForVerifiedCure.response_quote = g.curing_quote;
+          existingMismatchForVerifiedCure.link_id = bound.link_id;
+          existingMismatchForVerifiedCure.laid_in_rounds = mergedPrior.laid_in_rounds;
+          existingMismatchForVerifiedCure.laid_quotes = mergedPrior.laid_quotes;
+          existingMismatchForVerifiedCure.laid_line_positions = mergedPrior.laid_line_positions;
+          existingMismatchForVerifiedCure.laid_sightings = mergedPrior.laid_sightings;
+          if (g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
+            existingMismatchForVerifiedCure.bound_from_dr3 = true;
+          }
+          continue;
+        }
+        ledger.push({
+          num: nextNum++,
+          side: g.side,
+          round: g.round,
+          entered_after_round: afterRound,
+          line_pos_in_round: bound.line_pos,
+          link_id: bound.link_id,
+          ...(g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
+          quote: g.quote,
+          class: g.class,
+          card: g.card,
+          status: 'CORRECTED_BY_SIDE',
+          dispute_kind: null,
+          count: 0,
+          laid_in_rounds: curedLaid.laid_in_rounds,
+          laid_quotes: curedLaid.laid_quotes,
+          laid_line_positions: curedLaid.laid_line_positions,
+          laid_sightings: curedLaid.laid_sightings,
+          response_quote: g.curing_quote,
+        });
+        continue;
+      }
+
       const lunaOpenConflictIdx = lunaFirstReading.findIndex(
         (l, idx) =>
           !matchedLunaIdxs.has(idx) &&
@@ -6896,8 +7425,8 @@ export function matchDualReaderEntries(
       continue;
     }
 
-    // Item 9 (`WALL-16899` / Part Three #2): strict containment ONLY between GLM and Luna.
-    const lunaMatchIdx = lunaFirstReading.findIndex(
+    // Item 9 (`WALL-16899` / Part Three #2): strict containment FIRST between GLM and Luna.
+    let lunaMatchIdx = lunaFirstReading.findIndex(
       (l, idx) =>
         !matchedLunaIdxs.has(idx) &&
         l.side === g.side &&
@@ -6906,8 +7435,71 @@ export function matchDualReaderEntries(
         quotesContainEachOther(g.quote, l.quote),
     );
 
+    // Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): same-reading dual-solo match on
+    // `(side, non-null link_id, class)` regardless of which round/line each reader quoted.
+    if (lunaMatchIdx < 0 && dualStepMatchEnabled && gLinkId) {
+      lunaMatchIdx = lunaFirstReading.findIndex(
+        (l, idx) =>
+          !matchedLunaIdxs.has(idx) &&
+          !exactQuoteReservedLunaIdxs.has(idx) &&
+          l.side === g.side &&
+          l.class === g.class &&
+          isOpenCloseState(l.status_at_close) &&
+          normCanonicalLinkId(lunaBounds[idx]?.link_id) === gLinkId,
+      );
+    }
+
     const matchedLuna = lunaMatchIdx >= 0 ? lunaFirstReading[lunaMatchIdx] : null;
+    const matchedLunaBound = lunaMatchIdx >= 0 && dualStepMatchEnabled ? lunaBounds[lunaMatchIdx] : null;
     if (lunaMatchIdx >= 0) matchedLunaIdxs.add(lunaMatchIdx);
+
+    // Commit 9: cross-round match against a prior Luna-solo OPEN `ENTRY_MISMATCH` in `ledger`
+    // on same quote OR same `(side, non-null link_id, class)`.
+    let priorLunaSoloMismatch: Phase2LedgerEntry | undefined;
+    if (!matchedLuna && dualStepMatchEnabled) {
+      const sameQuotePrior = findPriorMismatchByQuote(g.side, g.quote);
+      if (sameQuotePrior && sameQuotePrior.class === g.class && isPriorLunaSoloOpenMismatch(sameQuotePrior, g.class)) {
+        priorLunaSoloMismatch = sameQuotePrior;
+      } else if (gLinkId) {
+        priorLunaSoloMismatch = findExistingMismatchByStep(g.side, gLinkId, g.class, 'LUNA_SOLO');
+      }
+    }
+
+    if (priorLunaSoloMismatch) {
+      const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
+      const isNotShown = afterRound === 4;
+      const mergedLaid = mergeLaidSightings(
+        priorLunaSoloMismatch.laid_in_rounds,
+        priorLunaSoloMismatch.laid_quotes,
+        priorLunaSoloMismatch.laid_line_positions,
+        g.round,
+        g.quote,
+        bound.line_pos,
+        priorLunaSoloMismatch.laid_sightings,
+      );
+      priorLunaSoloMismatch.entered_after_round = afterRound;
+      if (gLinkId && !priorLunaSoloMismatch.link_id) {
+        priorLunaSoloMismatch.link_id = bound.link_id;
+      }
+      if (g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
+        priorLunaSoloMismatch.bound_from_dr3 = true;
+      }
+      priorLunaSoloMismatch.status = isNotShown ? 'NOT_SHOWN' : 'OPEN';
+      priorLunaSoloMismatch.dispute_kind = null;
+      priorLunaSoloMismatch.dispute_note = null;
+      priorLunaSoloMismatch.glm_reading = glmReadText;
+      if (g.layers) priorLunaSoloMismatch.glm_layers = g.layers;
+      delete priorLunaSoloMismatch.stood_without_objection;
+      if (g.quote_set_by_code_note && !priorLunaSoloMismatch.quote_set_by_code_note) {
+        priorLunaSoloMismatch.quote_set_by_code_note = g.quote_set_by_code_note;
+      }
+      priorLunaSoloMismatch.count = isNotShown ? 0 : 1;
+      priorLunaSoloMismatch.laid_in_rounds = mergedLaid.laid_in_rounds;
+      priorLunaSoloMismatch.laid_quotes = mergedLaid.laid_quotes;
+      priorLunaSoloMismatch.laid_line_positions = mergedLaid.laid_line_positions;
+      priorLunaSoloMismatch.laid_sightings = mergedLaid.laid_sightings;
+      continue;
+    }
 
     // D2 (`#5291` Trap #3): if Luna DID read the same line under a different class/state, preserve
     // Luna's exact reading verbatim (and treat it as a disagreement, not no-objection).
@@ -6934,7 +7526,12 @@ export function matchDualReaderEntries(
         : typeof g.step1_idx === 'number'
           ? g.step1_idx
           : null;
-    const existingMismatch = findExistingMismatch(g.side, g.quote);
+    const existingMismatch =
+      findExistingMismatch(g.side, g.quote) ??
+      (dualStepMatchEnabled && matchedLuna ? findExistingMismatch(matchedLuna.side, matchedLuna.quote) : undefined) ??
+      (dualStepMatchEnabled && matchedLuna && gLinkId
+        ? findExistingMismatchByStep(g.side, gLinkId, g.class)
+        : undefined);
     const backupObjectedNow = Boolean(
       PHASE2_ADMIN_STANDS_ENABLED &&
         g.class === 'CLASS 3' &&
@@ -6968,6 +7565,22 @@ export function matchDualReaderEntries(
         : 'REVIEWED IN P2: NO OBJECTION';
       const quoteSetNote = g.quote_set_by_code_note || matchedLuna?.quote_set_by_code_note || null;
       const isNotShown = afterRound === 4;
+      const dualLaid =
+        dualStepMatchEnabled && matchedLuna
+          ? mergeLaidSightings(
+              [g.round],
+              [g.quote],
+              [bound.line_pos],
+              matchedLuna.round,
+              matchedLuna.quote,
+              matchedLunaBound?.line_pos ?? bound.line_pos,
+            )
+          : {
+              laid_in_rounds: [g.round],
+              laid_quotes: [g.quote],
+              laid_line_positions: [bound.line_pos],
+              laid_sightings: [{ round: g.round, quote: g.quote }],
+            };
       if (existingMismatch) {
         // Item 12: upgrade existing ENTRY_MISMATCH in place instead of spawning a duplicate row
         existingMismatch.round = g.round;
@@ -6999,9 +7612,10 @@ export function matchDualReaderEntries(
           existingMismatch.quote_set_by_code_note = quoteSetNote;
         }
         existingMismatch.count = isNotShown ? 0 : 1;
-        existingMismatch.laid_in_rounds = [g.round];
-        existingMismatch.laid_quotes = [g.quote];
-        existingMismatch.laid_line_positions = [bound.line_pos];
+        existingMismatch.laid_in_rounds = dualLaid.laid_in_rounds;
+        existingMismatch.laid_quotes = dualLaid.laid_quotes;
+        existingMismatch.laid_line_positions = dualLaid.laid_line_positions;
+        existingMismatch.laid_sightings = dualLaid.laid_sightings;
       } else {
         ledger.push({
           num: nextNum++,
@@ -7024,9 +7638,10 @@ export function matchDualReaderEntries(
           ...(backupObjectedNow ? { backup_objected: true } : {}),
           ...(quoteSetNote ? { quote_set_by_code_note: quoteSetNote } : {}),
           count: isNotShown ? 0 : 1,
-          laid_in_rounds: [g.round],
-          laid_quotes: [g.quote],
-          laid_line_positions: [bound.line_pos],
+          laid_in_rounds: dualLaid.laid_in_rounds,
+          laid_quotes: dualLaid.laid_quotes,
+          laid_line_positions: dualLaid.laid_line_positions,
+          laid_sightings: dualLaid.laid_sightings,
         });
       }
     } else if (existingMismatch) {
@@ -7070,8 +7685,60 @@ export function matchDualReaderEntries(
     if (matchedLunaIdxs.has(i)) continue;
     const l = lunaFirstReading[i];
     if (!isOpenCloseState(l.status_at_close)) continue;
-    const bound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+    const bound = dualStepMatchEnabled
+      ? lunaBounds[i]
+      : resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+    const lLinkId = normCanonicalLinkId(bound.link_id);
     if (isAlreadyEntered(l.side, l.round, l.quote, true)) continue;
+
+    // Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): cross-round match against a prior
+    // GLM-solo OPEN `ENTRY_MISMATCH` in `ledger` on same quote OR same `(side, non-null link_id, class)`,
+    // overriding any prior `backup_objected` flag since both readers have now found the step alone.
+    if (dualStepMatchEnabled) {
+      let priorGlmSoloMismatch: Phase2LedgerEntry | undefined;
+      const sameQuotePrior = findPriorMismatchByQuote(l.side, l.quote);
+      if (sameQuotePrior && sameQuotePrior.class === l.class && isPriorGlmSoloOpenMismatch(sameQuotePrior, l.class)) {
+        priorGlmSoloMismatch = sameQuotePrior;
+      } else if (lLinkId) {
+        priorGlmSoloMismatch = findExistingMismatchByStep(l.side, lLinkId, l.class, 'GLM_SOLO');
+      }
+      if (priorGlmSoloMismatch) {
+        const lunaReadText = `${l.status_at_close} (${l.class}): ${l.card?.establishment || l.reason}`;
+        const isNotShown = afterRound === 4;
+        const mergedLaid = mergeLaidSightings(
+          priorGlmSoloMismatch.laid_in_rounds,
+          priorGlmSoloMismatch.laid_quotes,
+          priorGlmSoloMismatch.laid_line_positions,
+          l.round,
+          l.quote,
+          bound.line_pos,
+          priorGlmSoloMismatch.laid_sightings,
+        );
+        priorGlmSoloMismatch.entered_after_round = afterRound;
+        if (lLinkId && !priorGlmSoloMismatch.link_id) {
+          priorGlmSoloMismatch.link_id = bound.link_id;
+        }
+        if (l.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
+          priorGlmSoloMismatch.bound_from_dr3 = true;
+        }
+        priorGlmSoloMismatch.status = isNotShown ? 'NOT_SHOWN' : 'OPEN';
+        priorGlmSoloMismatch.dispute_kind = null;
+        priorGlmSoloMismatch.dispute_note = null;
+        priorGlmSoloMismatch.luna_reading = lunaReadText;
+        if (l.layers) priorGlmSoloMismatch.luna_layers = l.layers;
+        delete priorGlmSoloMismatch.stood_without_objection;
+        if (l.quote_set_by_code_note && !priorGlmSoloMismatch.quote_set_by_code_note) {
+          priorGlmSoloMismatch.quote_set_by_code_note = l.quote_set_by_code_note;
+        }
+        priorGlmSoloMismatch.count = isNotShown ? 0 : 1;
+        priorGlmSoloMismatch.laid_in_rounds = mergedLaid.laid_in_rounds;
+        priorGlmSoloMismatch.laid_quotes = mergedLaid.laid_quotes;
+        priorGlmSoloMismatch.laid_line_positions = mergedLaid.laid_line_positions;
+        priorGlmSoloMismatch.laid_sightings = mergedLaid.laid_sightings;
+        continue;
+      }
+    }
+
     if (hasExistingMismatch(l.side, l.quote)) continue;
     ledger.push({
       num: nextNum++,
@@ -7267,6 +7934,7 @@ export function applyP5ResponseUpdates(
       laid_line_positions: Array.isArray(orig.laid_line_positions)
         ? [...orig.laid_line_positions]
         : [orig.line_pos_in_round],
+      ...(Array.isArray(orig.laid_sightings) ? { laid_sightings: orig.laid_sightings.map(s => ({ ...s })) } : {}),
     };
     // Never touch cleared, not-shown, self-corrected, or never-entered ENTRY_MISMATCH rows
     const isEntryMismatch =
@@ -7340,9 +8008,20 @@ export function applyP5ResponseUpdates(
       e.dispute_kind = null;
       const lq = g.laid_quote || l.laid_quote || e.quote;
       const laidPos = findQuoteLineAndPos(String(rounds[roundTag] || ''), lq).line_pos;
+      const hadExistingMultiWithoutPairs =
+        !(Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0) &&
+        (e.laid_quotes.length > 1 || e.laid_in_rounds.length > 1);
       e.laid_in_rounds.push(roundTag);
       e.laid_quotes.push(lq);
       e.laid_line_positions = [...(e.laid_line_positions || [e.line_pos_in_round]), laidPos];
+      if (!hadExistingMultiWithoutPairs) {
+        const baseSightings =
+          Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0
+            ? [...e.laid_sightings]
+            : [{ round: e.round, quote: e.quote }];
+        baseSightings.push({ round: roundTag, quote: lq });
+        e.laid_sightings = baseSightings;
+      }
       return e;
     }
 
@@ -9722,8 +10401,14 @@ function formatStudentSideAction(entry: Phase2LedgerEntry): string {
     case 'NOT_SHOWN':
       return 'NOT SHOWN';
     default: {
-      const laidRounds = Array.isArray(entry.laid_in_rounds) ? entry.laid_in_rounds : [];
       const openNum = roundKeyToRoundNum(entry.round);
+      if (dualReaderCrossRoundAgreementEnabled()) {
+        const laterSightings = collectLaterLaidSightings(entry).filter(s => roundKeyToRoundNum(s.round) > openNum);
+        if (laterSightings.length > 0) {
+          return `laid it again in ${laterSightings.map(s => `[${s.round}] "${s.quote}"`).join('; ')}`;
+        }
+      }
+      const laidRounds = Array.isArray(entry.laid_in_rounds) ? entry.laid_in_rounds : [];
       const laterNums = [...new Set(laidRounds.map(roundKeyToRoundNum).filter(n => n > openNum))].sort((a, b) => a - b);
       if (laterNums.length > 0) {
         return laterNums.length === 1

@@ -3193,6 +3193,7 @@ export async function stagePhase2ReadingsStep2(
         flaggedStep1Idxs: new Set(p2FlagsThisRound.map(f => f.step1_idx)),
       },
       prevDash.backup_objected_lines,
+      adminStep1Validation.kept.filter(e => !p2HeldIdxsP3.has(e.step1_idx)),
     );
     const noLayersObjRecordsP3 = droppedLayerDecisions.filter(
       d => d.after_round === afterRound && d.mark === 'STANDS: OBJECTION HAD NO LAYERS',
