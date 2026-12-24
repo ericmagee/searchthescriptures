@@ -336,3 +336,51 @@ test('C9-5: exact-quote twin is reserved before cross-quote link match (no steal
     assert.equal(q1.length > 0, true);
   });
 });
+
+test('C9-6: 2-entry same-link P3 CURED downgrade does not steal exact-quote Luna match', () => {
+  withCrossRoundSwitch('true', () => {
+    const cl = resolveEffectiveCanonicalChecklist(SYNTH_ROUNDS);
+    const qAlpha = 'Defender link 1 line in CR1.';
+    const qBeta = 'Defender link 1 restatement in CR2.';
+
+    const b1 = mkEntry({
+      side: 'DEFENDER',
+      round: 'CR1',
+      class: 'CLASS 1',
+      quote: qAlpha,
+      step1_idx: 0,
+    });
+    const b2 = mkEntry({
+      side: 'DEFENDER',
+      round: 'CR2',
+      class: 'CLASS 1',
+      quote: qBeta,
+      step1_idx: 1,
+    });
+    const l2 = mkEntry({
+      side: 'DEFENDER',
+      round: 'CR2',
+      class: 'CLASS 1',
+      quote: qBeta,
+    });
+    const b2Cured: BadTestimonyEntry = {
+      ...b2,
+      orig_step1_idx: 1,
+      status_at_close: 'CURED',
+      curing_quote: 'Defender link 1 restatement in CR3.',
+    };
+
+    // Case A: P3 withdraws b1 and revises b2 to CURED -> blind dual agreement still enters 1 OPEN row, 0 DISPUTED.
+    const ledA = matchDualReaderEntries([b2Cured], [l2], [], 3, SYNTH_ROUNDS, cl, null, null, [b1, b2]);
+    assert.equal(ledA.filter(e => e.status === 'OPEN').length, 1);
+    assert.equal(ledA.filter(e => e.status === 'DISPUTED').length, 0);
+    assert.equal(ledA.filter(e => e.status === 'CORRECTED_BY_SIDE').length, 0);
+
+    // Case B: P3 keeps b1 OPEN and revises b2 to CURED -> 1 OPEN row, 0 DISPUTED, 0 CORRECTED_BY_SIDE.
+    const b1Kept: BadTestimonyEntry = { ...b1, orig_step1_idx: 0 };
+    const ledB = matchDualReaderEntries([b1Kept, b2Cured], [l2], [], 3, SYNTH_ROUNDS, cl, null, null, [b1, b2]);
+    assert.equal(ledB.filter(e => e.status === 'OPEN').length, 1);
+    assert.equal(ledB.filter(e => e.status === 'DISPUTED').length, 0);
+    assert.equal(ledB.filter(e => e.status === 'CORRECTED_BY_SIDE').length, 0);
+  });
+});

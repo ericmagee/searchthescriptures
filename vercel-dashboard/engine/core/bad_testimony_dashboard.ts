@@ -6530,6 +6530,11 @@ export function matchDualReaderEntries(
       const bBound = resolveLinkIdForQuotedLine(b.side, b.round, b.quote, rounds, effectiveChecklist);
       const bLinkId = normCanonicalLinkId(bBound.link_id);
       const bStep1Idx = typeof b.step1_idx === 'number' ? b.step1_idx : null;
+      if (bStep1Idx !== null) {
+        effectiveGlmStanding = effectiveGlmStanding.filter(
+          e => !(e.orig_step1_idx === bStep1Idx && !isOpenCloseState(e.status_at_close)),
+        );
+      }
       const alreadyKeptOpen = effectiveGlmStanding.some(e => {
         if (!isOpenCloseState(e.status_at_close)) return false;
         if (e.side !== b.side || e.class !== b.class) return false;
