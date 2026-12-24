@@ -15,6 +15,11 @@
  *   C5. `--replay <file.json>`: free walk of one slot on stored replies, no network, own folder.
  *   C7. A judge's quoted verses are checked against the whole `kjv_verses` table, read from a file. The earlier
  *       script handed the engine no verse at all here.
+ *   C8. The draft 8 slots ask in the same two steps as live code (WALL-18232 item 4): the settings of Run 78
+ *       (RUN78_DASHBOARD) and the live switches, with weigh first ON as the one difference. The earlier
+ *       one-call form of these slots is gone.
+ *   C9. The switches are set before the engine is loaded. At 7ab7bc4e6 they were set after it, so one sentence
+ *       of the judges' system text was the one served with ADMIN_STANDS_BY_NO_OBJECTION_ENABLED off; live has it on.
  *   C6. `--dump-prompts <dir>`: writes each built request, to compare two engine commits.
  *
  * Earlier 4-judge sequence (AG):
@@ -47,12 +52,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 
-// Explicitly enable Weigh First Draft 8 switch & keep unrelated switches clean.
-const DRAFT8_SWITCHES: Record<string, string> = {
-  JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
-  JUDGES_LAYERS_RULE_ENABLED: 'true',
-  OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
-};
 // C1: the switches as they stand on the live deployment 6ec7bebc9 (the one list, 12-24).
 const LIVE_SWITCHES: Record<string, string> = {
   JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
@@ -67,6 +66,11 @@ const LIVE_SWITCHES: Record<string, string> = {
   LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
   COMMIT12_GROUND_A_DRAFT5_ENABLED: 'false',
   CLASS2_LINK_QUESTION_ENABLED: 'false',
+};
+// C8: the draft 8 slots run on the live switches; weigh first ON is the one difference.
+const DRAFT8_SWITCHES: Record<string, string> = {
+  ...LIVE_SWITCHES,
+  JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
 };
 // C1: booleans of bad_testimony_dashboard.config as stored in Run 78 (ODV1-my0tazdb-pcaba481).
 const RUN78_DASHBOARD = {
@@ -92,7 +96,12 @@ function applySwitches(live: boolean) {
   for (const k of new Set([...Object.keys(DRAFT8_SWITCHES), ...Object.keys(LIVE_SWITCHES)])) delete process.env[k];
   Object.assign(process.env, live ? LIVE_SWITCHES : DRAFT8_SWITCHES);
 }
-applySwitches(false);
+// C9: some engine text is chosen when the engine is loaded (ADMIN_STANDS_BY_NO_OBJECTION_ENABLED picks the bad
+// testimony rule in the judges' system text), so the slot's switches are set before the engine is imported and
+// one process builds one slot.
+const ONLY_SLOT = process.argv[process.argv.indexOf('--only') + 1];
+if (!process.argv.includes('--only') || !ONLY_SLOT) throw new Error('--only <slot> is needed: one process, one slot (C9).');
+applySwitches(ONLY_SLOT === 'terra_r73_live');
 
 const DEFAULT_WORKSPACE = 'c:/Users/ericm/My Drive/Claude.ai/Debate_Engine';
 const DEFAULT_WT =
@@ -315,21 +324,8 @@ function prepareSlotCheckpoint(spec: SlotSpec) {
     request: {
       ...(srcCp.request || {}),
       judges_layers_rule: { enabled: true },
-      // Keep single-call test form clean for Runs 73 & 77 (6ec7bebc9 enforces MISSING_ITEM unconditionally).
-      bad_testimony_dashboard:
-        spec.live ? { ...RUN78_DASHBOARD } : spec.cpKey === 'ts77'
-          ? {
-              enabled: true,
-              partAEnabled: true,
-              statementEnabled: true,
-              partBEnabled: false,
-              acknowledgmentEnabled: false,
-              concedeByCountEnabled: false,
-              order7KeystoneConcedeEnabled: false,
-              statementHeldAgainstGradesEnabled: false,
-              violationStatementsEnabled: false,
-            }
-          : { enabled: false },
+      // C1, C8: every slot asks as Run 78 was asked, in two steps.
+      bad_testimony_dashboard: { ...RUN78_DASHBOARD },
     },
     seats: {
       ...srcCp.seats,
@@ -357,14 +353,17 @@ function prepareSlotCheckpoint(spec: SlotSpec) {
     .join('\n');
   const laidRowsByVerseCount = (builtMsgsText.match(/"laid_rows_by_verse"/g) || []).length;
   const defenderLaidRowsCount = (builtMsgsText.match(/"defender_laid_rows"/g) || []).length;
+  // C1, C8: the first of the two steps asks for the acknowledgment and the statement.
+  assert(builtMsgsText.includes('dashboard_acknowledgment'), `${spec.slot}: no acknowledgment asked in the first call`);
+  assert(builtMsgsText.includes('"statement"'), `${spec.slot}: no statement asked in the first call`);
+  assert(builtMsgsText.includes('does not object; and it counts one.'), `${spec.slot}: the bad testimony rule is not the live one (C9)`);
   if (spec.live) {
-    // Live words: nothing of weigh first may be in the request; the first call asks for the acknowledgment and the statement.
+    // Live words: nothing of weigh first may be in the request.
     assert(!builtMsgsText.includes('WEIGH FIRST'), `${spec.slot}: weigh first text found with the switch OFF`);
     assert.equal(laidRowsByVerseCount + defenderLaidRowsCount, 0, `${spec.slot}: weigh first rows found with the switch OFF`);
-    assert(builtMsgsText.includes('dashboard_acknowledgment'), `${spec.slot}: no acknowledgment asked in the first call`);
-    assert(builtMsgsText.includes('"statement"'), `${spec.slot}: no statement asked in the first call`);
     return built;
   }
+  // The weigh first rules stand in the second step, where the grades are asked (checked at the call).
   const expectedDefenderLaidRows = spec.cpKey === 'ts73' ? 51 : 47;
   assert.equal(
     laidRowsByVerseCount,
@@ -585,8 +584,8 @@ async function main() {
       has_weigh_first_text: hasWeighFirst,
       messages_sha256_16: sha256_16(JSON.stringify(msgs)),
       switches: spec.live ? LIVE_SWITCHES : DRAFT8_SWITCHES,
-      dashboard_settings: spec.live ? RUN78_DASHBOARD : cp.request?.bad_testimony_dashboard,
-      ...(spec.live ? { limit: 'Run 73 is older than the dashboard: no positions page and no entries are served.' } : {}),
+      dashboard_settings: cp.request?.bad_testimony_dashboard,
+      ...(spec.cpKey === 'ts73' ? { limit: 'Run 73 is older than the dashboard: no positions page and no entries are served.' } : {}),
       laid_rows_by_verse_count: (msgsText.match(/"laid_rows_by_verse"/g) || []).length,
       defender_laid_rows_count: (msgsText.match(/"defender_laid_rows"/g) || []).length,
       s1_max_1st_usd: s1Max1st,
@@ -682,6 +681,9 @@ async function main() {
           const stage = String(req.stage || 'UNKNOWN').replace(/[^A-Za-z0-9_.-]/g, '_');
           const reqMaxTokens = Number(req.max_tokens || 64_000);
           if (spec.live) assert(!JSON.stringify(req.messages || []).includes('WEIGH FIRST'), `${spec.slot}: weigh first text in a request`);
+          else if (stage.startsWith('PANEL_JUDGING_CALL2')) {
+            assert(JSON.stringify(req.messages || []).includes('WEIGH FIRST'), `${spec.slot}: no weigh first text where the grades are asked`);
+          }
           // S1 (W4 WALL-18131/18143): price the call at full req.max_tokens (not a lower estimate).
           const nextMax = estimateMaxCallUsd(spec.model, req.messages, reqMaxTokens);
           const seq = ++slotSeq;
