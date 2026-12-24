@@ -270,6 +270,9 @@ export interface MidDebateGrantsStageResult {
   skipped?: boolean;
   error?: string | null;
   decisions_without_layers?: string[];
+  not_entered_no_layers?: MidDebateGrantEntry[];
+  held_no_layers?: MidDebateGrantEntry[];
+  layers_sendback_failed?: boolean;
 }
 
 export interface MidDebateGrantsCheckpoint {

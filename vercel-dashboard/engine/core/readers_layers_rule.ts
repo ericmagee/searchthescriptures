@@ -37,6 +37,40 @@ export const ENFORCER_L2_SPEC_LINE =
 const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
 const LY = `"layers":${LY_OBJ}`;
 
+export const READERS_LAYERS_ENDING_RECORD_ONLY =
+  'A decision without layers is recorded as a violation.';
+
+/** Exact verbatim ending for readers when Commit 10 consequence switch is ON (`WALL-17550 #4`). */
+export const READERS_LAYERS_ENDING_CONSEQUENCE =
+  'A decision without layers is sent back once. After that, an entry without layers is not entered, and an objection or a withdrawal without layers changes nothing.';
+
+/** Exact verbatim ending for Central Enforcer, Final Oversight & Mid-Debate Grants when Commit 10 switch is ON (`WALL-17639 #5`, `WALL-17642 #4`). */
+export const ENFORCERS_LAYERS_ENDING_CONSEQUENCE =
+  'A decision without layers is sent back once. After that, a decision without layers is not entered.';
+
+/** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). */
+export function buildLayersSendBackPrompt(ids: string[]): string {
+  return (
+    `These decisions came without their layers, or with an [L4] that stands on fewer than two lower layers: ${ids.join(', ')}. ` +
+    'Give `layers` for each, by its ID, in the same form, and nothing else. ' +
+    'Do not add, change or take back a decision. Quote only what the record or the served sheet holds. ' +
+    'Where you cannot give them, write NONE for that ID.'
+  );
+}
+
+/**
+ * Commit 10 (`WALL-17550`, `WALL-17559`, `WALL-17561`): default-OFF switch for left-out layers
+ * send-back & consequence enforcement (OFF when unset/false -> 0-byte behavior change).
+ */
+export function leftOutLayersConsequenceEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  const e =
+    env ??
+    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e.LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED ?? '').trim());
+}
+
 export function readersLayersRuleEnabled(env?: Record<string, string | undefined>): boolean {
   const e =
     env ??
@@ -220,6 +254,13 @@ export function applyReadersLayersRule(
     }
     out = out.replace(from, () => to);
   }
+  if (leftOutLayersConsequenceEnabled() && place !== 'READER_POSTURE') {
+    const ending =
+      place === 'CENTRAL_ENFORCER' || place === 'OVERSIGHT' || place === 'GRANTS'
+        ? ENFORCERS_LAYERS_ENDING_CONSEQUENCE
+        : READERS_LAYERS_ENDING_CONSEQUENCE;
+    out = out.replace(READERS_LAYERS_ENDING_RECORD_ONLY, () => ending);
+  }
   return out;
 }
 
@@ -242,16 +283,27 @@ export function placeForReaderKey(key: string, prompt = ''): ReadersLayersPlace 
 }
 
 const LINK_PLACEHOLDER_RE =
-  /^(?:NONE|NOT\s+LAID|NULL|N\/A|NA|OMITTED|MISSING|UNSTATED|UNKNOWN)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i;
+  /^(?:NONE|NOT\s+LAID|NULL|N\/A|NA|OMITTED|MISSING|UNSTATED|UNKNOWN|NO\s+VERSE)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i;
+
+function isSubstantiveLayerString(s: string, isLowerLayer = false): boolean {
+  const t = String(s || '').trim();
+  if (!t) return false;
+  if (/^[\s\-\u2013\u2014.,:;()[\]{}]+$/.test(t)) return false;
+  // Whole-value placeholders are always refused on any layer (l1..l4, links).
+  if (LINK_PLACEHOLDER_RE.test(t)) return false;
+  // On lower layers (l1/l2/l3), leading NOT LAID / NO VERSE tags (e.g. "NOT LAID -- no Greek") are
+  // placeholders, while ordinary prose on l4/links ("No verse was laid...", "None of the...") stays valid.
+  if (isLowerLayer && /^(?:NOT\s+LAID|NO\s+VERSE)\b/i.test(t)) return false;
+  return true;
+}
 
 /**
  * Checks whether a single `links.<layer>` value is substantive (non-empty, non-placeholder,
  * and at least 2 alphanumeric characters per `WALL-17733 item 2`).
  */
 export function isSubstantiveLinkValue(s: string): boolean {
-  const t = String(s || '').trim();
-  if (!t || LINK_PLACEHOLDER_RE.test(t)) return false;
-  return t.replace(/[^a-zA-Z0-9]/g, '').length >= 2;
+  if (!isSubstantiveLayerString(s, false)) return false;
+  return String(s || '').replace(/[^a-zA-Z0-9]/g, '').length >= 2;
 }
 
 function normalizeLayerKey(raw: string): 'l1' | 'l2' | 'l3' | null {
@@ -323,39 +375,67 @@ export function coerceLinksToObject(rawLinks: unknown): Record<string, string> |
   return Object.keys(out).length > 0 ? out : null;
 }
 
+/** Single source of truth for checking whether a JSON decision's `layers` satisfies the four-layer rule. */
+export function hasValidDecisionLayers(
+  rawLayers: unknown,
+  noVerseAllowed: boolean,
+): boolean {
+  if (!rawLayers || typeof rawLayers !== 'object' || Array.isArray(rawLayers)) return false;
+  const l = rawLayers as Record<string, unknown>;
+  const v = (k: string) => {
+    const val = l[k];
+    if (typeof val === 'string') return val.trim();
+    if (Array.isArray(val)) return val.length > 0 ? JSON.stringify(val) : '';
+    if (val && typeof val === 'object') return Object.keys(val as Record<string, unknown>).length > 0 ? JSON.stringify(val) : '';
+    return '';
+  };
+  const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
+  const shownLower = (s: string) => isSubstantiveLayerString(s, true);
+  const shownProse = (s: string) => isSubstantiveLayerString(s, false);
+  const isNoVerse = noVerse(v('l1'));
+  const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(v(k)));
+  const quoted =
+    isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
+  const lowerOk = isNoVerse ? noVerseAllowed && quoted : shownLowerKeys.length >= 2;
+  if (!lowerOk || !shownProse(v('l4'))) return false;
+
+  // WALL-17702 A.2 + WALL-17733 item 2: coerce plain object OR explicitly L1/L2/L3-labelled
+  // string/list into `{ l1, l2, l3 }`, and require a substantive (>=2 alnum, non-placeholder)
+  // sentence for EVERY shown lower layer (and `l1` whenever `isNoVerse && quoted`).
+  const coercedLinks = coerceLinksToObject(l.links);
+  if (!coercedLinks) return false;
+  const requiredLinkKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
+    ? (Array.from(new Set(['l1', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
+    : shownLowerKeys;
+  if (requiredLinkKeys.length === 0) return false;
+  return requiredLinkKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
+}
+
+/** Validates a flat Mid-Debate Grants `LAYERS: [L1] ... | [L2] ... | [L3] ... | [LINKS] ... | [L4] ...` line. */
+function hasValidGrantLayers(
+  parsed: { l1: string; l2: string; l3: string; links: string; l4: string },
+): boolean {
+  const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
+  const shownLower = (s: string) => isSubstantiveLayerString(s, true);
+  const shownProse = (s: string) => isSubstantiveLayerString(s, false);
+  const isNoVerse = noVerse(parsed.l1);
+  const lower = [parsed.l1, parsed.l2, parsed.l3].filter(val => shownLower(val)).length;
+  const quoted =
+    isNoVerse &&
+    /["\u201c]/.test(`${parsed.l1}${parsed.l3}`) &&
+    /\[?[CD]R[1-4]\]?/.test(`${parsed.l1}${parsed.l3}`);
+  return shownProse(parsed.l4) && shownProse(parsed.links) && (isNoVerse ? quoted : lower >= 2);
+}
+
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(
   obj: Record<string, unknown>,
-  opts?: { disallowNoVerseKeys?: string[] },
+  opts?: { disallowNoVerseKeys?: string[]; class1Step1Idxs?: Set<number>; class1Nums?: Set<number> },
 ): string[] {
   const missing: string[] = [];
-  const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
   const disallowNoVerse = new Set(opts?.disallowNoVerseKeys || []);
-  const hasValidLayers = (
-    rawLayers: unknown,
-    noVerseAllowed: boolean,
-  ): boolean => {
-    const l = (rawLayers && typeof rawLayers === 'object' ? rawLayers : {}) as Record<string, unknown>;
-    const v = (k: string) =>
-      typeof l[k] === 'string' ? String(l[k]).trim() : l[k] ? JSON.stringify(l[k]) : '';
-    const shown = (s: string) => Boolean(s) && !/^(?:NOT LAID|NONE|null)\b/i.test(s);
-    const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(
-      k => shown(v(k)) && !(k === 'l1' && noVerse(v(k)) && !/["\u201c]/.test(v(k))),
-    );
-    const isNoVerse = noVerse(v('l1'));
-    const quoted =
-      isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
-    const lowerOk = isNoVerse ? noVerseAllowed && quoted : shownLowerKeys.length >= 2;
-    if (!lowerOk || !shown(v('l4'))) return false;
-    const coercedLinks = coerceLinksToObject(l.links);
-    if (coercedLinks) {
-      const requiredKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
-        ? (Array.from(new Set(['l1', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
-        : [...shownLowerKeys];
-      return requiredKeys.length > 0 && requiredKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
-    }
-    return false;
-  };
+  const class1Step1Idxs = opts?.class1Step1Idxs;
+  const class1Nums = opts?.class1Nums;
   const p6ItemAnswerKeys = [
     'named',
     'void_ground',
@@ -378,7 +458,10 @@ export function listDecisionsWithoutLayers(
     const arr = obj[key];
     if (!Array.isArray(arr)) continue;
     arr.forEach((raw, i) => {
-      const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+      // WALL-17702 A.5: ignore stray non-object array elements (e.g. stray strings from a reader);
+      // never send a stray string back or default it to DEFENDER.
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+      const r = raw as Record<string, unknown>;
       // W3 Point 3 (WALL-17495 / WALL-17493 #2): skip a P6 items[] object whose answers are all null.
       if (key === 'items' && p6ItemAnswerKeys.some(k => k in r)) {
         const hasNonNullAnswer = p6ItemAnswerKeys.some(k => {
@@ -398,14 +481,23 @@ export function listDecisionsWithoutLayers(
           ? (r.accepted_entry as Record<string, unknown>)
           : null;
       const cls = String(r.class || upd?.class || acc?.class || '').toUpperCase();
-      const noVerseAllowed = !disallowNoVerse.has(key) && cls !== 'CLASS 1' && key !== 'missed_class1_decisions';
-      if (!hasValidLayers(r.layers, noVerseAllowed)) missing.push(`${key}[${i}]`);
+      const sIdx = typeof r.step1_idx === 'number' ? r.step1_idx : Number(r.step1_idx);
+      const isClass1ByIdx = Number.isInteger(sIdx) && Boolean(class1Step1Idxs?.has(sIdx));
+      const numVal = typeof r.num === 'number' ? r.num : Number(r.num);
+      const isClass1ByNum = Number.isInteger(numVal) && Boolean(class1Nums?.has(numVal));
+      const noVerseAllowed =
+        !disallowNoVerse.has(key) &&
+        cls !== 'CLASS 1' &&
+        !isClass1ByIdx &&
+        !isClass1ByNum &&
+        key !== 'missed_class1_decisions';
+      if (!hasValidDecisionLayers(r.layers, noVerseAllowed)) missing.push(`${key}[${i}]`);
     });
   }
   // W4 WALL-17484 D(i): P6 top-level YES/NO decisions (`unequal`, `outside`, `taken_as_given`) each carry layers.
   for (const flagKey of ['unequal', 'outside', 'taken_as_given'] as const) {
     if (flagKey in obj && obj[flagKey] !== undefined) {
-      if (!hasValidLayers(obj[`${flagKey}_layers`], !disallowNoVerse.has(flagKey))) {
+      if (!hasValidDecisionLayers(obj[`${flagKey}_layers`], !disallowNoVerse.has(flagKey))) {
         missing.push(flagKey);
       }
     }
@@ -413,7 +505,257 @@ export function listDecisionsWithoutLayers(
   return missing;
 }
 
-/** Record only: names each GRANT-LEDGER line of the grants list that has no whole LAYERS line right under it. */
+/**
+ * Commit 10 (`WALL-17550 #3(a)`): merges ONLY valid `layers` from a single layers send-back reply
+ * into `originalObj` for the requested `missingIds`. Never adds, removes, or changes any decision,
+ * grade, action, verdict, quote, or other field.
+ */
+export function mergeLayersSendBackReply(
+  originalObj: Record<string, unknown>,
+  sendBackObj: Record<string, unknown> | null,
+  missingIds: string[],
+  opts?: { disallowNoVerseKeys?: string[]; class1Step1Idxs?: Set<number>; class1Nums?: Set<number> },
+): {
+  mergedObj: Record<string, unknown>;
+  filledIds: string[];
+  stillMissingIds: string[];
+} {
+  const mergedObj: Record<string, unknown> = { ...originalObj };
+  for (const [k, v] of Object.entries(originalObj)) {
+    if (Array.isArray(v)) {
+      mergedObj[k] = v.map(item =>
+        item && typeof item === 'object' && !Array.isArray(item) ? { ...(item as Record<string, unknown>) } : item,
+      );
+    }
+  }
+  if (!sendBackObj || typeof sendBackObj !== 'object' || missingIds.length === 0) {
+    return {
+      mergedObj,
+      filledIds: [],
+      stillMissingIds: listDecisionsWithoutLayers(mergedObj, opts),
+    };
+  }
+
+  // Extract candidate `layers` keyed by decision ID from supported reply layouts.
+  const candById = new Map<string, unknown>();
+  const recordCand = (idRaw: unknown, layersVal: unknown) => {
+    const id = String(idRaw || '').trim();
+    if (!id || candById.has(id)) return;
+    if (typeof layersVal === 'string' && /^NONE$/i.test(layersVal.trim())) return;
+    if (layersVal && typeof layersVal === 'object' && !Array.isArray(layersVal)) {
+      candById.set(id, layersVal);
+    }
+  };
+
+  for (const id of missingIds) {
+    if (id in sendBackObj) {
+      const v = sendBackObj[id];
+      if (v && typeof v === 'object' && !Array.isArray(v) && 'layers' in (v as Record<string, unknown>)) {
+        recordCand(id, (v as Record<string, unknown>).layers);
+      } else {
+        recordCand(id, v);
+      }
+    }
+  }
+  const byIdMap =
+    (sendBackObj.layers_by_id && typeof sendBackObj.layers_by_id === 'object' && !Array.isArray(sendBackObj.layers_by_id)
+      ? (sendBackObj.layers_by_id as Record<string, unknown>)
+      : null) ||
+    (sendBackObj.layers && typeof sendBackObj.layers === 'object' && !Array.isArray(sendBackObj.layers)
+      ? (sendBackObj.layers as Record<string, unknown>)
+      : null);
+  if (byIdMap) {
+    for (const [k, v] of Object.entries(byIdMap)) {
+      recordCand(k, v);
+    }
+  }
+
+  // Check array containers in sendBackObj (`items`, `decisions`, `entries`, `flags`, etc.)
+  for (const arrKey of [
+    'items',
+    'entries',
+    'flags',
+    'stands',
+    'decisions',
+    'missed_class1_decisions',
+    'concede_answers',
+    'violations',
+    'violation_reviews',
+  ]) {
+    const arr = sendBackObj[arrKey];
+    if (!Array.isArray(arr)) continue;
+    for (let i = 0; i < arr.length; i++) {
+      const it = arr[i];
+      if (!it || typeof it !== 'object' || Array.isArray(it)) continue;
+      const r = it as Record<string, unknown>;
+      const explicitId = typeof r.id === 'string' ? r.id.trim() : '';
+      if (explicitId) {
+        recordCand(explicitId, r.layers);
+      }
+      const origArr = mergedObj[arrKey];
+      const hasExplicitKey =
+        Boolean(explicitId) ||
+        r.step1_idx !== undefined ||
+        r.num !== undefined ||
+        typeof r.flag_id === 'string' ||
+        (typeof r.seat === 'string' && typeof r.item_id === 'string');
+      // Positional fallback ONLY when the item carries no explicit identifier and array lengths match 1-to-1.
+      if (!hasExplicitKey && Array.isArray(origArr) && arr.length === origArr.length) {
+        recordCand(`${arrKey}[${i}]`, r.layers);
+      }
+      // Match by step1_idx, num, flag_id, id, or seat+item_id against original items
+      if (Array.isArray(origArr)) {
+        for (let oi = 0; oi < origArr.length; oi++) {
+          const orig = origArr[oi];
+          if (!orig || typeof orig !== 'object' || Array.isArray(orig)) continue;
+          const o = orig as Record<string, unknown>;
+          const matched =
+            (r.step1_idx !== undefined && o.step1_idx !== undefined && Number(r.step1_idx) === Number(o.step1_idx)) ||
+            (r.num !== undefined && o.num !== undefined && Number(r.num) === Number(o.num)) ||
+            (typeof r.flag_id === 'string' && typeof o.flag_id === 'string' && r.flag_id === o.flag_id) ||
+            (typeof r.id === 'string' && typeof o.id === 'string' && r.id === o.id) ||
+            (typeof r.seat === 'string' &&
+              typeof o.seat === 'string' &&
+              typeof r.item_id === 'string' &&
+              typeof o.item_id === 'string' &&
+              r.seat === o.seat &&
+              r.item_id === o.item_id);
+          if (matched) {
+            recordCand(`${arrKey}[${oi}]`, r.layers);
+          }
+        }
+      }
+    }
+  }
+
+  for (const flagKey of ['unequal', 'outside', 'taken_as_given'] as const) {
+    if (`${flagKey}_layers` in sendBackObj) {
+      recordCand(flagKey, sendBackObj[`${flagKey}_layers`]);
+    }
+  }
+
+  const disallowNoVerse = new Set(opts?.disallowNoVerseKeys || []);
+  const filledIds: string[] = [];
+
+  for (const id of missingIds) {
+    const cand = candById.get(id);
+    if (!cand) continue;
+    const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
+    if (m) {
+      const key = m[1];
+      const idx = Number(m[2]);
+      const arr = mergedObj[key];
+      if (!Array.isArray(arr) || !arr[idx] || typeof arr[idx] !== 'object') continue;
+      const target = arr[idx] as Record<string, unknown>;
+      const upd =
+        target.updated_entry && typeof target.updated_entry === 'object'
+          ? (target.updated_entry as Record<string, unknown>)
+          : null;
+      const acc =
+        target.accepted_entry && typeof target.accepted_entry === 'object'
+          ? (target.accepted_entry as Record<string, unknown>)
+          : null;
+      const cls = String(target.class || upd?.class || acc?.class || '').toUpperCase();
+      const sIdx = typeof target.step1_idx === 'number' ? target.step1_idx : Number(target.step1_idx);
+      const isClass1ByIdx = Number.isInteger(sIdx) && Boolean(opts?.class1Step1Idxs?.has(sIdx));
+      const numVal = typeof target.num === 'number' ? target.num : Number(target.num);
+      const isClass1ByNum = Number.isInteger(numVal) && Boolean(opts?.class1Nums?.has(numVal));
+      const noVerseAllowed =
+        !disallowNoVerse.has(key) &&
+        cls !== 'CLASS 1' &&
+        !isClass1ByIdx &&
+        !isClass1ByNum &&
+        key !== 'missed_class1_decisions';
+      if (hasValidDecisionLayers(cand, noVerseAllowed)) {
+        target.layers = cand;
+        filledIds.push(id);
+      }
+    } else if (id === 'unequal' || id === 'outside' || id === 'taken_as_given') {
+      const noVerseAllowed = !disallowNoVerse.has(id);
+      if (hasValidDecisionLayers(cand, noVerseAllowed)) {
+        mergedObj[`${id}_layers`] = cand;
+        filledIds.push(id);
+      }
+    }
+  }
+
+  return {
+    mergedObj,
+    filledIds,
+    stillMissingIds: listDecisionsWithoutLayers(mergedObj, opts),
+  };
+}
+
+/** Parses a Mid-Debate Grants `LAYERS:` line into `{ l1, l2, l3, links, l4 }` or null. */
+export function parseGrantLayersLine(
+  line: string,
+): { l1: string; l2: string; l3: string; links: string; l4: string } | null {
+  const s = String(line || '').trim();
+  const mPrefix = s.match(
+    /^(?:[-*]\s*)?(?:grant\s+line\s+\d+\s*(?:[:|-]|--)\s*)?LAYERS:\s*(.+)$/i,
+  );
+  if (!mPrefix) return null;
+  const body = mPrefix[1].trim();
+  // Match `[L1]`/`[L2]`/`[L3]`/`[LINKS]`/`[L4]` ONLY outside quotes and ONLY at delimiter
+  // boundaries (start of body or immediately after `|`), so debater quotes containing
+  // `[L1]`-`[L4]` tags never truncate `l3` or fabricate a fake `[L4]` (`#5924` Defect 1).
+  const hits: Array<{ key: string; idx: number; end: number }> = [];
+  let inStraightQuote = false;
+  let curlyDepth = 0;
+  let atBoundary = true;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '"') {
+      inStraightQuote = !inStraightQuote;
+      atBoundary = false;
+      continue;
+    }
+    if (ch === '\u201c') {
+      curlyDepth++;
+      atBoundary = false;
+      continue;
+    }
+    if (ch === '\u201d') {
+      if (curlyDepth > 0) curlyDepth--;
+      atBoundary = false;
+      continue;
+    }
+    if (inStraightQuote || curlyDepth > 0) continue;
+    if (ch === '|') {
+      atBoundary = true;
+      continue;
+    }
+    if (/\s/.test(ch)) continue;
+    if (atBoundary && ch === '[') {
+      const m = body.slice(i).match(/^\[(L1|L2|L3|LINKS|L4)\]/i);
+      if (m) {
+        hits.push({ key: m[1].toLowerCase(), idx: i, end: i + m[0].length });
+        i += m[0].length - 1;
+        atBoundary = false;
+        continue;
+      }
+    }
+    atBoundary = false;
+  }
+  if (hits.length < 5) return null;
+  const out: Record<string, string> = {};
+  for (let i = 0; i < hits.length; i++) {
+    const start = hits[i].end;
+    const stop = i + 1 < hits.length ? hits[i + 1].idx : body.length;
+    const rawVal = body.slice(start, stop).trim().replace(/\|\s*$/, '').trim();
+    if (!(hits[i].key in out)) out[hits[i].key] = rawVal;
+  }
+  if (!('l1' in out && 'l2' in out && 'l3' in out && 'links' in out && 'l4' in out)) {
+    return null;
+  }
+  return { l1: out.l1, l2: out.l2, l3: out.l3, links: out.links, l4: out.l4 };
+}
+
+function isGrantLedgerLine(line: string): boolean {
+  return /^(?:[-*]\s*)?GRANT-LEDGER:/i.test(line) && !/GRANT-LEDGER:\s*NONE\b/i.test(line);
+}
+
+/** Names each GRANT-LEDGER line of the grants list that has no valid LAYERS line right under it. */
 export function listGrantsWithoutLayers(replyText: string): string[] {
   const lines = String(replyText || '')
     .split(/\r?\n/)
@@ -422,12 +764,231 @@ export function listGrantsWithoutLayers(replyText: string): string[] {
   const missing: string[] = [];
   let n = 0;
   lines.forEach((line, i) => {
-    if (!/^(?:[-*]\s*)?GRANT-LEDGER:/i.test(line) || /GRANT-LEDGER:\s*NONE\b/i.test(line)) return;
+    if (!isGrantLedgerLine(line)) return;
     n++;
     const next = lines[i + 1] || '';
-    const whole =
-      /^(?:[-*]\s*)?LAYERS:/i.test(next) && ['[L1]', '[L2]', '[L3]', '[LINKS]', '[L4]'].every(t => next.includes(t));
-    if (!whole) missing.push(`grant line ${n}`);
+    const parsed = parseGrantLayersLine(next);
+    if (!parsed || !hasValidGrantLayers(parsed)) missing.push(`grant line ${n}`);
   });
   return missing;
+}
+
+/** Formats a parsed layers object into the canonical Mid-Debate Grants `LAYERS:` line. */
+function formatGrantLayersLine(l: {
+  l1: string;
+  l2: string;
+  l3: string;
+  links: string;
+  l4: string;
+}): string {
+  return `LAYERS: [L1] ${l.l1} | [L2] ${l.l2} | [L3] ${l.l3} | [LINKS] ${l.links} | [L4] ${l.l4}`;
+}
+
+/**
+ * Commit 10 Addition (`WALL-17639 #5`, `WALL-17642 #4`): merges ONLY valid `LAYERS:` lines from a
+ * single Mid-Debate Grants send-back reply onto the requested `missingIds` (`grant line N`).
+ * Never adds, removes, or changes any `GRANT-LEDGER:` line.
+ */
+export function mergeGrantsLayersSendBackReply(
+  originalText: string,
+  sendBackText: string,
+  missingIds: string[],
+): {
+  mergedText: string;
+  filledIds: string[];
+  stillMissingIds: string[];
+} {
+  const origLines = String(originalText || '')
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const blocks: Array<{ num: number; grantLine: string; layersLine: string | null }> = [];
+  const otherLines: string[] = [];
+  let n = 0;
+  for (let i = 0; i < origLines.length; i++) {
+    const line = origLines[i];
+    if (isGrantLedgerLine(line)) {
+      n++;
+      const next = origLines[i + 1] || '';
+      const hasLayersNext = /^(?:[-*]\s*)?LAYERS:/i.test(next);
+      blocks.push({ num: n, grantLine: line, layersLine: hasLayersNext ? next : null });
+      if (hasLayersNext) i++;
+    } else {
+      otherLines.push(line);
+    }
+  }
+  const reconstruct = () => {
+    const out: string[] = [];
+    for (const b of blocks) {
+      out.push(b.grantLine);
+      if (b.layersLine) out.push(b.layersLine);
+    }
+    for (const o of otherLines) out.push(o);
+    return out.join('\n');
+  };
+  if (!String(sendBackText || '').trim() || missingIds.length === 0) {
+    const mergedText = reconstruct();
+    return { mergedText, filledIds: [], stillMissingIds: listGrantsWithoutLayers(mergedText) };
+  }
+
+  const candById = new Map<string, string>();
+  const recordLineCand = (id: string, lineOrObj: unknown) => {
+    const key = id.trim().toLowerCase();
+    if (!key || candById.has(key)) return;
+    if (typeof lineOrObj === 'string') {
+      const t = lineOrObj.trim();
+      if (!t || /^NONE$/i.test(t)) return;
+      const parsed = parseGrantLayersLine(t);
+      if (parsed && hasValidGrantLayers(parsed)) {
+        candById.set(key, formatGrantLayersLine(parsed));
+      }
+      return;
+    }
+    if (lineOrObj && typeof lineOrObj === 'object' && !Array.isArray(lineOrObj)) {
+      const o = lineOrObj as Record<string, unknown>;
+      const target =
+        o.layers && typeof o.layers === 'object' && !Array.isArray(o.layers)
+          ? (o.layers as Record<string, unknown>)
+          : o;
+      if (hasValidDecisionLayers(target, true)) {
+        candById.set(
+          key,
+          formatGrantLayersLine({
+            l1: String(target.l1 || '').trim(),
+            l2: String(target.l2 || '').trim(),
+            l3: String(target.l3 || '').trim(),
+            links:
+              typeof target.links === 'string' ? target.links.trim() : JSON.stringify(target.links || ''),
+            l4: String(target.l4 || '').trim(),
+          }),
+        );
+      }
+    }
+  };
+
+  // Support JSON reply form if the model responds with a JSON object keyed by `grant line N`.
+  const trimmedSb = String(sendBackText || '').trim();
+  const jsonMatch = trimmedSb.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const parsedJson = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      if (parsedJson && typeof parsedJson === 'object' && !Array.isArray(parsedJson)) {
+        for (const [k, v] of Object.entries(parsedJson)) {
+          const km = k.trim().match(/^grant\s+line\s+(\d+)$/i);
+          if (km) recordLineCand(`grant line ${km[1]}`, v);
+        }
+        const byId = parsedJson.layers_by_id || parsedJson.layers;
+        if (byId && typeof byId === 'object' && !Array.isArray(byId)) {
+          for (const [k, v] of Object.entries(byId as Record<string, unknown>)) {
+            const km = k.trim().match(/^grant\s+line\s+(\d+)$/i);
+            if (km) recordLineCand(`grant line ${km[1]}`, v);
+          }
+        }
+      }
+    } catch {
+      // Fall through to line-based parsing.
+    }
+  }
+
+  // Line-based parsing: `grant line N: LAYERS: ...` or `grant line N` followed by `LAYERS: ...`.
+  const sbLines = trimmedSb
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const standaloneValidLayers: string[] = [];
+  let pendingId: string | null = null;
+  for (const line of sbLines) {
+    const inlineMatch = line.match(/^(?:[-*]\s*)?grant\s+line\s+(\d+)\s*(?:[:|-]|--)\s*(.+)$/i);
+    if (inlineMatch) {
+      pendingId = null;
+      const id = `grant line ${inlineMatch[1]}`;
+      const rest = inlineMatch[2].trim();
+      if (!/^NONE$/i.test(rest)) {
+        recordLineCand(id, /^LAYERS:/i.test(rest) ? rest : `LAYERS: ${rest}`);
+      }
+      continue;
+    }
+    const headerOnly = line.match(/^(?:[-*]\s*)?grant\s+line\s+(\d+)\s*:?$/i);
+    if (headerOnly) {
+      pendingId = `grant line ${headerOnly[1]}`;
+      continue;
+    }
+    if (/^(?:[-*]\s*)?NONE$/i.test(line)) {
+      pendingId = null;
+      continue;
+    }
+    if (/^(?:[-*]\s*)?LAYERS:/i.test(line)) {
+      if (pendingId) {
+        recordLineCand(pendingId, line);
+        pendingId = null;
+      } else {
+        const parsed = parseGrantLayersLine(line);
+        if (parsed && hasValidGrantLayers(parsed)) {
+          standaloneValidLayers.push(formatGrantLayersLine(parsed));
+        }
+      }
+      continue;
+    }
+  }
+  if (missingIds.length === 1 && candById.size === 0 && standaloneValidLayers.length === 1) {
+    candById.set(missingIds[0].trim().toLowerCase(), standaloneValidLayers[0]);
+  }
+
+  const filledIds: string[] = [];
+  for (const id of missingIds) {
+    const cand = candById.get(id.trim().toLowerCase());
+    if (!cand) continue;
+    const m = id.match(/^grant\s+line\s+(\d+)$/i);
+    if (!m) continue;
+    const num = Number(m[1]);
+    const blk = blocks.find(b => b.num === num);
+    if (!blk) continue;
+    blk.layersLine = cand;
+    filledIds.push(id);
+  }
+  const mergedText = reconstruct();
+  return {
+    mergedText,
+    filledIds,
+    stillMissingIds: listGrantsWithoutLayers(mergedText),
+  };
+}
+
+/**
+ * Splits a Mid-Debate Grants reply into GRANT-LEDGER lines with valid `LAYERS:` vs those still
+ * missing valid `LAYERS:`.
+ */
+export function splitGrantsByValidLayers(replyText: string): {
+  validText: string;
+  missingText: string;
+  missingIds: string[];
+} {
+  const lines = String(replyText || '')
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const validOut: string[] = [];
+  const missingOut: string[] = [];
+  const missingIds: string[] = [];
+  let n = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!isGrantLedgerLine(line)) continue;
+    n++;
+    const next = lines[i + 1] || '';
+    const parsed = parseGrantLayersLine(next);
+    if (parsed && hasValidGrantLayers(parsed)) {
+      validOut.push(line, next);
+      i++;
+    } else {
+      missingOut.push(line);
+      missingIds.push(`grant line ${n}`);
+      if (/^(?:[-*]\s*)?LAYERS:/i.test(next)) i++;
+    }
+  }
+  return {
+    validText: validOut.join('\n'),
+    missingText: missingOut.join('\n'),
+    missingIds,
+  };
 }
