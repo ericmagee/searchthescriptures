@@ -62,29 +62,46 @@ import type {
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
 
-const EXPECTED_WEIGH_FIRST_D7_VERBATIM =
-  'WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse\'s own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, the layers it laid for that meaning, and your ruling. "RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with; that no row states it is never a reason. "UNFOOTED": the meaning fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." "AGREES": neither. Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. The checklist prints the rows each side laid at that verse. For a meaning ruled against or "UNFOOTED", `rows_answered` answers every printed row of that side. A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break and excludes no link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link\'s own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open. Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against does not meet the verse.';
+const EXPECTED_WEIGH_FIRST_D7_VERBATIM = [
+  'WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse\'s own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, its `footing`, and your ruling. `verse` names the one pressed verse you rule on. A ruling holds at that verse and at no other.',
+  '`footing` holds the lower layers that side laid for the meaning, each with its link to the meaning. Where the words of a laid row state the meaning, that row is its footing. Where the meaning is an inference, this rule governs: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." For each part of the inference that carries it, find the laid layer or layers that lead to that part, with that side\'s own answer to the topic set aside; where the meaning is itself that answer, without taking it as given. A part with none is unlinked. Do not supply a verse or a fact that side did not lay. Read each verse for its meaning and judge the whole chain; no single verse need state the meaning.',
+  '"RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with. `against` quotes it and states why both cannot stand. That no row states the meaning is never a reason.',
+  '"UNFOOTED": the meaning is an inference that fails the rule quoted above, or a part of it is unlinked. `unlinked` holds the words of that part.',
+  '"AGREES": neither, with `footing` shown.',
+  'Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. Where both meanings are ruled against, the grade breaks the pressed link.',
+  'The checklist prints the rows each side laid at that verse and marks those of its last answer there. For a meaning ruled against or "UNFOOTED", and for every MISSES, `rows_answered` answers each marked row of that side, one entry for one row.',
+  'A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break, excludes no link, and is no ground against the other side\'s link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link\'s own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open.',
+  'Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against at that verse does not meet it. MISSES rests on that answer\'s own rows at its own verse. A break or a ruling at another verse is never its ground.',
+].join('\n');
 
 const EXPECTED_MEANINGS_SPEC =
   'On every collision, whatever the grade:\n' +
-  '"meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V","<[L2] word>"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only where both rulings are AGREES>"\n' +
-  'A side that shows no meaning for the verse: "meaning":"NOT SHOWN", with no ruling. The present rule for an unanswered verse governs there.';
+  '"meanings":[{"side":"DEFENDER","meaning":"...","footing":[{"row":"Book Ch:V or <[L2] word>","layer":"L1|L2|L3","words":"<words quoted from that row>","link":"<how these words lead to the meaning>"}],"ruling":"AGREES|RULED AGAINST|UNFOOTED","against":{"row":"Book Ch:V or <word of the verse>","words":"<words quoted>","why":"<why both cannot stand>"},"unlinked":"<words of the meaning, copied>"},{"side":"CHALLENGER", the same fields}],"both_agree":"<only where both rulings are AGREES>"\n' +
+  '`against` only with RULED AGAINST. `unlinked` only with UNFOOTED. `footing` holds the layers that carry the meaning, not every row laid. A side that shows no meaning for the verse: "meaning":"NOT SHOWN", with no ruling. The present rule for an unanswered verse governs there.';
 
 const EXPECTED_ROWS_ANSWERED_SPEC =
   'Where a meaning is ruled against or UNFOOTED, and on every MISSES:\n' +
-  '"rows_answered":[{"rows":["Book Ch:V","Book Ch:V"],"words":"<words quoted from one of these rows>","answer":"<one sentence: how these rows agree with your ruling>"}]\n' +
-  'Rows with one answer stand in one entry. For an UNFOOTED meaning, `answer` says what link from these rows to the inference is not shown. A MISSES given for a half answer, with that side\'s meaning not ruled against, adds "missed_half":"<the words of the pressed verse the answer leaves out>".';
+  '"rows_answered":[{"row":"Book Ch:V","words":"<words quoted from this row>","answer":"<one sentence: how this row agrees with your ruling>"}]\n' +
+  'For an UNFOOTED meaning, `answer` states what link from this row to the inference is not shown. A MISSES given for a half answer, with that side\'s meaning not ruled against, adds "missed_half":"<the words of the pressed verse the answer leaves out>".';
 
 const EXPECTED_OVERRIDE_VERBATIM =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
 
-function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, fn: () => T): T {
+function withSwitches<T>(
+  wfVal: string | undefined,
+  jlVal: string | undefined,
+  fn: () => T,
+  okfVal?: string | undefined,
+): T {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevOkf = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
   if (wfVal === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfVal;
   if (jlVal === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
   else process.env.JUDGES_LAYERS_RULE_ENABLED = jlVal;
+  if (okfVal === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = okfVal;
   try {
     return fn();
   } finally {
@@ -92,6 +109,8 @@ function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, f
     else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
     if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevOkf === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+    else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = prevOkf;
   }
 }
 
@@ -99,13 +118,17 @@ async function withSwitchesAsync<T>(
   wfVal: string | undefined,
   jlVal: string | undefined,
   fn: () => Promise<T>,
+  okfVal?: string | undefined,
 ): Promise<T> {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevOkf = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
   if (wfVal === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfVal;
   if (jlVal === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
   else process.env.JUDGES_LAYERS_RULE_ENABLED = jlVal;
+  if (okfVal === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = okfVal;
   try {
     return await fn();
   } finally {
@@ -113,6 +136,8 @@ async function withSwitchesAsync<T>(
     else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
     if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevOkf === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+    else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = prevOkf;
   }
 }
 
@@ -266,15 +291,14 @@ test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 
       const reconOn = buildReconsiderationUserPrompt([], false);
       assert.ok(reconOn.includes('"meanings":[') && reconOn.includes('"rows_answered":[') && reconOn.includes('"missed_half":'));
 
-      // B3 rule across all 3 roles: legacy sentence replaced, "Other words that the side kept..." preserved
+      // Draft 8 s7.1: Weigh First ON alone carries NONE of the override-of-a-concede text!
       for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
-        const b3 = buildPhase2B3RuleText(role);
-        assert.equal(b3.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
-        assert.ok(b3.includes(EXPECTED_OVERRIDE_VERBATIM));
-        assert.ok(b3.includes('Other words that the side kept are no ground for OVERRIDE.'));
+        const b3WfOnly = buildPhase2B3RuleText(role);
+        assert.equal(b3WfOnly.includes(EXPECTED_OVERRIDE_VERBATIM), false);
+        assert.ok(b3WfOnly.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE));
       }
 
-      // Central Enforcer with BOTH switches ON -> 0 missing-anchor warnings, 1 WEIGH FIRST (no duplicate!), 1 OVERRIDE
+      // Central Enforcer with WF+JL ON (OKF OFF) -> 0 missing-anchor warnings, 1 WEIGH FIRST, 0 OVERRIDE
       const ceWarnings: string[] = [];
       const ceSys = buildCentralEnforcerMessages(
         { CR1: 'r1', DR1: 'd1' },
@@ -285,10 +309,9 @@ test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 
       )[0].content;
       assert.equal(ceWarnings.length, 0, `Unexpected CE anchor warnings: ${ceWarnings.join('; ')}`);
       assert.equal(ceSys.split(EXPECTED_WEIGH_FIRST_D7_VERBATIM).length - 1, 1);
-      assert.equal(ceSys.split(EXPECTED_OVERRIDE_VERBATIM).length - 1, 1);
-      assert.equal(ceSys.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
+      assert.equal(ceSys.split(EXPECTED_OVERRIDE_VERBATIM).length - 1, 0);
 
-      // Final Oversight with BOTH switches ON -> 0 missing-anchor warnings, 1 WEIGH FIRST, 1 OVERRIDE
+      // Final Oversight with WF+JL ON (OKF OFF) -> 0 missing-anchor warnings, 1 WEIGH FIRST, 0 OVERRIDE
       const ovWarnings: string[] = [];
       const ovSys = buildFinalOversightMessages(
         { CR1: 'r1', DR1: 'd1' },
@@ -305,9 +328,17 @@ test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 
       )[0].content;
       assert.equal(ovWarnings.length, 0, `Unexpected OV anchor warnings: ${ovWarnings.join('; ')}`);
       assert.equal(ovSys.split(EXPECTED_WEIGH_FIRST_D7_VERBATIM).length - 1, 1);
-      assert.equal(ovSys.split(EXPECTED_OVERRIDE_VERBATIM).length - 1, 1);
-      assert.equal(ovSys.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
+      assert.equal(ovSys.split(EXPECTED_OVERRIDE_VERBATIM).length - 1, 0);
     });
+    // With OVERRIDE_KEYSTONE_FACT_ENABLED=true AND JL=true, B3 override sentence switches cleanly
+    withSwitches(undefined, 'true', () => {
+      for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
+        const b3 = buildPhase2B3RuleText(role);
+        assert.equal(b3.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
+        assert.ok(b3.includes(EXPECTED_OVERRIDE_VERBATIM));
+        assert.ok(b3.includes('Other words that the side kept are no ground for OVERRIDE.'));
+      }
+    }, 'true');
   } finally {
     if (prevLayers === undefined) delete process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED;
     else process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = prevLayers;
@@ -381,7 +412,7 @@ test('C8-3: OVERRIDE_QUOTES_NONE_OF_THREE fires for judges (even empty ack), Cen
     true,
   );
 
-  withSwitches('true', 'true', () => {
+  withSwitches(undefined, 'true', () => {
     const badOverride = [
       {
         id: 'CK',
@@ -435,11 +466,11 @@ test('C8-3: OVERRIDE_QUOTES_NONE_OF_THREE fires for judges (even empty ack), Cen
       );
       assert.equal(res.defects.some(d => d.code === 'OVERRIDE_QUOTES_NONE_OF_THREE'), false);
     }
-  });
+  }, 'true');
 });
 
 test('C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when keystone OVERRIDE quotes none of the three', async () => {
-  await withSwitchesAsync('true', 'true', async () => {
+  await withSwitchesAsync(undefined, 'true', async () => {
     const cp = createInitialCheckpoint(
       {
         topic: 'Did Christ have a biological father?',
@@ -594,7 +625,7 @@ test('C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when ke
     const sbUser = calls[1].messages[calls[1].messages.length - 1].content;
     assert.ok(sbUser.includes(EXPECTED_OVERRIDE_VERBATIM));
     assert.equal(nextCp.bad_testimony_dashboard?.phase2_central_concede_answers?.[0]?.answer, 'OVERRIDE');
-  });
+  }, 'true');
 });
 
 test('C8-5: Per-line -- MEANS: press-line + ANSWER block extractor & checklist printing (synthetic zero-bleed + real ts73 checkpoint)', () => {
@@ -679,11 +710,11 @@ test('C8-5: Per-line -- MEANS: press-line + ANSWER block extractor & checklist p
     assert.ok(clOn.pressed_verses.every(pv => Array.isArray(pv.defender_laid_rows) && Array.isArray(pv.challenger_laid_rows)));
     assert.ok(clOn.collisions.every(c => Array.isArray(c.defender_laid_rows) && Array.isArray(c.challenger_laid_rows)));
     const pvActs = clOn.pressed_verses.find(pv => pv.verse === 'Acts 2:30');
-    assert.ok(pvActs?.defender_laid_rows?.includes('2 Samuel 7:12'));
-    assert.equal(pvActs?.defender_laid_rows?.includes('Acts 2:30'), false);
+    assert.ok(pvActs?.defender_laid_rows?.some(r => r.replace(/^\*/, '') === '2 Samuel 7:12'));
+    assert.equal(pvActs?.defender_laid_rows?.some(r => r.replace(/^\*/, '') === 'Acts 2:30'), false);
     const pvMat19 = clOn.pressed_verses.find(pv => pv.verse === 'Matthew 1:19');
-    assert.ok(pvMat19?.defender_laid_rows?.includes('Hebrews 6:6'));
-    assert.ok(pvMat19?.challenger_laid_rows?.includes('Deuteronomy 24:1'));
+    assert.ok(pvMat19?.defender_laid_rows?.includes('*Hebrews 6:6'));
+    assert.ok(pvMat19?.challenger_laid_rows?.includes('*Deuteronomy 24:1'));
   });
 
   // Real Run 73 (`inputs/ts73/checkpoint.json`) verification when workspace fixture is present
@@ -840,6 +871,28 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
   );
   assert.ok(dNoBothAgree.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes('both_agree')));
 
+  const defFooting = [
+    {
+      row: 'Hebrews 6:6',
+      layer: 'L3' as const,
+      words: 'put him to an open shame',
+      link: 'Same Greek verb shows public shame.',
+    },
+  ];
+  const chalFooting = [
+    {
+      row: 'Deuteronomy 24:1',
+      layer: 'L3' as const,
+      words: 'bill of divorcement',
+      link: 'Shows private divorcement ground.',
+    },
+  ];
+  const defAgainst = {
+    row: 'Matthew 1:19',
+    words: 'minded to put her away privily',
+    why: 'The verse states private putting away.',
+  };
+
   const dBothAgreeOk = validateWeighFirstCollision(
     {
       id: 'P1',
@@ -848,8 +901,8 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       verse: 'Matthew 1:19',
       grade: 'UNDERDETERMINED',
       meanings: [
-        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'AGREES' },
-        { side: 'CHALLENGER', meaning: 'Private divorcement', ruling: 'AGREES' },
+        { side: 'DEFENDER', meaning: 'Social shame', footing: defFooting, ruling: 'AGREES' },
+        { side: 'CHALLENGER', meaning: 'Private divorcement', footing: chalFooting, ruling: 'AGREES' },
       ],
       both_agree: 'Matthew 1:19 states private putting away without naming which ground moved Joseph.',
     },
@@ -859,7 +912,7 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
   );
   assert.deepEqual(dBothAgreeOk, []);
 
-  // 4. Anti-sneak guard (#5993 #2): unprinted row John 3:16 beside printed Hebrews 6:6 cannot satisfy words
+  // 4. Anti-sneak & one-entry-per-row guard (Draft 8 s3.2 / s6.2): multi-row entry or unprinted row fails
   const dSneak = validateWeighFirstCollision(
     {
       id: 'P1',
@@ -868,8 +921,8 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       verse: 'Matthew 1:19',
       grade: 'DEFENDER_LINK_BROKEN',
       meanings: [
-        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'RULED AGAINST' },
-        { side: 'CHALLENGER', meaning: 'Divorcement', ruling: 'AGREES' },
+        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'RULED AGAINST', against: defAgainst },
+        { side: 'CHALLENGER', meaning: 'Divorcement', footing: chalFooting, ruling: 'AGREES' },
       ],
       rows_answered: [
         {
@@ -883,9 +936,9 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
     checklist,
     kjvMap,
   );
-  assert.ok(dSneak.some(d => d.code === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' && d.reason.includes('not found in printed row')));
+  assert.ok(dSneak.some(d => d.code === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' && d.reason.includes('more than one row')));
 
-  // 5. KJV italics brackets normalized (`put him to an open shame` matches `put [him] to an open shame`) + [L2] words allowed + grouped entry passes!
+  // 5. KJV italics brackets normalized (`put him to an open shame` matches `put [him] to an open shame`) + one entry per marked row passes!
   const dBrokenOk = validateWeighFirstCollision(
     {
       id: 'P1',
@@ -894,14 +947,21 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       verse: 'Matthew 1:19',
       grade: 'DEFENDER_LINK_BROKEN',
       meanings: [
-        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'RULED AGAINST' },
-        { side: 'CHALLENGER', meaning: 'Divorcement', ruling: 'AGREES' },
+        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'RULED AGAINST', against: defAgainst },
+        { side: 'CHALLENGER', meaning: 'Divorcement', footing: chalFooting, ruling: 'AGREES' },
       ],
       rows_answered: [
         {
-          rows: ['Hebrews 6:6', 'Matthew 1:24', 'paradeigmatizo (G3856)'],
+          row: 'Hebrews 6:6',
+          rows: ['Hebrews 6:6'],
           words: 'put him to an open shame',
-          answer: 'Neither row removes Josephs intent to put her away privily.',
+          answer: 'Does not remove Josephs intent to put her away privily.',
+        },
+        {
+          row: 'Matthew 1:24',
+          rows: ['Matthew 1:24'],
+          words: 'took unto him his wife',
+          answer: 'Occurs after the dream and does not overturn 1:19.',
         },
       ],
     },
@@ -911,7 +971,7 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
   );
   assert.deepEqual(dBrokenOk, []);
 
-  // 6. UNFOOTED on own side with printed rows requires rows_answered; with 0 printed rows skips rows_answered (s3.5)
+  // 6. UNFOOTED on own side with marked rows requires rows_answered; with 0 marked rows skips rows_answered
   const dUnfootedMissingRows = validateWeighFirstCollision(
     {
       id: 'P1',
@@ -920,8 +980,8 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       verse: 'Matthew 1:19',
       grade: 'UNDERDETERMINED',
       meanings: [
-        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'UNFOOTED' },
-        { side: 'CHALLENGER', meaning: 'Divorcement', ruling: 'AGREES' },
+        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'UNFOOTED', unlinked: 'Social shame' },
+        { side: 'CHALLENGER', meaning: 'Divorcement', footing: chalFooting, ruling: 'AGREES' },
       ],
     },
     rounds,
@@ -942,15 +1002,15 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       verse: 'Matthew 1:19',
       grade: 'UNDERDETERMINED',
       meanings: [
-        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'UNFOOTED' },
-        { side: 'CHALLENGER', meaning: 'Divorcement', ruling: 'AGREES' },
+        { side: 'DEFENDER', meaning: 'Social shame', ruling: 'UNFOOTED', unlinked: 'Social shame' },
+        { side: 'CHALLENGER', meaning: 'Divorcement', footing: chalFooting, ruling: 'AGREES' },
       ],
     },
     rounds,
     checklistNoDefRows,
     kjvMap,
   );
-  assert.deepEqual(dUnfootedZeroRows, [], 's3.5: 0 printed rows -> nothing goes back for rows');
+  assert.deepEqual(dUnfootedZeroRows, [], '0 marked rows -> nothing goes back for rows');
 
   // 7. s3.3 ruling-vs-grade mismatches: DEFENDER_LINK_BROKEN beside DEFENDER AGREES; STANDS beside DEFENDER RULED AGAINST
   const dRulingDiff = validateWeighFirstCollision(
@@ -1017,8 +1077,15 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       grade: 'MISSES',
       rows_answered: [
         {
-          rows: ['Hebrews 6:6', 'Matthew 1:24'],
+          row: 'Hebrews 6:6',
+          rows: ['Hebrews 6:6'],
           words: 'put him to an open shame',
+          answer: 'Does not address the second clause.',
+        },
+        {
+          row: 'Matthew 1:24',
+          rows: ['Matthew 1:24'],
+          words: 'took unto him his wife',
           answer: 'Does not address the second clause.',
         },
       ],
@@ -1028,7 +1095,14 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
     checklist,
     kjvMap,
   );
-  assert.ok(dMissesNoHalf.some(d => d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' && d.reason.includes('missed_half')));
+  assert.ok(
+    dMissesNoHalf.some(
+      d =>
+        d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' &&
+        d.send_line ===
+          'At Matthew 1:19 you ruled the DEFENDER\'s meaning "AGREES" and marked its answer "MISSES". Both cannot stand. Correct the one your layers do not support: the ruling, or the grade. This concerns Matthew 1:19 alone.',
+    ),
+  );
 
   const dMissesBadHalf = validateWeighFirstAnswerCheck(
     {
@@ -1038,8 +1112,15 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       grade: 'MISSES',
       rows_answered: [
         {
-          rows: ['Hebrews 6:6', 'Matthew 1:24'],
+          row: 'Hebrews 6:6',
+          rows: ['Hebrews 6:6'],
           words: 'put him to an open shame',
+          answer: 'Does not address the second clause.',
+        },
+        {
+          row: 'Matthew 1:24',
+          rows: ['Matthew 1:24'],
+          words: 'took unto him his wife',
           answer: 'Does not address the second clause.',
         },
       ],
@@ -1060,8 +1141,15 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
       grade: 'MISSES',
       rows_answered: [
         {
-          rows: ['Hebrews 6:6', 'Matthew 1:24'],
+          row: 'Hebrews 6:6',
+          rows: ['Hebrews 6:6'],
           words: 'put him to an open shame',
+          answer: 'Does not address the second clause.',
+        },
+        {
+          row: 'Matthew 1:24',
+          rows: ['Matthew 1:24'],
+          words: 'took unto him his wife',
           answer: 'Does not address the second clause.',
         },
       ],
@@ -1262,7 +1350,7 @@ test('C8-8: Draft 7 fields (meanings, both_agree, rows_answered, missed_half) pa
     l4: 'Grounded on the rows.',
   };
   const sampleRowsAns = [
-    { rows: ['Hebrews 6:6'], words: 'put him to an open shame', answer: 'Does not remove the putting away.' },
+    { row: 'Hebrews 6:6', rows: ['Hebrews 6:6'], words: 'put him to an open shame', answer: 'Does not remove the putting away.' },
   ];
   const sampleMeanings = [
     { side: 'DEFENDER' as const, meaning: 'Social shame', laid: ['Hebrews 6:6'], ruling: 'RULED AGAINST' as const },
@@ -1512,10 +1600,10 @@ test('C8-9: Step 2 retry timeout/unparseable preserves vote, stamps Draft 7 lack
     ],
   };
 
-  // Plain-English V3 fault fallback strips Draft 7 machine field names
+  // Plain-English V3 fault fallback strips Draft 8 machine field names
   assert.equal(
     toPlainEnglishV3Fault('WEIGH_FIRST_ROWS_NOT_ANSWERED'),
-    'missing answers to the printed rows laid by that side',
+    'missing answers to the marked rows laid by that side',
   );
   assert.equal(
     toPlainEnglishV3Fault('WEIGH_FIRST_RULING_GRADE_DIFFER'),
@@ -2091,7 +2179,7 @@ test('C8-D7-ENFORCERS-D3: verbatim 25bab20de Draft 3 placed straight after WEIGH
   } = await import('../prompts/panel_prompts.ts');
 
   const EXPECTED_D3 =
-    'Your reply holds no `meanings`, `both_agree`, `rows_answered` or `missed_half`. Show your ruling on the pressed verse in the `layers` of the item that turns on that verse: `l1`, the pressed verse; `l2`, the word, where your ruling rests on it; `l3`, the rows your ruling rests on; `links`, the link from each layer shown to your ruling; `l4`, your ruling. `reason` answers every row laid at that verse by the side whose meaning you rule against or rule "UNFOOTED", each by its reference, and says how your ruling agrees with your grade. Where you are shown no checklist, the rows each side laid at that verse stand in its rounds.';
+    'Your reply holds no `meanings`, `footing`, `against`, `unlinked`, `both_agree`, `rows_answered` or `missed_half`. Show your ruling on the pressed verse in the `layers` of the item that turns on that verse: `l1`, the pressed verse; `l2`, the word, where your ruling rests on it; `l3`, the rows your ruling rests on; `links`, the link from each layer shown to your ruling; `l4`, your ruling. For a meaning you rule against, `reason` names the row or word it cannot agree with. For a meaning you rule "UNFOOTED", `reason` names the part that no laid layer leads to. `reason` answers every row of that side\'s last answer at that verse, each by its reference, and says how your ruling agrees with your grade. Where you are shown no checklist, the rows each side laid at that verse stand in its rounds.';
 
   assert.equal(WEIGH_FIRST_ENFORCERS_FORM_DRAFT3, EXPECTED_D3);
 

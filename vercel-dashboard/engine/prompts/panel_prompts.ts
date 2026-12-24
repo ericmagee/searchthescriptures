@@ -30,6 +30,7 @@ import {
 import {
   formatViolationStatementV1,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   OVERRIDE_KEYSTONE_DRAFT2_RULE,
   PHASE2_A1_ACKNOWLEDGMENT_RULE,
   PHASE2_A2_REASON_NEW,
@@ -48,7 +49,7 @@ import {
   PHASE2_V2_SENDBACK_TEMPLATE,
   PHASE2_V5_FINDING_PROMPT,
   PHASE2_V5_OVERSIGHT_EDITS,
-  WEIGH_FIRST_DRAFT7_RULE,
+  WEIGH_FIRST_DRAFT8_RULE,
   WEIGH_FIRST_MEANINGS_SPEC,
   WEIGH_FIRST_ROWS_ANSWERED_SPEC,
   type AcknowledgmentDefect,
@@ -1109,13 +1110,16 @@ export function getWaveBjL4FootingAndExclusionRule(): string {
 }
 
 /**
- * Enforcers' form for WEIGH FIRST, Draft 3 (`25bab20de:fairjudge/w1/weigh_first/enforcers_form_w1_d3.md`,
- * WALL-17795 #1, 4/4 agreed WALL-17796/17798). Placed in Central Enforcer and Final Oversight ONLY,
- * straight after `WEIGH_FIRST_DRAFT7_RULE`, and ONLY when BOTH `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED`
- * AND `READERS_ENFORCERS_LAYERS_RULE_ENABLED` are ON. Judges' text is NEVER changed.
+ * Enforcers' form for WEIGH FIRST, Draft 8 (`8a7f80e2b:fairjudge/w1/weigh_first/weigh_first_w1_d8.md` s5).
+ * Placed in Central Enforcer and Final Oversight ONLY, straight after `WEIGH_FIRST_DRAFT8_RULE`,
+ * and ONLY when BOTH `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED` AND `READERS_ENFORCERS_LAYERS_RULE_ENABLED`
+ * are ON. Judges' text is NEVER changed.
  */
-export const WEIGH_FIRST_ENFORCERS_FORM_DRAFT3 =
-  'Your reply holds no `meanings`, `both_agree`, `rows_answered` or `missed_half`. Show your ruling on the pressed verse in the `layers` of the item that turns on that verse: `l1`, the pressed verse; `l2`, the word, where your ruling rests on it; `l3`, the rows your ruling rests on; `links`, the link from each layer shown to your ruling; `l4`, your ruling. `reason` answers every row laid at that verse by the side whose meaning you rule against or rule "UNFOOTED", each by its reference, and says how your ruling agrees with your grade. Where you are shown no checklist, the rows each side laid at that verse stand in its rounds.';
+export const WEIGH_FIRST_ENFORCERS_FORM_DRAFT8 =
+  'Your reply holds no `meanings`, `footing`, `against`, `unlinked`, `both_agree`, `rows_answered` or `missed_half`. Show your ruling on the pressed verse in the `layers` of the item that turns on that verse: `l1`, the pressed verse; `l2`, the word, where your ruling rests on it; `l3`, the rows your ruling rests on; `links`, the link from each layer shown to your ruling; `l4`, your ruling. For a meaning you rule against, `reason` names the row or word it cannot agree with. For a meaning you rule "UNFOOTED", `reason` names the part that no laid layer leads to. `reason` answers every row of that side\'s last answer at that verse, each by its reference, and says how your ruling agrees with your grade. Where you are shown no checklist, the rows each side laid at that verse stand in its rounds.';
+
+/** Backward-compatible alias pointing to current `WEIGH_FIRST_ENFORCERS_FORM_DRAFT8`. */
+export const WEIGH_FIRST_ENFORCERS_FORM_DRAFT3 = WEIGH_FIRST_ENFORCERS_FORM_DRAFT8;
 
 export function getEffectiveWaveBjL4FootingRule(
   enabled = judgesWeighFirstOverrideEnabled(),
@@ -1125,10 +1129,10 @@ export function getEffectiveWaveBjL4FootingRule(
   const baseRule = getWaveBjL4FootingAndExclusionRule();
   if (!enabled) return baseRule;
   const enforcerFormSuffix =
-    forEnforcerOrOversight && readersLayersOn ? ` ${WEIGH_FIRST_ENFORCERS_FORM_DRAFT3}` : '';
+    forEnforcerOrOversight && readersLayersOn ? ` ${WEIGH_FIRST_ENFORCERS_FORM_DRAFT8}` : '';
   return baseRule.replace(
     ' (when both readings remain open on the quoted text, grade "UNDERDETERMINED").',
-    () => `. ${WEIGH_FIRST_DRAFT7_RULE}${enforcerFormSuffix}`,
+    () => `. ${WEIGH_FIRST_DRAFT8_RULE}${enforcerFormSuffix}`,
   );
 }
 
@@ -1220,11 +1224,11 @@ const WAVE_BJ_LEDGER_JSON_FIELDS =
 const WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS =
   '"links":[{"id":"D1","side":"DEFENDER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"STANDS"},{"id":"C2","side":"CHALLENGER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"UNFOOTED_L4","reason":"..."}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MISSES","quoted_answer":"..."}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"UNDERDETERMINED","reason":"..."},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
 
-const WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7 =
-  '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES when meaning not ruled against>","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"both_agree":"...","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"RULED AGAINST"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
+const WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT8 =
+  '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","rows_answered":[{"row":"Book Ch:V","words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES when meaning not ruled against>","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES"},{"side":"CHALLENGER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES"}],"both_agree":"...","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","ruling":"RULED AGAINST","against":{"row":"Book Ch:V","words":"...","why":"..."}},{"side":"CHALLENGER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES"}],"rows_answered":[{"row":"Book Ch:V","words":"...","answer":"..."}],"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
 
-const WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 =
-  '"links":[{"id":"D1","side":"DEFENDER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"STANDS"},{"id":"C2","side":"CHALLENGER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"UNFOOTED_L4","reason":"..."}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MISSES","quoted_answer":"...","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES when meaning not ruled against>"}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"both_agree":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"UNDERDETERMINED","reason":"..."},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"RULED AGAINST"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
+const WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT8 =
+  '"links":[{"id":"D1","side":"DEFENDER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"STANDS"},{"id":"C2","side":"CHALLENGER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"UNFOOTED_L4","reason":"..."}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MISSES","quoted_answer":"...","rows_answered":[{"row":"Book Ch:V","words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES when meaning not ruled against>"}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES"},{"side":"CHALLENGER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES"}],"both_agree":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"UNDERDETERMINED","reason":"..."},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","ruling":"RULED AGAINST","against":{"row":"Book Ch:V","words":"...","why":"..."}},{"side":"CHALLENGER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES"}],"rows_answered":[{"row":"Book Ch:V","words":"...","answer":"..."}],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
 
 function getWaveBjLedgerJsonFields(
   judgesLayersOn: boolean,
@@ -1233,7 +1237,7 @@ function getWaveBjLedgerJsonFields(
   if (!weighFirstOn) {
     return judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS;
   }
-  return judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7;
+  return judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT8 : WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT8;
 }
 
 /**
@@ -1426,7 +1430,7 @@ export function buildVerdictLedgerRetryUserPrompt(
     'STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:',
     list,
     '',
-    `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`) and nothing else. Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+    `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`) and nothing else. Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (with `footing` on AGREES, `against` on RULED AGAINST, `unlinked` on UNFOOTED, and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering each asterisk-marked row (one entry per row) for any RULED AGAINST or UNFOOTED side with `words` quoted from that row; every `MISSES` MUST carry `rows_answered` covering each marked row of that side (one entry per row, and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
   ];
   return lines.join('\n');
 }
@@ -1570,7 +1574,7 @@ export function buildPhase2A1RuleText(role: 'judge' | 'final_oversight'): string
 }
 
 export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
-  const effectiveRule = judgesWeighFirstOverrideEnabled()
+  const effectiveRule = overrideKeystoneFactEnabled()
     ? PHASE2_B3_CONCEDE_ANSWERS_RULE.replace(
         PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
         () => OVERRIDE_KEYSTONE_DRAFT2_RULE,
@@ -2161,10 +2165,10 @@ export function buildReconsiderationUserPrompt(
     'BOUNDED RECONSIDERATION (`E-RECON`): The blind Central Enforcer reached a different grade on the item(s) below. You keep the decision. Emit EXACTLY ONE reply (`ACCEPT` or `HOLD`) for EVERY listed item ID -- never omit a listed ID, and NEVER re-emit the full `{links, answer_checks, collisions}` ledger:',
     '- `ACCEPT`: change your grade to match the Central Enforcer\'s listed grade (`new_grade` MUST equal the Central Enforcer\'s grade for that item) with full 4-layer grounding (`layers.l1`..`layers.l4`).',
     wfOn
-      ? '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, `why_not_fit`, `meanings`, and `rows_answered` answering every printed row of that side (never copy `layers.l4` into `quoted_answer`). On any collision ACCEPT, include `meanings` (and `both_agree` when both rulings are AGREES).'
+      ? '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, `why_not_fit`, `meanings` (with `footing` on AGREES, `against` on RULED AGAINST, `unlinked` on UNFOOTED), and `rows_answered` answering each marked row of that side (one entry for one row; never copy `layers.l4` into `quoted_answer`). On any collision ACCEPT, include `meanings` (and `both_agree` when both rulings are AGREES).'
       : '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
     wfOn
-      ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
+      ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering each marked row of that side (one entry for one row), and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     '- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).',
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
@@ -2176,7 +2180,7 @@ export function buildReconsiderationUserPrompt(
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
     wfOn
-      ? `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only when both AGREES>","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES>",${reconLayers},"reason":"..."}]}`
+      ? `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","meanings":[{"side":"DEFENDER","meaning":"...","footing":[{"row":"Book Ch:V","layer":"L1","words":"...","link":"..."}],"ruling":"AGREES|RULED AGAINST|UNFOOTED","against":{"row":"Book Ch:V","words":"...","why":"..."},"unlinked":"<words of meaning>"},{"side":"CHALLENGER","meaning":"...","ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only when both AGREES>","rows_answered":[{"row":"Book Ch:V","words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES>",${reconLayers},"reason":"..."}]}`
       : `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${reconLayers},"reason":"..."}]}`,
   ].join('\n');
 }

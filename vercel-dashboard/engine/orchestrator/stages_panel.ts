@@ -177,6 +177,8 @@ import {
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
   applyTempLayerStatementReply,
+  cloneMeaningEntry,
+  cloneRowAnsweredEntry,
   completeExactKjvExcerptsInLedger,
   countNotEnteredNoLayers,
   countSubstantiveLowerLayers,
@@ -1498,6 +1500,26 @@ export async function hydrateWaveBjKjvMap(
             addTextRefs(c.layers?.l3 || '');
             addTextRefs(c.reason || '');
           }
+        }
+        if (hydrateWeighFirst) {
+          addTextRefs(c.verse || '');
+          for (const m of c.meanings || []) {
+            for (const f of m.footing || []) addTextRefs(f.row);
+            if (m.against?.row) addTextRefs(m.against.row);
+          }
+          for (const ra of c.rows_answered || []) {
+            if (ra.row) addTextRefs(ra.row);
+            for (const rr of ra.rows || []) addTextRefs(rr);
+          }
+        }
+      }
+    }
+    if (hydrateWeighFirst && Array.isArray(ldg.answer_checks)) {
+      for (const ac of ldg.answer_checks) {
+        addTextRefs(ac.verse || '');
+        for (const ra of ac.rows_answered || []) {
+          if (ra.row) addTextRefs(ra.row);
+          for (const rr of ra.rows || []) addTextRefs(rr);
         }
       }
     }
@@ -10682,13 +10704,13 @@ async function applyV2ViolationReplyToSeat(
     links: src.links.map(l => ({ ...l })),
     answer_checks: src.answer_checks.map(a => ({
       ...a,
-      ...(a.rows_answered ? { rows_answered: a.rows_answered.map(r => ({ ...r, rows: [...r.rows] })) } : {}),
+      ...(a.rows_answered ? { rows_answered: a.rows_answered.map(cloneRowAnsweredEntry) } : {}),
       ...(a.weigh_first_lacks ? { weigh_first_lacks: [...a.weigh_first_lacks] } : {}),
     })),
     collisions: src.collisions.map(c => ({
       ...c,
-      ...(c.meanings ? { meanings: c.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) })) } : {}),
-      ...(c.rows_answered ? { rows_answered: c.rows_answered.map(r => ({ ...r, rows: [...r.rows] })) } : {}),
+      ...(c.meanings ? { meanings: c.meanings.map(cloneMeaningEntry) } : {}),
+      ...(c.rows_answered ? { rows_answered: c.rows_answered.map(cloneRowAnsweredEntry) } : {}),
       ...(c.weigh_first_lacks ? { weigh_first_lacks: [...c.weigh_first_lacks] } : {}),
     })),
     ...(src.concede_answers ? { concede_answers: src.concede_answers.map(ca => ({ ...ca })) } : {}),
@@ -10804,7 +10826,7 @@ async function applyV2ViolationReplyToSeat(
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
           if (item.grade === 'MISSES') {
             if (item.rows_answered && item.rows_answered.length > 0) {
-              target.rows_answered = item.rows_answered.map(e => ({ ...e, rows: [...e.rows] }));
+              target.rows_answered = item.rows_answered.map(cloneRowAnsweredEntry);
             } else {
               delete target.rows_answered;
             }
@@ -10842,12 +10864,12 @@ async function applyV2ViolationReplyToSeat(
           if (!changed) return false;
           target.grade = item.grade;
           if (item.meanings && item.meanings.length > 0) {
-            target.meanings = item.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
+            target.meanings = item.meanings.map(cloneMeaningEntry);
           }
           if (item.both_agree && item.both_agree.trim()) target.both_agree = item.both_agree.trim();
           else if (item.meanings && item.meanings.length > 0) delete target.both_agree;
           if (item.rows_answered && item.rows_answered.length > 0) {
-            target.rows_answered = item.rows_answered.map(e => ({ ...e, rows: [...e.rows] }));
+            target.rows_answered = item.rows_answered.map(cloneRowAnsweredEntry);
           } else if (item.grade !== 'DEFENDER_LINK_BROKEN' && item.grade !== 'CHALLENGER_LINK_BROKEN') {
             delete target.rows_answered;
           }

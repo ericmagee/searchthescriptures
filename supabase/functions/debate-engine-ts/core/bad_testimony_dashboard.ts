@@ -3,19 +3,27 @@ import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
 import {
+  AGREES_WITHOUT_FOOTING_LABEL,
   ANSWER_ROWS_NOT_SHOWN_LABEL,
   E4L_L2_NA_SENTINEL_RE,
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
+  RULED_AGAINST_WITHOUT_ROW_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
+  UNFOOTED_WITHOUT_PART_LABEL,
 } from './panel_pipeline.ts';
 export {
+  AGREES_WITHOUT_FOOTING_LABEL,
   ANSWER_ROWS_NOT_SHOWN_LABEL,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
+  RULED_AGAINST_WITHOUT_ROW_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
+  UNFOOTED_WITHOUT_PART_LABEL,
 };
 import {
   applyReadersLayersRule,
@@ -234,28 +242,38 @@ export function dualReaderCrossRoundAgreementEnabled(
 }
 
 /**
- * Commit 8 Draft 7 (`be9f32056:fairjudge/w1/run78/wording_weigh_first_w1_d7.md`):
- * verbatim judge texts (`WEIGH FIRST, THEN GRADE` draft 7, `meanings` + `both_agree`,
- * `rows_answered` + `missed_half`, and `OVERRIDE of a concede of the keystone`).
+ * Commit 8 Draft 8 (`8a7f80e2b:fairjudge/w1/weigh_first/weigh_first_w1_d8.md`):
+ * verbatim judge texts (`WEIGH FIRST, THEN GRADE` draft 8 incl. W4 B1, `meanings` with
+ * `footing`/`against`/`unlinked` + `both_agree`, and `rows_answered` + `missed_half`).
  * Strictly gated behind default-OFF `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED` AND
  * `JUDGES_LAYERS_RULE_ENABLED` (OFF = 0-byte diff).
  */
-export const WEIGH_FIRST_DRAFT7_RULE =
-  'WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse\'s own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, the layers it laid for that meaning, and your ruling. "RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with; that no row states it is never a reason. "UNFOOTED": the meaning fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." "AGREES": neither. Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. The checklist prints the rows each side laid at that verse. For a meaning ruled against or "UNFOOTED", `rows_answered` answers every printed row of that side. A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break and excludes no link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link\'s own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open. Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against does not meet the verse.';
+export const WEIGH_FIRST_DRAFT8_RULE = [
+  "WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse's own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, its `footing`, and your ruling. `verse` names the one pressed verse you rule on. A ruling holds at that verse and at no other.",
+  '`footing` holds the lower layers that side laid for the meaning, each with its link to the meaning. Where the words of a laid row state the meaning, that row is its footing. Where the meaning is an inference, this rule governs: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." For each part of the inference that carries it, find the laid layer or layers that lead to that part, with that side\'s own answer to the topic set aside; where the meaning is itself that answer, without taking it as given. A part with none is unlinked. Do not supply a verse or a fact that side did not lay. Read each verse for its meaning and judge the whole chain; no single verse need state the meaning.',
+  '"RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with. `against` quotes it and states why both cannot stand. That no row states the meaning is never a reason.',
+  '"UNFOOTED": the meaning is an inference that fails the rule quoted above, or a part of it is unlinked. `unlinked` holds the words of that part.',
+  '"AGREES": neither, with `footing` shown.',
+  'Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. Where both meanings are ruled against, the grade breaks the pressed link.',
+  'The checklist prints the rows each side laid at that verse and marks those of its last answer there. For a meaning ruled against or "UNFOOTED", and for every MISSES, `rows_answered` answers each marked row of that side, one entry for one row.',
+  'A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break, excludes no link, and is no ground against the other side\'s link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link\'s own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open.',
+  'Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against at that verse does not meet it. MISSES rests on that answer\'s own rows at its own verse. A break or a ruling at another verse is never its ground.',
+].join('\n');
 
-/** Backward-compatible aliases pointing to current `WEIGH_FIRST_DRAFT7_RULE`. */
-export const WEIGH_FIRST_DRAFT4_RULE = WEIGH_FIRST_DRAFT7_RULE;
-export const WEIGH_FIRST_DRAFT2_RULE = WEIGH_FIRST_DRAFT7_RULE;
+/** Backward-compatible aliases pointing to current `WEIGH_FIRST_DRAFT8_RULE`. */
+export const WEIGH_FIRST_DRAFT7_RULE = WEIGH_FIRST_DRAFT8_RULE;
+export const WEIGH_FIRST_DRAFT4_RULE = WEIGH_FIRST_DRAFT8_RULE;
+export const WEIGH_FIRST_DRAFT2_RULE = WEIGH_FIRST_DRAFT8_RULE;
 
 export const WEIGH_FIRST_MEANINGS_SPEC =
   'On every collision, whatever the grade:\n' +
-  '"meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V","<[L2] word>"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only where both rulings are AGREES>"\n' +
-  'A side that shows no meaning for the verse: "meaning":"NOT SHOWN", with no ruling. The present rule for an unanswered verse governs there.';
+  '"meanings":[{"side":"DEFENDER","meaning":"...","footing":[{"row":"Book Ch:V or <[L2] word>","layer":"L1|L2|L3","words":"<words quoted from that row>","link":"<how these words lead to the meaning>"}],"ruling":"AGREES|RULED AGAINST|UNFOOTED","against":{"row":"Book Ch:V or <word of the verse>","words":"<words quoted>","why":"<why both cannot stand>"},"unlinked":"<words of the meaning, copied>"},{"side":"CHALLENGER", the same fields}],"both_agree":"<only where both rulings are AGREES>"\n' +
+  '`against` only with RULED AGAINST. `unlinked` only with UNFOOTED. `footing` holds the layers that carry the meaning, not every row laid. A side that shows no meaning for the verse: "meaning":"NOT SHOWN", with no ruling. The present rule for an unanswered verse governs there.';
 
 export const WEIGH_FIRST_ROWS_ANSWERED_SPEC =
   'Where a meaning is ruled against or UNFOOTED, and on every MISSES:\n' +
-  '"rows_answered":[{"rows":["Book Ch:V","Book Ch:V"],"words":"<words quoted from one of these rows>","answer":"<one sentence: how these rows agree with your ruling>"}]\n' +
-  'Rows with one answer stand in one entry. For an UNFOOTED meaning, `answer` says what link from these rows to the inference is not shown. A MISSES given for a half answer, with that side\'s meaning not ruled against, adds "missed_half":"<the words of the pressed verse the answer leaves out>".';
+  '"rows_answered":[{"row":"Book Ch:V","words":"<words quoted from this row>","answer":"<one sentence: how this row agrees with your ruling>"}]\n' +
+  'For an UNFOOTED meaning, `answer` states what link from this row to the inference is not shown. A MISSES given for a half answer, with that side\'s meaning not ruled against, adds "missed_half":"<the words of the pressed verse the answer leaves out>".';
 
 export const OVERRIDE_KEYSTONE_DRAFT2_RULE =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
@@ -9405,7 +9423,7 @@ export function validateConcedeAnswersVsAcknowledgment(
     }
 
     if (
-      judgesWeighFirstOverrideEnabled() &&
+      overrideKeystoneFactEnabled() &&
       ec.source === 'KEYSTONE_SELF_CONCEDE' &&
       ans.answer === 'OVERRIDE'
     ) {
@@ -9815,7 +9833,13 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
   switch (String(code || '').trim().toUpperCase()) {
     case 'WEIGH_FIRST_ROWS_NOT_ANSWERED':
     case 'MISSING_ANSWER_ROWS':
-      return 'missing answers to the printed rows laid by that side';
+      return 'missing answers to the marked rows laid by that side';
+    case 'WEIGH_FIRST_RULED_AGAINST_WITHOUT_ROW':
+      return 'a meaning ruled against without naming and quoting the row or word it cannot agree with';
+    case 'WEIGH_FIRST_AGREES_WITHOUT_FOOTING':
+      return 'a meaning marked AGREES without valid footing from that side\'s own rounds';
+    case 'WEIGH_FIRST_UNFOOTED_WITHOUT_PART':
+      return 'a meaning marked UNFOOTED without quoting the unlinked part of the meaning';
     case 'WEIGH_FIRST_RULING_GRADE_DIFFER':
       return 'the meaning ruling and the grade do not agree';
     case 'MISSING_CONCEDE_ANSWER':
