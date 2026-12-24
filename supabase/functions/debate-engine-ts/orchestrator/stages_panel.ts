@@ -134,8 +134,11 @@ import {
   extractAuxiliaryNarrowingCapForSeat,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
+  extractLaidVersesForAnswerCheckAndComputeOmitted,
+  extractLaidVersesForLinkAndComputeOmitted,
   findDefenderKeystoneCountedPremise,
   hasDualSelfSupportedStanding,
+  judgesWeighFirstOverrideEnabled,
   RULING_127_STRIPPED_ENFORCER_RULES,
   runAlternateMerge,
   runCureEvaluate,
@@ -145,6 +148,10 @@ import {
   runRereadAndGate,
   runSendBackBuild,
   syncPostSendBackJudgmentLines,
+} from '../core/panel_pipeline.ts';
+export {
+  extractLaidVersesForAnswerCheckAndComputeOmitted,
+  extractLaidVersesForLinkAndComputeOmitted,
 } from '../core/panel_pipeline.ts';
 import {
   buildJudgeContradictionRequests,
@@ -183,6 +190,7 @@ import {
   findTempLayerStatementTargets,
   hasValidLayerLinks,
   isSubstantiveLayerValue,
+  isWeighFirstFormDefect,
   judgesLeftOutLayersConsequenceEnabled,
   mergeLedgerPreservingEarlierValidGrades,
   mergeStatementEntries,
@@ -196,6 +204,8 @@ import {
   parseJudgeViolationAnswersJson,
   parseLayersRecord,
   parseLedgerDetailLine,
+  parseMeaningsField,
+  parseRowsAnsweredField,
   parseStatementAnswersArray,
   parseStatementOnlyJson,
   parseTempLayerStatementReply,
@@ -203,6 +213,7 @@ import {
   resolveJudgesLayersRuleConfig,
   resolveTempLayerStatementsConfig,
   resolveValidatedReconAcceptGrade,
+  stampUnresolvedWeighFirstLacks,
   stripLeadingPsalmTitle,
   stripStatementOptionalVerseBrackets,
   TEMP_LAYER_STATEMENT_L4_MAX_CHARS,
@@ -1427,6 +1438,7 @@ export async function hydrateWaveBjKjvMap(
   const dashCfgForHydrate = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const hydratePhase2Extra = isPhase2JudgesActive(dashCfgForHydrate);
   const hydrateJudgesLayers = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+  const hydrateWeighFirst = judgesWeighFirstOverrideEnabled();
   const addTextRefs = (txt: string | undefined) => {
     if (!txt) return;
     for (const r of extractAllCanonicalKjvRefs(expandVerseRangesInText(txt))) {
@@ -1437,6 +1449,19 @@ export async function hydrateWaveBjKjvMap(
   };
   for (const extra of extraTexts || []) {
     addTextRefs(extra);
+  }
+  if (hydrateWeighFirst && cp.canonical_checklist) {
+    for (const pv of cp.canonical_checklist.pressed_verses || []) {
+      addTextRefs(pv.verse);
+      for (const r of pv.defender_laid_rows || []) addTextRefs(r);
+      for (const r of pv.challenger_laid_rows || []) addTextRefs(r);
+    }
+    for (const col of cp.canonical_checklist.collisions || []) {
+      addTextRefs(col.verse);
+      for (const v of col.verses || []) addTextRefs(v);
+      for (const r of col.defender_laid_rows || []) addTextRefs(r);
+      for (const r of col.challenger_laid_rows || []) addTextRefs(r);
+    }
   }
   for (const ldg of ledgers) {
     if (!ldg) continue;
@@ -1484,6 +1509,20 @@ export async function hydrateWaveBjKjvMap(
       for (const l of ldg.links || []) addTextRefs(l?.layers?.l1 || '');
       for (const ac of ldg.answer_checks || []) addTextRefs(ac?.layers?.l1 || '');
       for (const col of ldg.collisions || []) addTextRefs(col?.layers?.l1 || '');
+    }
+    if (hydrateWeighFirst) {
+      for (const ac of ldg.answer_checks || []) {
+        addTextRefs(ac.verse || '');
+        for (const ra of ac.rows_answered || []) {
+          for (const r of ra.rows || []) addTextRefs(r);
+        }
+      }
+      for (const col of ldg.collisions || []) {
+        addTextRefs(col.pressed_verse || col.verse || '');
+        for (const ra of col.rows_answered || []) {
+          for (const r of ra.rows || []) addTextRefs(r);
+        }
+      }
     }
   }
 
@@ -1874,6 +1913,7 @@ export async function parseAndValidateWaveBjPass1(
     ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist, {
         checkStandsKjv: phase2Active,
         requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+        kjvTextByRef: hydrated.kjvMap,
       })
     : {
         valid: false,
@@ -2214,6 +2254,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist, {
               checkStandsKjv: phase2Active,
               requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+              kjvTextByRef: hydrated.kjvMap,
             })
           : {
               valid: false,
@@ -2334,22 +2375,42 @@ export async function runWaveBjStep2RetryInFreshStep(
         }
         return out;
       };
-      if (ledger && defects.length === 0) {
-        logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, true, 'pass');
-        logs.push({
-          run_token: cp.run_token,
-          seat: seatCfg.seat,
-          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
-          judge_model: seatCfg.api_model,
-          kind: 'enforcer_check',
-          rule: 'STEP2-VALIDATE',
-          item: 'RETRY',
-          cure_status: 'PASS',
-          cure_reason: `Step 2 retry passed cleanly in ${Date.now() - rT0}ms`,
-          prompt_sent: retryPrompt.slice(0, 4000),
-          full_reply: retryRaw.slice(0, 4000),
-          at: nowIso,
-        });
+      const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d));
+      const weighFirstDefects = defects.filter(d => isWeighFirstFormDefect(d));
+      if (ledger && nonWeighFirstDefects.length === 0) {
+        if (weighFirstDefects.length > 0) {
+          stampUnresolvedWeighFirstLacks(ledger, weighFirstDefects);
+          logs.push({
+            run_token: cp.run_token,
+            seat: seatCfg.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: seatCfg.api_model,
+            kind: 'enforcer_check',
+            rule: 'STEP2-VALIDATE',
+            item: weighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
+            cure_status: 'RECORD-ONLY',
+            cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
+            prompt_sent: retryPrompt.slice(0, 4000),
+            full_reply: retryRaw.slice(0, 4000),
+            at: nowIso,
+          });
+        } else {
+          logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, true, 'pass');
+          logs.push({
+            run_token: cp.run_token,
+            seat: seatCfg.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: seatCfg.api_model,
+            kind: 'enforcer_check',
+            rule: 'STEP2-VALIDATE',
+            item: 'RETRY',
+            cure_status: 'PASS',
+            cure_reason: `Step 2 retry passed cleanly in ${Date.now() - rT0}ms`,
+            prompt_sent: retryPrompt.slice(0, 4000),
+            full_reply: retryRaw.slice(0, 4000),
+            at: nowIso,
+          });
+        }
         // DEFECT-SLICE-B-1b: preserve Pass 1 / Call 1 statement when either statementEnabled OR
         // statementHeldAgainstGradesEnabled is ON, and ALWAYS preserve Call 1 ack/violation metadata.
         const stmtEnabled = dashCfg.statementEnabled || dashCfg.statementHeldAgainstGradesEnabled;
@@ -2440,10 +2501,16 @@ export async function runWaveBjStep2RetryInFreshStep(
       // CAN still be read (either from retry or Pass 1), DO NOT disqualify the judge! Keep its readable
       // vote as cast (any unreadable/omitted item carries no vote) and record unresolved Step-2 defects
       // for the judge's record (`V3_STEP2_CODE_VIOLATION`). Disqualify ONLY when no sheet can be read.
+      const priorWeighFirstDefects = (j.step2_pending_defects || []).filter(d => isWeighFirstFormDefect(d));
+      const effectiveWeighFirstDefects = ledger ? weighFirstDefects : priorWeighFirstDefects;
+      const onlyPendingWeighFirst =
+        (j.step2_pending_defects || []).length > 0 &&
+        (j.step2_pending_defects || []).every(d => isWeighFirstFormDefect(d));
       const readableLedger = dashCfg.violationStatementsEnabled
         ? mergeLedgerPreservingEarlierValidGrades(j.verdict_ledger, ledger)
         : null;
       if (dashCfg.violationStatementsEnabled && readableLedger) {
+        stampUnresolvedWeighFirstLacks(readableLedger, effectiveWeighFirstDefects);
         const reason = retryTruncatedReason
           ? `STEP2_UNRESOLVED_RECORDED: ${retryTruncatedReason}`
           : `STEP2_UNRESOLVED_RECORDED: ${defects.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
@@ -2480,8 +2547,54 @@ export async function runWaveBjStep2RetryInFreshStep(
           ...built,
           step2_retry_raw_text: retryRaw || null,
           // A retry that never reached the judge is logged above, and nothing is charged for it.
-          phase2_unresolved_step2_defects: retryCallFailed ? [] : defects,
-          drv_uncured: defects.length,
+          // Draft 7 form lacks are printed on the ledger (ROWS NOT ANSWERED / RULING AND GRADE DIFFER), not as V3 faults.
+          phase2_unresolved_step2_defects: retryCallFailed ? [] : nonWeighFirstDefects,
+          drv_uncured: nonWeighFirstDefects.length,
+        });
+      }
+
+      // Draft 7 s3.5-3.6: when Call 1's ONLY pending defects were Weigh First form defects and the one
+      // send-back fails (transport error or unparseable reply), keep Call 1's verdict_ledger as cast,
+      // stamp ROWS NOT ANSWERED / RULING AND GRADE DIFFER, log RECORD-ONLY, and NEVER disqualify or alter the vote.
+      if (!ledger && j.verdict_ledger && onlyPendingWeighFirst) {
+        const preservedLedger: VerdictLedger = {
+          ...j.verdict_ledger,
+          answer_checks: (j.verdict_ledger.answer_checks || []).map(a => ({ ...a })),
+          collisions: (j.verdict_ledger.collisions || []).map(c => ({ ...c })),
+        };
+        stampUnresolvedWeighFirstLacks(preservedLedger, priorWeighFirstDefects);
+        logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'weigh_first_lacks');
+        logs.push({
+          run_token: cp.run_token,
+          seat: seatCfg.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: seatCfg.api_model,
+          kind: 'enforcer_check',
+          rule: 'STEP2-VALIDATE',
+          item: priorWeighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
+          prompt_sent: retryPrompt.slice(0, 4000),
+          full_reply: (retryRaw || j.raw_text).slice(0, 4000),
+          at: nowIso,
+        });
+        const preservedStmt =
+          cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ??
+          j.judge_statement ??
+          preservedLedger.statement ??
+          null;
+        const built = buildWaveBjSeatOutcome(
+          cp,
+          seatCfg,
+          j.role,
+          preservedLedger,
+          finalThread,
+          j.finish_reason,
+          preservedStmt ? { judge_statement: preservedStmt } : undefined,
+        );
+        return preservePhase2OutcomeFields({
+          ...built,
+          step2_retry_raw_text: retryRaw || null,
         });
       }
 
@@ -4112,6 +4225,7 @@ export async function stagePanelTempLayerStatements(
         valOpts: {
           checkStandsKjv: phase2Active,
           requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+          kjvTextByRef: hydrated.kjvMap,
         },
         error: callError,
       });
@@ -4853,192 +4967,6 @@ export function filterWaveBjReconDiffs(
 }
 
 /**
- * Wave BJ Hotfix 5 (`v0.73.5`, Item 2 -- symmetric, zero-corpus):
- * Deterministically extracts the defending side's laid `[L1]`-`[L3]` verses for a broken link
- * (`D<n>` from `CR3`/`CR4`/`CR1`; `C<n>` from `DR3`/`DR4`/`DR1`) and computes `omitted_laid_verses`
- * (laid verses not addressed in the break rationale) for `E-OVERSIGHT-FINAL`.
- */
-export function extractLaidVersesForLinkAndComputeOmitted(
-  rounds: Record<string, string | null | undefined>,
-  targetSide: 'DEFENDER' | 'CHALLENGER',
-  linkId: string | null | undefined,
-  rationaleText: string,
-): { laid_verses: string[]; omitted_laid_verses: string[] } {
-  const normLink = String(linkId || '').trim().toUpperCase();
-  const linkMatch = normLink.match(/^([DC])(\d+)$/);
-  if (!linkMatch) return { laid_verses: [], omitted_laid_verses: [] };
-
-  const sidePrefix = targetSide === 'DEFENDER' ? 'D' : 'C';
-  const linkNum = linkMatch[2];
-  const sideRounds =
-    targetSide === 'DEFENDER'
-      ? [rounds.CR3, rounds.CR4, rounds.CR1]
-      : [rounds.DR3, rounds.DR4, rounds.DR1];
-
-  const targetHeadRe = new RegExp(
-    `^(?:LINK\\s+${linkNum}\\b|${sidePrefix}${linkNum}(?:\\s*[:.)]|\\s+|-)|ANSWER\\s*:[^\\n]*--\\s*${sidePrefix}${linkNum}\\b)`,
-    'i',
-  );
-  const anyBlockHeadRe = new RegExp(
-    `^(?:LINK\\s+\\d+\\b|[DC]\\d+(?:\\s*[:.)]|\\s+|-)|ANSWER\\s*:|UNSUPPORTED-L4\\s+PREMISES|GAPS\\s+LEFT\\s+OPEN|DECLARED\\s+CHAIN|CLOSING\\s+STATEMENT)`,
-    'i',
-  );
-
-  const canonRef = (r: { book: string; chapter: number; verse: number }): string => {
-    const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
-    return `${b} ${r.chapter}:${r.verse}`;
-  };
-
-  const laidSeen = new Set<string>();
-  const laidVerses: string[] = [];
-  const addRefsFrom = (text: string) => {
-    for (const r of extractAllCanonicalKjvRefs(text)) {
-      const c = canonRef(r);
-      const k = c.toLowerCase();
-      if (!laidSeen.has(k)) {
-        laidSeen.add(k);
-        laidVerses.push(c);
-      }
-    }
-  };
-
-  for (const roundText of sideRounds) {
-    if (!roundText) continue;
-    let inTarget = false;
-    let blockLines: string[] = [];
-    const flushBlock = () => {
-      if (!blockLines.length) return;
-      const layerLines = blockLines.filter(l => /^\s*[*_`>\-•]*\s*\[L[123]\]/i.test(l));
-      const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
-      addRefsFrom(sourceText);
-      blockLines = [];
-    };
-    for (const rawLine of String(roundText).split(/\r?\n/)) {
-      const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-•]+\s*)+/, '').trim();
-      const isHeadingLine =
-        /^\s*(?:#{1,4}\s+|\*\*|LINK\s+\d+|ANSWER\s*:|[DC]\d+\s*[:.)])/i.test(rawLine) &&
-        anyBlockHeadRe.test(cleanLine);
-      if (isHeadingLine) {
-        if (inTarget) flushBlock();
-        if (targetHeadRe.test(cleanLine)) {
-          inTarget = true;
-          blockLines = [rawLine];
-        } else {
-          inTarget = false;
-        }
-      } else if (inTarget) {
-        blockLines.push(rawLine);
-      }
-    }
-    if (inTarget) flushBlock();
-  }
-
-  const rationaleSet = new Set<string>();
-  for (const r of extractAllCanonicalKjvRefs(rationaleText || '')) {
-    rationaleSet.add(canonRef(r).toLowerCase());
-  }
-  const omittedLaidVerses = laidVerses.filter(v => !rationaleSet.has(v.toLowerCase()));
-  return { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses };
-}
-
-/**
- * Wave BJ Hotfix 16 (`#4997` Companion Note 1 -- symmetric, zero-corpus):
- * Deterministically extracts the answering side's laid `[L1]`-`[L3]` verses from its laid answer
- * block for a pressed `answer_check` verse (`CR3`/`CR4`/`CR2` for Defender; `DR3`/`DR4`/`DR2`
- * for Challenger) and computes `omitted_laid_verses` (laid verses not addressed in the `MISSES`
- * rationale) for `E-OVERSIGHT-FINAL`.
- */
-export function extractLaidVersesForAnswerCheckAndComputeOmitted(
-  rounds: Record<string, string | null | undefined>,
-  targetSide: 'DEFENDER' | 'CHALLENGER',
-  pressedVerse: string | null | undefined,
-  rationaleText: string,
-): { laid_verses: string[]; omitted_laid_verses: string[] } {
-  const canonRef = (r: { book: string; chapter: number; verse: number }): string => {
-    const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
-    return `${b} ${r.chapter}:${r.verse}`;
-  };
-  const targetRefs = extractAllCanonicalKjvRefs(String(pressedVerse || ''));
-  if (!targetRefs.length) return { laid_verses: [], omitted_laid_verses: [] };
-  const targetKeySet = new Set(targetRefs.map(r => canonRef(r).toLowerCase()));
-
-  const sideRounds =
-    targetSide === 'DEFENDER'
-      ? [rounds.CR3, rounds.CR4, rounds.CR2]
-      : [rounds.DR3, rounds.DR4, rounds.DR2];
-
-  const anyBlockHeadRe =
-    /^(?:ANSWER\s*:|LINK\s+\d+\b|[DC]\d+(?:\s*[:.)]|\s+|-)|UNSUPPORTED-L4\s+PREMISES|GAPS\s+LEFT\s+OPEN|DECLARED\s+CHAIN|CLOSING\s+STATEMENT|OPPONENT['\u2019]?S\s+)/i;
-
-  const laidSeen = new Set<string>();
-  const laidVerses: string[] = [];
-  const addRefsFrom = (text: string) => {
-    for (const r of extractAllCanonicalKjvRefs(text)) {
-      const c = canonRef(r);
-      const k = c.toLowerCase();
-      if (!laidSeen.has(k)) {
-        laidSeen.add(k);
-        laidVerses.push(c);
-      }
-    }
-  };
-
-  for (const roundText of sideRounds) {
-    if (!roundText) continue;
-    // Scan paragraph blocks first for `ANSWER: <verse>` / `## <verse>` / `- <verse>` / `[L1] <verse>` answer blocks
-    let inTarget = false;
-    let blockLines: string[] = [];
-    const flushBlock = () => {
-      if (!blockLines.length) return;
-      const layerLines = blockLines.filter(l => /^\s*[*_`>\-•]*\s*\[L[123]\]/i.test(l));
-      const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
-      addRefsFrom(sourceText);
-      blockLines = [];
-    };
-    for (const rawLine of String(roundText).split(/\r?\n/)) {
-      const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-•]+\s*)+/, '').trim();
-      const lineRefs = extractAllCanonicalKjvRefs(cleanLine).map(r => canonRef(r).toLowerCase());
-      const matchesTarget = lineRefs.some(k => targetKeySet.has(k));
-      const isAnswerOrSectionHead =
-        /^\s*(?:#{1,4}\s+|\*\*|ANSWER\s*:|LINK\s+\d+|[-*•]\s+)/i.test(rawLine) &&
-        (anyBlockHeadRe.test(cleanLine) ||
-          /^\s*#{1,4}\s+/.test(rawLine) ||
-          (/^\s*(?:[-*•]\s+|\*\*)/.test(rawLine) &&
-            /^(?:ANSWER\s*:|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}\b)/i.test(cleanLine)));
-      const isDirectL1TargetHead =
-        !inTarget && /^\s*[*_`>\-•]*\s*\[L1\]/i.test(rawLine) && matchesTarget;
-      if (isAnswerOrSectionHead) {
-        if (inTarget) flushBlock();
-        if (matchesTarget && !/^(?:OPPONENT['\u2019]?S\s+|GAPS\s+LEFT\s+OPEN)/i.test(cleanLine)) {
-          inTarget = true;
-          blockLines = [rawLine];
-        } else {
-          inTarget = false;
-        }
-      } else if (isDirectL1TargetHead) {
-        inTarget = true;
-        blockLines = [rawLine];
-      } else if (inTarget) {
-        if (!cleanLine && blockLines.some(l => /\[L4\]/i.test(l))) {
-          flushBlock();
-          inTarget = false;
-        } else {
-          blockLines.push(rawLine);
-        }
-      }
-    }
-    if (inTarget) flushBlock();
-  }
-
-  const rationaleSet = new Set<string>();
-  for (const r of extractAllCanonicalKjvRefs(rationaleText || '')) {
-    rationaleSet.add(canonRef(r).toLowerCase());
-  }
-  const omittedLaidVerses = laidVerses.filter(v => !rationaleSet.has(v.toLowerCase()));
-  return { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses };
-}
-
-/**
  * Wave BJ Hotfix 1 (`v0.73.1`): Phase 3 ONLY (`E-RECON`, 1 bounded LLM phase per step with `stepDeadlineMs`).
  */
 export async function runWaveBjReconPhaseForOutcomes(
@@ -5164,6 +5092,8 @@ export async function runWaveBjReconPhaseForOutcomes(
                 ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
                   rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
                 : undefined;
+              const parsedMeanings = parseMeaningsField(o.meanings);
+              const parsedRowsAns = parseRowsAnsweredField(o.rows_answered);
               return {
                 item_id: itemId,
                 action: String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
@@ -5171,6 +5101,10 @@ export async function runWaveBjReconPhaseForOutcomes(
                 ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
                 ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
                 ...(typeof o.why_not_fit === 'string' && o.why_not_fit.trim() ? { why_not_fit: o.why_not_fit.trim() } : {}),
+                ...(parsedMeanings ? { meanings: parsedMeanings } : {}),
+                ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
+                ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
+                ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
                 layers: parseLayersRecord(o.layers),
                 reason: o.reason ? String(o.reason).trim() : undefined,
               };
@@ -6419,6 +6353,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         rounds: cp.rounds,
         checklist: cp.canonical_checklist,
         kjvCheckFn,
+        kjvTextByRef: hydratedKjv.kjvMap,
       },
       {
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
@@ -6761,15 +6696,15 @@ export async function stagePanelOversightAnswers(
           [j.verdict_ledger!, ...(pseudoCols.length > 0 ? [{ links: [], answer_checks: [], collisions: pseudoCols }] : [])],
           transports,
         );
-        return buildWaveBjKjvCheckFn(cp, hydrated);
+        return { kjvCheckFn: buildWaveBjKjvCheckFn(cp, hydrated), kjvMap: hydrated.kjvMap };
       };
 
-      let kjvCheckFn = await hydrateCandidateForAnswers(parsedAnswers);
+      let kjvCtx = await hydrateCandidateForAnswers(parsedAnswers);
       let applied = applyJudgeOversightAnswers(
         j.verdict_ledger,
         findings,
         parsedAnswers,
-        { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn },
+        { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn: kjvCtx.kjvCheckFn, kjvTextByRef: kjvCtx.kjvMap },
         { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
       );
 
@@ -6811,12 +6746,12 @@ export async function stagePanelOversightAnswers(
               const mergedById = new Map(parsedAnswers.map(a => [a.item_id.toUpperCase(), a]));
               for (const ra of retryParsed) mergedById.set(ra.item_id.toUpperCase(), ra);
               parsedAnswers = Array.from(mergedById.values());
-              kjvCheckFn = await hydrateCandidateForAnswers(parsedAnswers);
+              kjvCtx = await hydrateCandidateForAnswers(parsedAnswers);
               applied = applyJudgeOversightAnswers(
                 j.verdict_ledger,
                 findings,
                 parsedAnswers,
-                { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn },
+                { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn: kjvCtx.kjvCheckFn, kjvTextByRef: kjvCtx.kjvMap },
                 { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
               );
             }
@@ -10722,8 +10657,17 @@ async function applyV2ViolationReplyToSeat(
   const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
     ...src,
     links: src.links.map(l => ({ ...l })),
-    answer_checks: src.answer_checks.map(a => ({ ...a })),
-    collisions: src.collisions.map(c => ({ ...c })),
+    answer_checks: src.answer_checks.map(a => ({
+      ...a,
+      ...(a.rows_answered ? { rows_answered: a.rows_answered.map(r => ({ ...r, rows: [...r.rows] })) } : {}),
+      ...(a.weigh_first_lacks ? { weigh_first_lacks: [...a.weigh_first_lacks] } : {}),
+    })),
+    collisions: src.collisions.map(c => ({
+      ...c,
+      ...(c.meanings ? { meanings: c.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) })) } : {}),
+      ...(c.rows_answered ? { rows_answered: c.rows_answered.map(r => ({ ...r, rows: [...r.rows] })) } : {}),
+      ...(c.weigh_first_lacks ? { weigh_first_lacks: [...c.weigh_first_lacks] } : {}),
+    })),
     ...(src.concede_answers ? { concede_answers: src.concede_answers.map(ca => ({ ...ca })) } : {}),
     ...(src.statement_answers ? { statement_answers: src.statement_answers.map(sa => ({ ...sa })) } : {}),
   });
@@ -10776,6 +10720,7 @@ async function applyV2ViolationReplyToSeat(
     const valOpts = {
       checkStandsKjv: phase2Active,
       requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+      kjvTextByRef: hydrated.kjvMap,
     };
 
     const tryAcceptUpdate = (
@@ -10789,8 +10734,11 @@ async function applyV2ViolationReplyToSeat(
       const changed = mutator(trial);
       if (!changed) return;
       const trialVal = validateJudgeLedger(trial, cp.rounds, kjvCheck, cp.canonical_checklist, valOpts);
-      const newDefects = trialVal.defects.filter(d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`));
+      const newDefects = trialVal.defects.filter(
+        d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+      );
       if (newDefects.length === 0 && (!extraValidCheck || extraValidCheck(trial))) {
+        stampUnresolvedWeighFirstLacks(trial, trialVal.defects);
         workingLedger = trial;
         onAccepted();
       }
@@ -10825,10 +10773,26 @@ async function applyV2ViolationReplyToSeat(
           const changed =
             target.grade !== item.grade ||
             (item.quoted_answer !== undefined && item.quoted_answer !== target.quoted_answer) ||
+            (item.rows_answered !== undefined && JSON.stringify(item.rows_answered) !== JSON.stringify(target.rows_answered)) ||
+            (item.missed_half !== undefined && item.missed_half !== target.missed_half) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           target.grade = item.grade;
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
+          if (item.grade === 'MISSES') {
+            if (item.rows_answered && item.rows_answered.length > 0) {
+              target.rows_answered = item.rows_answered.map(e => ({ ...e, rows: [...e.rows] }));
+            } else {
+              delete target.rows_answered;
+            }
+            if (item.missed_half && item.missed_half.trim()) target.missed_half = item.missed_half.trim();
+            else delete target.missed_half;
+            delete target.weigh_first_lacks;
+          } else {
+            delete target.rows_answered;
+            delete target.missed_half;
+            delete target.weigh_first_lacks;
+          }
           if (item.layers) target.layers = item.layers;
           return true;
         },
@@ -10847,13 +10811,34 @@ async function applyV2ViolationReplyToSeat(
             (Boolean(item.pressed_verse) && item.pressed_verse !== target.pressed_verse) ||
             (item.quoted_answer !== undefined && item.quoted_answer !== target.quoted_answer) ||
             (Boolean(item.why_not_fit) && item.why_not_fit !== target.why_not_fit) ||
+            (item.meanings !== undefined && JSON.stringify(item.meanings) !== JSON.stringify(target.meanings)) ||
+            (item.both_agree !== undefined && item.both_agree !== target.both_agree) ||
+            (item.rows_answered !== undefined && JSON.stringify(item.rows_answered) !== JSON.stringify(target.rows_answered)) ||
             (Boolean(item.reason) && item.reason !== target.reason) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           target.grade = item.grade;
-          if (item.pressed_verse) target.pressed_verse = item.pressed_verse;
-          if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
-          if (item.why_not_fit) target.why_not_fit = item.why_not_fit;
+          if (item.meanings && item.meanings.length > 0) {
+            target.meanings = item.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
+          }
+          if (item.both_agree && item.both_agree.trim()) target.both_agree = item.both_agree.trim();
+          else if (item.meanings && item.meanings.length > 0) delete target.both_agree;
+          if (item.rows_answered && item.rows_answered.length > 0) {
+            target.rows_answered = item.rows_answered.map(e => ({ ...e, rows: [...e.rows] }));
+          } else if (item.grade !== 'DEFENDER_LINK_BROKEN' && item.grade !== 'CHALLENGER_LINK_BROKEN') {
+            delete target.rows_answered;
+          }
+          delete target.weigh_first_lacks;
+          const weighFirstOn = judgesWeighFirstOverrideEnabled();
+          if (!weighFirstOn || item.grade === 'DEFENDER_LINK_BROKEN' || item.grade === 'CHALLENGER_LINK_BROKEN') {
+            if (item.pressed_verse) target.pressed_verse = item.pressed_verse;
+            if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
+            if (item.why_not_fit) target.why_not_fit = item.why_not_fit;
+          } else {
+            delete target.pressed_verse;
+            delete target.quoted_answer;
+            delete target.why_not_fit;
+          }
           if (item.reason) target.reason = item.reason;
           if (item.layers) target.layers = item.layers;
           return true;
