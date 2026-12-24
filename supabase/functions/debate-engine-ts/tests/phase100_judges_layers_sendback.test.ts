@@ -1253,3 +1253,40 @@ test('P100-10: alternate judges (WALL-17427 #1): missing layers sent back ONCE b
   );
   assert.equal(cpAltCleanAfter.active_alt_pass?.outcomes[0].layers_sendback, undefined);
 });
+
+test('P100-W2: a seated spare whose layers send-back is done goes to its second judging, not back into the statement step (WALL-18257 item 9)', async () => {
+  const stages: string[] = [];
+  const transports = makeMockTransports(req => {
+    stages.push(req.stage);
+    return '{}';
+  });
+  let cp = makeTestCheckpoint([], { stageCursor: 'ALT_CURE' });
+  cp.request.judges_layers_rule = { enabled: true, consequence_enabled: true };
+  cp.request.bad_testimony_dashboard = {
+    enabled: true,
+    statementEnabled: false,
+    acknowledgmentEnabled: true,
+    violationStatementsEnabled: true,
+  };
+  cp.seats!.alternates = [{ seat: 'alt_spark', fam: 'meta', api_model: 'meta-muse-spark-1.3', active: true }];
+  cp.active_alt_pass = {
+    pass_num: 1,
+    role: 'alternate',
+    stage_name: 'ALTERNATE_PASS_1',
+    pool: [{ seat: 'alt_spark', pe: null }],
+    outcomes: [{ ...makeJudgeOutcome('alt_spark', makeSparkRun77ShapeLedger()), role: 'alternate', phase2_call1_ack_missing: [1] }],
+    pending_sb: [],
+    pending_late: [],
+    wave_bj_phase: 'ALT_P6_DONE',
+  };
+  // The statement step ran before the layers send-back; one line of it is still open for this spare.
+  const path: string[] = [];
+  for (let i = 0; i < 8 && cp.stage_cursor === 'ALT_CURE'; i++) {
+    cp = await stageAltCure(cp, transports);
+    path.push(String(cp.active_alt_pass?.wave_bj_phase ?? cp.stage_cursor));
+  }
+  assert.deepEqual(path.slice(0, 2), ['ALT_LAYERS_SENDBACK_DONE', 'ALT_LAYERS_DONE'], `path: ${path.join(' -> ')}`);
+  assert.equal(cp.stage_cursor, 'ALT_FINALIZE', `path: ${path.join(' -> ')}`);
+  assert.equal(stages.filter(s => s.endsWith('_V2')).length, 0, 'the statement step must not run after the layers send-back');
+  assert.ok(stages.some(s => s.includes('SECOND')), `second judging must be called: ${stages.join(', ')}`);
+});
