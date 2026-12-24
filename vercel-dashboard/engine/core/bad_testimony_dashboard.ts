@@ -12954,20 +12954,25 @@ function formatClass2DecisionLayersWithLinks(ly: FourLayers | null | undefined):
 
 type Class2StepRef = { side: string; round: string; quote: string };
 
-/** One step: same side and same words, or the same line of the same round quoted longer or shorter. */
-export function isSameClass2Step(a: Class2StepRef, b: Class2StepRef): boolean {
-  if (String(a.side).toUpperCase() !== String(b.side).toUpperCase()) return false;
-  const qa = normalizeOverlapText(a.quote);
-  if (qa && qa === normalizeOverlapText(b.quote)) return true;
-  return String(a.round).toUpperCase() === String(b.round).toUpperCase() && entriesOverlapSameLine(a.quote, [b.quote]);
+/**
+ * WALL-18284 B 7: true when an answer given on `answered` also stands for `raised`: same side, and the same
+ * words, or words of the same round that lie wholly inside those answered. A longer quotation is not covered.
+ */
+export function class2AnswerCoversStep(answered: Class2StepRef, raised: Class2StepRef): boolean {
+  if (String(answered.side).toUpperCase() !== String(raised.side).toUpperCase()) return false;
+  const whole = normalizeOverlapText(answered.quote);
+  const part = normalizeOverlapText(raised.quote);
+  if (!whole || !part) return false;
+  if (whole === part) return true;
+  return String(answered.round).toUpperCase() === String(raised.round).toUpperCase() && ` ${whole} `.includes(` ${part} `);
 }
 
-/** The last answer given for each step (WALL-18271 C); decisions are stored in the order given. */
+/** The last answer given for each step (WALL-18271 C); a later answer on a longer quotation replaces the shorter one's; decisions are stored in the order given. */
 export function lastClass2LinkQuestionDecisions(
   decisions: Class2LinkQuestionDecision[] | null | undefined,
 ): Class2LinkQuestionDecision[] {
   const all = (decisions || []).filter(d => d && d.quote);
-  return all.filter((d, i) => !all.slice(i + 1).some(later => isSameClass2Step(d, later)));
+  return all.filter((d, i) => !all.slice(i + 1).some(later => class2AnswerCoversStep(later, d)));
 }
 
 /**
@@ -13040,7 +13045,7 @@ export function collectHeldClass2LinkQuestionDisplayItems(
     if (!isOpenCloseState(e.status_at_close)) continue;
     const k = keyOf(e.side, e.round, e.quote);
     if (decidedKeys.has(k)) continue;
-    if (lastDecisions.some(d => isSameClass2Step(d, e))) continue;
+    if (lastDecisions.some(d => class2AnswerCoversStep(d, e))) continue;
     decidedKeys.add(k);
     out.push({
       side: e.side,

@@ -25,7 +25,7 @@ import {
   checkClass2LinkQuestionItem,
   getClass2LinkQuestionSystemPrompt,
   class2LinkQuestionEnabled,
-  isSameClass2Step,
+  class2AnswerCoversStep,
   lastClass2LinkQuestionDecisions,
   classifyOrder7SortItemLayers,
   computePhase2ConcedeCounts,
@@ -1912,8 +1912,8 @@ export async function runClass2LinkQuestionCall(params: {
   ).filter(d => d.outcome === 'CLEARED_LEADS');
   for (const h of params.adminHeldItems) {
     if (!isOpenCloseState(h.entry.status_at_close)) continue;
-    if (dedupHeld.some(x => isSameClass2Step(x.entry, h.entry))) continue;
-    if (clearedSteps.some(d => isSameClass2Step(d, h.entry))) continue;
+    if (dedupHeld.some(x => class2AnswerCoversStep(x.entry, h.entry))) continue;
+    if (clearedSteps.some(d => class2AnswerCoversStep(d, h.entry))) continue;
     const alreadyEntered = params.existingLedger.some(
       ex =>
         ex.side === h.entry.side &&
@@ -1921,6 +1921,10 @@ export async function runClass2LinkQuestionCall(params: {
         entriesOverlapSameLine(h.entry.quote, [ex.quote, ...ex.laid_quotes]),
     );
     if (alreadyEntered) continue;
+    // WALL-18284 B 7: in one round the longer quotation is the one asked.
+    for (let i = dedupHeld.length - 1; i >= 0; i--) {
+      if (class2AnswerCoversStep(h.entry, dedupHeld[i].entry)) dedupHeld.splice(i, 1);
+    }
     dedupHeld.push(h);
   }
   if (dedupHeld.length === 0) {

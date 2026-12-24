@@ -1454,6 +1454,8 @@ test('P132-9 (WALL-18120 F1, F2, N2 & WALL-18121 #1/#3): cleared steps print lay
 
 test('P132-10 (WALL-18271 C): one step never stands on the page with two answers; LEADS is not asked again, HELD may be', async () => {
   const quote = "Therefore David's flesh reached Christ through Mary alone without Joseph.";
+  const SHORT = "David's flesh reached Christ through Mary alone";
+  const LONG = "David's flesh reached Christ through Mary alone, and so no man begat him.";
   const layers = {
     l1: 'Luke 1:32 "and the Lord God shall give unto him the throne of his father David:"',
     l2: 'sperma (G4690) means seed or offspring in the KJV lexicon.',
@@ -1496,9 +1498,24 @@ test('P132-10 (WALL-18271 C): one step never stands on the page with two answers
   // c) HELD twice: printed once, with the last reason.
   s = shown([dec('HELD', 2), dec('HELD', 3)]);
   assert.deepEqual([s.held.length, s.cleared.length, s.held[0].reason], [1, 0, 'no_reply_3']);
-  // The same line of the same round quoted shorter is the same step.
-  s = shown([dec('HELD', 2), dec('CLEARED_LEADS', 3, { quote: "David's flesh reached Christ through Mary alone" })]);
-  assert.deepEqual([s.held.length, s.cleared.length], [0, 1]);
+  // WALL-18284 B 7, both ways round, both sides. The shorter lies wholly inside the longer.
+  for (const [side, round] of [['CHALLENGER', 'DR2'], ['DEFENDER', 'CR2']]) {
+    const short = { side, round, quote: SHORT };
+    const long = { side, round, quote: LONG };
+    // Longer HELD, then shorter LEADS: the HELD claim stays on the page.
+    s = shown([dec('HELD', 2, long), dec('CLEARED_LEADS', 3, short)]);
+    assert.deepEqual([s.held.map(x => x.quote), s.cleared.map(x => x.quote)], [[LONG], [SHORT]], side);
+    // Shorter answered, then the longer: the last answer stands for both.
+    s = shown([dec('HELD', 2, short), dec('CLEARED_LEADS', 3, long)]);
+    assert.deepEqual([s.held.length, s.cleared.map(x => x.quote)], [0, [LONG]], side);
+    s = shown([dec('CLEARED_LEADS', 2, short), dec('HELD', 3, long)]);
+    assert.deepEqual([s.held.map(x => x.quote), s.cleared.length], [[LONG], 0], side);
+    // The same words in another round are the same step; a part of them in another round is not.
+    s = shown([dec('HELD', 2, long), dec('CLEARED_LEADS', 3, { ...long, round: round === 'DR2' ? 'DR3' : 'CR3' })]);
+    assert.deepEqual([s.held.length, s.cleared.length], [0, 1], side);
+    s = shown([dec('HELD', 2, short), dec('CLEARED_LEADS', 3, { ...long, round: round === 'DR2' ? 'DR3' : 'CR3' })]);
+    assert.deepEqual([s.held.length, s.cleared.length], [1, 1], side);
+  }
   // Another step, and the other side, keep their own answers.
   s = shown([
     dec('HELD', 2),
@@ -1555,8 +1572,20 @@ test('P132-10 (WALL-18271 C): one step never stands on the page with two answers
     const other = await runWith([dec('CLEARED_LEADS', 2, { quote: 'Therefore the throne came by promise only.' })], [item(quote)]);
     assert.equal(other.prompts.length, 1);
 
-    // The same line raised twice in one round, once shorter, is asked once.
-    const twice = await runWith([], [item(quote), item("David's flesh reached Christ through Mary alone")]);
-    assert.equal(twice.res.decisions.length, 1);
+    // WALL-18284 B 7: a longer claim is asked after a shorter one was answered LEADS; a shorter one is not
+    // asked after the longer was answered LEADS. Both sides.
+    for (const [side, round] of [['CHALLENGER', 'DR2'], ['DEFENDER', 'CR2']] as const) {
+      const at = (q: string) => makeHeldItem({ side, round, quote: q, block: `${LONG} ${quote}` });
+      const longer = await runWith([dec('CLEARED_LEADS', 2, { side, round, quote: SHORT })], [at(LONG)]);
+      assert.deepEqual([longer.prompts.length, longer.res.decisions.map(d => d.quote)], [1, [LONG]], side);
+      const shorter = await runWith([dec('CLEARED_LEADS', 2, { side, round, quote: LONG })], [at(SHORT)]);
+      assert.equal(shorter.prompts.length, 0, side);
+      // Raised twice in one round, in either order: asked once, with the longer words.
+      for (const pair of [[at(SHORT), at(LONG)], [at(LONG), at(SHORT)]]) {
+        const twice = await runWith([], pair);
+        assert.deepEqual(twice.res.decisions.map(d => d.quote), [LONG], side);
+        assert.ok(twice.prompts[0].includes('and so no man begat him'), side);
+      }
+    }
   });
 });
