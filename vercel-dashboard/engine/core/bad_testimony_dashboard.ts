@@ -4285,6 +4285,11 @@ export function formatDashboardPartABlock(
         lines.push(
           `${item.pageNum}. [${e.round}] "${e.quote}" | ${e.class} | ${linkLabel} | laid in ${laidStr} | ${statusDesc} | ${countDesc}`,
         );
+        if (dualReaderCrossRoundAgreementEnabled()) {
+          for (const later of collectLaterLaidSightings(e)) {
+            lines.push(`[${later.round}] "${later.quote}"`);
+          }
+        }
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
         if (e.quote_set_by_code_note) {
@@ -5530,6 +5535,7 @@ export interface Phase2LedgerEntry {
   prior_count_before_dispute?: number;
   laid_in_rounds: BadTestimonyRoundKey[];
   laid_quotes: string[];
+  laid_sightings?: Array<{ round: BadTestimonyRoundKey; quote: string }>;
   laid_line_positions?: number[];
   response_round?: BadTestimonyRoundKey | null;
   response_quote?: string | null;
@@ -6347,6 +6353,39 @@ function isPriorGlmSoloOpenMismatch(
   );
 }
 
+function collectLaterLaidSightings(
+  e: Pick<Phase2LedgerEntry, 'round' | 'quote' | 'laid_in_rounds' | 'laid_quotes' | 'laid_sightings'>,
+): Array<{ round: BadTestimonyRoundKey; quote: string }> {
+  const normPrimary = normalizeOverlapText(e.quote || '');
+  const raw: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
+  if (Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0) {
+    for (const s of e.laid_sightings) {
+      if (s && s.round && s.quote) raw.push({ round: s.round, quote: s.quote });
+    }
+  } else {
+    const roundsArr = Array.isArray(e.laid_in_rounds) ? e.laid_in_rounds : [];
+    const quotesArr = Array.isArray(e.laid_quotes) ? e.laid_quotes : [];
+    for (let i = 0; i < quotesArr.length; i++) {
+      const q = String(quotesArr[i] || '').trim();
+      const r = (roundsArr[i] || roundsArr[roundsArr.length - 1] || e.round) as BadTestimonyRoundKey;
+      if (q && r) raw.push({ round: r, quote: q });
+    }
+  }
+  const seen = new Set<string>();
+  const out: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
+  for (const s of raw) {
+    const nq = normalizeOverlapText(s.quote);
+    if (!nq) continue;
+    if (s.round === e.round && nq === normPrimary) continue;
+    const key = `${s.round}|${nq}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  out.sort((a, b) => (PHASE2_ROUND_ORDER[a.round] || 99) - (PHASE2_ROUND_ORDER[b.round] || 99));
+  return out;
+}
+
 function mergeLaidSightings(
   roundsArr: BadTestimonyRoundKey[],
   quotesArr: string[],
@@ -6354,7 +6393,13 @@ function mergeLaidSightings(
   addRound: BadTestimonyRoundKey,
   addQuote: string,
   addPos: number,
-): { laid_in_rounds: BadTestimonyRoundKey[]; laid_quotes: string[]; laid_line_positions: number[] } {
+  sightingsArr?: Array<{ round: BadTestimonyRoundKey; quote: string }>,
+): {
+  laid_in_rounds: BadTestimonyRoundKey[];
+  laid_quotes: string[];
+  laid_line_positions: number[];
+  laid_sightings: Array<{ round: BadTestimonyRoundKey; quote: string }>;
+} {
   const laid_in_rounds = [...roundsArr];
   if (!laid_in_rounds.includes(addRound)) {
     laid_in_rounds.push(addRound);
@@ -6368,7 +6413,21 @@ function mergeLaidSightings(
     laid_quotes.push(addQuote);
     laid_line_positions.push(addPos);
   }
-  return { laid_in_rounds, laid_quotes, laid_line_positions };
+  const laid_sightings: Array<{ round: BadTestimonyRoundKey; quote: string }> =
+    Array.isArray(sightingsArr) && sightingsArr.length > 0
+      ? sightingsArr.map(s => ({ round: s.round, quote: s.quote }))
+      : quotesArr.map((q, i) => ({
+          round: (roundsArr[i] || roundsArr[0] || addRound) as BadTestimonyRoundKey,
+          quote: q,
+        }));
+  if (addQuote) {
+    const hasPair = laid_sightings.some(
+      s => s.round === addRound && normalizeOverlapText(s.quote) === normAdd,
+    );
+    if (!hasPair) laid_sightings.push({ round: addRound, quote: addQuote });
+  }
+  laid_sightings.sort((a, b) => (PHASE2_ROUND_ORDER[a.round] || 99) - (PHASE2_ROUND_ORDER[b.round] || 99));
+  return { laid_in_rounds, laid_quotes, laid_line_positions, laid_sightings };
 }
 
 /**
@@ -6448,6 +6507,7 @@ export function matchDualReaderEntries(
     laid_in_rounds: [...e.laid_in_rounds],
     laid_quotes: [...e.laid_quotes],
     ...(Array.isArray(e.laid_line_positions) ? { laid_line_positions: [...e.laid_line_positions] } : {}),
+    ...(Array.isArray(e.laid_sightings) ? { laid_sightings: e.laid_sightings.map(s => ({ ...s })) } : {}),
   }));
 
   // Item 1 (`WALL-16899` / Part Three #12): after Round 3, unconditionally re-bind ALL Round 2
@@ -6762,7 +6822,12 @@ export function matchDualReaderEntries(
               curedLuna.quote,
               curedLunaBound?.line_pos ?? 0,
             )
-          : { laid_in_rounds: [g.round], laid_quotes: [g.quote], laid_line_positions: [bound.line_pos] };
+          : {
+              laid_in_rounds: [g.round],
+              laid_quotes: [g.quote],
+              laid_line_positions: [bound.line_pos],
+              laid_sightings: [{ round: g.round, quote: g.quote }],
+            };
 
         if (existingMismatchForVerifiedCure) {
           const mergedPrior = mergeLaidSightings(
@@ -6772,6 +6837,7 @@ export function matchDualReaderEntries(
             g.round,
             g.quote,
             bound.line_pos,
+            existingMismatchForVerifiedCure.laid_sightings,
           );
           existingMismatchForVerifiedCure.status = 'CORRECTED_BY_SIDE';
           existingMismatchForVerifiedCure.dispute_kind = null;
@@ -6782,6 +6848,7 @@ export function matchDualReaderEntries(
           existingMismatchForVerifiedCure.laid_in_rounds = mergedPrior.laid_in_rounds;
           existingMismatchForVerifiedCure.laid_quotes = mergedPrior.laid_quotes;
           existingMismatchForVerifiedCure.laid_line_positions = mergedPrior.laid_line_positions;
+          existingMismatchForVerifiedCure.laid_sightings = mergedPrior.laid_sightings;
           if (g.side === 'CHALLENGER' && afterRound >= 3 && hasDr3) {
             existingMismatchForVerifiedCure.bound_from_dr3 = true;
           }
@@ -6804,6 +6871,7 @@ export function matchDualReaderEntries(
           laid_in_rounds: curedLaid.laid_in_rounds,
           laid_quotes: curedLaid.laid_quotes,
           laid_line_positions: curedLaid.laid_line_positions,
+          laid_sightings: curedLaid.laid_sightings,
           response_quote: g.curing_quote,
         });
         continue;
@@ -6929,6 +6997,7 @@ export function matchDualReaderEntries(
         g.round,
         g.quote,
         bound.line_pos,
+        priorLunaSoloMismatch.laid_sightings,
       );
       priorLunaSoloMismatch.entered_after_round = afterRound;
       if (gLinkId && !priorLunaSoloMismatch.link_id) {
@@ -6949,6 +7018,7 @@ export function matchDualReaderEntries(
       priorLunaSoloMismatch.laid_in_rounds = mergedLaid.laid_in_rounds;
       priorLunaSoloMismatch.laid_quotes = mergedLaid.laid_quotes;
       priorLunaSoloMismatch.laid_line_positions = mergedLaid.laid_line_positions;
+      priorLunaSoloMismatch.laid_sightings = mergedLaid.laid_sightings;
       continue;
     }
 
@@ -7030,6 +7100,7 @@ export function matchDualReaderEntries(
               laid_in_rounds: [g.round],
               laid_quotes: [g.quote],
               laid_line_positions: [bound.line_pos],
+              laid_sightings: [{ round: g.round, quote: g.quote }],
             };
       if (existingMismatch) {
         // Item 12: upgrade existing ENTRY_MISMATCH in place instead of spawning a duplicate row
@@ -7063,6 +7134,7 @@ export function matchDualReaderEntries(
         existingMismatch.laid_in_rounds = dualLaid.laid_in_rounds;
         existingMismatch.laid_quotes = dualLaid.laid_quotes;
         existingMismatch.laid_line_positions = dualLaid.laid_line_positions;
+        existingMismatch.laid_sightings = dualLaid.laid_sightings;
       } else {
         ledger.push({
           num: nextNum++,
@@ -7086,6 +7158,7 @@ export function matchDualReaderEntries(
           laid_in_rounds: dualLaid.laid_in_rounds,
           laid_quotes: dualLaid.laid_quotes,
           laid_line_positions: dualLaid.laid_line_positions,
+          laid_sightings: dualLaid.laid_sightings,
         });
       }
     } else if (existingMismatch) {
@@ -7154,6 +7227,7 @@ export function matchDualReaderEntries(
           l.round,
           l.quote,
           bound.line_pos,
+          priorGlmSoloMismatch.laid_sightings,
         );
         priorGlmSoloMismatch.entered_after_round = afterRound;
         if (lLinkId && !priorGlmSoloMismatch.link_id) {
@@ -7174,6 +7248,7 @@ export function matchDualReaderEntries(
         priorGlmSoloMismatch.laid_in_rounds = mergedLaid.laid_in_rounds;
         priorGlmSoloMismatch.laid_quotes = mergedLaid.laid_quotes;
         priorGlmSoloMismatch.laid_line_positions = mergedLaid.laid_line_positions;
+        priorGlmSoloMismatch.laid_sightings = mergedLaid.laid_sightings;
         continue;
       }
     }
@@ -7344,6 +7419,7 @@ export function applyP5ResponseUpdates(
       laid_line_positions: Array.isArray(orig.laid_line_positions)
         ? [...orig.laid_line_positions]
         : [orig.line_pos_in_round],
+      ...(Array.isArray(orig.laid_sightings) ? { laid_sightings: orig.laid_sightings.map(s => ({ ...s })) } : {}),
     };
     // Never touch cleared, not-shown, self-corrected, or never-entered ENTRY_MISMATCH rows
     const isEntryMismatch =
@@ -7420,6 +7496,12 @@ export function applyP5ResponseUpdates(
       e.laid_in_rounds.push(roundTag);
       e.laid_quotes.push(lq);
       e.laid_line_positions = [...(e.laid_line_positions || [e.line_pos_in_round]), laidPos];
+      const baseSightings =
+        Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0
+          ? [...e.laid_sightings]
+          : [{ round: e.round, quote: e.quote }];
+      baseSightings.push({ round: roundTag, quote: lq });
+      e.laid_sightings = baseSightings;
       return e;
     }
 
@@ -9858,8 +9940,14 @@ function formatStudentSideAction(entry: Phase2LedgerEntry): string {
     case 'NOT_SHOWN':
       return 'NOT SHOWN';
     default: {
-      const laidRounds = Array.isArray(entry.laid_in_rounds) ? entry.laid_in_rounds : [];
       const openNum = roundKeyToRoundNum(entry.round);
+      if (dualReaderCrossRoundAgreementEnabled()) {
+        const laterSightings = collectLaterLaidSightings(entry).filter(s => roundKeyToRoundNum(s.round) > openNum);
+        if (laterSightings.length > 0) {
+          return `laid it again in ${laterSightings.map(s => `[${s.round}] "${s.quote}"`).join('; ')}`;
+        }
+      }
+      const laidRounds = Array.isArray(entry.laid_in_rounds) ? entry.laid_in_rounds : [];
       const laterNums = [...new Set(laidRounds.map(roundKeyToRoundNum).filter(n => n > openNum))].sort((a, b) => a - b);
       if (laterNums.length > 0) {
         return laterNums.length === 1

@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  buildStudentBadTestimonyReportJson,
   dualReaderCrossRoundAgreementEnabled,
+  formatDashboardPartABlock,
   isValidVerifiedCuringQuote,
   matchDualReaderEntries,
   resolveEffectiveCanonicalChecklist,
@@ -592,4 +594,158 @@ test('C9-7 (WALL-17681 F1 + #5950 #1): symmetric DEFENDER & CHALLENGER verified 
     selfIdenticalVal.rejected.map(r => r.reject_code),
     ['CURED_WITHOUT_VALID_CURING_QUOTE', 'CURED_WITHOUT_VALID_CURING_QUOTE'],
   );
+});
+
+test('C9-LATER-QUOTES: prints every distinct later-round quote alongside its round when switch ON, 0-byte diff when OFF (both sides)', () => {
+  const checklist = resolveEffectiveCanonicalChecklist(SYNTH_ROUNDS);
+  const defR1 = mkEntry({
+    side: 'DEFENDER',
+    round: 'CR1',
+    class: 'CLASS 1',
+    quote: 'Defender link 1 line in CR1.',
+  });
+  const defR3 = mkEntry({
+    side: 'DEFENDER',
+    round: 'CR3',
+    class: 'CLASS 1',
+    quote: 'Defender link 1 restatement in CR3.',
+  });
+  const chalR1 = mkEntry({
+    side: 'CHALLENGER',
+    round: 'DR1',
+    class: 'CLASS 1',
+    quote: 'Mary conceived without a man.',
+  });
+  const chalR3 = mkEntry({
+    side: 'CHALLENGER',
+    round: 'DR3',
+    class: 'CLASS 1',
+    quote: 'Mary conceived without a man in DR3.',
+  });
+
+  // Forward order (admin GLM R1 + Luna R3): both Part A and Student View show the later R3 quote with its round
+  const ledger = withCrossRoundSwitch('true', () =>
+    matchDualReaderEntries([defR1, chalR1], [defR3, chalR3], [], 3, SYNTH_ROUNDS, checklist),
+  );
+  assert.equal(ledger.length, 2);
+  const defRow = ledger.find(e => e.side === 'DEFENDER')!;
+  const chalRow = ledger.find(e => e.side === 'CHALLENGER')!;
+  assert.equal(defRow.round, 'CR1');
+  assert.equal(defRow.quote, 'Defender link 1 line in CR1.');
+  assert.deepEqual(defRow.laid_sightings, [
+    { round: 'CR1', quote: 'Defender link 1 line in CR1.' },
+    { round: 'CR3', quote: 'Defender link 1 restatement in CR3.' },
+  ]);
+  assert.equal(chalRow.round, 'DR1');
+  assert.equal(chalRow.quote, 'Mary conceived without a man.');
+  assert.deepEqual(chalRow.laid_sightings, [
+    { round: 'DR1', quote: 'Mary conceived without a man.' },
+    { round: 'DR3', quote: 'Mary conceived without a man in DR3.' },
+  ]);
+
+  const mkState = (phase2_ledger: Phase2LedgerEntry[]) => ({
+    enabled: true,
+    config: {
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: false,
+      acknowledgmentEnabled: true,
+      phase2Enabled: true,
+      studentViewEnabled: true,
+      enforceSignOffRetry: false,
+      prompts: {
+        judgeHeader: 'THE POSITIONS',
+        keystoneQuestion: 'Answer the positions.',
+      },
+    },
+    keystone_grants_entries: [
+      {
+        side: 'DEFENDER',
+        keystone_num: 1,
+        keystone_round: 'CR1',
+        keystone_line: 'Joseph was the biological father of Christ.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [],
+      },
+      {
+        side: 'CHALLENGER',
+        keystone_num: 2,
+        keystone_round: 'DR1',
+        keystone_line: 'Mary conceived without a man.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [],
+      },
+    ],
+    phase2_ledger,
+  }) as any;
+
+  const state = mkState(ledger);
+  const partAOff = withCrossRoundSwitch(undefined, () =>
+    formatDashboardPartABlock(state, 'judge', new Map(), new Map()),
+  );
+  const partAOn = withCrossRoundSwitch('true', () =>
+    formatDashboardPartABlock(state, 'judge', new Map(), new Map()),
+  );
+  assert.ok(partAOff.includes('[CR1] "Defender link 1 line in CR1."'), 'OFF must include main CR1 line');
+  assert.ok(!partAOff.includes('[CR3] "Defender link 1 restatement in CR3."'), 'OFF must omit later CR3 quote line');
+  assert.ok(!partAOff.includes('[DR3] "Mary conceived without a man in DR3."'), 'OFF must omit later DR3 quote line');
+  assert.ok(partAOn.includes('[CR3] "Defender link 1 restatement in CR3."'), 'ON must print later CR3 quote line');
+  assert.ok(partAOn.includes('[DR3] "Mary conceived without a man in DR3."'), 'ON must print later DR3 quote line');
+
+  // Verify exact OFF output is 0-byte unchanged vs legacy ledger without laid_sightings
+  const legacyLedger: Phase2LedgerEntry[] = ledger.map(e => {
+    const copy = { ...e };
+    delete copy.laid_sightings;
+    return copy;
+  });
+  const partALegacyOff = withCrossRoundSwitch(undefined, () =>
+    formatDashboardPartABlock(mkState(legacyLedger), 'judge', new Map(), new Map()),
+  );
+  assert.equal(partAOff, partALegacyOff, 'OFF Part A output must be 0-byte identical to legacy ledger');
+
+  const studentOff = withCrossRoundSwitch(undefined, () =>
+    buildStudentBadTestimonyReportJson(state, [], SYNTH_ROUNDS, new Map(), new Map()),
+  )!;
+  const studentOn = withCrossRoundSwitch('true', () =>
+    buildStudentBadTestimonyReportJson(state, [], SYNTH_ROUNDS, new Map(), new Map()),
+  )!;
+  assert.ok(studentOff && studentOn);
+  const defStudentOff = studentOff.items.find(i => i.side === 'DEFENDER')!;
+  const chalStudentOff = studentOff.items.find(i => i.side === 'CHALLENGER')!;
+  assert.equal(defStudentOff.side_action, 'laid it again in Round 3');
+  assert.equal(chalStudentOff.side_action, 'laid it again in Round 3');
+
+  const defStudentOn = studentOn.items.find(i => i.side === 'DEFENDER')!;
+  const chalStudentOn = studentOn.items.find(i => i.side === 'CHALLENGER')!;
+  assert.equal(defStudentOn.side_action, 'laid it again in [CR3] "Defender link 1 restatement in CR3."');
+  assert.equal(chalStudentOn.side_action, 'laid it again in [DR3] "Mary conceived without a man in DR3."');
+
+  // Reverse order (admin GLM R3 + Luna R1): laid_sightings still keeps exact (round, quote) pairing
+  // without swapping CR1/CR3 quotes, Part A prints [CR1] quote under [CR3] main line, and Student View
+  // does not falsely claim "laid it again" in an earlier round.
+  const revLedger = withCrossRoundSwitch('true', () =>
+    matchDualReaderEntries([defR3, chalR3], [defR1, chalR1], [], 3, SYNTH_ROUNDS, checklist),
+  );
+  const revDef = revLedger.find(e => e.side === 'DEFENDER')!;
+  assert.equal(revDef.round, 'CR3');
+  assert.deepEqual(revDef.laid_sightings, [
+    { round: 'CR1', quote: 'Defender link 1 line in CR1.' },
+    { round: 'CR3', quote: 'Defender link 1 restatement in CR3.' },
+  ]);
+  const revState = mkState(revLedger);
+  const revPartAOn = withCrossRoundSwitch('true', () =>
+    formatDashboardPartABlock(revState, 'judge', new Map(), new Map()),
+  );
+  assert.ok(revPartAOn.includes('[CR1] "Defender link 1 line in CR1."'), 'reverse merge must keep CR1 quote paired with CR1');
+  assert.ok(revPartAOn.includes('[DR1] "Mary conceived without a man."'), 'reverse merge must keep DR1 quote paired with DR1');
+  const revStudentOn = withCrossRoundSwitch('true', () =>
+    buildStudentBadTestimonyReportJson(revState, [], SYNTH_ROUNDS, new Map(), new Map()),
+  )!;
+  assert.equal(revStudentOn.items.find(i => i.side === 'DEFENDER')!.side_action, 'said nothing');
 });
