@@ -1,0 +1,25 @@
+{
+  "tag": "ts78_of_09_WAVE_BJ_RECONSIDERATION_sol",
+  "seq": 9,
+  "stage": "WAVE_BJ_RECONSIDERATION",
+  "seat": "sol",
+  "model": "openai/gpt-6.1-sol",
+  "next_call_max_usd": 0.2221,
+  "projected_total_usd": 1.222571,
+  "messages_sha256_16": "6997f95e5f78eead",
+  "messages_bytes": 360982,
+  "usage": {
+    "model_key": "gpt-6.1-sol",
+    "prompt_tokens_total": 93953,
+    "uncached_input_tokens": 8024,
+    "cache_read_tokens": 85929,
+    "output_tokens": 38,
+    "reasoning_tokens": 24,
+    "elapsed_ms": 2992,
+    "finish_reason": "stop",
+    "cost_usd": 0.025021
+  },
+  "cumulative_usd": 1.025492,
+  "raw_text": "{\"replies\":[]}",
+  "at": "2026-12-24T15:37:28.751Z"
+}

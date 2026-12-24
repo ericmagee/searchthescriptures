@@ -1,0 +1,297 @@
+{
+  "mode": "LIVE",
+  "engine_sha": "774e1fe1ad59a58acb3d8a0dffad2b3ad35cc79c",
+  "run_token": "ODV1-my0tazdb-pcaba481",
+  "budget_hard_stop_usd": 2,
+  "switches": {
+    "OVERRIDE_KEYSTONE_FACT_ENABLED": "true",
+    "JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED": "false",
+    "JUDGES_LAYERS_RULE_ENABLED": "true",
+    "READERS_ENFORCERS_LAYERS_RULE_ENABLED": "true",
+    "ADMIN_STANDS_BY_NO_OBJECTION_ENABLED": "true",
+    "ORDER7_KEYSTONE_CONCEDE_ENABLED": "true",
+    "ORDER7_LAYERS_ENFORCEMENT_ENABLED": "true"
+  },
+  "planned_stages": [
+    "PANEL_BUILD",
+    "HYDRATE_STORED_CALL1 (skips PANEL_JUDGING & PANEL_CALL1_SENDBACK)",
+    "PANEL_JUDGING_CALL2",
+    "PANEL_CURING (max 1 SB; skips PANEL_P6_AUDIT)",
+    "PANEL_LAYERS_SENDBACK / PANEL_TEMP_LAYER_STATEMENTS (if triggered)",
+    "ENFORCERS (sol62 + max 1 SB)",
+    "SENDBACK_REREAD_GATE (recon if triggered + ember11 + max 1 SB)",
+    "PANEL_OVERSIGHT_ANSWERS (if triggered)",
+    "SCORE_PANEL"
+  ],
+  "skipped_stages": [
+    "PANEL_JUDGING",
+    "PANEL_CALL1_SENDBACK",
+    "PANEL_P6_AUDIT"
+  ],
+  "call1_hydration": [
+    {
+      "seat": "spark",
+      "api_model": "meta/muse-spark-1.3",
+      "call1_msgs_kept": 7,
+      "call2_boundary_idx": 7,
+      "dropped_post_call1_msgs": 8,
+      "call1_ack_count": 28,
+      "call1_ack_missing": 0,
+      "sealed_stmt_count": 4
+    },
+    {
+      "seat": "sol",
+      "api_model": "openai/gpt-6.1-sol",
+      "call1_msgs_kept": 5,
+      "call2_boundary_idx": 5,
+      "dropped_post_call1_msgs": 6,
+      "call1_ack_count": 28,
+      "call1_ack_missing": 0,
+      "sealed_stmt_count": 4
+    },
+    {
+      "seat": "chatgpt",
+      "api_model": "openai/gpt-6.1-terra",
+      "call1_msgs_kept": 7,
+      "call2_boundary_idx": 7,
+      "dropped_post_call1_msgs": 6,
+      "call1_ack_count": 28,
+      "call1_ack_missing": 0,
+      "sealed_stmt_count": 4
+    }
+  ],
+  "self_tests": {
+    "test_1_exact_sha": {
+      "pass": true,
+      "sha": "774e1fe1ad59a58acb3d8a0dffad2b3ad35cc79c"
+    },
+    "test_2_call1_hydration_skips_call1": {
+      "pass": true,
+      "start_cursor": "PANEL_JUDGING_CALL2"
+    },
+    "test_3_upfront_budget_guard": {
+      "pass": true,
+      "cap_default": 2,
+      "block_1_75_plus_sol62sb": {
+        "allowed": false,
+        "cumulativeUsd": 1.75,
+        "nextCallMaxUsd": 0.3087,
+        "projectedUsd": 2.0587,
+        "maxBudgetUsd": 2
+      },
+      "allow_1_50_plus_sol": {
+        "allowed": true,
+        "cumulativeUsd": 1.5,
+        "nextCallMaxUsd": 0.4562,
+        "projectedUsd": 1.9562,
+        "maxBudgetUsd": 2
+      },
+      "block_1_55_plus_sol": {
+        "allowed": false,
+        "cumulativeUsd": 1.55,
+        "nextCallMaxUsd": 0.4562,
+        "projectedUsd": 2.0062,
+        "maxBudgetUsd": 2
+      }
+    },
+    "test_4_fact_prompt_present": {
+      "pass": true,
+      "call2_bytes": 22603,
+      "central_enforcer_bytes": 119935,
+      "final_oversight_bytes": 110329,
+      "first_ask_present_all_3": true,
+      "two_facts_present_all_3": true,
+      "schema_fact_field_all_3": true,
+      "weigh_first_off_zero_wf_fields_all_3": true
+    },
+    "test_5_zero_paid_calls": {
+      "pass": true,
+      "paid_calls_made": 0
+    }
+  },
+  "blind_note": "Zero AG verdicts, counts, or marks included (WALL-17655 #2).",
+  "paid_calls_made": 10,
+  "preflight": [
+    {
+      "fam": "openai",
+      "status": 200,
+      "ok": true,
+      "note": "GET /models HTTP 200"
+    },
+    {
+      "fam": "meta",
+      "status": 200,
+      "ok": true,
+      "note": "GET /models HTTP 200"
+    }
+  ],
+  "stages_executed": [
+    "PANEL_BUILD",
+    "HYDRATE_STORED_CALL1",
+    "PANEL_JUDGING_CALL2",
+    "PANEL_CURING",
+    "PANEL_LAYERS_SENDBACK",
+    "ENFORCERS",
+    "SENDBACK_REREAD_GATE_1",
+    "SENDBACK_REREAD_GATE_2",
+    "SCORE_PANEL"
+  ],
+  "final_stage_cursor": "PANEL_EXIT_INTERVIEW",
+  "total_calls": 10,
+  "total_cost_usd": 1.083378,
+  "aborted_reason": null,
+  "run_error": null,
+  "calls": [
+    {
+      "tag": "ts78_of_03_PANEL_JUDGING_CALL2_chatgpt",
+      "stage": "PANEL_JUDGING_CALL2",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.1702,
+      "cost_usd": 0.070964,
+      "cumulative_usd": 0.070964,
+      "finish_reason": "stop",
+      "prompt_tokens": 62484,
+      "cache_read_tokens": 0,
+      "output_tokens": 1696,
+      "reasoning_tokens": 1520,
+      "elapsed_ms": 33142
+    },
+    {
+      "tag": "ts78_of_01_PANEL_JUDGING_CALL2_spark",
+      "stage": "PANEL_JUDGING_CALL2",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.1913,
+      "cost_usd": 0.152967,
+      "cumulative_usd": 0.223931,
+      "finish_reason": "stop",
+      "prompt_tokens": 62224,
+      "cache_read_tokens": 0,
+      "output_tokens": 17691,
+      "reasoning_tokens": 6765,
+      "elapsed_ms": 143694
+    },
+    {
+      "tag": "ts78_of_02_PANEL_JUDGING_CALL2_sol",
+      "stage": "PANEL_JUDGING_CALL2",
+      "seat": "sol",
+      "model": "openai/gpt-6.1-sol",
+      "next_call_max_usd": 0.4562,
+      "cost_usd": 0.340964,
+      "cumulative_usd": 0.564895,
+      "finish_reason": "stop",
+      "prompt_tokens": 62447,
+      "cache_read_tokens": 0,
+      "output_tokens": 21607,
+      "reasoning_tokens": 3072,
+      "elapsed_ms": 331425
+    },
+    {
+      "tag": "ts78_of_04_PANEL_CURING_STEP2_RETRY_chatgpt",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.1521,
+      "cost_usd": 0.014362,
+      "cumulative_usd": 0.579257,
+      "finish_reason": "stop",
+      "prompt_tokens": 65129,
+      "cache_read_tokens": 62481,
+      "output_tokens": 1718,
+      "reasoning_tokens": 617,
+      "elapsed_ms": 26777
+    },
+    {
+      "tag": "ts78_of_05_PANEL_LAYERS_SENDBACK_spark",
+      "stage": "PANEL_LAYERS_SENDBACK",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.1235,
+      "cost_usd": 0.048666,
+      "cumulative_usd": 0.627923,
+      "finish_reason": "stop",
+      "prompt_tokens": 78091,
+      "cache_read_tokens": 62193,
+      "output_tokens": 4580,
+      "reasoning_tokens": 938,
+      "elapsed_ms": 28765
+    },
+    {
+      "tag": "ts78_of_06_PANEL_LAYERS_SENDBACK_sol",
+      "stage": "PANEL_LAYERS_SENDBACK",
+      "seat": "sol",
+      "model": "openai/gpt-6.1-sol",
+      "next_call_max_usd": 0.2221,
+      "cost_usd": 0.12195,
+      "cumulative_usd": 0.749873,
+      "finish_reason": "stop",
+      "prompt_tokens": 85932,
+      "cache_read_tokens": 62444,
+      "output_tokens": 6873,
+      "reasoning_tokens": 262,
+      "elapsed_ms": 106952
+    },
+    {
+      "tag": "ts78_of_07_WAVE_BJ_CENTRAL_ENFORCER_sol62",
+      "stage": "WAVE_BJ_CENTRAL_ENFORCER",
+      "seat": "sol62",
+      "model": "openai/gpt-6.2-sol",
+      "next_call_max_usd": 0.2977,
+      "cost_usd": 0.250598,
+      "cumulative_usd": 1.000471,
+      "finish_reason": "stop",
+      "prompt_tokens": 40164,
+      "cache_read_tokens": 0,
+      "output_tokens": 17027,
+      "reasoning_tokens": 1303,
+      "elapsed_ms": 200488
+    },
+    {
+      "tag": "ts78_of_09_WAVE_BJ_RECONSIDERATION_sol",
+      "stage": "WAVE_BJ_RECONSIDERATION",
+      "seat": "sol",
+      "model": "openai/gpt-6.1-sol",
+      "next_call_max_usd": 0.2221,
+      "cost_usd": 0.025021,
+      "cumulative_usd": 1.025492,
+      "finish_reason": "stop",
+      "prompt_tokens": 93953,
+      "cache_read_tokens": 85929,
+      "output_tokens": 38,
+      "reasoning_tokens": 24,
+      "elapsed_ms": 2992
+    },
+    {
+      "tag": "ts78_of_08_WAVE_BJ_RECONSIDERATION_spark",
+      "stage": "WAVE_BJ_RECONSIDERATION",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.1235,
+      "cost_usd": 0.050492,
+      "cumulative_usd": 1.075984,
+      "finish_reason": "stop",
+      "prompt_tokens": 86219,
+      "cache_read_tokens": 78065,
+      "output_tokens": 6727,
+      "reasoning_tokens": 3541,
+      "elapsed_ms": 54813
+    },
+    {
+      "tag": "ts78_of_10_WAVE_BJ_OVERSIGHT_FINAL_ember11",
+      "stage": "WAVE_BJ_OVERSIGHT_FINAL",
+      "seat": "ember11",
+      "model": "meta/muse-ember-1.1",
+      "next_call_max_usd": 0.0138,
+      "cost_usd": 0.007394,
+      "cumulative_usd": 1.083378,
+      "finish_reason": "stop",
+      "prompt_tokens": 42870,
+      "cache_read_tokens": 0,
+      "output_tokens": 12552,
+      "reasoning_tokens": 10757,
+      "elapsed_ms": 32817
+    }
+  ],
+  "at": "2026-12-24T15:38:53.442Z"
+}

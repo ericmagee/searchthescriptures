@@ -1,0 +1,25 @@
+{
+  "tag": "ts78_of_03_PANEL_JUDGING_CALL2_chatgpt",
+  "seq": 3,
+  "stage": "PANEL_JUDGING_CALL2",
+  "seat": "chatgpt",
+  "model": "openai/gpt-6.1-terra",
+  "next_call_max_usd": 0.1702,
+  "projected_total_usd": 0.1702,
+  "messages_sha256_16": "2cc68ebf782cfc88",
+  "messages_bytes": 230638,
+  "usage": {
+    "model_key": "gpt-6.1-terra",
+    "prompt_tokens_total": 62484,
+    "uncached_input_tokens": 62484,
+    "cache_read_tokens": 0,
+    "output_tokens": 1696,
+    "reasoning_tokens": 1520,
+    "elapsed_ms": 33142,
+    "finish_reason": "stop",
+    "cost_usd": 0.070964
+  },
+  "cumulative_usd": 0.070964,
+  "raw_text": "{\n  \"concede_answers\": [],\n  \"statement_answers\": [],\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [],\n  \"limitation\": \"The ledger cannot be completed under the stated record-only and whole-verse requirements. For example, the supplied transcript gives only excerpts of the pressed verses Matthew 1:24 and Matthew 11:5, so their whole text cannot be quoted from the record. The prescribed CK override also requires evidence not established by the supplied entry: a row stating Mary's Davidic descent, rows showing it with the challenger's answer set aside, or words showing that the challenged line does not affirm the row. I cannot supply those missing grounds or grade CK as conceded while claiming it agrees with my acknowledgment.\"\n}",
+  "at": "2026-12-24T15:26:53.105Z"
+}
