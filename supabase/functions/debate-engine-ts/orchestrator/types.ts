@@ -82,6 +82,7 @@ export type StageId =
   | 'PANEL_V2_VIOLATION_REPLY'
   | 'PANEL_STATEMENT_RETRY'
   | 'PANEL_DASHBOARD_SIGNOFF_RETRY'
+  | 'PANEL_UNFINISHED_SHEET'
   | 'PANEL_LAYERS_SENDBACK'
   | 'PANEL_LAYERS_SECOND_JUDGING'
   | 'PANEL_TEMP_LAYER_STATEMENTS'
@@ -437,8 +438,25 @@ export interface JudgeSeatOutcome {
   not_counted_missing_layers?: boolean;
   not_counted_missing_layers_line?: string | null;
   layers_sendback_held?: boolean;
+  /** Unfinished sheet (`WALL-18227`, default OFF): the one further ask for ungraded items, and its result. */
+  unfinished_sheet?: UnfinishedSheetReport | null;
+  not_counted_unfinished_sheet?: boolean;
+  not_counted_unfinished_sheet_line?: string | null;
+  /** Second judging stopped before its layers send-back so that the unfinished sheet is asked for in its own step. */
+  second_judging_tail_pending?: boolean;
   /** Commit 7 (`exit_interview_w1_d3.md`): post-verdict judge exit interview record (never alters votes/grades). */
   exit_interview?: JudgeExitInterviewRecord | null;
+}
+
+export interface UnfinishedSheetReport {
+  /** `RETRY_CALL`: the first call gave no reply and is made once more in a further step. `DONE`: asked, no more asks. */
+  status: 'RETRY_CALL' | 'DONE';
+  asked_ids: string[];
+  filled_ids: string[];
+  still_missing_ids: string[];
+  call_error?: string | null;
+  reply_note?: string | null;
+  raw_reply?: string | null;
 }
 
 export interface CallCostEntry {
@@ -590,6 +608,7 @@ export interface ActiveAlternatePassState {
     | 'ALT_P6_DONE'
     | 'ALT_V2'
     | 'ALT_LAYERS_SENDBACK_DONE'
+    | 'ALT_SECOND_TAIL'
     | 'ALT_LAYERS_DONE'
     | 'STMT_DONE'
     | 'RECON_DONE'

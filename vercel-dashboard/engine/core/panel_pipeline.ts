@@ -146,6 +146,7 @@ import {
   type SendBackSilenceCheckItem,
 } from './sendback.ts';
 import { md5Hex } from './text_utils.ts';
+import { isSeatNotCounted } from './verdict_ledger.ts';
 import { runParseJudgment } from '../handlers/parse_judgment.ts';
 import {
   extractAcxItems,
@@ -8216,8 +8217,8 @@ export interface PrimaryAlternatePairing {
 
 /**
  * Pair seated alternates strictly 1:1 with removed PRIMARY panel seats eligible for
- * alternate replacement (`not_counted_missing_layers !== true`, `WALL-17791 R2`).
- * Seats left out for missing layers are NEVER replaced by alternates and always stay
+ * alternate replacement (`isSeatNotCounted`, `WALL-17791 R2`).
+ * Seats not counted (missing layers or an unfinished sheet) are NEVER replaced by alternates and always stay
  * in `unreplacedPrimary` regardless of primary seat order.
  */
 export function pairPrimaryRemovedWithAlternates(
@@ -8226,8 +8227,8 @@ export function pairPrimaryRemovedWithAlternates(
 ): PrimaryAlternatePairing {
   const primarySeated = (primaryJudgments || []).filter(j => !j.removed);
   const primaryRemoved = (primaryJudgments || []).filter(j => j.removed);
-  const replaceableRemoved = primaryRemoved.filter(j => j.not_counted_missing_layers !== true);
-  const leftOutRemoved = primaryRemoved.filter(j => j.not_counted_missing_layers === true);
+  const replaceableRemoved = primaryRemoved.filter(j => !isSeatNotCounted(j));
+  const leftOutRemoved = primaryRemoved.filter(j => isSeatNotCounted(j));
   const replacedCount = Math.min((altSeated || []).length, replaceableRemoved.length, 2);
   const altsReplacing = (altSeated || []).slice(0, replacedCount);
   const replacedPrimary = replaceableRemoved.slice(0, replacedCount);

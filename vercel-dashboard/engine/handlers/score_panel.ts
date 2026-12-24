@@ -1,6 +1,6 @@
 import { ContractError, evaluateOption1ChainSurvival } from '../core/contracts.ts';
 import { hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
-import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
+import { isSeatNotCounted, parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 
 export interface PanelSeatScoreInput {
   seat: string;
@@ -19,6 +19,8 @@ export interface PanelSeatScoreInput {
   removed?: boolean;
   /** True when the seat was removed specifically for unlayered rulings after second judging (`WALL-17653 #2(f)`). */
   not_counted_missing_layers?: boolean;
+  /** True when the seat was removed because items of its sheet had no grade after the one further ask (`WALL-18227`). */
+  not_counted_unfinished_sheet?: boolean;
 }
 
 export interface ScorePanelInput {
@@ -279,7 +281,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     typeof input.uncounted_missing_layers_seats === 'number' && Number.isFinite(input.uncounted_missing_layers_seats)
       ? Math.max(0, Math.floor(input.uncounted_missing_layers_seats))
       : 0,
-    input.judgments.filter(j => j && j.removed === true && j.not_counted_missing_layers === true).length,
+    input.judgments.filter(j => isSeatNotCounted(j)).length,
   );
   const counts: Record<string, number> = { HELD: 0, PARTIAL: 0, BROKEN: 0, OTHER: 0 };
   const flags: SeatConsistencyFlag[] = [];
