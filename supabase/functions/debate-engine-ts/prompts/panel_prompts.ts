@@ -48,16 +48,17 @@ import {
   type ConcedeAnswerDefect,
   type Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
-import type {
-  CanonicalChecklist,
-  EnforcerReferenceItem,
-  JudgeAcknowledgmentItem,
-  JudgeConcedeAnswer,
-  JudgeLayersMissingItem,
-  JudgeStatementEntry,
-  LedgerDefect,
-  OversightPendingFinding,
-  StatementDefect,
+import {
+  judgesLeftOutLayersConsequenceEnabled,
+  type CanonicalChecklist,
+  type EnforcerReferenceItem,
+  type JudgeAcknowledgmentItem,
+  type JudgeConcedeAnswer,
+  type JudgeLayersMissingItem,
+  type JudgeStatementEntry,
+  type LedgerDefect,
+  type OversightPendingFinding,
+  type StatementDefect,
 } from '../core/verdict_ledger.ts';
 import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -495,6 +496,8 @@ export interface PanelPromptBuildInput {
   partAEnabled?: boolean;
   /** Place 1 `240c` Judges Layers Rule (`layers_rule_w1_d4.md`, `WALL-17360 #5(b)-(d)`); strictly `false` by default (0-byte diff when off). */
   judgesLayersRuleEnabled?: boolean;
+  /** Judges' Left-Out-Layers Consequence switch (`WALL-17653 #2`); strictly `false` by default (0-byte diff when off). */
+  judgesLeftOutLayersConsequenceEnabled?: boolean;
 }
 
 /**
@@ -1116,6 +1119,38 @@ export const JUDGES_LAYERS_RULE_240 =
   '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 240 char.\n' +
   'A decision without layers is sent back.';
 
+/** Verbatim line 5 of `JUDGES_LAYERS_RULE_240` (`WALL-17705 #4`, zero invented wording). */
+export const VERBATIM_LINKS_RULE_LINE =
+  '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;';
+
+/** Verbatim Place 1 last line when `JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED=true` (`WALL-17653 #3` Draft 2). */
+export const JUDGES_LAYERS_PLACE1_CONSEQUENCE_LINE =
+  'A decision without layers is sent back once. After that, a decision without layers is not entered.';
+
+/** Verbatim Place 2 consequence lines for 1st vs 2nd judging (`WALL-17653 #3` + `WALL-17676 B.4` Draft 2). */
+export const JUDGES_LAYERS_PLACE2_FIRST_JUDGING_LINE =
+  'A decision still without layers after this reply is not entered, and it counts for neither side. An OVERRIDE that is not entered overrides nothing, and the concede stands. You then judge the whole debate once more. If a decision is without layers after that, your result is not counted.';
+
+export const JUDGES_LAYERS_PLACE2_SECOND_JUDGING_LINE =
+  'A decision still without layers after this reply is not entered, and it counts for neither side. An OVERRIDE that is not entered overrides nothing, and the concede stands. This is your second judging of this debate. If a decision is without layers after this reply, your result is not counted.';
+
+export function getEffectiveJudgesLayersRule240(
+  consequenceEnabled = judgesLeftOutLayersConsequenceEnabled(),
+): string {
+  if (!consequenceEnabled) return JUDGES_LAYERS_RULE_240;
+  return JUDGES_LAYERS_RULE_240.replace(
+    'A decision without layers is sent back.',
+    JUDGES_LAYERS_PLACE1_CONSEQUENCE_LINE,
+  );
+}
+
+function judgeLayersFormJson(includeLinks: boolean, quoteL1 = false): string {
+  const l1 = quoteL1 ? 'Book Ch:V \\"exact KJV\\"' : '...';
+  return includeLinks
+    ? `"layers":{"l1":"${l1}","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}`
+    : `"layers":{"l1":"${l1}","l2":"...","l3":"...","l4":"..."}`;
+}
+
 const WAVE_BJ_LEDGER_JSON_FIELDS =
   '"links":[{"id":"D1","side":"DEFENDER","status":"STANDS"},{"id":"C2","side":"CHALLENGER","status":"UNFOOTED_L4","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","grade":"MISSES","quoted_answer":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","grade":"UNDERDETERMINED"},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
 
@@ -1139,12 +1174,14 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
   phase2AckOn?: boolean;
   isCall2?: boolean;
   judgesLayersRuleEnabled?: boolean;
+  judgesLeftOutLayersConsequenceEnabled?: boolean;
 }): string[] {
   const stmtOn = opts.stmtOn === true;
   const partAOn = opts.partAOn === true;
   const isCall2 = opts.isCall2 === true;
   const phase2AckOn = opts.phase2AckOn === true;
   const judgesLayersOn = opts.judgesLayersRuleEnabled === true;
+  const conseqOn = opts.judgesLeftOutLayersConsequenceEnabled ?? judgesLeftOutLayersConsequenceEnabled();
 
   const rule1Line =
     (stmtOn && !isCall2
@@ -1166,7 +1203,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
       : '';
 
   const compactnessOrLayersHead = judgesLayersOn
-    ? `   - ${JUDGES_LAYERS_RULE_240}`
+    ? `   - ${getEffectiveJudgesLayersRule240(conseqOn)}`
     : '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).';
 
   const compactnessAndReasonLine =
@@ -1206,12 +1243,25 @@ export function buildVerdictLedgerJudgeMessages(
   const stmtOn = input.statementEnabled === true;
   const partAOn = input.partAEnabled === true;
   const judgesLayersOn = input.judgesLayersRuleEnabled === true;
+  const conseqOn =
+    input.judgesLeftOutLayersConsequenceEnabled !== undefined
+      ? input.judgesLeftOutLayersConsequenceEnabled === true
+      : judgesLeftOutLayersConsequenceEnabled();
   const rules1To4 = buildWaveBjLedgerRules1To4Lines({
     stmtOn: stmtOn,
     partAOn: partAOn,
     isCall2: false,
     judgesLayersRuleEnabled: judgesLayersOn,
+    judgesLeftOutLayersConsequenceEnabled: conseqOn,
   });
+  const stmtPrefix = stmtOn
+    ? conseqOn
+      ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4.replace(
+          '"l4":"..."',
+          '"links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."',
+        )
+      : PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4
+    : '';
 
   const sysText = [
     JUDGES_NOTICE,
@@ -1231,7 +1281,7 @@ export function buildVerdictLedgerJudgeMessages(
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
     '{' +
-      (stmtOn ? PHASE1_STATEMENT_REPLY_FORM_PREFIX_S4 : '') +
+      stmtPrefix +
       (judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS) +
       '}',
     ...(neutralReports.length ? ['', 'NEUTRAL RECORD REPORTS:', ...neutralReports] : []),
@@ -1471,11 +1521,17 @@ export function formatPhase2ConcedeDefectLine(
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
 ): string {
   const maxRule = role === 'judge' ? JUDGE_L4_MAX_CHARS_RULE : L4_MAX_CHARS_RULE;
+  const effectiveB3Layers = judgesLeftOutLayersConsequenceEnabled()
+    ? `${B3_LAYERS_PART} ${VERBATIM_LINKS_RULE_LINE}`
+    : B3_LAYERS_PART;
+  const effectiveB3Entry = judgesLeftOutLayersConsequenceEnabled()
+    ? `${B3_ENTRY_PART} ${VERBATIM_LINKS_RULE_LINE}`
+    : B3_ENTRY_PART;
   const clause =
     d.code === 'MISSING_CONCEDE_ANSWER'
-      ? B3_ENTRY_PART
+      ? effectiveB3Entry
       : d.code === 'MISSING_CONCEDE_LAYERS'
-        ? `${B3_LAYERS_PART} ${maxRule}`
+        ? `${effectiveB3Layers} ${maxRule}`
         : d.code === 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
           ? B3_ACK_PART
           : `${B3_COUNT_PART} ${B3_ACK_PART}`;
@@ -1501,7 +1557,11 @@ export function buildPhase2JudgeCall1Messages(
   cfg: Pick<
     BadTestimonyDashboardConfig,
     'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
-  > & { violationStatementsEnabled?: boolean; statementEnabled?: boolean },
+  > & {
+    violationStatementsEnabled?: boolean;
+    statementEnabled?: boolean;
+    judgesLeftOutLayersConsequenceEnabled?: boolean;
+  },
   positionsPageBlock = '',
 ): Array<{ role: string; content: string }> {
   const neutralReports: string[] = [];
@@ -1524,17 +1584,24 @@ export function buildPhase2JudgeCall1Messages(
     : '';
 
   // Rev 2 Item 18: gate Call 1 JSON reply shape strictly by active switches.
+  const conseqOn =
+    cfg.judgesLeftOutLayersConsequenceEnabled !== undefined
+      ? cfg.judgesLeftOutLayersConsequenceEnabled === true
+      : input.judgesLeftOutLayersConsequenceEnabled !== undefined
+        ? input.judgesLeftOutLayersConsequenceEnabled === true
+        : judgesLeftOutLayersConsequenceEnabled();
+  const c1Layers = judgeLayersFormJson(conseqOn, true);
   const call1JsonParts: string[] = [];
   if (ackOn) {
     call1JsonParts.push(
-      '"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"num":2,"against":"YES|NO","reason":"..."}]',
+      `"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...",${c1Layers}},{"num":2,"against":"YES|NO","reason":"..."}]`,
     );
   }
   if (stmtOn) {
     call1JsonParts.push(
       cfg.statementHeldAgainstGradesEnabled
-        ? '"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE","round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]'
-        : '"statement":[{"side":"DEFENDER","point":"STRONGEST","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
+        ? `"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...",${c1Layers}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE","round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},${c1Layers}}]`
+        : `"statement":[{"side":"DEFENDER","point":"STRONGEST","round":"CR1","line":"...",${c1Layers}}]`,
     );
   }
 
@@ -1557,6 +1624,7 @@ export function buildPhase2JudgeCall1Messages(
     ...(stmtRule ? ['', stmtRule] : []),
     '',
     PHASE2_A3_COMPACTNESS_NEW,
+    ...(conseqOn ? [VERBATIM_LINKS_RULE_LINE] : []),
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
     '{' + call1JsonParts.join(',') + '}',
@@ -1597,17 +1665,26 @@ export function buildPhase2JudgeCall2UserPrompt(
   cfg: Pick<
     BadTestimonyDashboardConfig,
     'acknowledgmentEnabled' | 'statementHeldAgainstGradesEnabled' | 'concedeByCountEnabled'
-  > & { violationStatementsEnabled?: boolean; judgesLayersRuleEnabled?: boolean },
+  > & {
+    violationStatementsEnabled?: boolean;
+    judgesLayersRuleEnabled?: boolean;
+    judgesLeftOutLayersConsequenceEnabled?: boolean;
+  },
 ): string {
   const sealedJson = JSON.stringify(sealedStatement, null, 2);
   const sealedBlock = PHASE2_S3_SEALED_ECHO.replace('<the four points, whole>', () => sealedJson);
   const n5Active = Boolean(cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled);
   const insp = buildJudgesInspectionBlock(n5Active);
   const judgesLayersOn = cfg.judgesLayersRuleEnabled === true;
+  const conseqOn =
+    cfg.judgesLeftOutLayersConsequenceEnabled !== undefined
+      ? cfg.judgesLeftOutLayersConsequenceEnabled === true
+      : judgesLeftOutLayersConsequenceEnabled();
   const rules1To4 = buildWaveBjLedgerRules1To4Lines({
     isCall2: true,
     phase2AckOn: Boolean(cfg.acknowledgmentEnabled),
     judgesLayersRuleEnabled: judgesLayersOn,
+    judgesLeftOutLayersConsequenceEnabled: conseqOn,
   });
 
   const parts: string[] = [];
@@ -1631,15 +1708,16 @@ export function buildPhase2JudgeCall2UserPrompt(
   }
 
   // Rev 2 Item 18 + Item 1: switch-gated prefix + full adverse-grade WAVE_BJ_LEDGER_JSON_FIELDS
+  const c2Layers = judgeLayersFormJson(conseqOn, true);
   const call2JsonParts: string[] = [];
   if (cfg.concedeByCountEnabled) {
     call2JsonParts.push(
-      '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
+      `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],${c2Layers}}]`,
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
     call2JsonParts.push(
-      '"statement_answers":[{"side":"DEFENDER","point":"WEAKEST","id":"D2","grade":"UNFOOTED_L4","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]',
+      `"statement_answers":[{"side":"DEFENDER","point":"WEAKEST","id":"D2","grade":"UNFOOTED_L4",${c2Layers}}]`,
     );
   }
   call2JsonParts.push(judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS);
@@ -1788,10 +1866,21 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
       return `ITEM ${f.item_id} (${f.kind}) | YOUR GRADE: ${f.current_grade} | OVERSIGHT VERDICT: ${f.verdict}\nREASON: ${f.reason}\nLAYERS: ${ly}`;
     })
     .join('\n\n');
-  const body = PHASE2_V5_FINDING_PROMPT.replace(
+  let body = PHASE2_V5_FINDING_PROMPT.replace(
     '<each finding, whole: the item, your grade, Oversight\'s verdict, reason and layers>',
     () => formatted,
   );
+  if (judgesLeftOutLayersConsequenceEnabled()) {
+    body = body
+      .replace(
+        '\nWrite ONLY what is owed above',
+        `\n${VERBATIM_LINKS_RULE_LINE}\nWrite ONLY what is owed above`,
+      )
+      .replace(
+        '"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}',
+        judgeLayersFormJson(true, false),
+      );
+  }
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
 }
 
@@ -1804,25 +1893,35 @@ export function buildJudgeLayersSendBackPrompt(
   missingItems: JudgeLayersMissingItem[],
   n5Active = false,
   wholeVerseKjvBlock?: string,
+  opts?: { consequenceEnabled?: boolean; isSecondJudging?: boolean },
 ): string {
+  const conseqOn = opts?.consequenceEnabled ?? judgesLeftOutLayersConsequenceEnabled();
   const itemLines = missingItems.map((m, idx) => {
     const metaParts = [m.side, m.verse].filter(Boolean).join(' ');
     const meta = metaParts ? ` (${metaParts})` : '';
     return `${idx + 1}. ${m.id}${meta} [grade: ${m.grade}]: ${m.reason}`;
   });
   const kjvSection = wholeVerseKjvBlock && wholeVerseKjvBlock.trim() ? ['', wholeVerseKjvBlock.trim()] : [];
+  const consequenceLines = conseqOn
+    ? [
+        opts?.isSecondJudging === true
+          ? JUDGES_LAYERS_PLACE2_SECOND_JUDGING_LINE
+          : JUDGES_LAYERS_PLACE2_FIRST_JUDGING_LINE,
+      ]
+    : [];
   return [
     JUDGES_NOTICE,
     '',
     buildJudgesInspectionBlock(n5Active),
     '',
-    JUDGES_LAYERS_RULE_240,
+    getEffectiveJudgesLayersRule240(conseqOn),
     '',
     'The following decision ID(s) in your reply are missing required `layers` or `links`:',
     ...itemLines,
     ...kjvSection,
     '',
     'Return ONLY `layers` for the exact decision ID(s) listed above. Your grades stay as given; do not change any grade and do not add other IDs.',
+    ...consequenceLines,
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
     '{"items":[{"id":"<exact ID>","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<decision, <=240 char>"}}]}',
   ].join('\n');
@@ -1940,6 +2039,8 @@ export function buildReconsiderationUserPrompt(
     : '';
 
   const useN5 = n5Active !== undefined ? n5Active : phase2Notice;
+  const conseqOn = judgesLeftOutLayersConsequenceEnabled();
+  const reconLayers = judgeLayersFormJson(conseqOn, false);
   return [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -1953,13 +2054,14 @@ export function buildReconsiderationUserPrompt(
     '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     '- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).',
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
+    ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
     alarmNote,
     'DISAGREEING ITEMS:',
     diffLines || '(none -- 0 vs 0 Alarm review only)',
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
-    '{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
+    `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${reconLayers},"reason":"..."}]}`,
   ].join('\n');
 }
 
@@ -2073,7 +2175,11 @@ export function buildFinalOversightMessages(
     p2Ack || p2Concede || p2Viol
       ? '{' +
         (p2Ack ? '"dashboard_acknowledgment":[...],' : '') +
-        (p2Concede ? '"concede_answers":[...],' : '') +
+        (p2Concede
+          ? judgesLeftOutLayersConsequenceEnabled()
+            ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
+            : '"concede_answers":[...],'
+          : '') +
         (p2Viol ? '"violation_reviews":[{"seat":"...","num":1,"verdict":"UPHELD|NOT UPHELD","reason":"..."}],' : '') +
         '"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
       : '{"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',

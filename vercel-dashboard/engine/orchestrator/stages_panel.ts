@@ -1,5 +1,6 @@
 import {
   applyReadersLayersRule,
+  coerceLinksToObject,
   ENFORCER_L2_SPEC_LINE,
   listDecisionsWithoutLayers,
   readersLayersRuleEnabled,
@@ -161,8 +162,12 @@ import { md5Hex } from '../core/text_utils.ts';
 import {
   applyJudgeLayersSendBackReply,
   applyJudgeOversightAnswers,
+  applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
   applyTempLayerStatementReply,
+  completeExactKjvExcerptsInLedger,
+  countNotEnteredNoLayers,
+  countSubstantiveLowerLayers,
   deriveSeatOutcome,
   diffLedgerAgainstReference,
   expandVerseRangesInText,
@@ -171,6 +176,9 @@ import {
   filterCentralEnforcerReference,
   findJudgeDecisionsMissingLayers,
   findTempLayerStatementTargets,
+  hasValidLayerLinks,
+  isSubstantiveLayerValue,
+  judgesLeftOutLayersConsequenceEnabled,
   mergeLedgerPreservingEarlierValidGrades,
   mergeStatementEntries,
   normalizeWaveBjGradeByKind,
@@ -251,6 +259,7 @@ import {
   type Phase2CommitmentFlags,
   JUDGES_NOTICE,
   JUDGES_INSPECTION,
+  VERBATIM_LINKS_RULE_LINE,
   buildVerdictLedgerRetryUserPrompt,
   injectEnforcerFourLayerCoreIntoMessages,
   injectEnforcerPostureTurns,
@@ -1057,7 +1066,9 @@ function buildSeatJudgeMessages(
       hasApprovedPartAPrompts(cp.bad_testimony_dashboard.config),
   );
   const statementActive = dashCfg.statementEnabled === true;
-  const judgesLayersActive = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+  const judgesLayersCfg = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
+  const judgesLayersActive = judgesLayersCfg.enabled;
+  const judgesLayersConseqOn = judgesLayersCfg.consequence_enabled;
   const judgeInput = {
     topic: cp.request.topic,
     rounds: cp.rounds,
@@ -1075,6 +1086,7 @@ function buildSeatJudgeMessages(
     statementEnabled: statementActive,
     partAEnabled: partAActive,
     ...(judgesLayersActive ? { judgesLayersRuleEnabled: true } : {}),
+    ...(judgesLayersConseqOn ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
   };
 
   // Draft 11 Slice (b): when two-call switches are ON (`acknowledgmentEnabled || statementHeldAgainstGradesEnabled`),
@@ -1093,7 +1105,15 @@ function buildSeatJudgeMessages(
       judgeKjvMap,
       judgeLexMap,
     );
-    const call1Msgs = buildPhase2JudgeCall1Messages(judgeInput, checklist, dashCfg, positionsPageBlock);
+    const call1Msgs = buildPhase2JudgeCall1Messages(
+      judgeInput,
+      checklist,
+      {
+        ...dashCfg,
+        ...(judgesLayersConseqOn ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
+      },
+      positionsPageBlock,
+    );
     return wholeVerseBlock ? upsertJudgesWholeVerseBlockInMessages(call1Msgs, wholeVerseBlock) : call1Msgs;
   }
 
@@ -1301,6 +1321,16 @@ function buildWithdrawnOnlyLinesBySide(
  * (`SAME REASON` / `DID NOT ACKNOWLEDGE`), `OVERSIGHT ANSWERS (V5)`, and `THE JUDGE'S RECORD` (`S7`)
  * whenever Phase II switches are ON (leaving switch-OFF rendering 100% byte-identical).
  */
+/**
+ * Counts removed panel seats that qualify for alternate replacement.
+ * `WALL-17748` / `WALL-17653 #2(f)`: a seat left out for missing layers
+ * (`not_counted_missing_layers === true`) is NEVER replaced by an alternate;
+ * the remaining 2 seats decide (or NO VERDICT if they differ / fewer than 2 remain).
+ */
+function countRemovedSeatsNeedingAlternate(outcomes: JudgeSeatOutcome[]): number {
+  return (outcomes || []).filter(j => j && j.removed === true && j.not_counted_missing_layers !== true).length;
+}
+
 function renderSeatLedgerWithPhase2Extras(
   cp: DebateCheckpoint,
   seat: string,
@@ -1311,6 +1341,9 @@ function renderSeatLedgerWithPhase2Extras(
   call1SendbackPass?: number,
   tempLayerStatements?: TempLayerStatementSeatReport | null,
   layersSendBack?: JudgeLayersSendBackReport | null,
+  conseqExtras?: {
+    notCountedMissingLayersLine?: string | null;
+  },
 ): string {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const existingOutcome =
@@ -1322,11 +1355,16 @@ function renderSeatLedgerWithPhase2Extras(
     tempLayerStatements !== undefined ? tempLayerStatements : (existingOutcome?.temp_layer_statements ?? null);
   const resolvedLayersSb =
     layersSendBack !== undefined ? layersSendBack : (existingOutcome?.layers_sendback ?? null);
+  const resolvedNotCountedLine =
+    conseqExtras?.notCountedMissingLayersLine !== undefined
+      ? conseqExtras.notCountedMissingLayersLine
+      : (existingOutcome?.not_counted_missing_layers_line ?? null);
   if (!isPhase2JudgesActive(dashCfg)) {
-    return resolvedTempStmts || resolvedLayersSb
+    return resolvedTempStmts || resolvedLayersSb || resolvedNotCountedLine
       ? renderLedgerMarkdown(seat, ledger, derived, {
           ...(resolvedTempStmts ? { tempLayerStatements: resolvedTempStmts } : {}),
           ...(resolvedLayersSb ? { layersSendBack: resolvedLayersSb } : {}),
+          ...(resolvedNotCountedLine ? { notCountedMissingLayersLine: resolvedNotCountedLine } : {}),
         })
       : renderLedgerMarkdown(seat, ledger, derived);
   }
@@ -1348,6 +1386,7 @@ function renderSeatLedgerWithPhase2Extras(
     ...(oversightAnswers && oversightAnswers.length > 0 ? { oversightAnswers } : {}),
     ...(resolvedTempStmts ? { tempLayerStatements: resolvedTempStmts } : {}),
     ...(resolvedLayersSb ? { layersSendBack: resolvedLayersSb } : {}),
+    ...(resolvedNotCountedLine ? { notCountedMissingLayersLine: resolvedNotCountedLine } : {}),
   });
 }
 
@@ -2095,6 +2134,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       let engineFaults: string[] = [];
 
       try {
+        const step2ConvKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${seatCfg.seat}`;
         const retryRes = await transports.llm.call({
           stage: `${stageLabel}_STEP2_RETRY`,
           seat: seatCfg.seat,
@@ -2103,8 +2143,8 @@ export async function runWaveBjStep2RetryInFreshStep(
           max_tokens: seatMaxTokens(seatCfg),
           timeout_ms: PANEL_CALL_TIMEOUT_MS,
           stepDeadlineMs,
-          cache_key: `${cp.run_token}:judge:${seatCfg.seat}`,
-          conv_id: `${cp.run_token}:judge:${seatCfg.seat}`,
+          cache_key: step2ConvKey,
+          conv_id: step2ConvKey,
           messages: retryMsgs,
         });
         costs.push(toCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
@@ -2866,6 +2906,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
   transports: OrchestratorTransports,
   stageLabel: string,
   stepDeadlineMs: number,
+  opts?: { isSecondJudging?: boolean; consequenceEnabled?: boolean },
 ): Promise<{
   updatedOutcomes: JudgeSeatOutcome[];
   costs: CallCostEntry[];
@@ -2874,6 +2915,9 @@ export async function runWaveBjLayersSendBackForOutcomes(
 }> {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
+  const layersCfg = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
+  const conseqOn = opts?.consequenceEnabled ?? layersCfg.consequence_enabled;
+  const isSecondJudging = opts?.isSecondJudging === true;
   const addedCosts: CallCostEntry[] = [];
   const addedLogs: EnforcerLogEntry[] = [];
   let ranCount = 0;
@@ -2889,10 +2933,46 @@ export async function runWaveBjLayersSendBackForOutcomes(
       const preEngineFaults: string[] = [...preHydrated.engineFaults];
       const missingItems = findJudgeDecisionsMissingLayers(j.verdict_ledger, {
         rounds: cp.rounds,
+        checklist: cp.canonical_checklist,
         kjvCheckFn: preKjvCheck,
         engineFaults: preEngineFaults,
+        consequenceEnabled: conseqOn,
+        includeConcedeAnswers: conseqOn,
       });
-      if (missingItems.length === 0) return j;
+      if (missingItems.length === 0) {
+        if (conseqOn) {
+          const completedLedger = completeExactKjvExcerptsInLedger(
+            j.verdict_ledger,
+            preHydrated.kjvMap,
+            preKjvCheck,
+          );
+          if (completedLedger !== j.verdict_ledger) {
+            const derivedClean =
+              j.derived_outcome ||
+              deriveSeatOutcome(completedLedger, buildWaveBjDeriveSeatOptions(cp, completedLedger));
+            const renderedClean = renderSeatLedgerWithPhase2Extras(
+              cp,
+              j.seat,
+              completedLedger,
+              derivedClean,
+              j.phase2_judge_record ?? undefined,
+              undefined,
+              j.phase2_call1_sendback_pass,
+              j.temp_layer_statements ?? null,
+              j.layers_sendback ?? null,
+              {
+                notCountedMissingLayersLine: j.not_counted_missing_layers_line ?? null,
+              },
+            );
+            return {
+              ...j,
+              raw_text: renderedClean,
+              verdict_ledger: completedLedger,
+            };
+          }
+        }
+        return j;
+      }
       ranCount++;
 
       const seatCfg = findSeatConfig(cp, j.seat) || {
@@ -2902,36 +2982,83 @@ export async function runWaveBjLayersSendBackForOutcomes(
       };
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       const wholeVerseBlock = formatJudgesWholeVerseKjvBlock(judgeCitedRefs, preHydrated.kjvMap);
-      const prompt = buildJudgeLayersSendBackPrompt(missingItems, n5Active, wholeVerseBlock);
+      const prompt = buildJudgeLayersSendBackPrompt(missingItems, n5Active, wholeVerseBlock, {
+        consequenceEnabled: conseqOn,
+        isSecondJudging,
+      });
       const msgs = [...baseThread, { role: 'user', content: prompt }];
-      const t0 = Date.now();
+      const cacheKeyBase = isSecondJudging ? `${cp.run_token}:judge2:${j.seat}` : `${cp.run_token}:judge:${j.seat}`;
       let rawReply = '';
       let callError: string | null = null;
       let threadAfter = baseThread;
 
-      try {
-        const res = await transports.llm.call({
-          stage: stageLabel,
-          seat: j.seat,
-          fam: j.fam,
-          model: j.api_model,
-          max_tokens: seatMaxTokens(seatCfg),
-          timeout_ms: PANEL_CALL_TIMEOUT_MS,
-          stepDeadlineMs,
-          cache_key: `${cp.run_token}:judge:${j.seat}`,
-          conv_id: `${cp.run_token}:judge:${j.seat}`,
-          messages: msgs,
-        });
-        addedCosts.push(toCallCostEntry(stageLabel, j.seat, j.api_model, res));
-        rawReply = String(res.text || '');
-        if (rawReply.trim()) {
-          threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
+      const maxAttempts = conseqOn ? 2 : 1;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const attemptStage = attempt === 1 ? stageLabel : `${stageLabel}_RETRY`;
+        const t0 = Date.now();
+        callError = null;
+        try {
+          const res = await transports.llm.call({
+            stage: attemptStage,
+            seat: j.seat,
+            fam: j.fam,
+            model: j.api_model,
+            max_tokens: seatMaxTokens(seatCfg),
+            timeout_ms: PANEL_CALL_TIMEOUT_MS,
+            stepDeadlineMs,
+            cache_key: cacheKeyBase,
+            conv_id: cacheKeyBase,
+            messages: msgs,
+          });
+          addedCosts.push(toCallCostEntry(attemptStage, j.seat, j.api_model, res));
+          rawReply = String(res.text || '');
+          if (rawReply.trim()) {
+            threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
+            break;
+          }
+          callError = 'empty layers send-back reply';
+        } catch (err) {
+          callError = err instanceof Error ? err.message : String(err);
+          addedCosts.push(
+            toFailedCallCostEntry(attemptStage, j.seat, j.api_model, Date.now() - t0, callError),
+          );
         }
-      } catch (err) {
-        callError = err instanceof Error ? err.message : String(err);
-        addedCosts.push(
-          toFailedCallCostEntry(stageLabel, j.seat, j.api_model, Date.now() - t0, callError),
-        );
+      }
+
+      // WALL-17653 #2(e) + WALL-17751 #1 + WALL-17755 #5: when consequence switch is ON and both
+      // send-back attempts fail, mark as NOT COMPLETE with its reason and NO result word (HELD/BROKEN),
+      // treated as a failed judge rather than left-out layers.
+      if (conseqOn && callError) {
+        const heldReason = `NOT COMPLETE: layers send-back failed twice (${callError.slice(0, 180)})`;
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: j.api_model,
+          kind: 'sendback',
+          rule: 'JUDGES-LAYERS-SENDBACK',
+          item: missingItems.map(m => m.id).join(',').slice(0, 200),
+          cure_status: 'NOT_COMPLETE',
+          cure_reason: heldReason,
+          prompt_sent: prompt.slice(0, 4000),
+          reply_error: callError,
+          at: new Date().toISOString(),
+        });
+        return {
+          ...j,
+          removed: true,
+          layers_sendback_held: true,
+          not_counted_missing_layers: false,
+          not_counted_missing_layers_line: null,
+          framework_verdict: 'UNKNOWN',
+          verdict_tag: 'UNKNOWN',
+          engine_result_word: null,
+          derived_outcome: null,
+          raw_text: heldReason,
+          first_judging_sheet: j.first_judging_sheet || String(j.raw_text || ''),
+          failed_stage: stageLabel,
+          removed_reason: heldReason,
+        };
       }
 
       // Hydrate KJV rows for any newly supplied l1 verses before re-checking completeness.
@@ -2942,11 +3069,28 @@ export async function runWaveBjLayersSendBackForOutcomes(
           probeLinks.push({ id: idKey, side: 'DEFENDER', status: 'STANDS', layers: ly });
         }
       }
-      const postHydrated = await hydrateWaveBjKjvMap(
+      const postHydratedRaw = await hydrateWaveBjKjvMap(
         cp,
-        [{ links: probeLinks, answer_checks: [], collisions: [] }],
+        [
+          {
+            links: probeLinks,
+            answer_checks: j.verdict_ledger.answer_checks || [],
+            collisions: j.verdict_ledger.collisions || [],
+            ...(Array.isArray(j.verdict_ledger.concede_answers)
+              ? { concede_answers: j.verdict_ledger.concede_answers }
+              : {}),
+          },
+        ],
         transports,
       );
+      const mergedKjvMap = new Map<string, string>(preHydrated.kjvMap);
+      for (const [k, v] of postHydratedRaw.kjvMap.entries()) mergedKjvMap.set(k, v);
+      const postHydrated: HydratedWaveBjKjv = {
+        kjvMap: mergedKjvMap,
+        hydrateFailed: preHydrated.hydrateFailed || postHydratedRaw.hydrateFailed,
+        hydrateAttempted: preHydrated.hydrateAttempted || postHydratedRaw.hydrateAttempted,
+        engineFaults: [...postHydratedRaw.engineFaults],
+      };
       const postKjvCheck = buildWaveBjKjvCheckFn(cp, postHydrated);
       const postEngineFaults: string[] = [...postHydrated.engineFaults];
 
@@ -2956,9 +3100,12 @@ export async function runWaveBjLayersSendBackForOutcomes(
         missingItems,
         rawReply,
         rounds: cp.rounds,
+        checklist: cp.canonical_checklist,
         kjvCheckFn: postKjvCheck,
         engineFaults: postEngineFaults,
         error: callError,
+        consequenceEnabled: conseqOn,
+        includeConcedeAnswers: conseqOn,
       });
 
       for (const ef of [...preEngineFaults, ...postEngineFaults]) {
@@ -2976,7 +3123,65 @@ export async function runWaveBjLayersSendBackForOutcomes(
         });
       }
 
-      // HARD RULE (`WALL-17360 #5(b)`): keep the judge's exact derived vote/standings 100% unchanged.
+      if (conseqOn) {
+        const conseq = applyJudgesLeftOutLayersConsequence({
+          ledger: applied.ledger,
+          deriveOpts: buildWaveBjDeriveSeatOptions(cp, applied.ledger),
+          rounds: cp.rounds,
+          checklist: cp.canonical_checklist,
+          kjvMap: postHydrated.kjvMap,
+          kjvCheckFn: postKjvCheck,
+          engineFaults: postEngineFaults,
+        });
+        const rendered = renderSeatLedgerWithPhase2Extras(
+          cp,
+          j.seat,
+          conseq.ledger,
+          conseq.derived,
+          j.phase2_judge_record ?? undefined,
+          undefined,
+          j.phase2_call1_sendback_pass,
+          j.temp_layer_statements ?? null,
+          applied.report,
+          {
+            notCountedMissingLayersLine: conseq.notCountedLine,
+          },
+        );
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: j.api_model,
+          kind: 'sendback',
+          rule: 'JUDGES-LAYERS-SENDBACK',
+          item: applied.report.target_ids.join(',').slice(0, 200),
+          cure_status: conseq.notEnteredItems.length === 0 ? 'FILLED' : 'NOT_ENTERED_NO_LAYERS',
+          cure_reason:
+            `targets=${applied.report.target_ids.length}, filled=${applied.report.filled_ids.length}, not_entered=${conseq.notEnteredItems.length}` +
+            (conseq.notCountedLine ? ` | ${conseq.notCountedLine}` : ''),
+          prompt_sent: prompt.slice(0, 4000),
+          full_reply: rawReply.slice(0, 4000),
+          at: new Date().toISOString(),
+        });
+        return {
+          ...j,
+          raw_text: rendered,
+          verdict_ledger: conseq.ledger,
+          derived_outcome: conseq.derived,
+          verdict_tag: conseq.derived.verdict_tag,
+          framework_verdict: conseq.derived.verdict_tag,
+          defense_standing: conseq.derived.defense_standing,
+          challenge_standing: conseq.derived.challenge_standing,
+          conceded_links: conseq.derived.conceded_links,
+          challenger_conceded_links: conseq.derived.challenger_conceded_links,
+          engine_result_word: conseq.derived.result_word,
+          layers_sendback: applied.report,
+          not_counted_missing_layers_line: conseq.notCountedLine,
+          conversation_messages: threadAfter,
+        };
+      }
+
+      // HARD RULE (`WALL-17360 #5(b)`): when consequence switch is OFF, keep the judge's exact derived vote/standings 100% unchanged.
       const derived =
         j.derived_outcome || deriveSeatOutcome(applied.ledger, buildWaveBjDeriveSeatOptions(cp, applied.ledger));
       const rendered = renderSeatLedgerWithPhase2Extras(
@@ -3025,39 +3230,651 @@ export async function runWaveBjLayersSendBackForOutcomes(
   return { updatedOutcomes, costs: addedCosts, logs: addedLogs, ranCount };
 }
 
+/**
+ * Whole-debate clean-conversation second judging (`WALL-17653 #2(c)-(f)`, gated behind
+ * `JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED=true`): runs ONCE per seat that still has
+ * >=1 unlayered ruling (`NOT ENTERED: NO LAYERS`) after its first layers send-back.
+ * - Starts from a brand-new conversation (zero first-sheet content shown; distinct cache/conv key).
+ * - Retries any failed/timed-out/unreadable LLM call ONCE; two failures -> NOT COMPLETE (no result word).
+ * - Runs its own 1 layers send-back (second-judging wording, retry-once on failure).
+ * - If 0 unlayered rulings remain -> second judging stands; first sheet stored strictly in dedicated
+ *   `first_judging_sheet` field (NEVER inside `raw_text` / `verdict_raw`).
+ * - If >=1 unlayered rulings STILL remain -> seat result is NOT COUNTED (`removed: true`,
+ *   `not_counted_missing_layers: true`) with `"NOT COUNTED: <n> RULINGS WITHOUT LAYERS: ..."`.
+ */
+export async function runSecondJudgingForUnlayeredOutcomes(
+  cp: DebateCheckpoint,
+  outcomes: JudgeSeatOutcome[],
+  transports: OrchestratorTransports,
+  stagePrefix: string,
+  stepDeadlineMs: number,
+): Promise<{
+  updatedOutcomes: JudgeSeatOutcome[];
+  updatedDashboard: BadTestimonyDashboardState | undefined;
+  costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
+  ranCount: number;
+}> {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const twoCall = isPhase2TwoCallActive(dashCfg);
+  const addedCosts: CallCostEntry[] = [];
+  const addedLogs: EnforcerLogEntry[] = [];
+  let ranCount = 0;
+
+  const seatsNeedingSecond = outcomes.filter(
+    j =>
+      !j.removed &&
+      !j.layers_sendback_held &&
+      !j.second_judging_used &&
+      countNotEnteredNoLayers(j.verdict_ledger) > 0,
+  );
+  if (seatsNeedingSecond.length === 0) {
+    return { updatedOutcomes: outcomes, updatedDashboard: cp.bad_testimony_dashboard, costs: [], logs: [], ranCount: 0 };
+  }
+
+  const hydratedJudgeKjv = await hydrateJudgesWholeVerseKjvMap(cp, cp.canonical_checklist, transports);
+  const updatedSealedStmts: Record<string, JudgeStatementEntry[]> = {
+    ...(cp.bad_testimony_dashboard?.phase2_sealed_statements || {}),
+  };
+  const updatedJudgeAcks: Record<string, JudgeAcknowledgmentItem[]> = {
+    ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}),
+  };
+  let dashboardMutated = false;
+
+  const cpForSecondBuild: DebateCheckpoint = {
+    ...cp,
+    request: {
+      ...cp.request,
+      judges_layers_rule: {
+        ...(cp.request?.judges_layers_rule || {}),
+        enabled: true,
+        consequence_enabled: true,
+      },
+    },
+  };
+
+  const updatedOutcomes = await Promise.all(
+    outcomes.map(async j => {
+      if (
+        j.removed ||
+        j.layers_sendback_held ||
+        j.second_judging_used ||
+        countNotEnteredNoLayers(j.verdict_ledger) === 0
+      ) {
+        return j;
+      }
+      ranCount++;
+      const firstSheet = String(j.raw_text || '');
+      const seatCfg = findSeatConfig(cp, j.seat) || {
+        seat: j.seat,
+        fam: j.fam,
+        api_model: j.api_model,
+      };
+      const existingPe = cp.posture_exchanges?.[j.seat];
+      const freshMsgs = buildSeatJudgeMessages(cpForSecondBuild, j.seat, existingPe, hydratedJudgeKjv?.kjvMap);
+      const cacheKey2 = `${cp.run_token}:judge2:${j.seat}`;
+
+      const callWithSingleRetry = async (
+        callStage: string,
+        msgsToSend: Array<{ role: string; content: string }>,
+      ): Promise<{ ok: true; text: string; finishReason: string | null } | { ok: false; error: string }> => {
+        let lastErr = '';
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const st = attempt === 1 ? callStage : `${callStage}_RETRY`;
+          const t0 = Date.now();
+          try {
+            const r = await transports.llm.call({
+              stage: st,
+              seat: j.seat,
+              fam: j.fam,
+              model: j.api_model,
+              max_tokens: seatMaxTokens(seatCfg),
+              timeout_ms: PANEL_PRIMARY_CALL_TIMEOUT_MS,
+              stepDeadlineMs,
+              cache_key: cacheKey2,
+              conv_id: cacheKey2,
+              messages: msgsToSend,
+            });
+            addedCosts.push(toCallCostEntry(st, j.seat, j.api_model, r));
+            const txt = String(r.text || '');
+            if (txt.trim() && !isTruncatedFinishReason(r.finish_reason)) {
+              return { ok: true, text: txt, finishReason: r.finish_reason ?? null };
+            }
+            lastErr = !txt.trim()
+              ? 'empty second-judging reply'
+              : `truncated second-judging reply (${String(r.finish_reason || 'length')})`;
+          } catch (err) {
+            lastErr = err instanceof Error ? err.message : String(err);
+            addedCosts.push(toFailedCallCostEntry(st, j.seat, j.api_model, Date.now() - t0, lastErr));
+          }
+        }
+        return { ok: false, error: lastErr || 'second judging call failed twice' };
+      };
+
+      let gradeReplyText = '';
+      let gradeFinishReason: string | null = null;
+      let threadBeforeGrade = freshMsgs;
+      let seatCp: DebateCheckpoint = cpForSecondBuild;
+      let secondCall1Stmt: JudgeStatementEntry[] | null = null;
+      let secondCall1Ack: JudgeAcknowledgmentItem[] | null = null;
+
+      if (twoCall) {
+        const c1 = await callWithSingleRetry(`${stagePrefix}_SECOND_CALL1`, freshMsgs);
+        if (!c1.ok) {
+          const heldReason = `NOT COMPLETE: second judging Call 1 failed twice (${c1.error.slice(0, 180)})`;
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'JUDGES-SECOND-JUDGING',
+            item: 'CALL1',
+            cure_status: 'NOT_COMPLETE',
+            cure_reason: heldReason,
+            reply_error: c1.error,
+            at: new Date().toISOString(),
+          });
+          return {
+            ...j,
+            removed: true,
+            layers_sendback_held: true,
+            not_counted_missing_layers: false,
+            not_counted_missing_layers_line: null,
+            framework_verdict: 'UNKNOWN',
+            verdict_tag: 'UNKNOWN',
+            engine_result_word: null,
+            derived_outcome: null,
+            raw_text: heldReason,
+            second_judging_used: true,
+            first_judging_sheet: firstSheet,
+            failed_stage: `${stagePrefix}_SECOND_CALL1`,
+            removed_reason: heldReason,
+          };
+        }
+        const parsedC1 = parseCall1AckAndStatementJson(c1.text);
+        const sealedStmt = parsedC1?.statement || [];
+        const parsedAck = parsedC1?.dashboard_acknowledgment || [];
+        secondCall1Stmt = sealedStmt;
+        secondCall1Ack = parsedAck;
+        if (cpForSecondBuild.bad_testimony_dashboard) {
+          seatCp = {
+            ...cpForSecondBuild,
+            bad_testimony_dashboard: {
+              ...cpForSecondBuild.bad_testimony_dashboard,
+              phase2_sealed_statements: {
+                ...(cpForSecondBuild.bad_testimony_dashboard.phase2_sealed_statements || {}),
+                [j.seat]: sealedStmt,
+              },
+              phase2_judge_acknowledgments: {
+                ...(cpForSecondBuild.bad_testimony_dashboard.phase2_judge_acknowledgments || {}),
+                [j.seat]: parsedAck,
+              },
+            },
+          };
+        }
+        const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, {
+          ...dashCfg,
+          judgesLayersRuleEnabled: true,
+          judgesLeftOutLayersConsequenceEnabled: true,
+        });
+        threadBeforeGrade = [...freshMsgs, { role: 'assistant', content: c1.text }, { role: 'user', content: call2Prompt }];
+        const c2 = await callWithSingleRetry(`${stagePrefix}_SECOND_CALL2`, threadBeforeGrade);
+        if (!c2.ok) {
+          const heldReason = `NOT COMPLETE: second judging Call 2 failed twice (${c2.error.slice(0, 180)})`;
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'JUDGES-SECOND-JUDGING',
+            item: 'CALL2',
+            cure_status: 'NOT_COMPLETE',
+            cure_reason: heldReason,
+            reply_error: c2.error,
+            at: new Date().toISOString(),
+          });
+          return {
+            ...j,
+            removed: true,
+            layers_sendback_held: true,
+            not_counted_missing_layers: false,
+            not_counted_missing_layers_line: null,
+            framework_verdict: 'UNKNOWN',
+            verdict_tag: 'UNKNOWN',
+            engine_result_word: null,
+            derived_outcome: null,
+            raw_text: heldReason,
+            second_judging_used: true,
+            first_judging_sheet: firstSheet,
+            failed_stage: `${stagePrefix}_SECOND_CALL2`,
+            removed_reason: heldReason,
+          };
+        }
+        gradeReplyText = c2.text;
+        gradeFinishReason = c2.finishReason;
+      } else {
+        const cOne = await callWithSingleRetry(`${stagePrefix}_SECOND_JUDGING`, freshMsgs);
+        if (!cOne.ok) {
+          const heldReason = `NOT COMPLETE: second judging call failed twice (${cOne.error.slice(0, 180)})`;
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'JUDGES-SECOND-JUDGING',
+            item: 'ONE_CALL',
+            cure_status: 'NOT_COMPLETE',
+            cure_reason: heldReason,
+            reply_error: cOne.error,
+            at: new Date().toISOString(),
+          });
+          return {
+            ...j,
+            removed: true,
+            layers_sendback_held: true,
+            not_counted_missing_layers: false,
+            not_counted_missing_layers_line: null,
+            framework_verdict: 'UNKNOWN',
+            verdict_tag: 'UNKNOWN',
+            engine_result_word: null,
+            derived_outcome: null,
+            raw_text: heldReason,
+            second_judging_used: true,
+            first_judging_sheet: firstSheet,
+            failed_stage: `${stagePrefix}_SECOND_JUDGING`,
+            removed_reason: heldReason,
+          };
+        }
+        gradeReplyText = cOne.text;
+        gradeFinishReason = cOne.finishReason;
+      }
+
+      const eval2 = await parseAndValidateWaveBjPass1(
+        seatCp,
+        seatCfg,
+        j.role,
+        gradeReplyText,
+        threadBeforeGrade,
+        transports,
+        `${stagePrefix}_SECOND`,
+        gradeFinishReason,
+      );
+      for (const l of eval2.logs) addedLogs.push(l);
+      let secondOutcome: JudgeSeatOutcome | null = eval2.mode === 'wave_bj' && eval2.ok ? eval2.outcome : null;
+      let parseFailDetail =
+        !secondOutcome && eval2.mode === 'wave_bj' && !eval2.ok ? String(eval2.reason || 'unreadable VerdictLedger') : '';
+
+      // WALL-17748 F3 + WALL-17751 #1 + WALL-17755 #5: when 2nd judging reply is unreadable,
+      // retry ONCE; if still unreadable, mark NOT COMPLETE with its own reason and NO result word
+      // (HELD/BROKEN), treated as a failed judge rather than left-out layers.
+      if (!secondOutcome) {
+        const retryStage = `${stagePrefix}_SECOND_PARSE_RETRY`;
+        const rt0 = Date.now();
+        try {
+          const retryRes = await transports.llm.call({
+            stage: retryStage,
+            seat: j.seat,
+            fam: j.fam,
+            model: j.api_model,
+            max_tokens: seatMaxTokens(seatCfg),
+            timeout_ms: PANEL_PRIMARY_CALL_TIMEOUT_MS,
+            stepDeadlineMs,
+            cache_key: cacheKey2,
+            conv_id: cacheKey2,
+            messages: threadBeforeGrade,
+          });
+          addedCosts.push(toCallCostEntry(retryStage, j.seat, j.api_model, retryRes));
+          const retryTxt = String(retryRes.text || '');
+          if (retryTxt.trim() && !isTruncatedFinishReason(retryRes.finish_reason)) {
+            const evalRetry = await parseAndValidateWaveBjPass1(
+              seatCp,
+              seatCfg,
+              j.role,
+              retryTxt,
+              threadBeforeGrade,
+              transports,
+              retryStage,
+              retryRes.finish_reason ?? null,
+            );
+            for (const l of evalRetry.logs) addedLogs.push(l);
+            if (evalRetry.mode === 'wave_bj' && evalRetry.ok) {
+              secondOutcome = evalRetry.outcome;
+            } else if (evalRetry.mode === 'wave_bj' && !evalRetry.ok) {
+              parseFailDetail = String(evalRetry.reason || parseFailDetail || 'unreadable VerdictLedger');
+            }
+          } else {
+            parseFailDetail = !retryTxt.trim()
+              ? 'empty second-judging retry reply'
+              : `truncated second-judging retry reply (${String(retryRes.finish_reason || 'length')})`;
+          }
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          addedCosts.push(toFailedCallCostEntry(retryStage, j.seat, j.api_model, Date.now() - rt0, errMsg));
+          parseFailDetail = errMsg;
+        }
+      }
+
+      if (!secondOutcome) {
+        const notCompleteReason = `NOT COMPLETE: second judging reply unreadable after retry (${(parseFailDetail || 'no readable VerdictLedger').slice(0, 180)})`;
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: j.api_model,
+          kind: 'sendback',
+          rule: 'JUDGES-SECOND-JUDGING',
+          item: 'UNREADABLE_REPLY',
+          cure_status: 'NOT_COMPLETE',
+          cure_reason: notCompleteReason,
+          reply_error: parseFailDetail || 'unreadable VerdictLedger',
+          at: new Date().toISOString(),
+        });
+        return {
+          ...j,
+          removed: true,
+          parse_failed: true,
+          layers_sendback_held: true,
+          not_counted_missing_layers: false,
+          not_counted_missing_layers_line: null,
+          framework_verdict: 'UNKNOWN',
+          verdict_tag: 'UNKNOWN',
+          engine_result_word: null,
+          derived_outcome: null,
+          raw_text: notCompleteReason,
+          second_judging_used: true,
+          first_judging_sheet: firstSheet,
+          failed_stage: `${stagePrefix}_SECOND_PARSE_RETRY`,
+          removed_reason: notCompleteReason,
+        };
+      }
+
+      if (twoCall && secondCall1Stmt !== null && secondCall1Ack !== null) {
+        updatedSealedStmts[j.seat] = secondCall1Stmt;
+        updatedJudgeAcks[j.seat] = secondCall1Ack;
+        dashboardMutated = true;
+        secondOutcome = {
+          ...secondOutcome,
+          second_judging_used: true,
+          judge_statement: secondCall1Stmt,
+          verdict_ledger: secondOutcome.verdict_ledger
+            ? {
+                ...secondOutcome.verdict_ledger,
+                statement: secondCall1Stmt,
+                dashboard_acknowledgment: secondCall1Ack,
+              }
+            : secondOutcome.verdict_ledger,
+        };
+      } else {
+        secondOutcome = {
+          ...secondOutcome,
+          second_judging_used: true,
+        };
+      }
+
+      if (Array.isArray(secondOutcome.step2_pending_defects) && secondOutcome.step2_pending_defects.length > 0) {
+        const s2Retry = await runWaveBjStep2RetryInFreshStep(
+          seatCp,
+          [secondOutcome],
+          transports,
+          `${stagePrefix}_SECOND`,
+          stepDeadlineMs,
+        );
+        for (const c of s2Retry.costs) addedCosts.push(c);
+        for (const l of s2Retry.logs) addedLogs.push(l);
+        secondOutcome = s2Retry.updatedOutcomes[0];
+        if (!secondOutcome || secondOutcome.removed || !secondOutcome.verdict_ledger) {
+          const detail = String(secondOutcome?.removed_reason || 'Step 2 retry failed').slice(0, 180);
+          const notCompleteReason = `NOT COMPLETE: second judging failed Step 2 retry (${detail})`;
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'JUDGES-SECOND-JUDGING',
+            item: 'STEP2_RETRY',
+            cure_status: 'NOT_COMPLETE',
+            cure_reason: notCompleteReason,
+            reply_error: detail,
+            at: new Date().toISOString(),
+          });
+          return {
+            ...(secondOutcome || j),
+            removed: true,
+            layers_sendback_held: true,
+            not_counted_missing_layers: false,
+            not_counted_missing_layers_line: null,
+            framework_verdict: 'UNKNOWN',
+            verdict_tag: 'UNKNOWN',
+            engine_result_word: null,
+            derived_outcome: null,
+            raw_text: notCompleteReason,
+            second_judging_used: true,
+            first_judging_sheet: firstSheet,
+            failed_stage: `${stagePrefix}_SECOND_STEP2_RETRY`,
+            removed_reason: notCompleteReason,
+          };
+        }
+      }
+
+      // Attach first sheet in dedicated field (NEVER inside raw_text per WALL-17748 F4).
+      const secondPrepared: JudgeSeatOutcome = {
+        ...secondOutcome,
+        layers_sendback: null,
+        second_judging_used: true,
+        first_judging_sheet: firstSheet,
+      };
+      const secondLayersRes = await runWaveBjLayersSendBackForOutcomes(
+        seatCp,
+        [secondPrepared],
+        transports,
+        `${stagePrefix}_SECOND_LAYERS_SENDBACK`,
+        stepDeadlineMs,
+        { isSecondJudging: true, consequenceEnabled: true },
+      );
+      for (const c of secondLayersRes.costs) addedCosts.push(c);
+      for (const l of secondLayersRes.logs) addedLogs.push(l);
+      let afterSecond = secondLayersRes.updatedOutcomes[0];
+
+      if (afterSecond.layers_sendback_held) {
+        return {
+          ...afterSecond,
+          second_judging_used: true,
+          first_judging_sheet: firstSheet,
+        };
+      }
+
+      const stillUnentered = countNotEnteredNoLayers(afterSecond.verdict_ledger);
+      const derivedFinal =
+        afterSecond.derived_outcome ||
+        deriveSeatOutcome(afterSecond.verdict_ledger!, buildWaveBjDeriveSeatOptions(seatCp, afterSecond.verdict_ledger!));
+      if (stillUnentered === 0) {
+        const renderedStanding = renderSeatLedgerWithPhase2Extras(
+          seatCp,
+          afterSecond.seat,
+          afterSecond.verdict_ledger!,
+          derivedFinal,
+          afterSecond.phase2_judge_record ?? undefined,
+          undefined,
+          afterSecond.phase2_call1_sendback_pass,
+          afterSecond.temp_layer_statements ?? null,
+          afterSecond.layers_sendback ?? null,
+          {
+            notCountedMissingLayersLine: null,
+          },
+        );
+        addedLogs.push({
+          run_token: cp.run_token,
+          seat: j.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: j.api_model,
+          kind: 'sendback',
+          rule: 'JUDGES-SECOND-JUDGING',
+          item: 'COMPLETE',
+          cure_status: 'SECOND_JUDGING_STANDS',
+          cure_reason: 'Second judging completed with 0 unlayered rulings; first sheet preserved in dedicated field as NOT COUNTED.',
+          at: new Date().toISOString(),
+        });
+        return {
+          ...afterSecond,
+          raw_text: renderedStanding,
+          second_judging_used: true,
+          first_judging_sheet: firstSheet,
+          not_counted_missing_layers: false,
+          not_counted_missing_layers_line: null,
+        };
+      }
+
+      // >=1 rulings STILL without layers after second judging + send-back -> seat result NOT COUNTED.
+      const notCountedLine =
+        afterSecond.not_counted_missing_layers_line ||
+        `NOT COUNTED: ${stillUnentered} RULINGS WITHOUT LAYERS`;
+      const renderedNotCounted = renderSeatLedgerWithPhase2Extras(
+        seatCp,
+        afterSecond.seat,
+        afterSecond.verdict_ledger!,
+        derivedFinal,
+        afterSecond.phase2_judge_record ?? undefined,
+        undefined,
+        afterSecond.phase2_call1_sendback_pass,
+        afterSecond.temp_layer_statements ?? null,
+        afterSecond.layers_sendback ?? null,
+        {
+          notCountedMissingLayersLine: notCountedLine,
+        },
+      );
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: j.seat,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: j.api_model,
+        kind: 'sendback',
+        rule: 'JUDGES-SECOND-JUDGING',
+        item: 'NOT_COUNTED',
+        cure_status: 'NOT_COUNTED_MISSING_LAYERS',
+        cure_reason: notCountedLine,
+        at: new Date().toISOString(),
+      });
+      return {
+        ...afterSecond,
+        raw_text: renderedNotCounted,
+        removed: true,
+        not_counted_missing_layers: true,
+        not_counted_missing_layers_line: notCountedLine,
+        removed_reason: notCountedLine,
+        second_judging_used: true,
+        first_judging_sheet: firstSheet,
+      };
+    }),
+  );
+
+  const updatedDashboard: BadTestimonyDashboardState | undefined =
+    dashboardMutated && cp.bad_testimony_dashboard
+      ? {
+          ...cp.bad_testimony_dashboard,
+          phase2_sealed_statements: updatedSealedStmts,
+          phase2_judge_acknowledgments: updatedJudgeAcks,
+        }
+      : cp.bad_testimony_dashboard;
+
+  return { updatedOutcomes, updatedDashboard, costs: addedCosts, logs: addedLogs, ranCount };
+}
+
+function resolveNextAfterPanelLayers(cp: DebateCheckpoint, outcomes: JudgeSeatOutcome[]): StageId {
+  return needsTempLayerStatementsStage(cp, outcomes)
+    ? 'PANEL_TEMP_LAYER_STATEMENTS'
+    : cp.contradiction_checked
+      ? 'ENFORCERS'
+      : 'JUDGE_CONTRADICTION';
+}
+
+function hasAnySeatNeedingSecondJudging(outcomes: JudgeSeatOutcome[]): boolean {
+  return (outcomes || []).some(
+    j =>
+      !j.removed &&
+      !j.layers_sendback_held &&
+      !j.second_judging_used &&
+      countNotEnteredNoLayers(j.verdict_ledger) > 0,
+  );
+}
+
 export async function stagePanelLayersSendBack(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const resolveNext = (outcomes: JudgeSeatOutcome[]): StageId =>
-    needsTempLayerStatementsStage(cp, outcomes)
-      ? 'PANEL_TEMP_LAYER_STATEMENTS'
-      : cp.contradiction_checked
-        ? 'ENFORCERS'
-        : 'JUDGE_CONTRADICTION';
-
   const layersCfg = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
   if (!layersCfg.enabled || !isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
     return {
       ...cp,
-      stage_cursor: resolveNext(cp.panel_judgments),
+      stage_cursor: resolveNextAfterPanelLayers(cp, cp.panel_judgments),
     };
   }
 
+  const deadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const res = await runWaveBjLayersSendBackForOutcomes(
     cp,
     cp.panel_judgments,
     transports,
     'PANEL_LAYERS_SENDBACK',
-    Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS,
+    deadlineMs,
+    { consequenceEnabled: layersCfg.consequence_enabled },
   );
 
+  const finalOutcomes = res.updatedOutcomes;
+  const needsSecond = layersCfg.consequence_enabled && hasAnySeatNeedingSecondJudging(finalOutcomes);
   return {
     ...cp,
-    panel_judgments: res.updatedOutcomes,
+    panel_judgments: finalOutcomes,
     call_costs: [...cp.call_costs, ...res.costs],
     enforcer_log: [...cp.enforcer_log, ...res.logs],
-    stage_cursor: resolveNext(res.updatedOutcomes),
+    // WALL-17748 S2: run 2nd judging in its OWN dedicated step (`PANEL_LAYERS_SECOND_JUDGING`)
+    // with a fresh 720s budget (0 extra steps when switch OFF or 0 unlayered rulings remain).
+    stage_cursor: needsSecond
+      ? 'PANEL_LAYERS_SECOND_JUDGING'
+      : resolveNextAfterPanelLayers(cp, finalOutcomes),
+  };
+}
+
+/**
+ * Dedicated checkpointed `PANEL_LAYERS_SECOND_JUDGING` stage (`WALL-17748 S2`):
+ * Gives whole-debate 2nd judging (Call 1 + Call 2 / One-Call + Step 2 retry + 2nd layers send-back)
+ * its OWN fresh 720s step budget instead of sharing the `PANEL_LAYERS_SENDBACK` step.
+ */
+export async function stagePanelLayersSecondJudging(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const layersCfg = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
+  if (
+    !layersCfg.enabled ||
+    !layersCfg.consequence_enabled ||
+    !isWaveBjLedgerPanel(cp.panel_judgments, cp) ||
+    !hasAnySeatNeedingSecondJudging(cp.panel_judgments)
+  ) {
+    return {
+      ...cp,
+      stage_cursor: resolveNextAfterPanelLayers(cp, cp.panel_judgments),
+    };
+  }
+
+  const deadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const secondRes = await runSecondJudgingForUnlayeredOutcomes(
+    cp,
+    cp.panel_judgments,
+    transports,
+    'PANEL_LAYERS',
+    deadlineMs,
+  );
+  return {
+    ...cp,
+    panel_judgments: secondRes.updatedOutcomes,
+    bad_testimony_dashboard: secondRes.updatedDashboard,
+    call_costs: [...cp.call_costs, ...secondRes.costs],
+    enforcer_log: [...cp.enforcer_log, ...secondRes.logs],
+    stage_cursor: resolveNextAfterPanelLayers(cp, secondRes.updatedOutcomes),
   };
 }
 
@@ -3940,7 +4757,7 @@ export function extractLaidVersesForAnswerCheckAndComputeOmitted(
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`): Phase 3 ONLY (`E-RECON`, 1 bounded LLM phase per step with `stepDeadlineMs`).
  */
-async function runWaveBjReconPhaseForOutcomes(
+export async function runWaveBjReconPhaseForOutcomes(
   cp: DebateCheckpoint,
   outcomes: JudgeSeatOutcome[],
   transports?: OrchestratorTransports,
@@ -4022,6 +4839,7 @@ async function runWaveBjReconPhaseForOutcomes(
         [...baseThread, { role: 'user', content: userPrompt }],
         cp.bad_testimony_dashboard,
       );
+      const reconConvKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${j.seat}`;
       const t0 = Date.now();
       try {
         const res = await transports.llm.call({
@@ -4032,8 +4850,8 @@ async function runWaveBjReconPhaseForOutcomes(
           max_tokens: seatMaxTokens(seatCfg),
           timeout_ms: PANEL_CALL_TIMEOUT_MS,
           stepDeadlineMs,
-          cache_key: `${cp.run_token}:judge:${j.seat}`,
-          conv_id: `${cp.run_token}:judge:${j.seat}`,
+          cache_key: reconConvKey,
+          conv_id: reconConvKey,
           messages: msgs,
         });
         addedCosts.push(toCallCostEntry('WAVE_BJ_RECONSIDERATION', j.seat, j.api_model, res));
@@ -4062,7 +4880,6 @@ async function runWaveBjReconPhaseForOutcomes(
                 ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
                   rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
                 : undefined;
-              const lay = (o.layers && typeof o.layers === 'object' ? o.layers : undefined) as Record<string, unknown> | undefined;
               return {
                 item_id: itemId,
                 action: String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
@@ -4070,14 +4887,7 @@ async function runWaveBjReconPhaseForOutcomes(
                 ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
                 ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
                 ...(typeof o.why_not_fit === 'string' && o.why_not_fit.trim() ? { why_not_fit: o.why_not_fit.trim() } : {}),
-                layers: lay
-                  ? {
-                      l1: String(lay.l1 || '').trim(),
-                      l2: String(lay.l2 || '').trim(),
-                      l3: String(lay.l3 || '').trim(),
-                      l4: String(lay.l4 || '').trim(),
-                    }
-                  : undefined,
+                layers: parseLayersRecord(o.layers),
                 reason: o.reason ? String(o.reason).trim() : undefined,
               };
             })
@@ -4086,6 +4896,93 @@ async function runWaveBjReconPhaseForOutcomes(
           // Hotfix 2 (`v0.73.2`, `B3`): diff-restricted whole-ledger fallback (only sent diffs that changed with valid 4L)
           usedWholeLedgerFallback = true;
           parsedReplies = extractWholeLedgerReconFallback(obj, diffs, cp.canonical_checklist);
+        }
+        // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
+        // whose lower layers + l4 are already present, before refusal.
+        const reconConseqOn = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).consequence_enabled;
+        if (reconConseqOn && parsedReplies.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
+          const repliesMissingOnlyLinks = parsedReplies.filter(
+            r =>
+              r.layers &&
+              countSubstantiveLowerLayers(r.layers) >= 2 &&
+              isSubstantiveLayerValue(r.layers.l4, false) &&
+              !hasValidLayerLinks(r.layers, true),
+          );
+          if (repliesMissingOnlyLinks.length > 0) {
+            const targetIds = repliesMissingOnlyLinks.map(r => r.item_id);
+            const linksPrompt = [
+              ...(phase2Notice ? [JUDGES_NOTICE, ''] : []),
+              `The following reconsideration item(s) are missing required \`links\`: ${targetIds.join(', ')}.`,
+              VERBATIM_LINKS_RULE_LINE,
+              'Return ONLY `links` for those exact item_id(s) without changing any grade or action.',
+              'RETURN STRICT JSON AND NOTHING ELSE:',
+              '{"replies":[{"item_id":"P1","links":{"l1":"...","l2":"...","l3":"..."}}]}',
+            ].join('\n');
+            const currentThread = threadsBySeat.get(j.seat) || [...msgs, { role: 'assistant', content: res.text }];
+            const linksMsgs = [...currentThread, { role: 'user', content: linksPrompt }];
+            const lT0 = Date.now();
+            try {
+              const linksRes = await transports.llm.call({
+                stage: 'WAVE_BJ_RECONSIDERATION_LINKS_SENDBACK',
+                seat: j.seat,
+                fam: j.fam,
+                model: j.api_model,
+                max_tokens: seatMaxTokens(seatCfg),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs,
+                cache_key: reconConvKey,
+                conv_id: reconConvKey,
+                messages: linksMsgs,
+              });
+              addedCosts.push(toCallCostEntry('WAVE_BJ_RECONSIDERATION_LINKS_SENDBACK', j.seat, j.api_model, linksRes));
+              threadsBySeat.set(j.seat, [...linksMsgs, { role: 'assistant', content: linksRes.text }]);
+              const linksObj = parseWaveBjJsonObject(linksRes.text);
+              const rawLinksList = Array.isArray(linksObj?.replies)
+                ? linksObj.replies
+                : Array.isArray(linksObj?.items)
+                  ? linksObj.items
+                  : [];
+              const linksById = new Map<string, Record<string, string>>();
+              for (const rawItem of rawLinksList) {
+                if (!rawItem || typeof rawItem !== 'object') continue;
+                const rec = rawItem as Record<string, unknown>;
+                const idKey = String(rec.item_id || rec.id || '').trim().toUpperCase();
+                if (!idKey) continue;
+                const nestedLayers = parseLayersRecord(rec.layers);
+                const candidateLinks = coerceLinksToObject(nestedLayers?.links ?? rec.links);
+                if (candidateLinks) linksById.set(idKey, candidateLinks);
+              }
+              parsedReplies = parsedReplies.map(r => {
+                const patch = linksById.get(r.item_id.trim().toUpperCase());
+                return patch && r.layers ? { ...r, layers: { ...r.layers, links: patch } } : r;
+              });
+              addedLogs.push({
+                run_token: cp.run_token,
+                seat: j.seat,
+                seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+                judge_model: j.api_model,
+                kind: 'sendback',
+                rule: 'E-RECON-LINKS-SENDBACK',
+                item: targetIds.join(',').slice(0, 200),
+                cure_status: linksById.size > 0 ? 'FILLED' : 'NO_LINKS_RETURNED',
+                cure_reason: `Sent 1-shot links send-back for ${targetIds.length} item(s); filled=${linksById.size}`,
+                prompt_sent: linksPrompt.slice(0, 4000),
+                full_reply: String(linksRes.text || '').slice(0, 4000),
+                at: new Date().toISOString(),
+              });
+            } catch (linksErr) {
+              const lMsg = linksErr instanceof Error ? linksErr.message : String(linksErr);
+              addedCosts.push(
+                toFailedCallCostEntry(
+                  'WAVE_BJ_RECONSIDERATION_LINKS_SENDBACK',
+                  j.seat,
+                  j.api_model,
+                  Date.now() - lT0,
+                  lMsg,
+                ),
+              );
+            }
+          }
         }
         repliesBySeat[j.seat] = parsedReplies;
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
@@ -5062,7 +5959,7 @@ async function runWaveBjReconsiderationAndOversight(
       transports,
     );
     const allCosts = [...mergedCosts, ...ov.costs];
-    const removedCount = ov.updatedOutcomes.filter(j => j.removed).length;
+    const removedCount = countRemovedSeatsNeedingAlternate(ov.updatedOutcomes);
     const hasPendingV5 = Boolean(
       ov.pendingOversightFindingsBySeat && Object.keys(ov.pendingOversightFindingsBySeat).length > 0,
     );
@@ -5102,7 +5999,7 @@ async function runWaveBjReconsiderationAndOversight(
     transports,
   );
   const allCosts = [...cp.call_costs, ...ov.costs];
-  const removedCount = ov.updatedOutcomes.filter(j => j.removed).length;
+  const removedCount = countRemovedSeatsNeedingAlternate(ov.updatedOutcomes);
   const hasPendingV5 = Boolean(
     ov.pendingOversightFindingsBySeat && Object.keys(ov.pendingOversightFindingsBySeat).length > 0,
   );
@@ -5143,7 +6040,7 @@ export async function stagePanelOversightAnswers(
 ): Promise<DebateCheckpoint> {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const pendingMap = cp.bad_testimony_dashboard?.phase2_oversight_pending_findings || {};
-  const removedCountBase = cp.panel_judgments.filter(j => j.removed).length;
+  const removedCountBase = countRemovedSeatsNeedingAlternate(cp.panel_judgments);
   const fallbackNext = removedCountBase > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
   if (!dashCfg.violationStatementsEnabled || Object.keys(pendingMap).length === 0) {
     return { ...cp, stage_cursor: fallbackNext };
@@ -5287,10 +6184,16 @@ export async function stagePanelOversightAnswers(
       let formRetryFailed = false;
       if (applied.form_invalid_items.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
         const retryLines = applied.form_invalid_items.map(fi => `${fi.item_id}: ${fi.reason}`).join('\n');
+        const ovRetryConseqOn = judgesLeftOutLayersConsequenceEnabled();
+        const ovRetryLayersJson = ovRetryConseqOn
+          ? '"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
+          : '"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}';
         const retryPrompt =
           `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
-          `${retryLines}\n\n${PHASE2_A4_SEND_BACK_TAIL}\n` +
-          '{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]}';
+          `${retryLines}\n\n` +
+          (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
+          `${PHASE2_A4_SEND_BACK_TAIL}\n` +
+          `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]}`;
         const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
         const rT0 = Date.now();
         try {
@@ -5414,7 +6317,7 @@ export async function stagePanelOversightAnswers(
         phase2_oversight_answers: answersMap,
       }
     : null;
-  const removedCount = updatedOutcomes.filter(j => j.removed).length;
+  const removedCount = countRemovedSeatsNeedingAlternate(updatedOutcomes);
   return {
     ...cp,
     ...(updatedDashboard ? { bad_testimony_dashboard: updatedDashboard } : {}),
@@ -8428,10 +9331,11 @@ export async function stagePanelJudgingCall2(
       };
       const sealedStmt =
         cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ?? j.judge_statement ?? [];
-      const judgesLayersOnC2 = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+      const judgesLayersCfgC2 = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
       const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, {
         ...dashCfg,
-        ...(judgesLayersOnC2 ? { judgesLayersRuleEnabled: true } : {}),
+        ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
+        ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
       });
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       const msgs = [...baseThread, { role: 'user', content: call2Prompt }];
@@ -14675,7 +15579,7 @@ export async function stageSendbackRereadGate(
     };
   }
 
-  const removedCount = cp.panel_judgments.filter(j => j.removed).length;
+  const removedCount = countRemovedSeatsNeedingAlternate(cp.panel_judgments);
   const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
   logSlotProgress('SENDBACK_REREAD_GATE', 'all', 'done', Date.now() - stageT0, true, `next=${nextStage}`);
 
@@ -14800,7 +15704,7 @@ export async function stageRereadAndGate(
     };
   }
 
-  const removedCount = updatedPanel.filter(j => j.removed).length;
+  const removedCount = countRemovedSeatsNeedingAlternate(updatedPanel);
   const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
   logSlotProgress(
     'REREAD_AND_GATE',
@@ -14837,7 +15741,7 @@ export async function stageLateGate(
 ): Promise<DebateCheckpoint> {
   const pending = cp.pending_late_gate || [];
   if (pending.length === 0) {
-    const removedCount = cp.panel_judgments.filter(j => j.removed).length;
+    const removedCount = countRemovedSeatsNeedingAlternate(cp.panel_judgments);
     return {
       ...cp,
       pending_late_gate: null,
@@ -14871,7 +15775,7 @@ export async function stageLateGate(
     }),
   );
 
-  const removedCount = updatedPanel.filter(j => j.removed).length;
+  const removedCount = countRemovedSeatsNeedingAlternate(updatedPanel);
   const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
   return {
     ...cp,
@@ -14930,16 +15834,21 @@ export async function stageAltAccept(
   }
 
   const alt3List = cp.alt3_judgments || [];
-  const seatedNow = [
+  const allPanelAndAlts = [
     ...cp.panel_judgments,
     ...cp.alt1_judgments,
     ...cp.alt2_judgments,
     ...alt3List,
-  ].filter(j => !j.removed).length;
+  ];
+  const seatedNow = allPanelAndAlts.filter(j => !j.removed).length;
+  const notCountedLayersSeats = allPanelAndAlts.filter(
+    j => j.removed === true && j.not_counted_missing_layers === true,
+  ).length;
+  const maxActivePanelSlots = Math.max(0, 3 - notCountedLayersSeats);
   const altsSeatedAlready = [...cp.alt1_judgments, ...cp.alt2_judgments, ...alt3List].filter(
     j => !j.removed,
   ).length;
-  const needed = Math.min(Math.max(0, 3 - seatedNow), Math.max(0, 2 - altsSeatedAlready));
+  const needed = Math.min(Math.max(0, maxActivePanelSlots - seatedNow), Math.max(0, 2 - altsSeatedAlready));
   if (needed === 0) {
     return {
       ...cp,
@@ -15698,10 +16607,11 @@ export async function stageAltCure(
           if (j.removed || j.verdict_tag !== 'PENDING_CALL2') return j;
           const seatCfg = findSeatConfig(cp, j.seat) || { seat: j.seat, fam: j.fam, api_model: j.api_model };
           const sealedStmt = cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ?? j.judge_statement ?? [];
-          const judgesLayersOnAltC2 = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+          const judgesLayersCfgAltC2 = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
           const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, {
             ...altDashCfg,
-            ...(judgesLayersOnAltC2 ? { judgesLayersRuleEnabled: true } : {}),
+            ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
+            ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
           });
           const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
           const msgs = [...baseThread, { role: 'user', content: call2Prompt }];
@@ -16077,10 +16987,12 @@ export async function stageAltCure(
       };
     }
 
-    // WALL-17420 #3 / WALL-17427 #1 / WALL-17432 #3(b): single dedicated per-ID layers send-back
-    // for alternate judges right before alternate Reconsideration (0 extra passes when OFF or clean).
+    // WALL-17420 #3 / WALL-17427 #1 / WALL-17432 #3(b) / WALL-17748 S2: single dedicated per-ID
+    // layers send-back for alternate judges, with 2nd judging in its OWN dedicated fresh 720s step.
+    const altLayersCfg = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
     if (
-      resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled &&
+      altLayersCfg.enabled &&
+      active.wave_bj_phase !== 'ALT_LAYERS_SENDBACK_DONE' &&
       active.wave_bj_phase !== 'ALT_LAYERS_DONE' &&
       active.wave_bj_phase !== 'STMT_DONE' &&
       active.wave_bj_phase !== 'RECON_DONE'
@@ -16091,8 +17003,11 @@ export async function stageAltCure(
         transports,
         `${active.stage_name}_LAYERS_SENDBACK`,
         altStepDeadlineMs,
+        { consequenceEnabled: altLayersCfg.consequence_enabled },
       );
-      if (altLayers.ranCount > 0) {
+      const altNeedsSecond =
+        altLayersCfg.consequence_enabled && hasAnySeatNeedingSecondJudging(altLayers.updatedOutcomes);
+      if (altLayers.ranCount > 0 || altNeedsSecond) {
         const mergedCosts = [...cp.call_costs, ...altLayers.costs];
         return {
           ...cp,
@@ -16102,11 +17017,39 @@ export async function stageAltCure(
           active_alt_pass: {
             ...active,
             outcomes: altLayers.updatedOutcomes,
-            wave_bj_phase: 'ALT_LAYERS_DONE',
+            wave_bj_phase: altNeedsSecond ? 'ALT_LAYERS_SENDBACK_DONE' : 'ALT_LAYERS_DONE',
           },
           stage_cursor: 'ALT_CURE',
         };
       }
+    }
+
+    if (
+      altLayersCfg.enabled &&
+      altLayersCfg.consequence_enabled &&
+      active.wave_bj_phase === 'ALT_LAYERS_SENDBACK_DONE'
+    ) {
+      const altSecond = await runSecondJudgingForUnlayeredOutcomes(
+        cp,
+        active.outcomes,
+        transports,
+        `${active.stage_name}_LAYERS`,
+        altStepDeadlineMs,
+      );
+      const mergedCosts = [...cp.call_costs, ...altSecond.costs];
+      return {
+        ...cp,
+        bad_testimony_dashboard: altSecond.updatedDashboard,
+        call_costs: mergedCosts,
+        enforcer_log: [...cp.enforcer_log, ...altSecond.logs],
+        enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        active_alt_pass: {
+          ...active,
+          outcomes: altSecond.updatedOutcomes,
+          wave_bj_phase: 'ALT_LAYERS_DONE',
+        },
+        stage_cursor: 'ALT_CURE',
+      };
     }
 
     if (active.wave_bj_phase !== 'RECON_DONE') {
@@ -16920,9 +17863,12 @@ export function stageAltFinalize(cp: DebateCheckpoint): DebateCheckpoint {
   const nextAlt1 = passNum === 1 ? mergeUnique(cp.alt1_judgments, active.outcomes) : cp.alt1_judgments;
   const nextAlt2 = passNum === 2 ? mergeUnique(cp.alt2_judgments, active.outcomes) : cp.alt2_judgments;
   const nextAlt3 = passNum === 3 ? mergeUnique(alt3List, active.outcomes) : alt3List;
-  const totalSeatedAfter = [...cp.panel_judgments, ...nextAlt1, ...nextAlt2, ...nextAlt3].filter(
-    j => !j.removed,
+  const allAfter = [...cp.panel_judgments, ...nextAlt1, ...nextAlt2, ...nextAlt3];
+  const totalSeatedAfter = allAfter.filter(j => !j.removed).length;
+  const notCountedLayersAfter = allAfter.filter(
+    j => j.removed === true && j.not_counted_missing_layers === true,
   ).length;
+  const maxActivePanelSlotsAfter = Math.max(0, 3 - notCountedLayersAfter);
   const altsSeatedAfter = [...nextAlt1, ...nextAlt2, ...nextAlt3].filter(j => !j.removed).length;
   const nextPassCursor =
     passNum === 1 ? 'ALTERNATE_PASS_2' : passNum === 2 ? 'ALTERNATE_PASS_3' : postAlternatesNextStage(cp);
@@ -16948,7 +17894,7 @@ export function stageAltFinalize(cp: DebateCheckpoint): DebateCheckpoint {
       pass_count: (cp.panel_meta?.pass_count || 0) + 1,
     },
     stage_cursor:
-      passNum < MAX_ALTERNATE_PASSES && totalSeatedAfter < 3 && altsSeatedAfter < 2
+      passNum < MAX_ALTERNATE_PASSES && totalSeatedAfter < maxActivePanelSlotsAfter && altsSeatedAfter < 2
         ? nextPassCursor
         : postAlternatesNextStage(cp),
   };
@@ -17535,6 +18481,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       engine_result_word: j.engine_result_word,
       raw_text: j.raw_text,
       removed: j.removed,
+      ...(j.not_counted_missing_layers === true ? { not_counted_missing_layers: true } : {}),
     })),
   });
   const standingRuleNote = REV49_ASK517_STANDING_RULE;

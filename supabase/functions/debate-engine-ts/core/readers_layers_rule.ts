@@ -10,6 +10,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130 =
   '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
+  'A layer marked NOT LAID has no link.\n' +
   '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
   'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote the words of the record with their round tag; `l4` then stands on those quoted words.\n' +
   'A decision without layers is recorded as a violation.';
@@ -24,6 +25,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130_NO_NOVERSE =
   '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
+  'A layer marked NOT LAID has no link.\n' +
   '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
   'A decision without layers is recorded as a violation.';
 
@@ -32,7 +34,7 @@ export const JUDGE_L4_CHECKER_LINE = "A judge's L4 field length MAX is 240 char.
 export const ENFORCER_L2_SPEC_LINE =
   '[L2] the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID';
 
-const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."}';
+const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
 const LY = `"layers":${LY_OBJ}`;
 
 export function readersLayersRuleEnabled(env?: Record<string, string | undefined>): boolean {
@@ -118,6 +120,10 @@ const OVERSIGHT_REVIEW_EDIT: [string, string] = [
   '"violation_reviews":[{"seat":"...","num":1,"verdict"',
   `"violation_reviews":[{"seat":"...","num":1,${LY},"verdict"`,
 ];
+const OVERSIGHT_CONCEDE_EDIT: [string, string] = [
+  '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]',
+  `"concede_answers":[{"id":"D2",${LY},"answer":"AGREE|OVERRIDE","lines":["[CR2] ..."]}]`,
+];
 
 const CENTRAL_ENFORCER_EDITS: Array<[string, string]> = [
   [
@@ -200,6 +206,7 @@ export function applyReadersLayersRule(
   let out = prompt;
   const edits = [...EDITS[place]];
   if (place === 'OVERSIGHT' && prompt.includes(OVERSIGHT_REVIEW_EDIT[0])) edits.push(OVERSIGHT_REVIEW_EDIT);
+  if (place === 'OVERSIGHT' && prompt.includes(OVERSIGHT_CONCEDE_EDIT[0])) edits.push(OVERSIGHT_CONCEDE_EDIT);
   if (place === 'CENTRAL_ENFORCER' && prompt.includes(CENTRAL_ENFORCER_CONCEDE_EDIT[0])) {
     edits.push(CENTRAL_ENFORCER_CONCEDE_EDIT);
   }
@@ -234,6 +241,81 @@ export function placeForReaderKey(key: string, prompt = ''): ReadersLayersPlace 
   return key === 'entries' ? 'P1' : key === 'flags' ? 'P2' : key === 'decisions' ? 'P3' : null;
 }
 
+const LINK_PLACEHOLDER_RE =
+  /^(?:NONE|NOT\s+LAID|NULL|N\/A|NA|OMITTED|MISSING|UNSTATED|UNKNOWN)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i;
+
+/**
+ * Checks whether a single `links.<layer>` value is substantive (non-empty, non-placeholder,
+ * and at least 2 alphanumeric characters per `WALL-17733 item 2`).
+ */
+export function isSubstantiveLinkValue(s: string): boolean {
+  const t = String(s || '').trim();
+  if (!t || LINK_PLACEHOLDER_RE.test(t)) return false;
+  return t.replace(/[^a-zA-Z0-9]/g, '').length >= 2;
+}
+
+function extractLabelledLinksFromString(raw: string, out: Record<string, string>): void {
+  const t = String(raw || '').trim();
+  if (!t || LINK_PLACEHOLDER_RE.test(t)) return;
+  // WALL-17749 #5 + WALL-17753 #1a/#1b:
+  // A layer's name (`L1`/`L2`/`L3`, optional brackets `[L1]`) opens a link ONLY:
+  //   (a) at the head of the string, of a list item (newline / `;` / `|`, optional bullet),
+  //       or of a sentence (after `.` `!` `?` + whitespace), OR
+  //   (b) anywhere when a colon follows it (`L1:`, `[L2]:`).
+  // A layer name inside a sentence without a colon (e.g. "as [L3] shows here") is a mention
+  // and does NOT open a link. Known limit (`WALL-17753 #1a`): a sentence-opening mention
+  // ("L3 agrees.") still counts as a link.
+  const headBoundary = '(?:(?:^|[\\n;|])\\s*(?:[-*\\u2022]\\s*|\\d+[.)]\\s*)?|(?:[.!?]["\'\\)\\]]*\\s+))';
+  const headLayer = `${headBoundary}(?:\\[\\s*(L[123])\\s*\\]\\s*[:=\\-]?\\s*|\\b(L[123])\\b(?:\\s*[:=\\-]\\s*|\\s+))`;
+  const colonLayer = '(?:^|[\\s;|(\\-\\u2013\\u2014,.])(?:\\[\\s*(L[123])\\s*\\]|\\b(L[123])\\b)\\s*:\\s*';
+  const labelRe = new RegExp(`${headLayer}|${colonLayer}`, 'gi');
+  const matches: Array<{ key: 'l1' | 'l2' | 'l3'; matchStart: number; valStart: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = labelRe.exec(t)) !== null) {
+    const key = (m[1] || m[2] || m[3] || m[4] || '').toLowerCase() as 'l1' | 'l2' | 'l3';
+    if (key === 'l1' || key === 'l2' || key === 'l3') {
+      const prefixTrim = m[0].match(/^(?:[.!?]["'\)\]]*|[\n;|,\s(\-\u2013\u2014])*(?:(?:[-*\u2022]|\d+[.)])\s*)?/);
+      const splitAt = m.index + (prefixTrim ? prefixTrim[0].length : 0);
+      matches.push({ key, matchStart: splitAt, valStart: m.index + m[0].length });
+    }
+  }
+  for (let i = 0; i < matches.length; i++) {
+    const end = i + 1 < matches.length ? matches[i + 1].matchStart : t.length;
+    const val = t.slice(matches[i].valStart, end).replace(/[\s;|]+$/, '').trim();
+    if (val) out[matches[i].key] = val;
+  }
+}
+
+/**
+ * Shared `WALL-17733 item 2` + `WALL-17749 #5` + `WALL-17753 #1b` `links` reader used across
+ * Readers, Enforcers, Final Oversight, and Judges. Coerces a plain object, a labelled string
+ * (opening at head of string/list item/sentence or anywhere with a colon), or a labelled string
+ * list into `{ l1?, l2?, l3? }`. Returns `null` when no explicit `L1`/`L2`/`L3` link opens.
+ */
+export function coerceLinksToObject(rawLinks: unknown): Record<string, string> | null {
+  if (!rawLinks) return null;
+  const out: Record<string, string> = {};
+  if (typeof rawLinks === 'string') {
+    extractLabelledLinksFromString(rawLinks, out);
+  } else if (Array.isArray(rawLinks)) {
+    for (const item of rawLinks) {
+      if (typeof item === 'string') {
+        extractLabelledLinksFromString(item, out);
+      }
+    }
+  } else if (typeof rawLinks === 'object') {
+    for (const [lk, lv] of Object.entries(rawLinks as Record<string, unknown>)) {
+      const normKey = lk.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
+      if ((normKey === 'l1' || normKey === 'l2' || normKey === 'l3') && typeof lv === 'string') {
+        out[normKey] = lv.trim();
+      }
+    }
+  } else {
+    return null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(
   obj: Record<string, unknown>,
@@ -250,13 +332,22 @@ export function listDecisionsWithoutLayers(
     const v = (k: string) =>
       typeof l[k] === 'string' ? String(l[k]).trim() : l[k] ? JSON.stringify(l[k]) : '';
     const shown = (s: string) => Boolean(s) && !/^(?:NOT LAID|NONE|null)\b/i.test(s);
-    const lower = ['l1', 'l2', 'l3'].filter(
+    const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(
       k => shown(v(k)) && !(k === 'l1' && noVerse(v(k)) && !/["\u201c]/.test(v(k))),
-    ).length;
+    );
     const isNoVerse = noVerse(v('l1'));
     const quoted =
       isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
-    return Boolean(v('l4')) && Boolean(v('links')) && (isNoVerse ? noVerseAllowed && quoted : lower >= 2);
+    const lowerOk = isNoVerse ? noVerseAllowed && quoted : shownLowerKeys.length >= 2;
+    if (!lowerOk || !shown(v('l4'))) return false;
+    const coercedLinks = coerceLinksToObject(l.links);
+    if (coercedLinks) {
+      const requiredKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
+        ? (Array.from(new Set(['l1', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
+        : [...shownLowerKeys];
+      return requiredKeys.length > 0 && requiredKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
+    }
+    return false;
   };
   const p6ItemAnswerKeys = [
     'named',

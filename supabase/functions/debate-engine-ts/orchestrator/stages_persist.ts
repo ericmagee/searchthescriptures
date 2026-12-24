@@ -913,11 +913,18 @@ export function formatDebateMarkdown(
         ? '\n\n*Unbroken-chain survival rule (Rulings 110 & 112 / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and 0 DEFENDER LINK BROKEN collisions resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
         : '';
     const exitInterviewBlock = formatJudgeExitInterviewSection(j.exit_interview);
+    // WALL-17748 F4: display 1st judging sheet in human-readable transcript ONLY (NEVER in raw_text/verdict_raw).
+    const firstSheetBlock =
+      typeof j.first_judging_sheet === 'string' && j.first_judging_sheet.trim()
+        ? '### First judging sheet (NOT COUNTED -- re-judged for missing layers)\n\n' +
+          noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
+        : '';
     return (
       cleaned +
       (cureNotes.length ? '\n\n' + cureNotes.join('\n') : '') +
       tieNotice +
-      (exitInterviewBlock ? '\n\n' + exitInterviewBlock : '')
+      (exitInterviewBlock ? '\n\n' + exitInterviewBlock : '') +
+      (firstSheetBlock ? '\n\n' + firstSheetBlock : '')
     );
   };
   const judgesSec = seated
@@ -935,7 +942,12 @@ export function formatDebateMarkdown(
       removed
         .map(j => {
           const disp = unwrapJudgeTextForDisplay(j.raw_text || '');
-          return `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}`;
+          const firstSheetBlock =
+            typeof j.first_judging_sheet === 'string' && j.first_judging_sheet.trim()
+              ? '\n\n#### First judging sheet (NOT COUNTED -- re-judged for missing layers)\n\n' +
+                noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
+              : '';
+          return `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}${firstSheetBlock}`;
         })
         .join('\n\n')
     : '';
