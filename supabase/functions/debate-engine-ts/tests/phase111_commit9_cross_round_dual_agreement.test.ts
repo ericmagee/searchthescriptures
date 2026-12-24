@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  applyP5ResponseUpdates,
   buildStudentBadTestimonyReportJson,
   dualReaderCrossRoundAgreementEnabled,
   formatDashboardPartABlock,
@@ -748,4 +749,201 @@ test('C9-LATER-QUOTES: prints every distinct later-round quote alongside its rou
     buildStudentBadTestimonyReportJson(revState, [], SYNTH_ROUNDS, new Map(), new Map()),
   )!;
   assert.equal(revStudentOn.items.find(i => i.side === 'DEFENDER')!.side_action, 'said nothing');
+});
+
+test('C9-F1-PRECOMMIT (WALL-17819 #2): pre-commit entry without laid_sightings and >1 quote prints exact switch-OFF text and guesses NO round in page, student view, or merge (both sides)', () => {
+  const checklist = resolveEffectiveCanonicalChecklist(SYNTH_ROUNDS);
+  // Pre-commit entries resumed across deploy: NO laid_sightings, 2 quotes in Round 1 + 1 quote in Round 3!
+  const makePreCommitEntry = (
+    num: number,
+    side: 'DEFENDER' | 'CHALLENGER',
+    r1: 'CR1' | 'DR1',
+    r3: 'CR3' | 'DR3',
+    linkId: string,
+    q1a: string,
+    q1b: string,
+    q3: string,
+  ): Phase2LedgerEntry => ({
+    num,
+    side,
+    round: r1,
+    entered_after_round: 2,
+    line_pos_in_round: 10,
+    link_id: linkId,
+    quote: q1a,
+    class: 'CLASS 1',
+    card: {
+      l1_verse: 'Romans 1:3',
+      l2_lexicon: { strong: 'G4690', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+      l3_support: 'Acts 2:30',
+      l4_footing: { tagged_l4: true, lower_layers_shown: 2, presupposes_final_answer: true, disputed_ground_used: null },
+      establishment: `${side} est.`,
+    },
+    status: 'OPEN',
+    dispute_kind: null,
+    count: 2,
+    laid_in_rounds: [r1, r3],
+    laid_quotes: [q1a, q1b, q3],
+  });
+
+  const preCommitLedger: Phase2LedgerEntry[] = [
+    makePreCommitEntry(
+      1,
+      'DEFENDER',
+      'CR1',
+      'CR3',
+      'D1',
+      'Defender link 1 line in CR1.',
+      'Defender second line in CR1.',
+      'Defender link 1 restatement in CR3.',
+    ),
+    makePreCommitEntry(
+      2,
+      'CHALLENGER',
+      'DR1',
+      'DR3',
+      'CK',
+      'Mary conceived without a man.',
+      'Challenger second line in DR1.',
+      'Mary conceived without a man in DR3.',
+    ),
+  ];
+
+  const mkState = (phase2_ledger: Phase2LedgerEntry[]) => ({
+    enabled: true,
+    config: {
+      enabled: true,
+      partAEnabled: true,
+      partBEnabled: false,
+      acknowledgmentEnabled: true,
+      phase2Enabled: true,
+      studentViewEnabled: true,
+      enforceSignOffRetry: false,
+      prompts: {
+        judgeHeader: 'THE POSITIONS',
+        keystoneQuestion: 'Answer the positions.',
+      },
+    },
+    keystone_grants_entries: [
+      {
+        side: 'DEFENDER',
+        keystone_num: 1,
+        keystone_round: 'CR1',
+        keystone_line: 'Joseph was the biological father of Christ.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [],
+      },
+      {
+        side: 'CHALLENGER',
+        keystone_num: 2,
+        keystone_round: 'DR1',
+        keystone_line: 'Mary conceived without a man.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [],
+      },
+    ],
+    phase2_ledger,
+  }) as any;
+
+  // 1) Page & Student View: switch ON MUST equal switch OFF 0-byte (NEVER print 2nd Round 1 quote as Round 3!)
+  const partAOff = withCrossRoundSwitch(undefined, () =>
+    formatDashboardPartABlock(mkState(preCommitLedger), 'judge', new Map(), new Map()),
+  );
+  const partAOn = withCrossRoundSwitch('true', () =>
+    formatDashboardPartABlock(mkState(preCommitLedger), 'judge', new Map(), new Map()),
+  );
+  assert.equal(partAOn, partAOff, 'Pre-commit multi-quote entry without laid_sightings must print exact switch-OFF Part A text');
+  assert.ok(!partAOn.includes('[CR3] "Defender second line in CR1."'), 'MUST NOT misattribute 2nd CR1 quote as CR3');
+  assert.ok(!partAOn.includes('[DR3] "Challenger second line in DR1."'), 'MUST NOT misattribute 2nd DR1 quote as DR3');
+
+  const studentOff = withCrossRoundSwitch(undefined, () =>
+    buildStudentBadTestimonyReportJson(mkState(preCommitLedger), [], SYNTH_ROUNDS, new Map(), new Map()),
+  )!;
+  const studentOn = withCrossRoundSwitch('true', () =>
+    buildStudentBadTestimonyReportJson(mkState(preCommitLedger), [], SYNTH_ROUNDS, new Map(), new Map()),
+  )!;
+  assert.deepEqual(
+    studentOn.items.map(i => i.side_action),
+    studentOff.items.map(i => i.side_action),
+    'Pre-commit multi-quote entry without laid_sightings must print exact switch-OFF Student View text',
+  );
+  assert.equal(studentOn.items.find(i => i.side === 'DEFENDER')!.side_action, 'laid it again in Round 3');
+  assert.equal(studentOn.items.find(i => i.side === 'CHALLENGER')!.side_action, 'laid it again in Round 3');
+
+  // 2) Merge function (matchDualReaderEntries promoting prior pre-commit solo mismatch with >1 quote):
+  // MUST NOT fabricate laid_sightings pairs on either side!
+  const preCommitMismatchLedger: Phase2LedgerEntry[] = preCommitLedger.map(e => ({
+    ...e,
+    status: 'DISPUTED',
+    dispute_kind: 'ENTRY_MISMATCH',
+    count: 0,
+    glm_reading: 'NOT ENTERED',
+    luna_reading: 'OPEN (CLASS 1): prior luna reading',
+  }));
+  const merged = withCrossRoundSwitch('true', () =>
+    matchDualReaderEntries(
+      [
+        mkEntry({ side: 'DEFENDER', round: 'CR3', class: 'CLASS 1', quote: 'Defender link 1 restatement in CR3.' }),
+        mkEntry({ side: 'CHALLENGER', round: 'DR3', class: 'CLASS 1', quote: 'Mary conceived without a man in DR3.' }),
+      ],
+      [],
+      preCommitMismatchLedger,
+      3,
+      SYNTH_ROUNDS,
+      checklist,
+    ),
+  );
+  for (const row of merged) {
+    assert.equal(row.laid_sightings, undefined, `${row.side} merge MUST NOT guess laid_sightings for pre-commit multi-quote entry`);
+  }
+  const mergedPartAOff = withCrossRoundSwitch(undefined, () =>
+    formatDashboardPartABlock(mkState(merged), 'judge', new Map(), new Map()),
+  );
+  const mergedPartAOn = withCrossRoundSwitch('true', () =>
+    formatDashboardPartABlock(mkState(merged), 'judge', new Map(), new Map()),
+  );
+  assert.equal(mergedPartAOn, mergedPartAOff);
+
+  // 3) P5 later-round check appending to pre-commit multi-quote entry without laid_sightings:
+  // MUST ALSO NOT fabricate laid_sightings pairs!
+  const p5After = applyP5ResponseUpdates(
+    preCommitLedger,
+    [
+      { num: 1, laid_again: 'YES', laid_quote: 'Defender CR4 repeat.', response: 'NONE', response_quote: null, layers_round: null, carries: null, why: '' },
+      { num: 2, laid_again: 'YES', laid_quote: 'Challenger DR4 repeat.', response: 'NONE', response_quote: null, layers_round: null, carries: null, why: '' },
+    ],
+    [
+      { num: 1, laid_again: 'YES', laid_quote: 'Defender CR4 repeat.', response: 'NONE', response_quote: null, layers_round: null, carries: null, why: '' },
+      { num: 2, laid_again: 'YES', laid_quote: 'Challenger DR4 repeat.', response: 'NONE', response_quote: null, layers_round: null, carries: null, why: '' },
+    ],
+    4,
+    { ...SYNTH_ROUNDS, CR4: 'Defender CR4 repeat.', DR4: 'Challenger DR4 repeat.' },
+  );
+  for (const row of p5After) {
+    assert.equal(row.laid_sightings, undefined, `${row.side} P5 append MUST NOT guess laid_sightings for pre-commit multi-quote entry`);
+  }
+  const p5PartAOff = withCrossRoundSwitch(undefined, () =>
+    formatDashboardPartABlock(mkState(p5After), 'judge', new Map(), new Map()),
+  );
+  const p5PartAOn = withCrossRoundSwitch('true', () =>
+    formatDashboardPartABlock(mkState(p5After), 'judge', new Map(), new Map()),
+  );
+  assert.equal(p5PartAOn, p5PartAOff, 'P5-appended pre-commit multi-quote entry must still print exact switch-OFF Part A text');
+  const p5StudentOff = withCrossRoundSwitch(undefined, () =>
+    buildStudentBadTestimonyReportJson(mkState(p5After), [], { ...SYNTH_ROUNDS, CR4: 'Defender CR4 repeat.', DR4: 'Challenger DR4 repeat.' }, new Map(), new Map()),
+  )!;
+  const p5StudentOn = withCrossRoundSwitch('true', () =>
+    buildStudentBadTestimonyReportJson(mkState(p5After), [], { ...SYNTH_ROUNDS, CR4: 'Defender CR4 repeat.', DR4: 'Challenger DR4 repeat.' }, new Map(), new Map()),
+  )!;
+  assert.deepEqual(
+    p5StudentOn.items.map(i => i.side_action),
+    p5StudentOff.items.map(i => i.side_action),
+    'P5-appended pre-commit multi-quote entry must still print exact switch-OFF Student View text',
+  );
 });

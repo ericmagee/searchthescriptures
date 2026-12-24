@@ -6356,31 +6356,23 @@ function isPriorGlmSoloOpenMismatch(
 function collectLaterLaidSightings(
   e: Pick<Phase2LedgerEntry, 'round' | 'quote' | 'laid_in_rounds' | 'laid_quotes' | 'laid_sightings'>,
 ): Array<{ round: BadTestimonyRoundKey; quote: string }> {
-  const normPrimary = normalizeOverlapText(e.quote || '');
-  const raw: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
-  if (Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0) {
-    for (const s of e.laid_sightings) {
-      if (s && s.round && s.quote) raw.push({ round: s.round, quote: s.quote });
-    }
-  } else {
-    const roundsArr = Array.isArray(e.laid_in_rounds) ? e.laid_in_rounds : [];
-    const quotesArr = Array.isArray(e.laid_quotes) ? e.laid_quotes : [];
-    for (let i = 0; i < quotesArr.length; i++) {
-      const q = String(quotesArr[i] || '').trim();
-      const r = (roundsArr[i] || roundsArr[roundsArr.length - 1] || e.round) as BadTestimonyRoundKey;
-      if (q && r) raw.push({ round: r, quote: q });
-    }
+  // Commit 9 F1 (`WALL-17819 #2`): never guess round/quote pairs for pre-commit entries stored
+  // without `laid_sightings` (returns [] so both judges' page and student view print exact switch-OFF text).
+  if (!Array.isArray(e.laid_sightings) || e.laid_sightings.length === 0) {
+    return [];
   }
+  const normPrimary = normalizeOverlapText(e.quote || '');
   const seen = new Set<string>();
   const out: Array<{ round: BadTestimonyRoundKey; quote: string }> = [];
-  for (const s of raw) {
+  for (const s of e.laid_sightings) {
+    if (!s || !s.round || !s.quote) continue;
     const nq = normalizeOverlapText(s.quote);
     if (!nq) continue;
     if (s.round === e.round && nq === normPrimary) continue;
     const key = `${s.round}|${nq}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(s);
+    out.push({ round: s.round, quote: s.quote });
   }
   out.sort((a, b) => (PHASE2_ROUND_ORDER[a.round] || 99) - (PHASE2_ROUND_ORDER[b.round] || 99));
   return out;
@@ -6398,7 +6390,7 @@ function mergeLaidSightings(
   laid_in_rounds: BadTestimonyRoundKey[];
   laid_quotes: string[];
   laid_line_positions: number[];
-  laid_sightings: Array<{ round: BadTestimonyRoundKey; quote: string }>;
+  laid_sightings?: Array<{ round: BadTestimonyRoundKey; quote: string }>;
 } {
   const laid_in_rounds = [...roundsArr];
   if (!laid_in_rounds.includes(addRound)) {
@@ -6413,13 +6405,20 @@ function mergeLaidSightings(
     laid_quotes.push(addQuote);
     laid_line_positions.push(addPos);
   }
-  const laid_sightings: Array<{ round: BadTestimonyRoundKey; quote: string }> =
-    Array.isArray(sightingsArr) && sightingsArr.length > 0
-      ? sightingsArr.map(s => ({ round: s.round, quote: s.quote }))
-      : quotesArr.map((q, i) => ({
+  // Commit 9 F1 (`WALL-17819 #2`): if a pre-commit entry lacks stored `laid_sightings` and already
+  // carries multiple quotes or multiple rounds, do NOT guess rounds when merging -- omit `laid_sightings`.
+  const hasStoredPairs = Array.isArray(sightingsArr) && sightingsArr.length > 0;
+  if (!hasStoredPairs && (quotesArr.length > 1 || roundsArr.length > 1)) {
+    return { laid_in_rounds, laid_quotes, laid_line_positions };
+  }
+  const laid_sightings: Array<{ round: BadTestimonyRoundKey; quote: string }> = hasStoredPairs
+    ? sightingsArr!.map(s => ({ round: s.round, quote: s.quote }))
+    : quotesArr
+        .map((q, i) => ({
           round: (roundsArr[i] || roundsArr[0] || addRound) as BadTestimonyRoundKey,
           quote: q,
-        }));
+        }))
+        .filter(s => Boolean(s.quote));
   if (addQuote) {
     const hasPair = laid_sightings.some(
       s => s.round === addRound && normalizeOverlapText(s.quote) === normAdd,
@@ -7493,15 +7492,20 @@ export function applyP5ResponseUpdates(
       e.dispute_kind = null;
       const lq = g.laid_quote || l.laid_quote || e.quote;
       const laidPos = findQuoteLineAndPos(String(rounds[roundTag] || ''), lq).line_pos;
+      const hadExistingMultiWithoutPairs =
+        !(Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0) &&
+        (e.laid_quotes.length > 1 || e.laid_in_rounds.length > 1);
       e.laid_in_rounds.push(roundTag);
       e.laid_quotes.push(lq);
       e.laid_line_positions = [...(e.laid_line_positions || [e.line_pos_in_round]), laidPos];
-      const baseSightings =
-        Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0
-          ? [...e.laid_sightings]
-          : [{ round: e.round, quote: e.quote }];
-      baseSightings.push({ round: roundTag, quote: lq });
-      e.laid_sightings = baseSightings;
+      if (!hadExistingMultiWithoutPairs) {
+        const baseSightings =
+          Array.isArray(e.laid_sightings) && e.laid_sightings.length > 0
+            ? [...e.laid_sightings]
+            : [{ round: e.round, quote: e.quote }];
+        baseSightings.push({ round: roundTag, quote: lq });
+        e.laid_sightings = baseSightings;
+      }
       return e;
     }
 
