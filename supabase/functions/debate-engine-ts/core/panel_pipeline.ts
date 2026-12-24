@@ -1986,7 +1986,7 @@ function e4lLookupKjvMap(
   return null;
 }
 
-const E4L_L2_NA_SENTINEL_RE =
+export const E4L_L2_NA_SENTINEL_RE =
   /^(?:(?:not\s+laid(?:\s*(?:--|-|:|,|\().*)?)|(?:no\s+(?:lexical|greek|hebrew|greek\/hebrew|hebrew\/greek|source[- ]language|original[- ]language|word)\s+(?:point|term|word|issue|matter|dispute|change)?\s*(?:at\s+issue|is\s+at\s+issue|required|applicable|in\s+dispute|contested|pressed)?)|(?:none(?:\s+(?:at\s+issue|required|applicable))?)|(?:n\/a|na|not\s+applicable|not\s+at\s+issue|no\s+word\s+at\s+issue|no\s+lexical\s+issue))\.?$/i;
 
 const E4L_HEB_GRK_TOKEN_RE = /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]{2,}/g;

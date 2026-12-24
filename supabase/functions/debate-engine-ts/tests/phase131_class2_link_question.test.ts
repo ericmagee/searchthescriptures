@@ -482,3 +482,88 @@ test('P131-5: Real stored Run 70, Run 73, and Run 74 round texts classify plain-
   assert.equal(r70Audit.computed_lower_layers >= 2, true);
   assert.equal(r70Audit.quote_in_l4_text, true);
 });
+
+test('P131-6 (WALL-18060 F1): Plain prose below an ended [L4] block mentioning [L2]/[L3] inline does NOT reopen [L2] or [L3]', () => {
+  const roundWithInlineTagsAfterL4 = [
+    'LINK 1: Only one lower layer laid.',
+    '[L1] Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+    '[L4] Therefore Mary had no human husband at conception.',
+    '',
+    'Note: the other side cites [L2] sperma (G4690) and [L3] Romans 1:3 in its reply below.',
+    'This plain sentence below the block should stay outside every layer bucket.',
+  ].join('\n');
+
+  const auditOnL4 = computeLowerLayersShown(
+    roundWithInlineTagsAfterL4,
+    'Therefore Mary had no human husband at conception.',
+  );
+  assert.equal(auditOnL4.block_found, true);
+  assert.equal(auditOnL4.has_l1, true);
+  assert.equal(auditOnL4.has_l2, false, 'Inline [L2] in prose after ended [L4] must NOT reopen [L2]');
+  assert.equal(auditOnL4.has_l3, false, 'Inline [L3] in prose after ended [L4] must NOT reopen [L3]');
+  assert.equal(auditOnL4.computed_lower_layers, 1);
+  assert.equal(auditOnL4.quote_in_l4_text, true);
+
+  const auditOnPlainTail = computeLowerLayersShown(
+    roundWithInlineTagsAfterL4,
+    'This plain sentence below the block should stay outside every layer bucket.',
+  );
+  assert.equal(auditOnPlainTail.quote_in_l4_text, false);
+  assert.equal(auditOnPlainTail.has_l2, false);
+  assert.equal(auditOnPlainTail.has_l3, false);
+
+  // A genuine start-of-line [L3] after an ended [L4] still works as before
+  const roundWithLineStartL3 = [
+    'LINK 2: Start-of-line layer marker.',
+    '[L1] Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+    '[L4] Therefore Mary spoke of her present state.',
+    '',
+    '[L3] Matthew 1:20 "Joseph, thou son of David, fear not to take unto thee Mary thy wife:"',
+  ].join('\n');
+  const auditLineStart = computeLowerLayersShown(
+    roundWithLineStartL3,
+    'Therefore Mary spoke of her present state.',
+  );
+  assert.equal(auditLineStart.has_l3, true, 'Start-of-line [L3] still opens [L3]');
+  assert.equal(auditLineStart.computed_lower_layers, 2);
+});
+
+test('P131-7 (WALL-18060 limit a): [L2] NOT LAID sentinel (alone or with trailing prose) never counts as a shown lower layer', () => {
+  const cases = [
+    '[L2] NOT LAID, no word of the original is given',
+    '[L2] NOT LAID -- no Greek or Hebrew word at issue here',
+    '[L2] NOT LAID (no source-language word laid)',
+    '[L2] NOT LAID no word of the original is given',
+    '[L2] No lexical point at issue.',
+  ];
+  for (const l2Line of cases) {
+    const roundText = [
+      'LINK 1: Single lower layer plus NOT LAID.',
+      '[L1] Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+      l2Line,
+      '[L4] Therefore Mary belongs to Judah through another line.',
+    ].join('\n');
+    const audit = computeLowerLayersShown(
+      roundText,
+      'Therefore Mary belongs to Judah through another line.',
+    );
+    assert.equal(audit.has_l1, true);
+    assert.equal(audit.has_l2, false, `Sentinel "${l2Line}" must NOT count as has_l2=true`);
+    assert.equal(audit.has_l3, false);
+    assert.equal(audit.computed_lower_layers, 1);
+  }
+
+  // Genuine [L2] lexical entry still counts as has_l2=true
+  const genuineRound = [
+    'LINK 2: Real L2 entry.',
+    '[L1] Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+    '[L2] ginosko (G1097) present active indicative denotes present state.',
+    '[L4] Therefore Mary spoke of her state at that moment.',
+  ].join('\n');
+  const genuineAudit = computeLowerLayersShown(
+    genuineRound,
+    'Therefore Mary spoke of her state at that moment.',
+  );
+  assert.equal(genuineAudit.has_l2, true);
+  assert.equal(genuineAudit.computed_lower_layers, 2);
+});

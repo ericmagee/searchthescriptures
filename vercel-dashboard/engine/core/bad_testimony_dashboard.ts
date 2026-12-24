@@ -4,6 +4,7 @@ import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
 import {
   ANSWER_ROWS_NOT_SHOWN_LABEL,
+  E4L_L2_NA_SENTINEL_RE,
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
   judgesWeighFirstOverrideEnabled,
@@ -3443,16 +3444,19 @@ export function computeLowerLayersShown(
   const buckets: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
   const rawBuckets4: string[] = [];
   let active = 0;
+  let l4Ended = false;
   for (const physLine of blockText.split(/\r?\n/)) {
-    // WALL-17985 7(e): stop [L4] at the end of the [L4] block so plain lines
-    // written below a block are not read as [L4].
+    // WALL-17985 7(e) + WALL-18060 F1: stop [L4] at the end of the [L4] block so plain lines
+    // written below a block are not read as [L4], and once [L4] has ended only a layer marker
+    // at the start of a line opens a new layer (inline mentions of [L2]/[L3] in prose do not).
     if (active === 4) {
       if (!physLine.trim()) {
-        if (buckets[4].length > 0) active = 0;
+        if (buckets[4].length > 0) { active = 0; l4Ended = true; }
         continue;
       }
       if (HORIZONTAL_RULE_RX.test(physLine) || isClaimHeader(physLine)) {
         active = 0;
+        l4Ended = true;
         continue;
       }
     }
@@ -3460,7 +3464,7 @@ export function computeLowerLayersShown(
     for (let sIdx = 0; sIdx < segments.length; sIdx++) {
       const ln = segments[sIdx];
       const m = ln.match(LAYER_LINE_RX);
-      const allowSwitch = Boolean(m && (sIdx === 0 || (active < 4 && Number(m[1]) > active)));
+      const allowSwitch = Boolean(m && (sIdx === 0 || (!(l4Ended && active === 0) && active < 4 && Number(m[1]) > active)));
       if (allowSwitch && m) {
         active = Number(m[1]);
         if (m[2] && m[2].trim()) buckets[active].push(m[2].trim());
@@ -3480,7 +3484,13 @@ export function computeLowerLayersShown(
   const b4Raw = rawBuckets4.join(' ').trim();
 
   const has_l1 = Boolean(b1 && VERSE_REF_RX.test(b1) && b1.replace(VERSE_REF_RX, '').trim().length >= 12);
-  const has_l2 = Boolean(b2 && (/\b[GH]\d{1,5}\b/.test(b2) || /[^\u0000-\u007f]/.test(b2) || b2.length >= 20));
+  // WALL-18060 limit a): reuse E4L_L2_NA_SENTINEL_RE so "[L2] NOT LAID, ..." never counts as a lower layer.
+  const has_l2 = Boolean(
+    b2 &&
+      !E4L_L2_NA_SENTINEL_RE.test(b2) &&
+      !/^NOT\s+LAID\b/i.test(b2) &&
+      (/\b[GH]\d{1,5}\b/.test(b2) || /[^\u0000-\u007f]/.test(b2) || b2.length >= 20),
+  );
   const has_l3 = Boolean(b3 && VERSE_REF_RX.test(b3));
   const block_has_l4 = Boolean(b4.length > 0 || QUOTE_INF_WORD_RX.test(blockText));
 
