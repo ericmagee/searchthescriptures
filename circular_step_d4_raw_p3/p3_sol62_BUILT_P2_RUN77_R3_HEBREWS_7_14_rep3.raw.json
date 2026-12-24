@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 3,
+  "tag": "p3_sol62_BUILT_P2_RUN77_R3_HEBREWS_7_14_rep3",
+  "model": "gpt-6.2-sol",
+  "input_id": "BUILT_P2_RUN77_R3_HEBREWS_7_14",
+  "rep": 3,
+  "raw_text": "{\n  \"flags\": [\n    {\n      \"step1_idx\": 0,\n      \"layers\": {\n        \"l1\": \"[DR1] Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\n        \"l2\": \"G4271 pródēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.\",\n        \"l3\": \"[DR1] 2 Samuel 7:12: \\\"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\\\"\\n[DR1] Psalms 132:11: \\\"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\\\"\\n[DR1] Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\\n[DR1] Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\\n[DR1] Numbers 1:2: \\\"Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of [their] names, every male by their polls;\\\"\\n[DR1] Numbers 1:18: \\\"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\\\"\\n[DR1] Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\\n[DR1] Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n        \"links\": {\n          \"l1\": \"Hebrews states that the Lord sprang out of Juda without identifying Joseph as his begetter.\",\n          \"l2\": \"The entry explains 'evident' as 'plain before all men' without specifying a begetter.\",\n          \"l3\": \"The seed and pedigree rows address descent and reckoning, while Luke directly identifies Joseph as being of David's house without settling whether he begat Christ.\"\n        },\n        \"l4\": \"No CLASS 1 fault: Luke names Joseph as of David's house even with Christ's biological paternity left open.\"\n      },\n      \"flag_type\": \"FLAG_FALSE_POSITIVE\",\n      \"reason_code\": \"NOT_A_FAULT\",\n      \"evidence_quote\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n      \"suggested_curing_quote\": null,\n      \"explanation\": \"The charged sentence identifies Joseph as the man named in the account who belongs to David's house; it does not say that Joseph begat Christ. Luke 1:27 and Luke 2:4 show that identification with the debate topic left open.\"\n    }\n  ],\n  \"stands\": []\n}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 48787,
+    "uncached_input_tokens": 3,
+    "cache_read_tokens": 48784,
+    "output_tokens": 962,
+    "reasoning_tokens": 138,
+    "elapsed_ms": 12565,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.014504
+  },
+  "messages_sha256_16": "6bd1c9bbb8476d25",
+  "at": "2026-12-24T15:13:57.037Z"
+}

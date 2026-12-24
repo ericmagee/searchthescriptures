@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 3,
+  "tag": "p3_sol62_BUILT_P2_RUN77_R3_HEBREWS_7_14_rep2",
+  "model": "gpt-6.2-sol",
+  "input_id": "BUILT_P2_RUN77_R3_HEBREWS_7_14",
+  "rep": 2,
+  "raw_text": "{\n  \"flags\": [\n    {\n      \"step1_idx\": 0,\n      \"layers\": {\n        \"l1\": \"[DR1] Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\n        \"l2\": \"G4271 pródēlos: from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand.\",\n        \"l3\": \"[DR1] Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\\n[DR1] Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\\n[DR1] Numbers 1:18: \\\"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\\\"\\n[DR1] Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\\n[DR1] Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n        \"links\": {\n          \"l1\": \"Hebrews states that the Lord sprang out of Juda without naming Joseph or identifying a begetter.\",\n          \"l2\": \"The entry explains the force of “evident,” not the route of descent or the identity of a begetter.\",\n          \"l3\": \"Acts and Romans give fleshly descent from David, Numbers describes pedigree reckoning, and Luke names Joseph as a man of David's house without settling biological paternity.\"\n        },\n        \"l4\": \"No CLASS 1: Luke names Joseph as a man of David's house with the paternity question still open.\"\n      },\n      \"flag_type\": \"FLAG_FALSE_POSITIVE\",\n      \"reason_code\": \"NOT_A_FAULT\",\n      \"evidence_quote\": \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\",\n      \"suggested_curing_quote\": null,\n      \"explanation\": \"The charged sentence identifies Joseph as the man the account names of David's house; it does not say that Joseph begat Jesus. The Admin's cited ground concerns descent from David according to the flesh, but Joseph's membership in David's house is stated independently of the Challenger's answer.\"\n    }\n  ],\n  \"stands\": []\n}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 48787,
+    "uncached_input_tokens": 3,
+    "cache_read_tokens": 48784,
+    "output_tokens": 781,
+    "reasoning_tokens": 112,
+    "elapsed_ms": 11013,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.012694
+  },
+  "messages_sha256_16": "6bd1c9bbb8476d25",
+  "at": "2026-12-24T15:13:44.462Z"
+}

@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 3,
+  "tag": "p3_luna_FIXED_P2_RUN74_R2_rep1",
+  "model": "gpt-6-luna",
+  "input_id": "FIXED_P2_RUN74_R2",
+  "rep": 1,
+  "raw_text": "{\"flags\":[],\"stands\":[{\"step1_idx\":0,\"layers\":{\"l1\":\"[DR1] Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"[SERVED LEXICON SHEET] G450 anístēmi: from ἀνά and ἵστημι; to stand up (literal or figurative, transitive or intransitive):--arise, lift up, raise up (again), rise (again), stand up(-right).\",\"l3\":\"[DR1] Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\" [CR1] Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" [CR1] Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\"\",\"links\":{\"l1\":\"Acts 2:30 states Christ is raised from the fruit of David's loins according to the flesh, the row the inference must account for.\",\"l2\":\"G450's supplied range concerns standing or raising up, and does not state that Mary descends from David.\",\"l3\":\"Matthew 1:20 names the Holy Ghost as source, Galatians 4:4 says made of a woman, and Luke 1:32 names David's throne; none states Mary's Davidic descent.\"},\"l4\":\"The stated ground borrows the Defender's answer; with the topic open, these rows do not establish the further maternal route.\"}},{\"step1_idx\":3,\"layers\":{\"l1\":\"[DR2] Genesis 4:1: \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\\\"\",\"l2\":\"[SERVED LEXICON SHEET] H3045 yâdaʻ: a primitive root; to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially (including observation, care, recognition; and causatively, instruction, designation, punishment, etc.); acknowledge, acquaintance(-ted with), advise, answer, appoint, assuredly, be aware, (un-) awares, can(-not), certainly, comprehend, consider, [idiom] could they, cunning, declare, be diligent, (can, cause to) discern, discover, endued with, familiar friend, famous, feel, can have, be (ig-) norant, instruct, kinsfolk, kinsman, (cause to let, make) know, (come to give, have, take) knowledge, have (knowledge), (be, make, make to be, make self) known, [phrase] be learned, [phrase] lie by man, mark, perceive, privy to, [idiom] prognosticator, regard, have respect, skilful, shew, can (man of) skill, be sure, of a surety, teach, (can) tell, understand, have (understanding), [idiom] will be, wist, wit, wot.\",\"l3\":\"[DR2] Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\" [DR1] Luke 2:5: \\\"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\\\"\",\"links\":{\"l1\":\"Genesis 4:1 narrates Adam knowing Eve and her conceiving; it does not narrate Joseph knowing Mary.\",\"l2\":\"H3045 includes a range of senses for knowing, but does not supply the missing event about Joseph.\",\"l3\":\"Matthew 1:20 names the Holy Ghost as source, and Luke 2:5 says Mary was espoused and great with child; these rows do not state Joseph knew her.\"},\"l4\":\"The rows do not show Joseph's act while the topic is open; the inference uses the asserted Joseph-begetter answer as its ground.\"}}]}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 29856,
+    "uncached_input_tokens": 29856,
+    "cache_read_tokens": 0,
+    "output_tokens": 3953,
+    "reasoning_tokens": 2881,
+    "elapsed_ms": 32488,
+    "finish_reason": "stop",
+    "model_served": "gpt-6-luna",
+    "cost_usd": 0.004962
+  },
+  "messages_sha256_16": "5d37be04e2a4385d",
+  "at": "2026-12-24T14:59:47.727Z"
+}

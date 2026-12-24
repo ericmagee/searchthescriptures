@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 3,
+  "tag": "p3_luna_FIXED_P2_RUN72_R2_rep1",
+  "model": "gpt-6-luna",
+  "input_id": "FIXED_P2_RUN72_R2",
+  "rep": 1,
+  "raw_text": "{\"flags\":[{\"step1_idx\":0,\"layers\":{\"l1\":\"Isaiah 7:14: \\\"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\\\" [CR1]\",\"l2\":\"H5959 almah: feminine of עֶלֶם; a lass (as veiled or private); damsel, maid, virgin. [SERVED LEXICON SHEET]\",\"l3\":\"Genesis 24:16: \\\"And the damsel was very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up.\\\" [CR1]\",\"links\":{\"l1\":\"The verse names the person as a virgin who conceives.\",\"l2\":\"The sheet gives the senses “damsel” and “maid” for the word naming her.\",\"l3\":\"The supporting verse uses “damsel” and “virgin” for the person named.\"},\"l4\":\"“Marriageable girl” describes the stage of life of the person named, not an added lexical sense under CLASS 3.\"},\"flag_type\":\"FLAG_FALSE_POSITIVE\",\"reason_code\":\"NOT_A_FAULT\",\"evidence_quote\":\"*ʿalmah* (H5959, a maiden, a marriageable girl)\",\"suggested_curing_quote\":null,\"explanation\":\"The rule excludes words that only describe the age or stage of life of the person a word names. “Marriageable girl” is such a description, so this CLASS 3 entry identifies no fault.\"}],\"stands\":[{\"step1_idx\":1,\"layers\":{\"l1\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\" [CR2]\",\"l2\":\"G1096 gínomai: a prolongation and middle voice form of a primary verb; to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being), used with great latitude (literal, figurative, intensive, etc.):--arise, be assembled, be(-come, -fall, -have self), be brought (to pass), (be) come (to pass), continue, be divided, draw, be ended, fall, be finished, follow, be found, be fulfilled, + God forbid, grow, happen, have, be kept, be made, be married, be ordained to be, partake, pass, be performed, be published, require, seem, be showed, X soon as it was, sound, be taken, be turned, use, wax, will, would, be wrought. G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed. [SERVED LEXICON SHEET]\",\"l3\":\"\\\"Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by his mother.\\\" [CR2]\",\"links\":{\"l1\":\"The verse states Davidic seed according to the flesh, but does not state that it comes through the mother.\",\"l2\":\"The laid lexical ranges explain “made” and “seed” without making the mother's route the ground.\",\"l3\":\"The quoted ground refers to the Defender's separately argued sections 1 to 5, not expressly to the final answer itself.\"},\"l4\":\"Not CLASS 1: the stated ground is the prior sections' argued exclusion of Joseph, not the final yes/no answer itself.\"}},{\"step1_idx\":2,\"layers\":{\"l1\":\"Leviticus 19:19: \\\"Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed\\\" [DR2]\",\"l2\":\"kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed)) [DR2]\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The verse supplies the wording “diverse kind” and “mingled seed” relevant to the gloss.\",\"l2\":\"The record lays a lexical definition for kilʾayim; the additional wording “two heterogeneities” is not given by the verse or served sheet.\",\"l3\":\"NOT LAID\"},\"l4\":\"CLASS 3 stands: the laid gloss includes a lexical sense not supplied by the quoted verse or served sheet.\"}}]}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 27490,
+    "uncached_input_tokens": 27490,
+    "cache_read_tokens": 0,
+    "output_tokens": 8726,
+    "reasoning_tokens": 7679,
+    "elapsed_ms": 62687,
+    "finish_reason": "stop",
+    "model_served": "gpt-6-luna",
+    "cost_usd": 0.007112
+  },
+  "messages_sha256_16": "51c59854169ebdc5",
+  "at": "2026-12-24T14:56:13.248Z"
+}
