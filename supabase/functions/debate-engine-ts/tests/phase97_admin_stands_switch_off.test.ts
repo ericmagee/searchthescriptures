@@ -17,7 +17,7 @@ test('switch off by default: the sentence served is the live one, and the approv
   assert.ok(PHASE2_B1_BAD_TESTIMONY_RULE.includes('A line is entered when two readers, each alone, find it, and it counts one.'));
   assert.equal(md5(PHASE2_B1_ADMIN_STANDS_RULE), 'c02b593a266bc82fe779582dff825f65');
   assert.equal(PHASE2_BACKUP_P2_PROMPT, PHASE2_BACKUP_P2_PROMPT_LEGACY);
-  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
+  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'a37a3930cdeb6381899d8aa2d2862808');
 });
 
 test('switch off: an admin entry the backup was shown and did not flag is DISPUTED and counts nothing', () => {

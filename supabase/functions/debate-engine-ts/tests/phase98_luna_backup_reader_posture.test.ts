@@ -152,24 +152,24 @@ const SAMPLE_ROUNDS = {
 };
 
 test('LP-1: exact verbatim READER_POSTURE_D6_PROMPT (md5 + 59 NL), P1 Terra-B parity, shared P1..P6 untouched, and one-shot stage regex', () => {
-  assert.equal(Buffer.byteLength(READER_POSTURE_D6_PROMPT, 'utf8'), 6171);
+  assert.equal(Buffer.byteLength(READER_POSTURE_D6_PROMPT, 'utf8'), 6353);
   assert.equal((READER_POSTURE_D6_PROMPT.match(/\n/g) || []).length, 59);
-  assert.equal(md5(READER_POSTURE_D6_PROMPT), '2015730a0f9d452e448b4f4780f0e7e1');
+  assert.equal(md5(READER_POSTURE_D6_PROMPT), '5686fbc72f29fc8da87b5433f923a34e');
   assert.ok(READER_POSTURE_D6_PROMPT.startsWith('READER POSTURE FOR ACCEPTANCE\n\n'));
   assert.ok(READER_POSTURE_D6_PROMPT.includes(JUDGE_ENFORCER_OPERATOR_MANTRA));
   assert.ok(READER_POSTURE_D6_PROMPT.endsWith(READER_POSTURE_ACCEPT_LINE));
 
   // Shared live f44f651a6 prompt constants MUST remain character-for-character unchanged (WALL-17342 #2)
-  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
-  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
-  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
+  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'b726782283b3518c3d4ce00da26c6c5f');
+  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'a37a3930cdeb6381899d8aa2d2862808');
+  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'bd8fb940a0c18f325bff91db5b38342d');
   assert.equal(md5(PHASE2_KEYSTONE_P4_PROMPT), '65070f7e1084f9f9ef3572d7bb2626e3');
   assert.equal(md5(PHASE2_RESPONSE_P5_PROMPT), '4e6b38e7f3276f16894f4807c48622b6');
   assert.equal(md5(PHASE2_P6_AUDIT_PROMPT), '173740effb11845d810781d8b3e67115');
 
   // Reader-specific P1 addition matches 51f09c441:fairjudge/w1/terra_b/p1_terra_b.txt byte-for-byte
   const lunaP1 = applyBackupReaderSystemAdditions(PHASE2_READER_P1_PROMPT);
-  assert.equal(md5(lunaP1), '4d49e4860e03c0144287f114e2e8307a');
+  assert.equal(md5(lunaP1), 'a446b1302474de61afcde6a38f5c979f');
   assert.equal(applyBackupReaderSystemAdditions(lunaP1), lunaP1, 'addition helper must be idempotent');
 
   // One-shot stage regex covers ACCEPT_READER_POSTURE and ACCEPT_READER_POSTURE_RETURN
@@ -570,7 +570,7 @@ test('LP-4: byte-for-byte GLM invariance vs Luna signed posture + additions acro
     assert.equal(req.messages[1].content, effectivePosture, `${label}: exact effective posture user turn`);
     assert.equal(md5(req.messages[1].content), md5(effectivePosture));
     if (!readersLayersRuleEnabled()) {
-      assert.equal(md5(req.messages[1].content), '2015730a0f9d452e448b4f4780f0e7e1');
+      assert.equal(md5(req.messages[1].content), '5686fbc72f29fc8da87b5433f923a34e');
     }
     assert.equal(req.messages[2].role, 'assistant');
     assert.equal(req.messages[2].content, VALID_READER_ACCEPT_REPLY, `${label}: exact signed reply`);

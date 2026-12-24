@@ -1,6 +1,7 @@
 import { PHASE2_N1_APPROVED_NOTICE, dedupServedLexiconSheet } from './bad_testimony_dashboard.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import {
   expandVerseRangesInText,
   parseLayersRecord,
@@ -430,7 +431,7 @@ export function buildExitInterviewPrompt(params: {
     '`l2`, its Hebrew or Greek, as shown here or laid in the record;',
     '`l3`, the supporting verses, each one of the verses shown here, whole;',
     '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your answer;',
-    '`l4`, your answer. It stands on at least two of the lower layers. L4 field length MAX is 240 char.',
+    `\`l4\`, your answer. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 240 char.`,
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
     '{"answers":[{"question":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}},{"question":2,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]}',

@@ -8,8 +8,18 @@
  *   drift-guard, or Oracle-side instructions.
  */
 
+/**
+ * Follow the Precepts, Volume 1, Chapter 2 ("Layer 4", `kb_book_chapters` `book_id = 1, order_index = 3`,
+ * verified char-for-char at position 7138; operator rulings 11-25 15:29/15:31 CST & 12-23 21:38 CST;
+ * `WALL-17596 #2`, `WALL-17600 #2/#4`, `WALL-17623 #4`).
+ */
+export const CHAPTER2_LAYER4_RULE_VERBATIM =
+  "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding.";
+
 export const REV43_SOURCE_CONNECTIVE_BAR_GUARD =
-  'SOURCE, CONNECTIVE, BAR, AND GUARD DISCIPLINE. Answer a clause naming a source ("of", ek) as a source from served rows before any title reading is laid. Read a connective ("for", "therefore") first with the clauses it follows in its own verse; lay any reach to an earlier verse as [L4] with two lower layers shown. Answer a bar pressed on a link with rows naming that bar and rows of the same book answering it, not a neighboring grant. Where a served guard fixes a word\'s sense, do not quote a sense the guard rules out without setting the row that establishes the guard\'s sense in the same sentence.';
+  'SOURCE, CONNECTIVE, BAR, AND GUARD DISCIPLINE. Answer a clause naming a source ("of", ek) as a source from served rows before any title reading is laid. Read a connective ("for", "therefore") first with the clauses it follows in its own verse; lay any reach to an earlier verse as [L4] under the Chapter 2 rule: "' +
+  CHAPTER2_LAYER4_RULE_VERBATIM +
+  '" Answer a bar pressed on a link with rows naming that bar and rows of the same book answering it, not a neighboring grant. Where a served guard fixes a word\'s sense, do not quote a sense the guard rules out without setting the row that establishes the guard\'s sense in the same sentence.';
 
 export const REV42_ORACLE_PROMPT_RULES = {
   /** Init with Guards: [L2] FIDELITY (removes conflicting opposing-gloss carve-out; preserves GUARDED LEXICON SELECTION). */

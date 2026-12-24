@@ -312,9 +312,9 @@ test('P94-2 (ITEM B -- WALL-17072 #4): parseP4KeystoneReply strictly validates s
 
 test('P94-3 (ITEM C -- WALL-17040 + GRADER DEFECT 1): refusal notes stay strictly internal (phase2_refusal_notes), NEVER leak onto Judges Page, Student Report, or rollback', async () => {
   // Zero prompt edits lock (P1..P5 and B1 identical to 4ac3ad246)
-  assert.equal(md5Lf(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
-  assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
-  assert.equal(md5Lf(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
+  assert.equal(md5Lf(PHASE2_READER_P1_PROMPT), 'b726782283b3518c3d4ce00da26c6c5f');
+  assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'a37a3930cdeb6381899d8aa2d2862808');
+  assert.equal(md5Lf(PHASE2_SENDBACK_P3_PROMPT), 'bd8fb940a0c18f325bff91db5b38342d');
   assert.equal(md5Lf(PHASE2_KEYSTONE_P4_PROMPT), '65070f7e1084f9f9ef3572d7bb2626e3');
   assert.equal(md5Lf(PHASE2_RESPONSE_P5_PROMPT), '4e6b38e7f3276f16894f4807c48622b6');
   assert.equal(md5Lf(PHASE2_B1_BAD_TESTIMONY_RULE), '2ba10d93c9fa2ecdb69092c545d60444');
