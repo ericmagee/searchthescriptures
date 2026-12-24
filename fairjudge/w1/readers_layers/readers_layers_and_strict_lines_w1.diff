@@ -1,0 +1,823 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -298,8 +298,8 @@
+ 
+ /**
+  * Prepends the training-ban line (WALL-17113 2(a)) and comprehension line
+- * strictly for the backup Dashboard reader (`btd_backup` / Luna 6.0) on P1-P5,
+- * leaving shared prompt constants and `btd_admin` (GLM) untouched (WALL-17342 #2).
++ * for BOTH Dashboard readers (Luna and GLM) on P1-P6, leaving the shared prompt
++ * constants untouched (WALL-17342 #2, WALL-17470, WALL-17475 A).
+  */
+ export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): string {
+   const base = String(baseSystemPrompt || '');
+@@ -647,6 +647,8 @@
+   parsed_count: number | null;
+   error: string | null;
+   repair_note?: string | null;
++  /** Record only (WALL-17470): decisions of this reply that did not carry their layers. */
++  decisions_without_layers?: string[];
+ }
+ 
+ export interface Order7FourLayers {
+--- /dev/null
++++ b/supabase/functions/debate-engine-ts/core/readers_layers_rule.ts
+@@ -0,0 +1,130 @@
++/**
++ * Layers on every decision: readers' and enforcers' half (WALL-17360, WALL-17470; text
++ * `668d4806e:fairjudge/w1/next_test/layers_rule_w1_d4.md`, 130-character form).
++ * Switch `READERS_ENFORCERS_LAYERS_RULE_ENABLED`, default OFF (OFF = every prompt unchanged).
++ * Record only: no decision, count or grade is changed by a missing layer.
++ */
++export const READERS_ENFORCERS_LAYERS_RULE_130 =
++  'LAYERS ON EVERY DECISION: every decision you give carries `layers`:\n' +
++  '`l1`, the one KJV verse the line or link turns on, whole;\n' +
++  '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
++  '`l3`, the supporting verses laid in the record, each whole;\n' +
++  '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
++  '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
++  'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote the words of the record with their round tag; `l4` then stands on those quoted words.\n' +
++  'A decision without layers is recorded as a violation.';
++
++const LY = '"layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."}';
++
++export function readersLayersRuleEnabled(env?: Record<string, string | undefined>): boolean {
++  const e =
++    env ??
++    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
++  return /^(?:1|true|yes|on)$/i.test(String(e.READERS_ENFORCERS_LAYERS_RULE_ENABLED ?? '').trim());
++}
++
++/** Each edit: [text that must stand once in the prompt, its replacement]. */
++const RULE_BLOCK = (tail: string) => `${READERS_ENFORCERS_LAYERS_RULE_130}\n${tail}`;
++const CLASS1_LINE = 'A CLASS 1 decision always names its verse.\n';
++const P1_EDITS: Array<[string, string]> = [
++  ['CRITICAL DISCIPLINE:', RULE_BLOCK(CLASS1_LINE + 'The card holds the layers the debater showed. `layers` holds your own, for your decision to enter the line.\n\nCRITICAL DISCIPLINE:')],
++  ['that round>","class":', `that round>",${LY},"class":`],
++];
++const P2_EDITS: Array<[string, string]> = [
++  ['CRITICAL DISCIPLINE:', RULE_BLOCK(CLASS1_LINE + 'Each objection carries layers, and so does each entry you let stand.\n\nCRITICAL DISCIPLINE:')],
++  [
++    'omit it from "flags" (emit {"flags":[]} if none trigger).',
++    'omit it from "flags" (emit "flags":[] if none trigger) and list it in "stands" with its layers.',
++  ],
++  ['{"flags":[{"step1_idx":<step1_idx>,"flag_type"', `{"flags":[{"step1_idx":<step1_idx>,${LY},"flag_type"`],
++  ['"explanation":"<1-2 factual sentences>"}]}', `"explanation":"<1-2 factual sentences>"}],"stands":[{"step1_idx":<step1_idx>,${LY}}]}`],
++];
++const P3_EDITS: Array<[string, string]> = [
++  ['DECISION RULES:', RULE_BLOCK(CLASS1_LINE + '\nDECISION RULES:')],
++  ['{"decisions":[{"step1_idx":<step1_idx>,"action"', `{"decisions":[{"step1_idx":<step1_idx>,${LY},"action"`],
++  ['[{"flag_id":"<id>","action"', `[{"flag_id":"<id>",${LY},"action"`],
++];
++const P5_EDITS: Array<[string, string]> = [
++  ['Return strict JSON and nothing else: {"items":[{"num":<n>,"laid_again"', `${RULE_BLOCK('')}Return strict JSON and nothing else: {"items":[{"num":<n>,${LY},"laid_again"`],
++];
++const P6_EDITS: Array<[string, string]> = [
++  ['Return strict JSON and nothing else: {"items":[{"side"', `${RULE_BLOCK('')}The \`layers\` of a violation carry your YES on that point.\nReturn strict JSON and nothing else: {"items":[{"side"`],
++  ['"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."} or null}]}', `${LY}}]}`],
++];
++const OVERSIGHT_EDITS: Array<[string, string]> = [
++  ['\nRETURN STRICT JSON AND NOTHING ELSE:', `\n${RULE_BLOCK('')}\nRETURN STRICT JSON AND NOTHING ELSE:`],
++];
++const OVERSIGHT_REVIEW_EDIT: [string, string] = [
++  '"violation_reviews":[{"seat":"...","num":1,"verdict"',
++  `"violation_reviews":[{"seat":"...","num":1,${LY},"verdict"`,
++];
++const GRANTS_EDITS: Array<[string, string]> = [
++  [
++    'If neither side made any explicit grant',
++    'Under each GRANT-LEDGER line write one more line, the layers of that decision, in this exact format:\n' +
++      'LAYERS: [L1] <verse whole, or NO VERSE> | [L2] <word, or NOT LAID> | [L3] <verses whole, or the words of the record with their round tag> | [LINKS] <one sentence for each layer shown> | [L4] <your decision>\n' +
++      `${RULE_BLOCK('')}If neither side made any explicit grant`,
++  ],
++  ['Reply with ONE line per extracted entry and nothing else, in this exact format:', 'Reply with one GRANT-LEDGER line per extracted entry, in this exact format:'],
++];
++
++export type ReadersLayersPlace = 'P1' | 'P2' | 'P3' | 'P5' | 'P6' | 'OVERSIGHT' | 'GRANTS';
++const EDITS: Record<ReadersLayersPlace, Array<[string, string]>> = {
++  P1: P1_EDITS, P2: P2_EDITS, P3: P3_EDITS, P5: P5_EDITS, P6: P6_EDITS, OVERSIGHT: OVERSIGHT_EDITS, GRANTS: GRANTS_EDITS,
++};
++
++/** Returns the prompt with the rule in, or the prompt unchanged when the switch is off or any anchor is not there exactly once. */
++export function applyReadersLayersRule(prompt: string, place: ReadersLayersPlace, enabled = readersLayersRuleEnabled()): string {
++  if (!enabled) return prompt;
++  let out = prompt;
++  const edits = [...EDITS[place]];
++  if (place === 'OVERSIGHT' && prompt.includes(OVERSIGHT_REVIEW_EDIT[0])) edits.push(OVERSIGHT_REVIEW_EDIT);
++  for (const [from, to] of edits) {
++    if (out.split(from).length !== 2) return prompt;
++    out = out.replace(from, () => to);
++  }
++  return out;
++}
++
++export function placeForReaderKey(key: string, prompt = ''): ReadersLayersPlace | null {
++  if (key === 'items') return prompt.includes('"laid_again"') ? 'P5' : null;
++  return key === 'entries' ? 'P1' : key === 'flags' ? 'P2' : key === 'decisions' ? 'P3' : null;
++}
++
++/** Record only: names each decision of a reader's reply that shows fewer than two lower layers, no `links` or no `l4`. */
++export function listDecisionsWithoutLayers(obj: Record<string, unknown>): string[] {
++  const missing: string[] = [];
++  const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
++  for (const key of ['entries', 'flags', 'stands', 'decisions', 'missed_class1_decisions', 'items', 'violations', 'violation_reviews']) {
++    const arr = obj[key];
++    if (!Array.isArray(arr)) continue;
++    arr.forEach((raw, i) => {
++      const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
++      const l = (r.layers && typeof r.layers === 'object' ? r.layers : {}) as Record<string, unknown>;
++      const v = (k: string) => (typeof l[k] === 'string' ? String(l[k]).trim() : l[k] ? JSON.stringify(l[k]) : '');
++      const shown = (s: string) => Boolean(s) && !/^(?:NOT LAID|NONE|null)\b/i.test(s);
++      const lower = ['l1', 'l2', 'l3'].filter(k => shown(v(k)) && !(k === 'l1' && noVerse(v(k)) && !/["\u201c]/.test(v(k)))).length;
++      const isNoVerse = noVerse(v('l1'));
++      const quoted = isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
++      const ok = Boolean(v('l4')) && Boolean(v('links')) &&
++        (isNoVerse ? quoted && String(r.class || '').toUpperCase() !== 'CLASS 1' : lower >= 2);
++      if (!ok) missing.push(`${key}[${i}]`);
++    });
++  }
++  return missing;
++}
++
++/** Record only: names each GRANT-LEDGER line of the grants list that has no whole LAYERS line right under it. */
++export function listGrantsWithoutLayers(replyText: string): string[] {
++  const lines = String(replyText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
++  const missing: string[] = [];
++  let n = 0;
++  lines.forEach((line, i) => {
++    if (!/^(?:[-*]\s*)?GRANT-LEDGER:/i.test(line) || /GRANT-LEDGER:\s*NONE\b/i.test(line)) return;
++    n++;
++    const next = lines[i + 1] || '';
++    const whole = /^(?:[-*]\s*)?LAYERS:/i.test(next) && ['[L1]', '[L2]', '[L3]', '[LINKS]', '[L4]'].every(t => next.includes(t));
++    if (!whole) missing.push(`grant line ${n}`);
++  });
++  return missing;
++}
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -74,6 +74,12 @@
+   type Phase2LedgerEntry,
+   type Phase2PendingStepState,
+ } from '../core/bad_testimony_dashboard.ts';
++import {
++  applyReadersLayersRule,
++  listDecisionsWithoutLayers,
++  placeForReaderKey,
++  readersLayersRuleEnabled,
++} from '../core/readers_layers_rule.ts';
+ import type { ProviderFamily } from '../schemas/provider_adapter.ts';
+ import { runEarlyAssumeCheckForPhase2 } from './stages_rounds.ts';
+ import type {
+@@ -311,6 +317,10 @@
+       extraBody.stream = true;
+       extraBody.stream_options = { include_usage: true };
+     }
++    const layersPlace = spec.postureTurns ? null : placeForReaderKey(spec.requiredArrayKey, spec.systemPrompt);
++    const readerSystemPrompt = layersPlace
++      ? applyReadersLayersRule(spec.systemPrompt, layersPlace)
++      : spec.systemPrompt;
+     const messages: LlmCallRequest['messages'] = spec.postureTurns
+       ? spec.postureTurns.accepted
+         ? [
+@@ -326,7 +336,7 @@
+       : spec.seat === 'btd_backup'
+         ? injectReaderPostureMessages(
+             [
+-              { role: 'system', content: applyBackupReaderSystemAdditions(spec.systemPrompt) },
++              { role: 'system', content: applyBackupReaderSystemAdditions(readerSystemPrompt) },
+               { role: 'user', content: spec.userPrompt },
+             ],
+             cp.reader_posture_exchanges?.btd_backup,
+@@ -334,7 +344,7 @@
+         : spec.seat === 'btd_admin'
+           ? injectReaderPostureMessages(
+               [
+-                { role: 'system', content: spec.systemPrompt },
++                { role: 'system', content: applyBackupReaderSystemAdditions(readerSystemPrompt) },
+                 { role: 'user', content: spec.userPrompt },
+               ],
+               cp.reader_posture_exchanges?.btd_admin,
+@@ -477,6 +487,9 @@
+           attempts,
+           parsed_count: (obj[spec.requiredArrayKey] as unknown[]).length,
+           error: null,
++          ...(layersPlace && readersLayersRuleEnabled()
++            ? { decisions_without_layers: listDecisionsWithoutLayers(obj) }
++            : {}),
+         },
+         parsedObj,
+       };
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+@@ -1,4 +1,9 @@
+ import {
++  applyReadersLayersRule,
++  listDecisionsWithoutLayers,
++  readersLayersRuleEnabled,
++} from '../core/readers_layers_rule.ts';
++import {
+   appendDashboardBlockToUserMessages,
+   appendDashboardPartAToUserMessages,
+   appendDashboardPartBToUserMessages,
+@@ -26,6 +31,7 @@
+   parseP6AuditReply,
+   PHASE2_A4_SEND_BACK_TAIL,
+   PHASE2_P6_AUDIT_PROMPT,
++  applyBackupReaderSystemAdditions,
+   PHASE2_V3_STEP2_CODE_VIOLATION,
+   recordAdminReaderPostureFallbackWarning,
+   recordBackupReaderPostureFallbackWarning,
+@@ -4591,6 +4597,15 @@
+             });
+           }
+           nextDash.phase2_oversight_violation_reviews = reviews;
++          if (readersLayersRuleEnabled()) {
++            const noLayers = listDecisionsWithoutLayers({ violation_reviews: parsedOvObj.violation_reviews });
++            if (noLayers.length > 0) {
++              nextDash.warnings = [
++                ...(nextDash.warnings || []),
++                `LAYERS RULE VIOLATION (Final Oversight): no layers on ${noLayers.join(', ')}.`,
++              ];
++            }
++          }
+           // Apply V4 verdicts ONLY to reading-based (`P6_DUAL_READER`) violations; code-proved NEVER touched.
+           const violMap: Record<string, Phase2ViolationStatement[]> = {
+             ...(nextDash.phase2_judge_violations || {}),
+@@ -8561,7 +8576,10 @@
+           const rT0 = Date.now();
+           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
+           const baseP6Messages: Array<{ role: string; content: string }> = [
+-            { role: 'system', content: PHASE2_P6_AUDIT_PROMPT },
++            {
++              role: 'system',
++              content: applyBackupReaderSystemAdditions(applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6')),
++            },
+             { role: 'user', content: userPrompt },
+           ];
+           const readerExchange =
+@@ -8588,14 +8606,21 @@
+               seat: `p6_${readerTag.toLowerCase()}_${j.seat}`,
+               fam,
+               model,
+-              max_tokens: 8000,
++              max_tokens: readersLayersRuleEnabled() ? 24000 : 8000,
+               timeout_ms: PANEL_CALL_TIMEOUT_MS,
+               stepDeadlineMs,
+               ...(fam === 'zai' ? { stream: true } : {}),
+               messages: p6Messages,
+             });
+             addedCosts.push(toCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, res));
+-            return parseP6AuditReply(extractDashboardJsonObject(res.text));
++            const p6Obj = extractDashboardJsonObject(res.text);
++            if (p6Obj && readersLayersRuleEnabled()) {
++              const noLayers = listDecisionsWithoutLayers({ violations: p6Obj.violations });
++              if (noLayers.length > 0) {
++                warnings.push(`LAYERS RULE VIOLATION (${stageName}, ${j.seat}): no layers on ${noLayers.join(', ')}.`);
++              }
++            }
++            return parseP6AuditReply(p6Obj);
+           } catch (err) {
+             const msg = err instanceof Error ? err.message : String(err);
+             addedCosts.push(
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
+@@ -1,3 +1,4 @@
++import { listGrantsWithoutLayers, readersLayersRuleEnabled } from '../core/readers_layers_rule.ts';
+ import {
+   applyPhase2DebaterRoundUserPrompt,
+   applyPhase2DebaterSystemPrompt,
+@@ -4727,6 +4728,7 @@
+       raw_text: res.text,
+       skipped: false,
+       error: null,
++      ...(readersLayersRuleEnabled() ? { decisions_without_layers: listGrantsWithoutLayers(res.text) } : {}),
+     };
+     const updatedAfterGrants: DebateCheckpoint = {
+       ...cp,
+--- a/supabase/functions/debate-engine-ts/prompts/intake_prompts.ts
++++ b/supabase/functions/debate-engine-ts/prompts/intake_prompts.ts
+@@ -14,6 +14,7 @@
+   REV49_ORACLE_HARDENING_DIRECTIVE,
+   REV50_ORACLE_HARDENING_DIRECTIVE,
+ } from '../core/prompt_rules.ts';
++import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
+ import type { GuardedArsenalPayload, PostureExchange, RoundKey, VerseRow } from '../orchestrator/types.ts';
+ 
+ // ============================================================================
+@@ -1767,7 +1768,7 @@
+     'Extract every explicit GRANT, CONCESSION, NARROWING, WITHDRAWAL, or REASSERTION from BOTH sides in exact GRANT-LEDGER: lines (or GRANT-LEDGER: NONE). Quote verbatim only.',
+   );
+   return [
+-    { role: 'system', content: MID_DEBATE_GRANTS_SYS },
++    { role: 'system', content: applyReadersLayersRule(MID_DEBATE_GRANTS_SYS, 'GRANTS') },
+     { role: 'user', content: blocks.join('\n\n') },
+   ];
+ }
+--- a/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
++++ b/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
+@@ -13,6 +13,7 @@
+   L4_LAYER_DEFINITION_RULE,
+   L4_MAX_CHARS_RULE,
+ } from '../core/cure.ts';
++import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
+ import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
+ import {
+   buildCloseRoundInlineNotes,
+@@ -2056,7 +2057,7 @@
+   ];
+ 
+   const finalSysLines = p2Viol ? applyPhase2V5OversightEdits(baseSysLines) : baseSysLines;
+-  const sysText = finalSysLines.join('\n');
++  const sysText = applyReadersLayersRule(finalSysLines.join('\n'), 'OVERSIGHT');
+ 
+   const userLines: string[] = [
+     `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,
+--- /dev/null
++++ b/supabase/functions/debate-engine-ts/tests/phase105_readers_enforcers_layers_rule.test.ts
+@@ -0,0 +1,70 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {
++  PHASE2_BACKUP_P2_PROMPT, PHASE2_P6_AUDIT_PROMPT, PHASE2_READER_P1_PROMPT, PHASE2_RESPONSE_P5_PROMPT,
++  PHASE2_SENDBACK_P3_PROMPT, READER_COMPREHENSION_LINE, READER_TRAINING_BAN_LINE,
++  applyBackupReaderSystemAdditions,
++} from '../core/bad_testimony_dashboard.ts';
++import {
++  READERS_ENFORCERS_LAYERS_RULE_130, applyReadersLayersRule, listDecisionsWithoutLayers, listGrantsWithoutLayers,
++  placeForReaderKey, readersLayersRuleEnabled,
++} from '../core/readers_layers_rule.ts';
++import { MID_DEBATE_GRANTS_SYS, buildMidDebateGrantsMessages } from '../prompts/intake_prompts.ts';
++import { buildFinalOversightMessages } from '../prompts/panel_prompts.ts';
++import { parseMidDebateGrantsReply } from '../orchestrator/stages_rounds.ts';
++
++const PROMPTS = {
++  P1: PHASE2_READER_P1_PROMPT, P2: PHASE2_BACKUP_P2_PROMPT, P3: PHASE2_SENDBACK_P3_PROMPT,
++  P5: PHASE2_RESPONSE_P5_PROMPT, P6: PHASE2_P6_AUDIT_PROMPT, GRANTS: MID_DEBATE_GRANTS_SYS,
++} as const;
++const whole = { l1: 'Luke 1:35 "x"', l2: 'NOT LAID', l3: 'John 3:6 "y"', links: 'z', l4: 'q' };
++
++test('LR-1: OFF leaves every prompt unchanged; ON puts the rule and the layers form in each', () => {
++  assert.equal(readersLayersRuleEnabled({}), false);
++  for (const [place, p] of Object.entries(PROMPTS)) {
++    assert.equal(applyReadersLayersRule(p, place as keyof typeof PROMPTS, false), p);
++    const on = applyReadersLayersRule(p, place as keyof typeof PROMPTS, true);
++    assert.equal(on.split(READERS_ENFORCERS_LAYERS_RULE_130).length, 2, `${place}: rule once`);
++    assert.ok(place === 'GRANTS' ? on.includes('\nLAYERS: [L1]') : on.includes('"links":"..."'), `${place}: form`);
++  }
++  assert.equal(placeForReaderKey('items', PHASE2_RESPONSE_P5_PROMPT), 'P5');
++  assert.equal(placeForReaderKey('items', 'keystone'), null);
++});
++
++test('LR-2: Final Oversight and grants messages carry the rule only when the switch is on', () => {
++  const ov = () => buildFinalOversightMessages({ CR1: 'a' }, [], [], null, {
++    violationStatementsEnabled: true, readingViolationsToReview: [{ seat: 'a', num: 1 }],
++  } as never)[0].content;
++  const gr = () => buildMidDebateGrantsMessages({ phase: 'R2', topic: 't', rounds: {} })[0].content;
++  const prev = process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED;
++  process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = 'false';
++  assert.equal(ov().includes('LAYERS ON EVERY DECISION'), false);
++  assert.equal(gr(), MID_DEBATE_GRANTS_SYS);
++  process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = 'true';
++  assert.ok(ov().includes(READERS_ENFORCERS_LAYERS_RULE_130));
++  assert.ok(gr().includes(READERS_ENFORCERS_LAYERS_RULE_130));
++  if (prev === undefined) process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = '';
++  else process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = prev;
++});
++
++test('LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 only', () => {
++  const nv = { l1: 'NO VERSE "x" [CR1]', links: 'z', l4: 'q' };
++  assert.deepEqual(
++    listDecisionsWithoutLayers({ entries: [{ class: 'CLASS 1', layers: whole }, { class: 'CLASS 1', layers: nv }, { class: 'CLASS 4', layers: nv }, {}], stands: [{ step1_idx: 0 }] }),
++    ['entries[1]', 'entries[3]', 'stands[0]'],
++  );
++});
++
++test('LR-4: a grants reply with LAYERS lines parses to the same entries, and a missing line is named', () => {
++  const g = 'GRANT-LEDGER: DEFENDER -- [CR2] -- GRANT -- "I grant that he is of David" -- grants the seed of David';
++  const l = 'LAYERS: [L1] NO VERSE | [L2] NOT LAID | [L3] "I grant that he is of David" [CR2] | [LINKS] its own words grant it | [L4] a grant';
++  assert.deepEqual(parseMidDebateGrantsReply(`${g}\n${l}\n${g.replace('CR2', 'CR3')}`), parseMidDebateGrantsReply(`${g}\n${g.replace('CR2', 'CR3')}`));
++  assert.deepEqual(listGrantsWithoutLayers(`${g}\n${l}\n${g}`), ['grant line 2']);
++  assert.deepEqual(listGrantsWithoutLayers('GRANT-LEDGER: NONE'), []);
++});
++
++test('LR-5: the training ban and the comprehension line head each reader prompt once', () => {
++  const once = applyBackupReaderSystemAdditions(PHASE2_READER_P1_PROMPT);
++  assert.equal(once, `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_READER_P1_PROMPT}`);
++  assert.equal(applyBackupReaderSystemAdditions(once), once);
++});
+--- a/supabase/functions/debate-engine-ts/tests/phase98_luna_backup_reader_posture.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase98_luna_backup_reader_posture.test.ts
+@@ -523,12 +523,10 @@
+     assert.equal(req.messages[0].role, 'system');
+     assert.equal(
+       req.messages[0].content,
+-      livePrompt,
+-      `${label}: HARD INVARIANT GLM system prompt must be 100% character-for-character identical to live f44f651a6`,
++      `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${livePrompt}`,
++      `${label}: GLM system prompt is the ban and comprehension lines, then the live prompt`,
+     );
+     assert.equal(req.messages[0].content.includes(READER_POSTURE_D6_PROMPT), false, `${label}: zero posture text in system`);
+-    assert.equal(req.messages[0].content.includes(READER_TRAINING_BAN_LINE), false, `${label}: zero training-ban addition`);
+-    assert.equal(req.messages[0].content.includes(READER_COMPREHENSION_LINE), false, `${label}: zero comprehension addition`);
+     assert.equal(req.messages[1].content, READER_POSTURE_D6_PROMPT);
+     assert.equal(req.messages[2].content, VALID_READER_ACCEPT_REPLY);
+   }
+@@ -565,7 +563,7 @@
+ 
+   // Luna P6 receives exact signed Draft 6 posture exchange (R1 + R2 live inside signed posture for judge sheet)
+   assert.equal(lunaP6!.messages.length, 4, 'Luna P6: [system, user(posture), assistant(reply), user(task)]');
+-  assert.equal(lunaP6!.messages[0].content, PHASE2_P6_AUDIT_PROMPT);
++  assert.equal(lunaP6!.messages[0].content, `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_P6_AUDIT_PROMPT}`);
+   assert.equal(lunaP6!.messages[1].content, READER_POSTURE_D6_PROMPT);
+   assert.equal(lunaP6!.messages[2].content, VALID_READER_ACCEPT_REPLY);
+   assert.equal(lunaP6!.messages[3].role, 'user');
+@@ -614,7 +612,7 @@
+   );
+   assert.equal(
+     glmCall!.messages[0].content,
+-    PHASE2_READER_P1_PROMPT,
++    `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_READER_P1_PROMPT}`,
+     'GLM still receives live f44f651a6 P1 unchanged during Luna fallback',
+   );
+   assert.ok(
+--- a/supabase/functions/debate-engine-ts/tests/phase99_glm_admin_reader_posture.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase99_glm_admin_reader_posture.test.ts
+@@ -488,9 +488,7 @@
+     const req = stageCalls.find(c => c.stage === stageName);
+     assert.ok(req, `expected GLM stage ${stageName} to run`);
+     assert.equal(req!.messages.length, 4, `${stageName}: [system, user(posture), assistant(GLM reply), user(task)]`);
+-    assert.equal(req!.messages[0].content, expectedSys, `${stageName}: GLM system prompt MUST match live 479866c80 byte-for-byte`);
+-    assert.equal(req!.messages[0].content.includes(READER_TRAINING_BAN_LINE), false, `${stageName}: zero training-ban line on GLM`);
+-    assert.equal(req!.messages[0].content.includes(READER_COMPREHENSION_LINE), false, `${stageName}: zero comprehension line on GLM`);
++    assert.equal(req!.messages[0].content, `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${expectedSys}`, `${stageName}: comprehension line, then the live prompt`);
+     assert.equal(req!.messages[1].content, READER_POSTURE_D6_PROMPT);
+     assert.equal(req!.messages[2].content, VALID_GLM_ACCEPT_REPLY);
+     assert.equal(JSON.stringify(req!.messages).includes('LUNA-SIGNED-MARKER'), false, `${stageName}: strict reader isolation`);
+@@ -502,7 +500,7 @@
+   assert.ok(glmP4 && glmP4Miss, 'P4 GLM and P4 GLM_MISSING both ran');
+   for (const req of [glmP4!, glmP4Miss!]) {
+     assert.equal(req.messages.length, 4);
+-    assert.equal(req.messages[0].content, PHASE2_KEYSTONE_P4_PROMPT);
++    assert.equal(req.messages[0].content, `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_KEYSTONE_P4_PROMPT}`);
+     assert.equal(req.messages[1].content, READER_POSTURE_D6_PROMPT);
+     assert.equal(req.messages[2].content, VALID_GLM_ACCEPT_REPLY);
+   }
+@@ -555,12 +553,12 @@
+   assert.equal(glmP1.messages.length, 2, 'refused GLM falls back to [system(posture + live P1), user]');
+   assert.equal(
+     glmP1.messages[0].content,
+-    `${READER_POSTURE_D6_PROMPT}\n\n${PHASE2_READER_P1_PROMPT}`,
+-    'GLM fallback prepends exact 59-NL posture directly before live P1 with ZERO training-ban/comprehension lines',
++    `${READER_POSTURE_D6_PROMPT}\n\n${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_READER_P1_PROMPT}`,
++    'GLM fallback: posture, then the comprehension line, then live P1',
+   );
+   assert.equal(
+     glmP1.messages[0].content.includes(`${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}`),
+-    false,
++    true,
+   );
+   assert.equal(lunaP1.messages.length, 4, 'Luna stays on signed 4-turn exchange during GLM refusal');
+   assert.equal(lunaP1.messages[2].content, VALID_LUNA_ACCEPT_REPLY);
+@@ -629,7 +627,7 @@
+   const glmP6 = p6Calls.find(c => c.stage === 'PANEL_P6_AUDIT_GLM')!;
+   const lunaP6 = p6Calls.find(c => c.stage === 'PANEL_P6_AUDIT_LUNA')!;
+   assert.equal(glmP6.messages.length, 2);
+-  assert.equal(glmP6.messages[0].content, `${READER_POSTURE_D6_PROMPT}\n\n${PHASE2_P6_AUDIT_PROMPT}`);
++  assert.equal(glmP6.messages[0].content, `${READER_POSTURE_D6_PROMPT}\n\n${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_P6_AUDIT_PROMPT}`);
+   assert.equal(lunaP6.messages.length, 4);
+   assert.ok(
+     (afterP6.bad_testimony_dashboard?.warnings || []).some(w =>
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -298,8 +298,8 @@
+ 
+ /**
+  * Prepends the training-ban line (WALL-17113 2(a)) and comprehension line
+- * strictly for the backup Dashboard reader (`btd_backup` / Luna 6.0) on P1-P5,
+- * leaving shared prompt constants and `btd_admin` (GLM) untouched (WALL-17342 #2).
++ * for BOTH Dashboard readers (Luna and GLM) on P1-P6, leaving the shared prompt
++ * constants untouched (WALL-17342 #2, WALL-17470, WALL-17475 A).
+  */
+ export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): string {
+   const base = String(baseSystemPrompt || '');
+@@ -647,6 +647,8 @@
+   parsed_count: number | null;
+   error: string | null;
+   repair_note?: string | null;
++  /** Record only (WALL-17470): decisions of this reply that did not carry their layers. */
++  decisions_without_layers?: string[];
+ }
+ 
+ export interface Order7FourLayers {
+--- /dev/null
++++ b/vercel-dashboard/engine/core/readers_layers_rule.ts
+@@ -0,0 +1,130 @@
++/**
++ * Layers on every decision: readers' and enforcers' half (WALL-17360, WALL-17470; text
++ * `668d4806e:fairjudge/w1/next_test/layers_rule_w1_d4.md`, 130-character form).
++ * Switch `READERS_ENFORCERS_LAYERS_RULE_ENABLED`, default OFF (OFF = every prompt unchanged).
++ * Record only: no decision, count or grade is changed by a missing layer.
++ */
++export const READERS_ENFORCERS_LAYERS_RULE_130 =
++  'LAYERS ON EVERY DECISION: every decision you give carries `layers`:\n' +
++  '`l1`, the one KJV verse the line or link turns on, whole;\n' +
++  '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
++  '`l3`, the supporting verses laid in the record, each whole;\n' +
++  '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
++  '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
++  'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote the words of the record with their round tag; `l4` then stands on those quoted words.\n' +
++  'A decision without layers is recorded as a violation.';
++
++const LY = '"layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."}';
++
++export function readersLayersRuleEnabled(env?: Record<string, string | undefined>): boolean {
++  const e =
++    env ??
++    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
++  return /^(?:1|true|yes|on)$/i.test(String(e.READERS_ENFORCERS_LAYERS_RULE_ENABLED ?? '').trim());
++}
++
++/** Each edit: [text that must stand once in the prompt, its replacement]. */
++const RULE_BLOCK = (tail: string) => `${READERS_ENFORCERS_LAYERS_RULE_130}\n${tail}`;
++const CLASS1_LINE = 'A CLASS 1 decision always names its verse.\n';
++const P1_EDITS: Array<[string, string]> = [
++  ['CRITICAL DISCIPLINE:', RULE_BLOCK(CLASS1_LINE + 'The card holds the layers the debater showed. `layers` holds your own, for your decision to enter the line.\n\nCRITICAL DISCIPLINE:')],
++  ['that round>","class":', `that round>",${LY},"class":`],
++];
++const P2_EDITS: Array<[string, string]> = [
++  ['CRITICAL DISCIPLINE:', RULE_BLOCK(CLASS1_LINE + 'Each objection carries layers, and so does each entry you let stand.\n\nCRITICAL DISCIPLINE:')],
++  [
++    'omit it from "flags" (emit {"flags":[]} if none trigger).',
++    'omit it from "flags" (emit "flags":[] if none trigger) and list it in "stands" with its layers.',
++  ],
++  ['{"flags":[{"step1_idx":<step1_idx>,"flag_type"', `{"flags":[{"step1_idx":<step1_idx>,${LY},"flag_type"`],
++  ['"explanation":"<1-2 factual sentences>"}]}', `"explanation":"<1-2 factual sentences>"}],"stands":[{"step1_idx":<step1_idx>,${LY}}]}`],
++];
++const P3_EDITS: Array<[string, string]> = [
++  ['DECISION RULES:', RULE_BLOCK(CLASS1_LINE + '\nDECISION RULES:')],
++  ['{"decisions":[{"step1_idx":<step1_idx>,"action"', `{"decisions":[{"step1_idx":<step1_idx>,${LY},"action"`],
++  ['[{"flag_id":"<id>","action"', `[{"flag_id":"<id>",${LY},"action"`],
++];
++const P5_EDITS: Array<[string, string]> = [
++  ['Return strict JSON and nothing else: {"items":[{"num":<n>,"laid_again"', `${RULE_BLOCK('')}Return strict JSON and nothing else: {"items":[{"num":<n>,${LY},"laid_again"`],
++];
++const P6_EDITS: Array<[string, string]> = [
++  ['Return strict JSON and nothing else: {"items":[{"side"', `${RULE_BLOCK('')}The \`layers\` of a violation carry your YES on that point.\nReturn strict JSON and nothing else: {"items":[{"side"`],
++  ['"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."} or null}]}', `${LY}}]}`],
++];
++const OVERSIGHT_EDITS: Array<[string, string]> = [
++  ['\nRETURN STRICT JSON AND NOTHING ELSE:', `\n${RULE_BLOCK('')}\nRETURN STRICT JSON AND NOTHING ELSE:`],
++];
++const OVERSIGHT_REVIEW_EDIT: [string, string] = [
++  '"violation_reviews":[{"seat":"...","num":1,"verdict"',
++  `"violation_reviews":[{"seat":"...","num":1,${LY},"verdict"`,
++];
++const GRANTS_EDITS: Array<[string, string]> = [
++  [
++    'If neither side made any explicit grant',
++    'Under each GRANT-LEDGER line write one more line, the layers of that decision, in this exact format:\n' +
++      'LAYERS: [L1] <verse whole, or NO VERSE> | [L2] <word, or NOT LAID> | [L3] <verses whole, or the words of the record with their round tag> | [LINKS] <one sentence for each layer shown> | [L4] <your decision>\n' +
++      `${RULE_BLOCK('')}If neither side made any explicit grant`,
++  ],
++  ['Reply with ONE line per extracted entry and nothing else, in this exact format:', 'Reply with one GRANT-LEDGER line per extracted entry, in this exact format:'],
++];
++
++export type ReadersLayersPlace = 'P1' | 'P2' | 'P3' | 'P5' | 'P6' | 'OVERSIGHT' | 'GRANTS';
++const EDITS: Record<ReadersLayersPlace, Array<[string, string]>> = {
++  P1: P1_EDITS, P2: P2_EDITS, P3: P3_EDITS, P5: P5_EDITS, P6: P6_EDITS, OVERSIGHT: OVERSIGHT_EDITS, GRANTS: GRANTS_EDITS,
++};
++
++/** Returns the prompt with the rule in, or the prompt unchanged when the switch is off or any anchor is not there exactly once. */
++export function applyReadersLayersRule(prompt: string, place: ReadersLayersPlace, enabled = readersLayersRuleEnabled()): string {
++  if (!enabled) return prompt;
++  let out = prompt;
++  const edits = [...EDITS[place]];
++  if (place === 'OVERSIGHT' && prompt.includes(OVERSIGHT_REVIEW_EDIT[0])) edits.push(OVERSIGHT_REVIEW_EDIT);
++  for (const [from, to] of edits) {
++    if (out.split(from).length !== 2) return prompt;
++    out = out.replace(from, () => to);
++  }
++  return out;
++}
++
++export function placeForReaderKey(key: string, prompt = ''): ReadersLayersPlace | null {
++  if (key === 'items') return prompt.includes('"laid_again"') ? 'P5' : null;
++  return key === 'entries' ? 'P1' : key === 'flags' ? 'P2' : key === 'decisions' ? 'P3' : null;
++}
++
++/** Record only: names each decision of a reader's reply that shows fewer than two lower layers, no `links` or no `l4`. */
++export function listDecisionsWithoutLayers(obj: Record<string, unknown>): string[] {
++  const missing: string[] = [];
++  const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
++  for (const key of ['entries', 'flags', 'stands', 'decisions', 'missed_class1_decisions', 'items', 'violations', 'violation_reviews']) {
++    const arr = obj[key];
++    if (!Array.isArray(arr)) continue;
++    arr.forEach((raw, i) => {
++      const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
++      const l = (r.layers && typeof r.layers === 'object' ? r.layers : {}) as Record<string, unknown>;
++      const v = (k: string) => (typeof l[k] === 'string' ? String(l[k]).trim() : l[k] ? JSON.stringify(l[k]) : '');
++      const shown = (s: string) => Boolean(s) && !/^(?:NOT LAID|NONE|null)\b/i.test(s);
++      const lower = ['l1', 'l2', 'l3'].filter(k => shown(v(k)) && !(k === 'l1' && noVerse(v(k)) && !/["\u201c]/.test(v(k)))).length;
++      const isNoVerse = noVerse(v('l1'));
++      const quoted = isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
++      const ok = Boolean(v('l4')) && Boolean(v('links')) &&
++        (isNoVerse ? quoted && String(r.class || '').toUpperCase() !== 'CLASS 1' : lower >= 2);
++      if (!ok) missing.push(`${key}[${i}]`);
++    });
++  }
++  return missing;
++}
++
++/** Record only: names each GRANT-LEDGER line of the grants list that has no whole LAYERS line right under it. */
++export function listGrantsWithoutLayers(replyText: string): string[] {
++  const lines = String(replyText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
++  const missing: string[] = [];
++  let n = 0;
++  lines.forEach((line, i) => {
++    if (!/^(?:[-*]\s*)?GRANT-LEDGER:/i.test(line) || /GRANT-LEDGER:\s*NONE\b/i.test(line)) return;
++    n++;
++    const next = lines[i + 1] || '';
++    const whole = /^(?:[-*]\s*)?LAYERS:/i.test(next) && ['[L1]', '[L2]', '[L3]', '[LINKS]', '[L4]'].every(t => next.includes(t));
++    if (!whole) missing.push(`grant line ${n}`);
++  });
++  return missing;
++}
+--- a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+@@ -74,6 +74,12 @@
+   type Phase2LedgerEntry,
+   type Phase2PendingStepState,
+ } from '../core/bad_testimony_dashboard.ts';
++import {
++  applyReadersLayersRule,
++  listDecisionsWithoutLayers,
++  placeForReaderKey,
++  readersLayersRuleEnabled,
++} from '../core/readers_layers_rule.ts';
+ import type { ProviderFamily } from '../schemas/provider_adapter.ts';
+ import { runEarlyAssumeCheckForPhase2 } from './stages_rounds.ts';
+ import type {
+@@ -311,6 +317,10 @@
+       extraBody.stream = true;
+       extraBody.stream_options = { include_usage: true };
+     }
++    const layersPlace = spec.postureTurns ? null : placeForReaderKey(spec.requiredArrayKey, spec.systemPrompt);
++    const readerSystemPrompt = layersPlace
++      ? applyReadersLayersRule(spec.systemPrompt, layersPlace)
++      : spec.systemPrompt;
+     const messages: LlmCallRequest['messages'] = spec.postureTurns
+       ? spec.postureTurns.accepted
+         ? [
+@@ -326,7 +336,7 @@
+       : spec.seat === 'btd_backup'
+         ? injectReaderPostureMessages(
+             [
+-              { role: 'system', content: applyBackupReaderSystemAdditions(spec.systemPrompt) },
++              { role: 'system', content: applyBackupReaderSystemAdditions(readerSystemPrompt) },
+               { role: 'user', content: spec.userPrompt },
+             ],
+             cp.reader_posture_exchanges?.btd_backup,
+@@ -334,7 +344,7 @@
+         : spec.seat === 'btd_admin'
+           ? injectReaderPostureMessages(
+               [
+-                { role: 'system', content: spec.systemPrompt },
++                { role: 'system', content: applyBackupReaderSystemAdditions(readerSystemPrompt) },
+                 { role: 'user', content: spec.userPrompt },
+               ],
+               cp.reader_posture_exchanges?.btd_admin,
+@@ -477,6 +487,9 @@
+           attempts,
+           parsed_count: (obj[spec.requiredArrayKey] as unknown[]).length,
+           error: null,
++          ...(layersPlace && readersLayersRuleEnabled()
++            ? { decisions_without_layers: listDecisionsWithoutLayers(obj) }
++            : {}),
+         },
+         parsedObj,
+       };
+--- a/vercel-dashboard/engine/orchestrator/stages_panel.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_panel.ts
+@@ -1,4 +1,9 @@
+ import {
++  applyReadersLayersRule,
++  listDecisionsWithoutLayers,
++  readersLayersRuleEnabled,
++} from '../core/readers_layers_rule.ts';
++import {
+   appendDashboardBlockToUserMessages,
+   appendDashboardPartAToUserMessages,
+   appendDashboardPartBToUserMessages,
+@@ -26,6 +31,7 @@
+   parseP6AuditReply,
+   PHASE2_A4_SEND_BACK_TAIL,
+   PHASE2_P6_AUDIT_PROMPT,
++  applyBackupReaderSystemAdditions,
+   PHASE2_V3_STEP2_CODE_VIOLATION,
+   recordAdminReaderPostureFallbackWarning,
+   recordBackupReaderPostureFallbackWarning,
+@@ -4591,6 +4597,15 @@
+             });
+           }
+           nextDash.phase2_oversight_violation_reviews = reviews;
++          if (readersLayersRuleEnabled()) {
++            const noLayers = listDecisionsWithoutLayers({ violation_reviews: parsedOvObj.violation_reviews });
++            if (noLayers.length > 0) {
++              nextDash.warnings = [
++                ...(nextDash.warnings || []),
++                `LAYERS RULE VIOLATION (Final Oversight): no layers on ${noLayers.join(', ')}.`,
++              ];
++            }
++          }
+           // Apply V4 verdicts ONLY to reading-based (`P6_DUAL_READER`) violations; code-proved NEVER touched.
+           const violMap: Record<string, Phase2ViolationStatement[]> = {
+             ...(nextDash.phase2_judge_violations || {}),
+@@ -8561,7 +8576,10 @@
+           const rT0 = Date.now();
+           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
+           const baseP6Messages: Array<{ role: string; content: string }> = [
+-            { role: 'system', content: PHASE2_P6_AUDIT_PROMPT },
++            {
++              role: 'system',
++              content: applyBackupReaderSystemAdditions(applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6')),
++            },
+             { role: 'user', content: userPrompt },
+           ];
+           const readerExchange =
+@@ -8588,14 +8606,21 @@
+               seat: `p6_${readerTag.toLowerCase()}_${j.seat}`,
+               fam,
+               model,
+-              max_tokens: 8000,
++              max_tokens: readersLayersRuleEnabled() ? 24000 : 8000,
+               timeout_ms: PANEL_CALL_TIMEOUT_MS,
+               stepDeadlineMs,
+               ...(fam === 'zai' ? { stream: true } : {}),
+               messages: p6Messages,
+             });
+             addedCosts.push(toCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, res));
+-            return parseP6AuditReply(extractDashboardJsonObject(res.text));
++            const p6Obj = extractDashboardJsonObject(res.text);
++            if (p6Obj && readersLayersRuleEnabled()) {
++              const noLayers = listDecisionsWithoutLayers({ violations: p6Obj.violations });
++              if (noLayers.length > 0) {
++                warnings.push(`LAYERS RULE VIOLATION (${stageName}, ${j.seat}): no layers on ${noLayers.join(', ')}.`);
++              }
++            }
++            return parseP6AuditReply(p6Obj);
+           } catch (err) {
+             const msg = err instanceof Error ? err.message : String(err);
+             addedCosts.push(
+--- a/vercel-dashboard/engine/orchestrator/stages_rounds.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_rounds.ts
+@@ -1,3 +1,4 @@
++import { listGrantsWithoutLayers, readersLayersRuleEnabled } from '../core/readers_layers_rule.ts';
+ import {
+   applyPhase2DebaterRoundUserPrompt,
+   applyPhase2DebaterSystemPrompt,
+@@ -4727,6 +4728,7 @@
+       raw_text: res.text,
+       skipped: false,
+       error: null,
++      ...(readersLayersRuleEnabled() ? { decisions_without_layers: listGrantsWithoutLayers(res.text) } : {}),
+     };
+     const updatedAfterGrants: DebateCheckpoint = {
+       ...cp,
+--- a/vercel-dashboard/engine/prompts/intake_prompts.ts
++++ b/vercel-dashboard/engine/prompts/intake_prompts.ts
+@@ -14,6 +14,7 @@
+   REV49_ORACLE_HARDENING_DIRECTIVE,
+   REV50_ORACLE_HARDENING_DIRECTIVE,
+ } from '../core/prompt_rules.ts';
++import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
+ import type { GuardedArsenalPayload, PostureExchange, RoundKey, VerseRow } from '../orchestrator/types.ts';
+ 
+ // ============================================================================
+@@ -1767,7 +1768,7 @@
+     'Extract every explicit GRANT, CONCESSION, NARROWING, WITHDRAWAL, or REASSERTION from BOTH sides in exact GRANT-LEDGER: lines (or GRANT-LEDGER: NONE). Quote verbatim only.',
+   );
+   return [
+-    { role: 'system', content: MID_DEBATE_GRANTS_SYS },
++    { role: 'system', content: applyReadersLayersRule(MID_DEBATE_GRANTS_SYS, 'GRANTS') },
+     { role: 'user', content: blocks.join('\n\n') },
+   ];
+ }
+--- a/vercel-dashboard/engine/prompts/panel_prompts.ts
++++ b/vercel-dashboard/engine/prompts/panel_prompts.ts
+@@ -13,6 +13,7 @@
+   L4_LAYER_DEFINITION_RULE,
+   L4_MAX_CHARS_RULE,
+ } from '../core/cure.ts';
++import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
+ import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
+ import {
+   buildCloseRoundInlineNotes,
+@@ -2056,7 +2057,7 @@
+   ];
+ 
+   const finalSysLines = p2Viol ? applyPhase2V5OversightEdits(baseSysLines) : baseSysLines;
+-  const sysText = finalSysLines.join('\n');
++  const sysText = applyReadersLayersRule(finalSysLines.join('\n'), 'OVERSIGHT');
+ 
+   const userLines: string[] = [
+     `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,

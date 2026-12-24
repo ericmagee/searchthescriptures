@@ -1,0 +1,26 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts	2026-12-24 00:16:11.260962021 +0000
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts	2026-12-24 00:16:11.275805473 +0000
+@@ -3465,15 +3465,15 @@
+         reject('CLASS3_NO_OUTSIDE_WORD_SENSE');
+         return;
+       }
++      if (
++        validateOpts?.addedSheetMap &&
++        validateOpts.addedSheetMap.size > 0 &&
++        class3WordMatchesAddedMap(strongKey, validateOpts.addedSheetMap)
++      ) {
++        reject(CLASS3_WORD_ADDED_UNNUMBERED_HOLD);
++        return;
++      }
+       if (sheetMap && !class3WordInServedSheet(strongKey, sheetMap)) {
+-        if (
+-          validateOpts?.addedSheetMap &&
+-          validateOpts.addedSheetMap.size > 0 &&
+-          class3WordMatchesAddedMap(strongKey, validateOpts.addedSheetMap)
+-        ) {
+-          reject(CLASS3_WORD_ADDED_UNNUMBERED_HOLD);
+-          return;
+-        }
+         reject('CLASS3_WORD_NOT_IN_SERVED_SHEET');
+         return;
+       }
