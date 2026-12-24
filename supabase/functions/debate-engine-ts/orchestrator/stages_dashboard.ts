@@ -17,6 +17,8 @@ import {
   buildUserPromptP4Keystone,
   buildUserPromptP5Response,
   buildUserPromptStep1,
+  buildWordFormLinesFromOriginalWords,
+  circularStepDraft5Enabled,
   classifyOrder7SortItemLayers,
   computePhase2ConcedeCounts,
   diffMissedClass1Candidates,
@@ -26,6 +28,7 @@ import {
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
   extractUnnumberedL2Candidates,
+  extractWordFormTargets,
   formatDeterministicRefusalNote,
   extractOrder7KeystoneRefs,
   getEffectiveOrder7KeystoneSystemPrompt,
@@ -50,6 +53,7 @@ import {
   parseOrder7SortReply,
   parseP4KeystoneReply,
   parseP5ResponseReply,
+  parsePhase2LinkSteps,
   PHASE2_ADMIN_STANDS_ENABLED,
   PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PART_A_KEYSTONE_NOT_FOUND_LABEL,
@@ -88,9 +92,11 @@ import {
   type Phase2KeystoneConcedeDecision,
   type Phase2LayerConsequenceRecord,
   type Phase2LedgerEntry,
+  type Phase2LinkStepItem,
   type Phase2PendingStepState,
   type Phase2RoundReadingRecord,
   type UnnumberedL2AddedWord,
+  type WordFormTargetPair,
 } from '../core/bad_testimony_dashboard.ts';
 import {
   applyReadersLayersRule,
@@ -122,23 +128,32 @@ const ROUND_KEY_SORT_INDEX: Record<string, number> = Object.fromEntries(
 function attachUnnumberedAddedToCp(
   cp: DebateCheckpoint,
   added: UnnumberedL2AddedWord[],
+  wordFormLines?: string[],
 ): DebateCheckpoint {
-  if (!added.length) return cp;
+  const hasWf = Array.isArray(wordFormLines) && wordFormLines.length > 0;
+  if (!added.length && !hasWf) return cp;
   const baseDash = cp.bad_testimony_dashboard;
+  const patch: Record<string, unknown> = {
+    ...(added.length > 0 ? { unnumbered_l2_added: added } : {}),
+    ...(hasWf ? { word_form_lines: wordFormLines } : {}),
+  };
   return {
     ...cp,
     bad_testimony_dashboard: baseDash
-      ? { ...baseDash, unnumbered_l2_added: added }
-      : ({ unnumbered_l2_added: added } as unknown as BadTestimonyDashboardState),
+      ? ({ ...baseDash, ...patch } as BadTestimonyDashboardState)
+      : (patch as unknown as BadTestimonyDashboardState),
   };
 }
 
 /**
- * Shared async resolver feeding all 4 dashboard stage callers (WALL-17431..17442):
+ * Shared async resolver feeding all 4 dashboard stage callers (WALL-17431..17442, Circular Step D5 s3A):
  * Scans unnumbered [L2] lines up to `maxRound`, fetches `original_words`, `kjv_word_map`, and
  * `lexicon_words` for those lines' cited verses, matches ONLY the word named by spelling or KJV
  * word (narrow form (c), no whole-verse fallback), merges with prior `unnumbered_l2_added`, and
  * builds the enlarged dashboard sheet via `buildDashboardLexiconSheet`.
+ * When `CIRCULAR_STEP_DRAFT5_ENABLED` is ON, also extracts word-form targets across BOTH sides
+ * symmetrically, decodes `original_words.morph` via `formatWordFormLine`, and appends outside
+ * the 40,000-char cap.
  */
 export async function resolveDashboardLexiconSheet(
   cp: DebateCheckpoint,
@@ -147,49 +162,80 @@ export async function resolveDashboardLexiconSheet(
 ): Promise<{
   lex: DashboardLexiconSheetResult;
   unnumberedAdded: UnnumberedL2AddedWord[];
+  wordFormLines: string[];
   cpWithAdded: DebateCheckpoint;
 }> {
   const baseLex = buildDashboardLexiconSheet(cp);
   const servedMap = baseLex.servedMap;
   const priorAdded = baseLex.addedEntries;
-  const candidates = extractUnnumberedL2Candidates(
-    (cp.rounds || {}) as Record<string, string | undefined>,
-    maxRound,
-  );
+  const d5On = circularStepDraft5Enabled();
+  const priorWordForms = d5On && Array.isArray(cp.bad_testimony_dashboard?.word_form_lines)
+    ? cp.bad_testimony_dashboard!.word_form_lines!.map(s => String(s || '').trim()).filter(Boolean)
+    : [];
+  const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
+  const candidates = extractUnnumberedL2Candidates(roundsRec, maxRound);
+  const wfTargets = d5On ? extractWordFormTargets(roundsRec, maxRound) : { refs: [], pairs: [] };
 
   let freshAdded: UnnumberedL2AddedWord[] = [];
-  if (candidates.length > 0 && transports?.db) {
+  let freshWordForms: string[] = [];
+  if ((candidates.length > 0 || wfTargets.refs.length > 0) && transports?.db) {
     const uniqueRefs: VerseRef[] = [];
     const seenRef = new Set<string>();
+    const pushRef = (r: { book: string; chapter: number; verse: number; key: string } | null | undefined) => {
+      if (!r || seenRef.has(r.key)) return;
+      seenRef.add(r.key);
+      uniqueRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
+    };
     for (const c of candidates) {
-      for (const r of [c.l1_ref, ...c.block_refs]) {
-        if (!r || seenRef.has(r.key)) continue;
-        seenRef.add(r.key);
-        uniqueRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
-      }
+      pushRef(c.l1_ref);
+      for (const r of c.block_refs) pushRef(r);
     }
+    for (const r of wfTargets.refs) pushRef(r);
+
     if (uniqueRefs.length > 0) {
       const [owRows, kmRows] = await Promise.all([
         transports.db.readOriginalWords ? transports.db.readOriginalWords(uniqueRefs).catch(() => []) : Promise.resolve([]),
-        transports.db.readKjvWordMap ? transports.db.readKjvWordMap(uniqueRefs).catch(() => []) : Promise.resolve([]),
+        candidates.length > 0 && transports.db.readKjvWordMap
+          ? transports.db.readKjvWordMap(uniqueRefs).catch(() => [])
+          : Promise.resolve([]),
       ]);
-      const strongsSet = new Set<string>();
-      for (const row of owRows) {
-        const sn = String(row?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-        if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
-      }
-      for (const row of kmRows) {
-        const rawSn = String(row?.strongs_number || '').trim();
-        for (const part of rawSn.split('+')) {
-          const sn = part.trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+      if (candidates.length > 0) {
+        const strongsSet = new Set<string>();
+        for (const row of owRows) {
+          const sn = String(row?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
           if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
         }
+        for (const row of kmRows) {
+          const rawSn = String(row?.strongs_number || '').trim();
+          for (const part of rawSn.split('+')) {
+            const sn = part.trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+            if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
+          }
+        }
+        const lxRows =
+          strongsSet.size > 0 && transports.db.readLexiconWords
+            ? await transports.db.readLexiconWords([...strongsSet]).catch(() => [])
+            : [];
+        freshAdded = matchUnnumberedL2Candidates(candidates, servedMap, owRows, kmRows, lxRows);
       }
-      const lxRows =
-        strongsSet.size > 0 && transports.db.readLexiconWords
-          ? await transports.db.readLexiconWords([...strongsSet]).catch(() => [])
-          : [];
-      freshAdded = matchUnnumberedL2Candidates(candidates, servedMap, owRows, kmRows, lxRows);
+      if (d5On && owRows.length > 0) {
+        const allPairs: WordFormTargetPair[] = [...wfTargets.pairs];
+        const pairKeys = new Set(allPairs.map(p => `${p.ref.key}|${p.strongs_number}`));
+        for (const item of freshAdded) {
+          for (const c of candidates) {
+            if (c.round !== item.round || c.side !== item.side) continue;
+            for (const r of [c.l1_ref, ...c.block_refs]) {
+              if (!r) continue;
+              const pk = `${r.key}|${item.strongs_number}`;
+              if (!pairKeys.has(pk)) {
+                pairKeys.add(pk);
+                allPairs.push({ ref: r, strongs_number: item.strongs_number });
+              }
+            }
+          }
+        }
+        freshWordForms = buildWordFormLinesFromOriginalWords(allPairs, owRows);
+      }
     }
   }
 
@@ -207,9 +253,22 @@ export async function resolveDashboardLexiconSheet(
     return Number(a.strongs_number.slice(1)) - Number(b.strongs_number.slice(1));
   });
 
-  const cpWithAdded = attachUnnumberedAddedToCp(cp, unnumberedAdded);
+  const wfMergedSet = new Set<string>();
+  const wordFormLines: string[] = [];
+  if (d5On) {
+    for (const wf of [...priorWordForms, ...freshWordForms]) {
+      const clean = String(wf || '').trim();
+      if (clean && !wfMergedSet.has(clean)) {
+        wfMergedSet.add(clean);
+        wordFormLines.push(clean);
+      }
+    }
+    wordFormLines.sort((a, b) => a.localeCompare(b));
+  }
+
+  const cpWithAdded = attachUnnumberedAddedToCp(cp, unnumberedAdded, wordFormLines);
   const lex = buildDashboardLexiconSheet(cpWithAdded);
-  return { lex, unnumberedAdded, cpWithAdded };
+  return { lex, unnumberedAdded, wordFormLines, cpWithAdded };
 }
 
 function toDashboardCallCostEntry(
@@ -1385,7 +1444,7 @@ export async function stageBadTestimonyDashboard(
     cfg.backupModel,
     warnings,
   );
-  const { lex, unnumberedAdded, cpWithAdded } = await resolveDashboardLexiconSheet(cp, transports);
+  const { lex, unnumberedAdded, wordFormLines, cpWithAdded } = await resolveDashboardLexiconSheet(cp, transports);
   const step1UserPrompt = buildUserPromptStep1(cpWithAdded);
 
   // Step 1: Blind independent Admin + Backup passes in parallel.
@@ -1500,6 +1559,7 @@ export async function stageBadTestimonyDashboard(
       sign_offs: [],
       ...(backupOnlyHeldLinkQuestions.length > 0 ? { class2_held_link_questions: backupOnlyHeldLinkQuestions } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
       completed_at: new Date().toISOString(),
     };
     return {
@@ -1528,6 +1588,13 @@ export async function stageBadTestimonyDashboard(
     ...adminStep1Validation.held_link_questions.map(h => ({ ...h, reader: 'GLM' as const })),
     ...(backupStep1Validation?.held_link_questions || []).map(h => ({ ...h, reader: 'LUNA' as const })),
   ]);
+  const adminStep1LinkSteps: Phase2LinkStepItem[] = circularStepDraft5Enabled()
+    ? parsePhase2LinkSteps(adminStep1Res.parsedObj.link_steps, adminStep1Validation.kept).items
+    : [];
+  const backupStep1LinkSteps: Phase2LinkStepItem[] =
+    circularStepDraft5Enabled() && backupStep1Res.parsedObj
+      ? parsePhase2LinkSteps(backupStep1Res.parsedObj.link_steps, backupStep1Validation?.kept).items
+      : [];
   const step1State: BadTestimonyDashboardState = {
     enabled: true,
     zero_verdict_authority: true,
@@ -1552,6 +1619,9 @@ export async function stageBadTestimonyDashboard(
     sign_offs: [],
     ...(step1HeldLinkQuestions.length > 0 ? { class2_held_link_questions: step1HeldLinkQuestions } : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+    ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
+    ...(adminStep1LinkSteps.length > 0 ? { admin_step1_link_steps: adminStep1LinkSteps } : {}),
+    ...(backupStep1LinkSteps.length > 0 ? { backup_step1_link_steps: backupStep1LinkSteps } : {}),
     completed_at: null,
   };
 
@@ -1587,9 +1657,14 @@ export async function stageBadTestimonyDashboardStep2(
   const cfg = prev.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const { prompts } = resolveBadTestimonyPrompts(cfg);
   const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
-  const { lex, unnumberedAdded, cpWithAdded } =
-    prev.unnumbered_l2_added !== undefined
-      ? { lex: buildDashboardLexiconSheet(cp), unnumberedAdded: prev.unnumbered_l2_added, cpWithAdded: cp }
+  const { lex, unnumberedAdded, wordFormLines, cpWithAdded } =
+    prev.unnumbered_l2_added !== undefined && (!circularStepDraft5Enabled() || prev.word_form_lines !== undefined)
+      ? {
+          lex: buildDashboardLexiconSheet(cp),
+          unnumberedAdded: prev.unnumbered_l2_added,
+          wordFormLines: prev.word_form_lines || [],
+          cpWithAdded: cp,
+        }
       : await resolveDashboardLexiconSheet(cp, transports);
   const addedCosts: CallCostEntry[] = [];
   const warnings = [...(prev.warnings || [])];
@@ -1740,6 +1815,7 @@ export async function stageBadTestimonyDashboardStep2(
     final_entries: finalEntries,
     warnings,
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+    ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
     completed_at: new Date().toISOString(),
   };
 
@@ -1821,7 +1897,7 @@ export async function stagePhase2ReadingsStep1(
     rounds: cappedRounds as DebateCheckpoint['rounds'],
   };
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(cappedRounds, cp.canonical_checklist);
-  const { lex, unnumberedAdded, cpWithAdded: cappedCpWithAdded } = await resolveDashboardLexiconSheet(
+  const { lex, unnumberedAdded, wordFormLines, cpWithAdded: cappedCpWithAdded } = await resolveDashboardLexiconSheet(
     cappedCp,
     transports,
     afterRound,
@@ -1924,6 +2000,7 @@ export async function stagePhase2ReadingsStep1(
         : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
         : {}),
@@ -2031,6 +2108,7 @@ export async function stagePhase2ReadingsStep1(
         : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
         : {}),
@@ -2458,6 +2536,23 @@ export async function stagePhase2ReadingsStep1(
   const adminOk = glmRecord.attempt_status === 'OK' && adminStep1Validation !== null;
   const backupOk = lunaRecord.attempt_status === 'OK' && backupStep1Validation !== null;
 
+  const roundKeyForLinkSteps: 'R2' | 'R3' | 'R4' = afterRound === 2 ? 'R2' : afterRound === 3 ? 'R3' : 'R4';
+  const prevRoundRecForLinkSteps = prevDash?.phase2_readings_by_round?.[roundKeyForLinkSteps];
+  const p1AdminLinkSteps: Phase2LinkStepItem[] = circularStepDraft5Enabled()
+    ? adminAlreadyOk
+      ? prevRoundRecForLinkSteps?.p1_admin_link_steps || []
+      : glmP1Call?.parsedObj
+        ? parsePhase2LinkSteps(glmP1Call.parsedObj.link_steps, adminStep1Validation?.kept).items
+        : []
+    : [];
+  const p1BackupLinkSteps: Phase2LinkStepItem[] = circularStepDraft5Enabled()
+    ? backupAlreadyOk
+      ? prevRoundRecForLinkSteps?.p1_backup_link_steps || []
+      : lunaP1Call?.parsedObj
+        ? parsePhase2LinkSteps(lunaP1Call.parsedObj.link_steps, backupStep1Validation?.kept).items
+        : []
+    : [];
+
   if (!adminOk || !backupOk) {
     const adminExhausted = !adminOk && adminAttemptsDone >= 2;
     const backupExhausted = !backupOk && backupAttemptsDone >= 2;
@@ -2474,6 +2569,8 @@ export async function stagePhase2ReadingsStep1(
           p1_backup: lunaRecord,
           p1_admin_validation: adminStep1Validation,
           p1_backup_validation: backupStep1Validation,
+          ...(p1AdminLinkSteps.length > 0 ? { p1_admin_link_steps: p1AdminLinkSteps } : {}),
+          ...(p1BackupLinkSteps.length > 0 ? { p1_backup_link_steps: p1BackupLinkSteps } : {}),
         },
       );
     }
@@ -2482,6 +2579,8 @@ export async function stagePhase2ReadingsStep1(
       p1_backup: lunaRecord,
       p1_admin_validation: adminStep1Validation,
       p1_backup_validation: backupStep1Validation,
+      ...(p1AdminLinkSteps.length > 0 ? { p1_admin_link_steps: p1AdminLinkSteps } : {}),
+      ...(p1BackupLinkSteps.length > 0 ? { p1_backup_link_steps: p1BackupLinkSteps } : {}),
       status: 'IN_PROGRESS',
     });
     const retryPending: Phase2PendingStepState = {
@@ -2531,6 +2630,7 @@ export async function stagePhase2ReadingsStep1(
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
         : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
         : {}),
@@ -2579,6 +2679,8 @@ export async function stagePhase2ReadingsStep1(
     p1_backup: lunaRecord,
     p1_admin_validation: adminStep1Validation,
     p1_backup_validation: backupStep1Validation,
+    ...(p1AdminLinkSteps.length > 0 ? { p1_admin_link_steps: p1AdminLinkSteps } : {}),
+    ...(p1BackupLinkSteps.length > 0 ? { p1_backup_link_steps: p1BackupLinkSteps } : {}),
     missed_class1_candidates: missedClass1,
     status: 'IN_PROGRESS',
   });
@@ -2630,6 +2732,9 @@ export async function stagePhase2ReadingsStep1(
     ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
     ...(step1HeldLinkQuestions.length > 0 ? { class2_held_link_questions: step1HeldLinkQuestions } : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+    ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
+    ...(p1AdminLinkSteps.length > 0 ? { admin_step1_link_steps: p1AdminLinkSteps } : {}),
+    ...(p1BackupLinkSteps.length > 0 ? { backup_step1_link_steps: p1BackupLinkSteps } : {}),
     ...(prevDash?.backup_objected_lines?.length
       ? { backup_objected_lines: prevDash.backup_objected_lines }
       : {}),
@@ -2689,9 +2794,14 @@ export async function stagePhase2ReadingsStep2(
     rounds: cappedRounds as DebateCheckpoint['rounds'],
   };
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(cappedRounds, cp.canonical_checklist);
-  const { lex, unnumberedAdded, cpWithAdded: cappedCpWithAdded } =
-    prevDash.unnumbered_l2_added !== undefined
-      ? { lex: buildDashboardLexiconSheet(cappedCp), unnumberedAdded: prevDash.unnumbered_l2_added, cpWithAdded: cappedCp }
+  const { lex, unnumberedAdded, wordFormLines, cpWithAdded: cappedCpWithAdded } =
+    prevDash.unnumbered_l2_added !== undefined && (!circularStepDraft5Enabled() || prevDash.word_form_lines !== undefined)
+      ? {
+          lex: buildDashboardLexiconSheet(cappedCp),
+          unnumberedAdded: prevDash.unnumbered_l2_added,
+          wordFormLines: prevDash.word_form_lines || [],
+          cpWithAdded: cappedCp,
+        }
       : await resolveDashboardLexiconSheet(cappedCp, transports, afterRound);
   const addedCosts: CallCostEntry[] = [];
   const warnings = [...(prevDash.warnings || [])];
@@ -2795,6 +2905,7 @@ export async function stagePhase2ReadingsStep2(
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
         : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
       completed_at: afterRound === 4 ? new Date().toISOString() : null,
@@ -2842,6 +2953,7 @@ export async function stagePhase2ReadingsStep2(
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
         : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(wordFormLines.length > 0 ? { word_form_lines: wordFormLines } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: nextPending,
       completed_at: null,

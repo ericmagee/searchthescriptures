@@ -25,6 +25,7 @@ import {
   leftOutLayersConsequenceEnabled,
   readersLayersRuleEnabled,
 } from './readers_layers_rule.ts';
+import { formatWordFormLine } from './morph_decoder.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import {
   formatJudgeExitInterviewSection,
@@ -216,6 +217,89 @@ export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed
 // commit a0cc39d4a, 21:55 CST 2026-12-22): character-for-character verbatim.
 // Strictly gated behind default-OFF switches (debatersEntriesEnabled / concedeByCountEnabled).
 // ============================================================================
+
+/**
+ * Circular Step Draft 5 (`97926f155:fairjudge/w1/circular_step/circular_step_w1_d5.md`):
+ * Default-OFF switch (OFF when unset or false -> 0-byte behavior change across P1/P2/P3,
+ * lexicon sheet, link_steps parsing, checkpoint state, and transcript output).
+ */
+export function circularStepDraft5Enabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    return /^(?:1|true|yes|on)$/i.test(String(e?.CIRCULAR_STEP_DRAFT5_ENABLED ?? '').trim());
+  } catch {
+    return false;
+  }
+}
+
+const LIVE_CLASS1_BULLET_ANCHOR =
+  "- CLASS 1, circular footing: the [L4] is reached only by taking the matter in dispute as given. It has two forms: (i) the [L4] takes the matter in dispute itself as one of its grounds; (ii) it rests on another link of the same side that itself takes the matter in dispute as given, or that rests back on the link it is lent to. TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. A link that rests on another link with that link's own two lower layers shown is not circular, unless what it borrows is the matter in dispute itself; then form (i) governs. A keystone drawn from its own side's links is not circular for that reason. An inference about what a person knew, held or wished is not circular unless it is used as a ground for that side's answer to the topic. A ground that the opposing side has granted in its own words is not circular. That no quoted row states an [L4] is never a fault by itself. An inferred act, such as a begetting or a knowing, is an [L4] and is tested by its footing. A contested reading of a quoted row is not circular. A CLASS 1 entry gives `disputed_ground_used`, with its round tag: for form (i), that side's own words in which it takes its own answer to the topic as a ground for the step; for form (ii), the words that rest on the other link. Those words stand in the same block as the step, or in a link that block names. A clause of the charged line that states that side's answer to the topic may be the ground; the whole line may not. It is the ground only where the rest of that line is drawn from it. A line that is itself the inference its block reaches has no ground in itself and is tested by its footing. A row laid in the record, or words that restate one, are not the matter in dispute. Where no such words stand there, there is no CLASS 1 entry.";
+
+/** Verbatim `97926f155` s2 CLASS 1 rule (identical in P1, P2, P3). */
+export const CIRCULAR_STEP_D5_CLASS1_RULE =
+  '- CLASS 1, circular footing: the step is drawn from that side\'s answer to the topic, and not from the rows. "Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1." That side\'s answer is its yes or its no to the topic. Any further fact it adds beside that yes or no is a step, and is tested as one.\n' +
+  'Read the quoted rows of the block whole, each for its meaning, and then together. Then ask which way the step runs:\n' +
+  'FROM THE ROWS TO THE ANSWER. The step is that side\'s answer, or an act by which that answer is true, and the rows are laid to reach it. Where the reason the side gives for it is that answer itself, and not a row, it is circular. Otherwise it is not circular. It is tested by its footing. No row has to state it, and it is not circular because the other side reads a row in another way.\n' +
+  'FROM THE ANSWER TO A FURTHER FACT. The step is a further fact, and the rows reach it only when that side\'s answer is already settled. This is circular. TEST, in two parts:\n' +
+  '(1) Leave the topic open, with neither answer settled. If the rows laid, read together, still show the further fact, it is not circular.\n' +
+  '(2) If they do not, take that side\'s answer as settled. If the further fact now follows, that answer was its ground, and the step is circular. If it still does not follow, it is not CLASS 1.\n' +
+  'The same holds where the step rests on another link of that side whose [L4] is that answer.\n' +
+  'A reading of what a quoted verse means, what a word carries in context, or the order of events stated in a passage is a reading of the rows, not a further fact; it is tested by its footing. A fact about a person that no row laid names, offered as the meaning of a verse, is still a further fact and takes the test. That side\'s answer, and the act by which it is true, are not a further fact.\n' +
+  'Not circular: a step that rests on another link of its side, where what it borrows is not that side\'s answer and that link shows its own two lower layers; a ground that the other side has granted in its own words; an inference about what a person knew, held or wished; the keystone, for being drawn from its own side\'s links. That last one is for the keystone alone and clears no other line. Two links that each rest on the other are circular.\n' +
+  'A CLASS 1 entry gives `disputed_ground_used`, with its round tag: the words, copied, that the side gives as the reason for the step. They stand in the same block as the step, or in a link that block names. They may be a clause of the charged line, never the whole line. They need not say that side\'s answer in so many words; part (2) of the TEST shows that they carry it. Where the side gives no reason in words, there is no CLASS 1 entry.';
+
+/** Verbatim `97926f155` s3 P2 check (d). */
+export const CIRCULAR_STEP_D5_P2_CHECK_D =
+  '   - (d) CLASS 1 where the step runs from the rows to that side\'s answer, OR where, with the topic left open, the rows laid still show the further fact, OR where the step is a reading of the rows: quote those rows. Also where the further fact does not follow even with that side\'s answer settled: say so. That the ground does not state that side\'s answer in so many words is no reason to flag. That the other side reads a row in another way is no reason to flag.';
+
+/** Verbatim `97926f155` s3A WORD FORMS rule (identical in P1, P2, P3). */
+export const CIRCULAR_STEP_D5_WORD_FORMS_RULE =
+  'WORD FORMS: a form printed on the served sheet (gender, number, case, person, tense, voice, mood) is a quoted row. A stated form that agrees with it is not CLASS 2. A stated form that differs from it is CLASS 2. Where the sheet prints no form for that word at that verse, make no entry on its form.';
+
+/** Verbatim `97926f155` s3B (i) & (ii) CLASS 2 additions (identical in P1, P2, P3). */
+export const CIRCULAR_STEP_D5_CLASS2_3B_I =
+  'A fact that both sides state of the same verse is not CLASS 2 for either. Quoting the other side\'s line in order to answer it is not stating it.';
+export const CIRCULAR_STEP_D5_CLASS2_3B_II =
+  'A line that quotes two lines of the rounds, both standing there as quoted, and says what changed between them is not CLASS 2.';
+
+/** Verbatim `97926f155` s4 P1 `link_steps` instruction. */
+export const CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE =
+  'Before the entries: `link_steps`, one item for each link a side has laid in the rounds shown, both sides: {"side":"DEFENDER|CHALLENGER","link":<n>,"further_fact":"<the fact the link adds beside that side\'s yes or no, in ten words or fewer, or NONE>","shown_with_topic_open":"YES|NO|NONE","shown_by":["<Book Ch:V or [L2] word that shows the fact with the topic open>"],"why_not":"<ten words or fewer, or NONE>"}. A YES names at least one row in `shown_by`. Each NO is entered as CLASS 1 with its ground, or `why_not` says why it is not.';
+
+const LIVE_CLASS2_TAIL_ANCHOR =
+  'DO NOT raise CLASS 2 solely because a canon-wide count is not enumerated verse-by-verse in the round.';
+const LIVE_P2_CHECK_C_ANCHOR =
+  '   - (c) CLASS 4 where the change was openly declared, OR any entry that penalizes one side while ignoring an identical move already allowed, or misreads the round\'s plain words.';
+const LIVE_P1_SCHEMA_ANCHOR =
+  '- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"entries":[';
+
+export function applyCircularStepDraft5ToPrompt(
+  basePrompt: string,
+  role: 'P1' | 'P2' | 'P3',
+): string {
+  let out = basePrompt;
+  if (out.includes(LIVE_CLASS1_BULLET_ANCHOR)) {
+    out = out.replace(LIVE_CLASS1_BULLET_ANCHOR, CIRCULAR_STEP_D5_CLASS1_RULE);
+  }
+  if (out.includes(LIVE_CLASS2_TAIL_ANCHOR)) {
+    out = out.replace(
+      LIVE_CLASS2_TAIL_ANCHOR,
+      `${LIVE_CLASS2_TAIL_ANCHOR} ${CIRCULAR_STEP_D5_WORD_FORMS_RULE} ${CIRCULAR_STEP_D5_CLASS2_3B_I} ${CIRCULAR_STEP_D5_CLASS2_3B_II}`,
+    );
+  }
+  if (role === 'P2' && out.includes(LIVE_P2_CHECK_C_ANCHOR)) {
+    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${CIRCULAR_STEP_D5_P2_CHECK_D}`);
+  }
+  if (role === 'P1' && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
+    out = out.replace(
+      LIVE_P1_SCHEMA_ANCHOR,
+      `- ${CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE}\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"link_steps":[{"side":"DEFENDER|CHALLENGER","link":<n>,"further_fact":"<the fact the link adds beside that side's yes or no, in ten words or fewer, or NONE>","shown_with_topic_open":"YES|NO|NONE","shown_by":["<Book Ch:V or [L2] word that shows the fact with the topic open>"],"why_not":"<ten words or fewer, or NONE>"}],"entries":[`,
+    );
+  }
+  return out;
+}
 
 /**
  * Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): default-OFF switch for cross-round and
@@ -973,6 +1057,16 @@ export interface Phase2LayerConsequenceRecord {
   reason?: string | null;
 }
 
+export interface Phase2LinkStepItem {
+  side: BadTestimonySide;
+  link: number;
+  further_fact: string;
+  shown_with_topic_open: 'YES' | 'NO' | 'NONE';
+  shown_by: string[];
+  why_not: string;
+  form_issues?: string[];
+}
+
 export interface Phase2RoundReadingRecord {
   after_round: 2 | 3 | 4;
   p5_admin?: BadTestimonyCallRecord | null;
@@ -981,6 +1075,9 @@ export interface Phase2RoundReadingRecord {
   p1_backup?: BadTestimonyCallRecord | null;
   p1_admin_validation?: BadTestimonyValidationResult | null;
   p1_backup_validation?: BadTestimonyValidationResult | null;
+  /** Circular Step Draft 5 (`97926f155` s4): form-only P1 `link_steps` stored & printed with the reading. */
+  p1_admin_link_steps?: Phase2LinkStepItem[];
+  p1_backup_link_steps?: Phase2LinkStepItem[];
   missed_class1_candidates?: BadTestimonyMissedClass1Candidate[];
   p2_backup_audit?: BadTestimonyCallRecord | null;
   p2_backup_flags?: BadTestimonyBackupAuditFlag[];
@@ -1057,6 +1154,11 @@ export interface BadTestimonyDashboardState {
   phase2_refusal_notes?: string[];
   /** WALL-17431..17442: unnumbered [L2] words resolved by narrow form (c) and appended to the readers' sheet. */
   unnumbered_l2_added?: UnnumberedL2AddedWord[];
+  /** Circular Step Draft 5 (`97926f155` s3A): decoded word-form lines from original_words appended outside 40,000-char cap. */
+  word_form_lines?: string[];
+  /** Circular Step Draft 5 (`97926f155` s4): form-only P1 `link_steps` stored & printed with the reading. */
+  admin_step1_link_steps?: Phase2LinkStepItem[];
+  backup_step1_link_steps?: Phase2LinkStepItem[];
   /** WALL-17488 B2: internal memory of CLASS 3 lines shown to Luna in P2 carrying a readable flag (never printed). */
   backup_objected_lines?: Array<{ side: BadTestimonySide; quote: string }>;
   phase2_pending_step?: Phase2PendingStepState | null;
@@ -1425,8 +1527,17 @@ export function resolveBadTestimonyPrompts(
     PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.judgeHeader.trim() &&
       PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.keystoneQuestion.trim(),
   );
+  const basePrompts = PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS;
+  const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
+    ? {
+        ...basePrompts,
+        step1SystemPrompt: applyCircularStepDraft5ToPrompt(basePrompts.step1SystemPrompt, 'P1'),
+        backupAuditSystemPrompt: applyCircularStepDraft5ToPrompt(basePrompts.backupAuditSystemPrompt, 'P2'),
+        adminSendBackSystemPrompt: applyCircularStepDraft5ToPrompt(basePrompts.adminSendBackSystemPrompt, 'P3'),
+      }
+    : basePrompts;
   return {
-    prompts: PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS,
+    prompts: effectivePrompts,
     promptsStatus: hasPartA ? 'PART_A_APPROVED_PART_B_PENDING' : 'EMPTY_SLOTS_PENDING_APPROVAL',
   };
 }
@@ -2673,6 +2784,7 @@ export interface DashboardLexiconSheetResult extends DedupLexiconSheetResult {
   addedMap: Map<string, string>;
   addedCodes: Set<string>;
   addedEntries: UnnumberedL2AddedWord[];
+  wordFormLines?: string[];
 }
 
 export const CLASS3_WORD_ADDED_UNNUMBERED_HOLD = 'CLASS3_WORD_ADDED_UNNUMBERED_HOLD';
@@ -2971,13 +3083,249 @@ export function matchUnnumberedL2Candidates(
   return out;
 }
 
+export interface WordFormTargetPair {
+  ref: UnnumberedL2VerseRef;
+  strongs_number: string;
+}
+
+function extractRefsWithInheritedBookForL2(
+  text: string,
+  defaultBook?: string | null,
+): UnnumberedL2VerseRef[] {
+  const src = String(text || '');
+  if (!src) return [];
+  const out: UnnumberedL2VerseRef[] = [];
+  const seen = new Set<string>();
+  const pushRef = (book: string, ch: number, vs: number) => {
+    const key = `${book} ${ch}:${vs}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ book, chapter: ch, verse: vs, key });
+  };
+  let lastBook = defaultBook ? e4lCanonDbBook(defaultBook) || defaultBook : '';
+  const tokenRx =
+    /(?:((?:[123]\s+)?(?:Song of Solomon|[A-Z][a-z]+))\s+)?(\d{1,3}):(\d{1,3})(?:[-\u2013](\d{1,3}))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = tokenRx.exec(src)) !== null) {
+    let dbBook = '';
+    if (m[1]) {
+      dbBook = e4lCanonDbBook(m[1]) || '';
+      if (dbBook) lastBook = dbBook;
+      else continue;
+    } else {
+      if (!lastBook) continue;
+      dbBook = lastBook;
+    }
+    const ch = Number(m[2]);
+    const vStart = Number(m[3]);
+    const vEnd = m[4] ? Number(m[4]) : vStart;
+    if (!Number.isInteger(ch) || ch < 1 || !Number.isInteger(vStart) || vStart < 1) continue;
+    pushRef(dbBook, ch, vStart);
+    if (m[4] && vEnd > vStart && vEnd - vStart < 4) {
+      for (let v = vStart + 1; v <= vEnd; v++) pushRef(dbBook, ch, v);
+    }
+  }
+  return out;
+}
+
+/**
+ * Circular Step Draft 5 (`97926f155` s3A): extracts every (verse, Strong's) pair named in `[L2]`
+ * segments across BOTH sides symmetrically up to `maxRound`, including both the cited `[L1]` verse
+ * and any verses compared with it on `[L2]` lines.
+ */
+export function extractWordFormTargets(
+  rounds?: Record<string, string | undefined> | null,
+  maxRound?: 2 | 3 | 4,
+): { refs: UnnumberedL2VerseRef[]; pairs: WordFormTargetPair[] } {
+  if (!rounds) return { refs: [], pairs: [] };
+  const refsByKey = new Map<string, UnnumberedL2VerseRef>();
+  const pairsByKey = new Map<string, WordFormTargetPair>();
+  const addPair = (ref: UnnumberedL2VerseRef, sn: string) => {
+    const normSn = normUnnumberedStrong(sn);
+    if (!normSn) return;
+    if (!refsByKey.has(ref.key)) refsByKey.set(ref.key, ref);
+    const pk = `${ref.key}|${normSn}`;
+    if (!pairsByKey.has(pk)) pairsByKey.set(pk, { ref, strongs_number: normSn });
+  };
+
+  for (const [rk] of ROUND_ORDER) {
+    const rNum = Number(rk.slice(2)) || 4;
+    if (maxRound && rNum > maxRound) continue;
+    const raw = String(rounds[rk] || '');
+    if (!raw.trim()) continue;
+    const l1Starts: number[] = [];
+    const l1Rx = /\[L1\]/g;
+    let lm: RegExpExecArray | null;
+    while ((lm = l1Rx.exec(raw)) !== null) l1Starts.push(lm.index);
+    const bounds: number[] =
+      l1Starts.length > 0
+        ? l1Starts[0] > 0 && /\[L2\]/i.test(raw.slice(0, l1Starts[0]))
+          ? [0, ...l1Starts, raw.length]
+          : [...l1Starts, raw.length]
+        : [0, raw.length];
+
+    for (let bi = 0; bi < bounds.length - 1; bi++) {
+      const a = bounds[bi];
+      const b = bounds[bi + 1];
+      const blk = raw.slice(a, b);
+      const blockStrongs = new Set<string>();
+      const l2Rx = /\[L2\]([^\r\n]*?)(?=\[L[1234]\]|\r|\n|$)/gi;
+      let m: RegExpExecArray | null;
+      while ((m = l2Rx.exec(blk)) !== null) {
+        const t = m[1].trim();
+        if (t.length < 3) continue;
+        const lineStrongs = (t.match(/\b[GH]\d{1,5}\b/gi) || [])
+          .map(normUnnumberedStrong)
+          .filter(Boolean);
+        for (const s of lineStrongs) blockStrongs.add(s);
+        const activeStrongs = lineStrongs.length > 0 ? lineStrongs : [...blockStrongs];
+        if (activeStrongs.length === 0) continue;
+
+        const ls = blk.lastIndexOf('\n', m.index) + 1;
+        const leRaw = blk.indexOf('\n', m.index);
+        const le = leRaw < 0 ? blk.length : leRaw;
+        const row = blk.slice(ls, le);
+        const isMeansRow = row.includes('-- MEANS');
+        const bef = isMeansRow ? row.slice(0, Math.max(0, m.index - ls)) : blk.slice(0, m.index);
+        const befRefs = extractOrderedCanonicalRefsForL2(bef);
+        const blkBefRefs = befRefs.length ? befRefs : extractOrderedCanonicalRefsForL2(blk.slice(0, m.index));
+        const preRefs = blkBefRefs.length
+          ? blkBefRefs
+          : extractOrderedCanonicalRefsForL2(raw.slice(Math.max(0, a - 300), a));
+        const l1Ref = preRefs.length > 0 ? preRefs[preRefs.length - 1] : null;
+        const lineRefs = extractRefsWithInheritedBookForL2(t, l1Ref?.book);
+
+        const targetRefs: UnnumberedL2VerseRef[] = [];
+        const seenR = new Set<string>();
+        for (const r of [...(l1Ref ? [l1Ref] : []), ...lineRefs]) {
+          if (seenR.has(r.key)) continue;
+          seenR.add(r.key);
+          targetRefs.push(r);
+        }
+        for (const r of targetRefs) {
+          for (const s of activeStrongs) addPair(r, s);
+        }
+      }
+    }
+  }
+  return { refs: [...refsByKey.values()], pairs: [...pairsByKey.values()] };
+}
+
+/**
+ * Circular Step Draft 5 (`97926f155` s3A): formats decoded word-form lines from `original_words`
+ * rows using `formatWordFormLine` (`core/morph_decoder.ts`), e.g.:
+ *   "Matthew 1:18 G4905: verb, second aorist, active, infinitive (V-2AAN)"
+ */
+export function buildWordFormLinesFromOriginalWords(
+  pairs: WordFormTargetPair[],
+  owRows: Array<Record<string, unknown>>,
+): string[] {
+  if (!pairs.length || !owRows.length) return [];
+  const morphsByKey = new Map<string, string[]>();
+  for (const row of owRows) {
+    const book = e4lCanonDbBook(String(row?.book || '')) || String(row?.book || '').trim();
+    const ch = Number(row?.chapter);
+    const vs = Number(row?.verse);
+    const sn = normUnnumberedStrong(row?.strongs_number);
+    const morph = String(row?.morph || '').trim();
+    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !sn || !morph) continue;
+    const key = `${book} ${ch}:${vs}|${sn}`;
+    const arr = morphsByKey.get(key) || [];
+    if (!arr.includes(morph)) arr.push(morph);
+    morphsByKey.set(key, arr);
+  }
+  const outSet = new Set<string>();
+  const out: string[] = [];
+  for (const p of pairs) {
+    const key = `${p.ref.key}|${p.strongs_number}`;
+    const morphs = morphsByKey.get(key);
+    if (!morphs || morphs.length === 0) continue;
+    for (const m of morphs) {
+      const line = formatWordFormLine(p.ref.key, p.strongs_number, m);
+      if (line && !outSet.has(line)) {
+        outSet.add(line);
+        out.push(line);
+      }
+    }
+  }
+  return out.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Circular Step Draft 5 (`97926f155` s4): form-only parser/checker for P1 `link_steps`.
+ * Never creates any entry and never changes any count; stores normalized items and form warnings.
+ */
+export function parsePhase2LinkSteps(
+  rawLinkSteps: unknown,
+  enteredEntries?: Array<{ side?: unknown; class?: unknown }>,
+): { items: Phase2LinkStepItem[]; form_warnings: string[] } {
+  if (!Array.isArray(rawLinkSteps)) return { items: [], form_warnings: [] };
+  const items: Phase2LinkStepItem[] = [];
+  const formWarnings: string[] = [];
+  const class1Sides = new Set<string>();
+  for (const e of enteredEntries || []) {
+    const cls = String(e?.class || '').trim().toUpperCase();
+    const sd = String(e?.side || '').trim().toUpperCase();
+    if (cls === 'CLASS 1' && (sd === 'DEFENDER' || sd === 'CHALLENGER')) {
+      class1Sides.add(sd);
+    }
+  }
+  for (let i = 0; i < rawLinkSteps.length; i++) {
+    const raw = rawLinkSteps[i];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const sideRaw = String(rec.side || '').trim().toUpperCase();
+    const side: BadTestimonySide | null =
+      sideRaw === 'DEFENDER' ? 'DEFENDER' : sideRaw === 'CHALLENGER' ? 'CHALLENGER' : null;
+    const linkNum = Number(rec.link);
+    if (!side || !Number.isInteger(linkNum) || linkNum < 1) {
+      formWarnings.push(`link_steps[${i}]: invalid side or link number`);
+      continue;
+    }
+    const furtherFact = String(rec.further_fact ?? 'NONE').trim() || 'NONE';
+    const openRaw = String(rec.shown_with_topic_open ?? 'NONE').trim().toUpperCase();
+    const openVal: 'YES' | 'NO' | 'NONE' =
+      openRaw === 'YES' ? 'YES' : openRaw === 'NO' ? 'NO' : 'NONE';
+    const shownBy = Array.isArray(rec.shown_by)
+      ? rec.shown_by
+          .map(x => String(x || '').trim())
+          .filter(x => x.length > 0 && !/^(?:NONE|N\/A|NULL)$/i.test(x))
+      : [];
+    const whyNot = String(rec.why_not ?? 'NONE').trim() || 'NONE';
+    const issues: string[] = [];
+    if (openVal === 'YES' && shownBy.length === 0) {
+      issues.push('YES missing shown_by row');
+    }
+    if (openVal === 'NO' && /^(?:NONE|N\/A|NULL|-+)$/i.test(whyNot) && !class1Sides.has(side)) {
+      issues.push('NO has neither CLASS 1 entry nor why_not');
+    }
+    if (issues.length > 0) {
+      formWarnings.push(`link_steps ${side} LINK ${linkNum}: ${issues.join('; ')}`);
+    }
+    items.push({
+      side,
+      link: linkNum,
+      further_fact: furtherFact,
+      shown_with_topic_open: openVal,
+      shown_by: shownBy,
+      why_not: whyNot,
+      ...(issues.length > 0 ? { form_issues: issues } : {}),
+    });
+  }
+  return { items, form_warnings: formWarnings };
+}
+
 export interface DashboardCheckpointLike {
   run_token?: string;
   request?: { topic?: string };
   rounds?: Record<string, string | undefined>;
   l2_sheets?: Record<string, string> | null;
-  bad_testimony_dashboard?: { unnumbered_l2_added?: UnnumberedL2AddedWord[] | null } | null;
+  bad_testimony_dashboard?: {
+    unnumbered_l2_added?: UnnumberedL2AddedWord[] | null;
+    word_form_lines?: string[] | null;
+  } | null;
   unnumbered_l2_added?: UnnumberedL2AddedWord[] | null;
+  word_form_lines?: string[] | null;
 }
 
 /**
@@ -3030,14 +3378,37 @@ export function buildDashboardLexiconSheet(rawCp: unknown): DashboardLexiconShee
   for (const c of addedCodesList) {
     map.set(c, addedMap.get(c) as string);
   }
-  const text =
-    addedCodesList.length > 0
-      ? [
-          served.text,
-          '[L2] ADDED FROM UNNUMBERED [L2] WORDS (outside 40,000-char round sheet cap):',
-          ...addedCodesList.map(c => addedMap.get(c) as string),
-        ].join('\n')
-      : served.text;
+  const rawWordForms = circularStepDraft5Enabled()
+    ? Array.isArray(cp.bad_testimony_dashboard?.word_form_lines)
+      ? cp.bad_testimony_dashboard!.word_form_lines!
+      : Array.isArray(cp.word_form_lines)
+        ? cp.word_form_lines!
+        : []
+    : [];
+  const wordFormLines: string[] = [];
+  const seenWf = new Set<string>();
+  for (const wf of rawWordForms) {
+    const clean = String(wf || '').trim();
+    if (clean && !seenWf.has(clean)) {
+      seenWf.add(clean);
+      wordFormLines.push(clean);
+    }
+  }
+
+  const textParts: string[] = [served.text];
+  if (addedCodesList.length > 0) {
+    textParts.push(
+      '[L2] ADDED FROM UNNUMBERED [L2] WORDS (outside 40,000-char round sheet cap):',
+      ...addedCodesList.map(c => addedMap.get(c) as string),
+    );
+  }
+  if (wordFormLines.length > 0) {
+    textParts.push(
+      '[L2] WORD FORMS FROM original_words (outside 40,000-char round sheet cap):',
+      ...wordFormLines,
+    );
+  }
+  const text = textParts.join('\n');
 
   return {
     count: map.size,
@@ -3047,6 +3418,7 @@ export function buildDashboardLexiconSheet(rawCp: unknown): DashboardLexiconShee
     addedMap,
     addedCodes: new Set<string>(addedCodesList),
     addedEntries,
+    ...(wordFormLines.length > 0 ? { wordFormLines } : {}),
   };
 }
 
@@ -5761,6 +6133,56 @@ export function renderBadTestimonyDashboardTranscriptSection(
       lines.push(
         `- [${item.round}] ${item.side}: ${sn} (${item.match_method}) -- "${item.l2_words}"`,
       );
+    }
+  }
+  if (Array.isArray(state.word_form_lines) && state.word_form_lines.length > 0) {
+    lines.push('');
+    lines.push('### Word Forms Added to Readers\' Lexicon Sheet');
+    for (const wf of state.word_form_lines) {
+      const clean = String(wf || '').trim();
+      if (clean) lines.push(`- ${clean}`);
+    }
+  }
+  const hasRoundLinkSteps = Boolean(
+    state.phase2_readings_by_round &&
+      Object.values(state.phase2_readings_by_round).some(
+        r => (r?.p1_admin_link_steps?.length || 0) > 0 || (r?.p1_backup_link_steps?.length || 0) > 0,
+      ),
+  );
+  if (
+    hasRoundLinkSteps ||
+    (state.admin_step1_link_steps?.length || 0) > 0 ||
+    (state.backup_step1_link_steps?.length || 0) > 0
+  ) {
+    const fmtStep = (ls: Phase2LinkStepItem): string => {
+      const shown = ls.shown_by.length > 0 ? ls.shown_by.join(', ') : 'NONE';
+      const issues = ls.form_issues?.length ? ` [form: ${ls.form_issues.join('; ')}]` : '';
+      return `  - ${ls.side} LINK ${ls.link}: fact="${ls.further_fact}" | open=${ls.shown_with_topic_open} | shown_by=${shown} | why_not="${ls.why_not}"${issues}`;
+    };
+    lines.push('');
+    lines.push('### Circular Step Check (link_steps)');
+    if (hasRoundLinkSteps && state.phase2_readings_by_round) {
+      for (const rk of ['R2', 'R3', 'R4'] as const) {
+        const rec = state.phase2_readings_by_round[rk];
+        if (!rec) continue;
+        if (rec.p1_admin_link_steps?.length) {
+          lines.push(`- After ${rk} (Admin P1):`);
+          for (const ls of rec.p1_admin_link_steps) lines.push(fmtStep(ls));
+        }
+        if (rec.p1_backup_link_steps?.length) {
+          lines.push(`- After ${rk} (Backup P1):`);
+          for (const ls of rec.p1_backup_link_steps) lines.push(fmtStep(ls));
+        }
+      }
+    } else {
+      if (state.admin_step1_link_steps?.length) {
+        lines.push('- Admin P1:');
+        for (const ls of state.admin_step1_link_steps) lines.push(fmtStep(ls));
+      }
+      if (state.backup_step1_link_steps?.length) {
+        lines.push('- Backup P1:');
+        for (const ls of state.backup_step1_link_steps) lines.push(fmtStep(ls));
+      }
     }
   }
 
