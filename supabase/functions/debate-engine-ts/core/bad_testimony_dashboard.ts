@@ -6580,6 +6580,26 @@ export function matchDualReaderEntries(
     const curedConsumedLunaIdxs = new Set<number>();
     const blindHandledByVerifiedCure = new Set<number>();
 
+    // Commit 9 F2 (WALL-17757): a verified cure must stand strictly later than EVERY open line of
+    // the same step listed by the second reader (Luna); if that side laid the step again after the
+    // cure, the entry stays OPEN (count 1) instead of CORRECTED_BY_SIDE (count 0).
+    const isStepLaidAgainAfterCure = (c: BadTestimonyEntry): boolean => {
+      const cBound = resolveLinkIdForQuotedLine(c.side, c.round, c.quote, rounds, effectiveChecklist);
+      const cLinkId = normCanonicalLinkId(cBound.link_id);
+      return lunaFirstReading.some(l => {
+        if (l.side !== c.side || l.class !== c.class || !isOpenCloseState(l.status_at_close)) {
+          return false;
+        }
+        let sameStep = quotesContainEachOther(c.quote, l.quote);
+        if (!sameStep && cLinkId) {
+          const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+          sameStep = normCanonicalLinkId(lBound.link_id) === cLinkId;
+        }
+        if (!sameStep) return false;
+        return !isValidVerifiedCuringQuote(l.side, l.round, l.quote, c.curing_quote, rounds, afterRound);
+      });
+    };
+
     // Pass 1: identify P3 CURED entries with verified later-line curing quotes and reserve their Luna twins
     // so a separate withdrawn blind entry on the same link does not steal the cured entry's Luna match.
     for (let bi = 0; bi < glmBlindStep1.length; bi++) {
@@ -6602,7 +6622,8 @@ export function matchDualReaderEntries(
           curedRev.curing_quote,
           rounds,
           afterRound,
-        )
+        ) &&
+        !isStepLaidAgainAfterCure(curedRev)
       ) {
         verifiedDualCuredEntries.add(curedRev);
         blindHandledByVerifiedCure.add(bi);

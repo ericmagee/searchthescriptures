@@ -189,20 +189,34 @@ test('C9-2: switch ON joins same-reading cross-round/cross-quote dual findings a
     assert.deepEqual(ledRun78[0].laid_in_rounds, ['DR1', 'DR3']);
     assert.equal(ledRun78[0].backup_objected, undefined);
 
-    // Commit 9 F1 (WALL-17681): P3 REVISE to CURED with a VERIFIED later-round curing quote of that side
-    // (distinct from the charged line, laid in DR2/DR3 <= afterRound) is KEPT and entered CORRECTED_BY_SIDE (count 0).
+    // Commit 9 F2 (WALL-17757): laid in DR1, cured in DR2, but LAID AGAIN in DR3 (Luna lists DR3 OPEN) ->
+    // cure in DR2 is NOT later than Luna's DR3 open line, so entry MUST stay OPEN, count=1!
     const gRevisedCured: BadTestimonyEntry = {
       ...gDr1,
       orig_step1_idx: 0,
       status_at_close: 'CURED',
       curing_quote: 'Challenger defends virgin conception and Mary Davidic flesh line in DR2.',
     };
-    const ledRevised = matchDualReaderEntries([gRevisedCured], [lDr3], [], 3, SYNTH_ROUNDS, cl, null, null, [gDr1]);
-    assert.equal(ledRevised.length, 1);
-    assert.equal(ledRevised[0].status, 'CORRECTED_BY_SIDE');
-    assert.equal(ledRevised[0].count, 0);
-    assert.equal(ledRevised[0].link_id, 'C4');
-    assert.equal(ledRevised[0].response_quote, gRevisedCured.curing_quote);
+    const ledLaidAgainAfterCure = matchDualReaderEntries([gRevisedCured], [lDr3], [], 3, SYNTH_ROUNDS, cl, null, null, [gDr1]);
+    assert.equal(ledLaidAgainAfterCure.length, 1);
+    assert.equal(ledLaidAgainAfterCure[0].status, 'OPEN');
+    assert.equal(ledLaidAgainAfterCure[0].count, 1);
+    assert.equal(ledLaidAgainAfterCure[0].link_id, 'C4');
+
+    // Commit 9 F1/F2 (WALL-17681 + WALL-17757): when Luna's open line is in the SAME round as admin's (DR1)
+    // and NOT laid again after the verified DR2 cure -> enters CORRECTED_BY_SIDE (count 0).
+    const lDr1SameRound = mkEntry({
+      side: 'CHALLENGER',
+      round: 'DR1',
+      class: 'CLASS 1',
+      quote: gDr1.quote,
+    });
+    const ledNotLaidAgain = matchDualReaderEntries([gRevisedCured], [lDr1SameRound], [], 3, SYNTH_ROUNDS, cl, null, null, [gDr1]);
+    assert.equal(ledNotLaidAgain.length, 1);
+    assert.equal(ledNotLaidAgain[0].status, 'CORRECTED_BY_SIDE');
+    assert.equal(ledNotLaidAgain[0].count, 0);
+    assert.equal(ledNotLaidAgain[0].link_id, 'C4');
+    assert.equal(ledNotLaidAgain[0].response_quote, gRevisedCured.curing_quote);
 
     // P3 REVISE to CURED with an INVALID curing quote (e.g. self-identical or future round DR4 > afterRound=3)
     // is NOT kept and still enters OPEN, count=1.
@@ -438,6 +452,19 @@ test('C9-7 (WALL-17681 F1 + #5950 #1): symmetric DEFENDER & CHALLENGER verified 
     assert.equal(defCuredLed[0].count, 0);
     assert.equal(defCuredLed[0].response_quote, 'Defender link 1 restatement in CR2.');
 
+    // DEFENDER F2 (WALL-17757): laid in CR1, cured in CR2, LAID AGAIN in CR3 (Luna lists CR3 OPEN) -> OPEN, count 1!
+    const defLunaCr3 = mkEntry({
+      side: 'DEFENDER',
+      round: 'CR3',
+      class: 'CLASS 1',
+      quote: 'Defender link 1 restatement in CR3.',
+    });
+    const defLaidAgainLed = matchDualReaderEntries([defCured], [defLunaCr3], [], 3, SYNTH_ROUNDS, cl, null, null, [defBlind]);
+    assert.equal(defLaidAgainLed.length, 1);
+    assert.equal(defLaidAgainLed[0].side, 'DEFENDER');
+    assert.equal(defLaidAgainLed[0].status, 'OPEN');
+    assert.equal(defLaidAgainLed[0].count, 1);
+
     // DEFENDER P3 WITHDRAW still enters OPEN, count 1!
     const defWithdrawLed = matchDualReaderEntries([], [defLuna], [], 2, SYNTH_ROUNDS, cl, null, null, [defBlind]);
     assert.equal(defWithdrawLed.length, 1);
@@ -445,7 +472,8 @@ test('C9-7 (WALL-17681 F1 + #5950 #1): symmetric DEFENDER & CHALLENGER verified 
     assert.equal(defWithdrawLed[0].status, 'OPEN');
     assert.equal(defWithdrawLed[0].count, 1);
 
-    // 2) Symmetric CHALLENGER case: blind P1 dual agreement on C4 (DR1/DR3), P3 marks CURED with DR2 own line -> CORRECTED_BY_SIDE count 0
+    // 2) Symmetric CHALLENGER case (WALL-17757 F2):
+    //    (a) laid in DR1, cured in DR2, LAID AGAIN in DR3 (Luna lists DR3 OPEN) -> OPEN, count 1!
     const chalBlind = mkEntry({
       side: 'CHALLENGER',
       round: 'DR1',
@@ -465,7 +493,20 @@ test('C9-7 (WALL-17681 F1 + #5950 #1): symmetric DEFENDER & CHALLENGER verified 
       status_at_close: 'CURED',
       curing_quote: 'Challenger defends virgin conception and Mary Davidic flesh line in DR2.',
     };
-    const chalCuredLed = matchDualReaderEntries([chalCured], [chalLuna], [], 3, SYNTH_ROUNDS, cl, null, null, [chalBlind]);
+    const chalLaidAgainLed = matchDualReaderEntries([chalCured], [chalLuna], [], 3, SYNTH_ROUNDS, cl, null, null, [chalBlind]);
+    assert.equal(chalLaidAgainLed.length, 1);
+    assert.equal(chalLaidAgainLed[0].side, 'CHALLENGER');
+    assert.equal(chalLaidAgainLed[0].status, 'OPEN');
+    assert.equal(chalLaidAgainLed[0].count, 1);
+
+    //    (b) NOT laid again: Luna's open line is in DR1 (same round as admin's), cured in DR2 -> CORRECTED_BY_SIDE, count 0!
+    const chalLunaDr1 = mkEntry({
+      side: 'CHALLENGER',
+      round: 'DR1',
+      class: 'CLASS 1',
+      quote: chalBlind.quote,
+    });
+    const chalCuredLed = matchDualReaderEntries([chalCured], [chalLunaDr1], [], 3, SYNTH_ROUNDS, cl, null, null, [chalBlind]);
     assert.equal(chalCuredLed.length, 1);
     assert.equal(chalCuredLed[0].side, 'CHALLENGER');
     assert.equal(chalCuredLed[0].status, 'CORRECTED_BY_SIDE');
