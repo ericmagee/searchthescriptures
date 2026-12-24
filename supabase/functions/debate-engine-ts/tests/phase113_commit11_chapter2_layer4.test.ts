@@ -32,6 +32,7 @@ import {
   buildFinalOversightMessages,
   ENFORCER_FOUR_LAYER_CORE,
   ENFORCER_POSTURE_PROMPT,
+  getWaveBjL4FootingAndExclusionRule,
   JUDGE_ENFORCER_JAGR,
   JUDGE_FOUR_LAYER_CORE,
   JUDGES_LAYERS_RULE_240,
@@ -39,6 +40,7 @@ import {
   PANEL_METHOD_TOP,
   POSTURE_PART2 as PANEL_POSTURE_PART2,
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+  WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5,
 } from '../prompts/panel_prompts.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
@@ -197,21 +199,45 @@ test('C11-2: Unified prompt places carry CHAPTER2_LAYER4_RULE_VERBATIM with 0 te
   }
 });
 
-test('C11-3: Joined Commit 11+12 Ground (a) Draft 5 + Final Oversight wording, short schema lines untouched, and Plain Debater prompts 0-byte locked (Rulings 382/383)', () => {
-  // Ground (a) Draft 5 (`27e40fad6`) joined cleanly from the ONE shared CHAPTER2_LAYER4_RULE_VERBATIM constant
-  assert.ok(
-    WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE.includes(
-      `(a) the [L4] fails this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}"; or `,
-    ),
-    'Ground (a) in WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE must carry exact Commit 12 Draft 5 wording',
-  );
-  const oversightSys = buildFinalOversightMessages({ CR1: 'ROUNDS' }, [], [], null)[0].content;
-  assert.ok(
-    oversightSys.includes(
-      'APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted',
-    ),
-    'Final Oversight Ground (a) sentence must carry exact Commit 12 Draft 5 wording',
-  );
+test('C11-3: Joined Commit 11+12 Ground (a) Draft 5 default-OFF switch, short schema lines untouched, and Plain Debater prompts 0-byte locked (Rulings 382/383)', () => {
+  const prevC12 = process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
+  try {
+    // Switch OFF (default): live d22cc7e2e Ground (a) + Final Oversight clause
+    delete process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
+    assert.ok(
+      getWaveBjL4FootingAndExclusionRule().includes(
+        '(a) the block stating the [L4] exhibits fewer than two prior layers ([L1]-[L3]) for it; or ',
+      ),
+      'Switch OFF must print exact live Ground (a)',
+    );
+    const oversightOff = buildFinalOversightMessages({ CR1: 'ROUNDS' }, [], [], null)[0].content;
+    assert.ok(
+      oversightOff.includes(
+        'APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted',
+      ),
+      'Switch OFF Final Oversight must print exact live clause',
+    );
+
+    // Switch ON: exact Commit 12 Draft 5 (`27e40fad6`) from shared CHAPTER2_LAYER4_RULE_VERBATIM
+    process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED = 'true';
+    assert.equal(getWaveBjL4FootingAndExclusionRule(), WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5);
+    assert.ok(
+      getWaveBjL4FootingAndExclusionRule().includes(
+        `(a) the [L4] fails this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}"; or `,
+      ),
+      'Switch ON Ground (a) must carry exact Commit 12 Draft 5 wording',
+    );
+    const oversightOn = buildFinalOversightMessages({ CR1: 'ROUNDS' }, [], [], null)[0].content;
+    assert.ok(
+      oversightOn.includes(
+        'APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted',
+      ),
+      'Switch ON Final Oversight Ground (a) sentence must carry exact Commit 12 Draft 5 wording',
+    );
+  } finally {
+    if (prevC12 === undefined) delete process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
+    else process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED = prevC12;
+  }
 
   // Short schema line JUDGES_LAYERS_RULE_240 stays MD5-locked (phase100 verbatim)
   assert.equal(md5(JUDGES_LAYERS_RULE_240), 'ab7bd982d596b1acd162936d97c22268');

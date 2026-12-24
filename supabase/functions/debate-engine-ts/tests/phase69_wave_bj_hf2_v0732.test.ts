@@ -238,7 +238,7 @@ async function main(): Promise<void> {
         `${label} includes shared symmetric boundary header`,
       );
       assert.ok(
-        txt.includes('(a) the [L4] fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding."; or') &&
+        txt.includes('(a) the block stating the [L4] exhibits fewer than two prior layers ([L1]-[L3]) for it; or') &&
           txt.includes('These tests apply to the defender and the challenger alike.'),
         `${label} enforces symmetric <2 prior layers (a) and circular-footing (b) UNFOOTED_L4 tests (A1 + Phase 1B)`,
       );
@@ -265,10 +265,10 @@ async function main(): Promise<void> {
     }
 
     assert.ok(
-      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted,') &&
+      ovSys.includes('VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted,') &&
         ovSys.includes('VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion') &&
         !ovSys.includes('and shows the link'),
-      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 (meets rule (a), non-circular) and non-statement breaks (F1+A1+Phase 1B+Draft 5)',
+      'Final Oversight explicitly instructs VETO on retired stating-verse UNFOOTED_L4 (>=2 prior layers, non-circular) and non-statement breaks (F1+A1+Phase 1B)',
     );
   });
 
