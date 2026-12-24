@@ -9049,3 +9049,382 @@ export function ert386(
     retracted: [...ret],
   };
 }
+
+function canonKjvRefStr(r: { book: string; chapter: number; verse: number }): string {
+  const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+  return `${b} ${r.chapter}:${r.verse}`;
+}
+
+function collectLaidVersesForLinkInRounds(
+  sideRounds: Array<string | null | undefined>,
+  targetSide: 'DEFENDER' | 'CHALLENGER',
+  linkId: string | null | undefined,
+): string[] {
+  const normLink = String(linkId || '').trim().toUpperCase();
+  const linkMatch = normLink.match(/^([DC])(\d+)$/);
+  if (!linkMatch) return [];
+
+  const sidePrefix = targetSide === 'DEFENDER' ? 'D' : 'C';
+  const linkNum = linkMatch[2];
+  const targetHeadRe = new RegExp(
+    `^(?:LINK\\s+${linkNum}\\b|${sidePrefix}${linkNum}(?:\\s*[:.)]|\\s+|-)|ANSWER\\s*:[^\\n]*--\\s*${sidePrefix}${linkNum}\\b)`,
+    'i',
+  );
+  const anyBlockHeadRe = new RegExp(
+    `^(?:LINK\\s+\\d+\\b|[DC]\\d+(?:\\s*[:.)]|\\s+|-)|ANSWER\\s*:|UNSUPPORTED-L4\\s+PREMISES|GAPS\\s+LEFT\\s+OPEN|DECLARED\\s+CHAIN|CLOSING\\s+STATEMENT)`,
+    'i',
+  );
+
+  const laidSeen = new Set<string>();
+  const laidVerses: string[] = [];
+  const addRefsFrom = (text: string) => {
+    for (const r of extractAllCanonicalKjvRefs(text)) {
+      const c = canonKjvRefStr(r);
+      const k = c.toLowerCase();
+      if (!laidSeen.has(k)) {
+        laidSeen.add(k);
+        laidVerses.push(c);
+      }
+    }
+  };
+
+  for (const roundText of sideRounds) {
+    if (!roundText) continue;
+    let inTarget = false;
+    let blockLines: string[] = [];
+    const flushBlock = () => {
+      if (!blockLines.length) return;
+      const layerLines = blockLines.filter(l => /^\s*[*_`>\-\u2022]*\s*\[L[123]\]/i.test(l));
+      const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
+      addRefsFrom(sourceText);
+      blockLines = [];
+    };
+    for (const rawLine of String(roundText).split(/\r?\n/)) {
+      const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-\u2022]+\s*)+/, '').trim();
+      const isHeadingLine =
+        /^\s*(?:#{1,4}\s+|\*\*|LINK\s+\d+|ANSWER\s*:|[DC]\d+\s*[:.)])/i.test(rawLine) &&
+        anyBlockHeadRe.test(cleanLine);
+      if (isHeadingLine) {
+        if (inTarget) flushBlock();
+        if (targetHeadRe.test(cleanLine)) {
+          inTarget = true;
+          blockLines = [rawLine];
+        } else {
+          inTarget = false;
+        }
+      } else if (inTarget) {
+        blockLines.push(rawLine);
+      }
+    }
+    if (inTarget) flushBlock();
+  }
+  return laidVerses;
+}
+
+export interface LaidVerseDetailsInRounds {
+  laid: string[];
+  has_l2: boolean;
+  has_answer_block: boolean;
+  has_press_line: boolean;
+}
+
+function isSubstantiveL2Clause(raw: string): boolean {
+  const cleaned = String(raw || '')
+    .replace(/^\s*[*_`>\-\u2022|]*\s*\[L2\]\s*:?\s*/i, '')
+    .trim();
+  if (!cleaned) return false;
+  return !/^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|[\-\u2013\u2014]+)(?:[\s.,:;()[\]]|$)/i.test(cleaned);
+}
+
+function collectLaidVersesAndMetaInRounds(
+  sideRounds: Array<string | null | undefined>,
+  pressedVerse: string | null | undefined,
+): LaidVerseDetailsInRounds {
+  const targetRefs = extractAllCanonicalKjvRefs(String(pressedVerse || ''));
+  if (!targetRefs.length) {
+    return { laid: [], has_l2: false, has_answer_block: false, has_press_line: false };
+  }
+  const targetKeySet = new Set(targetRefs.map(r => canonKjvRefStr(r).toLowerCase()));
+
+  const anyBlockHeadRe =
+    /^(?:ANSWER\s*:|LINK\s+\d+\b|[DC]\d+(?:\s*[:.)]|\s+|-)|UNSUPPORTED-L4\s+PREMISES|GAPS\s+LEFT\s+OPEN|DECLARED\s+CHAIN|CLOSING\s+STATEMENT|OPPONENT['\u2019]?S\s+)/i;
+
+  const laidSeen = new Set<string>();
+  const laidVerses: string[] = [];
+  let hasL2 = false;
+  let hasAnswerBlock = false;
+  let hasPressLine = false;
+
+  const addRefsFrom = (text: string) => {
+    for (const r of extractAllCanonicalKjvRefs(text)) {
+      const c = canonKjvRefStr(r);
+      const k = c.toLowerCase();
+      if (!laidSeen.has(k)) {
+        laidSeen.add(k);
+        laidVerses.push(c);
+      }
+    }
+  };
+
+  for (const roundText of sideRounds) {
+    if (!roundText) continue;
+    let inTarget = false;
+    let blockLines: string[] = [];
+    const flushBlock = () => {
+      if (!blockLines.length) return;
+      hasAnswerBlock = true;
+      for (const l of blockLines) {
+        if (/\[L2\]/i.test(l) && isSubstantiveL2Clause(l.slice(l.search(/\[L2\]/i)))) {
+          hasL2 = true;
+        }
+      }
+      const layerLines = blockLines.filter(l => /^\s*[*_`>\-\u2022]*\s*\[L[123]\]/i.test(l));
+      const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
+      addRefsFrom(sourceText);
+      blockLines = [];
+    };
+    for (const rawLine of String(roundText).split(/\r?\n/)) {
+      const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-\u2022]+\s*)+/, '').trim();
+      // Draft 7 s3.1 (#5992 / #5993 / WALL-17746 #3): per-line `-- MEANS:` press-line extraction
+      // (scoped strictly to the lead ref before `-- MEANS:` so adjacent press lines never bleed).
+      const meansIdx = cleanLine.search(/--\s*MEANS\s*:/i);
+      if (meansIdx > 0) {
+        if (inTarget) {
+          flushBlock();
+          inTarget = false;
+        }
+        const leadPart = cleanLine.slice(0, meansIdx);
+        const leadRefs = extractAllCanonicalKjvRefs(leadPart).map(r => canonKjvRefStr(r).toLowerCase());
+        if (leadRefs.some(k => targetKeySet.has(k))) {
+          hasPressLine = true;
+          const tail = cleanLine.slice(meansIdx);
+          const l2l3Re = /\[(L[23])\]([\s\S]*?)(?=\[L[1-4]\]|\|\s*(?:PROVEN|NOT\s+STATED)\b|$)/gi;
+          let m: RegExpExecArray | null;
+          while ((m = l2l3Re.exec(tail)) !== null) {
+            const tag = m[1].toUpperCase();
+            const seg = m[2] || '';
+            if (tag === 'L2' && isSubstantiveL2Clause(`[L2] ${seg}`)) {
+              hasL2 = true;
+            }
+            addRefsFrom(seg);
+          }
+        }
+        continue;
+      }
+
+      const lineRefs = extractAllCanonicalKjvRefs(cleanLine).map(r => canonKjvRefStr(r).toLowerCase());
+      const matchesTarget = lineRefs.some(k => targetKeySet.has(k));
+      const isAnswerOrSectionHead =
+        /^\s*(?:#{1,4}\s+|\*\*|ANSWER\s*:|LINK\s+\d+|[-*\u2022]\s+)/i.test(rawLine) &&
+        (anyBlockHeadRe.test(cleanLine) ||
+          /^\s*#{1,4}\s+/.test(rawLine) ||
+          (/^\s*(?:[-*\u2022]\s+|\*\*)/.test(rawLine) &&
+            /^(?:ANSWER\s*:|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}\b)/i.test(cleanLine)));
+      const isDirectL1TargetHead =
+        !inTarget && /^\s*[*_`>\-\u2022]*\s*\[L1\]/i.test(rawLine) && matchesTarget;
+      if (isAnswerOrSectionHead) {
+        if (inTarget) flushBlock();
+        if (matchesTarget && !/^(?:OPPONENT['\u2019]?S\s+|GAPS\s+LEFT\s+OPEN)/i.test(cleanLine)) {
+          inTarget = true;
+          blockLines = [rawLine];
+        } else {
+          inTarget = false;
+        }
+      } else if (isDirectL1TargetHead) {
+        inTarget = true;
+        blockLines = [rawLine];
+      } else if (inTarget) {
+        if (!cleanLine && blockLines.some(l => /\[L4\]/i.test(l))) {
+          flushBlock();
+          inTarget = false;
+        } else {
+          blockLines.push(rawLine);
+        }
+      }
+    }
+    if (inTarget) flushBlock();
+  }
+  return {
+    laid: laidVerses,
+    has_l2: hasL2,
+    has_answer_block: hasAnswerBlock,
+    has_press_line: hasPressLine,
+  };
+}
+
+function collectLaidVersesForAnswerCheckInRounds(
+  sideRounds: Array<string | null | undefined>,
+  pressedVerse: string | null | undefined,
+): string[] {
+  return collectLaidVersesAndMetaInRounds(sideRounds, pressedVerse).laid;
+}
+
+/**
+ * Wave BJ Hotfix 5 (`v0.73.5`, Item 2 -- symmetric, zero-corpus):
+ * Deterministically extracts the defending side's laid `[L1]`-`[L3]` verses for a broken link
+ * (`D<n>` from `CR3`/`CR4`/`CR1`; `C<n>` from `DR3`/`DR4`/`DR1`) and computes `omitted_laid_verses`
+ * (laid verses not addressed in the break rationale) for `E-OVERSIGHT-FINAL`.
+ */
+export function extractLaidVersesForLinkAndComputeOmitted(
+  rounds: Record<string, string | null | undefined>,
+  targetSide: 'DEFENDER' | 'CHALLENGER',
+  linkId: string | null | undefined,
+  rationaleText: string,
+): { laid_verses: string[]; omitted_laid_verses: string[] } {
+  const sideRounds =
+    targetSide === 'DEFENDER'
+      ? [rounds.CR3, rounds.CR4, rounds.CR1]
+      : [rounds.DR3, rounds.DR4, rounds.DR1];
+  const laidVerses = collectLaidVersesForLinkInRounds(sideRounds, targetSide, linkId);
+  const rationaleSet = new Set<string>();
+  for (const r of extractAllCanonicalKjvRefs(rationaleText || '')) {
+    rationaleSet.add(canonKjvRefStr(r).toLowerCase());
+  }
+  const omittedLaidVerses = laidVerses.filter(v => !rationaleSet.has(v.toLowerCase()));
+  return { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses };
+}
+
+/**
+ * Wave BJ Hotfix 16 (`#4997` Companion Note 1 -- symmetric, zero-corpus):
+ * Deterministically extracts the answering side's laid `[L1]`-`[L3]` verses from its laid answer
+ * block for a pressed `answer_check` verse (`CR3`/`CR4`/`CR2` for Defender; `DR3`/`DR4`/`DR2`
+ * for Challenger) and computes `omitted_laid_verses` (laid verses not addressed in the `MISSES`
+ * rationale) for `E-OVERSIGHT-FINAL`.
+ */
+export function extractLaidVersesForAnswerCheckAndComputeOmitted(
+  rounds: Record<string, string | null | undefined>,
+  targetSide: 'DEFENDER' | 'CHALLENGER',
+  pressedVerse: string | null | undefined,
+  rationaleText: string,
+): { laid_verses: string[]; omitted_laid_verses: string[] } {
+  const sideRounds =
+    targetSide === 'DEFENDER'
+      ? [rounds.CR3, rounds.CR4, rounds.CR2]
+      : [rounds.DR3, rounds.DR4, rounds.DR2];
+  const laidVerses = collectLaidVersesForAnswerCheckInRounds(sideRounds, pressedVerse);
+  const rationaleSet = new Set<string>();
+  for (const r of extractAllCanonicalKjvRefs(rationaleText || '')) {
+    rationaleSet.add(canonKjvRefStr(r).toLowerCase());
+  }
+  const omittedLaidVerses = laidVerses.filter(v => !rationaleSet.has(v.toLowerCase()));
+  return { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses };
+}
+
+export const ROWS_NOT_ANSWERED_LABEL = 'ROWS NOT ANSWERED';
+export const RULING_AND_GRADE_DIFFER_LABEL = 'RULING AND GRADE DIFFER';
+export const ANSWER_ROWS_NOT_SHOWN_LABEL = ROWS_NOT_ANSWERED_LABEL;
+
+/**
+ * Commit 8 Draft 7 (`be9f32056`): default-OFF switch; turned on ONLY when BOTH
+ * `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED=true` AND `JUDGES_LAYERS_RULE_ENABLED=true`.
+ */
+export function judgesWeighFirstOverrideEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    const wf = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED ?? '').trim());
+    const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
+    return wf && jl;
+  } catch {
+    return false;
+  }
+}
+
+export interface LaidRowsAtVerseResult {
+  pressed_refs: string[];
+  laid: string[];
+  has_l2: boolean;
+  has_answer_block: boolean;
+  has_press_line: boolean;
+}
+
+/**
+ * Commit 8 Draft 7 (`be9f32056` s3.1 + #5992/#5993): extracts all canonical KJV references laid by
+ * `side` at `pressedVerse` from its ANSWER blocks and from the `[L2]` and `[L3]` of its `-- MEANS:`
+ * press lines across all 4 rounds (`CR1..CR4` vs `DR1..DR4`), with `pressedVerse` left out, no cut.
+ */
+export function extractLaidRowsAtVerse(
+  rounds: Record<string, string | null | undefined>,
+  side: 'DEFENDER' | 'CHALLENGER',
+  pressedVerse: string | null | undefined,
+): LaidRowsAtVerseResult {
+  const pressedRefsRaw = extractAllCanonicalKjvRefs(String(pressedVerse || ''));
+  const pressedSeen = new Set<string>();
+  const pressedRefs: string[] = [];
+  for (const r of pressedRefsRaw) {
+    const c = canonKjvRefStr(r);
+    const k = c.toLowerCase();
+    if (!pressedSeen.has(k)) {
+      pressedSeen.add(k);
+      pressedRefs.push(c);
+    }
+  }
+  const sideRounds =
+    side === 'DEFENDER'
+      ? [rounds.CR1, rounds.CR2, rounds.CR3, rounds.CR4]
+      : [rounds.DR1, rounds.DR2, rounds.DR3, rounds.DR4];
+  const meta = collectLaidVersesAndMetaInRounds(sideRounds, pressedVerse);
+  return {
+    pressed_refs: pressedRefs,
+    laid: meta.laid.filter(v => !pressedSeen.has(v.toLowerCase())),
+    has_l2: meta.has_l2,
+    has_answer_block: meta.has_answer_block,
+    has_press_line: meta.has_press_line,
+  };
+}
+
+export interface AnswerRowsSetsResult {
+  pressed_refs: string[];
+  laid: string[];
+  other_laid: string[];
+  distinctive: string[];
+  has_l2: boolean;
+  has_answer_block: boolean;
+  has_press_line: boolean;
+  used_link_fallback: boolean;
+}
+
+/**
+ * Symmetric all-4-round extractor for Draft 7 `rows_answered` / checklist printing (per-line
+ * `-- MEANS:` press lines + ANSWER blocks across all 4 rounds, pressed verse left out).
+ */
+export function extractAnswerRowsSets(
+  rounds: Record<string, string | null | undefined>,
+  targetSide: 'DEFENDER' | 'CHALLENGER',
+  pressedVerse: string | null | undefined,
+  linkId?: string | null,
+  kind: 'answer_check' | 'collision' = 'answer_check',
+): AnswerRowsSetsResult {
+  const otherSide: 'DEFENDER' | 'CHALLENGER' = targetSide === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER';
+  const targetMeta = extractLaidRowsAtVerse(rounds, targetSide, pressedVerse);
+  const otherMeta = extractLaidRowsAtVerse(rounds, otherSide, pressedVerse);
+  const pressedSeen = new Set(targetMeta.pressed_refs.map(v => v.toLowerCase()));
+
+  let laid = targetMeta.laid;
+  let usedLinkFallback = false;
+  if (laid.length === 0 && kind === 'collision' && linkId) {
+    const targetRounds =
+      targetSide === 'DEFENDER'
+        ? [rounds.CR1, rounds.CR2, rounds.CR3, rounds.CR4]
+        : [rounds.DR1, rounds.DR2, rounds.DR3, rounds.DR4];
+    laid = collectLaidVersesForLinkInRounds(targetRounds, targetSide, linkId).filter(
+      v => !pressedSeen.has(v.toLowerCase()),
+    );
+    usedLinkFallback = laid.length > 0;
+  }
+
+  const otherSet = new Set(otherMeta.laid.map(v => v.toLowerCase()));
+  const distinctive = laid.filter(v => !otherSet.has(v.toLowerCase()));
+
+  return {
+    pressed_refs: targetMeta.pressed_refs,
+    laid,
+    other_laid: otherMeta.laid,
+    distinctive,
+    has_l2: targetMeta.has_l2,
+    has_answer_block: targetMeta.has_answer_block,
+    has_press_line: targetMeta.has_press_line,
+    used_link_fallback: usedLinkFallback,
+  };
+}

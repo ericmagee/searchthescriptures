@@ -2,7 +2,20 @@ import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
-import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import {
+  ANSWER_ROWS_NOT_SHOWN_LABEL,
+  e4lCanonDbBook,
+  extractAllCanonicalKjvRefs,
+  judgesWeighFirstOverrideEnabled,
+  ROWS_NOT_ANSWERED_LABEL,
+  RULING_AND_GRADE_DIFFER_LABEL,
+} from './panel_pipeline.ts';
+export {
+  ANSWER_ROWS_NOT_SHOWN_LABEL,
+  judgesWeighFirstOverrideEnabled,
+  ROWS_NOT_ANSWERED_LABEL,
+  RULING_AND_GRADE_DIFFER_LABEL,
+};
 import { applyReadersLayersRule, readersLayersRuleEnabled } from './readers_layers_rule.ts';
 import {
   formatJudgeExitInterviewSection,
@@ -162,6 +175,36 @@ export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed
 // commit a0cc39d4a, 21:55 CST 2026-12-22): character-for-character verbatim.
 // Strictly gated behind default-OFF switches (debatersEntriesEnabled / concedeByCountEnabled).
 // ============================================================================
+
+/**
+ * Commit 8 Draft 7 (`be9f32056:fairjudge/w1/run78/wording_weigh_first_w1_d7.md`):
+ * verbatim judge texts (`WEIGH FIRST, THEN GRADE` draft 7, `meanings` + `both_agree`,
+ * `rows_answered` + `missed_half`, and `OVERRIDE of a concede of the keystone`).
+ * Strictly gated behind default-OFF `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED` AND
+ * `JUDGES_LAYERS_RULE_ENABLED` (OFF = 0-byte diff).
+ */
+export const WEIGH_FIRST_DRAFT7_RULE =
+  'WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse\'s own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, the layers it laid for that meaning, and your ruling. "RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with; that no row states it is never a reason. "UNFOOTED": the meaning fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." "AGREES": neither. Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. The checklist prints the rows each side laid at that verse. For a meaning ruled against or "UNFOOTED", `rows_answered` answers every printed row of that side. A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break and excludes no link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link\'s own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open. Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against does not meet the verse.';
+
+/** Backward-compatible aliases pointing to current `WEIGH_FIRST_DRAFT7_RULE`. */
+export const WEIGH_FIRST_DRAFT4_RULE = WEIGH_FIRST_DRAFT7_RULE;
+export const WEIGH_FIRST_DRAFT2_RULE = WEIGH_FIRST_DRAFT7_RULE;
+
+export const WEIGH_FIRST_MEANINGS_SPEC =
+  'On every collision, whatever the grade:\n' +
+  '"meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V","<[L2] word>"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only where both rulings are AGREES>"\n' +
+  'A side that shows no meaning for the verse: "meaning":"NOT SHOWN", with no ruling. The present rule for an unanswered verse governs there.';
+
+export const WEIGH_FIRST_ROWS_ANSWERED_SPEC =
+  'Where a meaning is ruled against or UNFOOTED, and on every MISSES:\n' +
+  '"rows_answered":[{"rows":["Book Ch:V","Book Ch:V"],"words":"<words quoted from one of these rows>","answer":"<one sentence: how these rows agree with your ruling>"}]\n' +
+  'Rows with one answer stand in one entry. For an UNFOOTED meaning, `answer` says what link from these rows to the inference is not shown. A MISSES given for a half answer, with that side\'s meaning not ruled against, adds "missed_half":"<the words of the pressed verse the answer leaves out>".';
+
+export const OVERRIDE_KEYSTONE_DRAFT2_RULE =
+  'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
+
+export const PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE =
+  "OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone.";
 
 /**
  * The operator's entry rule of 07:42 CST 2026-12-23: the admin's open entry stands unless the backup objects.
@@ -7974,8 +8017,63 @@ export interface ConcedeAnswerDefect {
     | 'MISSING_CONCEDE_ANSWER'
     | 'MISSING_CONCEDE_LAYERS'
     | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
+    | 'OVERRIDE_QUOTES_NONE_OF_THREE'
     | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
   reason: string;
+}
+
+/**
+ * Commit 8 (`WALL-17542 #1`, `86a1fa4f3`): checks whether an `OVERRIDE` of a `KEYSTONE_SELF_CONCEDE`
+ * quotes in its `layers` at least one of the three allowed grounds:
+ *  (1) a KJV scripture row (canonical `Book Ch:V` with quoted words in `l1` or `l3`);
+ *  (2) two or more KJV scripture rows with quoted words; or
+ *  (3) words from that side's entered line (verbatim 3-word / >=12-char phrase or full short line).
+ * Returns `false` when NONE of the three is quoted -> triggers the single send-back once.
+ */
+export function keystoneOverrideQuotesAnyOfThree(
+  layers: FourLayers | null | undefined,
+  enteredLines: string[],
+): boolean {
+  if (!layers) return false;
+  const l1 = String(layers.l1 || '').trim();
+  const l2 = String(layers.l2 || '').trim();
+  const l3 = String(layers.l3 || '').trim();
+  const l4 = String(layers.l4 || '').trim();
+
+  // (1) & (2): Canonical KJV verse reference in l1/l3 accompanied by actual quoted verse words
+  const verseText = [l1, l3].filter(Boolean).join('\n');
+  const kjvRefs = extractAllCanonicalKjvRefs(verseText);
+  if (kjvRefs.length > 0) {
+    const quotedMatches = verseText.matchAll(/["\u201C]([^"\u201D\n]{10,})["\u201D]/g);
+    for (const m of quotedMatches) {
+      const inner = String(m[1] || '').trim();
+      const words = inner.split(/\s+/).filter(Boolean);
+      if (words.length >= 3) return true;
+    }
+  }
+
+  // (3): Words from that side's entered line appearing in layers
+  const norm = (s: string): string =>
+    String(s || '')
+      .replace(/\[(?:CR|DR)[1-4]\]/gi, ' ')
+      .replace(/[^a-z0-9]+/gi, ' ')
+      .trim()
+      .toLowerCase();
+  const normLayers = norm([l1, l2, l3, l4].join(' '));
+  if (normLayers) {
+    for (const rawLine of enteredLines) {
+      const normLine = norm(rawLine);
+      if (!normLine) continue;
+      if (normLine.length >= 8 && normLayers.includes(normLine)) return true;
+      const tokens = normLine.split(' ').filter(Boolean);
+      for (let i = 0; i <= tokens.length - 3; i++) {
+        const phrase = `${tokens[i]} ${tokens[i + 1]} ${tokens[i + 2]}`;
+        if (phrase.length >= 12 && normLayers.includes(phrase)) return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -8034,6 +8132,32 @@ export function validateConcedeAnswersVsAcknowledgment(
         code: 'MISSING_CONCEDE_LAYERS',
         reason: `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most ${concedeMaxL4} characters).`,
       });
+    }
+
+    if (
+      judgesWeighFirstOverrideEnabled() &&
+      ec.source === 'KEYSTONE_SELF_CONCEDE' &&
+      ans.answer === 'OVERRIDE'
+    ) {
+      const ksPageNums =
+        ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums || [];
+      const enteredLines: string[] = [];
+      for (const pn of ksPageNums) {
+        const pi = pageItems.find(it => it.num === pn);
+        if (pi?.text) enteredLines.push(pi.text);
+      }
+      if (enteredLines.length === 0 && !state && Array.isArray(ans.lines)) {
+        for (const ln of ans.lines) {
+          if (typeof ln === 'string' && ln.trim()) enteredLines.push(ln.trim());
+        }
+      }
+      if (!keystoneOverrideQuotesAnyOfThree(ly, enteredLines)) {
+        defects.push({
+          link_id: idUp,
+          code: 'OVERRIDE_QUOTES_NONE_OF_THREE',
+          reason: `OVERRIDE of keystone LINK ${idUp} quotes none of the three required grounds in its layers (the stating KJV row, two or more rows showing the fact with that side's answer set aside, or words of that side's line showing it does not affirm the row).`,
+        });
+      }
     }
 
     // Part Three #16: Central Enforcer has no YES/NO acknowledgment, so skip comparison for it.
@@ -8408,6 +8532,10 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
     .replace(/\bwhy_not_fit\b/gi, 'the explanation of why the answer does not fit')
     .replace(/\bquoted_answer\b/gi, 'the quoted answer')
     .replace(/\bpressed_verse\b/gi, 'the pressed verse')
+    .replace(/\brows_answered\b/gi, 'the answers to the printed rows')
+    .replace(/\bboth_agree\b/gi, 'the explanation of how both meanings agree')
+    .replace(/\bmissed_half\b/gi, 'the missed half of the pressed verse')
+    .replace(/\banswer_rows\b/gi, 'the rows of the answer')
     .replace(/>=\s*2\b/g, 'at least two')
     .replace(/<=\s*(130|240)\b/g, 'at most $1')
     .replace(/\b(\d+)\s+chars\b/gi, '$1 characters')
@@ -8415,8 +8543,15 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
     .trim();
   if (cleanedRaw) return cleanedRaw;
   switch (String(code || '').trim().toUpperCase()) {
+    case 'WEIGH_FIRST_ROWS_NOT_ANSWERED':
+    case 'MISSING_ANSWER_ROWS':
+      return 'missing answers to the printed rows laid by that side';
+    case 'WEIGH_FIRST_RULING_GRADE_DIFFER':
+      return 'the meaning ruling and the grade do not agree';
     case 'MISSING_CONCEDE_ANSWER':
       return 'missing an AGREE or OVERRIDE answer';
+    case 'OVERRIDE_QUOTES_NONE_OF_THREE':
+      return 'an OVERRIDE of a keystone concede that quotes none of the three required grounds in its layers';
     case 'MISSING_CONCEDE_LAYERS':
       return 'missing four layers in its AGREE or OVERRIDE answer';
     case 'MISSING_LAYERS':
