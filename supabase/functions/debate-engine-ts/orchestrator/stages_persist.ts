@@ -16,6 +16,7 @@ import {
   pairPrimaryRemovedWithAlternates,
 } from '../core/panel_pipeline.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
+import { commit12GroundADraft5Enabled } from '../prompts/panel_prompts.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
@@ -843,7 +844,9 @@ export function formatDebateMarkdown(
     '**One rulebook.** Every panel judge applies these same rules, and each adverse or contested ruling is checked against the 1611 KJV and the debate record.',
     '**What else decides a link.**',
     [
-      `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.`,
+      commit12GroundADraft5Enabled()
+        ? `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.`
+        : '- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when it asserts a conclusion with no layer footing or fewer than two lower layers exhibited, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.',
       '- **CONCEDED.** A link is graded CONCEDED when that side explicitly surrenders the link, replaces its Round 1 claim with a different claim under the same link number, or enters its own grant of a fact that a Round 1 position sentence of that link needs with no kept words carrying it.',
       '- **NARROWING vs. REWRITE.** A narrowing touches at most one Round 1 position sentence of a link (a dropped Round 1 step counts as a changed sentence) and is NARROWED_SPARED only when the kept words by themselves still carry that touched sentence. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is graded CONCEDED. Up to two valid narrowings are spared; each narrowing after the second counts as a failed link.',
       '- **VERSE CITATION (whole-verse rule).** A verse counts as evidence, footing, a witness, or an answer only when its book, chapter, and verse are stated and the exact 1611 KJV wording is written whole. Paraphrased, misquoted, or unreferenced text does not count.',
