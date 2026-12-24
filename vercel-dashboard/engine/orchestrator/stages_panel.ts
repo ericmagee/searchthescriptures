@@ -14,27 +14,35 @@ import {
   appendDashboardPartAToUserMessages,
   appendDashboardPartBToUserMessages,
   applyBackupReaderSystemAdditions,
+  applyEnforcerOverrideFactConsequence,
   buildCheckpointKjvAndLexiconMaps,
   buildStatementPageMeta,
   buildUserPromptP6Audit,
   checkJudgeCodeViolations,
+  checkReaderPostureReply,
   takenBackWordsQuoteRecord,
   collectPageNumberedItems,
   computeJudgeAckDisagreementsForOversight,
   dedupP6AgainstCodeViolations,
   extractDashboardJsonObject,
+  extractExpectedKeystoneFacts,
   extractTakenBackQuoteFromStatementAnswer,
   findStatementVsGradePartings,
   formatAcknowledgmentTranscriptSection,
   formatDashboardPartABlock,
   formatDashboardPartBBlock,
   formatJudgeRecordS7,
+  formatOverrideGroundNotShownSendBackLine,
+  getEffectiveReaderPosturePrompt,
   getRequiredDashboardSignOffIds,
   hasApprovedPartAPrompts,
+  hydrateOverrideCheckWordSheetAndVerses,
   injectReaderPostureMessages,
   isPhase2JudgesActive,
   isPhase2TwoCallActive,
   matchDualP6Violations,
+  OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+  overrideKeystoneFactEnabled,
   parseP6AuditReply,
   PHASE2_A4_SEND_BACK_TAIL,
   PHASE2_P6_AUDIT_PROMPT,
@@ -44,12 +52,18 @@ import {
   recordDashboardSignOff,
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
+  runOverrideGroundCheck,
+  stampJudgeOverrideMissingFactNotices,
   toPlainEnglishV3Fault,
   validateConcedeAnswersVsAcknowledgment,
   validateDashboardSignOffCoverage,
   validateJudgeAcknowledgment,
   type AcknowledgmentDefect,
   type BadTestimonyDashboardState,
+  type ConcedeAnswerDefect,
+  type ConcedeOverrideNotEnteredRecord,
+  type OverrideGroundType,
+  type OverridePostureTurnCache,
   type Phase2LayerConsequenceRecord,
   type Phase2OversightViolationReview,
   type Phase2P6ReaderAuditRecord,
@@ -1701,10 +1715,14 @@ function buildWaveBjDeriveSeatOptions(
   if (!cfg.concedeByCountEnabled) {
     return { cfo_sides };
   }
-  const entered = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
-  if (entered.length === 0) {
+  const enteredRaw = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
+  if (enteredRaw.length === 0) {
     return { cfo_sides };
   }
+  const entered = enteredRaw.map(ec => {
+    const facts = extractExpectedKeystoneFacts(ec, cp.bad_testimony_dashboard);
+    return facts.length > 0 ? { ...ec, facts } : ec;
+  });
   return {
     cfo_sides,
     entered_conceded_links: entered,
@@ -1765,6 +1783,169 @@ function buildWaveBjSeatOutcome(
     ...(stmtMeta?.statement_retry_used ? { statement_retry_used: true } : {}),
     ...(stmtMeta?.statement_retry_raw_text ? { statement_retry_raw_text: stmtMeta.statement_retry_raw_text } : {}),
   };
+}
+
+async function runOverrideV2GroundChecksForSeat(params: {
+  cp: DebateCheckpoint;
+  dashboard: BadTestimonyDashboardState | null | undefined;
+  concedeAnswers: JudgeConcedeAnswer[] | null | undefined;
+  existingDefects: ConcedeAnswerDefect[];
+  enteredConceded: EnteredConcededLinkRef[];
+  answeringSeat: string;
+  answeringApiModel?: string | null;
+  role: 'judge' | 'central_enforcer' | 'final_oversight';
+  transports: OrchestratorTransports;
+  kjvMap?: Map<string, string> | Record<string, string>;
+  costsOut?: CallCostEntry[];
+  postureCache?: OverridePostureTurnCache;
+  stagePrefix?: string;
+  stepDeadlineMs?: number;
+}): Promise<ConcedeAnswerDefect[]> {
+  if (!overrideKeystoneFactEnabled() || !Array.isArray(params.concedeAnswers) || params.concedeAnswers.length === 0) {
+    return [];
+  }
+  const failedIds = new Set(
+    (params.existingDefects || []).map(d => String(d.link_id || '').trim().toUpperCase()).filter(Boolean),
+  );
+  const enteredById = new Map<string, EnteredConcededLinkRef>();
+  for (const ec of params.enteredConceded || []) {
+    const idUp = String(ec.id || '').trim().toUpperCase();
+    if (idUp) enteredById.set(idUp, ec);
+  }
+  const postureCache: OverridePostureTurnCache = params.postureCache || new Map();
+  const posturePrompt = getEffectiveReaderPosturePrompt(true, []);
+  const outDefects: ConcedeAnswerDefect[] = [];
+  const pageCollection = params.dashboard ? collectPageNumberedItems(params.dashboard) : null;
+  const pageItems = pageCollection ? pageCollection.all_items : [];
+  const checklist = params.cp.canonical_checklist || extractCanonicalChecklist(params.cp.rounds);
+
+  for (const ca of params.concedeAnswers) {
+    const idUp = String(ca.id || '').trim().toUpperCase();
+    if (!idUp || ca.answer !== 'OVERRIDE' || failedIds.has(idUp)) continue;
+    const ec = enteredById.get(idUp);
+    if (!ec || ec.source !== 'KEYSTONE_SELF_CONCEDE') continue;
+
+    const groundRaw = String(ca.ground || '').trim().toUpperCase();
+    if (groundRaw !== 'ROW' && groundRaw !== 'ROWS' && groundRaw !== 'LINE') continue;
+    const ground = groundRaw as OverrideGroundType;
+    const shown = Array.isArray(ca.shown) ? ca.shown : [];
+    const expectedFacts = extractExpectedKeystoneFacts(ec, params.dashboard);
+    const factStr =
+      Array.isArray(ca.fact)
+        ? ca.fact.map(x => String(x || '').trim()).filter(Boolean).join(' ; ')
+        : String(ca.fact || '').trim() || expectedFacts.join(' ; ');
+
+    const o7Joined = params.dashboard?.order7_keystone?.[ec.side]?.joined_lines || [];
+    const enteredLines: string[] = [];
+    for (const jl of o7Joined) {
+      if (jl?.line) enteredLines.push(jl.round ? `[${jl.round}] ${jl.line}` : jl.line);
+    }
+    if (enteredLines.length === 0) {
+      const ksPageNums =
+        ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums || [];
+      for (const pn of ksPageNums) {
+        const pi = pageItems.find(it => it.num === pn);
+        if (pi?.text) enteredLines.push(pi.text);
+      }
+    }
+    if (enteredLines.length === 0 && Array.isArray(ca.lines)) {
+      for (const ln of ca.lines) {
+        if (typeof ln === 'string' && ln.trim()) enteredLines.push(ln.trim());
+      }
+    }
+    const enteredLine = enteredLines.join('\n') || '(entered line not recorded)';
+
+    let verseAffirmedRef =
+      o7Joined.map(jl => String(jl?.row_ref || '').trim()).find(Boolean) || '';
+    if (!verseAffirmedRef) {
+      const refsInLine = extractAllCanonicalKjvRefs(enteredLine);
+      if (refsInLine.length > 0) {
+        verseAffirmedRef = `${refsInLine[0].book} ${refsInLine[0].chapter}:${refsInLine[0].verse}`;
+      }
+    }
+    if (!verseAffirmedRef && shown.length > 0) {
+      verseAffirmedRef = String(shown[0].row || '').trim();
+    }
+
+    const sideLinks = ec.side === 'DEFENDER' ? checklist.defender_links : checklist.challenger_links;
+    const ksLink = sideLinks.find(l => l.is_keystone) || sideLinks[sideLinks.length - 1];
+    const sideAnswerToTopic =
+      params.dashboard?.order7_keystone?.[ec.side]?.keystone_line ||
+      ksLink?.claim ||
+      `${ec.side} keystone (${idUp})`;
+
+    const hydrated = await hydrateOverrideCheckWordSheetAndVerses({
+      verseAffirmedRef,
+      shown,
+      kjvMap: params.kjvMap,
+      db: params.transports.db,
+    });
+
+    const checkRes = await runOverrideGroundCheck({
+      runToken: params.cp.run_token,
+      answeringSeat: params.answeringSeat,
+      answeringApiModel: params.answeringApiModel,
+      promptInput: {
+        topic: params.cp.topic || '',
+        side: ec.side,
+        sideAnswerToTopic,
+        enteredLine,
+        verseAffirmedRef,
+        verseAffirmedText: hydrated.verseAffirmedText,
+        fact: factStr,
+        ground,
+        shown,
+        shownVersesWhole: hydrated.shownVersesWhole,
+        wordSheetLines: hydrated.wordSheetLines,
+      },
+      llm: params.transports.llm,
+      posturePrompt,
+      isPostureAccepted: raw => checkReaderPostureReply(raw).placed === true,
+      postureCache,
+      stagePrefix: params.stagePrefix || 'OVERRIDE_GROUND_CHECK',
+      stepDeadlineMs: params.stepDeadlineMs,
+      onCallResponse: (stage, seat, model, res) => {
+        params.costsOut?.push(toCallCostEntry(stage, seat, model, res));
+      },
+      onCallError: (stage, seat, model, elapsedMs, errMsg) => {
+        params.costsOut?.push(toFailedCallCostEntry(stage, seat, model, elapsedMs, errMsg));
+      },
+    });
+
+    ca.override_ground_status = checkRes.status;
+    ca.override_ground_check = {
+      answer: checkRes.answer,
+      checker_seat: checkRes.checker_seat,
+      checker_model: checkRes.checker_model,
+      ...(checkRes.needs ? { needs: checkRes.needs } : {}),
+      ...(checkRes.part ? { part: checkRes.part } : {}),
+      ...(checkRes.layers ? { layers: checkRes.layers } : {}),
+      ...(checkRes.reason ? { reason: checkRes.reason } : {}),
+      attempts: checkRes.attempts,
+    };
+
+    if (checkRes.status === OVERRIDE_GROUND_NOT_SHOWN_LABEL) {
+      const sendLine = formatOverrideGroundNotShownSendBackLine({
+        linkId: idUp,
+        ground,
+        fact: factStr,
+        needs: checkRes.needs,
+        part: checkRes.part,
+        l4: checkRes.layers?.l4,
+        role: params.role,
+      });
+      outDefects.push({
+        link_id: idUp,
+        code: 'OVERRIDE_GROUND_NOT_SHOWN',
+        expected_facts: expectedFacts,
+        override_ground_check: ca.override_ground_check,
+        send_line: sendLine,
+        reason: `Keystone OVERRIDE on LINK ${idUp} (${ground}) was ruled NOT SHOWN (${checkRes.checker_seat}): ${checkRes.layers?.l4 || checkRes.reason || 'ground not shown'}`,
+      });
+    }
+  }
+
+  return outDefects;
 }
 
 /**
@@ -1958,16 +2139,37 @@ export async function parseAndValidateWaveBjPass1(
       cp.bad_testimony_dashboard?.phase2_ledger,
       cp.bad_testimony_dashboard,
       'judge',
+      { rounds: cp.rounds, kjvTextByRef: hydrated.kjvMap },
     );
-    if (!concedeVal.valid) {
+    const groundDefects = await runOverrideV2GroundChecksForSeat({
+      cp,
+      dashboard: cp.bad_testimony_dashboard,
+      concedeAnswers: ledger.concede_answers,
+      existingDefects: concedeVal.defects,
+      enteredConceded: cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
+      answeringSeat: seatCfg.seat,
+      answeringApiModel: seatCfg.api_model,
+      role: 'judge',
+      transports,
+      kjvMap: hydrated.kjvMap,
+      costsOut: Array.isArray(cp.call_costs) ? cp.call_costs : undefined,
+      stagePrefix: `${stageLabel}_OVERRIDE_CHECK`,
+    });
+    const allConcedeDefects = [...concedeVal.defects, ...groundDefects];
+    if (allConcedeDefects.length > 0) {
       validation.valid = false;
-      for (const cd of concedeVal.defects) {
+      for (const cd of allConcedeDefects) {
         validation.defects.push({
           item_id: cd.link_id,
-          code: 'MISSING_FOUR_PARTS',
+          code:
+            cd.code === 'OVERRIDE_MISSING_FACT' ||
+            cd.code === 'OVERRIDE_FORM_V2_DEFECT' ||
+            cd.code === 'OVERRIDE_GROUND_NOT_SHOWN'
+              ? cd.code
+              : 'MISSING_FOUR_PARTS',
           phase2_part: 'B3',
           reason: cd.reason,
-          send_line: formatPhase2ConcedeDefectLine(cd),
+          send_line: formatPhase2ConcedeDefectLine(cd, 'judge'),
         });
       }
     }
@@ -2196,6 +2398,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       let retryCallFailed = false;
       let ledger: VerdictLedger | null = null;
       let defects: LedgerDefect[] = [];
+      let retryConcedeDefects: ConcedeAnswerDefect[] = [];
       let engineFaults: string[] = [];
 
       try {
@@ -2298,14 +2501,36 @@ export async function runWaveBjStep2RetryInFreshStep(
             cp.bad_testimony_dashboard?.phase2_ledger,
             cp.bad_testimony_dashboard,
             'judge',
+            { rounds: cp.rounds, kjvTextByRef: hydrated.kjvMap },
           );
-          for (const cd of concedeVal.defects) {
+          const retryGroundDefects = await runOverrideV2GroundChecksForSeat({
+            cp,
+            dashboard: cp.bad_testimony_dashboard,
+            concedeAnswers: ledger.concede_answers,
+            existingDefects: concedeVal.defects,
+            enteredConceded: cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
+            answeringSeat: seatCfg.seat,
+            answeringApiModel: seatCfg.api_model,
+            role: 'judge',
+            transports,
+            kjvMap: hydrated.kjvMap,
+            costsOut: costs,
+            stagePrefix: `${stageLabel}_RETRY_OVERRIDE_CHECK`,
+            stepDeadlineMs,
+          });
+          retryConcedeDefects = [...concedeVal.defects, ...retryGroundDefects];
+          for (const cd of retryConcedeDefects) {
             defects.push({
               item_id: cd.link_id,
-              code: 'MISSING_FOUR_PARTS',
+              code:
+                cd.code === 'OVERRIDE_MISSING_FACT' ||
+                cd.code === 'OVERRIDE_FORM_V2_DEFECT' ||
+                cd.code === 'OVERRIDE_GROUND_NOT_SHOWN'
+                  ? cd.code
+                  : 'MISSING_FOUR_PARTS',
               phase2_part: 'B3',
               reason: cd.reason,
-              send_line: formatPhase2ConcedeDefectLine(cd),
+              send_line: formatPhase2ConcedeDefectLine(cd, 'judge'),
             });
           }
         }
@@ -2398,6 +2623,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d));
       const weighFirstDefects = defects.filter(d => isWeighFirstFormDefect(d));
       if (ledger && nonWeighFirstDefects.length === 0) {
+        stampJudgeOverrideMissingFactNotices(ledger, seatCfg.seat, retryConcedeDefects, true);
         if (weighFirstDefects.length > 0) {
           stampUnresolvedWeighFirstLacks(ledger, weighFirstDefects);
           logs.push({
@@ -2531,6 +2757,27 @@ export async function runWaveBjStep2RetryInFreshStep(
         : null;
       if (dashCfg.violationStatementsEnabled && readableLedger) {
         stampUnresolvedWeighFirstLacks(readableLedger, effectiveWeighFirstDefects);
+        const sbCompleted = !retryCallFailed && Boolean(ledger);
+        let effectiveConcedeDefects = retryConcedeDefects;
+        if (
+          !sbCompleted &&
+          dashCfg.concedeByCountEnabled &&
+          (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0
+        ) {
+          const priorConcedeVal = validateConcedeAnswersVsAcknowledgment(
+            readableLedger.concede_answers,
+            cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
+              readableLedger.dashboard_acknowledgment ||
+              [],
+            cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
+            cp.bad_testimony_dashboard?.phase2_ledger,
+            cp.bad_testimony_dashboard,
+            'judge',
+            { rounds: cp.rounds },
+          );
+          effectiveConcedeDefects = priorConcedeVal.defects;
+        }
+        stampJudgeOverrideMissingFactNotices(readableLedger, seatCfg.seat, effectiveConcedeDefects, sbCompleted);
         const reason = retryTruncatedReason
           ? `STEP2_UNRESOLVED_RECORDED: ${retryTruncatedReason}`
           : `STEP2_UNRESOLVED_RECORDED: ${defects.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
@@ -2581,8 +2828,28 @@ export async function runWaveBjStep2RetryInFreshStep(
           ...j.verdict_ledger,
           answer_checks: (j.verdict_ledger.answer_checks || []).map(a => ({ ...a })),
           collisions: (j.verdict_ledger.collisions || []).map(c => ({ ...c })),
+          ...(Array.isArray(j.verdict_ledger.concede_answers)
+            ? { concede_answers: j.verdict_ledger.concede_answers.map(ca => ({ ...ca })) }
+            : {}),
         };
         stampUnresolvedWeighFirstLacks(preservedLedger, priorWeighFirstDefects);
+        if (
+          dashCfg.concedeByCountEnabled &&
+          (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0
+        ) {
+          const priorConcedeVal = validateConcedeAnswersVsAcknowledgment(
+            preservedLedger.concede_answers,
+            cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
+              preservedLedger.dashboard_acknowledgment ||
+              [],
+            cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
+            cp.bad_testimony_dashboard?.phase2_ledger,
+            cp.bad_testimony_dashboard,
+            'judge',
+            { rounds: cp.rounds },
+          );
+          stampJudgeOverrideMissingFactNotices(preservedLedger, seatCfg.seat, priorConcedeVal.defects, false);
+        }
         logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'weigh_first_lacks');
         logs.push({
           run_token: cp.run_token,
@@ -4422,8 +4689,10 @@ async function runWaveBjCentralEnforcer(
           ? parseConcedeAnswersArray(obj.concede_answers)
           : [];
         let ceConcedeMissing: string[] = [];
+        let ceConcedeNotEntered: ConcedeOverrideNotEnteredRecord[] = [];
         let ceSendbackReached = true;
         if (enteredConceded.length > 0) {
+          const ceOverridePostureCache: OverridePostureTurnCache = new Map();
           let ceChk = validateConcedeAnswersVsAcknowledgment(
             centralConcede,
             null,
@@ -4431,7 +4700,26 @@ async function runWaveBjCentralEnforcer(
             updatedDashboard.phase2_ledger,
             updatedDashboard,
             'central_enforcer',
+            { rounds: cp.rounds },
           );
+          const ceGroundDefects = await runOverrideV2GroundChecksForSeat({
+            cp,
+            dashboard: updatedDashboard,
+            concedeAnswers: centralConcede,
+            existingDefects: ceChk.defects,
+            enteredConceded,
+            answeringSeat: enfSeat.seat,
+            answeringApiModel: enfSeat.api_model,
+            role: 'central_enforcer',
+            transports,
+            costsOut: newCosts,
+            postureCache: ceOverridePostureCache,
+            stagePrefix: 'WAVE_BJ_CE_OVERRIDE_CHECK',
+            stepDeadlineMs,
+          });
+          if (ceGroundDefects.length > 0) {
+            ceChk = { valid: false, defects: [...ceChk.defects, ...ceGroundDefects] };
+          }
           // Draft 11 B1 (A4 / B3): validate Central Enforcer concede answers and send back ONCE in
           // its own JSON form if any required ENTERED CONCEDED link is missing or defective.
           // Until a send-back arrives, a missing answer is recorded as NOT REACHED, never dropped.
@@ -4509,7 +4797,26 @@ async function runWaveBjCentralEnforcer(
                 updatedDashboard.phase2_ledger,
                 updatedDashboard,
                 'central_enforcer',
+                { rounds: cp.rounds },
               );
+              const ceSbGroundDefects = await runOverrideV2GroundChecksForSeat({
+                cp,
+                dashboard: updatedDashboard,
+                concedeAnswers: centralConcede,
+                existingDefects: ceChk.defects,
+                enteredConceded,
+                answeringSeat: enfSeat.seat,
+                answeringApiModel: enfSeat.api_model,
+                role: 'central_enforcer',
+                transports,
+                costsOut: newCosts,
+                postureCache: ceOverridePostureCache,
+                stagePrefix: 'WAVE_BJ_CE_SB_OVERRIDE_CHECK',
+                stepDeadlineMs,
+              });
+              if (ceSbGroundDefects.length > 0) {
+                ceChk = { valid: false, defects: [...ceChk.defects, ...ceSbGroundDefects] };
+              }
               ceConcedeMissing = ceChk.defects
                 .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
                 .map(d => d.link_id);
@@ -4526,12 +4833,32 @@ async function runWaveBjCentralEnforcer(
               );
             }
           }
+          if (!ceChk.valid) {
+            const ceFactConseq = applyEnforcerOverrideFactConsequence(
+              centralConcede,
+              ceChk.defects,
+              'central_enforcer',
+              ceSendbackReached,
+            );
+            centralConcede = ceFactConseq.entered;
+            ceConcedeNotEntered = ceFactConseq.not_entered;
+            if (ceConcedeNotEntered.length > 0 && obj && Array.isArray(obj.concede_answers)) {
+              const droppedIds = new Set(ceConcedeNotEntered.map(x => x.id.trim().toUpperCase()));
+              obj.concede_answers = obj.concede_answers.filter(rawItem => {
+                if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) return true;
+                const r = rawItem as Record<string, unknown>;
+                const cid = String(r.id || r.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+                return !droppedIds.has(cid);
+              });
+            }
+          }
         }
-        if (centralConcede.length > 0 || ceConcedeMissing.length > 0) {
+        if (centralConcede.length > 0 || ceConcedeMissing.length > 0 || ceConcedeNotEntered.length > 0) {
           updatedDashboard = {
             ...updatedDashboard,
             ...(centralConcede.length > 0 ? { phase2_central_concede_answers: centralConcede } : {}),
             ...(ceConcedeMissing.length > 0 ? { phase2_central_concede_missing: ceConcedeMissing } : {}),
+            ...(ceConcedeNotEntered.length > 0 ? { phase2_central_concede_not_entered: ceConcedeNotEntered } : {}),
             ...(ceConcedeMissing.length > 0 && !ceSendbackReached ? { phase2_central_sendback_not_reached: true } : {}),
           };
         }
@@ -6037,6 +6364,7 @@ async function runWaveBjOversightPhaseForOutcomes(
             : [];
         let ovAckMissing: number[] = [];
         let ovConcedeMissing: string[] = [];
+        let ovConcedeNotEntered: ConcedeOverrideNotEnteredRecord[] = [];
         let ovSendbackReached = true;
 
         // Draft 11 B1 (A4 / A5 / B3): validate Final Oversight's acknowledgment (on differingAckNums)
@@ -6051,6 +6379,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           let ovAckChk = needOvAckCheck
             ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
             : { valid: true, defects: [] as AcknowledgmentDefect[], missing_nums: [] as number[], same_reason_nums: [] as number[] };
+          const ovOverridePostureCache: OverridePostureTurnCache = new Map();
           let ovConcedeChk = needOvConcedeCheck
             ? validateConcedeAnswersVsAcknowledgment(
                 ovConcede,
@@ -6059,8 +6388,29 @@ async function runWaveBjOversightPhaseForOutcomes(
                 nextDash.phase2_ledger,
                 nextDash,
                 'final_oversight',
+                { rounds: cp.rounds },
               )
-            : { valid: true, defects: [] };
+            : { valid: true, defects: [] as ConcedeAnswerDefect[] };
+          if (needOvConcedeCheck) {
+            const ovGroundDefects = await runOverrideV2GroundChecksForSeat({
+              cp,
+              dashboard: nextDash,
+              concedeAnswers: ovConcede,
+              existingDefects: ovConcedeChk.defects,
+              enteredConceded: ovEnteredConceded,
+              answeringSeat: oversightSeat.seat,
+              answeringApiModel: oversightSeat.api_model,
+              role: 'final_oversight',
+              transports,
+              costsOut: addedCosts,
+              postureCache: ovOverridePostureCache,
+              stagePrefix: 'WAVE_BJ_OV_OVERRIDE_CHECK',
+              stepDeadlineMs,
+            });
+            if (ovGroundDefects.length > 0) {
+              ovConcedeChk = { valid: false, defects: [...ovConcedeChk.defects, ...ovGroundDefects] };
+            }
+          }
 
           if (!ovAckChk.valid || !ovConcedeChk.valid) {
             ovSendbackReached = false;
@@ -6142,8 +6492,29 @@ async function runWaveBjOversightPhaseForOutcomes(
                     nextDash.phase2_ledger,
                     nextDash,
                     'final_oversight',
+                    { rounds: cp.rounds },
                   )
                 : ovConcedeChk;
+              if (needOvConcedeCheck) {
+                const ovSbGroundDefects = await runOverrideV2GroundChecksForSeat({
+                  cp,
+                  dashboard: nextDash,
+                  concedeAnswers: ovConcede,
+                  existingDefects: ovConcedeChk.defects,
+                  enteredConceded: ovEnteredConceded,
+                  answeringSeat: oversightSeat.seat,
+                  answeringApiModel: oversightSeat.api_model,
+                  role: 'final_oversight',
+                  transports,
+                  costsOut: addedCosts,
+                  postureCache: ovOverridePostureCache,
+                  stagePrefix: 'WAVE_BJ_OV_SB_OVERRIDE_CHECK',
+                  stepDeadlineMs,
+                });
+                if (ovSbGroundDefects.length > 0) {
+                  ovConcedeChk = { valid: false, defects: [...ovConcedeChk.defects, ...ovSbGroundDefects] };
+                }
+              }
               ovAckMissing = ovAckChk.missing_nums;
               ovConcedeMissing = ovConcedeChk.defects
                 .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
@@ -6161,6 +6532,16 @@ async function runWaveBjOversightPhaseForOutcomes(
               );
             }
           }
+          if (needOvConcedeCheck && !ovConcedeChk.valid) {
+            const ovFactConseq = applyEnforcerOverrideFactConsequence(
+              ovConcede,
+              ovConcedeChk.defects,
+              'final_oversight',
+              ovSendbackReached,
+            );
+            ovConcede = ovFactConseq.entered;
+            ovConcedeNotEntered = ovFactConseq.not_entered;
+          }
         }
 
         if ((ovAckMissing.length > 0 || ovConcedeMissing.length > 0) && !ovSendbackReached) {
@@ -6172,9 +6553,10 @@ async function runWaveBjOversightPhaseForOutcomes(
           dashMutated = true;
         }
         // B-8a: parse and store Final Oversight `concede_answers` when requested under B3.
-        if (dashCfg.concedeByCountEnabled && (ovConcede.length > 0 || ovConcedeMissing.length > 0)) {
+        if (dashCfg.concedeByCountEnabled && (ovConcede.length > 0 || ovConcedeMissing.length > 0 || ovConcedeNotEntered.length > 0)) {
           nextDash.phase2_oversight_concede_answers = ovConcede;
           if (ovConcedeMissing.length > 0) nextDash.phase2_oversight_concede_missing = ovConcedeMissing;
+          if (ovConcedeNotEntered.length > 0) nextDash.phase2_oversight_concede_not_entered = ovConcedeNotEntered;
           dashMutated = true;
         }
         if (dashCfg.violationStatementsEnabled && parsedOvObj && Array.isArray(parsedOvObj.violation_reviews)) {
@@ -10225,6 +10607,7 @@ export async function stagePanelP6Audit(
               cp.bad_testimony_dashboard?.phase2_ledger,
               cp.bad_testimony_dashboard,
               'judge',
+              { rounds: cp.rounds },
             )
           : { valid: true, defects: [] };
 
@@ -10241,6 +10624,26 @@ export async function stagePanelP6Audit(
           .filter(n => Number.isFinite(n)),
       );
       const unsettledMissingAckNums = missingAckNums.filter(n => !settledAckNums.has(n));
+      const stampedMissingFactIds = new Set(
+        (j.verdict_ledger.concede_answers || [])
+          .filter(
+            ca =>
+              (ca.override_missing_fact === true ||
+                ca.override_ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL ||
+                ca.override_sendback_status === 'HELD_SENDBACK_FAILED') &&
+              ca.id,
+          )
+          .map(ca => ca.id.trim().toUpperCase()),
+      );
+      const filteredConcedeDefects = concedeVal.defects.filter(
+        d =>
+          !(
+            (d.code === 'OVERRIDE_MISSING_FACT' ||
+              d.code === 'OVERRIDE_FORM_V2_DEFECT' ||
+              d.code === 'OVERRIDE_GROUND_NOT_SHOWN') &&
+            stampedMissingFactIds.has(d.link_id.trim().toUpperCase())
+          ),
+      );
       const codeViols = [
         ...priorCall1Viols,
         ...checkJudgeCodeViolations({
@@ -10250,7 +10653,7 @@ export async function stagePanelP6Audit(
           missingAckNums: unsettledMissingAckNums,
           enteredConcededLinks: enteredConceded,
           unresolvedStep2Defects: j.phase2_unresolved_step2_defects || [],
-          concedeConflictDefects: concedeVal.defects,
+          concedeConflictDefects: filteredConcedeDefects,
           rounds: cp.rounds,
           startNum: priorCall1Viols.length + 1,
         }),
@@ -10901,6 +11304,7 @@ async function applyV2ViolationReplyToSeat(
               cp.bad_testimony_dashboard?.phase2_ledger,
               cp.bad_testimony_dashboard,
               'judge',
+              { rounds: cp.rounds },
             );
             if (cv.defects.some(d => normLinkTargetId(d.link_id) === idUp)) return false;
           }
@@ -17534,6 +17938,7 @@ export async function stageAltCure(
                 cp.bad_testimony_dashboard?.phase2_ledger,
                 cp.bad_testimony_dashboard,
                 'judge',
+                { rounds: cp.rounds },
               )
             : { valid: true, defects: [] };
         const priorCall1Viols = (violMapAlt[j.seat] || j.phase2_violations || [])
@@ -17546,6 +17951,26 @@ export async function stageAltCure(
             .filter(n => Number.isFinite(n)),
         );
         const unsettledMissingAckNums = missingAckNums.filter(n => !settledAckNums.has(n));
+        const stampedMissingFactIdsAlt = new Set(
+          (j.verdict_ledger.concede_answers || [])
+            .filter(
+              ca =>
+                (ca.override_missing_fact === true ||
+                  ca.override_ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL ||
+                  ca.override_sendback_status === 'HELD_SENDBACK_FAILED') &&
+                ca.id,
+            )
+            .map(ca => ca.id.trim().toUpperCase()),
+        );
+        const filteredConcedeDefectsAlt = concedeVal.defects.filter(
+          d =>
+            !(
+              (d.code === 'OVERRIDE_MISSING_FACT' ||
+                d.code === 'OVERRIDE_FORM_V2_DEFECT' ||
+                d.code === 'OVERRIDE_GROUND_NOT_SHOWN') &&
+              stampedMissingFactIdsAlt.has(d.link_id.trim().toUpperCase())
+            ),
+        );
         const codeViols = [
           ...priorCall1Viols,
           ...checkJudgeCodeViolations({
@@ -17555,7 +17980,7 @@ export async function stageAltCure(
             missingAckNums: unsettledMissingAckNums,
             enteredConcededLinks: enteredConceded,
             unresolvedStep2Defects: j.phase2_unresolved_step2_defects || [],
-            concedeConflictDefects: concedeVal.defects,
+            concedeConflictDefects: filteredConcedeDefectsAlt,
             rounds: cp.rounds,
             startNum: priorCall1Viols.length + 1,
           }),

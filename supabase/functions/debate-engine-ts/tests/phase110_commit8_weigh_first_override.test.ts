@@ -5,6 +5,7 @@ import test from 'node:test';
 
 import {
   OVERRIDE_KEYSTONE_DRAFT2_RULE,
+  OVERRIDE_V2_DRAFT2_RULE,
   PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
@@ -78,13 +79,21 @@ const EXPECTED_ROWS_ANSWERED_SPEC =
 const EXPECTED_OVERRIDE_VERBATIM =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
 
-function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, fn: () => T): T {
+function withSwitches<T>(
+  wfVal: string | undefined,
+  jlVal: string | undefined,
+  fn: () => T,
+  okfVal: string | undefined = wfVal,
+): T {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevOkf = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
   if (wfVal === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfVal;
   if (jlVal === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
   else process.env.JUDGES_LAYERS_RULE_ENABLED = jlVal;
+  if (okfVal === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = okfVal;
   try {
     return fn();
   } finally {
@@ -92,6 +101,8 @@ function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, f
     else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
     if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevOkf === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+    else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = prevOkf;
   }
 }
 
@@ -99,13 +110,17 @@ async function withSwitchesAsync<T>(
   wfVal: string | undefined,
   jlVal: string | undefined,
   fn: () => Promise<T>,
+  okfVal: string | undefined = wfVal,
 ): Promise<T> {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevOkf = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
   if (wfVal === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfVal;
   if (jlVal === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
   else process.env.JUDGES_LAYERS_RULE_ENABLED = jlVal;
+  if (okfVal === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = okfVal;
   try {
     return await fn();
   } finally {
@@ -113,6 +128,8 @@ async function withSwitchesAsync<T>(
     else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
     if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevOkf === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+    else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = prevOkf;
   }
 }
 
@@ -266,11 +283,11 @@ test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 
       const reconOn = buildReconsiderationUserPrompt([], false);
       assert.ok(reconOn.includes('"meanings":[') && reconOn.includes('"rows_answered":[') && reconOn.includes('"missed_half":'));
 
-      // B3 rule across all 3 roles: legacy sentence replaced, "Other words that the side kept..." preserved
+      // B3 rule across all 3 roles: legacy sentence replaced by Override Words Draft 2, "Other words that the side kept..." preserved
       for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
         const b3 = buildPhase2B3RuleText(role);
         assert.equal(b3.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
-        assert.ok(b3.includes(EXPECTED_OVERRIDE_VERBATIM));
+        assert.ok(b3.includes(OVERRIDE_V2_DRAFT2_RULE));
         assert.ok(b3.includes('Other words that the side kept are no ground for OVERRIDE.'));
       }
 
@@ -285,7 +302,7 @@ test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 
       )[0].content;
       assert.equal(ceWarnings.length, 0, `Unexpected CE anchor warnings: ${ceWarnings.join('; ')}`);
       assert.equal(ceSys.split(EXPECTED_WEIGH_FIRST_D7_VERBATIM).length - 1, 1);
-      assert.equal(ceSys.split(EXPECTED_OVERRIDE_VERBATIM).length - 1, 1);
+      assert.equal(ceSys.split(OVERRIDE_V2_DRAFT2_RULE).length - 1, 1);
       assert.equal(ceSys.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
 
       // Final Oversight with BOTH switches ON -> 0 missing-anchor warnings, 1 WEIGH FIRST, 1 OVERRIDE
@@ -305,7 +322,7 @@ test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 
       )[0].content;
       assert.equal(ovWarnings.length, 0, `Unexpected OV anchor warnings: ${ovWarnings.join('; ')}`);
       assert.equal(ovSys.split(EXPECTED_WEIGH_FIRST_D7_VERBATIM).length - 1, 1);
-      assert.equal(ovSys.split(EXPECTED_OVERRIDE_VERBATIM).length - 1, 1);
+      assert.equal(ovSys.split(OVERRIDE_V2_DRAFT2_RULE).length - 1, 1);
       assert.equal(ovSys.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE), false);
     });
   } finally {
@@ -406,15 +423,23 @@ test('C8-3: OVERRIDE_QUOTES_NONE_OF_THREE fires for judges (even empty ack), Cen
         role,
       );
       assert.equal(res.valid, false, `Expected invalid for role=${role}`);
-      const defect = res.defects.find(d => d.code === 'OVERRIDE_QUOTES_NONE_OF_THREE');
-      assert.ok(defect, `Expected OVERRIDE_QUOTES_NONE_OF_THREE for role=${role}`);
-      assert.equal(formatPhase2ConcedeDefectLine(defect!, role), `LINK CK: ${EXPECTED_OVERRIDE_VERBATIM}`);
+      const defect = res.defects.find(d => d.code === 'OVERRIDE_FORM_V2_DEFECT');
+      assert.ok(defect, `Expected OVERRIDE_FORM_V2_DEFECT for role=${role}`);
+      assert.ok(formatPhase2ConcedeDefectLine(defect!, role).includes(OVERRIDE_V2_DRAFT2_RULE));
     }
 
     const goodOverride = [
       {
         id: 'CK',
         answer: 'OVERRIDE' as const,
+        ground: 'LINE' as const,
+        shown: [
+          {
+            row: '[DR1]',
+            words: 'We explicitly deny that Joseph was the biological father of Christ.',
+            link: 'The entered line denies rather than affirms the row.',
+          },
+        ],
         lines: [enteredLine],
         layers: {
           l1: 'Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
@@ -433,7 +458,7 @@ test('C8-3: OVERRIDE_QUOTES_NONE_OF_THREE fires for judges (even empty ack), Cen
         mockState,
         role,
       );
-      assert.equal(res.defects.some(d => d.code === 'OVERRIDE_QUOTES_NONE_OF_THREE'), false);
+      assert.equal(res.defects.some(d => d.code === 'OVERRIDE_FORM_V2_DEFECT'), false);
     }
   });
 });
@@ -551,12 +576,41 @@ test('C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when ke
               completion_tokens: 150,
             };
           }
+          if (req.stage.includes('OVERRIDE_CHECK') && req.stage.includes('POSTURE')) {
+            return { text: 'I ACCEPT THIS READER POSTURE', finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 20 };
+          }
+          if (req.stage.includes('OVERRIDE_CHECK')) {
+            return {
+              text: JSON.stringify({
+                answer: 'SHOWN',
+                needs: 'NOTHING',
+                part: 'NONE',
+                layers: {
+                  l1: 'Luke 1:34 "How shall this be, seeing I know not a man?"',
+                  l2: 'NOT LAID',
+                  l3: 'Matthew 1:18 "she was found with child of the Holy Ghost."',
+                  l4: 'The entered line words show no affirmation.',
+                },
+              }),
+              finish_reason: 'stop',
+              prompt_tokens: 200,
+              completion_tokens: 60,
+            };
+          }
           return {
             text: JSON.stringify({
               concede_answers: [
                 {
                   id: 'CK',
                   answer: 'OVERRIDE',
+                  ground: 'LINE',
+                  shown: [
+                    {
+                      row: '[DR1]',
+                      words: 'Marys tribal lineage is unstated.',
+                      link: 'The entered line does not affirm the row.',
+                    },
+                  ],
                   lines: ['[DR1] Marys tribal lineage is unstated.'],
                   layers: {
                     l1: 'Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
@@ -587,12 +641,11 @@ test('C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when ke
     };
 
     const nextCp = await stageEnforcers(cp, transports);
-    assert.deepEqual(
-      calls.map(c => c.stage),
-      ['WAVE_BJ_CENTRAL_ENFORCER', 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK'],
-    );
-    const sbUser = calls[1].messages[calls[1].messages.length - 1].content;
-    assert.ok(sbUser.includes(EXPECTED_OVERRIDE_VERBATIM));
+    const ceStages = calls.map(c => c.stage).filter(s => s.startsWith('WAVE_BJ_CENTRAL_ENFORCER'));
+    assert.deepEqual(ceStages, ['WAVE_BJ_CENTRAL_ENFORCER', 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK']);
+    const sbCall = calls.find(c => c.stage === 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK')!;
+    const sbUser = sbCall.messages[sbCall.messages.length - 1].content;
+    assert.ok(sbUser.includes(OVERRIDE_V2_DRAFT2_RULE));
     assert.equal(nextCp.bad_testimony_dashboard?.phase2_central_concede_answers?.[0]?.answer, 'OVERRIDE');
   });
 });

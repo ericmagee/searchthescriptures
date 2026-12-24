@@ -8,12 +8,14 @@ import {
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
 } from './panel_pipeline.ts';
 export {
   ANSWER_ROWS_NOT_SHOWN_LABEL,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
 };
@@ -36,6 +38,10 @@ import {
   extractComparableChargeLines,
   hasFourValidLayers,
   judgesLeftOutLayersConsequenceEnabled,
+  normalizeOverrideFact,
+  OVERRIDE_DOES_NOT_STATE_FACT_LABEL,
+  OVERRIDE_SENDBACK_FAILED_LABEL,
+  overrideFactMatchesEntryFacts,
   parseLayersRecord,
   validateJudgeStatement,
   type CanonicalChecklist,
@@ -53,6 +59,56 @@ import {
   type ValidateStatementSidePageMeta,
   type VerdictLedger,
 } from './verdict_ledger.ts';
+export {
+  normalizeOverrideFact,
+  OVERRIDE_DOES_NOT_STATE_FACT_LABEL,
+  OVERRIDE_SENDBACK_FAILED_LABEL,
+  overrideFactMatchesEntryFacts,
+};
+import {
+  buildOverrideGroundCheckUserPrompt,
+  buildOverrideWordSheetLines,
+  formatOverrideFormDefectSendBackLine,
+  formatOverrideGroundNotShownSendBackLine,
+  formatOverrideGroundPrintSuffix,
+  hydrateOverrideCheckWordSheetAndVerses,
+  normalizeOverrideGround,
+  OVERRIDE_GROUND_NOT_CHECKED_LABEL,
+  OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+  OVERRIDE_GROUND_SHOWN_LABEL,
+  OVERRIDE_V2_CHECKING_MODEL_ORDER,
+  OVERRIDE_V2_DRAFT2_RULE,
+  OVERRIDE_V2_REPLY_FORM_FIELDS,
+  OVERRIDE_V2_SECTION3_SYSTEM_PROMPT,
+  parseAndValidateOverrideGroundCheckReply,
+  runOverrideGroundCheck,
+  selectCheckingModelsForSeat,
+  validateKeystoneOverrideFormV2,
+  type OverrideFormV2Defect,
+  type OverrideGroundCheckExecutionResult,
+  type OverrideGroundStatus,
+  type OverrideGroundType,
+} from './override_ground_checker.ts';
+export {
+  buildOverrideGroundCheckUserPrompt,
+  buildOverrideWordSheetLines,
+  formatOverrideFormDefectSendBackLine,
+  formatOverrideGroundNotShownSendBackLine,
+  formatOverrideGroundPrintSuffix,
+  hydrateOverrideCheckWordSheetAndVerses,
+  normalizeOverrideGround,
+  OVERRIDE_GROUND_NOT_CHECKED_LABEL,
+  OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+  OVERRIDE_GROUND_SHOWN_LABEL,
+  OVERRIDE_V2_CHECKING_MODEL_ORDER,
+  OVERRIDE_V2_DRAFT2_RULE,
+  OVERRIDE_V2_REPLY_FORM_FIELDS,
+  OVERRIDE_V2_SECTION3_SYSTEM_PROMPT,
+  parseAndValidateOverrideGroundCheckReply,
+  runOverrideGroundCheck,
+  selectCheckingModelsForSeat,
+  validateKeystoneOverrideFormV2,
+};
 
 // ============================================================================
 // Bad Testimony Dashboard -- Core Config, Marked Empty Prompt Slots (W3),
@@ -259,6 +315,14 @@ export const WEIGH_FIRST_ROWS_ANSWERED_SPEC =
 
 export const OVERRIDE_KEYSTONE_DRAFT2_RULE =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
+
+/** WALL-17972 #3 verbatim first-ask sentence (gated behind OVERRIDE_KEYSTONE_FACT_ENABLED). */
+export const OVERRIDE_KEYSTONE_FACT_FIRST_ASK =
+  'An OVERRIDE of a concede of the keystone has one field more, `fact`: the fact the entry names, copied exactly.';
+
+/** WALL-17978 verbatim two-facts sentence (gated behind OVERRIDE_KEYSTONE_FACT_ENABLED). */
+export const OVERRIDE_KEYSTONE_TWO_FACTS_RULE =
+  'Where the entry names two facts, `fact` holds both, and your layers answer each.';
 
 export const PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE =
   "OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone.";
@@ -946,6 +1010,19 @@ export interface BadTestimonySignOffRecord {
   at: string;
 }
 
+export interface ConcedeOverrideNotEnteredRecord {
+  id: string;
+  role: 'central_enforcer' | 'final_oversight';
+  answer: 'OVERRIDE';
+  fact?: string | string[];
+  ground?: string;
+  expected_facts: string[];
+  status?: 'NOT_ENTERED' | 'HELD_SENDBACK_FAILED';
+  ground_status?: OverrideGroundStatus;
+  finding?: string;
+  reason: string;
+}
+
 export interface Phase2LayerConsequenceRecord {
   after_round?: 2 | 3 | 4 | null;
   phase:
@@ -1082,10 +1159,12 @@ export interface BadTestimonyDashboardState {
   phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
   phase2_oversight_concede_missing?: string[];
+  phase2_oversight_concede_not_entered?: ConcedeOverrideNotEnteredRecord[];
   phase2_oversight_sendback_not_reached?: boolean;
   phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
   phase2_central_concede_answers?: JudgeConcedeAnswer[];
   phase2_central_concede_missing?: string[];
+  phase2_central_concede_not_entered?: ConcedeOverrideNotEnteredRecord[];
   phase2_central_sendback_not_reached?: boolean;
   phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
   phase2_oversight_answers?: Record<string, JudgeOversightAnswer[]>;
@@ -5771,17 +5850,44 @@ export function renderBadTestimonyDashboardTranscriptSection(
       answers: JudgeConcedeAnswer[] | undefined,
       missing: string[] | undefined,
       notReached?: boolean,
+      notEntered?: ConcedeOverrideNotEnteredRecord[] | undefined,
     ): string[] => {
       const outLines: string[] = [];
       if (Array.isArray(missing) && missing.length > 0) {
         outLines.push(`${notReached ? 'NOT REACHED' : 'DID NOT ANSWER'} (${roleLabel}): ${missing.map(id => `LINK ${id}`).join(', ')}`);
       }
+      for (const ne of notEntered || []) {
+        const expText = ne.expected_facts.map(f => `"${f}"`).join(' and ');
+        const gPart = ne.ground ? ` (${ne.ground})` : '';
+        const findPart = ne.finding ? ` -- finding: ${ne.finding}` : '';
+        if (ne.status === 'HELD_SENDBACK_FAILED' || ne.reason === OVERRIDE_SENDBACK_FAILED_LABEL) {
+          outLines.push(
+            `- LINK ${ne.id}: OVERRIDE [${OVERRIDE_SENDBACK_FAILED_LABEL}${gPart} | seat: ${roleLabel}${expText ? ` (${expText})` : ''}]`,
+          );
+        } else if (ne.ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL) {
+          outLines.push(
+            `- LINK ${ne.id}: OVERRIDE [NOT ENTERED: ${OVERRIDE_GROUND_NOT_SHOWN_LABEL}${gPart} | seat: ${roleLabel}${findPart} -- concede stands]`,
+          );
+        } else {
+          outLines.push(
+            `- LINK ${ne.id}: OVERRIDE [NOT ENTERED: ${OVERRIDE_DOES_NOT_STATE_FACT_LABEL}${gPart} | seat: ${roleLabel}${expText ? ` (${expText})` : ''}${findPart} -- concede stands]`,
+          );
+        }
+      }
       for (const ca of answers || []) {
+        const factVal = Array.isArray(ca.fact)
+          ? ca.fact.map(f => `"${f}"`).join(' and ')
+          : ca.fact
+            ? `"${ca.fact}"`
+            : '';
+        const factSeg = factVal ? ` | fact: ${factVal}` : '';
+        const groundSeg = ca.ground ? ` | ground: ${ca.ground}` : '';
+        const groundStatusSeg = formatOverrideGroundPrintSuffix(roleLabel, ca);
         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
         const ly = ca.layers
           ? ` | [L1] ${ca.layers.l1 || 'NOT LAID'} | [L2] ${ca.layers.l2 || 'NOT LAID'} | [L3] ${ca.layers.l3 || 'NOT LAID'} | [L4] ${ca.layers.l4 || 'NOT LAID'}`
           : '';
-        outLines.push(`- LINK ${ca.id}: ${ca.answer}${quotedLines}${ly}`);
+        outLines.push(`- LINK ${ca.id}: ${ca.answer}${groundStatusSeg}${factSeg}${groundSeg}${quotedLines}${ly}`);
       }
       return outLines;
     };
@@ -5791,6 +5897,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       state.phase2_central_concede_answers,
       state.phase2_central_concede_missing,
       state.phase2_central_sendback_not_reached,
+      state.phase2_central_concede_not_entered,
     );
     if (ceLines.length > 0) {
       lines.push('');
@@ -5806,6 +5913,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       state.phase2_oversight_concede_answers,
       state.phase2_oversight_concede_missing,
       state.phase2_oversight_sendback_not_reached,
+      state.phase2_oversight_concede_not_entered,
     );
     if (hasOvAck || ovConcedeLines.length > 0) {
       lines.push('');
@@ -6181,6 +6289,7 @@ export interface Phase2KeystoneConcedeDecision {
   side: BadTestimonySide;
   keystone_id: string;
   line_nums: number[];
+  facts?: string[];
   glm_yes: boolean;
   luna_yes: boolean;
   line_verified_in_rounds: boolean;
@@ -8230,6 +8339,18 @@ export function computePhase2ConcedeCounts(
             new Set([...(existing.page_line_nums || []), ...ref.page_line_nums]),
           ).sort((a, b) => a - b);
         }
+        if (ref.facts && ref.facts.length > 0) {
+          const seenF = new Set((existing.facts || []).map(f => normalizeOverrideFact(f)));
+          const mergedFacts = [...(existing.facts || [])];
+          for (const f of ref.facts) {
+            const nf = normalizeOverrideFact(f);
+            if (nf && !seenF.has(nf)) {
+              seenF.add(nf);
+              mergedFacts.push(f.trim());
+            }
+          }
+          if (mergedFacts.length > 0) existing.facts = mergedFacts;
+        }
       }
       return;
     }
@@ -8307,6 +8428,7 @@ export function computePhase2ConcedeCounts(
           id: kd.keystone_id,
           source: 'KEYSTONE_SELF_CONCEDE',
           page_line_nums: [...kd.line_nums],
+          ...(kd.facts && kd.facts.length > 0 ? { facts: [...kd.facts] } : {}),
         });
       }
     }
@@ -9282,8 +9404,230 @@ export interface ConcedeAnswerDefect {
     | 'MISSING_CONCEDE_LAYERS'
     | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
     | 'OVERRIDE_QUOTES_NONE_OF_THREE'
+    | 'OVERRIDE_MISSING_FACT'
+    | 'OVERRIDE_FORM_V2_DEFECT'
+    | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
   reason: string;
+  expected_facts?: string[];
+  override_v2_form_defects?: OverrideFormV2Defect[];
+  override_ground_check?: OverrideGroundCheckExecutionResult;
+  send_line?: string;
+}
+
+/**
+ * Extracts the deduplicated expected fact(s) named on a `KEYSTONE_SELF_CONCEDE` entry from
+ * `ec.facts` and/or `state.order7_keystone?.[ec.side]?.joined_lines` (works symmetrically on
+ * both DEFENDER and CHALLENGER entries and on stored Run 78 checkpoints).
+ */
+export function extractExpectedKeystoneFacts(
+  ec: EnteredConcededLinkRef,
+  state?: BadTestimonyDashboardState | null,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string | null | undefined) => {
+    const clean = String(raw || '').trim();
+    const norm = normalizeOverrideFact(clean);
+    if (clean && norm && !seen.has(norm)) {
+      seen.add(norm);
+      out.push(clean);
+    }
+  };
+  if (Array.isArray(ec.facts)) {
+    for (const f of ec.facts) add(f);
+  }
+  const o7Side = state?.order7_keystone?.[ec.side];
+  if (o7Side && o7Side.status === 'COMPLETED' && Array.isArray(o7Side.joined_lines)) {
+    for (const jl of o7Side.joined_lines) {
+      const jlFacts =
+        Array.isArray(jl.facts) && jl.facts.length > 0
+          ? jl.facts
+          : jl.terra_c_fact
+            ? [jl.terra_c_fact]
+            : jl.terra_d_fact
+              ? [jl.terra_d_fact]
+              : [];
+      for (const f of jlFacts) add(f);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pass Mark (iii) Enforcers (`WALL-17972 #2` / `WALL-17978 (iii)` / `WALL-18053 #2 N1`):
+ * when `OVERRIDE_KEYSTONE_FACT_ENABLED` is ON:
+ * - after 1 completed send-back (`sendbackReached === true`), any Central Enforcer or Final Oversight
+ *   OVERRIDE still missing the named `fact` is NOT ENTERED (omitted from entered answers; concede stands);
+ * - when the send-back call failed / timed out / was skipped (`sendbackReached === false`), the
+ *   unverified OVERRIDE is omitted from entered answers and recorded apart as `HELD: SEND-BACK CALL FAILED`.
+ * Switch OFF -> 100% no-op.
+ */
+export function applyEnforcerOverrideFactConsequence(
+  answers: JudgeConcedeAnswer[],
+  defects: ConcedeAnswerDefect[],
+  role: 'central_enforcer' | 'final_oversight',
+  sendbackReached: boolean,
+): { entered: JudgeConcedeAnswer[]; not_entered: ConcedeOverrideNotEnteredRecord[] } {
+  if (!overrideKeystoneFactEnabled()) {
+    return { entered: answers, not_entered: [] };
+  }
+  const failingById = new Map<string, ConcedeAnswerDefect>();
+  for (const d of defects || []) {
+    if (
+      (d.code === 'OVERRIDE_MISSING_FACT' ||
+        d.code === 'OVERRIDE_FORM_V2_DEFECT' ||
+        d.code === 'OVERRIDE_GROUND_NOT_SHOWN') &&
+      d.link_id
+    ) {
+      failingById.set(d.link_id.trim().toUpperCase(), d);
+    }
+  }
+  if (failingById.size === 0) {
+    return { entered: answers, not_entered: [] };
+  }
+  const entered: JudgeConcedeAnswer[] = [];
+  const not_entered: ConcedeOverrideNotEnteredRecord[] = [];
+  for (const ca of answers || []) {
+    const idUp = String(ca.id || '').trim().toUpperCase();
+    const failDef = failingById.get(idUp);
+    if (ca.answer === 'OVERRIDE' && failDef) {
+      const exp = failDef.expected_facts || [];
+      const isGroundNotShown =
+        failDef.code === 'OVERRIDE_GROUND_NOT_SHOWN' ||
+        ca.override_ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL;
+      const isFormV2 = failDef.code === 'OVERRIDE_FORM_V2_DEFECT';
+      if (
+        !isGroundNotShown &&
+        !isFormV2 &&
+        exp.length > 0 &&
+        overrideFactMatchesEntryFacts(ca.fact, exp)
+      ) {
+        entered.push(ca);
+        continue;
+      }
+      not_entered.push({
+        id: idUp,
+        role,
+        answer: 'OVERRIDE',
+        ...(ca.fact !== undefined ? { fact: ca.fact } : {}),
+        ...(ca.ground ? { ground: ca.ground } : {}),
+        expected_facts: exp,
+        status: sendbackReached ? 'NOT_ENTERED' : 'HELD_SENDBACK_FAILED',
+        ...(isGroundNotShown ? { ground_status: OVERRIDE_GROUND_NOT_SHOWN_LABEL } : {}),
+        ...(ca.override_ground_check?.layers?.l4
+          ? { finding: ca.override_ground_check.layers.l4 }
+          : failDef.override_ground_check?.layers?.l4
+            ? { finding: failDef.override_ground_check.layers.l4 }
+            : failDef.reason
+              ? { finding: failDef.reason }
+              : {}),
+        reason: sendbackReached
+          ? isGroundNotShown
+            ? `NOT ENTERED: ${OVERRIDE_GROUND_NOT_SHOWN_LABEL}`
+            : `NOT ENTERED: ${OVERRIDE_DOES_NOT_STATE_FACT_LABEL}`
+          : OVERRIDE_SENDBACK_FAILED_LABEL,
+      });
+      continue;
+    }
+    entered.push(ca);
+  }
+  return { entered, not_entered };
+}
+
+/**
+ * Pass Mark (iii) Judges Option 1 (`WALL-17972 #2` / `WALL-17984 B #5` / `WALL-18022 #4` / `WALL-18055 #2(b)` /
+ * Override Words Draft 2 `7cbe224f1` s4 & s5):
+ * when `OVERRIDE_KEYSTONE_FACT_ENABLED` is ON:
+ * - after 1 completed send-back (`sendbackCompleted === true`), any judge OVERRIDE still failing Section 2
+ *   (`OVERRIDE_MISSING_FACT` / `OVERRIDE_FORM_V2_DEFECT`) or Section 3 (`OVERRIDE_GROUND_NOT_SHOWN`) stays
+ *   printed on the judge's ledger with its lack (`GROUND NOT SHOWN` / `OVERRIDE DOES NOT STATE THE FACT`)
+ *   and does not undo the concede on that judge's sheet;
+ * - when the send-back call failed / timed out (`sendbackCompleted === false`), stamps
+ *   `override_sendback_status: 'HELD_SENDBACK_FAILED'` and `HELD: SEND-BACK CALL FAILED` apart on the sheet
+ *   WITHOUT blocking the judge's override (and `GROUND NOT CHECKED` always stands per s3 & s5).
+ * Switch OFF -> 100% no-op.
+ */
+export function stampJudgeOverrideMissingFactNotices(
+  ledger: VerdictLedger | null | undefined,
+  seat: string,
+  defects: ConcedeAnswerDefect[] | null | undefined,
+  sendbackCompleted = true,
+): void {
+  if (!ledger || !Array.isArray(ledger.concede_answers) || !overrideKeystoneFactEnabled()) return;
+  const failById = new Map<string, ConcedeAnswerDefect>();
+  for (const d of defects || []) {
+    if (
+      (d.code === 'OVERRIDE_MISSING_FACT' ||
+        d.code === 'OVERRIDE_FORM_V2_DEFECT' ||
+        d.code === 'OVERRIDE_GROUND_NOT_SHOWN') &&
+      d.link_id
+    ) {
+      failById.set(d.link_id.trim().toUpperCase(), d);
+    }
+  }
+  ledger.concede_answers = ledger.concede_answers.map(ca => {
+    const idUp = String(ca.id || '').trim().toUpperCase();
+    const failDef = failById.get(idUp);
+    if (ca.answer === 'OVERRIDE' && failDef) {
+      const exp = failDef.expected_facts || [];
+      const isGroundNotShown =
+        failDef.code === 'OVERRIDE_GROUND_NOT_SHOWN' ||
+        ca.override_ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL;
+      const isFormV2 = failDef.code === 'OVERRIDE_FORM_V2_DEFECT';
+      if (
+        !isGroundNotShown &&
+        !isFormV2 &&
+        exp.length > 0 &&
+        overrideFactMatchesEntryFacts(ca.fact, exp)
+      ) {
+        const {
+          override_missing_fact: _omf,
+          override_missing_fact_notice: _omfn,
+          override_sendback_status: _oss,
+          ...rest
+        } = ca;
+        return rest;
+      }
+      const factList = exp.length > 0 ? ` (${exp.map(f => `"${f}"`).join(' and ')})` : '';
+      if (!sendbackCompleted) {
+        const { override_missing_fact: _omf, override_ground_status: _ogs, ...base } = ca;
+        return {
+          ...base,
+          override_sendback_status: 'HELD_SENDBACK_FAILED' as const,
+          override_missing_fact_notice: `${OVERRIDE_SENDBACK_FAILED_LABEL} (${seat}): send-back call did not complete for this OVERRIDE${factList}; override was not dropped on ${seat}'s sheet.`,
+        };
+      }
+      const { override_sendback_status: _oss, ...base } = ca;
+      if (isGroundNotShown) {
+        const finding =
+          ca.override_ground_check?.layers?.l4 ||
+          failDef.override_ground_check?.layers?.l4 ||
+          failDef.reason;
+        return {
+          ...base,
+          override_missing_fact: true,
+          override_ground_status: OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+          override_missing_fact_notice: `${OVERRIDE_GROUND_NOT_SHOWN_LABEL} (${seat}): ${finding} -- does not undo the concede on ${seat}'s sheet.`,
+        };
+      }
+      return {
+        ...base,
+        override_missing_fact: true,
+        override_ground_status: OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+        override_missing_fact_notice: isFormV2
+          ? `${OVERRIDE_GROUND_NOT_SHOWN_LABEL} (${seat}): ${failDef.reason} -- does not undo the concede on ${seat}'s sheet.`
+          : `${OVERRIDE_DOES_NOT_STATE_FACT_LABEL} (${seat}): this OVERRIDE does not state the fact the entry names${factList} and does not undo the concede on ${seat}'s sheet.`,
+      };
+    }
+    const {
+      override_missing_fact: _omf,
+      override_missing_fact_notice: _omfn,
+      override_sendback_status: _oss,
+      ...rest
+    } = ca;
+    return rest;
+  });
 }
 
 /**
@@ -9345,6 +9689,12 @@ export function keystoneOverrideQuotesAnyOfThree(
  * and (for judges / Final Oversight ONLY, NEVER the Central Enforcer) compares `AGREE`/`OVERRIDE`
  * against the judge's own `YES`/`NO` entries in `dashboard_acknowledgment`.
  */
+export interface ValidateConcedeOverrideV2Context {
+  rounds?: Record<string, string | null | undefined>;
+  kjvTextByRef?: Map<string, string> | Record<string, string>;
+  extraLaidRefs?: string[];
+}
+
 export function validateConcedeAnswersVsAcknowledgment(
   concedeAnswers: JudgeConcedeAnswer[] | null | undefined,
   ackEntries: JudgeAcknowledgmentItem[] | null | undefined,
@@ -9352,6 +9702,7 @@ export function validateConcedeAnswersVsAcknowledgment(
   phase2Ledger: Phase2LedgerEntry[] | null | undefined,
   state?: BadTestimonyDashboardState | null,
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
+  overrideV2Ctx?: ValidateConcedeOverrideV2Context,
 ): { valid: boolean; defects: ConcedeAnswerDefect[] } {
   const defects: ConcedeAnswerDefect[] = [];
   const ansById = new Map<string, JudgeConcedeAnswer>();
@@ -9405,27 +9756,60 @@ export function validateConcedeAnswersVsAcknowledgment(
     }
 
     if (
-      judgesWeighFirstOverrideEnabled() &&
+      overrideKeystoneFactEnabled() &&
       ec.source === 'KEYSTONE_SELF_CONCEDE' &&
       ans.answer === 'OVERRIDE'
     ) {
+      const expectedFacts = extractExpectedKeystoneFacts(ec, state);
       const ksPageNums =
         ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums || [];
       const enteredLines: string[] = [];
-      for (const pn of ksPageNums) {
-        const pi = pageItems.find(it => it.num === pn);
-        if (pi?.text) enteredLines.push(pi.text);
+      const o7Joined = state?.order7_keystone?.[ec.side]?.joined_lines || [];
+      for (const jl of o7Joined) {
+        if (jl?.line) enteredLines.push(jl.round ? `[${jl.round}] ${jl.line}` : jl.line);
+      }
+      if (enteredLines.length === 0) {
+        for (const pn of ksPageNums) {
+          const pi = pageItems.find(it => it.num === pn);
+          if (pi?.text) enteredLines.push(pi.text);
+        }
       }
       if (enteredLines.length === 0 && !state && Array.isArray(ans.lines)) {
         for (const ln of ans.lines) {
           if (typeof ln === 'string' && ln.trim()) enteredLines.push(ln.trim());
         }
       }
-      if (!keystoneOverrideQuotesAnyOfThree(ly, enteredLines)) {
+      const extraLaid: string[] = [...(overrideV2Ctx?.extraLaidRefs || [])];
+      for (const jl of o7Joined) {
+        if (jl?.row_ref) extraLaid.push(jl.row_ref);
+      }
+      const formRes = validateKeystoneOverrideFormV2({
+        fact: ans.fact,
+        ground: ans.ground,
+        shown: ans.shown,
+        expectedFacts,
+        enteredLines,
+        rounds: overrideV2Ctx?.rounds,
+        extraLaidRefs: extraLaid,
+        kjvTextByRef: overrideV2Ctx?.kjvTextByRef,
+      });
+      if (!formRes.valid) {
+        const onlyMissingFact =
+          formRes.defects.length === 1 && formRes.defects[0].code === 'OVERRIDE_MISSING_FACT';
+        const code = onlyMissingFact ? 'OVERRIDE_MISSING_FACT' : 'OVERRIDE_FORM_V2_DEFECT';
+        const sendLine = formatOverrideFormDefectSendBackLine({
+          linkId: idUp,
+          defects: formRes.defects,
+          expectedFacts,
+          role,
+        });
         defects.push({
           link_id: idUp,
-          code: 'OVERRIDE_QUOTES_NONE_OF_THREE',
-          reason: `OVERRIDE of keystone LINK ${idUp} quotes none of the three required grounds in its layers (the stating KJV row, two or more rows showing the fact with that side's answer set aside, or words of that side's line showing it does not affirm the row).`,
+          code,
+          expected_facts: expectedFacts,
+          override_v2_form_defects: formRes.defects,
+          send_line: sendLine,
+          reason: `OVERRIDE of keystone LINK ${idUp} failed form check: ${formRes.defects.map(d => d.reason).join(' ')}`,
         });
       }
     }
@@ -9822,6 +10206,8 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
       return 'missing an AGREE or OVERRIDE answer';
     case 'OVERRIDE_QUOTES_NONE_OF_THREE':
       return 'an OVERRIDE of a keystone concede that quotes none of the three required grounds in its layers';
+    case 'OVERRIDE_MISSING_FACT':
+      return 'an OVERRIDE of a keystone concede that does not state the fact the entry names';
     case 'MISSING_CONCEDE_LAYERS':
       return 'missing four layers in its AGREE or OVERRIDE answer';
     case 'MISSING_LAYERS':
@@ -11215,12 +11601,21 @@ export function buildOrder7L1WholeVerseLines(
   jl: Pick<
     Order7JoinedLineRecord,
     'terra_c_layers' | 'terra_d_layers' | 'l1_kjv_verses' | 'l1_kjv_lookup_failed_keys'
-  >,
+  > & { row_ref?: string },
   kjvMap?: Map<string, string> | Record<string, string> | null,
 ): string[] {
   const seen = new Set<string>();
   const orderedRefs: Array<{ ref: string; key: string }> = [];
-  for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+  const sources = overrideKeystoneFactEnabled()
+    ? [
+        jl.row_ref,
+        jl.terra_c_layers?.l1,
+        jl.terra_d_layers?.l1,
+        jl.terra_c_layers?.l3,
+        jl.terra_d_layers?.l3,
+      ]
+    : [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1];
+  for (const src of sources) {
     for (const r of extractOrder7KeystoneRefs(src)) {
       if (!seen.has(r.key)) {
         seen.add(r.key);
@@ -11823,12 +12218,26 @@ export function evaluateOrder7KeystoneJoin(params: {
     return incomplete();
   }
 
+  const joinedFacts: string[] = [];
+  const seenJoinedFact = new Set<string>();
+  for (const jl of joinedLines) {
+    for (const f of jl.facts || []) {
+      const clean = String(f || '').trim();
+      const norm = normalizeOverrideFact(clean);
+      if (clean && norm && !seenJoinedFact.has(norm)) {
+        seenJoinedFact.add(norm);
+        joinedFacts.push(clean);
+      }
+    }
+  }
+
   const decision: Phase2KeystoneConcedeDecision | null =
     joinedLines.length > 0 && ksVerified
       ? {
           side,
           keystone_id: keystoneEntry.keystone_id,
           line_nums: joinedLines.map(j => j.line_num),
+          ...(joinedFacts.length > 0 ? { facts: joinedFacts } : {}),
           glm_yes: true,
           luna_yes: true,
           line_verified_in_rounds: true,
