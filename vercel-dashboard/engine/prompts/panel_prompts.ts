@@ -35,7 +35,7 @@ import {
   PHASE2_A2_REASON_NEW,
   PHASE2_A3_COMPACTNESS_NEW,
   PHASE2_A4_SEND_BACK_TAIL,
-  PHASE2_B1_BAD_TESTIMONY_RULE,
+  getEffectivePhase2BadTestimonyRule,
   PHASE2_B2_KEYSTONE_CONCEDE_RULE,
   PHASE2_B3_CONCEDE_ANSWERS_RULE,
   PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
@@ -1708,7 +1708,7 @@ export function buildPhase2JudgeCall1Messages(
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     ...(ackRule ? ['', ackRule] : []),
     ...(cfg.concedeByCountEnabled
-      ? ['', PHASE2_B1_BAD_TESTIMONY_RULE, '', PHASE2_B2_KEYSTONE_CONCEDE_RULE]
+      ? ['', getEffectivePhase2BadTestimonyRule(), '', PHASE2_B2_KEYSTONE_CONCEDE_RULE]
       : []),
     ...(stmtRule ? ['', stmtRule] : []),
     '',
@@ -1785,7 +1785,7 @@ export function buildPhase2JudgeCall2UserPrompt(
   if (cfg.concedeByCountEnabled) {
     parts.push(
       '',
-      PHASE2_B1_BAD_TESTIMONY_RULE,
+      getEffectivePhase2BadTestimonyRule(),
       '',
       PHASE2_B2_KEYSTONE_CONCEDE_RULE,
       '',
@@ -2075,7 +2075,7 @@ export function buildCentralEnforcerMessages(
       '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
       ...(p2Concede
         ? [
-            '5d. ' + PHASE2_B1_BAD_TESTIMONY_RULE + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
+            '5d. ' + getEffectivePhase2BadTestimonyRule() + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
             '5e. ' + buildPhase2B3RuleText('central_enforcer'),
           ]
         : []),
@@ -2281,7 +2281,7 @@ export function buildFinalOversightMessages(
     ...(p2Ack ? ['- ' + buildPhase2A1RuleText('final_oversight')] : []),
     ...(p2Concede
       ? [
-          '- ' + PHASE2_B1_BAD_TESTIMONY_RULE + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
+          '- ' + getEffectivePhase2BadTestimonyRule() + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
           '- ' + buildPhase2B3RuleText('final_oversight'),
         ]
       : []),

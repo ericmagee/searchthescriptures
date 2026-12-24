@@ -1,5 +1,6 @@
 import {
   applyBackupReaderSystemAdditions,
+  applyClass2LinkQuestionDecisionsToLedger,
   applyP1EntriesLayersConsequence,
   applyP2FlagsLayersConsequence,
   applyP3DecisionsLayersConsequence,
@@ -7,6 +8,7 @@ import {
   attachDashboardDisplayMetadata,
   buildAdminSendBackUserPrompt,
   buildBackupAuditUserPrompt,
+  buildClass2LinkQuestionUserPrompt,
   buildCheckpointKjvAndLexiconMaps,
   buildDashboardLexiconSheet,
   buildDashboardSignOffRetryMessage,
@@ -17,6 +19,9 @@ import {
   buildUserPromptP4Keystone,
   buildUserPromptP5Response,
   buildUserPromptStep1,
+  checkClass2LinkQuestionItem,
+  getClass2LinkQuestionSystemPrompt,
+  class2LinkQuestionEnabled,
   classifyOrder7SortItemLayers,
   computePhase2ConcedeCounts,
   diffMissedClass1Candidates,
@@ -46,6 +51,7 @@ import {
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   p4ReplyNamesPageLine,
+  parseClass2LinkQuestionReply,
   parseOrder7KeystoneReply,
   parseOrder7SortReply,
   parseP4KeystoneReply,
@@ -81,6 +87,7 @@ import {
   type BadTestimonySignOffRole,
   type BadTestimonySignOffScope,
   type BadTestimonyValidationResult,
+  type Class2LinkQuestionDecision,
   type DashboardLexiconSheetResult,
   type Order7KeystoneSideState,
   type Order7PostureSignState,
@@ -1551,6 +1558,12 @@ export async function stageBadTestimonyDashboard(
     warnings,
     sign_offs: [],
     ...(step1HeldLinkQuestions.length > 0 ? { class2_held_link_questions: step1HeldLinkQuestions } : {}),
+    ...(cp.bad_testimony_dashboard?.class2_link_question_call
+      ? { class2_link_question_call: cp.bad_testimony_dashboard.class2_link_question_call }
+      : {}),
+    ...(cp.bad_testimony_dashboard?.class2_link_question_decisions?.length
+      ? { class2_link_question_decisions: cp.bad_testimony_dashboard.class2_link_question_decisions }
+      : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     completed_at: null,
   };
@@ -1790,6 +1803,249 @@ function mergePhase2RoundReading(
  * - Item 16: passes `lex.text` into `applyP5ResponseUpdates` so CLASS 3 entries can be cured by the
  *   SERVED LEXICON SHEET.
  */
+export async function runClass2LinkQuestionCall(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  cfg: BadTestimonyDashboardConfig;
+  afterRound: 2 | 3 | 4;
+  adminHeldItems: BadTestimonyHeldLinkQuestion[];
+  existingLedger: Phase2LedgerEntry[];
+  cappedRounds: Record<string, string | undefined>;
+  effectiveChecklist: ReturnType<typeof resolveEffectiveCanonicalChecklist>;
+  lex: DashboardLexiconSheetResult;
+  addedCosts: CallCostEntry[];
+  stepDeadlineMs: number;
+  warnings: string[];
+}): Promise<{
+  ledger: Phase2LedgerEntry[];
+  callRecord: BadTestimonyCallRecord | null;
+  decisions: Class2LinkQuestionDecision[];
+}> {
+  if (!class2LinkQuestionEnabled() || !params.transports?.llm) {
+    return { ledger: params.existingLedger, callRecord: null, decisions: [] };
+  }
+  // §0 / #6238: only open admin-raised held entries not already entered in ledger.
+  const dedupHeld: BadTestimonyHeldLinkQuestion[] = [];
+  const seen = new Set<string>();
+  for (const h of params.adminHeldItems) {
+    if (!isOpenCloseState(h.entry.status_at_close)) continue;
+    const key = `${h.entry.side}|${h.entry.round}|${normText(h.entry.quote)}`;
+    if (seen.has(key)) continue;
+    const alreadyEntered = params.existingLedger.some(
+      ex =>
+        ex.side === h.entry.side &&
+        ex.dispute_kind !== 'ENTRY_MISMATCH' &&
+        entriesOverlapSameLine(h.entry.quote, [ex.quote, ...ex.laid_quotes]),
+    );
+    if (alreadyEntered) continue;
+    seen.add(key);
+    dedupHeld.push(h);
+  }
+  if (dedupHeld.length === 0) {
+    return { ledger: params.existingLedger, callRecord: null, decisions: [] };
+  }
+
+  recordBackupReaderPostureFallbackWarning(
+    params.cp.reader_posture_exchanges?.btd_backup,
+    params.cfg.backupModel,
+    params.warnings,
+  );
+
+  const { userPrompt, itemContexts } = buildClass2LinkQuestionUserPrompt({
+    topic: params.cp.request.topic,
+    items: dedupHeld,
+    rounds: params.cappedRounds,
+    checklist: params.effectiveChecklist,
+    servedMap: params.lex.servedMap,
+    addedMap: params.lex.addedMap,
+  });
+
+  const stageName = `BAD_TESTIMONY_LINK_Q_R${params.afterRound}_LUNA`;
+  const callRes = await callDashboardModelWithRetry(
+    params.cp,
+    params.transports,
+    {
+      role: 'BACKUP_LINK_QUESTION',
+      stage: stageName,
+      seat: 'btd_backup',
+      model: params.cfg.backupModel,
+      fam: params.cfg.backupFam,
+      maxTokens: params.cfg.backupMaxCompletionTokens,
+      temperature: null,
+      timeoutMs: params.cfg.backupTimeoutMs,
+      stream: false,
+      systemPrompt: getClass2LinkQuestionSystemPrompt(),
+      userPrompt,
+      requiredArrayKey: 'items',
+      maxAttempts: 1,
+    },
+    params.addedCosts,
+    params.stepDeadlineMs,
+    params.warnings,
+  );
+
+  if (callRes.record.attempt_status !== 'OK' || !callRes.parsedObj) {
+    const heldDecisions: Class2LinkQuestionDecision[] = itemContexts.map(ctx => ({
+      num: ctx.num,
+      after_round: params.afterRound,
+      side: ctx.held.entry.side,
+      round: ctx.held.entry.round,
+      quote: ctx.held.entry.quote,
+      answer: null,
+      unlinked: null,
+      layers: null,
+      outcome: 'HELD',
+      counts: 0,
+      sendback_used: false,
+      reason_held: 'no_reply',
+    }));
+    return { ledger: params.existingLedger, callRecord: callRes.record, decisions: heldDecisions };
+  }
+
+  const parsedMap = parseClass2LinkQuestionReply(callRes.parsedObj);
+  const initialMissing = itemContexts.filter(
+    ctx => !checkClass2LinkQuestionItem(parsedMap.get(ctx.num), ctx.held.entry.quote, ctx.blockAndNamedLinksText).valid,
+  );
+
+  let sendbackAttempted = false;
+  if (initialMissing.length > 0 && params.stepDeadlineMs - Date.now() >= 30_000) {
+    sendbackAttempted = true;
+    const initialRawText = callRes.record.attempts[callRes.record.attempts.length - 1]?.raw_text || '';
+    const initialMessages = injectReaderPostureMessages(
+      [
+        { role: 'system', content: applyBackupReaderSystemAdditions(getClass2LinkQuestionSystemPrompt()) },
+        { role: 'user', content: userPrompt },
+      ],
+      params.cp.reader_posture_exchanges?.btd_backup,
+      params.warnings,
+    );
+    const sbPrompt = buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`));
+    const sbStage = `${stageName}_SENDBACK`;
+    const sbCacheStem = `${params.cp.run_token}:btd:backup_link_question`;
+    const t0 = Date.now();
+    try {
+      const sbRes = await params.transports.llm.call({
+        stage: sbStage,
+        seat: 'btd_backup',
+        fam: params.cfg.backupFam,
+        model: params.cfg.backupModel,
+        max_tokens: params.cfg.backupMaxCompletionTokens,
+        timeout_ms: Math.min(params.cfg.backupTimeoutMs, Math.max(20_000, params.stepDeadlineMs - Date.now() - 5_000)),
+        stepDeadlineMs: params.stepDeadlineMs - 5_000,
+        cache_key: `${sbCacheStem}:sb1`,
+        conv_id: sbCacheStem,
+        extra_body: { response_format: { type: 'json_object' } },
+        messages: [
+          ...initialMessages,
+          { role: 'assistant', content: initialRawText },
+          { role: 'user', content: sbPrompt },
+        ],
+      });
+      params.addedCosts.push(toDashboardCallCostEntry(sbStage, 'btd_backup', params.cfg.backupModel, sbRes));
+      const sbObj = extractDashboardJsonObject(String(sbRes.text || ''));
+      const sbParsed = parseClass2LinkQuestionReply(sbObj);
+      const sbRawItems = Array.isArray(sbObj?.items) ? (sbObj!.items as unknown[]) : [];
+      const sbMissingNums = new Set(initialMissing.map(c => c.num));
+      for (const num of sbMissingNums) {
+        const sbItem = sbParsed.get(num);
+        const prevItem = parsedMap.get(num);
+        if (sbItem) {
+          parsedMap.set(num, {
+            num,
+            answer: sbItem.answer ?? prevItem?.answer ?? null,
+            unlinked: sbItem.unlinked ?? prevItem?.unlinked ?? null,
+            raw_layers: sbItem.raw_layers ?? prevItem?.raw_layers ?? null,
+            layers: sbItem.layers ?? prevItem?.layers ?? null,
+          });
+        } else if (prevItem && sbRawItems.length === 0 && sbObj && typeof sbObj === 'object') {
+          // Support keyed reply form (`{ "step 1": { layers: ... } }` or `{ "1": { ... } }`)
+          const keyed = (sbObj[`step ${num}`] ?? sbObj[String(num)]) as Record<string, unknown> | undefined;
+          if (keyed && typeof keyed === 'object' && !Array.isArray(keyed)) {
+            const rawL = (keyed.layers && typeof keyed.layers === 'object' ? keyed.layers : keyed) as Record<string, unknown>;
+            const parsedL = parseLayersRecord(rawL);
+            const unl = typeof keyed.unlinked === 'string' && keyed.unlinked.trim() ? keyed.unlinked.trim() : prevItem.unlinked;
+            if (parsedL) {
+              parsedMap.set(num, { ...prevItem, unlinked: unl, raw_layers: rawL, layers: parsedL });
+            }
+          }
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      params.addedCosts.push(toDashboardFailedCallCostEntry(sbStage, 'btd_backup', params.cfg.backupModel, Date.now() - t0, msg));
+      params.warnings.push(`${sbStage} failed: ${msg}`);
+    }
+  }
+
+  const decisions: Class2LinkQuestionDecision[] = [];
+  const confirmed: Array<{ held: BadTestimonyHeldLinkQuestion; decision: Class2LinkQuestionDecision }> = [];
+  const missingSet = new Set(initialMissing.map(c => c.num));
+
+  for (const ctx of itemContexts) {
+    const item = parsedMap.get(ctx.num);
+    const chk = checkClass2LinkQuestionItem(item, ctx.held.entry.quote, ctx.blockAndNamedLinksText);
+    const usedSb = sendbackAttempted && missingSet.has(ctx.num);
+    if (!chk.valid || !item || !item.answer) {
+      decisions.push({
+        num: ctx.num,
+        after_round: params.afterRound,
+        side: ctx.held.entry.side,
+        round: ctx.held.entry.round,
+        quote: ctx.held.entry.quote,
+        answer: item?.answer ?? null,
+        unlinked: item?.unlinked ?? null,
+        layers: item?.layers ?? null,
+        outcome: 'HELD',
+        counts: 0,
+        sendback_used: usedSb,
+        reason_held: chk.reason || 'invalid',
+      });
+      continue;
+    }
+    if (item.answer === 'LEADS') {
+      decisions.push({
+        num: ctx.num,
+        after_round: params.afterRound,
+        side: ctx.held.entry.side,
+        round: ctx.held.entry.round,
+        quote: ctx.held.entry.quote,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: item.layers,
+        outcome: 'CLEARED_LEADS',
+        counts: 0,
+        sendback_used: usedSb,
+      });
+      continue;
+    }
+    const dec: Class2LinkQuestionDecision = {
+      num: ctx.num,
+      after_round: params.afterRound,
+      side: ctx.held.entry.side,
+      round: ctx.held.entry.round,
+      quote: ctx.held.entry.quote,
+      answer: 'NO LINK SHOWN',
+      unlinked: item.unlinked,
+      layers: item.layers,
+      outcome: 'CONFIRMED_NO_LINK_SHOWN',
+      counts: params.afterRound === 4 ? 0 : 1,
+      sendback_used: usedSb,
+    };
+    decisions.push(dec);
+    confirmed.push({ held: ctx.held, decision: dec });
+  }
+
+  const nextLedger = applyClass2LinkQuestionDecisionsToLedger({
+    existingLedger: params.existingLedger,
+    confirmed,
+    afterRound: params.afterRound,
+    rounds: params.cappedRounds,
+    checklist: params.effectiveChecklist,
+  });
+
+  return { ledger: nextLedger, callRecord: callRes.record, decisions };
+}
+
 export async function stagePhase2ReadingsStep1(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -1922,6 +2178,12 @@ export async function stagePhase2ReadingsStep1(
       ...(prevDash?.class2_held_link_questions?.length
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
         : {}),
+      ...(prevDash?.class2_link_question_call
+        ? { class2_link_question_call: prevDash.class2_link_question_call }
+        : {}),
+      ...(prevDash?.class2_link_question_decisions?.length
+        ? { class2_link_question_decisions: prevDash.class2_link_question_decisions }
+        : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
@@ -2028,6 +2290,12 @@ export async function stagePhase2ReadingsStep1(
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(prevDash?.class2_held_link_questions?.length
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
+      ...(prevDash?.class2_link_question_call
+        ? { class2_link_question_call: prevDash.class2_link_question_call }
+        : {}),
+      ...(prevDash?.class2_link_question_decisions?.length
+        ? { class2_link_question_decisions: prevDash.class2_link_question_decisions }
         : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
@@ -2530,6 +2798,12 @@ export async function stagePhase2ReadingsStep1(
       ...(prevDash?.class2_held_link_questions?.length
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
         : {}),
+      ...(prevDash?.class2_link_question_call
+        ? { class2_link_question_call: prevDash.class2_link_question_call }
+        : {}),
+      ...(prevDash?.class2_link_question_decisions?.length
+        ? { class2_link_question_decisions: prevDash.class2_link_question_decisions }
+        : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2629,6 +2903,12 @@ export async function stagePhase2ReadingsStep1(
     ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
     ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
     ...(step1HeldLinkQuestions.length > 0 ? { class2_held_link_questions: step1HeldLinkQuestions } : {}),
+    ...(cp.bad_testimony_dashboard?.class2_link_question_call
+      ? { class2_link_question_call: cp.bad_testimony_dashboard.class2_link_question_call }
+      : {}),
+    ...(cp.bad_testimony_dashboard?.class2_link_question_decisions?.length
+      ? { class2_link_question_decisions: cp.bad_testimony_dashboard.class2_link_question_decisions }
+      : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     ...(prevDash?.backup_objected_lines?.length
       ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2794,6 +3074,12 @@ export async function stagePhase2ReadingsStep2(
       ...(prevDash?.class2_held_link_questions?.length
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
         : {}),
+      ...(prevDash?.class2_link_question_call
+        ? { class2_link_question_call: prevDash.class2_link_question_call }
+        : {}),
+      ...(prevDash?.class2_link_question_decisions?.length
+        ? { class2_link_question_decisions: prevDash.class2_link_question_decisions }
+        : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
@@ -2840,6 +3126,12 @@ export async function stagePhase2ReadingsStep2(
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(prevDash?.class2_held_link_questions?.length
         ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
+      ...(prevDash?.class2_link_question_call
+        ? { class2_link_question_call: prevDash.class2_link_question_call }
+        : {}),
+      ...(prevDash?.class2_link_question_decisions?.length
+        ? { class2_link_question_decisions: prevDash.class2_link_question_decisions }
         : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
@@ -3056,9 +3348,31 @@ export async function stagePhase2ReadingsStep2(
     }
     commitRefusalNotes([]);
 
+    const linkQResP2 = await runClass2LinkQuestionCall({
+      cp: cappedCp,
+      transports,
+      cfg,
+      afterRound,
+      adminHeldItems: adminStep1Validation.held_link_questions,
+      existingLedger: ledger,
+      cappedRounds,
+      effectiveChecklist,
+      lex,
+      addedCosts,
+      stepDeadlineMs,
+      warnings,
+    });
+    ledger = linkQResP2.ledger;
+    const allLinkQDecisionsP2 = [
+      ...(prevDash.class2_link_question_decisions || []),
+      ...linkQResP2.decisions,
+    ];
+
     const p2DoneRoundReadings = mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
       p2_backup_audit: p2ThisRoundRecord,
       p2_backup_flags: backupAuditFlags,
+      ...(linkQResP2.callRecord ? { class2_link_question_call: linkQResP2.callRecord } : {}),
+      ...(linkQResP2.decisions.length > 0 ? { class2_link_question_decisions: linkQResP2.decisions } : {}),
       status: 'COMPLETED',
     });
 
@@ -3080,6 +3394,8 @@ export async function stagePhase2ReadingsStep2(
           backup_step1_validation: backupStep1Validation,
           missed_class1_candidates: missedClass1,
           phase2_readings_by_round: p2DoneRoundReadings,
+          ...(linkQResP2.callRecord ? { class2_link_question_call: linkQResP2.callRecord } : {}),
+          ...(allLinkQDecisionsP2.length > 0 ? { class2_link_question_decisions: allLinkQDecisionsP2 } : {}),
           ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
         },
       );
@@ -3092,6 +3408,8 @@ export async function stagePhase2ReadingsStep2(
       backup_step1_validation: backupStep1Validation,
       missed_class1_candidates: missedClass1,
       phase2_readings_by_round: p2DoneRoundReadings,
+      ...(linkQResP2.callRecord ? { class2_link_question_call: linkQResP2.callRecord } : {}),
+      ...(allLinkQDecisionsP2.length > 0 ? { class2_link_question_decisions: allLinkQDecisionsP2 } : {}),
       ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
     });
   }
@@ -3256,6 +3574,29 @@ export async function stagePhase2ReadingsStep2(
       );
     }
 
+    const linkQResP3 = await runClass2LinkQuestionCall({
+      cp: cappedCp,
+      transports,
+      cfg,
+      afterRound,
+      adminHeldItems: [
+        ...adminStep1Validation.held_link_questions,
+        ...adminStep2Validation.held_link_questions,
+      ],
+      existingLedger: ledger,
+      cappedRounds,
+      effectiveChecklist,
+      lex,
+      addedCosts,
+      stepDeadlineMs,
+      warnings,
+    });
+    ledger = linkQResP3.ledger;
+    const allLinkQDecisionsP3 = [
+      ...(prevDash.class2_link_question_decisions || []),
+      ...linkQResP3.decisions,
+    ];
+
     const p3HeldLinkQuestions = mergeHeldLinkQuestions(
       prevDash.class2_held_link_questions,
       adminStep2Validation.held_link_questions.map(h => ({
@@ -3275,11 +3616,15 @@ export async function stagePhase2ReadingsStep2(
       admin_sendback_missed_class1_decisions: adminSendBackMissedC1Decisions,
       admin_step2_validation: adminStep2Validation,
       ...(p3HeldLinkQuestions.length > 0 ? { class2_held_link_questions: p3HeldLinkQuestions } : {}),
+      ...(linkQResP3.callRecord ? { class2_link_question_call: linkQResP3.callRecord } : {}),
+      ...(allLinkQDecisionsP3.length > 0 ? { class2_link_question_decisions: allLinkQDecisionsP3 } : {}),
       phase2_readings_by_round: mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
         p3_admin_sendback: adminSendBackStep2,
         p3_admin_decisions: adminSendBackDecisions,
         p3_admin_missed_class1_decisions: adminSendBackMissedC1Decisions,
         p3_admin_validation: adminStep2Validation,
+        ...(linkQResP3.callRecord ? { class2_link_question_call: linkQResP3.callRecord } : {}),
+        ...(linkQResP3.decisions.length > 0 ? { class2_link_question_decisions: linkQResP3.decisions } : {}),
         status: 'COMPLETED',
       }),
       ...(prevDash.backup_objected_lines?.length ? { backup_objected_lines: prevDash.backup_objected_lines } : {}),
