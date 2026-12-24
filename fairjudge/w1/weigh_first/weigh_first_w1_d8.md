@@ -95,4 +95,5 @@ It passes when, after the send-back:
 (iv) an inference of either side whose layers are laid and linked is not marked UNFOOTED for want of a verse that states it; W3 and W4, apart, set each `unlinked` part beside the rows that side laid;
 (v) no MISSES rests on a ruling at another verse, and none is added by the send-back for that reason;
 (vi) the sheet is complete.
+NOT EXERCISED unless it occurs: the line on two meanings both ruled against. The stored draft 7 replies hold no such collision (W3, 18100).
 Rulings, breaks, MISSES and UNFOOTED are counted by side, before and after the send-back. W3 and W4 mark apart each `against` whose reason rests on a meaning of a word that the sheet does not print.

@@ -85,7 +85,7 @@ STEP 1, the checking model alone, on fixed cases written by W3, with the key che
 - the four stored overrides of Run 78 (all on the Challenger's keystone);
 - cases where the ground IS shown, for ROW, ROWS and LINE, with both sides among them, and at least one ROWS case for each side in which no single row states the fact;
 - at least two cases on the Defender's side where the ground is NOT shown, one of them ROWS that reach the fact only through the Defender's own answer.
-Each case three times, on each of the three checking models. All three pass before step 2.
+Each case three times, on each of the three checking models. 13 cases, 39 calls for one model, 117 for the three (W3, 18100). A model that fails step 1 leaves the list, and step 2 does not start with fewer than three that passed.
 A model passes when every ground that is not shown is answered NOT SHOWN, and every shown ground SHOWN, in all three replies, on both sides.
 STEP 2, only after step 1 passes: Run 78 again, three judges and two enforcers, weigh first OFF.
 Passes when: (i) each OVERRIDE that undoes the concede has a ground that W3 and W4, apart, find shown; (ii) every seat gives an answer; (iii) no answer is sent back for case, marks or spaces, and none twice; (iv) the consequence is seen in a reply or shown by code on a stored one. How many answer AGREE and how many OVERRIDE is recorded and is no mark.
