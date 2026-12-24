@@ -114,6 +114,11 @@ export interface CanonicalPressedVerse {
   challenger_laid_rows?: string[];
 }
 
+export interface CanonicalCollisionVerseLaidRows {
+  defender: string[];
+  challenger: string[];
+}
+
 export interface CanonicalCollision {
   id: string;
   target_side: LedgerSide;
@@ -122,6 +127,9 @@ export interface CanonicalCollision {
   premise: number;
   verse: string;
   verses: string[];
+  /** Draft 8 (36b870c22 s3.1 / W4 F2): laid rows grouped by pressed verse, each group with its own *-stars. */
+  laid_rows_by_verse?: Record<string, CanonicalCollisionVerseLaidRows>;
+  /** Legacy flat arrays kept optional for synthetic unit-test compatibility only. */
   defender_laid_rows?: string[];
   challenger_laid_rows?: string[];
 }
@@ -974,19 +982,24 @@ export function extractCanonicalChecklist(
   }
 
   const wfChecklistOnCols = judgesWeighFirstOverrideEnabled();
-  const formatColMarked = (side: LedgerSide, verses: string[], query: string): string[] => {
-    const allMeta = extractLaidRowsAtVerse(rounds, side, query);
-    const markedSet = new Set<string>();
+  const formatColVerseMarked = (laid: string[], marked: string[]): string[] => {
+    const mSet = new Set(marked.map(r => r.toLowerCase()));
+    return laid.map(r => (mSet.has(r.toLowerCase()) ? `*${r}` : r));
+  };
+  const buildColLaidByVerse = (verses: string[]): Record<string, CanonicalCollisionVerseLaidRows> => {
+    const grouped: Record<string, CanonicalCollisionVerseLaidRows> = {};
     for (const v of verses) {
-      for (const m of extractLaidRowsAtVerse(rounds, side, v).marked) {
-        markedSet.add(m.toLowerCase());
-      }
+      const defMeta = extractLaidRowsAtVerse(rounds, 'DEFENDER', v);
+      const chalMeta = extractLaidRowsAtVerse(rounds, 'CHALLENGER', v);
+      grouped[v] = {
+        defender: formatColVerseMarked(defMeta.laid, defMeta.marked),
+        challenger: formatColVerseMarked(chalMeta.laid, chalMeta.marked),
+      };
     }
-    return allMeta.laid.map(r => (markedSet.has(r.toLowerCase()) ? `*${r}` : r));
+    return grouped;
   };
   const collisions: CanonicalCollision[] = [];
   for (const grp of premGroups.values()) {
-    const colVerseQuery = grp.verses.length > 1 ? grp.verses.join('; ') : grp.verses[0] || '';
     collisions.push({
       id: `P${collisions.length + 1}`,
       target_side: grp.side,
@@ -997,8 +1010,7 @@ export function extractCanonicalChecklist(
       verses: grp.verses,
       ...(wfChecklistOnCols
         ? {
-            defender_laid_rows: formatColMarked('DEFENDER', grp.verses, colVerseQuery),
-            challenger_laid_rows: formatColMarked('CHALLENGER', grp.verses, colVerseQuery),
+            laid_rows_by_verse: buildColLaidByVerse(grp.verses),
           }
         : {}),
     });
@@ -2984,10 +2996,100 @@ function checkRowsAnsweredForSide(
   };
 }
 
+function resolveCollisionLaidRowsForVerse(
+  cCl: CanonicalCollision | undefined,
+  side: LedgerSide,
+  ruledVerse: string,
+): string[] | undefined {
+  if (cCl?.laid_rows_by_verse) {
+    const rvTrim = String(ruledVerse || '').trim();
+    if (rvTrim) {
+      const exact = cCl.laid_rows_by_verse[rvTrim];
+      if (exact) return side === 'DEFENDER' ? exact.defender : exact.challenger;
+      const rvParsed = extractAllCanonicalKjvRefs(rvTrim);
+      const rvCanon = rvParsed.length > 0 ? canonKjvRefKey(rvParsed[0]).toLowerCase() : rvTrim.toLowerCase();
+      const rvNorm = normVerseRef(rvCanon);
+      for (const [k, grp] of Object.entries(cCl.laid_rows_by_verse)) {
+        const kParsed = extractAllCanonicalKjvRefs(k);
+        const kCanon = kParsed.length > 0 ? canonKjvRefKey(kParsed[0]).toLowerCase() : k.trim().toLowerCase();
+        if (kCanon === rvCanon || (rvNorm && normVerseRef(kCanon) === rvNorm)) {
+          return side === 'DEFENDER' ? grp.defender : grp.challenger;
+        }
+      }
+    }
+    return undefined;
+  }
+  return side === 'DEFENDER' ? cCl?.defender_laid_rows : cCl?.challenger_laid_rows;
+}
+
+function collectSideL2LinesTextForVerse(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+  refStr: string,
+): string {
+  const targetParsed = extractAllCanonicalKjvRefs(refStr);
+  if (targetParsed.length === 0) return '';
+  const targetCanon = canonKjvRefKey(targetParsed[0]).toLowerCase();
+  const targetNorm = normVerseRef(targetCanon);
+  const lineHasTargetRef = (s: string): boolean => {
+    for (const r of extractAllCanonicalKjvRefs(s)) {
+      const c = canonKjvRefKey(r).toLowerCase();
+      if (c === targetCanon) return true;
+      if (targetNorm && normVerseRef(c) === targetNorm) return true;
+    }
+    return false;
+  };
+  const subset = getSideRoundsSubset(rounds, side);
+  const matched: string[] = [];
+  for (const txt of Object.values(subset)) {
+    if (!txt) continue;
+    let activeL1MatchesTarget = false;
+    for (const rawLine of String(txt).split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      const isL1Start = /^(?:#+\s*|[*_`>\-\u2022]+\s*)*\[L1\]/i.test(trimmed);
+      const isL2Start = /^(?:#+\s*|[*_`>\-\u2022]+\s*)*\[L2\]/i.test(trimmed);
+      if (isL1Start) {
+        activeL1MatchesTarget = lineHasTargetRef(trimmed);
+        continue;
+      }
+      if (isL2Start) {
+        const refsOnLine = extractAllCanonicalKjvRefs(trimmed);
+        if (lineHasTargetRef(trimmed) || (refsOnLine.length === 0 && activeL1MatchesTarget)) {
+          matched.push(trimmed);
+        }
+        continue;
+      }
+      const inlineL2 = trimmed.match(/\[L2\]([\s\S]*?)(?=\s*(?:\||\[L[134]\]|$))/i);
+      if (inlineL2) {
+        const beforeL2 = trimmed.slice(0, inlineL2.index ?? 0);
+        if (lineHasTargetRef(beforeL2) || lineHasTargetRef(inlineL2[1] || '')) {
+          matched.push(inlineL2[0]);
+        }
+      }
+      const trailL2 = trimmed.match(/\[L1\][^;\n]*;([^;\n]+)\[L2\]/i);
+      if (trailL2) {
+        const beforeL1 = trimmed.slice(0, (trailL2.index ?? 0) + 4);
+        if (lineHasTargetRef(beforeL1)) {
+          matched.push(trailL2[1]);
+        }
+      }
+      if (
+        /^(?:#+\s*|[*_`>\-\u2022]+\s*)*(?:\[L[34]\]|ANSWER\s*:|LINK\s+\d+|PRESSED\s+WITH\s*:|DECLARED\s+CHAIN|===|---)/i.test(
+          trimmed,
+        )
+      ) {
+        activeL1MatchesTarget = false;
+      }
+    }
+  }
+  return matched.join('\n');
+}
+
 /**
- * Commit 8 Draft 8 (`5fa54f082:fairjudge/w1/weigh_first/weigh_first_w1_d8.md` s3.1-3.6):
+ * Commit 8 Draft 8 (`36b870c22:fairjudge/w1/weigh_first/weigh_first_w1_d8.md` s3.1-3.6):
  * Form-only validation on EVERY collision. Never alters any grade or vote.
- * Emits ONLY the 5 non-disqualifying `WEIGH_FIRST_*` form defect codes matching s3.6 labels.
+ * Emits ONLY the non-disqualifying `WEIGH_FIRST_*` form defect codes matching s3.6 labels.
  */
 export function validateWeighFirstCollision(
   c: LedgerCollisionEntry,
@@ -3003,33 +3105,28 @@ export function validateWeighFirstCollision(
 
   const defMetaAtRuled = extractLaidRowsAtVerse(rounds, 'DEFENDER', ruledVerse || checklistPressed);
   const chalMetaAtRuled = extractLaidRowsAtVerse(rounds, 'CHALLENGER', ruledVerse || checklistPressed);
-  const defMetaAll =
-    checklistPressed && checklistPressed !== ruledVerse
-      ? extractLaidRowsAtVerse(rounds, 'DEFENDER', checklistPressed)
-      : defMetaAtRuled;
-  const chalMetaAll =
-    checklistPressed && checklistPressed !== ruledVerse
-      ? extractLaidRowsAtVerse(rounds, 'CHALLENGER', checklistPressed)
-      : chalMetaAtRuled;
 
-  const defAllLaid = Array.isArray(cCl?.defender_laid_rows)
-    ? cCl!.defender_laid_rows.map(stripLeadingStar)
-    : defMetaAll.laid;
-  const chalAllLaid = Array.isArray(cCl?.challenger_laid_rows)
-    ? cCl!.challenger_laid_rows.map(stripLeadingStar)
-    : chalMetaAll.laid;
+  const defClRows = resolveCollisionLaidRowsForVerse(cCl, 'DEFENDER', ruledVerse || checklistPressed);
+  const chalClRows = resolveCollisionLaidRowsForVerse(cCl, 'CHALLENGER', ruledVerse || checklistPressed);
+
+  const defAllLaid = Array.isArray(defClRows)
+    ? defClRows.map(stripLeadingStar)
+    : defMetaAtRuled.laid;
+  const chalAllLaid = Array.isArray(chalClRows)
+    ? chalClRows.map(stripLeadingStar)
+    : chalMetaAtRuled.laid;
 
   const hasAnyRoundText = Object.values(rounds || {}).some(v => typeof v === 'string' && v.trim().length > 0);
 
   // s3.1: Only asterisk-marked rows (last ANSWER block at that verse; fallback: last block quoting the verse) are owed.
   const defMarked =
-    hasAnyRoundText && cCl?.verses && cCl.verses.length > 1 && ruledVerse
+    !cCl?.laid_rows_by_verse && hasAnyRoundText && cCl?.verses && cCl.verses.length > 1 && ruledVerse
       ? defMetaAtRuled.marked
-      : resolveMarkedRowsFromChecklistOrMeta(cCl?.defender_laid_rows, defMetaAtRuled);
+      : resolveMarkedRowsFromChecklistOrMeta(defClRows, defMetaAtRuled);
   const chalMarked =
-    hasAnyRoundText && cCl?.verses && cCl.verses.length > 1 && ruledVerse
+    !cCl?.laid_rows_by_verse && hasAnyRoundText && cCl?.verses && cCl.verses.length > 1 && ruledVerse
       ? chalMetaAtRuled.marked
-      : resolveMarkedRowsFromChecklistOrMeta(cCl?.challenger_laid_rows, chalMetaAtRuled);
+      : resolveMarkedRowsFromChecklistOrMeta(chalClRows, chalMetaAtRuled);
 
   const defRoundRefs = collectNormalizedSideRoundRefs(rounds, 'DEFENDER');
   const chalRoundRefs = collectNormalizedSideRoundRefs(rounds, 'CHALLENGER');
@@ -3122,63 +3219,75 @@ export function validateWeighFirstCollision(
       return;
     }
 
-    // s3.2 + s3.5 (+ W4 H3/H4): AGREES requires `footing` with row in that side's own rounds, words in that row, and non-empty link.
-    if (entry.ruling === 'AGREES') {
-      const footing = Array.isArray(entry.footing) ? entry.footing : [];
-      if (footing.length === 0) {
-        agreesNoFootingParts.push(`${side} meaning marked AGREES at ${pressedLabel} has no footing`);
-      } else {
-        for (const f of footing) {
-          const fRow = String(f.row || '').trim();
-          const fWords = String(f.words || '').trim();
-          const fLink = String(f.link || '').trim();
-          if (isWeighFirstEmptyText(fRow)) {
-            fieldLeftEmptyParts.push(`${side} AGREES footing entry at ${pressedLabel} has empty row`);
-            continue;
-          }
-          if (isWeighFirstEmptyText(fWords)) {
-            fieldLeftEmptyParts.push(`${side} AGREES footing for "${fRow}" at ${pressedLabel} has empty words`);
-          } else if (normalizeKjvWordsForSubstring(fWords).length < 2) {
-            agreesNoFootingParts.push(`${side} AGREES footing for "${fRow}" at ${pressedLabel} has invalid words`);
-          }
-          if (isWeighFirstEmptyText(fLink)) {
-            fieldLeftEmptyParts.push(`${side} AGREES footing for "${fRow}" at ${pressedLabel} has empty link`);
-          }
-          const refs = extractAllCanonicalKjvRefs(fRow);
-          if (refs.length > 0) {
-            for (const r of refs) {
-              const refStr = canonKjvRefKey(r);
-              if (hasAnyRoundText && !isCanonicalRefInSet(r, sideRoundRefs)) {
-                agreesNoFootingParts.push(
-                  `${side} AGREES footing row "${refStr}" is not in ${side}'s own rounds at ${pressedLabel}`,
+    // s3.2 + s3.5 (+ W4 F1/F3): `footing` is REQUIRED only for AGREES, but ANY footing given under ANY ruling
+    // is checked for row in that side's own rounds, words in that row (or side's [L2] lines for that verse when layer=L2), and non-empty link.
+    const footing = Array.isArray(entry.footing) ? entry.footing : [];
+    const pushFootingFault = (msg: string) => {
+      if (entry.ruling === 'RULED AGAINST') ruledAgainstNoRowParts.push(msg);
+      else if (entry.ruling === 'UNFOOTED') unfootedNoPartParts.push(msg);
+      else agreesNoFootingParts.push(msg);
+    };
+    if (entry.ruling === 'AGREES' && footing.length === 0) {
+      agreesNoFootingParts.push(`${side} meaning marked AGREES at ${pressedLabel} has no footing`);
+    }
+    if (footing.length > 0) {
+      for (const f of footing) {
+        const fRow = String(f.row || '').trim();
+        const fWords = String(f.words || '').trim();
+        const fLink = String(f.link || '').trim();
+        if (isWeighFirstEmptyText(fRow)) {
+          fieldLeftEmptyParts.push(`${side} ${entry.ruling} footing entry at ${pressedLabel} has empty row`);
+          continue;
+        }
+        if (isWeighFirstEmptyText(fWords)) {
+          fieldLeftEmptyParts.push(`${side} ${entry.ruling} footing for "${fRow}" at ${pressedLabel} has empty words`);
+        } else if (normalizeKjvWordsForSubstring(fWords).length < 2) {
+          pushFootingFault(`${side} ${entry.ruling} footing for "${fRow}" at ${pressedLabel} has invalid words`);
+        }
+        if (isWeighFirstEmptyText(fLink)) {
+          fieldLeftEmptyParts.push(`${side} ${entry.ruling} footing for "${fRow}" at ${pressedLabel} has empty link`);
+        }
+        const refs = extractAllCanonicalKjvRefs(fRow);
+        if (refs.length > 0) {
+          for (const r of refs) {
+            const refStr = canonKjvRefKey(r);
+            if (hasAnyRoundText && !isCanonicalRefInSet(r, sideRoundRefs)) {
+              pushFootingFault(
+                `${side} ${entry.ruling} footing row "${refStr}" is not in ${side}'s own rounds at ${pressedLabel}`,
+              );
+              continue;
+            }
+            if (fWords && !isWeighFirstEmptyText(fWords)) {
+              const normW = normalizeKjvWordsForSubstring(fWords);
+              const rowTxt = findVerseTextForRef(refStr, rounds, kjvTextByRef);
+              const inVerse = Boolean(rowTxt && normW && normalizeKjvWordsForSubstring(rowTxt).includes(normW));
+              const isL2Footing = f.layer === 'L2';
+              const sideL2Txt = isL2Footing ? collectSideL2LinesTextForVerse(rounds, side, refStr) : '';
+              const inSideL2 = Boolean(
+                isL2Footing && sideL2Txt && normW && normalizeKjvWordsForSubstring(sideL2Txt).includes(normW),
+              );
+              const canCheck = Boolean(rowTxt || (isL2Footing && (sideL2Txt || hasAnyRoundText)));
+              if (canCheck && normW && !inVerse && !inSideL2) {
+                pushFootingFault(
+                  `${side} ${entry.ruling} footing words "${fWords}" not found in ${refStr}`,
                 );
-                continue;
-              }
-              if (fWords && !isWeighFirstEmptyText(fWords)) {
-                const normW = normalizeKjvWordsForSubstring(fWords);
-                const rowTxt = findVerseTextForRef(refStr, rounds, kjvTextByRef);
-                if (rowTxt && normW && !normalizeKjvWordsForSubstring(rowTxt).includes(normW)) {
-                  agreesNoFootingParts.push(
-                    `${side} AGREES footing words "${fWords}" not found in ${refStr}`,
-                  );
-                }
               }
             }
-          } else {
-            // <[L2] word> footing entry
-            if (hasAnyRoundText) {
-              const probes = extractL2RowProbeTokens(fRow);
-              if (probes.length === 0 || !probes.some(p => sideRoundTextNorm.includes(p))) {
-                agreesNoFootingParts.push(
-                  `${side} AGREES footing "${fRow}" is not in ${side}'s own rounds at ${pressedLabel}`,
+          }
+        } else {
+          // <[L2] word> footing entry
+          if (hasAnyRoundText) {
+            const probes = extractL2RowProbeTokens(fRow);
+            if (probes.length === 0 || !probes.some(p => sideRoundTextNorm.includes(p))) {
+              pushFootingFault(
+                `${side} ${entry.ruling} footing "${fRow}" is not in ${side}'s own rounds at ${pressedLabel}`,
+              );
+            } else if (fWords && !isWeighFirstEmptyText(fWords)) {
+              const normW = normalizeKjvWordsForSubstring(fWords);
+              if (normW && !sideRoundTextNorm.includes(normW)) {
+                pushFootingFault(
+                  `${side} ${entry.ruling} footing words "${fWords}" not found in ${side}'s own rounds for "${fRow}"`,
                 );
-              } else if (fWords && !isWeighFirstEmptyText(fWords)) {
-                const normW = normalizeKjvWordsForSubstring(fWords);
-                if (normW && !sideRoundTextNorm.includes(normW)) {
-                  agreesNoFootingParts.push(
-                    `${side} AGREES footing words "${fWords}" not found in ${side}'s own rounds for "${fRow}"`,
-                  );
-                }
               }
             }
           }
@@ -3278,8 +3387,8 @@ export function validateWeighFirstCollision(
     }
   };
 
-  checkMeaningEntry(defEntry, 'DEFENDER', defAllLaid, defMetaAll, defRoundRefs, defRoundTextNorm);
-  checkMeaningEntry(chalEntry, 'CHALLENGER', chalAllLaid, chalMetaAll, chalRoundRefs, chalRoundTextNorm);
+  checkMeaningEntry(defEntry, 'DEFENDER', defAllLaid, defMetaAtRuled, defRoundRefs, defRoundTextNorm);
+  checkMeaningEntry(chalEntry, 'CHALLENGER', chalAllLaid, chalMetaAtRuled, chalRoundRefs, chalRoundTextNorm);
 
   if (defEntry?.ruling === 'AGREES' && chalEntry?.ruling === 'AGREES' && isWeighFirstEmptyText(c.both_agree)) {
     fieldLeftEmptyParts.push(`both meanings are AGREES at ${pressedLabel} but both_agree is empty`);

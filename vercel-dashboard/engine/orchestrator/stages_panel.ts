@@ -1483,6 +1483,12 @@ export async function hydrateWaveBjKjvMap(
       for (const v of col.verses || []) addTextRefs(v);
       for (const r of col.defender_laid_rows || []) addTextRefs(r);
       for (const r of col.challenger_laid_rows || []) addTextRefs(r);
+      if (col.laid_rows_by_verse) {
+        for (const grp of Object.values(col.laid_rows_by_verse)) {
+          for (const r of grp.defender || []) addTextRefs(r);
+          for (const r of grp.challenger || []) addTextRefs(r);
+        }
+      }
     }
   }
   for (const ldg of ledgers) {

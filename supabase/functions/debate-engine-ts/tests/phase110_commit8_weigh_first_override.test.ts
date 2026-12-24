@@ -702,13 +702,25 @@ test('C8-5: Per-line -- MEANS: press-line + ANSWER block extractor & checklist p
     const clOff = extractCanonicalChecklist(clRounds);
     assert.ok(clOff.pressed_verses.length > 0);
     assert.ok(clOff.pressed_verses.every(pv => pv.defender_laid_rows === undefined && pv.challenger_laid_rows === undefined));
-    assert.ok(clOff.collisions.every(c => c.defender_laid_rows === undefined && c.challenger_laid_rows === undefined));
+    assert.ok(
+      clOff.collisions.every(
+        c => c.laid_rows_by_verse === undefined && c.defender_laid_rows === undefined && c.challenger_laid_rows === undefined,
+      ),
+    );
   });
   withSwitches('true', 'true', () => {
     const clOn = extractCanonicalChecklist(clRounds);
     assert.ok(clOn.pressed_verses.length > 0);
     assert.ok(clOn.pressed_verses.every(pv => Array.isArray(pv.defender_laid_rows) && Array.isArray(pv.challenger_laid_rows)));
-    assert.ok(clOn.collisions.every(c => Array.isArray(c.defender_laid_rows) && Array.isArray(c.challenger_laid_rows)));
+    assert.ok(
+      clOn.collisions.every(
+        c =>
+          c.laid_rows_by_verse !== undefined &&
+          c.verses.every(
+            v => Array.isArray(c.laid_rows_by_verse?.[v]?.defender) && Array.isArray(c.laid_rows_by_verse?.[v]?.challenger),
+          ),
+      ),
+    );
     const pvActs = clOn.pressed_verses.find(pv => pv.verse === 'Acts 2:30');
     assert.ok(pvActs?.defender_laid_rows?.some(r => r.replace(/^\*/, '') === '2 Samuel 7:12'));
     assert.equal(pvActs?.defender_laid_rows?.some(r => r.replace(/^\*/, '') === 'Acts 2:30'), false);

@@ -792,11 +792,28 @@ test('P135-6: Real Run 73 checkpoint (import.meta.url) verifies asterisk-marked 
   withEnv({ JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' }, () => {
     const cl = extractCanonicalChecklist(rounds);
     assert.ok(cl.collisions.length > 0);
-    const allMarkedRows = cl.collisions.flatMap(c => [
-      ...(c.defender_laid_rows || []).filter(r => r.startsWith('*')),
-      ...(c.challenger_laid_rows || []).filter(r => r.startsWith('*')),
-    ]);
-    assert.ok(allMarkedRows.length > 0, 'Real Run 73 checklist must carry *-marked last-answer rows');
+    const allMarkedRows = cl.collisions.flatMap(c =>
+      Object.values(c.laid_rows_by_verse || {}).flatMap(grp => [
+        ...(grp.defender || []).filter(r => r.startsWith('*')),
+        ...(grp.challenger || []).filter(r => r.startsWith('*')),
+      ]),
+    );
+    assert.ok(allMarkedRows.length > 0, 'Real Run 73 checklist must carry *-marked last-answer rows grouped by verse');
+    for (const c of cl.collisions) {
+      assert.equal(c.defender_laid_rows, undefined, 'F2: flat ungrouped defender_laid_rows must not be emitted on collisions');
+      assert.equal(c.challenger_laid_rows, undefined, 'F2: flat ungrouped challenger_laid_rows must not be emitted on collisions');
+      assert.ok(c.laid_rows_by_verse, `F2: collision ${c.id} must carry laid_rows_by_verse`);
+      for (const v of c.verses) {
+        const grp = c.laid_rows_by_verse![v];
+        assert.ok(grp, `F2: collision ${c.id} missing laid_rows_by_verse group for ${v}`);
+        const defExpected = extractLaidRowsAtVerse(rounds, 'DEFENDER', v).marked;
+        const chalExpected = extractLaidRowsAtVerse(rounds, 'CHALLENGER', v).marked;
+        const defStarred = grp.defender.filter(r => r.startsWith('*')).map(r => r.slice(1));
+        const chalStarred = grp.challenger.filter(r => r.startsWith('*')).map(r => r.slice(1));
+        assert.deepEqual([...defStarred].sort(), [...defExpected].sort(), `F2: ${c.id} ${v} DEFENDER starred rows must match exact owed rows`);
+        assert.deepEqual([...chalStarred].sort(), [...chalExpected].sort(), `F2: ${c.id} ${v} CHALLENGER starred rows must match exact owed rows`);
+      }
+    }
   });
 });
 
@@ -1026,5 +1043,285 @@ test('P135-8: 6ce609410 Item 6 all 8 lack labels + Run 73 DR3/DR4 Matthew 1:19 m
     const defMeta = extractLaidRowsAtVerse(rounds, 'DEFENDER', 'Matthew 1:19');
     assert.equal(defMeta.has_answer_block, true);
     assert.deepEqual(defMeta.marked, ['Matthew 1:18', 'Matthew 1:24']);
+  }
+});
+
+test('P135-9: W4 WALL-18153 F1, F2, F3 repairs + all 6 W4 free cases for BOTH sides (12 assertions)', () => {
+  const mat20Kjv =
+    'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.';
+  const gen41Kjv = 'And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.';
+  const luke134Kjv = 'Then said Mary unto the angel, How shall this be, seeing I know not a man?';
+  const mat124Kjv =
+    'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:';
+  const kjvMap = new Map<string, string>([
+    ['Matthew 1:20', mat20Kjv],
+    ['Genesis 4:1', gen41Kjv],
+    ['Luke 1:34', luke134Kjv],
+    ['Matthew 1:24', mat124Kjv],
+  ]);
+
+  const rounds: Record<string, string> = {
+    CR1: [
+      'DECLARED CHAIN:',
+      'D1: Mary was Joseph wife in the espousal.',
+      `[L1] Matthew 1:20 "${mat20Kjv}"`,
+      '[L2] Matthew 1:20 "wife", gyne (G1135): "a woman; specially, a wife."',
+      '[L3] Genesis 4:1',
+      '[L4] Mary was already his wife.',
+    ].join('\n'),
+    CR2: [
+      'ANSWER: Matthew 1:18',
+      '[L1] Matthew 1:18 "before they came together"',
+      '[L3] Matthew 1:24',
+      '[L4] Coming together is the taking.',
+      'ANSWER: Matthew 1:25',
+      '[L1] Matthew 1:25 "knew her not till"',
+      '[L3] Genesis 4:1',
+      '[L4] Knowing is bounded to the pregnancy.',
+    ].join('\n'),
+    DR1: [
+      'DECLARED CHAIN:',
+      'C1: Mary was called wife by espousal only.',
+      `[L1] Matthew 1:20 "${mat20Kjv}"`,
+      '[L2] Matthew 1:20 "wife", gyne (G1135): "a woman; specially, a wife."',
+      '[L3] Luke 1:34',
+      '[L4] Espoused wife without union.',
+    ].join('\n'),
+    DR2: [
+      "DEFENDER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK 1: Mary was Joseph wife in the espousal.',
+      '   PRESSED WITH:',
+      '   - Matthew 1:18 "before they came together" -- MEANS: prior to union -- [L3] Luke 1:34 | PROVEN IN [DR1]',
+      '   - Matthew 1:25 "knew her not till" -- MEANS: no union before birth -- [L3] Matthew 1:20 | PROVEN IN [DR1]',
+    ].join('\n'),
+  };
+
+  // F2: Multi-verse collision prints laid rows grouped by pressed verse, each group with its own *-stars (0-byte diff when OFF).
+  withEnv({ JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: undefined, JUDGES_LAYERS_RULE_ENABLED: undefined }, () => {
+    const clOff = extractCanonicalChecklist(rounds);
+    assert.ok(clOff.collisions.every(c => c.laid_rows_by_verse === undefined && c.defender_laid_rows === undefined));
+  });
+  withEnv({ JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' }, () => {
+    const clOn = extractCanonicalChecklist(rounds);
+    const col = clOn.collisions.find(c => c.verses.includes('Matthew 1:18') && c.verses.includes('Matthew 1:25'));
+    assert.ok(col, 'Expected multi-verse collision for Matthew 1:18 and Matthew 1:25');
+    assert.ok(col!.laid_rows_by_verse, 'F2: laid_rows_by_verse must be present');
+    assert.deepEqual(col!.laid_rows_by_verse!['Matthew 1:18'].defender, ['*Matthew 1:24']);
+    assert.deepEqual(col!.laid_rows_by_verse!['Matthew 1:25'].defender, ['*Genesis 4:1']);
+    assert.equal(col!.laid_rows_by_verse!['Matthew 1:18'].defender.includes('*Genesis 4:1'), false);
+    assert.equal(col!.laid_rows_by_verse!['Matthew 1:25'].defender.includes('*Matthew 1:24'), false);
+  });
+
+  const clSingle: CanonicalChecklist = {
+    defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, is_keystone: true, claim: 'Mary was Joseph wife in the espousal.' }],
+    challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, is_keystone: true, claim: 'Mary was called wife by espousal only.' }],
+    pressed_verses: [],
+    collisions: [
+      {
+        id: 'P1',
+        target_side: 'DEFENDER',
+        def_link: 'D1',
+        chal_link: null,
+        premise: 1,
+        verse: 'Matthew 1:20',
+        verses: ['Matthew 1:20'],
+        laid_rows_by_verse: {
+          'Matthew 1:20': { defender: [], challenger: [] },
+        },
+      },
+    ],
+  };
+
+  const validAgreesEntry = (side: 'DEFENDER' | 'CHALLENGER') => ({
+    side,
+    meaning: side === 'DEFENDER' ? 'Mary was already his wife.' : 'Espoused wife without union.',
+    footing: [
+      {
+        row: 'Matthew 1:20',
+        layer: 'L1' as const,
+        words: 'take unto thee Mary thy wife',
+        link: 'Calls Mary his wife directly.',
+      },
+    ],
+    ruling: 'AGREES' as const,
+  });
+
+  // All 6 W4 WALL-18153 free cases tested symmetrically for BOTH sides (12 assertions)
+  for (const targetSide of ['DEFENDER', 'CHALLENGER'] as const) {
+    const otherSide: 'DEFENDER' | 'CHALLENGER' = targetSide === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER';
+    const clForSide: CanonicalChecklist = {
+      ...clSingle,
+      collisions: [
+        {
+          ...clSingle.collisions[0],
+          target_side: targetSide,
+          def_link: targetSide === 'DEFENDER' ? 'D1' : null,
+          chal_link: targetSide === 'CHALLENGER' ? 'C1' : null,
+        },
+      ],
+    };
+    const makeCollision = (
+      targetMeaning: Record<string, unknown>,
+      grade: 'DEFENDER_LINK_BROKEN' | 'CHALLENGER_LINK_BROKEN' | 'UNDERDETERMINED' | 'STANDS',
+      bothAgree?: string,
+    ) => ({
+      id: 'P1',
+      def_link: targetSide === 'DEFENDER' ? 'D1' : null,
+      chal_link: targetSide === 'CHALLENGER' ? 'C1' : null,
+      verse: 'Matthew 1:20',
+      grade,
+      meanings: [
+        targetSide === 'DEFENDER' ? (targetMeaning as any) : validAgreesEntry('DEFENDER'),
+        targetSide === 'CHALLENGER' ? (targetMeaning as any) : validAgreesEntry('CHALLENGER'),
+      ],
+      ...(bothAgree ? { both_agree: bothAgree } : {}),
+    });
+
+    const brokenGrade = targetSide === 'DEFENDER' ? 'DEFENDER_LINK_BROKEN' : 'CHALLENGER_LINK_BROKEN';
+    const baseRuledAgainst = {
+      side: targetSide,
+      meaning: 'Contested meaning at Matthew 1:20.',
+      ruling: 'RULED AGAINST' as const,
+      against: {
+        row: 'Matthew 1:20',
+        words: 'take unto thee Mary thy wife',
+        why: 'The text directly names her Mary thy wife.',
+      },
+    };
+    const baseUnfooted = {
+      side: targetSide,
+      meaning: 'Unlinked inference part beyond the text.',
+      ruling: 'UNFOOTED' as const,
+      unlinked: 'Unlinked inference part',
+    };
+
+    // Baseline: RULED AGAINST and UNFOOTED with NO footing still PASS (footing required ONLY for AGREES)
+    assert.deepEqual(
+      validateWeighFirstCollision(makeCollision(baseRuledAgainst, brokenGrade), rounds, clForSide, kjvMap),
+      [],
+      `${targetSide} baseline RULED AGAINST without footing must pass`,
+    );
+    assert.deepEqual(
+      validateWeighFirstCollision(makeCollision(baseUnfooted, 'UNDERDETERMINED'), rounds, clForSide, kjvMap),
+      [],
+      `${targetSide} baseline UNFOOTED without footing must pass`,
+    );
+
+    // Free Case 1: RULED AGAINST with footing row "Revelation 22:21" nobody laid -> GOES BACK
+    const fc1 = validateWeighFirstCollision(
+      makeCollision(
+        {
+          ...baseRuledAgainst,
+          footing: [{ row: 'Revelation 22:21', layer: 'L3', words: 'The grace of our Lord', link: 'Unlaid verse.' }],
+        },
+        brokenGrade,
+      ),
+      rounds,
+      clForSide,
+      kjvMap,
+    );
+    assert.ok(fc1.length > 0, `Free Case 1 (${targetSide}): RULED AGAINST unlaid Revelation 22:21 footing must go back`);
+
+    // Free Case 2: UNFOOTED with footing row "Revelation 22:21" nobody laid -> GOES BACK
+    const fc2 = validateWeighFirstCollision(
+      makeCollision(
+        {
+          ...baseUnfooted,
+          footing: [{ row: 'Revelation 22:21', layer: 'L3', words: 'The grace of our Lord', link: 'Unlaid verse.' }],
+        },
+        'UNDERDETERMINED',
+      ),
+      rounds,
+      clForSide,
+      kjvMap,
+    );
+    assert.ok(fc2.length > 0, `Free Case 2 (${targetSide}): UNFOOTED unlaid Revelation 22:21 footing must go back`);
+
+    // Free Case 3: RULED AGAINST with laid row and words not in it -> GOES BACK
+    const fc3 = validateWeighFirstCollision(
+      makeCollision(
+        {
+          ...baseRuledAgainst,
+          footing: [{ row: 'Matthew 1:20', layer: 'L1', words: 'words never present in this verse', link: 'Bad quote.' }],
+        },
+        brokenGrade,
+      ),
+      rounds,
+      clForSide,
+      kjvMap,
+    );
+    assert.ok(fc3.length > 0, `Free Case 3 (${targetSide}): RULED AGAINST laid row with wrong words must go back`);
+
+    // Free Case 4: UNFOOTED with laid row and words not in it -> GOES BACK
+    const fc4 = validateWeighFirstCollision(
+      makeCollision(
+        {
+          ...baseUnfooted,
+          footing: [{ row: 'Matthew 1:20', layer: 'L1', words: 'words never present in this verse', link: 'Bad quote.' }],
+        },
+        'UNDERDETERMINED',
+      ),
+      rounds,
+      clForSide,
+      kjvMap,
+    );
+    assert.ok(fc4.length > 0, `Free Case 4 (${targetSide}): UNFOOTED laid row with wrong words must go back`);
+
+    // Free Case 5: AGREES, layer L2, row "Matthew 1:20 gyne (G1135)", words = gloss as laid -> PASSES THE FORM
+    const fc5 = validateWeighFirstCollision(
+      makeCollision(
+        {
+          side: targetSide,
+          meaning: 'Mary is called gyne (wife) at Matthew 1:20.',
+          footing: [
+            {
+              row: 'Matthew 1:20 gyne (G1135)',
+              layer: 'L2',
+              words: 'a woman; specially, a wife.',
+              link: 'The Greek word gyne means a woman or specifically a wife.',
+            },
+          ],
+          ruling: 'AGREES',
+        },
+        'UNDERDETERMINED',
+        `Both ${targetSide} and ${otherSide} stand on the text of Matthew 1:20.`,
+      ),
+      rounds,
+      clForSide,
+      kjvMap,
+    );
+    assert.deepEqual(
+      fc5,
+      [],
+      `Free Case 5 (${targetSide}): AGREES layer L2 row "Matthew 1:20 gyne (G1135)" with laid gloss must pass`,
+    );
+
+    // Free Case 6: Same with a gloss that side never laid -> GOES BACK
+    const fc6 = validateWeighFirstCollision(
+      makeCollision(
+        {
+          side: targetSide,
+          meaning: 'Mary is called gyne (wife) at Matthew 1:20.',
+          footing: [
+            {
+              row: 'Matthew 1:20 gyne (G1135)',
+              layer: 'L2',
+              words: 'an unmarried maiden never wed',
+              link: 'Fabricated gloss not laid by this side.',
+            },
+          ],
+          ruling: 'AGREES',
+        },
+        'UNDERDETERMINED',
+        `Both ${targetSide} and ${otherSide} stand on the text of Matthew 1:20.`,
+      ),
+      rounds,
+      clForSide,
+      kjvMap,
+    );
+    assert.ok(
+      fc6.length > 0,
+      `Free Case 6 (${targetSide}): AGREES layer L2 row "Matthew 1:20 gyne (G1135)" with unlaid gloss must go back`,
+    );
   }
 });
