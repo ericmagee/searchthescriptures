@@ -592,7 +592,20 @@ function computeActualCallUsd(
   return { usd, source: 'rate_table' };
 }
 
-function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: Step1Case[], fileNote: string, bundle: WordRowsBundle) {
+const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
+
+function buildLiveTransport(openaiKey: string, fetchImpl: typeof globalThis.fetch) {
+  return createLiveLlmTransport({
+    endpoints: {
+      openai: { apiKey: openaiKey, url: OPENAI_CHAT_URL },
+    },
+    fetchImpl,
+    maxTries: 2,
+    waitBetweenTriesMs: 5_000,
+  });
+}
+
+async function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: Step1Case[], fileNote: string, bundle: WordRowsBundle) {
   // 1. Placeholder guard must fire on raw placeholder string.
   assert.throws(
     () => assertPromptClean(sec3Prompt, `WORD SHEET:\n${cases[0].word_sheet || 'to be printed by the engine'}`, fileNote, cases[0].id),
@@ -673,6 +686,43 @@ function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: Step1Cas
   // 7. Budget guard math check.
   const est = estimateMaxCallUsd(MODEL_SPECS[1], [{ content: sec3Prompt }, { content: 'x'.repeat(3200) }], 2200);
   assert(est > 0 && est < 0.05, `Unexpected Sol 6.2 single-call max estimate: ${est}`);
+  // 8. End-to-end mocked createLiveLlmTransport constructor + transport.call check (zero network I/O).
+  let seenUrl = '';
+  let seenAuth = '';
+  let seenBody: Record<string, unknown> = {};
+  const mockFetch = (async (url: unknown, init?: RequestInit) => {
+    seenUrl = String(url);
+    const hdrs = (init?.headers || {}) as Record<string, string>;
+    seenAuth = hdrs.authorization || hdrs.Authorization || '';
+    seenBody = JSON.parse(String(init?.body || '{}'));
+    return new Response(
+      JSON.stringify({
+        id: 'chatcmpl-mock-test',
+        model: 'gpt-6.1-terra',
+        choices: [{ message: { content: '{"answer":"NOT SHOWN"}' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 40 } },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof globalThis.fetch;
+  const mockTransport = buildLiveTransport('sk-mock-dryrun-key-000000', mockFetch);
+  const mockRes = await mockTransport.call({
+    stage: 'SELF_TEST',
+    seat: 'terra61',
+    fam: 'openai',
+    model: 'openai/gpt-6.1-terra',
+    messages: [{ role: 'user', content: 'ping' }],
+    max_tokens: 128,
+    timeout_ms: 10_000,
+    extra_body: { response_format: { type: 'json_object' } },
+  });
+  assert.equal(seenUrl, OPENAI_CHAT_URL);
+  assert.equal(seenAuth, 'Bearer sk-mock-dryrun-key-000000');
+  assert.deepEqual(seenBody.response_format, { type: 'json_object' });
+  assert.equal(mockRes.text, '{"answer":"NOT SHOWN"}');
+  assert.equal(mockRes.prompt_tokens, 100);
+  assert.equal(mockRes.cache_read_tokens, 40);
+  assert.equal(mockRes.completion_tokens, 20);
 }
 
 async function runPreflightOpenAi(key: string): Promise<void> {
@@ -725,7 +775,7 @@ async function main() {
     throw new Error('REFUSED (--live): synthetic word rows cannot be used for live calls.');
   }
 
-  runSelfTests(sec3Prompt, posturePrompt, casesToRun, fileNote, bundle);
+  await runSelfTests(sec3Prompt, posturePrompt, casesToRun, fileNote, bundle);
 
   if (isPreflightOnly) {
     const key = resolveOpenAiKey();
@@ -780,7 +830,7 @@ async function main() {
         lx_row_count: bundle.lexicon_words.length,
         cap_usd: capUsd,
         prior_spent_usd: priorSpent,
-        self_tests: '7/7 PASS',
+        self_tests: '8/8 PASS',
         models: perModelSummary,
         total_cold_max_no_retry_usd: Number(totalColdNoRetry.toFixed(4)),
         total_cold_max_all_retried_usd: Number(totalColdWith1Retry.toFixed(4)),
@@ -801,10 +851,7 @@ async function main() {
   await runPreflightOpenAi(openaiKey);
   fs.mkdirSync(outDir, { recursive: true });
 
-  const transport = createLiveLlmTransport({
-    apiKeys: { openai: openaiKey },
-    fetchFn: createNodeLongTimeoutFetch(),
-  });
+  const transport = buildLiveTransport(openaiKey, createNodeLongTimeoutFetch());
 
   let cumulativeUsd = 0;
   const callLog: Array<Record<string, unknown>> = [];
@@ -877,20 +924,24 @@ async function main() {
 
     // S2 (W4 WALL-18131): catch transport.call throws, persist error file, book at nextMaxUsd,
     // treat non-auth/non-credit throws as missing reply so Section 3 retries once.
+    // Rethrow local JS bugs immediately so a harness defect never loops across calls.
     let res: Record<string, unknown> | null = null;
     let thrownErr: string | null = null;
     try {
       res = (await transport.call(reqPayload)) as Record<string, unknown>;
     } catch (err) {
+      if (err instanceof TypeError || err instanceof ReferenceError || err instanceof SyntaxError) {
+        throw err;
+      }
       thrownErr = String((err as Error)?.message ?? err);
     }
 
-    const rawText = thrownErr ? '' : String(res?.text ?? res?.raw_text ?? '');
+    const rawText = thrownErr ? '' : String(res?.text ?? '');
     const usageObj = {
       prompt_tokens: thrownErr ? 0 : Number(res?.prompt_tokens ?? 0),
       completion_tokens: thrownErr ? 0 : Number(res?.completion_tokens ?? 0),
-      cached_tokens: thrownErr ? 0 : Number(res?.cached_tokens ?? 0),
-      call_cost: !thrownErr && typeof res?.call_cost === 'number' ? res.call_cost : undefined,
+      cached_tokens: thrownErr ? 0 : Number(res?.cache_read_tokens ?? 0),
+      call_cost: !thrownErr && typeof res?.cost_usd === 'number' ? res.cost_usd : undefined,
       finish_reason: thrownErr ? null : (res?.finish_reason ?? null),
       http_status: thrownErr ? null : (res?.http_status ?? null),
     };
