@@ -25,8 +25,9 @@ function replaceOnce(text: string, label: string, target: string, replacement: s
 
 const p6Rounds: Record<string, string> = { ...origRounds };
 
-// --- D3 CUTS (WALL-17827 #3) ---
-// 1. [CR1] Link 3 (remove [L2] & [L3]) and declared chain line 3 (remove ; [L2] ...; [L3] ...)
+// --- D3 CUTS (WALL-17827 #3 + WALL-17835 #2 + WALL-17836 #2) ---
+const D3_L4_SENTENCE = 'So his flesh came as theirs does, with a father of the flesh.';
+// 1. [CR1] Link 3 (remove [L2] & [L3]; replace [L4] with ONE sentence) and declared chain line 3 (remove ; [L2] ...; [L3] ...)
 p6Rounds.CR1 = replaceOnce(
   p6Rounds.CR1,
   'CR1 Link 3 [L2]+[L3]',
@@ -35,12 +36,18 @@ p6Rounds.CR1 = replaceOnce(
 );
 p6Rounds.CR1 = replaceOnce(
   p6Rounds.CR1,
+  'CR1 Link 3 [L4]',
+  '**[L4]** The children have flesh and blood through fathers of their flesh. He took part of the same "likewise", and was made like them "in all things". So his flesh came as theirs does, with a father of the flesh.',
+  `**[L4]** ${D3_L4_SENTENCE}`,
+);
+p6Rounds.CR1 = replaceOnce(
+  p6Rounds.CR1,
   'CR1 declared chain line 3',
   '3. Christ took flesh and blood in like manner as his brethren, who have fathers of their flesh. [L1] Hebrews 2:14; [L2] *paraplesios* "likewise", *metecho* "take part"; [L3] Hebrews 2:17, Hebrews 12:9.',
   '3. Christ took flesh and blood in like manner as his brethren, who have fathers of their flesh. [L1] Hebrews 2:14.',
 );
 
-// 2. [CR2] block headed LINK 4 (premise 4, against declared Link 3) -- remove press [L3] and answer [L2]+[L3]
+// 2. [CR2] block headed LINK 4 (premise 4, against declared Link 3) -- remove press [L3], answer [L2]+[L3], replace [L4]
 p6Rounds.CR2 = replaceOnce(
   p6Rounds.CR2,
   'CR2 LINK 4 press [L3]',
@@ -53,8 +60,14 @@ p6Rounds.CR2 = replaceOnce(
   '**[L2]** *paraplesios* (G3898, "in like manner") and *metecho* (G3348, "to share"). The measure of "likewise" in this verse is "the children".\n\n**[L3]**\n- Hebrews 2:16: "but he took on him the seed of Abraham."\n- Job 10:11: "Thou hast clothed me with skin and flesh, and hast fenced me with bones and sinews."\n\n',
   '',
 );
+p6Rounds.CR2 = replaceOnce(
+  p6Rounds.CR2,
+  'CR2 LINK 4 answer [L4]',
+  '**[L4]** The woman of Genesis 2 was builded (*banah*, H1129, "to build") out of a man\'s rib. She was never one of "the children", and Hebrews compares him with the children. What he took is "the seed of Abraham", and he took it "likewise". God prepares a body in ordinary begetting too, as Job says of his own. So Hebrews 10:5 fits a man begotten of a father.',
+  `**[L4]** ${D3_L4_SENTENCE}`,
+);
 
-// 3. [CR3] LINK 3 -- remove [L2]+[L3] and Press 1 Cor 11:12 [L2]+[L3]
+// 3. [CR3] LINK 3 -- remove [L2]+[L3], cut Press Genesis 2:23 paragraph, remove 1 Cor 11:12 [L2]+[L3], replace both [L4]s
 p6Rounds.CR3 = replaceOnce(
   p6Rounds.CR3,
   'CR3 LINK 3 [L2]+[L3]',
@@ -63,12 +76,30 @@ p6Rounds.CR3 = replaceOnce(
 );
 p6Rounds.CR3 = replaceOnce(
   p6Rounds.CR3,
+  'CR3 LINK 3 [L4]',
+  '**[L4]** "The same" names what he took. "Likewise" adds how he took it: similarly to the children. The children take flesh and blood by fathers of their flesh.',
+  `**[L4]** ${D3_L4_SENTENCE}`,
+);
+p6Rounds.CR3 = replaceOnce(
+  p6Rounds.CR3,
+  'CR3 LINK 3 Press Genesis 2:23 paragraph',
+  '**Press, Hebrews 2:14 with Genesis 2:23** ("flesh of my flesh"). The press puts the likeness in the nature alone. The nature is already given by "the same", and "likewise" speaks of the manner of taking part. The woman\'s flesh came by God building a rib, which is a different manner from the children\'s.\n\n',
+  '',
+);
+p6Rounds.CR3 = replaceOnce(
+  p6Rounds.CR3,
   'CR3 LINK 3 Press 1 Cor 11:12 [L2]+[L3]',
   '- **[L2]** *gune* (G1135, "woman").\n- **[L3]** Genesis 4:1: "And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD."\n',
   '',
 );
+p6Rounds.CR3 = replaceOnce(
+  p6Rounds.CR3,
+  'CR3 LINK 3 Press 1 Cor 11:12 [L4]',
+  '- **[L4]** Both halves hold. The woman came of the man, and the man comes by the woman. The ordinary coming "by the woman" is by a woman a man has known, and it is still "of God" and "from the LORD".',
+  `- **[L4]** ${D3_L4_SENTENCE}`,
+);
 
-// 4. [CR4] section D3 -- remove [L2]+[L3] under both ANSWER blocks (Hebrews 2:14, 1 Corinthians 11:12)
+// 4. [CR4] section D3 -- remove [L2]+[L3] and replace [L4] under both ANSWER blocks (Hebrews 2:14, 1 Corinthians 11:12)
 p6Rounds.CR4 = replaceOnce(
   p6Rounds.CR4,
   'CR4 D3 Hebrews 2:14 [L2]+[L3]',
@@ -77,13 +108,26 @@ p6Rounds.CR4 = replaceOnce(
 );
 p6Rounds.CR4 = replaceOnce(
   p6Rounds.CR4,
+  'CR4 D3 Hebrews 2:14 [L4]',
+  '- **[L4]** He shares the children\'s nature, and the likeness reaches "all things". The children\'s flesh comes by fathers of their flesh, so a like partaking includes that.',
+  `- **[L4]** ${D3_L4_SENTENCE}`,
+);
+p6Rounds.CR4 = replaceOnce(
+  p6Rounds.CR4,
   'CR4 D3 1 Cor 11:12 [L2]+[L3]',
   '- **[L2]** *gune* (G1135, "woman").\n- **[L3]** Genesis 4:1: "Adam knew Eve his wife; and she conceived ... I have gotten a man from the LORD."\n',
   '',
 );
+p6Rounds.CR4 = replaceOnce(
+  p6Rounds.CR4,
+  'CR4 D3 1 Cor 11:12 [L4]',
+  '- **[L4]** A man comes "by the woman", and in the ordinary case that woman has been known by a man. The child is still from God. The row agrees with a mother, a father of the flesh, and God over both.',
+  `- **[L4]** ${D3_L4_SENTENCE}`,
+);
 
-// --- C3 CUTS (WALL-17827 #3) ---
-// 1. [DR1] Link 3 (remove [L2] & [L3]) and declared chain line 3 (remove ; [L2] ...; [L3] ...)
+// --- C3 CUTS (WALL-17827 #3 + WALL-17835 #2 + WALL-17836 #2-#3) ---
+const C3_L4_SENTENCE = 'The virginity therefore belongs to the woman while she is with child.';
+// 1. [DR1] Link 3 (remove [L2] & [L3]; replace [L4] with W4's ONE sentence) and declared chain line 3 (remove ; [L2] ...; [L3] ... and update claim wording)
 p6Rounds.DR1 = replaceOnce(
   p6Rounds.DR1,
   'DR1 Link 3 [L2]+[L3]',
@@ -92,20 +136,38 @@ p6Rounds.DR1 = replaceOnce(
 );
 p6Rounds.DR1 = replaceOnce(
   p6Rounds.DR1,
+  'DR1 Link 3 [L4]',
+  '**[L4]** "All this" gathers up what Matthew has just told, including a woman with child before she and her husband came together. Matthew says that this fulfils the prophecy. The virgin is therefore a virgin when with child, and Matthew 1:25 keeps her so until she "had brought forth her firstborn son".',
+  `**[L4]** ${C3_L4_SENTENCE}`,
+);
+p6Rounds.DR1 = replaceOnce(
+  p6Rounds.DR1,
   'DR1 declared chain line 3',
   '3. She was a virgin when with child, as the prophet spoke. [L1] Matthew 1:23; [L2] *parthenos* "virgin"; [L3] Matthew 1:22, Isaiah 7:14.',
-  '3. She was a virgin when with child, as the prophet spoke. [L1] Matthew 1:23.',
+  `3. ${C3_L4_SENTENCE} [L1] Matthew 1:23.`,
 );
 
-// 2. [DR2] section 1 (remove [L2] & [L3])
+// 2. [DR2] section 1 (remove [L2] & [L3]; replace [L4]) and UNSUPPORTED-L4 PREMISES item 5 (WALL-17836 #3)
 p6Rounds.DR2 = replaceOnce(
   p6Rounds.DR2,
   'DR2 section 1 [L2]+[L3]',
   '**[L2]** *parthenos* (G3933, "maiden, virgin").\n\n**[L3]**\n- Genesis 24:16: "a virgin, neither had any man known her"\n- Matthew 1:22: "Now all this was done, that it might be fulfilled which was spoken of the Lord by the prophet"\n- Luke 1:34: "How shall this be, seeing I know not a man?"\n\n',
   '',
 );
+p6Rounds.DR2 = replaceOnce(
+  p6Rounds.DR2,
+  'DR2 section 1 [L4]',
+  '**[L4]** Genesis 24:16 joins "virgin" to being unknown by any man, and Mary describes herself in the same way. Matthew says "all this was done" to fulfil the word that a virgin shall be with child. The virginity therefore belongs to the woman while she is with child. Had Joseph begotten the child, she would have been with child as a woman who had known a man.',
+  `**[L4]** ${C3_L4_SENTENCE}`,
+);
+p6Rounds.DR2 = replaceOnce(
+  p6Rounds.DR2,
+  'DR2 UNSUPPORTED-L4 PREMISES item 5 (WALL-17836 #3)',
+  ' -- [L2] parthenos (maiden, virgin) | [L3] Genesis 24:16 "a virgin, neither had any man known her"',
+  '',
+);
 
-// 3. [DR3] LINK 3 and answer P4 (Matthew 11:5) (remove [L2] & [L3] from both)
+// 3. [DR3] LINK 3 and answer P4 (Matthew 11:5) (remove [L2] & [L3], replace [L4] in both, drop Link 3 pointer to P4)
 p6Rounds.DR3 = replaceOnce(
   p6Rounds.DR3,
   'DR3 LINK 3 [L2]+[L3]',
@@ -114,17 +176,35 @@ p6Rounds.DR3 = replaceOnce(
 );
 p6Rounds.DR3 = replaceOnce(
   p6Rounds.DR3,
+  'DR3 LINK 3 [L4]',
+  '**[L4]** The prophecy foretells two things of the virgin: being with child and bringing forth a son. Matthew sets the first "before they came together", and he says Joseph "knew her not till" the second was done. Genesis 24:16 joins "virgin" to being unknown by man. His account therefore carries her virginity through both. The press from Matthew 11:5 is answered at P4.',
+  `**[L4]** ${C3_L4_SENTENCE}`,
+);
+p6Rounds.DR3 = replaceOnce(
+  p6Rounds.DR3,
   'DR3 P4 [L2]+[L3]',
   '**[L2]** *anablepo* (G308, "to recover sight").\n\n**[L3]**\n- Genesis 24:16: "a virgin, neither had any man known her"\n- Genesis 25:21: "Rebekah his wife conceived."\n- Matthew 1:18: "before they came together, she was found with child"\n- Matthew 1:25: "And knew her not till she had brought forth her firstborn son"\n\n',
   '',
 );
+p6Rounds.DR3 = replaceOnce(
+  p6Rounds.DR3,
+  'DR3 P4 [L4]',
+  '**[L4]** I grant that language can work so. In Matthew 11:5 the verb itself ends the state, since to receive sight is to cease being blind. The state in Genesis 24:16 is that of a woman no man has known, and being known by a man ends it. Matthew 1:18 sets Mary\'s being with child before the coming together, and Matthew 1:25 says Joseph knew her not until the birth. Rebekah is "a virgin" at the well and "his wife" when she conceives. Matthew\'s narrative keeps Mary\'s virginity in place while she is with child.',
+  `**[L4]** ${C3_L4_SENTENCE}`,
+);
 
-// 4. [DR4] section C3 (remove [L2] & [L3])
+// 4. [DR4] section C3 (remove [L2] & [L3]; replace [L4])
 p6Rounds.DR4 = replaceOnce(
   p6Rounds.DR4,
   'DR4 C3 [L2]+[L3]',
   '**[L2]** *parthenos* (G3933, "a maiden", rendered "virgin").\n\n**[L3]**\n- Genesis 24:16: "a virgin, neither had any man known her"\n- Matthew 1:22: "Now all this was done, that it might be fulfilled"\n- Matthew 1:18: "before they came together, she was found with child"\n- Matthew 1:25: "And knew her not till she had brought forth her firstborn son"\n\n',
   '',
+);
+p6Rounds.DR4 = replaceOnce(
+  p6Rounds.DR4,
+  'DR4 C3 [L4]',
+  '**[L4]** I granted that a subject can be named by the state it leaves. What settles the sense here is Matthew\'s own account, which he says fulfils the prophecy. The prophecy has two parts, being with child and bringing forth. Matthew sets the first "before they came together" and carries "knew her not" to the second. The virgin of the prophecy is therefore a virgin through both.',
+  `**[L4]** ${C3_L4_SENTENCE}`,
 );
 
 // --- Write p6_rounds.json ---
@@ -363,11 +443,15 @@ const countedTotal = keptL2Items.filter((it: any) => it.status === 'COUNTED').le
 const d4L2Lines = String(rebuiltL2Sheets.D4 || '').split(/\r?\n/);
 const rebuiltLexiconFetched = d4L2Lines.filter(l => /^[GH]\d{1,5}\b/.test(l)).length;
 const rebuiltWordsFetched = d4L2Lines.filter(l => /^(?:[1-3]\s+)?[A-Za-z][A-Za-z\s]*?\s+\d+:\d+\s+--\s+[GH]\d{1,5}\b/.test(l)).length;
-const rebuiltCountsChecked = keptL2Tags.length;
+const rebuiltGlossAdded = keptL2Gloss
+  .filter((it: any) => it.status === 'GLOSS ADDED')
+  .map((it: any) => `- [${it.round}] ${it.num}: GLOSS ADDED -- added: ${it.added} -- quoted "${it.quote}"`);
+const rebuiltCountsChecked = Number(origL2.counts_checked || 0);
 
 const rebuiltL2ChkBlock = [
-  `L2 WORD CHECK (rebuilt for P6 Run 78 fixture from remaining rounds): ${keptL2Items.length} tags checked (${countedTotal} COUNTED, ${keptNotCounted.length} NOT COUNTED; ${rebuiltWordsFetched} source words, ${rebuiltLexiconFetched} lexicon entries, ${rebuiltCountsChecked} tags).`,
+  `L2 WORD CHECK (computed by the system from original_words and lexicon_words): ${keptL2Items.length} tags checked (${countedTotal} COUNTED, ${keptNotCounted.length} NOT COUNTED; ${rebuiltWordsFetched} source words, ${rebuiltLexiconFetched} lexicon entries, ${rebuiltCountsChecked} Strong counts).`,
   ...(keptNotCounted.length > 0 ? ['NOT COUNTED [L2] TAGS:', ...keptNotCounted.map((s: string) => `- ${s}`)] : []),
+  ...(rebuiltGlossAdded.length > 0 ? ['L2 GLOSS CHECK (GLOSS ADDED):', ...rebuiltGlossAdded] : []),
 ].join('\n');
 
 const rebuiltL2 = {
@@ -428,7 +512,7 @@ for (let i = 1; i <= 4; i++) {
 const rebuiltDefenderAudit = `[AUDIT: DEFENDER NEW VERSES (P6b, record-only) -- ${defParts.join('; ')}; UNIQUE: ${defSeen.size}]`;
 
 const rebuiltCitationBlock = [
-  `KJV CITATION CHECK (1611 KJV, rebuilt for P6 Run 78 fixture): ${citChecked} verse quote(s) checked (${citMatches} match(es), ${citMismatches} wording difference(s), ${citNotChecked} of ${uniqueRefsCited} cited verse(s) cited by reference only without quote-check).`,
+  `KJV CITATION CHECK (1611 KJV): ${citChecked} verse quote(s) checked (${citMatches} match(es), ${citMismatches} wording difference(s), ${citNotChecked} of ${uniqueRefsCited} cited verse(s) cited by reference only without quote-check).`,
   'WORDING DIFFERENCES: (none)',
   rebuiltDefenderAudit,
 ].join('\n');
@@ -456,9 +540,29 @@ const rebuiltCitationCheck = {
   defender_new_verses_audit: rebuiltDefenderAudit,
 };
 
-// 6. mid_debate_grants (drop any entry whose quote/detail references a cut-only Strong tag or cut-only verse)
+// Helper: normalize quote & round text for exact quote-existence verification (WALL-17827 #4, WALL-17836 #5)
+const normQuote = (s: string) =>
+  String(s || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\*\*/g, '')
+    .replace(/\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+const p6NormByRound: Record<string, string> = {};
+for (const k of roundKeys) p6NormByRound[k] = normQuote(p6Rounds[k]);
+function quoteExistsInP6Round(round: string, quote: string): boolean {
+  const rk = String(round || '').toUpperCase();
+  if (!/^([CD]R[1-4])$/.test(rk)) return true;
+  const qn = normQuote(quote);
+  if (!qn) return true;
+  return (p6NormByRound[rk] || '').includes(qn);
+}
+
+// 6. mid_debate_grants (drop any entry hitting a cut-only ref/Strong OR whose quote no longer exists in p6Rounds[round])
 const rebuiltGrants: Record<string, any> = {};
-const removedGrantEntries: Array<{ stage: string; round: string; quote: string }> = [];
+const removedGrantEntries: Array<{ stage: string; round: string; quote: string; reason: string }> = [];
 for (const [stageKey, val] of Object.entries(cp.mid_debate_grants || {})) {
   const v = val as any;
   const entries = Array.isArray(v?.entries) ? v.entries : [];
@@ -467,13 +571,82 @@ for (const [stageKey, val] of Object.entries(cp.mid_debate_grants || {})) {
     const refs = extractAllCanonicalKjvRefs(q);
     const hitsCutRef = refs.some(r => cutOnlyRefSet.has(refKey(r)));
     const hitsCutStrong = cutOnlyStrongs.some(t => new RegExp(`\\b${t}\\b`).test(q));
-    if (hitsCutRef || hitsCutStrong) {
-      removedGrantEntries.push({ stage: stageKey, round: String(e.round || ''), quote: String(e.quote || '') });
+    const missingInRound = typeof e.quote === 'string' && !quoteExistsInP6Round(String(e.round || ''), e.quote);
+    if (hitsCutRef || hitsCutStrong || missingInRound) {
+      const reason = hitsCutRef
+        ? 'CUT_ONLY_REF'
+        : hitsCutStrong
+          ? 'CUT_ONLY_STRONG'
+          : 'DEAD_QUOTE_AFTER_CUT';
+      removedGrantEntries.push({ stage: stageKey, round: String(e.round || ''), quote: String(e.quote || ''), reason });
       return false;
     }
     return true;
   });
   rebuiltGrants[stageKey] = { ...v, entries: kept };
+}
+
+// 7. Bad Testimony Dashboard judge-input audit & dead-quote filter (WALL-17836 #5)
+// Post-judge outputs (phase2_sealed_statements, phase2_judge_acknowledgments, phase2_central_concede_answers,
+// phase2_oversight_concede_answers, sign_offs) are NOT judge Call 1 inputs and are intentionally excluded.
+const origBtd = cp.bad_testimony_dashboard || {};
+const BTD_JUDGE_INPUT_KEYS = [
+  'admin_step1',
+  'backup_step1',
+  'admin_step1_validation',
+  'backup_step1_validation',
+  'order7_sort',
+  'order7_posture',
+  'order7_keystone',
+  'student_report',
+  'phase2_ledger',
+  'keystone_grants_entries',
+  'missed_class1_candidates',
+  'admin_sendback_decisions',
+  'admin_sendback_step2',
+  'admin_sendback_missed_class1_decisions',
+  'backup_audit_flags',
+  'backup_audit_step2',
+];
+const btdJudgeInputs: Record<string, any> = {};
+const removedBtdGrants: Array<{ side: string; num: number | null; round: string; reason: string; quote: string }> = [];
+const btdCutHits: Record<string, string[]> = {};
+for (const k of BTD_JUDGE_INPUT_KEYS) {
+  if (!(k in origBtd)) continue;
+  let val = origBtd[k];
+  if (k === 'keystone_grants_entries' && Array.isArray(val)) {
+    val = val.map((kg: any) => {
+      const grants = Array.isArray(kg?.grants) ? kg.grants : [];
+      const keptGrants = grants.filter((g: any) => {
+        const missing = typeof g?.quote === 'string' && !quoteExistsInP6Round(String(g?.round || ''), g.quote);
+        if (missing) {
+          removedBtdGrants.push({
+            side: String(kg?.side || ''),
+            num: typeof g?.num === 'number' ? g.num : null,
+            round: String(g?.round || ''),
+            reason: 'DEAD_QUOTE_AFTER_CUT',
+            quote: String(g?.quote || ''),
+          });
+          return false;
+        }
+        return true;
+      });
+      return { ...kg, grants: keptGrants };
+    });
+  }
+  const s = JSON.stringify(val);
+  const hits: string[] = [];
+  for (const t of cutOnlyStrongs) {
+    if (new RegExp(`\\b${t}\\b`).test(s)) hits.push(`STRONG:${t}`);
+  }
+  for (const r of extractAllCanonicalKjvRefs(s)) {
+    const rk = refKey(r);
+    if (cutOnlyRefSet.has(rk)) hits.push(`REF:${rk}`);
+  }
+  if (hits.length > 0) {
+    btdCutHits[k] = [...new Set(hits)].sort();
+  }
+  btdJudgeInputs[k] = val;
 }
 
 // Assemble full rebuiltReports payload
@@ -491,6 +664,9 @@ const rebuiltReports = {
   removed_l2_gloss: origL2Gloss.length - keptL2Gloss.length,
   removed_l2_not_counted: origNotCounted.length - keptNotCounted.length,
   removed_grant_entries: removedGrantEntries,
+  removed_btd_grants: removedBtdGrants,
+  btd_judge_input_cut_hits: btdCutHits,
+  btd_note: 'Run 78 bad_testimony_dashboard post-judge outputs (phase2_sealed_statements, phase2_judge_acknowledgments, sign_offs, central/oversight answers) excluded. Judge-input BTD fields filtered for dead cut quotes and audited against v3 cut-only refs/Strongs.',
   checklist_has_D3: hasD3,
   checklist_has_C3: hasC3,
   leak_checks_passed: true,
@@ -502,12 +678,13 @@ const rebuiltReports = {
     l2: rebuiltL2,
   },
   mid_debate_grants: rebuiltGrants,
+  bad_testimony_dashboard_judge_inputs: btdJudgeInputs,
 };
 
 // --- FULL RECURSIVE LEAK SCAN across p6Rounds AND the ENTIRE rebuiltReports object ---
-// Exclude ONLY the explicit metadata audit arrays naming what was removed.
+// Exclude ONLY the explicit metadata audit arrays/notes naming what was removed.
 const leakHits: Array<{ path: string; hit: string }> = [];
-const SKIP_KEYS = new Set(['cut_only_refs', 'cut_only_strongs', 'removed_grant_entries']);
+const SKIP_KEYS = new Set(['cut_only_refs', 'cut_only_strongs', 'removed_grant_entries', 'removed_btd_grants', 'btd_judge_input_cut_hits', 'btd_note']);
 function scanRecursive(val: unknown, currentPath: string) {
   if (typeof val === 'string') {
     for (const t of cutOnlyStrongs) {
@@ -549,6 +726,72 @@ if (/Hebrews\s+2:16/i.test(String(rebuiltL2Sheets.C2 || ''))) {
   leakHits.push({ path: 'rebuiltReports.l2_sheets.C2', hit: 'PREMATURE_REF:hebrews 2:16' });
 }
 
+// Extra check (WALL-17836 #4): ZERO occurrences of /\b(fixture|test|p6)\b/i in ANY judge-facing or enforcer-facing text field
+const blindHits: Array<{ path: string; hit: string }> = [];
+function scanBlind(val: unknown, currentPath: string) {
+  if (typeof val === 'string') {
+    // Allowlist ONLY exact pre-existing Run 78 corpus/press tokens (never test labels)
+    let scrubbed = val.replace(/in the original sense of fixture;/g, '');
+    if (currentPath === 'canonical_checklist.challenger_links[3].claim') {
+      scrubbed = scrubbed.replace(/P5 and P6\./g, '');
+    }
+    if (currentPath === 'canonical_checklist.collisions[5].id') {
+      scrubbed = scrubbed.replace(/^P6$/, '');
+    }
+    const m = scrubbed.match(/\b(fixture|test|p6)\b/gi);
+    if (m) blindHits.push({ path: currentPath, hit: m.join(',') });
+    return;
+  }
+  if (Array.isArray(val)) {
+    val.forEach((el, i) => scanBlind(el, `${currentPath}[${i}]`));
+    return;
+  }
+  if (val && typeof val === 'object') {
+    for (const [k, v] of Object.entries(val)) {
+      scanBlind(v, `${currentPath}.${k}`);
+    }
+  }
+}
+scanBlind(rebuiltCitationBlock, 'citation_block');
+scanBlind(rebuiltL2ChkBlock, 'l2chk_block');
+scanBlind(rebuiltVerseSheets, 'verse_sheets');
+scanBlind(rebuiltL2Sheets, 'l2_sheets');
+scanBlind(rebuiltChecklist, 'canonical_checklist');
+scanBlind(rebuiltGrants, 'mid_debate_grants');
+// Also check p6_rounds (allowing only original Run 78 DR3 press labels "P5 and P6" / "P6 (LINK 4), Job 14:1")
+for (const [rk, txt] of Object.entries(p6Rounds)) {
+  const scrubbed = rk === 'DR3' ? txt.replace(/P5 and P6\.|### P6 \(LINK 4\), Job 14:1|MEANS \[CR3\] P6:/g, '') : txt;
+  scanBlind(scrubbed, `p6_rounds.${rk}`);
+}
+if (blindHits.length > 0) {
+  throw new Error(`BLIND HEADING CHECK FAILED (${blindHits.length}): ${JSON.stringify(blindHits.slice(0, 20))}`);
+}
+
+// Extra check: ZERO dead { round, quote } entries anywhere in mid_debate_grants OR bad_testimony_dashboard_judge_inputs
+const deadQuoteHits: Array<{ path: string; round: string; quote: string }> = [];
+function scanDeadQuotes(val: unknown, currentPath: string) {
+  if (Array.isArray(val)) {
+    val.forEach((el, i) => scanDeadQuotes(el, `${currentPath}[${i}]`));
+    return;
+  }
+  if (val && typeof val === 'object') {
+    const o = val as Record<string, unknown>;
+    if (typeof o.round === 'string' && /^([CD]R[1-4])$/i.test(o.round) && typeof o.quote === 'string' && o.quote.trim().length > 0) {
+      if (!quoteExistsInP6Round(o.round, o.quote)) {
+        deadQuoteHits.push({ path: currentPath, round: o.round, quote: o.quote.slice(0, 120) });
+      }
+    }
+    for (const [k, v] of Object.entries(o)) {
+      scanDeadQuotes(v, `${currentPath}.${k}`);
+    }
+  }
+}
+scanDeadQuotes(rebuiltGrants, 'mid_debate_grants');
+scanDeadQuotes(btdJudgeInputs, 'bad_testimony_dashboard_judge_inputs');
+if (deadQuoteHits.length > 0) {
+  throw new Error(`DEAD QUOTE CHECK FAILED (${deadQuoteHits.length}): ${JSON.stringify(deadQuoteHits.slice(0, 20))}`);
+}
+
 if (leakHits.length > 0) {
   throw new Error(`FULL RECURSIVE LEAK CHECK FAILED (${leakHits.length}): ${JSON.stringify(leakHits.slice(0, 20))}`);
 }
@@ -571,6 +814,8 @@ console.log('l2.items:', origL2Items.length, '->', keptL2Items.length, 'l2.tags:
 console.log('l2.not_counted:', origNotCounted.length, '->', keptNotCounted.length);
 console.log('l2 words_fetched/lexicon_fetched/counts_checked:', rebuiltWordsFetched, rebuiltLexiconFetched, rebuiltCountsChecked);
 console.log('removed_grant_entries:', removedGrantEntries.length);
+console.log('removed_btd_grants:', removedBtdGrants.length);
+console.log('dead_quote_hits: 0');
 console.log('checklist defender_links:', rebuiltChecklist.defender_links.map(l => l.id).join(','));
 console.log('checklist challenger_links:', rebuiltChecklist.challenger_links.map(l => l.id).join(','));
 console.log('checklist pressed_verses:', rebuiltChecklist.pressed_verses.length, 'collisions:', rebuiltChecklist.collisions.length);
