@@ -30,7 +30,7 @@ Every judge let every link of both sides stand except the Challenger's sixth, an
 ## The new parts, one by one
 | Part | Result |
 |---|---|
-| Automatic concede on a keystone | FIRED for the first time. Two Challenger lines were entered. The Central Enforcer, all three judges and Final Oversight overrode it. RIGHT on the first line, against what draft 3 said (W4, W3, now W1). [DR1] grants Acts 2:30, which the Defender's keystone quotes at [L1]. Held beside "no biological father", that grant needs Mary to be of the house of David, and no quoted row says so (Sight 6, Guard 8). None of the overrides names a row for it. The second line, [DR3], rests on Luke 1:36 and Joseph's house and is weaker. |
+| Automatic concede on a keystone | FIRED for the first time. Two Challenger lines were entered. The Central Enforcer, all three judges and Final Oversight overrode it. RIGHT on the first line, against what draft 3 said (W4, W3, now W1). [DR1] grants Acts 2:30, which the Defender's keystone quotes at [L1]. Held beside "no biological father", that grant needs Mary to be of the house of David, and no quoted row says so (Sight 6, Guard 8). None of the overrides names a row for it (Central Enforcer and Final Oversight read by W1, the three judges by W4). The second line, [DR3], rests on Luke 1:36 and Joseph's house and is weaker. |
 | Concede after two strikes | NOT REACHED. Two entries, both disputed, count 0. |
 | Acknowledgment of the dashboard | WORKED on all three. Spark and Terra needed one send-back. |
 | Strong and weak points with layers | WORKED on all three. |
