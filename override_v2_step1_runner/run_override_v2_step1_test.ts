@@ -819,7 +819,44 @@ async function main() {
     stage: string;
     jsonMode?: boolean;
   }): Promise<{ rawText: string; usd: number; usage: Record<string, unknown> }> => {
-    const nextMaxUsd = estimateMaxCallUsd(params.spec, params.messages, params.maxOutEst);
+    const rawFile = path.join(outDir, `${params.tag}.raw.json`);
+    // S1 (W4 WALL-18131): bound the call at maxTokens (not maxOutEst) so live spend cannot pass cap.
+    const nextMaxUsd = estimateMaxCallUsd(params.spec, params.messages, params.maxTokens);
+
+    // S3 (W4 WALL-18131): never re-call or overwrite an existing paid raw file; count its cost as spent.
+    if (fs.existsSync(rawFile)) {
+      const existing = JSON.parse(fs.readFileSync(rawFile, 'utf8')) as Record<string, unknown>;
+      const rawText = String(existing.raw_text ?? '');
+      const usageObj = (existing.usage && typeof existing.usage === 'object'
+        ? (existing.usage as Record<string, unknown>)
+        : {}) as Record<string, unknown>;
+      const recordedUsd =
+        typeof existing.booked_usd === 'number' && Number.isFinite(existing.booked_usd)
+          ? existing.booked_usd
+          : existing.error
+            ? nextMaxUsd
+            : computeActualCallUsd(params.spec, {
+                prompt_tokens: Number(usageObj.prompt_tokens ?? 0),
+                completion_tokens: Number(usageObj.completion_tokens ?? 0),
+                cached_tokens: Number(usageObj.cached_tokens ?? 0),
+                call_cost: typeof usageObj.call_cost === 'number' ? usageObj.call_cost : undefined,
+              }).usd;
+      cumulativeUsd += recordedUsd;
+      callLog.push({
+        tag: params.tag,
+        model: params.spec.model,
+        stage: params.stage,
+        raw_file: path.basename(rawFile),
+        usd: Number(recordedUsd.toFixed(6)),
+        cost_source: 'reused_existing',
+        prompt_tokens: Number(usageObj.prompt_tokens ?? 0),
+        cached_tokens: Number(usageObj.cached_tokens ?? 0),
+        completion_tokens: Number(usageObj.completion_tokens ?? 0),
+        error: existing.error ?? null,
+      });
+      return { rawText, usd: recordedUsd, usage: usageObj };
+    }
+
     if (priorSpent + cumulativeUsd + nextMaxUsd > capUsd) {
       throw new Error(
         `BUDGET_CAP_STOP before ${params.tag}: prior(${priorSpent.toFixed(4)}) + spent(${cumulativeUsd.toFixed(4)}) + next_max(${nextMaxUsd.toFixed(4)}) > cap(${capUsd.toFixed(4)})`,
@@ -838,19 +875,31 @@ async function main() {
     };
     assertNoReasoningKeys(reqPayload);
 
-    const res = await transport.call(reqPayload);
-    const rawText = String(res?.text ?? res?.raw_text ?? '');
-    const usageObj = {
-      prompt_tokens: Number(res?.prompt_tokens ?? 0),
-      completion_tokens: Number(res?.completion_tokens ?? 0),
-      cached_tokens: Number(res?.cached_tokens ?? 0),
-      call_cost: typeof res?.call_cost === 'number' ? res.call_cost : undefined,
-      finish_reason: res?.finish_reason ?? null,
-      http_status: res?.http_status ?? null,
-    };
+    // S2 (W4 WALL-18131): catch transport.call throws, persist error file, book at nextMaxUsd,
+    // treat non-auth/non-credit throws as missing reply so Section 3 retries once.
+    let res: Record<string, unknown> | null = null;
+    let thrownErr: string | null = null;
+    try {
+      res = (await transport.call(reqPayload)) as Record<string, unknown>;
+    } catch (err) {
+      thrownErr = String((err as Error)?.message ?? err);
+    }
 
-    // Entry 40: ALWAYS persist raw paid reply BEFORE any parsing or validation!
-    const rawFile = path.join(outDir, `${params.tag}.raw.json`);
+    const rawText = thrownErr ? '' : String(res?.text ?? res?.raw_text ?? '');
+    const usageObj = {
+      prompt_tokens: thrownErr ? 0 : Number(res?.prompt_tokens ?? 0),
+      completion_tokens: thrownErr ? 0 : Number(res?.completion_tokens ?? 0),
+      cached_tokens: thrownErr ? 0 : Number(res?.cached_tokens ?? 0),
+      call_cost: !thrownErr && typeof res?.call_cost === 'number' ? res.call_cost : undefined,
+      finish_reason: thrownErr ? null : (res?.finish_reason ?? null),
+      http_status: thrownErr ? null : (res?.http_status ?? null),
+    };
+    const errVal = thrownErr ?? (res?.error ?? null);
+    const cost = thrownErr
+      ? { usd: nextMaxUsd, source: 'booked_max_on_throw' }
+      : computeActualCallUsd(params.spec, usageObj);
+
+    // Entry 40: ALWAYS persist raw paid reply (or error) BEFORE any parsing or validation!
     fs.writeFileSync(
       rawFile,
       JSON.stringify(
@@ -861,7 +910,9 @@ async function main() {
           request_sha256_16: sha256_16(JSON.stringify(params.messages)),
           raw_text: rawText,
           usage: usageObj,
-          error: res?.error ?? null,
+          booked_usd: Number(cost.usd.toFixed(6)),
+          cost_source: cost.source,
+          error: errVal,
           recorded_at: new Date().toISOString(),
         },
         null,
@@ -870,16 +921,6 @@ async function main() {
       'utf8',
     );
 
-    if (res?.error) {
-      const errStr = String(res.error);
-      if (isAuthFailureError(errStr)) throw new Error(`AUTH_FAIL_FAST on ${params.tag}: ${errStr}`);
-      if (isCreditExhaustedError(errStr)) throw new Error(`CREDIT_FAIL_FAST on ${params.tag}: ${errStr}`);
-    }
-    if (!res?.error && usageObj.prompt_tokens === 0 && usageObj.completion_tokens === 0) {
-      throw new Error(`ZERO_TOKEN_FAIL_FAST on ${params.tag}`);
-    }
-
-    const cost = computeActualCallUsd(params.spec, usageObj);
     cumulativeUsd += cost.usd;
     callLog.push({
       tag: params.tag,
@@ -891,7 +932,7 @@ async function main() {
       prompt_tokens: usageObj.prompt_tokens,
       cached_tokens: usageObj.cached_tokens,
       completion_tokens: usageObj.completion_tokens,
-      error: res?.error ?? null,
+      error: errVal,
     });
     fs.writeFileSync(
       manifestPath,
@@ -912,6 +953,15 @@ async function main() {
       ),
       'utf8',
     );
+
+    if (errVal) {
+      const errStr = String(errVal);
+      if (isAuthFailureError(errStr)) throw new Error(`AUTH_FAIL_FAST on ${params.tag}: ${errStr}`);
+      if (isCreditExhaustedError(errStr)) throw new Error(`CREDIT_FAIL_FAST on ${params.tag}: ${errStr}`);
+    }
+    if (!errVal && usageObj.prompt_tokens === 0 && usageObj.completion_tokens === 0) {
+      throw new Error(`ZERO_TOKEN_FAIL_FAST on ${params.tag}`);
+    }
     return { rawText, usd: cost.usd, usage: usageObj };
   };
 
