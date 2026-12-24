@@ -1,0 +1,173 @@
+## new LIVE_OFF
+switch fn false
+B3 judge a3a8877d has fact field rule: false
+B3 central_enforcer b2db8f0e has fact field rule: false
+B3 final_oversight b3d5574b has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+STAMP spark sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP spark sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+STAMP sol sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP sol sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none
+STAMP chatgpt sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP chatgpt sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+ENF central_enforcer defects none reached true entered 1 not_entered none
+ENF central_enforcer defects none reached false entered 1 not_entered none
+ENF final_oversight defects none reached true entered 1 not_entered none
+ENF final_oversight defects none reached false entered 1 not_entered none
+## new WF_ONLY
+switch fn false
+B3 judge a3a8877d has fact field rule: false
+B3 central_enforcer b2db8f0e has fact field rule: false
+B3 final_oversight b3d5574b has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+STAMP spark sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP spark sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+STAMP sol sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP sol sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none
+STAMP chatgpt sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP chatgpt sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+ENF central_enforcer defects none reached true entered 1 not_entered none
+ENF central_enforcer defects none reached false entered 1 not_entered none
+ENF final_oversight defects none reached true entered 1 not_entered none
+ENF final_oversight defects none reached false entered 1 not_entered none
+## new FACT_ON
+switch fn true
+B3 judge f7d93dcb has fact field rule: true
+B3 central_enforcer 8733031d has fact field rule: true
+B3 final_oversight 52b25149 has fact field rule: true
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark OVERRIDE_FORM_V2_DEFECT
+STAMP spark sendback done true missing true status undefined -> DEFENDER WINS chal conceded 2 | GROUND NOT SHOWN (spark): OVERRIDE of keystone LINK CK failed form check: fact does not ma
+STAMP spark sendback done false missing undefined status HELD_SENDBACK_FAILED -> DEFENDER WINS chal conceded 1 | HELD: SEND-BACK CALL FAILED (spark): send-back call did not complete for this OVERRIDE ("t
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol OVERRIDE_FORM_V2_DEFECT
+STAMP sol sendback done true missing true status undefined -> DEFENDER WINS chal conceded 2 | GROUND NOT SHOWN (sol): OVERRIDE of keystone LINK CK failed form check: fact does not matc
+STAMP sol sendback done false missing undefined status HELD_SENDBACK_FAILED -> DEFENDER WINS chal conceded 1 | HELD: SEND-BACK CALL FAILED (sol): send-back call did not complete for this OVERRIDE ("tha
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt OVERRIDE_FORM_V2_DEFECT
+STAMP chatgpt sendback done true missing true status undefined -> DEFENDER WINS chal conceded 2 | GROUND NOT SHOWN (chatgpt): OVERRIDE of keystone LINK CK failed form check: fact does not 
+STAMP chatgpt sendback done false missing undefined status HELD_SENDBACK_FAILED -> DEFENDER WINS chal conceded 1 | HELD: SEND-BACK CALL FAILED (chatgpt): send-back call did not complete for this OVERRIDE (
+ENF central_enforcer defects OVERRIDE_FORM_V2_DEFECT reached true entered 0 not_entered CK:NOT_ENTERED:NOT ENTERED: OVERRIDE DOES NOT STATE THE FACT
+ENF central_enforcer defects OVERRIDE_FORM_V2_DEFECT reached false entered 0 not_entered CK:HELD_SENDBACK_FAILED:HELD: SEND-BACK CALL FAILED
+ENF final_oversight defects OVERRIDE_FORM_V2_DEFECT reached true entered 0 not_entered CK:NOT_ENTERED:NOT ENTERED: OVERRIDE DOES NOT STATE THE FACT
+ENF final_oversight defects OVERRIDE_FORM_V2_DEFECT reached false entered 0 not_entered CK:HELD_SENDBACK_FAILED:HELD: SEND-BACK CALL FAILED
+## new FACT_NO_LAYERS
+switch fn false
+B3 judge a3a8877d has fact field rule: false
+B3 central_enforcer b2db8f0e has fact field rule: false
+B3 final_oversight b3d5574b has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+STAMP spark sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP spark sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+STAMP sol sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP sol sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none
+STAMP chatgpt sendback done true missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+STAMP chatgpt sendback done false missing undefined status undefined -> DEFENDER WINS chal conceded 1 | 
+ENF central_enforcer defects none reached true entered 1 not_entered none
+ENF central_enforcer defects none reached false entered 1 not_entered none
+ENF final_oversight defects none reached true entered 1 not_entered none
+ENF final_oversight defects none reached false entered 1 not_entered none
+MATCH "“that Mary is of the house of David”" true
+MATCH "‘that Mary is of the house of David’" true
+MATCH "“that Mary is of the house of David.”" true
+MATCH "\"that Mary is of the house of David\"." true
+MATCH "“that Mary is of the house of David”." true
+MATCH "that Mary is of the house of David" true
+MATCH "that Mary is of the house of David." true
+MATCH " THAT MARY IS OF THE HOUSE OF DAVID " true
+MATCH "that Mary descends from David" false
+MATCH "Mary is of the house of David" false
+MATCH "that Mary is of the house of David by Nathan" false
+MATCH "" false
+MATCH "." false
+MATCH "\"\"." false
+MATCH two true true one of two: false
+LINK CK: the entry names this fact: "that Mary is of the house of David". Your OVERRIDE does not state it. Give your answer again, AGREE or OVERRIDE. An OVERRIDE has `fact`, the fact copied exactly, and quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side's own answer to the topic set aside; or the words of that side's line that show it does not affirm the row. Your vote stays your own. If your answer to this message is an OVERRIDE that still does not state the fact, it does not undo the concede on your sheet.
+LINK CK: the entry names these facts: "A" and "B". Your OVERRIDE does not state both. Give your answer again, AGREE or OVERRIDE. An OVERRIDE has `fact`, the fact copied exactly, and quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side's own answer to the topic set aside; or the words of that side's line that show it does not affirm the row. Where the entry names two facts, `fact` holds both, and your layers answer each. If your answer to this message is an OVERRIDE that still does not state the fact, it is not entered, and the concede stands.
