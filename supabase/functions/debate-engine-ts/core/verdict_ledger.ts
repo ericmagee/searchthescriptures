@@ -285,6 +285,18 @@ export interface VerdictLedger {
   answer_checks: LedgerAnswerCheck[];
   collisions: LedgerCollisionEntry[];
   parse_defects?: LedgerDefect[];
+  /** Sheet given in parts (`JUDGE_SHEET_IN_PARTS_ENABLED`): each change of an earlier grade that the judge asked for. */
+  sheet_part_changes?: SheetPartChange[];
+}
+
+export interface SheetPartChange {
+  kind: 'link' | 'answer_check';
+  id: string;
+  from: string;
+  to: string;
+  why: string;
+  taken: boolean;
+  reason?: string;
 }
 
 export interface SideBreakdown {
@@ -2837,6 +2849,30 @@ export function validateWeighFirstCollision(
   return out;
 }
 
+/** The collisions of a sheet whose pressed verse is `verse`. */
+export function collisionsAtVerse(
+  verse: string,
+  collisions: LedgerCollisionEntry[] | null | undefined,
+  checklist?: CanonicalChecklist | null,
+): LedgerCollisionEntry[] {
+  const refNorm = normVerseRef(verse);
+  if (!refNorm) return [];
+  const colClById = new Map((checklist?.collisions || []).map(x => [x.id.trim().toUpperCase(), x]));
+  return (collisions || []).filter(col => {
+    const cCl = colClById.get(col.id.trim().toUpperCase());
+    const colVerseNorms = new Set<string>();
+    for (const v of [col.verse, col.pressed_verse || '', ...(cCl?.verses || [])]) {
+      for (const r of extractAllCanonicalKjvRefs(v)) {
+        const n = normVerseRef(`${r.book} ${r.chapter}:${r.verse}`);
+        if (n) colVerseNorms.add(n);
+      }
+      const nDirect = normVerseRef(v);
+      if (nDirect) colVerseNorms.add(nDirect);
+    }
+    return colVerseNorms.has(refNorm);
+  });
+}
+
 /**
  * Commit 8 Draft 7 (`be9f32056` s3.4, #5992/#5993): form-only validation on EVERY answer check.
  * - Enforces `rows_answered` on EVERY `MISSES` (on-collision and off-collision) when printedRows > 0.
@@ -2876,22 +2912,8 @@ export function validateWeighFirstAnswerCheck(
 
   // s3.4: collision-verse cross-check ONLY at verses that are also a collision's pressed verse.
   if (acRefNorm && (ac.grade === 'MEETS' || ac.grade === 'MISSES')) {
-    const colClById = new Map(
-      (checklist?.collisions || []).map(x => [x.id.trim().toUpperCase(), x]),
-    );
     const sideRulings: MeaningRuling[] = [];
-    for (const col of collisions || []) {
-      const cCl = colClById.get(col.id.trim().toUpperCase());
-      const colVerseNorms = new Set<string>();
-      for (const v of [col.verse, col.pressed_verse || '', ...(cCl?.verses || [])]) {
-        for (const r of extractAllCanonicalKjvRefs(v)) {
-          const n = normVerseRef(`${r.book} ${r.chapter}:${r.verse}`);
-          if (n) colVerseNorms.add(n);
-        }
-        const nDirect = normVerseRef(v);
-        if (nDirect) colVerseNorms.add(nDirect);
-      }
-      if (!colVerseNorms.has(acRefNorm)) continue;
+    for (const col of collisionsAtVerse(ac.verse, collisions, checklist)) {
       const m = (col.meanings || []).find(x => x.side === ac.side);
       if (m && !isMeaningNotShown(m) && m.ruling) {
         sideRulings.push(m.ruling);
@@ -4106,11 +4128,21 @@ export function renderLedgerMarkdown(
     return parts.join(' | ');
   };
 
+  const fmtPartChange = (kind: SheetPartChange['kind'], id: string): string =>
+    (ledger.sheet_part_changes || [])
+      .filter(ch => ch.kind === kind && ch.id === id.trim().toUpperCase())
+      .map(ch =>
+        ch.taken
+          ? ` -- CHANGED FROM ${ch.from} TO ${ch.to}: ${ch.why}`
+          : ` -- CHANGE NOT TAKEN${ch.to ? ` (${ch.to})` : ''}: ${ch.reason || ''}`,
+      )
+      .join('');
+
   const linkLines = (ledger.links || []).map(l => {
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
     const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const tail = [l.reason, fmtLayers(l.layers)].filter(Boolean).join(' -- ');
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${tail ? ` -- ${tail}` : ''}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {
@@ -4147,7 +4179,7 @@ export function renderLedgerMarkdown(
         ? ` -- ${a.weigh_first_lacks.join(' -- ')}`
         : '';
     const lay = fmtLayers(a.layers);
-    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
   });
 
   const colLines = (ledger.collisions || []).map(c => {
@@ -5529,7 +5561,7 @@ export interface ParsedTempLayerStatementReply {
   }>;
 }
 
-function readTempStatementEnv(
+export function readTempStatementEnv(
   key: string,
   envOverride?: Record<string, string | undefined>,
 ): string | undefined {
@@ -6896,6 +6928,8 @@ function endOfJsonValue(text: string, start: number): number {
 /** Reads the three item arrays of a reply; from a reply that is cut off, its whole items only. */
 function readSheetReplyArrays(raw: string): {
   arrays: Record<'links' | 'answer_checks' | 'collisions', unknown[]>;
+  answers: Record<'concede_answers' | 'statement_answers', unknown[]>;
+  changed: Record<string, unknown> | null;
   note: string | null;
 } {
   const arrays: Record<'links' | 'answer_checks' | 'collisions', unknown[]> = {
@@ -6903,18 +6937,30 @@ function readSheetReplyArrays(raw: string): {
     answer_checks: [],
     collisions: [],
   };
+  const answers: Record<'concede_answers' | 'statement_answers', unknown[]> = {
+    concede_answers: [],
+    statement_answers: [],
+  };
+  let changed: Record<string, unknown> | null = null;
+  const takeChanged = (v: unknown) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) changed = v as Record<string, unknown>;
+  };
+  const isAnswerKey = (k: string): k is 'concede_answers' | 'statement_answers' =>
+    k === 'concede_answers' || k === 'statement_answers';
   const isKey = (k: string): k is 'links' | 'answer_checks' | 'collisions' =>
     k === 'links' || k === 'answer_checks' || k === 'collisions';
   const notes: string[] = [];
   const noteOf = (key: string, v: unknown) => {
     if (typeof v === 'string' && v.trim()) notes.push(`${key}: ${v.trim()}`);
   };
-  const finish = () => ({ arrays, note: notes.length > 0 ? notes.join(' | ').slice(0, 500) : null });
+  const finish = () => ({ arrays, answers, changed, note: notes.length > 0 ? notes.join(' | ').slice(0, 500) : null });
 
   const obj = parseLooseJsonObject(raw);
   if (obj) {
     for (const [k, v] of Object.entries(obj)) {
       if (isKey(k)) arrays[k] = Array.isArray(v) ? v : [];
+      else if (isAnswerKey(k) && Array.isArray(v)) answers[k] = v;
+      else if (k === 'changed' && v && typeof v === 'object') takeChanged(v);
       else noteOf(k, v);
     }
     return finish();
@@ -6934,7 +6980,8 @@ function readSheetReplyArrays(raw: string): {
     const key = text.slice(i + 1, keyEnd);
     i = keyEnd + 1;
     skip(/[\s:]/);
-    if (isKey(key) && text[i] === '[') {
+    if ((isKey(key) || isAnswerKey(key)) && text[i] === '[') {
+      const list = isKey(key) ? arrays[key] : answers[key];
       i++;
       while (i < text.length) {
         skip(/[\s,]/);
@@ -6942,7 +6989,7 @@ function readSheetReplyArrays(raw: string): {
         const itemEnd = endOfJsonValue(text, i);
         if (itemEnd < 0) return finish();
         try {
-          arrays[key].push(JSON.parse(text.slice(i, itemEnd + 1)));
+          list.push(JSON.parse(text.slice(i, itemEnd + 1)));
         } catch {
           // an item that is not valid JSON is not a whole item
         }
@@ -6954,6 +7001,13 @@ function readSheetReplyArrays(raw: string): {
       const valueEnd = endOfJsonValue(text, i);
       if (valueEnd < 0) break;
       if (text[i] === '"') noteOf(key, text.slice(i + 1, valueEnd));
+      else if (key === 'changed') {
+        try {
+          takeChanged(JSON.parse(text.slice(i, valueEnd + 1)));
+        } catch {
+          // not whole
+        }
+      }
       i = valueEnd + 1;
     } else {
       while (i < text.length && !/[,}\]]/.test(text[i])) i++;
@@ -7047,6 +7101,84 @@ export function applyUnfinishedSheetReply(params: {
     still_missing,
     reply_note: note,
   };
+}
+
+export type SheetRawEntry = Record<string, unknown>;
+
+export interface SheetReplyItems {
+  /** The entry of each asked item with one grade that can be read, as the judge gave it, by item id. */
+  entries: Record<string, SheetRawEntry>;
+  missing: UnfinishedSheetItem[];
+  /** Ids in the reply that were not asked for. They are not taken. */
+  not_asked_ids: string[];
+  concede_answers: unknown[];
+  statement_answers: unknown[];
+  changed: Record<string, unknown> | null;
+  note: string | null;
+}
+
+const SHEET_ARRAY_OF_KIND = { link: 'links', answer_check: 'answer_checks', collision: 'collisions' } as const;
+
+/** The grade and layers of one entry as the live reading of a sheet reads them, or null when it has no grade. */
+export function readSheetEntry(
+  item: UnfinishedSheetItem,
+  entry: SheetRawEntry,
+  checklist: CanonicalChecklist,
+): { grade: string; layers?: FourLayers; collision?: LedgerCollisionEntry } | null {
+  const sheet = { links: [], answer_checks: [], collisions: [], [SHEET_ARRAY_OF_KIND[item.kind]]: [entry] };
+  const parsed = parseJudgeLedgerJson(JSON.stringify(sheet), checklist, { noDefaultGradeOnInvalid: true });
+  if (!parsed) return null;
+  const link = item.kind === 'link' ? parsed.links[0] : undefined;
+  const other = item.kind === 'answer_check' ? parsed.answer_checks[0] : parsed.collisions[0];
+  const grade = String(link ? link.status : (other?.grade ?? ''));
+  if (!grade || grade === 'UNREADABLE') return null;
+  return {
+    grade,
+    layers: (link ?? other)?.layers,
+    ...(item.kind === 'collision' ? { collision: parsed.collisions[0] } : {}),
+  };
+}
+
+/** An entry under the id, side and verse of the shared checklist, never those of the reply. */
+export function underChecklistItem(item: UnfinishedSheetItem, entry: SheetRawEntry): SheetRawEntry {
+  return {
+    ...entry,
+    id: item.id,
+    ...(item.side ? { [item.kind === 'collision' ? 'target_side' : 'side']: item.side } : {}),
+    ...(item.verse ? { verse: item.verse } : {}),
+  };
+}
+
+/** Sheet given in parts: takes from a reply only the items asked for, each with one grade that can be read. */
+export function readSheetReplyItems(
+  rawReply: string,
+  asked: UnfinishedSheetItem[],
+  checklist: CanonicalChecklist,
+): SheetReplyItems {
+  const { arrays, answers, changed, note } = readSheetReplyArrays(rawReply);
+  const isEntry = (x: unknown): x is SheetRawEntry => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+  const entries: Record<string, SheetRawEntry> = {};
+  const missing: UnfinishedSheetItem[] = [];
+  for (const item of asked) {
+    const given = arrays[SHEET_ARRAY_OF_KIND[item.kind]]
+      .filter(isEntry)
+      .filter(x => sheetItemId(x.id) === item.id)
+      .map(x => underChecklistItem(item, x))
+      .map(x => ({ entry: x, grade: readSheetEntry(item, x, checklist)?.grade ?? '' }))
+      .filter(x => x.grade);
+    if (new Set(given.map(x => x.grade)).size === 1) entries[item.id] = given[given.length - 1].entry;
+    else missing.push(item);
+  }
+  const askedIds = new Set(asked.map(a => a.id));
+  const not_asked_ids = [
+    ...new Set(
+      [...arrays.links, ...arrays.answer_checks, ...arrays.collisions]
+        .filter(isEntry)
+        .map(x => sheetItemId(x.id))
+        .filter(id => id && !askedIds.has(id)),
+    ),
+  ];
+  return { entries, missing, not_asked_ids, ...answers, changed, note };
 }
 
 export function resolveJudgesLayersRuleConfig(

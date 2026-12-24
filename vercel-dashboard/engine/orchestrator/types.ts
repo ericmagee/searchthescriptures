@@ -20,6 +20,7 @@ import type {
   TempLayerStatementsRequestOptions,
   VerdictLedger,
 } from '../core/verdict_ledger.ts';
+import type { SheetPartsState } from '../core/sheet_parts.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
 import type { DebateExitInterviewSummary, JudgeExitInterviewRecord } from '../core/exit_interview.ts';
 import type { GuardRowLike } from '../core/round_audit.ts';
@@ -444,13 +445,26 @@ export interface JudgeSeatOutcome {
   not_counted_unfinished_sheet_line?: string | null;
   /** Second judging stopped before its layers send-back so that the unfinished sheet is asked for in its own step. */
   second_judging_tail_pending?: boolean;
+  /** Sheet in parts (`JUDGE_SHEET_IN_PARTS_ENABLED`, default OFF): the parts asked for so far. Gone once the sheet is joined. */
+  sheet_parts?: SheetPartsState | null;
+  /** The same for a second judging, whose first sheet stays on this outcome until the second is joined. */
+  second_sheet_parts?: {
+    state: SheetPartsState;
+    statement: JudgeStatementEntry[];
+    acknowledgment: JudgeAcknowledgmentItem[];
+  } | null;
+  /** This sheet was joined from parts: a fault is sent back for the items at fault alone. */
+  sheet_given_in_parts?: boolean;
   /** Commit 7 (`exit_interview_w1_d3.md`): post-verdict judge exit interview record (never alters votes/grades). */
   exit_interview?: JudgeExitInterviewRecord | null;
 }
 
 export interface UnfinishedSheetReport {
-  /** `RETRY_CALL`: the first call gave no reply and is made once more in a further step. `DONE`: asked, no more asks. */
-  status: 'RETRY_CALL' | 'DONE';
+  /**
+   * `RETRY_CALL`: the first call gave no reply and is made once more in a further step. `DONE`: asked, no more asks.
+   * `ASKED_IN_PARTS`: the one further ask was made for a part of the sheet; the sheet is not counted, with no call.
+   */
+  status: 'RETRY_CALL' | 'DONE' | 'ASKED_IN_PARTS';
   asked_ids: string[];
   filled_ids: string[];
   still_missing_ids: string[];

@@ -172,6 +172,14 @@ import { routeBatchRestItem } from '../core/r398.ts';
 import { parseSendBackReply, sweepDuplicateGroundMarkersInText, type SendBackItemSpec } from '../core/sendback.ts';
 import { md5Hex } from '../core/text_utils.ts';
 import {
+  joinSheetParts,
+  judgeSheetInPartsEnabled,
+  startSheetParts,
+  takeSheetPartReply,
+  ungradedOfPart,
+  type SheetPartsState,
+} from '../core/sheet_parts.ts';
+import {
   applyUnfinishedSheetReply,
   buildUnfinishedSheetNotCountedLine,
   dropConflictingDuplicateGrades,
@@ -221,6 +229,8 @@ import {
   resolveTempLayerStatementsConfig,
   resolveValidatedReconAcceptGrade,
   stampUnresolvedWeighFirstLacks,
+  collisionsAtVerse,
+  validateWeighFirstCollision,
   stripLeadingPsalmTitle,
   stripStatementOptionalVerseBrackets,
   TEMP_LAYER_STATEMENT_L4_MAX_CHARS,
@@ -275,6 +285,7 @@ import {
   buildRereadMessages,
   buildSendBackUserPrompt,
   buildStatementRetryUserPrompt,
+  buildSheetPartUserPrompt,
   buildUnfinishedSheetUserPrompt,
   buildVerdictLedgerJudgeMessages,
   formatPhase2Call1AckDefectLine,
@@ -2149,6 +2160,244 @@ export async function parseAndValidateWaveBjPass1(
   };
 }
 
+/** Sheet in parts: own switch, and only with the unfinished sheet switch ON and in two-call mode. */
+function newSheetParts(
+  cp: DebateCheckpoint,
+  base: SheetPartsState['base'] = null,
+): SheetPartsState | null {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!judgeSheetInPartsEnabled() || !unfinishedSheetNotCountedEnabled() || !isPhase2TwoCallActive(dashCfg)) return null;
+  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  return startSheetParts(checklist, judgesWeighFirstOverrideEnabled(), base);
+}
+
+/**
+ * Sheet in parts: ONE call for one judge. It gives back the state for the next step, or the outcome once every part
+ * is whole (joined and checked once, as one reply is) or once a part stays unfinished after its one further ask, or
+ * the reason of a failed judge after two calls without a reply.
+ */
+async function runSheetPartsStep(
+  cp: DebateCheckpoint,
+  j: JudgeSeatOutcome,
+  seatCfg: ModelSeatConfig,
+  transports: OrchestratorTransports,
+  state: SheetPartsState,
+  opts: { stage: string; convKey: string; call2Prompt: string; stepDeadlineMs: number },
+): Promise<{
+  state: SheetPartsState;
+  outcome: JudgeSeatOutcome | null;
+  failed: string | null;
+  costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
+}> {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const phase2Active = isPhase2JudgesActive(dashCfg);
+  const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
+  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  const costs: CallCostEntry[] = [];
+  const logs: EnforcerLogEntry[] = [];
+  const part = state.parts[state.index];
+  const label = `PART ${state.index + 1} OF ${state.parts.length}`;
+
+  // Weigh first ON: a ruling and its grade that differ are sent back before a later part leans on them.
+  const rulingDefects = async (st: SheetPartsState): Promise<LedgerDefect[]> => {
+    const ledger = parseJudgeLedgerJson(joinSheetParts(st, checklist), checklist, { noDefaultGradeOnInvalid: true });
+    if (!ledger) return [];
+    const hydrated = await hydrateWaveBjKjvMap(cp, [ledger], transports);
+    const inPart = new Set(part.items.map(i => i.id));
+    return ledger.collisions
+      .filter(c => inPart.has(c.id.trim().toUpperCase()))
+      .flatMap(c => validateWeighFirstCollision(c, cp.rounds, checklist, hydrated.kjvMap));
+  };
+
+  const defects = state.ask === 'RULINGS' ? await rulingDefects(state) : [];
+  const asked =
+    state.ask === 'PART'
+      ? part.items
+      : state.ask === 'SHORT'
+        ? ungradedOfPart(state)
+        : part.items.filter(i => state.rulings_asked_ids.includes(i.id));
+  const words =
+    state.ask === 'PART'
+      ? buildSheetPartUserPrompt(state, checklist)
+      : state.ask === 'SHORT'
+        ? buildUnfinishedSheetUserPrompt(asked, phase2Active, n5Active)
+        : buildVerdictLedgerRetryUserPrompt(defects, phase2Active, { n5Active, onlyItemsAtFault: true });
+  const prompt = state.index === 0 && state.ask === 'PART' ? `${opts.call2Prompt}\n\n${words}` : words;
+  const base = state.base ?? j.conversation_messages ?? [];
+  const msgs = [...base, ...state.tail, { role: 'user', content: prompt }];
+  const callStage =
+    `${opts.stage}_PART${state.index + 1}` +
+    (state.ask === 'PART' ? '' : `_${state.ask}`) +
+    (state.call_failed ? '_RETRY' : '');
+
+  let rawReply = '';
+  let callError: string | null = null;
+  const t0 = Date.now();
+  try {
+    const res = await transports.llm.call({
+      stage: callStage,
+      seat: seatCfg.seat,
+      fam: seatCfg.fam,
+      model: seatCfg.api_model,
+      max_tokens: seatMaxTokens(seatCfg),
+      timeout_ms: PANEL_PRIMARY_CALL_TIMEOUT_MS,
+      stepDeadlineMs: opts.stepDeadlineMs,
+      cache_key: opts.convKey,
+      conv_id: opts.convKey,
+      messages: msgs,
+    });
+    costs.push(toCallCostEntry(callStage, seatCfg.seat, seatCfg.api_model, res));
+    rawReply = String(res.text || '');
+    if (!rawReply.trim()) callError = 'empty reply';
+  } catch (err) {
+    callError = err instanceof Error ? err.message : String(err);
+    costs.push(toFailedCallCostEntry(callStage, seatCfg.seat, seatCfg.api_model, Date.now() - t0, callError));
+  }
+
+  const pushLog = (cure_status: string, cure_reason: string): void => {
+    logs.push({
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+      judge_model: seatCfg.api_model,
+      kind: 'sendback',
+      rule: 'SHEET-IN-PARTS',
+      item: `${label}${state.ask === 'PART' ? '' : ` ${state.ask}`}: ${asked.map(a => a.id).join(',')}`.slice(0, 200),
+      cure_status,
+      cure_reason,
+      ...cutEnforcerLogPrompt(words),
+      ...(callError ? { reply_error: callError } : cutEnforcerLogReply(rawReply)),
+      at: new Date().toISOString(),
+    });
+  };
+  const goOn = (st: SheetPartsState) => ({ state: st, outcome: null, failed: null, costs, logs });
+
+  let next: SheetPartsState;
+  if (callError !== null) {
+    if (state.ask !== 'RULINGS') {
+      if (!state.call_failed) {
+        pushLog('NO_REPLY_ASK_AGAIN', `The call gave no reply and is made once more in a further step: ${callError}`);
+        return goOn({ ...state, call_failed: true });
+      }
+      const failed = `NOT COMPLETE: ${label} of the sheet failed twice (${callError.slice(0, 180)})`;
+      pushLog('NOT_COMPLETE', failed);
+      return { ...goOn(state), failed };
+    }
+    // As with the live send-back for these faults: without a reply the grades stand as cast.
+    next = { ...state };
+  } else {
+    next = takeSheetPartReply(state, rawReply, asked, checklist, cp.rounds);
+    next.tail = [...state.tail, { role: 'user', content: prompt }, { role: 'assistant', content: rawReply }];
+  }
+
+  const missing = ungradedOfPart(next);
+  pushLog(
+    missing.length === 0 ? 'FILLED' : state.ask === 'PART' ? 'ASK_AGAIN' : 'NOT_COUNTED_UNFINISHED_SHEET',
+    `asked=${asked.length}, still_missing=${missing.map(m => m.id).join(',') || 'none'}` +
+      (next.notes.length > state.notes.length ? ` | ${next.notes.slice(state.notes.length).join(' | ')}` : ''),
+  );
+  const thread = [...base, ...next.tail];
+  const sealedStmt = cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ?? j.judge_statement ?? null;
+  const joined = joinSheetParts(next, checklist);
+  const withChanges = (ledger: VerdictLedger): VerdictLedger =>
+    next.changes.length > 0 ? { ...ledger, sheet_part_changes: next.changes } : ledger;
+
+  if (missing.length > 0) {
+    if (state.ask === 'PART') return goOn({ ...next, ask: 'SHORT' });
+    // Asked once more and still unfinished: no further part is asked; the sheet is printed and not counted.
+    const ledger = parseJudgeLedgerJson(joined, checklist, { noDefaultGradeOnInvalid: true })!;
+    const stillIds = missing.map(m => m.id);
+    return {
+      ...goOn(next),
+      outcome: {
+        ...buildWaveBjSeatOutcome(cp, seatCfg, j.role, withChanges(ledger), thread, 'stop', { judge_statement: sealedStmt }),
+        sheet_given_in_parts: true,
+        unfinished_sheet: {
+          status: 'ASKED_IN_PARTS',
+          asked_ids: asked.map(a => a.id),
+          filled_ids: asked.map(a => a.id).filter(id => !stillIds.includes(id)),
+          still_missing_ids: stillIds,
+          reply_note: next.notes.length > 0 ? next.notes.join(' | ').slice(0, 500) : null,
+          raw_reply: rawReply,
+        },
+      },
+    };
+  }
+
+  if (part.kind === 'collisions' && next.collisions_first && state.ask !== 'RULINGS') {
+    const differ = await rulingDefects(next);
+    if (differ.length > 0) {
+      const ids = [...new Set(differ.map(d => String(d.item_id).trim().toUpperCase()))];
+      return goOn({ ...next, ask: 'RULINGS', rulings_asked_ids: ids });
+    }
+  }
+  if (next.index + 1 < next.parts.length) {
+    // The ids already sent back stay on the state, so that no ruling is sent back twice.
+    return goOn({ ...next, index: next.index + 1, ask: 'PART' });
+  }
+
+  const evaluated = await parseAndValidateWaveBjPass1(cp, seatCfg, j.role, joined, thread, transports, opts.stage, 'stop');
+  if (evaluated.mode !== 'wave_bj') return { ...goOn(next), failed: 'the joined sheet could not be read' };
+  logs.push(...evaluated.logs);
+  if (!evaluated.ok) return { ...goOn(next), failed: evaluated.reason };
+  let outcome: JudgeSeatOutcome = { ...evaluated.outcome, conversation_messages: thread, sheet_given_in_parts: true };
+  if (outcome.verdict_ledger) {
+    const ledger = withChanges(outcome.verdict_ledger);
+    const pending = outcome.step2_pending_defects || [];
+    const isAsked = (d: LedgerDefect) =>
+      isWeighFirstFormDefect(d) && next.rulings_asked_ids.includes(String(d.item_id).trim().toUpperCase());
+    const alreadyAsked = pending.filter(isAsked);
+    if (alreadyAsked.length > 0) stampUnresolvedWeighFirstLacks(ledger, alreadyAsked);
+    // A grade and a ruling at one verse that differ stand in two parts: the fault names both, and either may be corrected.
+    const nameBoth = (d: LedgerDefect): LedgerDefect => {
+      const ac = d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER' ? ledger.answer_checks.find(a => a.id === d.item_id) : null;
+      const cols = ac
+        ? collisionsAtVerse(ac.verse, ledger.collisions, checklist).filter(c => (c.meanings || []).some(m => m.side === ac.side))
+        : [];
+      return cols.length > 0 ? { ...d, reason: `${d.reason}; ${cols.map(c => `Collision ${c.id} (${c.verse})`).join('; ')}` } : d;
+    };
+    const left = pending.filter(d => !isAsked(d)).map(nameBoth);
+    outcome =
+      left.length > 0
+        ? { ...outcome, verdict_ledger: ledger, step2_pending_defects: left, drv_uncured: left.length }
+        : {
+            ...outcome,
+            ...buildWaveBjSeatOutcome(cp, seatCfg, j.role, ledger, thread, 'stop', {
+              judge_statement: outcome.judge_statement ?? sealedStmt,
+              statement_defects: outcome.statement_defects,
+            }),
+          };
+  }
+  return { ...goOn(next), outcome };
+}
+
+/** The fields that Call 1 left on the seat, carried onto the outcome of its sheet as the one-reply path carries them. */
+function carryCall1Fields(
+  j: JudgeSeatOutcome,
+  outcome: JudgeSeatOutcome,
+  sealedStmt: JudgeStatementEntry[],
+): JudgeSeatOutcome {
+  return {
+    ...outcome,
+    judge_statement: sealedStmt.length > 0 ? sealedStmt : outcome.judge_statement,
+    phase2_call1_ack: j.phase2_call1_ack,
+    phase2_call1_ack_missing: j.phase2_call1_ack_missing,
+    ...(j.phase2_call1_ack_defects !== undefined ? { phase2_call1_ack_defects: j.phase2_call1_ack_defects } : {}),
+    phase2_call1_sendback_pass: j.phase2_call1_sendback_pass,
+    ...(j.phase2_violations ? { phase2_violations: j.phase2_violations } : {}),
+    ...(outcome.verdict_ledger
+      ? {
+          verdict_ledger: {
+            ...outcome.verdict_ledger,
+            ...(j.phase2_call1_ack && j.phase2_call1_ack.length > 0 ? { dashboard_acknowledgment: j.phase2_call1_ack } : {}),
+            ...(sealedStmt.length > 0 ? { statement: sealedStmt } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`): executes 1 bounded Step-2 retry in its OWN fresh `720s` step
  * for any seat with `step2_pending_defects`, preserving `step2_retry_raw_text`, `call_costs`, and `enforcer_log`.
@@ -2206,9 +2455,11 @@ export async function runWaveBjStep2RetryInFreshStep(
             dashCfg,
           )
         : buildVerdictLedgerRetryUserPrompt(j.step2_pending_defects, phase2Active, {
-            includeConcedeAnswers: hasConcedeDefects || dashCfg.concedeByCountEnabled,
-            includeStatementAnswers: hasStatementDefects || dashCfg.statementHeldAgainstGradesEnabled,
+            includeConcedeAnswers: hasConcedeDefects || (!j.sheet_given_in_parts && dashCfg.concedeByCountEnabled),
+            includeStatementAnswers:
+              hasStatementDefects || (!j.sheet_given_in_parts && dashCfg.statementHeldAgainstGradesEnabled),
             n5Active,
+            ...(j.sheet_given_in_parts ? { onlyItemsAtFault: true } : {}),
           });
       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
       const rT0 = Date.now();
@@ -2284,6 +2535,20 @@ export async function runWaveBjStep2RetryInFreshStep(
                 ...(partialStmtAns ? { statement_answers: partialStmtAns } : {}),
               };
             }
+          }
+          if (parsedRetry && j.sheet_given_in_parts) {
+            // Only the items at fault were asked for: an item that no fault names keeps its grade.
+            const named = new Set(
+              j.step2_pending_defects!
+                .flatMap(d => `${d.item_id} ${d.reason} ${d.send_line || ''}`.toUpperCase().match(/\b(?:[DC](?:\d+|K)|[VP]\d+)\b/g) || []),
+            );
+            const isNamed = (x: { id: string }) => named.has(x.id.trim().toUpperCase());
+            parsedRetry = {
+              ...parsedRetry,
+              links: parsedRetry.links.filter(isNamed),
+              answer_checks: parsedRetry.answer_checks.filter(isNamed),
+              collisions: parsedRetry.collisions.filter(isNamed),
+            };
           }
           if (parsedRetry) {
             if (unfinishedSheetOn) parsedRetry = dropConflictingDuplicateGrades(parsedRetry);
@@ -3646,8 +3911,68 @@ export async function runSecondJudgingForUnlayeredOutcomes(
       let seatCp: DebateCheckpoint = cpForSecondBuild;
       let secondCall1Stmt: JudgeStatementEntry[] | null = null;
       let secondCall1Ack: JudgeAcknowledgmentItem[] | null = null;
+      let partsOutcome: JudgeSeatOutcome | null = null;
 
-      if (twoCall) {
+      const seatCpWithCall1 = (stmt: JudgeStatementEntry[], ack: JudgeAcknowledgmentItem[]): DebateCheckpoint =>
+        cpForSecondBuild.bad_testimony_dashboard
+          ? {
+              ...cpForSecondBuild,
+              bad_testimony_dashboard: {
+                ...cpForSecondBuild.bad_testimony_dashboard,
+                phase2_sealed_statements: {
+                  ...(cpForSecondBuild.bad_testimony_dashboard.phase2_sealed_statements || {}),
+                  [j.seat]: stmt,
+                },
+                phase2_judge_acknowledgments: {
+                  ...(cpForSecondBuild.bad_testimony_dashboard.phase2_judge_acknowledgments || {}),
+                  [j.seat]: ack,
+                },
+              },
+            }
+          : cpForSecondBuild;
+      const secondCall2Prompt = (stmt: JudgeStatementEntry[]): string =>
+        buildPhase2JudgeCall2UserPrompt(stmt, {
+          ...dashCfg,
+          judgesLayersRuleEnabled: true,
+          judgesLeftOutLayersConsequenceEnabled: true,
+        });
+
+      if (j.second_sheet_parts) {
+        const { state, statement, acknowledgment } = j.second_sheet_parts;
+        secondCall1Stmt = statement;
+        secondCall1Ack = acknowledgment;
+        seatCp = seatCpWithCall1(statement, acknowledgment);
+        const step = await runSheetPartsStep(seatCp, j, seatCfg, transports, state, {
+          stage: `${stagePrefix}_SECOND_CALL2`,
+          convKey: cacheKey2,
+          call2Prompt: secondCall2Prompt(statement),
+          stepDeadlineMs,
+        });
+        addedCosts.push(...step.costs);
+        addedLogs.push(...step.logs);
+        if (step.failed) {
+          const heldReason = `NOT COMPLETE: second judging failed (${step.failed.slice(0, 180)})`;
+          return {
+            ...j,
+            second_sheet_parts: null,
+            removed: true,
+            layers_sendback_held: true,
+            not_counted_missing_layers: false,
+            not_counted_missing_layers_line: null,
+            framework_verdict: 'UNKNOWN',
+            verdict_tag: 'UNKNOWN',
+            engine_result_word: null,
+            derived_outcome: null,
+            raw_text: heldReason,
+            second_judging_used: true,
+            first_judging_sheet: firstSheet,
+            failed_stage: `${stagePrefix}_SECOND_CALL2`,
+            removed_reason: heldReason,
+          };
+        }
+        if (!step.outcome) return { ...j, second_sheet_parts: { state: step.state, statement, acknowledgment } };
+        partsOutcome = step.outcome;
+      } else if (twoCall) {
         const c1 = await callWithSingleRetry(`${stagePrefix}_SECOND_CALL1`, freshMsgs);
         if (!c1.ok) {
           const heldReason = `NOT COMPLETE: second judging Call 1 failed twice (${c1.error.slice(0, 180)})`;
@@ -3686,27 +4011,13 @@ export async function runSecondJudgingForUnlayeredOutcomes(
         const parsedAck = parsedC1?.dashboard_acknowledgment || [];
         secondCall1Stmt = sealedStmt;
         secondCall1Ack = parsedAck;
-        if (cpForSecondBuild.bad_testimony_dashboard) {
-          seatCp = {
-            ...cpForSecondBuild,
-            bad_testimony_dashboard: {
-              ...cpForSecondBuild.bad_testimony_dashboard,
-              phase2_sealed_statements: {
-                ...(cpForSecondBuild.bad_testimony_dashboard.phase2_sealed_statements || {}),
-                [j.seat]: sealedStmt,
-              },
-              phase2_judge_acknowledgments: {
-                ...(cpForSecondBuild.bad_testimony_dashboard.phase2_judge_acknowledgments || {}),
-                [j.seat]: parsedAck,
-              },
-            },
-          };
+        seatCp = seatCpWithCall1(sealedStmt, parsedAck);
+        const secondParts = newSheetParts(seatCp, [...freshMsgs, { role: 'assistant', content: c1.text }]);
+        if (secondParts) {
+          // The parts are asked for in further steps; until they are joined, the first sheet stays as it is.
+          return { ...j, second_sheet_parts: { state: secondParts, statement: sealedStmt, acknowledgment: parsedAck } };
         }
-        const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, {
-          ...dashCfg,
-          judgesLayersRuleEnabled: true,
-          judgesLeftOutLayersConsequenceEnabled: true,
-        });
+        const call2Prompt = secondCall2Prompt(sealedStmt);
         threadBeforeGrade = [...freshMsgs, { role: 'assistant', content: c1.text }, { role: 'user', content: call2Prompt }];
         const c2 = await callWithSingleRetry(`${stagePrefix}_SECOND_CALL2`, threadBeforeGrade);
         if (!c2.ok) {
@@ -3781,20 +4092,23 @@ export async function runSecondJudgingForUnlayeredOutcomes(
         gradeFinishReason = cOne.finishReason;
       }
 
-      const eval2 = await parseAndValidateWaveBjPass1(
-        seatCp,
-        seatCfg,
-        j.role,
-        gradeReplyText,
-        threadBeforeGrade,
-        transports,
-        `${stagePrefix}_SECOND`,
-        gradeFinishReason,
-      );
-      for (const l of eval2.logs) addedLogs.push(l);
-      let secondOutcome: JudgeSeatOutcome | null = eval2.mode === 'wave_bj' && eval2.ok ? eval2.outcome : null;
+      const eval2 = partsOutcome
+        ? null
+        : await parseAndValidateWaveBjPass1(
+            seatCp,
+            seatCfg,
+            j.role,
+            gradeReplyText,
+            threadBeforeGrade,
+            transports,
+            `${stagePrefix}_SECOND`,
+            gradeFinishReason,
+          );
+      for (const l of eval2?.logs ?? []) addedLogs.push(l);
+      let secondOutcome: JudgeSeatOutcome | null =
+        partsOutcome ?? (eval2?.mode === 'wave_bj' && eval2.ok ? eval2.outcome : null);
       let parseFailDetail =
-        !secondOutcome && eval2.mode === 'wave_bj' && !eval2.ok ? String(eval2.reason || 'unreadable VerdictLedger') : '';
+        !secondOutcome && eval2?.mode === 'wave_bj' && !eval2.ok ? String(eval2.reason || 'unreadable VerdictLedger') : '';
 
       // WALL-17748 F3 + WALL-17751 #1 + WALL-17755 #5: when 2nd judging reply is unreadable,
       // retry ONCE; if still unreadable, mark NOT COMPLETE with its own reason and NO result word
@@ -3986,7 +4300,9 @@ function needsUnfinishedSheetAsk(cp: DebateCheckpoint, j: JudgeSeatOutcome): boo
 }
 
 function hasPendingSecondJudgingTail(outcomes: JudgeSeatOutcome[]): boolean {
-  return (outcomes || []).some(j => !j.removed && j.second_judging_tail_pending === true);
+  return (outcomes || []).some(
+    j => !j.removed && (j.second_judging_tail_pending === true || Boolean(j.second_sheet_parts)),
+  );
 }
 
 /**
@@ -4017,6 +4333,8 @@ export async function runUnfinishedSheetAskForOutcomes(
       if (!j.verdict_ledger || !needsUnfinishedSheetAsk(cp, j)) return j;
       const asked = findUngradedChecklistItems(j.verdict_ledger, checklist);
       const askedIds = asked.map(a => a.id);
+      // A sheet given in parts had its one further ask with the part: no call is made here.
+      const askedInParts = j.unfinished_sheet?.status === 'ASKED_IN_PARTS';
       const isRetry = j.unfinished_sheet?.status === 'RETRY_CALL';
       const callStage = isRetry ? `${stageLabel}_RETRY` : stageLabel;
       const seatCfg = findSeatConfig(cp, j.seat) || null;
@@ -4027,7 +4345,7 @@ export async function runUnfinishedSheetAskForOutcomes(
       const t0 = Date.now();
       let rawReply = '';
       let callError: string | null = null;
-      try {
+      if (!askedInParts) try {
         const res = await transports.llm.call({
           stage: callStage,
           seat: j.seat,
@@ -4063,7 +4381,7 @@ export async function runUnfinishedSheetAskForOutcomes(
           item: askedIds.join(',').slice(0, 200),
           cure_status,
           cure_reason,
-          ...cutEnforcerLogPrompt(prompt),
+          ...(askedInParts ? {} : cutEnforcerLogPrompt(prompt)),
           ...extra,
           at: new Date().toISOString(),
         });
@@ -4101,7 +4419,9 @@ export async function runUnfinishedSheetAskForOutcomes(
         };
       }
 
-      const applied = applyUnfinishedSheetReply({ ledger: j.verdict_ledger, checklist, asked, rawReply });
+      const applied = askedInParts
+        ? { ledger: j.verdict_ledger, filled: [], still_missing: asked, reply_note: j.unfinished_sheet?.reply_note ?? null }
+        : applyUnfinishedSheetReply({ ledger: j.verdict_ledger, checklist, asked, rawReply });
       const ledger = applied.ledger;
       const missing = applied.still_missing;
       const notCountedLine = missing.length > 0 ? buildUnfinishedSheetNotCountedLine(missing) : null;
@@ -4112,6 +4432,13 @@ export async function runUnfinishedSheetAskForOutcomes(
         still_missing_ids: missing.map(m => m.id),
         reply_note: applied.reply_note,
         raw_reply: rawReply,
+        ...(askedInParts
+          ? {
+              asked_ids: j.unfinished_sheet!.asked_ids,
+              filled_ids: j.unfinished_sheet!.filled_ids,
+              raw_reply: j.unfinished_sheet!.raw_reply,
+            }
+          : {}),
       };
 
       // Faults of form are not missing items. A whole sheet is checked again and its faults are handled as today.
@@ -4196,7 +4523,7 @@ export async function runUnfinishedSheetAskForOutcomes(
         engine_result_word: derived.result_word,
         drv_uncured: (unresolved || []).length,
         phase2_unresolved_step2_defects: unresolved,
-        conversation_messages: [...msgs, { role: 'assistant', content: rawReply }],
+        conversation_messages: askedInParts ? baseThread : [...msgs, { role: 'assistant', content: rawReply }],
         unfinished_sheet: report,
         ...(notCountedLine
           ? {
@@ -4247,7 +4574,7 @@ export async function stagePanelUnfinishedSheet(
     enforcer_log: [...cp.enforcer_log, ...res.logs],
     stage_cursor: res.updatedOutcomes.some(j => needsUnfinishedSheetAsk(cp, j))
       ? 'PANEL_UNFINISHED_SHEET'
-      : res.updatedOutcomes.some(j => j.second_judging_used === true)
+      : res.updatedOutcomes.some(j => j.second_judging_used === true || Boolean(j.second_sheet_parts))
         ? 'PANEL_LAYERS_SECOND_JUDGING'
         : 'PANEL_CURING',
   };
@@ -4346,7 +4673,9 @@ export async function stagePanelLayersSecondJudging(
     enforcer_log: [...cp.enforcer_log, ...secondRes.logs],
     stage_cursor: secondRes.updatedOutcomes.some(j => needsUnfinishedSheetAsk(cp, j))
       ? 'PANEL_UNFINISHED_SHEET'
-      : resolveNextAfterPanelLayers(cp, secondRes.updatedOutcomes),
+      : secondRes.updatedOutcomes.some(j => !j.removed && j.second_sheet_parts)
+        ? 'PANEL_LAYERS_SECOND_JUDGING'
+        : resolveNextAfterPanelLayers(cp, secondRes.updatedOutcomes),
   };
 }
 
@@ -10258,6 +10587,29 @@ export async function stagePanelJudgingCall2(
         ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
         ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
       });
+      const sheetParts = j.sheet_parts ?? newSheetParts(cp);
+      if (sheetParts) {
+        const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
+          stage: 'PANEL_JUDGING_CALL2',
+          convKey: `${cp.run_token}:judge:${j.seat}`,
+          call2Prompt,
+          stepDeadlineMs: stageDeadlineMs,
+        });
+        newCosts.push(...step.costs);
+        newLogs.push(...step.logs);
+        if (step.failed) {
+          failedCall2Slots.push({ idx, seat: j.seat, reason: step.failed });
+          return {
+            ...j,
+            sheet_parts: null,
+            removed: true,
+            parse_failed: true,
+            failed_stage: 'PANEL_JUDGING_CALL2',
+            removed_reason: step.failed,
+          };
+        }
+        return step.outcome ? carryCall1Fields(j, step.outcome, sealedStmt) : { ...j, sheet_parts: step.state };
+      }
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       const msgs = [...baseThread, { role: 'user', content: call2Prompt }];
       const slotT0 = Date.now();
@@ -10472,7 +10824,7 @@ export async function stagePanelJudgingCall2(
     panel_judgments: updatedOutcomes,
     call_costs: newCosts,
     enforcer_log: newLogs,
-    stage_cursor: 'PANEL_CURING',
+    stage_cursor: updatedOutcomes.some(o => !o.removed && o.sheet_parts) ? 'PANEL_JUDGING_CALL2' : 'PANEL_CURING',
   };
 }
 
@@ -17692,6 +18044,28 @@ export async function stageAltCure(
             ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
             ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
           });
+          const sheetParts = j.sheet_parts ?? newSheetParts(cp);
+          if (sheetParts) {
+            const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
+              stage: `${active.stage_name}_CALL2`,
+              convKey: `${cp.run_token}:judge:${j.seat}`,
+              call2Prompt,
+              stepDeadlineMs: altStepDeadlineMs,
+            });
+            addedCosts.push(...step.costs);
+            addedLogs.push(...step.logs);
+            if (step.failed) {
+              return {
+                ...j,
+                sheet_parts: null,
+                removed: true,
+                parse_failed: true,
+                failed_stage: `${active.stage_name}_CALL2`,
+                removed_reason: step.failed,
+              };
+            }
+            return step.outcome ? carryCall1Fields(j, step.outcome, sealedStmt) : { ...j, sheet_parts: step.state };
+          }
           const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
           const msgs = [...baseThread, { role: 'user', content: call2Prompt }];
           const slotT0 = Date.now();
@@ -17808,7 +18182,7 @@ export async function stageAltCure(
         active_alt_pass: {
           ...active,
           outcomes: updatedOutcomes,
-          wave_bj_phase: null,
+          wave_bj_phase: updatedOutcomes.some(o => !o.removed && o.sheet_parts) ? 'ALT_CALL2' : null,
         },
         stage_cursor: anyAlive ? 'ALT_CURE' : 'ALT_FINALIZE',
       };

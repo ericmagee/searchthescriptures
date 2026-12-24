@@ -68,7 +68,9 @@ import {
   type LedgerDefect,
   type OversightPendingFinding,
   type StatementDefect,
+  readSheetEntry,
 } from '../core/verdict_ledger.ts';
+import type { SheetPartsState } from '../core/sheet_parts.ts';
 import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
   POSTURE_FORM,
@@ -1400,6 +1402,8 @@ export function buildVerdictLedgerRetryUserPrompt(
     includeConcedeAnswers?: boolean;
     includeStatementAnswers?: boolean;
     n5Active?: boolean;
+    /** The sheet was given in parts: only the items at fault are asked for again. */
+    onlyItemsAtFault?: boolean;
   },
 ): string {
   // Rev 2 Item 4: when Phase II is active, strip all engine bracket tags (`[CONCEDE_ANSWER:...]`,
@@ -1427,9 +1431,26 @@ export function buildVerdictLedgerRetryUserPrompt(
     'STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:',
     list,
     '',
-    `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`) and nothing else. Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+    `${
+      opts?.onlyItemsAtFault
+        ? `Fix ONLY the mechanical/citation/schema defect(s) listed above. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`. Where the list has no item of a kind, that array is empty. Your other grades stay as given. Do not repeat them or change them.`
+        : `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`) and nothing else.`
+    } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
   ];
   return lines.join('\n');
+}
+
+/** One line for each item, in the form of the live request for ungraded items. */
+export function listSheetItems(items: UnfinishedSheetItem[]): string {
+  return items
+    .map(i =>
+      i.kind === 'link'
+        ? `Link ${i.id}`
+        : i.kind === 'answer_check'
+          ? `Answer check ${i.id} (${i.verse || ''})`
+          : `Collision ${i.id} (${i.verse || ''})`,
+    )
+    .join('\n');
 }
 
 /**
@@ -1441,15 +1462,7 @@ export function buildUnfinishedSheetUserPrompt(
   phase2Notice = false,
   n5Active?: boolean,
 ): string {
-  const list = items
-    .map(i =>
-      i.kind === 'link'
-        ? `Link ${i.id}`
-        : i.kind === 'answer_check'
-          ? `Answer check ${i.id} (${i.verse || ''})`
-          : `Collision ${i.id} (${i.verse || ''})`,
-    )
-    .join('\n');
+  const list = listSheetItems(items);
   const n5 = n5Active !== undefined ? n5Active : phase2Notice;
   return [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
@@ -1463,6 +1476,69 @@ export function buildUnfinishedSheetUserPrompt(
     'Grade every item in this list. Return one strict JSON object that holds only these items, each in the form required before, with its `layers`: `{"links":[...],"answer_checks":[...],"collisions":[...]}`. Where the list has no item of a kind, that array is empty.',
     'Your other grades stay as given. Do not repeat them or change them.',
     'If an item in this list has no grade after this reply, your sheet is not counted.',
+  ].join('\n');
+}
+
+/**
+ * Judge sheet in parts: the words of the present part (W1 draft 5 sections 2 and 3, git 97ba24680). The record,
+ * the rules and the reply form stand unchanged before them, in the same conversation.
+ */
+export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: CanonicalChecklist): string {
+  const n = state.parts.length;
+  const k = state.index + 1;
+  const part = state.parts[state.index];
+  const list = listSheetItems(part.items);
+  const given = state.parts.slice(0, state.index).flatMap(p => p.items);
+  const readGiven = (i: UnfinishedSheetItem) =>
+    state.entries[i.id] ? readSheetEntry(i, state.entries[i.id], checklist) : null;
+
+  if (part.kind === 'collisions' && !state.collisions_first) {
+    const grades = given.map(i => {
+      const e = readGiven(i);
+      return `${i.id}: ${e?.grade ?? ''}. l4: ${e?.layers?.l4 ?? ''}`;
+    });
+    return [
+      k === n
+        ? `YOUR SHEET IS ASKED FOR IN ${n} PARTS. THIS IS THE LAST PART. Your grades from the earlier parts, as you gave them:`
+        : `YOUR SHEET IS ASKED FOR IN ${n} PARTS. THIS IS PART ${k}. Your grades from the earlier parts, as you gave them:`,
+      ...grades,
+      '',
+      'The items of this part are:',
+      list,
+      '',
+      'Grade every collision in this list. Where the rules above ask for `concede_answers` or `statement_answers` that you have not yet given, give them here.',
+      'An earlier grade stays as given unless you change it here. To change one, give that item again in `changed`, whole, in its form, with its `layers` and with `why`: the words of the record, quoted, that decide the change.',
+      'Return one strict JSON object: `{"collisions":[...],"changed":{"links":[...],"answer_checks":[...]}}`. Where you change nothing, both arrays in `changed` are empty.',
+    ].join('\n');
+  }
+
+  const rulings =
+    part.kind === 'links' && state.collisions_first
+      ? given
+          .filter(i => i.kind === 'collision')
+          .map(i => {
+            const e = readGiven(i);
+            const sides = (e?.collision?.meanings || []).map(
+              m => `${m.side}: meaning: ${m.meaning} ruling: ${m.ruling ?? ''}`,
+            );
+            return [`${i.id}: verse: ${i.verse || ''}`, ...sides, `grade: ${e?.grade ?? ''}`].join(' | ');
+          })
+      : [];
+  return [
+    `YOUR SHEET IS ASKED FOR IN ${n} PARTS. THIS IS PART ${k}. Its items are:`,
+    list,
+    '',
+    ...(rulings.length > 0
+      ? [
+          'Your rulings from the first part, as you gave them, each at its own verse and at no other:',
+          ...rulings,
+          '',
+        ]
+      : []),
+    'Grade every item in this list, and no other. Where the rules above speak of every item of the checklist, they speak of your whole sheet, over all its parts. Where they ask for `concede_answers` or `statement_answers`, give here those whose `id` is in this list.',
+    part.kind === 'collisions'
+      ? 'Return one strict JSON object that holds only these items, each in the form given above, with its `layers`: `{"collisions":[...]}`, and `concede_answers` and `statement_answers` where this part has any.'
+      : 'Return one strict JSON object that holds only these items, each in the form given above, with its `layers`: `{"links":[...],"answer_checks":[...]}`, and `concede_answers` and `statement_answers` where this part has any.',
   ].join('\n');
 }
 
