@@ -3295,10 +3295,27 @@ export async function runOrder7PostureAndSort(params: {
       }),
     };
   }
+  const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
   if (
     prevDash?.order7_sort &&
     prevDash.order7_sort.facts_hash === factsHash &&
-    prevDash.order7_sort.status === 'COMPLETED'
+    prevDash.order7_sort.status === 'COMPLETED' &&
+    (!enforceOrder7Layers ||
+      (prevDash.order7_sort.layers_enforced === true &&
+        prevDash.order7_sort.facts.every(f => {
+          const allowNoRow = !String(f.rows_laid || '').trim();
+          const cOk =
+            !f.terra_c ||
+            f.terra_c.sort !== 'LINE' ||
+            f.terra_c.not_entered_no_layers === true ||
+            hasValidOrder7Layers(f.terra_c.layers, { allowNoRow });
+          const dOk =
+            !f.terra_d ||
+            f.terra_d.sort !== 'LINE' ||
+            f.terra_d.not_entered_no_layers === true ||
+            hasValidOrder7Layers(f.terra_d.layers, { allowNoRow });
+          return cOk && dOk;
+        })))
   ) {
     return {
       order7Posture: prevDash.order7_posture ?? null,
@@ -3316,7 +3333,6 @@ export async function runOrder7PostureAndSort(params: {
     warnings,
   });
 
-  const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
   const sortSysPrompt = getEffectiveOrder7SortSystemPrompt(enforceOrder7Layers);
 
   const [cRes, dRes] = await Promise.all([
@@ -3434,7 +3450,9 @@ export async function runOrder7PostureAndSort(params: {
       }
       const patched = parseOrder7SortReply(sbRes.parsedObj);
       const patchByNum = new Map(patched.map(p => [p.num, p]));
+      const missingNumSet = new Set(missingNums);
       const merged = items.map(it => {
+        if (!missingNumSet.has(it.num)) return it;
         const p = patchByNum.get(it.num);
         return p ? { ...it, layers: p.layers } : it;
       });
@@ -3886,7 +3904,9 @@ export async function runOrder7AfterRound4(params: {
           }
           const patched = parseOrder7KeystoneReply(sbRes.parsedObj);
           const patchByNum = new Map(patched.map(p => [p.num, p]));
+          const badNumSet = new Set(badNums);
           const merged = items.map(it => {
+            if (!badNumSet.has(it.num)) return it;
             const p = patchByNum.get(it.num);
             if (!p) return it;
             return {

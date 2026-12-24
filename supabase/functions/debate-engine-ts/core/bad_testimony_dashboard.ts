@@ -772,6 +772,7 @@ export interface Order7SortState {
   facts: Order7FactSortRecord[];
   agreed_line_facts_by_side: Record<BadTestimonySide, string[]>;
   held_sendback_error?: boolean;
+  layers_enforced?: boolean;
 }
 
 export interface Order7KeystoneItem {
@@ -9964,7 +9965,7 @@ export function buildUserPromptOrder7Keystone(
 
 const ORDER7_WHOLE_PLACEHOLDER_RE = /^(?:NOT\s+LAID|NO\s+VERSE|NONE|NONE_CITED|N\/A|NA|NULL|[\-\u2013\u2014]+)\.?$/i;
 const ORDER7_LOWER_PREFIX_PLACEHOLDER_RE =
-  /^(?:NOT\s+LAID\b|NO\s+VERSE\b|[\-\u2013\u2014]+\s*(?:\([^)]*\))?$)/i;
+  /^(?:NOT\s+LAID\b|NO\s+VERSE\b|[\-\u2013\u2014]+(?:\s|$))/i;
 
 export function isOrder7SubstantiveLower(val: unknown): boolean {
   const s = String(val ?? '').trim();
@@ -9979,6 +9980,53 @@ export function isOrder7SubstantiveText(val: unknown): boolean {
   if (!s) return false;
   if (ORDER7_WHOLE_PLACEHOLDER_RE.test(s)) return false;
   return true;
+}
+
+function isOrder7SubstantiveLinkValue(val: unknown): boolean {
+  if (!isOrder7SubstantiveText(val)) return false;
+  return String(val ?? '').replace(/[^a-zA-Z0-9]/g, '').length >= 2;
+}
+
+function extractOrder7LabelledLinks(raw: string, out: Record<string, string>): void {
+  const t = String(raw || '').trim();
+  if (!t || ORDER7_WHOLE_PLACEHOLDER_RE.test(t)) return;
+  const labelRe = /(?:^|[\n;|]\s*|\s+)(?:\[\s*(L[123])\s*\]\s*[:=\-]?\s*|\b(L[123])\s*[:=\-]\s*)/gi;
+  const matches: Array<{ key: 'l1' | 'l2' | 'l3'; matchStart: number; valStart: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = labelRe.exec(t)) !== null) {
+    const key = (m[1] || m[2] || '').toLowerCase() as 'l1' | 'l2' | 'l3';
+    if (key === 'l1' || key === 'l2' || key === 'l3') {
+      matches.push({ key, matchStart: m.index, valStart: m.index + m[0].length });
+    }
+  }
+  for (let i = 0; i < matches.length; i++) {
+    const end = i + 1 < matches.length ? matches[i + 1].matchStart : t.length;
+    const val = t.slice(matches[i].valStart, end).replace(/[\s;|]+$/, '').trim();
+    if (val) out[matches[i].key] = val;
+  }
+}
+
+export function coerceOrder7LinksToObject(rawLinks: unknown): Record<string, string> | null {
+  if (!rawLinks) return null;
+  const out: Record<string, string> = {};
+  if (typeof rawLinks === 'string') {
+    extractOrder7LabelledLinks(rawLinks, out);
+  } else if (Array.isArray(rawLinks)) {
+    for (const item of rawLinks) {
+      if (typeof item === 'string') extractOrder7LabelledLinks(item, out);
+    }
+  } else if (typeof rawLinks === 'object') {
+    for (const [k, v] of Object.entries(rawLinks as Record<string, unknown>)) {
+      const kLow = k.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
+      if (kLow === 'l1' || kLow === 'l2' || kLow === 'l3') {
+        const val = String(v ?? '').trim();
+        if (val) out[kLow] = val;
+      }
+    }
+  } else {
+    return null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 export function hasValidOrder7Layers(
@@ -9996,32 +10044,31 @@ export function hasValidOrder7Layers(
   if (shownKeys.length === 0) {
     if (!allowNoRow) return false;
     const rawLinks = layers.links;
-    if (typeof rawLinks === 'string') return isOrder7SubstantiveText(rawLinks);
+    if (typeof rawLinks === 'string') return isOrder7SubstantiveLinkValue(rawLinks);
     if (rawLinks && typeof rawLinks === 'object' && !Array.isArray(rawLinks)) {
-      return Object.values(rawLinks).some(v => isOrder7SubstantiveText(v));
+      return Object.values(rawLinks).some(v => isOrder7SubstantiveLinkValue(v));
     }
     return false;
   }
   if (shownKeys.length < 2) return false;
 
-  const rawLinks = layers.links;
-  if (!rawLinks || typeof rawLinks !== 'object' || Array.isArray(rawLinks)) return false;
-  const lowerMap = new Map<string, string>();
-  for (const [k, v] of Object.entries(rawLinks)) {
-    lowerMap.set(k.trim().toLowerCase(), String(v ?? '').trim());
-  }
-  return shownKeys.every(k => isOrder7SubstantiveText(lowerMap.get(k)));
+  const coerced = coerceOrder7LinksToObject(layers.links);
+  if (!coerced) return false;
+  return shownKeys.every(k => isOrder7SubstantiveLinkValue(coerced[k]));
 }
 
 export function parseOrder7LayersObj(raw: unknown): Order7FourLayers {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   let links: Record<string, string> | string | undefined;
-  if (typeof obj.links === 'string' && obj.links.trim()) {
+  const coerced = coerceOrder7LinksToObject(obj.links);
+  if (coerced) {
+    links = coerced;
+  } else if (typeof obj.links === 'string' && obj.links.trim()) {
     links = obj.links.trim();
   } else if (obj.links && typeof obj.links === 'object' && !Array.isArray(obj.links)) {
     const rec: Record<string, string> = {};
     for (const [k, v] of Object.entries(obj.links as Record<string, unknown>)) {
-      const kLow = k.trim().toLowerCase();
+      const kLow = k.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
       const val = String(v ?? '').trim();
       if (kLow && val) rec[kLow] = val;
     }
@@ -10158,6 +10205,7 @@ export function evaluateOrder7SortAgreement(params: {
     terra_d_status: params.terraDStatus,
     facts: factRecords,
     agreed_line_facts_by_side: agreedBySide,
+    ...(enforceLayers ? { layers_enforced: true } : {}),
   };
 }
 
@@ -10255,7 +10303,7 @@ export function evaluateOrder7KeystoneJoin(params: {
     pageLine: string,
     readerLabel: string,
     lineNum: number,
-  ): { joined: boolean; factText: string; blockedNoLayers?: boolean } => {
+  ): { joined: boolean; factText: string; blockedNoLayers?: boolean; blockedForm?: boolean } => {
     if (!item || item.grants !== 'YES' || item.fact === null) return { joined: false, factText: '' };
     if (item.fact < 1 || item.fact > lineFacts.length) {
       warnings.push(
@@ -10279,7 +10327,7 @@ export function evaluateOrder7KeystoneJoin(params: {
               : 'reader copied back a different line'
         }).`,
       );
-      return { joined: false, factText: '' };
+      return { joined: false, factText: '', ...(enforceLayers ? { blockedForm: true } : {}) };
     }
     if (enforceLayers && !hasValidOrder7Layers(item.layers, { allowNoRow: false })) {
       warnings.push(`Order 7 (${side}, ${readerLabel}, line ${lineNum}): NOT ENTERED: NO LAYERS.`);
@@ -10302,7 +10350,7 @@ export function evaluateOrder7KeystoneJoin(params: {
 
     const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
     const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
-    if (cJoin.blockedNoLayers || dJoin.blockedNoLayers) {
+    if (cJoin.blockedNoLayers || dJoin.blockedNoLayers || cJoin.blockedForm || dJoin.blockedForm) {
       continue;
     }
     if ((cJoin.joined && cRows.length === 0) || (dJoin.joined && dRows.length === 0)) {

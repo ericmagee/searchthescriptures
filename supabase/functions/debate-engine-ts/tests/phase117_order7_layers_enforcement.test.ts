@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
+  buildUserPromptOrder7Sort,
   evaluateOrder7KeystoneJoin,
   evaluateOrder7SortAgreement,
   extractOrder7KeystoneRefs,
@@ -16,6 +17,8 @@ import {
   parseOrder7LayersObj,
   READER_POSTURE_ACCEPT_LINE,
   resolveBadTestimonyDashboardConfig,
+  type BadTestimonyDashboardConfig,
+  type BadTestimonyDashboardState,
   type BadTestimonyKeystoneGrantsEntry,
   type Order7FourLayers,
   type Order7KeystoneItem,
@@ -292,6 +295,7 @@ test('O7L-3: symmetric Sort & Keystone Join enforcement (both sides), empty item
     enforceLayers: true,
   });
   assert.equal(emptyLineEval.sideState.joined_lines.length, 0);
+  assert.equal(emptyLineEval.sideState.disputed_lines.length, 0, '#5991 Blocking 1: empty item.line must NOT create a false DISPUTED row');
   assert.equal(emptyLineEval.decision, null);
   assert.ok(emptyLineEval.warnings.some(w => w.includes('empty item.line')));
 
@@ -464,6 +468,29 @@ test('O7L-4: Run 78 stored CK concede replay with em-dash placeholder at L2 stil
   }
 });
 
+function makeTransports(
+  handler: (stage: string, sys: string, usr: string) => Promise<string>,
+): OrchestratorTransports {
+  return {
+    llm: {
+      call: async (req: any) => {
+        const text = await handler(
+          req.stage,
+          req.messages[0]?.content || '',
+          req.messages[req.messages.length - 1]?.content || '',
+        );
+        return { text, finish_reason: 'stop', prompt_tokens: 50, completion_tokens: 50, cost_usd: 0.001, elapsed_ms: 5 };
+      },
+    },
+    db: {
+      readVersesByRefs: async () => [
+        { book: 'Acts', chapter: 2, verse: 30, text: 'Therefore being a prophet...' },
+        { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son...' },
+      ],
+    },
+  } as unknown as OrchestratorTransports;
+}
+
 test('O7L-5: end-to-end runOrder7AfterRound4 1-shot send-back + failed send-back HELD on Sort and Keystone', async () => {
   const cfg = resolveBadTestimonyDashboardConfig({
     enabled: true,
@@ -487,24 +514,6 @@ test('O7L-5: end-to-end runOrder7AfterRound4 1-shot send-back + failed send-back
       terra_d_reply: READER_POSTURE_ACCEPT_LINE,
     },
   } as any;
-
-  const makeTransports = (
-    handler: (stage: string, sys: string, usr: string) => Promise<string>,
-  ): OrchestratorTransports =>
-    ({
-      llm: {
-        call: async (req: any) => {
-          const text = await handler(req.stage, req.messages[0]?.content || '', req.messages[req.messages.length - 1]?.content || '');
-          return { text, finish_reason: 'stop', prompt_tokens: 50, completion_tokens: 50, cost_usd: 0.001, elapsed_ms: 5 };
-        },
-      },
-      db: {
-        readVersesByRefs: async () => [
-          { book: 'Acts', chapter: 2, verse: 30, text: 'Therefore being a prophet...' },
-          { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son...' },
-        ],
-      },
-    }) as unknown as OrchestratorTransports;
 
   // Case 1: Sort terra-C lacks links -> 1 send-back supplies links -> Keystone terra-D lacks line+links -> 1 send-back supplies them -> CK conceded!
   const stages1: string[] = [];
@@ -579,7 +588,7 @@ test('O7L-5: end-to-end runOrder7AfterRound4 1-shot send-back + failed send-back
               num: 1,
               sort: 'LINE',
               person: 'Mary',
-              layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, links: { l1: 'a', l3: 'b' }, l4: 'Ok.' },
+              layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, links: { l1: 'Names Joseph.', l3: 'Names Davidic seed.' }, l4: 'Ok.' },
             },
           ],
         });
@@ -615,7 +624,7 @@ test('O7L-5: end-to-end runOrder7AfterRound4 1-shot send-back + failed send-back
               num: 1,
               sort: 'LINE',
               person: 'Mary',
-              layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, links: { l1: 'a', l3: 'b' }, l4: 'Ok.' },
+              layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, links: { l1: 'Names Joseph.', l3: 'Names Davidic seed.' }, l4: 'Ok.' },
             },
           ],
         });
@@ -654,4 +663,193 @@ test('O7L-5: end-to-end runOrder7AfterRound4 1-shot send-back + failed send-back
   assert.equal(res3.order7Keystone.CHALLENGER?.held_sendback_error, true);
   assert.equal(res3.keystoneDecisions.length, 0);
   assert.ok(notes3.some(n => n.includes('KEYSTONE CHECK AFTER ROUND 4 (CHALLENGER): NOT COMPLETE.')));
+});
+
+test('O7L-6 (#5991 Blocking 1, 2, 3a, 3b regressions): bracketed/coerced links, non-paren dash placeholder, non-clobbering send-back merges, and stale unenforced R3 sort cache invalidation', async () => {
+  // Blocking 3a: [L1]/[L3] bracketed keys + labelled string/list links + non-paren dash placeholder
+  const bracketParsed = parseOrder7LayersObj({
+    l1: LUKE_1_27,
+    l2: '\u2014 no Greek word in this verse',
+    l3: ROM_1_3,
+    links: { '[L1]': 'Names Joseph of David.', '[L3]': 'States seed of David according to the flesh.' },
+    l4: 'Line fact on Joseph and Davidic seed.',
+  });
+  assert.equal(
+    hasValidOrder7Layers(bracketParsed, { allowNoRow: false }),
+    true,
+    'Bracketed [L1]/[L3] keys and leading-dash prose L2 placeholder must pass',
+  );
+  assert.equal(
+    hasValidOrder7Layers(
+      parseOrder7LayersObj({
+        l1: LUKE_1_27,
+        l2: '\u2014 no Greek word in this verse',
+        l3: 'NOT LAID',
+        links: { l1: 'Names Joseph.' },
+        l4: 'Only one substantive lower layer.',
+      }),
+      { allowNoRow: false },
+    ),
+    false,
+    'Leading-dash prose L2 placeholder must NOT count as a 2nd substantive lower layer',
+  );
+  assert.equal(
+    hasValidOrder7Layers(
+      parseOrder7LayersObj({
+        l1: LUKE_1_27,
+        l2: 'NOT LAID',
+        l3: ROM_1_3,
+        links: 'L1: Names Joseph of David. L3: Confirms seed of David according to the flesh.',
+        l4: 'Coerced labelled string links.',
+      }),
+      { allowNoRow: false },
+    ),
+    true,
+    'Explicitly labelled string links must coerce and pass',
+  );
+  assert.equal(
+    hasValidOrder7Layers(
+      parseOrder7LayersObj({
+        l1: LUKE_1_27,
+        l2: 'NOT LAID',
+        l3: ROM_1_3,
+        links: { l1: 'a', l3: 'b' },
+        l4: 'Single-letter links must fail.',
+      }),
+      { allowNoRow: false },
+    ),
+    false,
+    'Single-letter links values must fail',
+  );
+
+  // Blocking 2 + 3b: Multi-item SORT & KEYSTONE send-back MUST NOT clobber already-valid Pass 1 items,
+  // AND stale unenforced R3 order7_sort cache MUST NOT be reused when enforceOrder7Layers=true!
+  const twoFactCp = {
+    run_token: 'ODV1-o7l-5991',
+    request: { topic: 'Did Jesus have a biological father?' },
+    rounds: SAMPLE_ROUNDS,
+    assume_check: {
+      skipped: false,
+      both_not_stated: [
+        { side: 'CHALLENGER', fact: 'that Mary is of the house of David', reason: LUKE_1_27 },
+        { side: 'CHALLENGER', fact: 'that Heli is Marys father', reason: LUKE_1_27 },
+      ],
+    },
+  } as unknown as DebateCheckpoint;
+
+  const cfg: BadTestimonyDashboardConfig = resolveBadTestimonyDashboardConfig({
+    order7Enabled: true,
+    order7LayersEnforcementEnabled: true,
+  });
+
+  const twoLineChalEntry = CHAL_KS_ENTRY;
+  const twoLineRounds = SAMPLE_ROUNDS;
+
+  const sortBuilt = buildUserPromptOrder7Sort(twoFactCp.request.topic, [
+    { side: 'CHALLENGER', fact: 'that Mary is of the house of David', reason: LUKE_1_27 },
+    { side: 'CHALLENGER', fact: 'that Heli is Marys father', reason: LUKE_1_27 },
+  ]);
+  // Build a stale unenforced R3 sort cache (layers_enforced absent, item 2 missing links)
+  const staleUnenforcedSort = evaluateOrder7SortAgreement({
+    topic: twoFactCp.request.topic,
+    factsHash: sortBuilt.factsHash,
+    orderedFacts: sortBuilt.orderedFacts,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: [
+      { num: 1, sort: 'LINE', person: 'Mary', layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, l4: 'No links cached.' } },
+      { num: 2, sort: 'LINE', person: 'Heli', layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, l4: 'No links cached.' } },
+    ],
+    terraDItems: [
+      { num: 1, sort: 'LINE', person: 'Mary', layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, l4: 'No links cached.' } },
+      { num: 2, sort: 'LINE', person: 'Heli', layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, l4: 'No links cached.' } },
+    ],
+    enforceLayers: false,
+  });
+
+  const prevDashWithStaleSort: BadTestimonyDashboardState = {
+    order7_posture: {
+      terra_c_accepted: true,
+      terra_c_reply: READER_POSTURE_ACCEPT_LINE,
+      terra_d_accepted: true,
+      terra_d_reply: READER_POSTURE_ACCEPT_LINE,
+    },
+    order7_sort: staleUnenforcedSort,
+  } as unknown as BadTestimonyDashboardState;
+
+  const seenStages: string[] = [];
+  const res = await runOrder7AfterRound4({
+    cp: twoFactCp,
+    transports: makeTransports(async stage => {
+      seenStages.push(stage);
+      if (stage === 'ORDER7_SORT_TERRA_C') {
+        return JSON.stringify({
+          items: [
+            { num: 1, sort: 'LINE', person: 'Mary', layers: goodLayers({ l1: LUKE_1_27, l3: ROM_1_3 }) },
+            { num: 2, sort: 'LINE', person: 'Heli', layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, l4: 'Missing links on 2.' } },
+          ],
+        });
+      }
+      if (stage === 'ORDER7_SORT_TERRA_D') {
+        return JSON.stringify({
+          items: [
+            { num: 1, sort: 'LINE', person: 'Mary', layers: goodLayers({ l1: LUKE_1_27, l3: ROM_1_3 }) },
+            { num: 2, sort: 'LINE', person: 'Heli', layers: goodLayers({ l1: LUKE_1_27, l3: ROM_1_3 }) },
+          ],
+        });
+      }
+      if (stage === 'ORDER7_SORT_TERRA_C_LAYERS_SENDBACK') {
+        // Model echoes valid item 1 WITHOUT links while fixing item 2 -> item 1 MUST NOT be clobbered!
+        return JSON.stringify({
+          items: [
+            { num: 1, sort: 'LINE', person: 'Mary', layers: { l1: LUKE_1_27, l2: EM_DASH_L2, l3: ROM_1_3, l4: 'Echoed without links.' } },
+            { num: 2, sort: 'LINE', person: 'Heli', layers: goodLayers({ l1: LUKE_1_27, l3: ROM_1_3 }) },
+          ],
+        });
+      }
+      if (stage === 'ORDER7_KEYSTONE_CHALLENGER_TERRA_C') {
+        return JSON.stringify({
+          items: [
+            { num: 1, answer: 'NO', grants: 'YES', fact: 1, line: twoLineChalEntry.grants[0].quote, layers: goodLayers() },
+            { num: 2, answer: 'NO', grants: 'YES', fact: 2, line: twoLineChalEntry.grants[1].quote, layers: { l1: ACTS_2_30, l2: 'osphus', l3: MATT_1_18, l4: 'Missing links on 2.' } },
+          ],
+        });
+      }
+      if (stage === 'ORDER7_KEYSTONE_CHALLENGER_TERRA_D') {
+        return JSON.stringify({
+          items: [
+            { num: 1, answer: 'NO', grants: 'YES', fact: 1, line: twoLineChalEntry.grants[0].quote, layers: goodLayers() },
+            { num: 2, answer: 'NO', grants: 'YES', fact: 2, line: twoLineChalEntry.grants[1].quote, layers: goodLayers() },
+          ],
+        });
+      }
+      if (stage === 'ORDER7_KEYSTONE_CHALLENGER_TERRA_C_LAYERS_SENDBACK') {
+        // Model echoes valid line 1 WITHOUT links while fixing line 2 -> line 1 MUST NOT be clobbered!
+        return JSON.stringify({
+          items: [
+            { num: 1, answer: 'NO', grants: 'YES', fact: 1, line: twoLineChalEntry.grants[0].quote, layers: { l1: ACTS_2_30, l2: 'osphus', l3: MATT_1_18, l4: 'Echoed without links.' } },
+            { num: 2, answer: 'NO', grants: 'YES', fact: 2, line: twoLineChalEntry.grants[1].quote, layers: goodLayers() },
+          ],
+        });
+      }
+      throw new Error(`Unexpected stage ${stage}`);
+    }),
+    cfg,
+    prevDash: prevDashWithStaleSort,
+    keystoneGrantsEntries: [DEF_KS_ENTRY, twoLineChalEntry],
+    rounds: twoLineRounds,
+    addedCosts: [],
+    warnings: [],
+    readingNotes: [],
+    entryReadingRun: true,
+  });
+
+  // 3b: Stale unenforced R3 sort cache was NOT reused -> SORT ran fresh with layers_enforced=true!
+  assert.ok(seenStages.includes('ORDER7_SORT_TERRA_C'), 'Stale unenforced R3 sort cache must NOT be reused when enforceOrder7Layers=true');
+  assert.equal(res.order7Sort.layers_enforced, true);
+  // 2 (SORT): Both item 1 (preserved from Pass 1) and item 2 (repaired in send-back) agreed!
+  assert.equal(res.order7Sort.agreed_line_facts_by_side.CHALLENGER.length, 2);
+  // 2 (KEYSTONE): Both line 1 (preserved from Pass 1, not clobbered!) and line 2 (repaired) joined!
+  assert.equal(res.order7Keystone.CHALLENGER?.joined_lines.length, 2);
+  assert.equal(res.order7Keystone.CHALLENGER?.disputed_lines.length, 0);
 });
