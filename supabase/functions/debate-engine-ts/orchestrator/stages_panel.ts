@@ -19229,6 +19229,8 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
         String(l.item || '') === 'RULING-176-POST-RECOMPUTE',
     );
     if (!alreadyLogged) {
+      const defSt = String(j.defense_standing || '').trim().toUpperCase() || 'NOT STORED';
+      const chalSt = String(j.challenge_standing || '').trim().toUpperCase() || 'NOT STORED';
       postDssLogs.push({
         run_token: cp.run_token,
         seat: j.seat,
@@ -19237,9 +19239,9 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
         kind: 'enforcer_check',
         rule: 'K-DSS',
         item: 'RULING-176-POST-RECOMPUTE',
-        flagged_line: `DEFENSE STANDING: ${j.defense_standing} (${j.conceded_links}) | CHALLENGE STANDING: ${j.challenge_standing} (${j.challenger_conceded_links})`,
+        flagged_line: `DEFENSE STANDING: ${defSt} (${j.conceded_links}) | CHALLENGE STANDING: ${chalSt} (${j.challenger_conceded_links})`,
         cure_status: 'RECORD-ONLY',
-        cure_reason: `RULING 176 ALARM (post-recompute): 0 vs 0 (DEFENSE ${j.defense_standing} / CHALLENGE ${j.challenge_standing}) -- ${trail}`,
+        cure_reason: `RULING 176 ALARM (post-recompute): 0 vs 0 (DEFENSE ${defSt} / CHALLENGE ${chalSt}) -- ${trail}`,
         at: nowIsoDss,
       });
     }

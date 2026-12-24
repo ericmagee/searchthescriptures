@@ -12,7 +12,9 @@ import {
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import {
+  buildRuling176SeatTrail,
   deriveStandingForErt386,
+  extractJudgeEnforcerItems,
   hasDualSelfSupportedStanding,
   runEnforcerAudit,
 } from '../core/panel_pipeline.ts';
@@ -438,4 +440,154 @@ test('SW-6 (WALL-17728 R1, R2, R3): 0 vs 0 alarm wording, 3+ narrowed links fail
   );
   assert.ok(defLineR3.includes('1 LINK OPEN: D1; NOT PRESSED: D2 (KEYSTONE)'), defLineR3);
   assert.ok(chalLineR3.includes('1 LINK OPEN: C1; NOT PRESSED: CK (KEYSTONE)'), chalLineR3);
+});
+
+test('SW-8 (WALL-17745 N1, N2, N3): empty standing -> NOT STORED, symmetric E-DSS record-only grade, and statusless link open on both sides', () => {
+  // N1: empty standings in alarm surfaces render NOT STORED (never falsely SELF-SUPPORTED)
+  const reconEmpty = buildReconsiderationUserPrompt([], true, false, undefined, {
+    defense: '',
+    challenge: null,
+  });
+  assert.ok(
+    reconEmpty.includes('0 VS 0 ALARM (Ruling 176): your grades leave 0 failed links on both sides (DEFENSE NOT STORED / CHALLENGE NOT STORED).'),
+    reconEmpty,
+  );
+  const reconMissing = buildReconsiderationUserPrompt([], true, false, undefined, null);
+  assert.ok(
+    reconMissing.includes('(DEFENSE NOT STORED / CHALLENGE NOT STORED)'),
+    reconMissing,
+  );
+
+  // N1 + N2: extractJudgeEnforcerItems E-DSS item records both sides symmetrically and uses NOT STORED when empty
+  const dssItems = extractJudgeEnforcerItems([
+    {
+      seat: 'sol',
+      raw_text: 'DEFENSE STANDING: SELF-SUPPORTED\nCHALLENGE STANDING: UNPROVEN',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'UNPROVEN',
+    },
+    {
+      seat: 'chatgpt',
+      raw_text: 'DEFENSE STANDING: UNPROVEN\nCHALLENGE STANDING: UNPROVEN',
+      defense_standing: '',
+      challenge_standing: undefined,
+    },
+  ]);
+  const solDss = dssItems.find(it => it.seat === 'sol' && it.rule === 'E-DSS');
+  assert.ok(solDss, 'sol E-DSS item emitted');
+  assert.equal(solDss!.grade, 'DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN');
+  const gptDss = dssItems.find(it => it.seat === 'chatgpt' && it.rule === 'E-DSS');
+  assert.ok(gptDss, 'chatgpt E-DSS item emitted');
+  assert.equal(gptDss!.grade, 'DEFENSE NOT STORED / CHALLENGE NOT STORED');
+
+  // N1: runEnforcerAudit K-DSS falls back to NOT STORED when structured standings are empty
+  const auditEmpty = runEnforcerAudit(
+    [
+      {
+        seat: 'sol',
+        api_model: 'gpt-6.1-sol',
+        raw_text: 'DEFENSE STANDING: UNPROVEN\nCHALLENGE STANDING: SELF-SUPPORTED',
+        defense_standing: '',
+        challenge_standing: '',
+      },
+    ],
+    [],
+    '',
+    'ODV1-n1-test',
+    'panel',
+    '',
+  );
+  const kdssEmpty = auditEmpty.logs.find(l => l.rule === 'K-DSS');
+  assert.ok(kdssEmpty, 'K-DSS row emitted');
+  assert.equal(kdssEmpty!.cure_reason, '0 vs 0 alarm: DEFENSE NOT STORED / CHALLENGE NOT STORED');
+
+  // N1 (#6038 #1): runScorePanel 0 vs 0 alarm flag falls back symmetrically to NOT STORED on empty standings
+  const spEmpty = runScorePanel({
+    judgments: [
+      {
+        seat: 'sol',
+        raw_text: 'HELD\nDEFENSE STANDING: SELF-SUPPORTED\nCHALLENGE STANDING: UNPROVEN',
+        framework_verdict: 'HELD',
+        defense_standing: '',
+        challenge_standing: '',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+      },
+      {
+        seat: 'chatgpt',
+        raw_text: 'HELD\nDEFENSE STANDING: UNPROVEN\nCHALLENGE STANDING: SELF-SUPPORTED',
+        framework_verdict: 'HELD',
+        defense_standing: undefined as unknown as string,
+        challenge_standing: null as unknown as string,
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+      },
+    ],
+  });
+  const solR176Flag = spEmpty.consistency_flags.find(f => f.seat === 'sol' && f.issue.includes('RULING-176'));
+  const gptR176Flag = spEmpty.consistency_flags.find(f => f.seat === 'chatgpt' && f.issue.includes('RULING-176'));
+  assert.equal(solR176Flag?.issue, 'RULING-176: sol 0 vs 0 (DEFENSE NOT STORED / CHALLENGE NOT STORED)');
+  assert.equal(gptR176Flag?.issue, 'RULING-176: chatgpt 0 vs 0 (DEFENSE NOT STORED / CHALLENGE NOT STORED)');
+
+  // N1 (#6038 #2): buildRuling176SeatTrail normalizes empty/undefined standings to NOT STORED
+  const trailEmpty = buildRuling176SeatTrail({
+    seat: 'sol',
+    raw_text: '',
+    framework_verdict: 'HELD',
+    defense_standing: '',
+    challenge_standing: undefined as unknown as string,
+    conceded_links: 0,
+    challenger_conceded_links: 0,
+    first_read_standing: {
+      framework_verdict: 'HELD',
+      defense_standing: '',
+      challenge_standing: '',
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+    },
+  });
+  assert.ok(
+    trailEmpty.includes('first-read HELD DEF NOT STORED(0)/CHAL NOT STORED(0)'),
+    trailEmpty,
+  );
+  assert.ok(
+    trailEmpty.includes('final HELD DEF NOT STORED(0)/CHAL NOT STORED(0)'),
+    trailEmpty,
+  );
+  assert.ok(!trailEmpty.includes('undefined'), trailEmpty);
+
+  // N3: link with empty/missing or NOT_ENTERED status counts as OPEN (UNPROVEN, listed under LINKS OPEN) on BOTH sides
+  const statuslessBothLedger: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: '' as unknown as 'STANDS' },
+      { id: 'D2', side: 'DEFENDER', status: 'NOT_ENTERED' as unknown as 'STANDS' },
+      { id: 'D3', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: undefined as unknown as 'STANDS' },
+      { id: 'C2', side: 'CHALLENGER', status: 'NOT_ENTERED' as unknown as 'STANDS' },
+      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [],
+  };
+  const derived = deriveSeatOutcome(statuslessBothLedger);
+  assert.equal(derived.defense_standing, 'UNPROVEN');
+  assert.equal(derived.challenge_standing, 'UNPROVEN');
+  assert.deepEqual(derived.def_links_summary?.open_links, ['D1', 'D2']);
+  assert.deepEqual(derived.chal_links_summary?.open_links, ['C1', 'C2']);
+  assert.deepEqual(derived.def_links_summary?.not_pressed_links, ['D3']);
+  assert.deepEqual(derived.chal_links_summary?.not_pressed_links, ['CK']);
+  const defLineN3 = formatSideStandingLine(
+    'DEFENSE STANDING',
+    derived.defense_standing,
+    derived.def_breakdown,
+    derived.def_links_summary,
+  );
+  const chalLineN3 = formatSideStandingLine(
+    'CHALLENGE STANDING',
+    derived.challenge_standing,
+    derived.chal_breakdown,
+    derived.chal_links_summary,
+  );
+  assert.ok(defLineN3.includes('2 LINKS OPEN: D1, D2; NOT PRESSED: D3 (KEYSTONE)'), defLineN3);
+  assert.ok(chalLineN3.includes('2 LINKS OPEN: C1, C2; NOT PRESSED: CK (KEYSTONE)'), chalLineN3);
 });

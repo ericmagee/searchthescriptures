@@ -1362,8 +1362,9 @@ export function buildRuling176SeatTrail(
     .slice(0, 6)
     .map(([k, n]) => (n > 1 ? `${k}x${n}` : k));
   if (hasPkgRcd) overrideParts.push('pkgRCD');
-  const firstStr = `${firstRead.framework_verdict} DEF ${firstRead.defense_standing}(${firstRead.conceded_links})/CHAL ${firstRead.challenge_standing}(${firstRead.challenger_conceded_links})`;
-  const finalStr = `${outcome.framework_verdict} DEF ${outcome.defense_standing}(${outcome.conceded_links})/CHAL ${outcome.challenge_standing}(${outcome.challenger_conceded_links})`;
+  const normSt = (v: unknown): string => String(v || '').trim().toUpperCase() || 'NOT STORED';
+  const firstStr = `${firstRead.framework_verdict} DEF ${normSt(firstRead.defense_standing)}(${firstRead.conceded_links})/CHAL ${normSt(firstRead.challenge_standing)}(${firstRead.challenger_conceded_links})`;
+  const finalStr = `${outcome.framework_verdict} DEF ${normSt(outcome.defense_standing)}(${outcome.conceded_links})/CHAL ${normSt(outcome.challenge_standing)}(${outcome.challenger_conceded_links})`;
   const ovStr = overrideParts.length > 0 ? overrideParts.join(', ') : 'none';
   return `${outcome.seat}: first-read ${firstStr} -> overrides [${ovStr}] -> final ${finalStr}`;
 }
@@ -1440,8 +1441,8 @@ export function extractJudgeEnforcerItems(
           const c = l.replace(/[*_`]+/g, '').trim();
           return /^(?:DEFENSE\s+STANDING|CHALLENGE\s+STANDING|KEYSTONE|RESULT)\s*:/i.test(c);
         });
-      const defSt = String(j.defense_standing || 'SELF-SUPPORTED').trim().toUpperCase();
-      const chalSt = String(j.challenge_standing || 'SELF-SUPPORTED').trim().toUpperCase();
+      const defSt = String(j.defense_standing || '').trim().toUpperCase() || 'NOT STORED';
+      const chalSt = String(j.challenge_standing || '').trim().toUpperCase() || 'NOT STORED';
       const dssLine =
         summaryLines.length > 0
           ? summaryLines.join(' | ')
@@ -1451,7 +1452,7 @@ export function extractJudgeEnforcerItems(
         seat: j.seat,
         rule: 'E-DSS',
         line: dssLine,
-        grade: defSt,
+        grade: `DEFENSE ${defSt} / CHALLENGE ${chalSt}`,
         at_issue_lines: atIssueLines,
       });
     }
@@ -2722,8 +2723,8 @@ export function runEnforcerAudit(
     // Wave AY (`Ruling 138`): deterministic `K-DSS` RECORD-ONLY bell telemetry whenever a seat
     // grades both opposing sides `SELF-SUPPORTED` (always recorded even if Enforcer agrees).
     if (hasDualSelfSupportedStanding(seatText, j.defense_standing, j.challenge_standing)) {
-      const defSt = String(j.defense_standing || 'SELF-SUPPORTED').trim().toUpperCase();
-      const chalSt = String(j.challenge_standing || 'SELF-SUPPORTED').trim().toUpperCase();
+      const defSt = String(j.defense_standing || '').trim().toUpperCase() || 'NOT STORED';
+      const chalSt = String(j.challenge_standing || '').trim().toUpperCase() || 'NOT STORED';
       const dssLines = seatText
         .split('\n')
         .map(l => l.trim())

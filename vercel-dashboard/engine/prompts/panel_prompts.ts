@@ -2142,8 +2142,8 @@ export function buildReconsiderationUserPrompt(
     })
     .join('\n\n');
 
-  const defWord = String(alarmStandings?.defense || 'SELF-SUPPORTED').trim().toUpperCase();
-  const chalWord = String(alarmStandings?.challenge || 'SELF-SUPPORTED').trim().toUpperCase();
+  const defWord = String(alarmStandings?.defense || '').trim().toUpperCase() || 'NOT STORED';
+  const chalWord = String(alarmStandings?.challenge || '').trim().toUpperCase() || 'NOT STORED';
   const alarmNote = dualAlarm
     ? `\n\n0 VS 0 ALARM (Ruling 176): your grades leave 0 failed links on both sides (DEFENSE ${defWord} / CHALLENGE ${chalWord}). Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.\n`
     : '';

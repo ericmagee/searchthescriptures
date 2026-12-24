@@ -3803,8 +3803,14 @@ export function deriveSeatOutcome(
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
       if (!id) continue;
-      // R3 (`WALL-17728`): an UNREADABLE link counts as open and is listed under LINKS OPEN on BOTH sides.
-      const isOpenLink = openCandidateSet.has(id) || l.status === 'UNREADABLE';
+      // R3 (`WALL-17728`) + N3 (`WALL-17745`): an UNREADABLE, NOT_ENTERED, or empty/missing-status
+      // link counts as open and is listed under LINKS OPEN on BOTH sides.
+      const linkStatus = String(l.status || '').trim().toUpperCase().replace(/\s+/g, '_');
+      const isOpenLink =
+        openCandidateSet.has(id) ||
+        !linkStatus ||
+        linkStatus === 'UNREADABLE' ||
+        linkStatus === 'NOT_ENTERED';
       if (isOpenLink && !failedSet.has(id) && !seenOpen.has(id)) {
         seenOpen.add(id);
         openLinks.push(id);
