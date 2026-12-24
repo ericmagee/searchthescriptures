@@ -1803,12 +1803,14 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
 export function buildJudgeLayersSendBackPrompt(
   missingItems: JudgeLayersMissingItem[],
   n5Active = false,
+  wholeVerseKjvBlock?: string,
 ): string {
   const itemLines = missingItems.map((m, idx) => {
     const metaParts = [m.side, m.verse].filter(Boolean).join(' ');
     const meta = metaParts ? ` (${metaParts})` : '';
     return `${idx + 1}. ${m.id}${meta} [grade: ${m.grade}]: ${m.reason}`;
   });
+  const kjvSection = wholeVerseKjvBlock && wholeVerseKjvBlock.trim() ? ['', wholeVerseKjvBlock.trim()] : [];
   return [
     JUDGES_NOTICE,
     '',
@@ -1818,6 +1820,7 @@ export function buildJudgeLayersSendBackPrompt(
     '',
     'The following decision ID(s) in your reply are missing required `layers` or `links`:',
     ...itemLines,
+    ...kjvSection,
     '',
     'Return ONLY `layers` for the exact decision ID(s) listed above. Your grades stay as given; do not change any grade and do not add other IDs.',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',

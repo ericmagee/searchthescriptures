@@ -78,6 +78,7 @@ import {
   type Phase2KeystoneConcedeDecision,
   type Phase2LedgerEntry,
   type Phase2PendingStepState,
+  type Phase2RoundReadingRecord,
   type UnnumberedL2AddedWord,
 } from '../core/bad_testimony_dashboard.ts';
 import {
@@ -1624,6 +1625,23 @@ function phase2NextStages(afterRound: 2 | 3 | 4): { step1: StageId; step2: Stage
   return { step1: 'BAD_TESTIMONY_DASHBOARD', step2: 'BAD_TESTIMONY_DASHBOARD_STEP2', done: 'PANEL_BUILD' };
 }
 
+function mergePhase2RoundReading(
+  prevMap: Partial<Record<'R2' | 'R3' | 'R4', Phase2RoundReadingRecord>> | undefined,
+  afterRound: 2 | 3 | 4,
+  patch: Partial<Omit<Phase2RoundReadingRecord, 'after_round'>>,
+): Partial<Record<'R2' | 'R3' | 'R4', Phase2RoundReadingRecord>> {
+  const key = `R${afterRound}` as 'R2' | 'R3' | 'R4';
+  const existing = prevMap?.[key];
+  return {
+    ...(prevMap || {}),
+    [key]: {
+      ...(existing || { after_round: afterRound }),
+      ...patch,
+      after_round: afterRound,
+    },
+  };
+}
+
 /**
  * Draft 11 Slice (a) Checkpointed Step 1 (`PHASE2_READINGS_R2_STEP1` / `PHASE2_READINGS_R3_STEP1`
  * / `BAD_TESTIMONY_DASHBOARD` when `readingsEnabled=true`):
@@ -1710,6 +1728,7 @@ export async function stagePhase2ReadingsStep1(
     reasonWarning: string,
     adminStep1Rec: BadTestimonyCallRecord | null,
     backupStep1Rec: BadTestimonyCallRecord | null,
+    roundReadingPatch?: Partial<Omit<Phase2RoundReadingRecord, 'after_round'>>,
   ): DebateCheckpoint => {
     const p5Finished = Array.isArray(postP5Ledger);
     const rollbackLedger = postP5Ledger ?? preReadingLedger;
@@ -1724,6 +1743,12 @@ export async function stagePhase2ReadingsStep1(
       afterRound === 4 &&
       keystoneGrantsEntries.length > 0 &&
       (cfg.order7KeystoneConcedeEnabled || Boolean(String(prompts.keystoneP4Prompt || '').trim()));
+    const mergedRoundReadings = roundReadingPatch
+      ? mergePhase2RoundReading(prevDash?.phase2_readings_by_round, afterRound, {
+          ...roundReadingPatch,
+          status: 'INCOMPLETE',
+        })
+      : prevDash?.phase2_readings_by_round;
     const failedState: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
@@ -1750,6 +1775,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -1806,7 +1832,9 @@ export async function stagePhase2ReadingsStep1(
           : [];
 
   // Ends this step and returns to Step 1 for P1 in a step of its own (after P5, or after the early check).
-  const yieldToP1Step = (): DebateCheckpoint => {
+  const yieldToP1Step = (
+    roundReadingPatch?: Partial<Omit<Phase2RoundReadingRecord, 'after_round'>>,
+  ): DebateCheckpoint => {
     const afterP5Pending: Phase2PendingStepState = {
       after_round: afterRound,
       p1_admin_validation: null,
@@ -1817,6 +1845,12 @@ export async function stagePhase2ReadingsStep1(
       ...(postP5Ledger ? { post_p5_ledger: postP5Ledger } : {}),
       ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
     };
+    const mergedRoundReadings = roundReadingPatch
+      ? mergePhase2RoundReading(prevDash?.phase2_readings_by_round, afterRound, {
+          ...roundReadingPatch,
+          status: 'IN_PROGRESS',
+        })
+      : prevDash?.phase2_readings_by_round;
     const afterP5State: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
@@ -1843,6 +1877,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -1942,6 +1977,7 @@ export async function stagePhase2ReadingsStep1(
         `P5 after Round ${afterRound} incomplete (GLM=${glmP5.record.attempt_status}, Luna=${lunaP5.record.attempt_status}); whole reading rolled back, earlier ledger preserved.`,
         glmP5.record,
         lunaP5.record,
+        { p5_admin: glmP5.record, p5_backup: lunaP5.record },
       );
     }
 
@@ -2028,7 +2064,7 @@ export async function stagePhase2ReadingsStep1(
     );
     postP5Ledger = ledger;
 
-    return yieldToP1Step();
+    return yieldToP1Step({ p5_admin: glmP5.record, p5_backup: lunaP5.record });
   }
 
   // Run early ASSUME_CHECK (R2, or R3 when P5 had 0 targets and didn't already run it in Step 1a)
@@ -2171,8 +2207,21 @@ export async function stagePhase2ReadingsStep1(
         }`,
         glmRecord,
         lunaRecord,
+        {
+          p1_admin: glmRecord,
+          p1_backup: lunaRecord,
+          p1_admin_validation: adminStep1Validation,
+          p1_backup_validation: backupStep1Validation,
+        },
       );
     }
+    const retryRoundReadings = mergePhase2RoundReading(prevDash?.phase2_readings_by_round, afterRound, {
+      p1_admin: glmRecord,
+      p1_backup: lunaRecord,
+      p1_admin_validation: adminStep1Validation,
+      p1_backup_validation: backupStep1Validation,
+      status: 'IN_PROGRESS',
+    });
     const retryPending: Phase2PendingStepState = {
       after_round: afterRound,
       p1_admin_validation: adminStep1Validation,
@@ -2213,6 +2262,7 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      phase2_readings_by_round: retryRoundReadings,
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2257,6 +2307,15 @@ export async function stagePhase2ReadingsStep1(
     ...(factsMarkedNotStated.length > 0 ? { facts_marked_not_stated: factsMarkedNotStated } : {}),
   };
 
+  const step1RoundReadings = mergePhase2RoundReading(prevDash?.phase2_readings_by_round, afterRound, {
+    p1_admin: glmRecord,
+    p1_backup: lunaRecord,
+    p1_admin_validation: adminStep1Validation,
+    p1_backup_validation: backupStep1Validation,
+    missed_class1_candidates: missedClass1,
+    status: 'IN_PROGRESS',
+  });
+
   const step1State: BadTestimonyDashboardState = {
     enabled: true,
     zero_verdict_authority: true,
@@ -2283,6 +2342,7 @@ export async function stagePhase2ReadingsStep1(
     phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
     phase2_reading_notes: readingNotes,
     phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+    phase2_readings_by_round: step1RoundReadings,
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     ...(prevDash?.backup_objected_lines?.length
       ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2526,6 +2586,7 @@ export async function stagePhase2ReadingsStep2(
     const adminOpen = adminStep1Validation.kept.filter(e => isOpenCloseState(e.status_at_close));
     const shownStep1Idxs = new Set(adminOpen.map(e => e.step1_idx));
     let backupAuditStep2: BadTestimonyCallRecord | null = prevDash.backup_audit_step2 ?? null;
+    let p2ThisRoundRecord: BadTestimonyCallRecord | null = null;
     let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
     let p2OkThisRound = false;
     const backupObjectedLines: Array<{ side: BadTestimonySide; quote: string }> = [
@@ -2561,12 +2622,21 @@ export async function stagePhase2ReadingsStep2(
         warnings,
       );
       backupAuditStep2 = p2Res.record;
+      p2ThisRoundRecord = p2Res.record;
       if (p2Res.record.attempt_status !== 'OK' || !p2Res.parsedObj) {
         return abortOnReaderFailure(
           `P2 after Round ${afterRound} incomplete (Luna=${p2Res.record.attempt_status}); ${
             p5Finished ? 'P5 updates kept, no new lines entered.' : 'whole reading rolled back, earlier ledger preserved.'
           }`,
-          { backup_audit_step2: backupAuditStep2, backup_audit_flags: [] },
+          {
+            backup_audit_step2: backupAuditStep2,
+            backup_audit_flags: [],
+            phase2_readings_by_round: mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
+              p2_backup_audit: p2ThisRoundRecord,
+              p2_backup_flags: [],
+              status: 'INCOMPLETE',
+            }),
+          },
         );
       }
       const parsedP2Flags = parseBackupAuditFlagsWithMeta(
@@ -2618,6 +2688,11 @@ export async function stagePhase2ReadingsStep2(
         {
           backup_audit_step2: backupAuditStep2,
           backup_audit_flags: backupAuditFlags,
+          phase2_readings_by_round: mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
+            p2_backup_audit: p2ThisRoundRecord,
+            p2_backup_flags: backupAuditFlags,
+            status: 'IN_PROGRESS',
+          }),
           ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
         },
       );
@@ -2639,6 +2714,12 @@ export async function stagePhase2ReadingsStep2(
     );
     commitRefusalNotes([]);
 
+    const p2DoneRoundReadings = mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
+      p2_backup_audit: p2ThisRoundRecord,
+      p2_backup_flags: backupAuditFlags,
+      status: 'COMPLETED',
+    });
+
     if (hasP4Work) {
       return yieldToSubPhase(
         {
@@ -2656,6 +2737,7 @@ export async function stagePhase2ReadingsStep2(
           admin_step1_validation: adminStep1Validation,
           backup_step1_validation: backupStep1Validation,
           missed_class1_candidates: missedClass1,
+          phase2_readings_by_round: p2DoneRoundReadings,
           ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
         },
       );
@@ -2667,6 +2749,7 @@ export async function stagePhase2ReadingsStep2(
       admin_step1_validation: adminStep1Validation,
       backup_step1_validation: backupStep1Validation,
       missed_class1_candidates: missedClass1,
+      phase2_readings_by_round: p2DoneRoundReadings,
       ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
     });
   }
@@ -2728,6 +2811,10 @@ export async function stagePhase2ReadingsStep2(
           backup_audit_step2: backupAuditStep2,
           backup_audit_flags: backupAuditFlags,
           admin_sendback_step2: adminSendBackStep2,
+          phase2_readings_by_round: mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
+            p3_admin_sendback: adminSendBackStep2,
+            status: 'INCOMPLETE',
+          }),
         },
       );
     }
@@ -2793,6 +2880,13 @@ export async function stagePhase2ReadingsStep2(
       admin_sendback_decisions: adminSendBackDecisions,
       admin_sendback_missed_class1_decisions: adminSendBackMissedC1Decisions,
       admin_step2_validation: adminStep2Validation,
+      phase2_readings_by_round: mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
+        p3_admin_sendback: adminSendBackStep2,
+        p3_admin_decisions: adminSendBackDecisions,
+        p3_admin_missed_class1_decisions: adminSendBackMissedC1Decisions,
+        p3_admin_validation: adminStep2Validation,
+        status: 'COMPLETED',
+      }),
       ...(prevDash.backup_objected_lines?.length ? { backup_objected_lines: prevDash.backup_objected_lines } : {}),
     };
 

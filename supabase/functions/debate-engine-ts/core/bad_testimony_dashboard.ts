@@ -798,6 +798,24 @@ export interface BadTestimonySignOffRecord {
   at: string;
 }
 
+export interface Phase2RoundReadingRecord {
+  after_round: 2 | 3 | 4;
+  p5_admin?: BadTestimonyCallRecord | null;
+  p5_backup?: BadTestimonyCallRecord | null;
+  p1_admin?: BadTestimonyCallRecord | null;
+  p1_backup?: BadTestimonyCallRecord | null;
+  p1_admin_validation?: BadTestimonyValidationResult | null;
+  p1_backup_validation?: BadTestimonyValidationResult | null;
+  missed_class1_candidates?: BadTestimonyMissedClass1Candidate[];
+  p2_backup_audit?: BadTestimonyCallRecord | null;
+  p2_backup_flags?: BadTestimonyBackupAuditFlag[];
+  p3_admin_sendback?: BadTestimonyCallRecord | null;
+  p3_admin_decisions?: BadTestimonySendBackDecision[];
+  p3_admin_missed_class1_decisions?: BadTestimonyMissedClass1Decision[];
+  p3_admin_validation?: BadTestimonyValidationResult | null;
+  status?: 'IN_PROGRESS' | 'COMPLETED' | 'INCOMPLETE';
+}
+
 export interface Phase2PendingStepState {
   after_round: 2 | 3 | 4;
   p1_admin_validation: BadTestimonyValidationResult | null;
@@ -875,6 +893,10 @@ export interface BadTestimonyDashboardState {
   phase2_judge_violations?: Record<string, Phase2ViolationStatement[]>;
   phase2_judge_records?: Record<string, string>;
   phase2_p6_audited_seats?: string[];
+  /** Commit 6 (WALL-17506 / WALL-17511 #3(d)): per-seat P6 reader audit records (raw reply, finish_reason, parsed_ok, complete). */
+  phase2_p6_audit_records?: Record<string, Phase2P6SeatAuditRecord>;
+  /** Commit 6 (WALL-17515 (d)): per-round P1/P2/P3/P5 call records & parsed metadata keyed by R2/R3/R4 (keeps every reading, not just the last). */
+  phase2_readings_by_round?: Partial<Record<'R2' | 'R3' | 'R4', Phase2RoundReadingRecord>>;
   phase2_oversight_ack?: JudgeAcknowledgmentItem[];
   phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
@@ -7352,6 +7374,22 @@ export interface Phase2P6ViolationDraft {
   layers: FourLayers | null;
 }
 
+export interface Phase2P6ReaderAuditRecord {
+  model: string;
+  finish_reason: string | null;
+  parsed_ok: boolean;
+  truncated: boolean;
+  raw_text: string;
+  error: string | null;
+  elapsed_ms: number;
+}
+
+export interface Phase2P6SeatAuditRecord {
+  glm?: Phase2P6ReaderAuditRecord;
+  luna?: Phase2P6ReaderAuditRecord;
+  complete: boolean;
+}
+
 export interface Phase2P6AuditReply {
   items: Phase2P6AuditItem[];
   unequal: 'YES' | 'NO';
@@ -8693,6 +8731,7 @@ export function formatJudgeRecordS7(
   seat: string,
   violations: Phase2ViolationStatement[],
   takenBackItems: Array<{ point: string; missed_words: string }> = [],
+  opts?: { p6NotChecked?: boolean },
 ): string {
   // B-8b (Draft 11 V2/V4): a reading-based (P6) violation enters THE JUDGE'S RECORD ONLY when
   // Final Oversight explicitly marks it `UPHELD` (never when `oversight_verdict` is null/unreviewed).
@@ -8728,7 +8767,15 @@ export function formatJudgeRecordS7(
       : 'NONE';
 
   const body = onRecord.map(v => formatViolationStatementV1(v)).join('\n\n');
-  const summary = `VIOLATIONS: ${onRecord.length} | CORRECTED: ${corrected} | ANSWERED: ${answered} | NOT ANSWERED: ${notAnswered} | TAKEN BACK: ${takenBackStr}`;
+  // Commit 6 (WALL-17508 #4 / WALL-17511 #3(d)): where a P6 reader's reply was lost or cut,
+  // print `NOT CHECKED` in place of `"VIOLATIONS: 0"`, while preserving any code-proved violations
+  // alongside `(P6 NOT CHECKED)` when `onRecord.length > 0`.
+  const violHead = opts?.p6NotChecked
+    ? onRecord.length === 0
+      ? 'NOT CHECKED'
+      : `VIOLATIONS: ${onRecord.length} (P6 NOT CHECKED)`
+    : `VIOLATIONS: ${onRecord.length}`;
+  const summary = `${violHead} | CORRECTED: ${corrected} | ANSWERED: ${answered} | NOT ANSWERED: ${notAnswered} | TAKEN BACK: ${takenBackStr}`;
   return body
     ? `THE JUDGE'S RECORD: ${seat}\n${body}\n${summary}`
     : `THE JUDGE'S RECORD: ${seat}\n${summary}`;

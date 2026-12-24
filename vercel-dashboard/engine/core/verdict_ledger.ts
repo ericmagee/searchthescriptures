@@ -3316,7 +3316,7 @@ export function renderLedgerMarkdown(
       : [];
   const tempLayerStmtText = formatTempLayerStatementsSection(phase2Extras?.tempLayerStatements);
   const tempLayerStmtLines = tempLayerStmtText ? ['', tempLayerStmtText] : [];
-  const layersSendBackText = formatJudgeLayersSendBackSection(phase2Extras?.layersSendBack);
+  const layersSendBackText = formatJudgeLayersSendBackSection(phase2Extras?.layersSendBack, ledger);
   const layersSendBackLines = layersSendBackText ? ['', layersSendBackText] : [];
   const phase2RecordLines =
     phase2Extras?.judgeRecordBlock && phase2Extras.judgeRecordBlock.trim()
@@ -5638,7 +5638,7 @@ export interface JudgeLayersSendBackReport {
   error?: string | null;
 }
 
-function expandVerseRangesInText(text: string): string {
+export function expandVerseRangesInText(text: string): string {
   const expandedLists = expandCommaVerseLists(text);
   return expandedLists.replace(
     /\b((?:[1-3]\s+)?[A-Za-z][A-Za-z.]*(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)\s*(?:-|\u2013|\u2014)\s*(\d+)\b/gi,
@@ -5757,10 +5757,20 @@ function inspectSingleDecisionLayers(
         reasons.push(`\`l1\` verse (${l1Refs[0].book} ${l1Refs[0].chapter}:${l1Refs[0].verse}) was not laid in the debate rounds`);
       }
     }
-    if (opts.kjvCheckFn && l1Refs.length > 0 && /["\u201C][^"\u201D]{4,}["\u201D]/.test(l1Raw)) {
+    if (opts.kjvCheckFn && l1Refs.length > 0) {
       const allRefStrings = l1Refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
       const refStr = allRefStrings[0];
-      const quote = extractAdjacentQuoteForRef(l1Raw, refStr, allRefStrings);
+      const hasQuotes = /["\u201C][^"\u201D]{4,}["\u201D]/.test(l1Raw);
+      let quote = hasQuotes ? extractAdjacentQuoteForRef(l1Raw, refStr, allRefStrings) : null;
+      // Commit 6 (WALL-17511 #3(b), #5778 BUG 3, WALL-17520 #3(a)):
+      // (1) When prose or "NOT LAID" / "Quoted excerpt:" sits >40 chars between refStr and the quoted
+      //     excerpt (Terra's Run 78 form), still read the quote so partial excerpts cannot bypass the
+      //     whole-verse KJV check.
+      // (2) When l1 names a verse and NO quotation can be read at all (bare ref, paraphrase, or
+      //     unquoted disclaimer), ALWAYS record KJV_MISMATCH.
+      if (!quote && hasQuotes) {
+        quote = l1Raw.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]/)?.[1] || null;
+      }
       if (quote) {
         const chk = opts.kjvCheckFn(refStr, `"${quote}"`, true);
         if (chk === 'ENGINE_FAULT') {
@@ -5771,6 +5781,9 @@ function inspectSingleDecisionLayers(
           codes.push('KJV_MISMATCH');
           reasons.push(`\`l1\` must be the whole verse as the KJV gives it: ${refStr}`);
         }
+      } else {
+        codes.push('KJV_MISMATCH');
+        reasons.push(`\`l1\` must be the whole verse as the KJV gives it: ${refStr}`);
       }
     }
   }
@@ -5987,13 +6000,35 @@ export function applyJudgeLayersSendBackReply(params: {
   };
 }
 
+function resolveFinalGradeForLayersViolation(
+  v: JudgeLayersSendBackViolation,
+  finalLedger?: VerdictLedger | null,
+): string {
+  if (!finalLedger) return v.grade;
+  const idUp = String(v.id || '').trim().toUpperCase();
+  if (!idUp) return v.grade;
+  if (v.kind === 'link') {
+    const hit = (finalLedger.links || []).find(l => String(l.id || '').trim().toUpperCase() === idUp);
+    if (hit?.status) return hit.status;
+  } else if (v.kind === 'answer_check') {
+    const hit = (finalLedger.answer_checks || []).find(ac => String(ac.id || '').trim().toUpperCase() === idUp);
+    if (hit?.grade) return hit.grade;
+  } else if (v.kind === 'collision') {
+    const hit = (finalLedger.collisions || []).find(c => String(c.id || '').trim().toUpperCase() === idUp);
+    if (hit?.grade) return hit.grade;
+  }
+  return v.grade;
+}
+
 export function formatJudgeLayersSendBackSection(
   report: JudgeLayersSendBackReport | null | undefined,
+  finalLedger?: VerdictLedger | null,
 ): string {
   if (!report || !Array.isArray(report.violations) || report.violations.length === 0) return '';
   const lines: string[] = ['LAYERS RULE VIOLATIONS (AFTER 1 SEND-BACK)'];
   for (const v of report.violations) {
-    lines.push(`- ${v.id} (${v.kind}, grade=${v.grade}): ${v.codes.join(', ')} -- ${v.reason}`);
+    const finalGrade = resolveFinalGradeForLayersViolation(v, finalLedger);
+    lines.push(`- ${v.id} (${v.kind}, grade=${finalGrade}): ${v.codes.join(', ')} -- ${v.reason}`);
   }
   return lines.join('\n');
 }

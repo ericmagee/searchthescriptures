@@ -46,6 +46,8 @@ import {
   type AcknowledgmentDefect,
   type BadTestimonyDashboardState,
   type Phase2OversightViolationReview,
+  type Phase2P6ReaderAuditRecord,
+  type Phase2P6SeatAuditRecord,
   type Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
 import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.ts';
@@ -146,6 +148,7 @@ import {
   applyTempLayerStatementReply,
   deriveSeatOutcome,
   diffLedgerAgainstReference,
+  expandVerseRangesInText,
   extractCanonicalChecklist,
   extractWholeLedgerReconFallback,
   filterCentralEnforcerReference,
@@ -844,10 +847,105 @@ export async function populateMissingEnforcerKjvMap(
   return kjvMap;
 }
 
+export const JUDGES_WHOLE_VERSE_KJV_HEADER =
+  'WHOLE KJV VERSES CITED IN THE ROUNDS AND CHECKLIST (from kjv_verses -- quote each verse whole in `l1`/`l3` from here; do not pull verses from outside memory):';
+
+export function collectJudgeCitedKjvTexts(
+  cp: DebateCheckpoint,
+  checklist?: CanonicalChecklist | null,
+): string[] {
+  const texts: string[] = [];
+  const rounds = cp.rounds || {};
+  for (const k of ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const) {
+    const t = rounds[k];
+    if (typeof t === 'string' && t.trim()) texts.push(t);
+  }
+  const cl = checklist || cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  if (cl) {
+    for (const l of cl.links || []) {
+      if (l.claim) texts.push(l.claim);
+      if (Array.isArray(l.verses)) texts.push(l.verses.join(' '));
+    }
+    for (const ac of cl.answer_checks || []) {
+      if (ac.verse) texts.push(ac.verse);
+      if (ac.press_text) texts.push(ac.press_text);
+    }
+    for (const col of cl.collisions || []) {
+      if (col.pressed_verse) texts.push(col.pressed_verse);
+      if (col.collision_text) texts.push(col.collision_text);
+    }
+  }
+  return texts;
+}
+
+export function collectJudgeCitedKjvRefs(
+  cp: DebateCheckpoint,
+  checklist?: CanonicalChecklist | null,
+): Array<{ book: string; chapter: number; verse: number; key: string }> {
+  const out: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+  const seen = new Set<string>();
+  for (const txt of collectJudgeCitedKjvTexts(cp, checklist)) {
+    for (const r of extractAllCanonicalKjvRefs(expandVerseRangesInText(txt))) {
+      if (seen.has(r.key)) continue;
+      seen.add(r.key);
+      out.push({ book: r.book, chapter: r.chapter, verse: r.verse, key: r.key });
+    }
+  }
+  return out;
+}
+
+export function formatJudgesWholeVerseKjvBlock(
+  refs: Array<{ book: string; chapter: number; verse: number; key: string }>,
+  kjvMap: Map<string, string>,
+): string {
+  const lines: string[] = [];
+  for (const r of refs) {
+    const txt = kjvMap.get(r.key);
+    if (!txt || !txt.trim()) continue;
+    lines.push(`- ${r.book} ${r.chapter}:${r.verse}: "${txt.trim()}"`);
+  }
+  if (lines.length === 0) return '';
+  return [JUDGES_WHOLE_VERSE_KJV_HEADER, ...lines].join('\n');
+}
+
+function upsertJudgesWholeVerseBlockInMessages(
+  messages: Array<{ role: string; content: string }>,
+  wholeVerseBlock: string,
+): Array<{ role: string; content: string }> {
+  if (!wholeVerseBlock.trim() || messages.length === 0) return messages;
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  if (lastUserIdx < 0) return messages;
+  return messages.map((m, i) => {
+    if (i !== lastUserIdx) return m;
+    const hdrIdx = m.content.indexOf(JUDGES_WHOLE_VERSE_KJV_HEADER);
+    const base = hdrIdx >= 0 ? m.content.slice(0, hdrIdx).trimEnd() : m.content;
+    return { ...m, content: `${base}\n\n${wholeVerseBlock}` };
+  });
+}
+
+export async function hydrateJudgesWholeVerseKjvMap(
+  cp: DebateCheckpoint,
+  checklist?: CanonicalChecklist | null,
+  transports?: OrchestratorTransports,
+): Promise<{ kjvMap: Map<string, string>; block: string; engineFaults: string[] }> {
+  const texts = collectJudgeCitedKjvTexts(cp, checklist);
+  const refs = collectJudgeCitedKjvRefs(cp, checklist);
+  const hydrated = await hydrateWaveBjKjvMap(cp, [], transports, texts);
+  const block = formatJudgesWholeVerseKjvBlock(refs, hydrated.kjvMap);
+  return { kjvMap: hydrated.kjvMap, block, engineFaults: hydrated.engineFaults };
+}
+
 function buildSeatJudgeMessages(
   cp: DebateCheckpoint,
   seat: string,
   overrideExchange?: PostureExchange | Array<{ role: string; content: string }> | null,
+  hydratedKjvMap?: Map<string, string>,
 ): Array<{ role: string; content: string }> {
   // Rulings 382/383: Judges receive ONLY the neutral Rev 49/50 rulebook, transcript, and
   // neutral computed artifacts (served label IDs only -- ZERO sight/conclusion/DG body text,
@@ -965,6 +1063,12 @@ function buildSeatJudgeMessages(
   // Draft 11 Slice (b): when two-call switches are ON (`acknowledgmentEnabled || statementHeldAgainstGradesEnabled`),
   // Call 1 sends ONLY THE ACKNOWLEDGMENT + THE STATEMENT (sealed before any grade) with THE POSITIONS page and N1/N5.
   const { kjvMap: judgeKjvMap, lexiconMap: judgeLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
+  const wholeVerseBlock = judgesLayersActive
+    ? formatJudgesWholeVerseKjvBlock(
+        collectJudgeCitedKjvRefs(cp, checklist),
+        hydratedKjvMap ?? buildAuditOptsForCheckpoint(cp).kjvMap ?? new Map<string, string>(),
+      )
+    : '';
   if (isPhase2TwoCallActive(dashCfg)) {
     const positionsPageBlock = formatDashboardPartABlock(
       cp.bad_testimony_dashboard,
@@ -972,7 +1076,8 @@ function buildSeatJudgeMessages(
       judgeKjvMap,
       judgeLexMap,
     );
-    return buildPhase2JudgeCall1Messages(judgeInput, checklist, dashCfg, positionsPageBlock);
+    const call1Msgs = buildPhase2JudgeCall1Messages(judgeInput, checklist, dashCfg, positionsPageBlock);
+    return wholeVerseBlock ? upsertJudgesWholeVerseBlockInMessages(call1Msgs, wholeVerseBlock) : call1Msgs;
   }
 
   // Wave BJ (`v0.73.0`): live debates use the clean atomic Verdict Ledger prompt
@@ -992,7 +1097,10 @@ function buildSeatJudgeMessages(
   // W1 #24(b): gate N5 strictly on violationStatementsEnabled && statementHeldAgainstGradesEnabled.
   const n5OneCall = Boolean(dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled);
   const inspText = buildJudgesInspectionBlock(n5OneCall);
-  return withPage.map((m, i) => (i === last ? { ...m, content: `${m.content}\n\n${JUDGES_NOTICE}\n\n${inspText}` } : m));
+  const oneCallMsgs = withPage.map((m, i) =>
+    i === last ? { ...m, content: `${m.content}\n\n${JUDGES_NOTICE}\n\n${inspText}` } : m,
+  );
+  return wholeVerseBlock ? upsertJudgesWholeVerseBlockInMessages(oneCallMsgs, wholeVerseBlock) : oneCallMsgs;
 }
 
 // ============================================================================
@@ -1244,6 +1352,7 @@ export async function hydrateWaveBjKjvMap(
   cp: DebateCheckpoint,
   ledgers: Array<VerdictLedger | null | undefined>,
   transports?: OrchestratorTransports,
+  extraTexts?: string[],
 ): Promise<HydratedWaveBjKjv> {
   const baseMap = buildAuditOptsForCheckpoint(cp).kjvMap;
   const kjvMap = new Map<string, string>();
@@ -1259,12 +1368,15 @@ export async function hydrateWaveBjKjvMap(
   const hydrateJudgesLayers = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
   const addTextRefs = (txt: string | undefined) => {
     if (!txt) return;
-    for (const r of extractAllCanonicalKjvRefs(txt)) {
+    for (const r of extractAllCanonicalKjvRefs(expandVerseRangesInText(txt))) {
       if (kjvMap.has(r.key) || seenMissing.has(r.key)) continue;
       seenMissing.add(r.key);
       missingRefs.push({ book: r.book, chapter: r.chapter, verse: r.verse });
     }
   };
+  for (const extra of extraTexts || []) {
+    addTextRefs(extra);
+  }
   for (const ldg of ledgers) {
     if (!ldg) continue;
     if (Array.isArray(ldg.collisions)) {
@@ -2753,7 +2865,9 @@ export async function runWaveBjLayersSendBackForOutcomes(
     outcomes.map(async j => {
       if (j.removed || j.layers_sendback || !j.verdict_ledger) return j;
 
-      const preHydrated = await hydrateWaveBjKjvMap(cp, [j.verdict_ledger], transports);
+      const judgeCitedTexts = collectJudgeCitedKjvTexts(cp, cp.canonical_checklist);
+      const judgeCitedRefs = collectJudgeCitedKjvRefs(cp, cp.canonical_checklist);
+      const preHydrated = await hydrateWaveBjKjvMap(cp, [j.verdict_ledger], transports, judgeCitedTexts);
       const preKjvCheck = buildWaveBjKjvCheckFn(cp, preHydrated);
       const preEngineFaults: string[] = [...preHydrated.engineFaults];
       const missingItems = findJudgeDecisionsMissingLayers(j.verdict_ledger, {
@@ -2770,7 +2884,8 @@ export async function runWaveBjLayersSendBackForOutcomes(
         api_model: j.api_model,
       };
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
-      const prompt = buildJudgeLayersSendBackPrompt(missingItems, n5Active);
+      const wholeVerseBlock = formatJudgesWholeVerseKjvBlock(judgeCitedRefs, preHydrated.kjvMap);
+      const prompt = buildJudgeLayersSendBackPrompt(missingItems, n5Active, wholeVerseBlock);
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
       let rawReply = '';
@@ -4813,9 +4928,11 @@ async function runWaveBjOversightPhaseForOutcomes(
         return q ? { point: `${sa.side} ${sa.point}`, missed_words: q } : null;
       })
       .filter((x): x is { point: string; missed_words: string } => x !== null);
+    const seatP6NotChecked =
+      (updatedDashboard ?? cp.bad_testimony_dashboard)?.phase2_p6_audit_records?.[j.seat]?.complete === false;
     const seatRecord =
       phase2Active && !(pendingOversightFindingsBySeat[j.seat]?.length > 0)
-        ? formatJudgeRecordS7(j.seat, seatViols, takenBackItems)
+        ? formatJudgeRecordS7(j.seat, seatViols, takenBackItems, { p6NotChecked: seatP6NotChecked })
         : j.phase2_judge_record ?? null;
     const rendered = renderSeatLedgerWithPhase2Extras(
       cp,
@@ -5015,7 +5132,9 @@ export async function stagePanelOversightAnswers(
             missed_words: extractTakenBackQuoteFromStatementAnswer(sa, cp.rounds) || '',
           }))
           .filter(t => Boolean(t.missed_words));
-        const rec = formatJudgeRecordS7(j.seat, existingViols, takenBack);
+        const seatP6NotChecked =
+          cp.bad_testimony_dashboard?.phase2_p6_audit_records?.[j.seat]?.complete === false;
+        const rec = formatJudgeRecordS7(j.seat, existingViols, takenBack, { p6NotChecked: seatP6NotChecked });
         recordMap[j.seat] = rec;
         const derivedNoFind =
           j.derived_outcome || deriveSeatOutcome(j.verdict_ledger, buildWaveBjDeriveSeatOptions(cp, j.verdict_ledger));
@@ -5193,7 +5312,9 @@ export async function stagePanelOversightAnswers(
           missed_words: extractTakenBackQuoteFromStatementAnswer(sa, cp.rounds) || '',
         }))
         .filter(t => Boolean(t.missed_words));
-      const seatRecord = formatJudgeRecordS7(j.seat, finalViols, takenBack);
+      const seatP6NotChecked =
+        cp.bad_testimony_dashboard?.phase2_p6_audit_records?.[j.seat]?.complete === false;
+      const seatRecord = formatJudgeRecordS7(j.seat, finalViols, takenBack, { p6NotChecked: seatP6NotChecked });
       const rendered = renderSeatLedgerWithPhase2Extras(
         cp,
         j.seat,
@@ -7257,7 +7378,12 @@ export async function stageEarlyAlternate(
         };
       }
     }
-    const msgs = cand ? buildSeatJudgeMessages(cp, cand.seat, pe) : null;
+    const judgesLayersOnEarly = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+    const hydratedEarlyKjv =
+      cand && judgesLayersOnEarly
+        ? await hydrateJudgesWholeVerseKjvMap(cp, cp.canonical_checklist, transports)
+        : null;
+    const msgs = cand ? buildSeatJudgeMessages(cp, cand.seat, pe, hydratedEarlyKjv?.kjvMap) : null;
     const payloadSha = msgs ? md5Hex(JSON.stringify(msgs)) : null;
 
     if (transports.db.getEarlyAlternate) {
@@ -7415,13 +7541,20 @@ export async function stagePanelJudging(
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
 
+  const judgesLayersOnJudging = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+  const hydratedJudgeKjv = judgesLayersOnJudging
+    ? await hydrateJudgesWholeVerseKjvMap(cp, cp.canonical_checklist, transports)
+    : null;
+
   const slotResults = await Promise.all(
     effectivePrompts.map(async (p, idx) => {
       const seatCfg = cp.seats!.judges[idx];
       const slotT0 = Date.now();
       logSlotProgress('PANEL_JUDGING', p.seat, 'start', 0, true);
       try {
-        let msgs = p.messages;
+        let msgs = hydratedJudgeKjv?.block
+          ? upsertJudgesWholeVerseBlockInMessages(p.messages, hydratedJudgeKjv.block)
+          : p.messages;
         let ranLazyPosture = false;
         if (cp.flags.lazy_accept) {
           const existingPe = updatedPostureExchanges[seatCfg.seat];
@@ -7429,7 +7562,7 @@ export async function stagePanelJudging(
             if (!existingPe.placed) {
               throw new Error(`Lazy posture rejected for ${seatCfg.seat} (${existingPe.status})`);
             }
-            msgs = buildSeatJudgeMessages(cp, seatCfg.seat, existingPe);
+            msgs = buildSeatJudgeMessages(cp, seatCfg.seat, existingPe, hydratedJudgeKjv?.kjvMap);
           } else if (updatedPostureAccepted[seatCfg.seat] !== true) {
             ranLazyPosture = true;
             const pT0 = Date.now();
@@ -7454,7 +7587,7 @@ export async function stagePanelJudging(
                 `Lazy posture rejected for ${seatCfg.seat} (${lazy.error || lazy.exchange?.status || 'ERROR'})`,
               );
             }
-            msgs = buildSeatJudgeMessages(cp, seatCfg.seat, lazy.exchange);
+            msgs = buildSeatJudgeMessages(cp, seatCfg.seat, lazy.exchange, hydratedJudgeKjv?.kjvMap);
           }
         }
         const jT0 = Date.now();
@@ -8516,7 +8649,11 @@ export async function stagePanelP6Audit(
     p6LexMap,
   );
   const warnings = [...(cp.bad_testimony_dashboard?.warnings || [])];
+  const readingNotes = [...(cp.bad_testimony_dashboard?.phase2_reading_notes || [])];
   const alreadyAudited = new Set<string>(cp.bad_testimony_dashboard?.phase2_p6_audited_seats || []);
+  const p6AuditRecords: Record<string, Phase2P6SeatAuditRecord> = {
+    ...(cp.bad_testimony_dashboard?.phase2_p6_audit_records || {}),
+  };
   const willCallLlmP6 = Boolean(
     dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled && transports?.llm,
   );
@@ -8586,6 +8723,8 @@ export async function stagePanelP6Audit(
       ];
 
       let p6Viols: Phase2ViolationStatement[] = [];
+      let p6Complete = true;
+      let p6StatusDetail = 'skipped';
       if (willCallLlmP6 && seated.length > 0) {
         const userPrompt = buildUserPromptP6Audit({
           seat: j.seat,
@@ -8599,7 +8738,7 @@ export async function stagePanelP6Audit(
           readerTag: 'GLM' | 'LUNA',
           model: string,
           fam: ModelSeatConfig['fam'],
-        ) => {
+        ): Promise<{ parsed: ReturnType<typeof parseP6AuditReply>; audit: Phase2P6ReaderAuditRecord }> => {
           const rT0 = Date.now();
           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
           const baseP6Messages: Array<{ role: string; content: string }> = [
@@ -8635,35 +8774,81 @@ export async function stagePanelP6Audit(
               seat: `p6_${readerTag.toLowerCase()}_${j.seat}`,
               fam,
               model,
-              max_tokens: readersLayersRuleEnabled() ? 24000 : 8000,
+              max_tokens: 64000,
               timeout_ms: PANEL_CALL_TIMEOUT_MS,
               stepDeadlineMs,
               ...(fam === 'zai' ? { stream: true } : {}),
               messages: p6Messages,
             });
+            const elapsedMs = Date.now() - rT0;
             addedCosts.push(toCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, res));
-            const p6Obj = extractDashboardJsonObject(res.text);
+            const rawText = String(res.text || '');
+            const fr = res.finish_reason ?? res.normalized_finish_reason ?? null;
+            const truncated = fr === 'length' || fr === 'max_tokens' || fr === 'MAX_TOKENS';
+            const p6Obj = truncated ? null : extractDashboardJsonObject(rawText);
             if (p6Obj && readersLayersRuleEnabled()) {
               const noLayers = listDecisionsWithoutLayers(p6Obj);
               if (noLayers.length > 0) {
                 warnings.push(`LAYERS RULE VIOLATION (${stageName}, ${j.seat}): no layers on ${noLayers.join(', ')}.`);
               }
             }
-            return parseP6AuditReply(p6Obj);
+            const parsed = p6Obj ? parseP6AuditReply(p6Obj) : null;
+            const parsedOk = Boolean(parsed && !truncated);
+            if (!parsedOk) {
+              const reason = truncated
+                ? `truncated (finish_reason=${String(fr)})`
+                : `unparseable JSON (finish_reason=${String(fr ?? 'none')})`;
+              warnings.push(`P6 ${readerTag} audit incomplete for ${j.seat}: ${reason}`);
+              readingNotes.push(`P6 AUDIT (${j.seat}, ${readerTag}): NOT COMPLETE (${reason}).`);
+            }
+            return {
+              parsed: parsedOk ? parsed : null,
+              audit: {
+                model,
+                finish_reason: fr,
+                parsed_ok: parsedOk,
+                truncated,
+                raw_text: rawText,
+                error: parsedOk ? null : truncated ? `Truncated output (finish_reason=${String(fr)})` : 'Unparseable P6 JSON',
+                elapsed_ms: elapsedMs,
+              },
+            };
           } catch (err) {
+            const elapsedMs = Date.now() - rT0;
             const msg = err instanceof Error ? err.message : String(err);
             addedCosts.push(
-              toFailedCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, Date.now() - rT0, msg),
+              toFailedCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, elapsedMs, msg),
             );
             warnings.push(`P6 ${readerTag} audit failed for ${j.seat}: ${msg.slice(0, 160)}`);
-            return null;
+            readingNotes.push(`P6 AUDIT (${j.seat}, ${readerTag}): NOT COMPLETE (error: ${msg.slice(0, 160)}).`);
+            return {
+              parsed: null,
+              audit: {
+                model,
+                finish_reason: 'error',
+                parsed_ok: false,
+                truncated: false,
+                raw_text: '',
+                error: msg.slice(0, 300),
+                elapsed_ms: elapsedMs,
+              },
+            };
           }
         };
 
-        const [glmReply, lunaReply] = await Promise.all([
+        const [glmRes, lunaRes] = await Promise.all([
           runP6Reader('GLM', dashCfg.adminModel, dashCfg.adminFam),
           runP6Reader('LUNA', dashCfg.backupModel, dashCfg.backupFam),
         ]);
+        p6Complete = glmRes.audit.parsed_ok && lunaRes.audit.parsed_ok;
+        p6AuditRecords[j.seat] = {
+          glm: glmRes.audit,
+          luna: lunaRes.audit,
+          complete: p6Complete,
+        };
+        const glmTag = glmRes.audit.parsed_ok ? 'OK' : glmRes.audit.truncated ? 'TRUNCATED' : 'FAILED';
+        const lunaTag = lunaRes.audit.parsed_ok ? 'OK' : lunaRes.audit.truncated ? 'TRUNCATED' : 'FAILED';
+        p6StatusDetail = `GLM=${glmTag}, LUNA=${lunaTag}`;
         const judgeReplyCorpus = [
           JSON.stringify(sealedStmt),
           JSON.stringify(j.verdict_ledger),
@@ -8672,8 +8857,8 @@ export async function stagePanelP6Audit(
         ].join('\n');
         const rawP6Viols = matchDualP6Violations({
           seat: j.seat,
-          glm: glmReply,
-          luna: lunaReply,
+          glm: glmRes.parsed,
+          luna: lunaRes.parsed,
           commitmentsText,
           judgeReplyText: judgeReplyCorpus,
           sealedStatement: sealedStmt,
@@ -8694,9 +8879,11 @@ export async function stagePanelP6Audit(
         judge_model: j.api_model,
         kind: 'enforcer_check',
         rule: 'P6-VIOLATION-AUDIT',
-        item: `${mergedViols.length}_VIOLATIONS`,
-        cure_status: mergedViols.length === 0 ? 'PASS' : 'RECORDED',
-        cure_reason: `Code-proved=${codeViols.length}, P6 dual-reader=${p6Viols.length}`,
+        item: p6Complete ? `${mergedViols.length}_VIOLATIONS` : 'P6_NOT_CHECKED',
+        cure_status: !p6Complete ? 'NOT_CHECKED' : mergedViols.length === 0 ? 'PASS' : 'RECORDED',
+        cure_reason: !p6Complete
+          ? `P6 NOT CHECKED (${p6StatusDetail}); Code-proved=${codeViols.length}, P6 dual-reader=${p6Viols.length}`
+          : `Code-proved=${codeViols.length}, P6 dual-reader=${p6Viols.length}`,
         at: new Date().toISOString(),
       });
       return { ...j, phase2_violations: mergedViols };
@@ -8716,8 +8903,10 @@ export async function stagePanelP6Audit(
     ? {
         ...cp.bad_testimony_dashboard,
         warnings,
+        phase2_reading_notes: readingNotes,
         phase2_judge_violations: violMap,
         phase2_p6_audited_seats: Array.from(alreadyAudited),
+        ...(Object.keys(p6AuditRecords).length > 0 ? { phase2_p6_audit_records: p6AuditRecords } : {}),
       }
     : null;
 
@@ -9580,7 +9769,11 @@ export async function stagePanelReserveSub(
     }
   }
 
-  const reserveMsgs = buildSeatJudgeMessages(cp, targetCand.seat, candPe);
+  const judgesLayersOnReserve = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+  const hydratedReserveKjv = judgesLayersOnReserve
+    ? await hydrateJudgesWholeVerseKjvMap(cp, cp.canonical_checklist, transports)
+    : null;
+  const reserveMsgs = buildSeatJudgeMessages(cp, targetCand.seat, candPe, hydratedReserveKjv?.kjvMap);
   const jT0 = Date.now();
   let res: LlmCallResponse;
   let retried = false;
@@ -14912,6 +15105,11 @@ export async function stageAltJudge(
   let updatedEarlyAlt = cp.early_alternate || null;
   const existingBySeat = new Map(active.outcomes.map(o => [o.seat, o]));
 
+  const judgesLayersOnAlt = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).enabled;
+  const hydratedAltKjv = judgesLayersOnAlt
+    ? await hydrateJudgesWholeVerseKjvMap(cp, cp.canonical_checklist, transports)
+    : null;
+
   const judgedOutcomes = await Promise.all(
     active.pool.map(async ({ seat, pe: altPe }) => {
       const already = existingBySeat.get(seat);
@@ -14920,7 +15118,7 @@ export async function stageAltJudge(
       if (!seatCfg) {
         throw new Error(`ALT_JUDGE: seat config not found for ${seat}`);
       }
-      const msgs = buildSeatJudgeMessages(cp, seatCfg.seat, altPe);
+      const msgs = buildSeatJudgeMessages(cp, seatCfg.seat, altPe, hydratedAltKjv?.kjvMap);
       let rawText = '';
       let finishReason: string | null = null;
       let usedMsgs = msgs;

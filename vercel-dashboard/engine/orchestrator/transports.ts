@@ -725,20 +725,21 @@ export function buildDebateRowTokensPayload(
   }
 
   const collected = runCallCostsCollect({ calls: rawCalls });
-  // Wave D (`WALL-14745 P4`) + Wave M (`WALL-15067 P4`) + Wave AN (`BUG-R34-5`): preserve optional
-  // `elapsed_ms`, `reasoning_tokens`, `grok_conv_id`, `finish_reason`, and `error` onto `pCalls`
-  // so `record_debate_row_tokens` persists them in `debate_results.call_costs`.
-  const p4MetaByKey = new Map<
-    string,
-    {
-      elapsed_ms?: number | null;
-      reasoning_tokens?: number | null;
-      grok_conv_id?: string | null;
-      finish_reason?: string | null;
-      error?: string | null;
-    }
-  >();
+  // Wave D (`WALL-14745 P4`) + Wave M (`WALL-15067 P4`) + Wave AN (`BUG-R34-5`) +
+  // Commit 6 (`#5778 BUG 2`, `WALL-17511 #3(d)`): preserve per-call `elapsed_ms`, `reasoning_tokens`,
+  // `grok_conv_id`, `finish_reason`, and `error` via FIFO queue per `(n, numK, m)` key (matching
+  // `runCallCostsCollect` response_id deduplication) so repeated same-stage `k: 0` calls (e.g.
+  // 3 `PANEL_P6_AUDIT_GLM` / 3 `PANEL_P6_AUDIT_LUNA` calls) NEVER overwrite earlier seats' metadata.
+  type P4CallMeta = {
+    elapsed_ms?: number | null;
+    reasoning_tokens?: number | null;
+    grok_conv_id?: string | null;
+    finish_reason?: string | null;
+    error?: string | null;
+  };
+  const p4MetaQueueByKey = new Map<string, P4CallMeta[]>();
   const p4StageIdxMap = new Map<string, number>();
+  const p4SeenResponseIds = new Set<string>();
   for (let idx = 0; idx < (entries || []).length; idx++) {
     const e = entries[idx];
     if (!e) continue;
@@ -746,16 +747,22 @@ export function buildDebateRowTokensPayload(
     const nextIdx = p4StageIdxMap.get(n) ?? 0;
     p4StageIdxMap.set(n, nextIdx + 1);
     const numK = typeof e.k === 'number' && Number.isFinite(e.k) ? e.k : nextIdx;
-    const meta = {
+    const dk = e.response_id || null;
+    if (dk) {
+      if (p4SeenResponseIds.has(dk)) continue;
+      p4SeenResponseIds.add(dk);
+    }
+    const meta: P4CallMeta = {
       ...(e.elapsed_ms != null ? { elapsed_ms: Number(e.elapsed_ms) } : {}),
       ...(e.reasoning_tokens != null ? { reasoning_tokens: Number(e.reasoning_tokens) } : {}),
       ...(e.grok_conv_id ? { grok_conv_id: String(e.grok_conv_id) } : {}),
       ...(e.finish_reason ? { finish_reason: String(e.finish_reason) } : {}),
       ...(e.error ? { error: String(e.error) } : {}),
     };
-    if (Object.keys(meta).length > 0) {
-      p4MetaByKey.set(`${n}|${numK}|${e.m || e.model || 'unknown'}`, meta);
-    }
+    const key = `${n}|${numK}|${e.m || e.model || 'unknown'}`;
+    const q = p4MetaQueueByKey.get(key) ?? [];
+    q.push(meta);
+    p4MetaQueueByKey.set(key, q);
   }
   const pCalls: Array<Record<string, unknown>> = collected.calls.map((c, idx) => {
     const numK = typeof c.k === 'number' && Number.isFinite(c.k) ? c.k : idx;
@@ -776,7 +783,8 @@ export function buildDebateRowTokensPayload(
     else if (c.b === null || c.priced === false) item.b = null;
     if (c.priced === false) item.priced = false;
     if (c.t != null) item.t = c.t;
-    const p4 = p4MetaByKey.get(`${c.n}|${numK}|${m}`);
+    const q = p4MetaQueueByKey.get(`${c.n}|${numK}|${m}`);
+    const p4 = q && q.length > 0 ? q.shift() : undefined;
     if (p4) {
       if (p4.elapsed_ms != null) item.elapsed_ms = p4.elapsed_ms;
       if (p4.reasoning_tokens != null) item.reasoning_tokens = p4.reasoning_tokens;
