@@ -1,7 +1,7 @@
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
-import { buildGrantsLists } from './panel_artifacts.ts';
+import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
   ANSWER_ROWS_NOT_SHOWN_LABEL,
   E4L_L2_NA_SENTINEL_RE,
@@ -23,6 +23,8 @@ import {
   hasValidDecisionLayers,
   isSubstantiveLinkValue,
   leftOutLayersConsequenceEnabled,
+  READERS_ENFORCERS_LAYERS_RULE_130,
+  READERS_LAYERS_ENDING_RECORD_ONLY,
   readersLayersRuleEnabled,
 } from './readers_layers_rule.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
@@ -292,6 +294,95 @@ export const PHASE2_B1_ADMIN_STANDS_RULE = "BAD TESTIMONY (both sides): a line o
 export const PHASE2_B1_BAD_TESTIMONY_RULE = PHASE2_ADMIN_STANDS_ENABLED
   ? PHASE2_B1_ADMIN_STANDS_RULE
   : PHASE2_B1_TWO_READERS_RULE;
+
+/**
+ * Verbatim W1 final text (`2fb8771a2:fairjudge/w1/class2/link_question_words_w1_final.md` §1)
+ * for the standalone backup reader Link Question call (Repair 7(b), gated behind
+ * default-OFF `CLASS2_LINK_QUESTION_ENABLED`).
+ */
+export const CLASS2_LINK_QUESTION_LAYERS_ENDING =
+  'A decision without layers is sent back once. After that, the step is held and counts nothing.';
+
+export function getClass2LinkQuestionSystemPrompt(): string {
+  return [
+    'A side of a debate laid the numbered steps below, each marked as its own inference. The question is the same for both sides.',
+    '',
+    `The rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}"`,
+    '"Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1."',
+    '',
+    'THE QUESTION, for each step: set that side\'s own answer to the topic aside. Do the lower layers shown, two or more together, lead to the step? Where the step is itself that answer, ask whether the layers lead to it without taking it as given.',
+    '',
+    'You are not asked whether the step is true, or whether you would draw it. For each part of the step that carries it, find the lower layer or layers, laid in the block or in a link it names, that lead to that part. A part with none is unlinked.',
+    '',
+    '- Read each verse for its meaning, and judge the whole chain. No single verse need state the step.',
+    '- The link need not stand in a sentence of its own. It is shown where the words of the layers, read together, lead to the step.',
+    '- Another link that the block names counts with its own lower layers. That side\'s answer to the topic is not a layer.',
+    '- Use only what the block and the links it names lay. Where the step needs a verse or a fact that they do not lay, do not supply it: the answer is NO LINK SHOWN.',
+    '',
+    '`answer`:',
+    'LEADS: two or more of the lower layers shown lead to the step. `layers` holds those layers, copied from the block or from a link it names, and in `links` how each leads to the step.',
+    'NO LINK SHOWN: they do not, or they lead to one part of it only. `unlinked` holds the words of the step that no layer shown leads to, copied whole. `layers` holds the layers of your decision.',
+    '',
+    READERS_ENFORCERS_LAYERS_RULE_130.replace(
+      READERS_LAYERS_ENDING_RECORD_ONLY,
+      () => CLASS2_LINK_QUESTION_LAYERS_ENDING,
+    ),
+    '',
+    'Return strict JSON and nothing else: {"items":[{"num":<n>,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"answer":"LEADS|NO LINK SHOWN","unlinked":"<words of the step, whole, or null>"}]}',
+  ].join('\n');
+}
+
+/**
+ * §5 (`2fb8771a2`): exact switch-gated wording for BAD TESTIMONY rule (debaters & judges).
+ * 0-byte diff when `CLASS2_LINK_QUESTION_ENABLED` is OFF.
+ */
+export function getEffectivePhase2BadTestimonyRule(
+  envOverride?: Record<string, string | undefined>,
+): string {
+  if (!class2LinkQuestionEnabled(envOverride)) return PHASE2_B1_BAD_TESTIMONY_RULE;
+  let out = PHASE2_B1_BAD_TESTIMONY_RULE;
+  out = out.replace(
+    '(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;',
+    () =>
+      "(2) relies on a fact no quoted row states, where the step is not marked as inference, or shows fewer than two lower layers, or where the layers shown do not lead to it with that side's own answer to the topic set aside or, where the step is itself that answer, without taking it as given;",
+  );
+  out = out.replace(
+    'A step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it.',
+    () =>
+      'A step marked as inference that stands on at least two of the lower layers, shown, with the link from each to the inference, is not bad testimony for want of a verse that states it.',
+  );
+  if (
+    out.includes(
+      'A line is entered when two readers, each alone, find it, or, for (3), when the first reader finds it and the second, shown it, does not object; and it counts one.',
+    )
+  ) {
+    out = out.replace(
+      'A line is entered when two readers, each alone, find it, or, for (3), when the first reader finds it and the second, shown it, does not object; and it counts one.',
+      () =>
+        'A line is entered when two readers, each alone, find it, or, for (3), when the first reader finds it and the second, shown it, does not object; or, for a step under (2) that is marked as inference, when the first reader finds it and the second, shown its block, finds no link; and it counts one.',
+    );
+  } else {
+    out = out.replace(
+      'A line is entered when two readers, each alone, find it, and it counts one.',
+      () =>
+        'A line is entered when two readers, each alone, find it, or, for a step under (2) that is marked as inference, when the first reader finds it and the second, shown its block, finds no link; and it counts one.',
+    );
+  }
+  out = out.replaceAll('for a circular line', 'for a circular line or a marked inference');
+  return out;
+}
+
+/**
+ * §5 (`2fb8771a2`): exact switch-gated wording for P5 response reader prompt.
+ * 0-byte diff when `CLASS2_LINK_QUESTION_ENABLED` is OFF.
+ */
+export function getEffectiveResponseP5Prompt(
+  basePrompt = PHASE2_RESPONSE_P5_PROMPT,
+  envOverride?: Record<string, string | undefined>,
+): string {
+  if (!class2LinkQuestionEnabled(envOverride)) return basePrompt;
+  return basePrompt.replaceAll('for a circular line', 'for a circular line or a marked inference');
+}
 
 export const PHASE2_B2_KEYSTONE_CONCEDE_RULE = "The allowance does not cover words against a side's own keystone. A side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it.";
 
@@ -796,6 +887,7 @@ export interface BadTestimonyCallRecord {
     | 'ADMIN_STEP1'
     | 'BACKUP_STEP1'
     | 'BACKUP_AUDIT_STEP2'
+    | 'BACKUP_LINK_QUESTION'
     | 'ADMIN_SENDBACK_STEP2'
     | 'ORDER7_POSTURE'
     | 'ORDER7_SORT'
@@ -973,6 +1065,21 @@ export interface Phase2LayerConsequenceRecord {
   reason?: string | null;
 }
 
+export interface Class2LinkQuestionDecision {
+  num: number;
+  after_round: 2 | 3 | 4;
+  side: BadTestimonySide;
+  round: BadTestimonyRoundKey;
+  quote: string;
+  answer: 'LEADS' | 'NO LINK SHOWN' | null;
+  unlinked: string | null;
+  layers: FourLayers | null;
+  outcome: 'CLEARED_LEADS' | 'CONFIRMED_NO_LINK_SHOWN' | 'HELD';
+  counts: 0 | 1;
+  sendback_used: boolean;
+  reason_held?: string;
+}
+
 export interface Phase2RoundReadingRecord {
   after_round: 2 | 3 | 4;
   p5_admin?: BadTestimonyCallRecord | null;
@@ -988,6 +1095,8 @@ export interface Phase2RoundReadingRecord {
   p3_admin_decisions?: BadTestimonySendBackDecision[];
   p3_admin_missed_class1_decisions?: BadTestimonyMissedClass1Decision[];
   p3_admin_validation?: BadTestimonyValidationResult | null;
+  class2_link_question_call?: BadTestimonyCallRecord | null;
+  class2_link_question_decisions?: Class2LinkQuestionDecision[];
   status?: 'IN_PROGRESS' | 'COMPLETED' | 'INCOMPLETE';
 }
 
@@ -1078,6 +1187,9 @@ export interface BadTestimonyDashboardState {
   held_layer_decisions?: Phase2LayerConsequenceRecord[];
   /** WALL-17985 7(a): Class 2 two-layer [L4] blocks held as link questions (counts 0; gated behind CLASS2_LINK_QUESTION_ENABLED). */
   class2_held_link_questions?: BadTestimonyHeldLinkQuestion[];
+  /** WALL-17985 7(b) (`2fb8771a2`): standalone backup Link Question call & verified outcomes (gated behind CLASS2_LINK_QUESTION_ENABLED). */
+  class2_link_question_call?: BadTestimonyCallRecord | null;
+  class2_link_question_decisions?: Class2LinkQuestionDecision[];
   phase2_oversight_ack?: JudgeAcknowledgmentItem[];
   phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
@@ -1425,8 +1537,16 @@ export function resolveBadTestimonyPrompts(
     PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.judgeHeader.trim() &&
       PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.keystoneQuestion.trim(),
   );
+  const prompts = class2LinkQuestionEnabled()
+    ? {
+        ...PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS,
+        responseP5Prompt: getEffectiveResponseP5Prompt(
+          PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS.responseP5Prompt,
+        ),
+      }
+    : PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS;
   return {
-    prompts: PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS,
+    prompts,
     promptsStatus: hasPartA ? 'PART_A_APPROVED_PART_B_PENDING' : 'EMPTY_SLOTS_PENDING_APPROVAL',
   };
 }
@@ -3483,7 +3603,10 @@ export function computeLowerLayersShown(
   const b4 = buckets[4].join(' ').trim();
   const b4Raw = rawBuckets4.join(' ').trim();
 
-  const has_l1 = Boolean(b1 && VERSE_REF_RX.test(b1) && b1.replace(VERSE_REF_RX, '').trim().length >= 12);
+  // WALL-18066 #3: reject "[L1] NOT LAID ..." and "[L3] NOT LAID ..." even if they name a verse.
+  const has_l1 = Boolean(
+    b1 && !/^NOT\s+LAID\b/i.test(b1) && VERSE_REF_RX.test(b1) && b1.replace(VERSE_REF_RX, '').trim().length >= 12,
+  );
   // WALL-18060 limit a): reuse E4L_L2_NA_SENTINEL_RE so "[L2] NOT LAID, ..." never counts as a lower layer.
   const has_l2 = Boolean(
     b2 &&
@@ -3491,7 +3614,7 @@ export function computeLowerLayersShown(
       !/^NOT\s+LAID\b/i.test(b2) &&
       (/\b[GH]\d{1,5}\b/.test(b2) || /[^\u0000-\u007f]/.test(b2) || b2.length >= 20),
   );
-  const has_l3 = Boolean(b3 && VERSE_REF_RX.test(b3));
+  const has_l3 = Boolean(b3 && !/^NOT\s+LAID\b/i.test(b3) && VERSE_REF_RX.test(b3));
   const block_has_l4 = Boolean(b4.length > 0 || QUOTE_INF_WORD_RX.test(blockText));
 
   const nsQ = noSpace(quote);
@@ -4602,6 +4725,18 @@ export function formatDashboardPartABlock(
         lines.push(`FACT SORT ${sf.num}. "${sf.fact}"`);
         if (sf.terra_c) lines.push(formatOrder7SortItemLine('First reading', sf.terra_c));
         if (sf.terra_d) lines.push(formatOrder7SortItemLine('Second reading', sf.terra_d));
+      }
+    }
+  }
+  // WALL-18060 limit b): when CLASS2_LINK_QUESTION_ENABLED is ON, print any unresolved/held Class 2
+  // link questions apart on THE POSITIONS page (unnumbered, counts 0; 0-byte diff when switch OFF).
+  if (phase2Extras.active && class2LinkQuestionEnabled()) {
+    const heldLinkItems = collectHeldClass2LinkQuestionDisplayItems(state);
+    if (heldLinkItems.length > 0) {
+      lines.push('');
+      lines.push('HELD LINK QUESTIONS (counts 0):');
+      for (const h of heldLinkItems) {
+        lines.push(`- ${h.side} [${h.round}] (${h.status}): "${h.quote}"${h.reason ? ` -- ${h.reason}` : ''}`);
       }
     }
   }
@@ -5725,6 +5860,16 @@ export function renderBadTestimonyDashboardTranscriptSection(
       lines.push(`- **${h.mark}** | **NOT COMPLETE** (${meta}): "${h.quote}"${h.reason ? ` -- ${h.reason}` : ''}`);
     }
   }
+  if (class2LinkQuestionEnabled()) {
+    const heldLinkItems = collectHeldClass2LinkQuestionDisplayItems(state);
+    if (heldLinkItems.length > 0) {
+      lines.push('');
+      lines.push(`### Held Class 2 Link Questions (counts=0) (${heldLinkItems.length})`);
+      for (const h of heldLinkItems) {
+        lines.push(`- **${h.status}** (${h.side}, [${h.round}], counts=0): "${h.quote}"${h.reason ? ` -- ${h.reason}` : ''}`);
+      }
+    }
+  }
   if (
     Array.isArray(state.phase2_reading_notes) &&
     state.phase2_reading_notes.length > 0 &&
@@ -5915,6 +6060,8 @@ export interface Phase2LedgerEntry {
   luna_layers?: FourLayers | null;
   /** Commit 10 (WALL-17550 #3(b)): true when a P2 objection against this entry lacked valid layers. */
   stood_no_layers_objection?: boolean;
+  /** WALL-17985 7(b) (`2fb8771a2`): set to 'LINK_QUESTION' when entered via standalone backup NO LINK SHOWN. */
+  entry_source?: 'LINK_QUESTION';
 }
 
 function formatReaderFourLayersOneLine(ly: FourLayers): string {
@@ -8086,8 +8233,22 @@ export function applyP5ResponseUpdates(
     if (!g || !l) return e;
 
     const roundTag = `${e.side === 'DEFENDER' ? 'CR' : 'DR'}${afterRound}` as BadTestimonyRoundKey;
-    const gEff = effectiveResponse(g);
-    const lEff = effectiveResponse(l);
+    const checkLinkQuestionCure = (
+      item: Phase2P5ResponseItem,
+      eff: Phase2P5ResponseItem['response'],
+    ): Phase2P5ResponseItem['response'] => {
+      // WALL-18060 limit c) (Plan D cure check): for a LINK_QUESTION entry, LAYERS SHOWN requires
+      // a verified later quoted line standing in the response round that gives the link.
+      if (e.entry_source === 'LINK_QUESTION' && eff === 'LAYERS SHOWN') {
+        const rq = String(item.response_quote || '').trim();
+        if (!rq || !isValidVerifiedCuringQuote(e.side, e.round, e.quote, rq, rounds, afterRound)) {
+          return 'NONE';
+        }
+      }
+      return eff;
+    };
+    const gEff = checkLinkQuestionCure(g, effectiveResponse(g));
+    const lEff = checkLinkQuestionCure(l, effectiveResponse(l));
 
     const gVerifiedRk =
       gEff === 'ANSWERED' ? verifyLayersInPriorRound(e, g.layers_round, g.response_quote, roundTag) : null;
@@ -8480,6 +8641,16 @@ export function formatEntryLayersFromCard(
 const PHASE2_C2_OPEN_ENTRIES_HEADER =
   'YOUR OPEN ENTRIES. Each line below is your own words, whole, from the round shown. It is entered as bad testimony. Respond to each one in this round, in open words. If the line already stood on two lower layers (for a circular line, layers that carry it with your own answer to the topic set aside), quote them from your round: the entry is cleared and counts nothing. If it did not, withdraw it, or narrow it so that the fault no longer stands in it, or show now the lower layers it lacked, by the same test: the entry stays at one. A line laid again with none of these counts one more. A change with no word that says so clears nothing. A withdrawal or a narrowing made here is still counted under the narrowing rule.';
 
+export function getEffectiveOpenEntriesHeader(
+  envOverride?: Record<string, string | undefined>,
+): string {
+  if (!class2LinkQuestionEnabled(envOverride)) return PHASE2_C2_OPEN_ENTRIES_HEADER;
+  return PHASE2_C2_OPEN_ENTRIES_HEADER.replaceAll(
+    'for a circular line',
+    'for a circular line or a marked inference',
+  );
+}
+
 const PHASE2_C2_ROUND4_EXTRA_SENTENCE =
   'The lower layers are verses already laid, and responding to an entry is not a new answer.';
 
@@ -8540,7 +8711,7 @@ export function formatDebaterOpenEntriesBlock(
     .filter(ec => ec.side === side && ec.source === 'COUNT')
     .map(ec => ec.id);
 
-  const lines: string[] = [PHASE2_C2_OPEN_ENTRIES_HEADER];
+  const lines: string[] = [getEffectiveOpenEntriesHeader()];
   for (const e of openEntries) {
     const clsLabel = formatBadTestimonyClassPlain(e.class);
     const rawLink = String(e.link_id || '').trim();
@@ -8592,7 +8763,7 @@ export function applyPhase2DebaterSystemPrompt(
   const isOracle = profile === 'oracle' || profile === 'oracle_full';
   const common =
     '\n\n' +
-    PHASE2_B1_BAD_TESTIMONY_RULE +
+    getEffectivePhase2BadTestimonyRule() +
     '\n\n' +
     PHASE2_B2_KEYSTONE_CONCEDE_RULE +
     '\n\n' +
@@ -11854,4 +12025,454 @@ export function evaluateOrder7KeystoneJoin(params: {
     decision,
     warnings,
   };
+}
+
+// ============================================================================
+// Class 2 Repair 7(b) (`2fb8771a2:fairjudge/w1/class2/link_question_words_w1_final.md`):
+// Standalone Backup Reader Link Question Input Builder (§2), Deterministic Checks (§3),
+// and Confirmed Entry Path into `phase2_ledger`.
+// Strictly gated behind default-OFF `CLASS2_LINK_QUESTION_ENABLED`.
+// ============================================================================
+
+export interface Class2LinkQuestionItemContext {
+  num: number;
+  held: BadTestimonyHeldLinkQuestion;
+  blockAndNamedLinksText: string;
+}
+
+export interface Class2LinkQuestionParsedItem {
+  num: number;
+  answer: 'LEADS' | 'NO LINK SHOWN' | null;
+  unlinked: string | null;
+  raw_layers: Record<string, unknown> | null;
+  layers: FourLayers | null;
+}
+
+export function extractSideAnswerToTopicInOwnWords(
+  side: BadTestimonySide,
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): string {
+  const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
+  const kEntries = buildKeystoneVsGrantsEntries(rounds, effectiveChecklist);
+  const ke = kEntries.find(e => e.side === side);
+  if (ke && ke.keystone_line && ke.keystone_line !== PART_A_KEYSTONE_NOT_FOUND_LABEL) {
+    return `[${ke.keystone_round}] "${ke.keystone_line}"`;
+  }
+  const chkLinks = side === 'DEFENDER' ? effectiveChecklist?.defender_links : effectiveChecklist?.challenger_links;
+  const ksLink = Array.isArray(chkLinks) ? chkLinks.find(l => l.is_keystone) : null;
+  if (ksLink && String(ksLink.claim || '').trim()) {
+    return String(ksLink.claim).trim();
+  }
+  const r1Key: BadTestimonyRoundKey = side === 'DEFENDER' ? 'CR1' : 'DR1';
+  const firstLine = String(rounds[r1Key] || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.length >= 12);
+  return firstLine ? `[${r1Key}] ${firstLine}` : 'NOT FOUND IN ROUND 1';
+}
+
+export function extractBlockLexiconRows(
+  blockText: string,
+  servedMap?: Map<string, string> | null,
+  addedMap?: Map<string, string> | null,
+): string[] {
+  const combined = new Map<string, string>();
+  if (servedMap) {
+    for (const [k, v] of servedMap.entries()) combined.set(k.toUpperCase(), v);
+  }
+  if (addedMap) {
+    for (const [k, v] of addedMap.entries()) {
+      if (!combined.has(k.toUpperCase())) combined.set(k.toUpperCase(), v);
+    }
+  }
+  if (combined.size === 0 || !String(blockText || '').trim()) return [];
+
+  const text = String(blockText);
+  const normBlockLower = text.normalize('NFD').toLowerCase();
+  const strongCodes = new Set(
+    (text.toUpperCase().match(/\b[GH]\d{1,5}\b/g) || []).map(c => c.toUpperCase()),
+  );
+  const blockWords = new Set(
+    normBlockLower
+      .replace(/[^a-z\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3),
+  );
+
+  const out: string[] = [];
+  const seenLines = new Set<string>();
+  for (const [code, line] of combined.entries()) {
+    let matched = strongCodes.has(code);
+    if (!matched) {
+      const head = /^[GH]\d+\s+([^:(]+)/i.exec(line);
+      if (head) {
+        const hw = head[1].normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
+        if (hw.length >= 3 && blockWords.has(hw)) matched = true;
+      }
+    }
+    if (matched && !seenLines.has(line)) {
+      seenLines.add(line);
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds the §2 (`2fb8771a2`) user prompt for the standalone backup reader Link Question call.
+ * Includes TOPIC + per-step number, side, side's answer to topic, step whole, block whole,
+ * named links whole, and served lexicon rows for words in the block.
+ * STRICTLY EXCLUDES the admin's reason / card establishment so the backup reader answers alone.
+ */
+export function buildClass2LinkQuestionUserPrompt(params: {
+  topic: string;
+  items: BadTestimonyHeldLinkQuestion[];
+  rounds: Record<string, string | null | undefined>;
+  checklist?: CanonicalChecklist | null;
+  servedMap?: Map<string, string> | null;
+  addedMap?: Map<string, string> | null;
+}): { userPrompt: string; itemContexts: Class2LinkQuestionItemContext[] } {
+  const lines: string[] = [`TOPIC: ${String(params.topic || '').trim()}`];
+  const itemContexts: Class2LinkQuestionItemContext[] = [];
+
+  for (let i = 0; i < params.items.length; i++) {
+    const num = i + 1;
+    const held = params.items[i];
+    const e = held.entry;
+    const sideAnswer = extractSideAnswerToTopicInOwnWords(e.side, params.rounds, params.checklist);
+    const blockText = String(held.enclosing_block || '').trim() ||
+      extractEnclosingBlock(String(params.rounds[e.round] || ''), e.quote);
+    const namedIds = extractNamedLinkIdsFromBlock(e.side, blockText, e.round);
+    const namedBlocks = extractNamedLinkBlocksUpToRound(e.side, e.round, namedIds, params.rounds);
+    const blockAndNamedLinksText = [blockText, ...namedBlocks].filter(Boolean).join('\n\n');
+    const lexRows = extractBlockLexiconRows(blockAndNamedLinksText, params.servedMap, params.addedMap);
+
+    itemContexts.push({ num, held, blockAndNamedLinksText });
+
+    lines.push('');
+    lines.push(`STEP ${num}`);
+    lines.push(`SIDE: ${e.side}`);
+    lines.push(`SIDE'S ANSWER TO THE TOPIC: ${sideAnswer}`);
+    lines.push(`STEP (WHOLE): [${e.round}] "${e.quote}"`);
+    lines.push('BLOCK (WHOLE):');
+    lines.push(blockText || '(block not found)');
+    lines.push('NAMED LINKS IN BLOCK (WHOLE):');
+    lines.push(namedBlocks.length > 0 ? namedBlocks.join('\n\n') : 'NONE');
+    lines.push('SERVED LEXICON ROWS FOR WORDS IN BLOCK:');
+    lines.push(lexRows.length > 0 ? lexRows.join('\n') : 'NONE');
+  }
+
+  return {
+    userPrompt: lines.join('\n'),
+    itemContexts,
+  };
+}
+
+export function parseClass2LinkQuestionReply(
+  obj: Record<string, unknown> | null,
+): Map<number, Class2LinkQuestionParsedItem> {
+  const out = new Map<number, Class2LinkQuestionParsedItem>();
+  if (!obj || !Array.isArray(obj.items)) return out;
+  for (const raw of obj.items) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const num = Number(rec.num);
+    if (!Number.isSafeInteger(num) || num <= 0) continue;
+    const ansRaw = String(rec.answer || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    const answer: 'LEADS' | 'NO LINK SHOWN' | null =
+      ansRaw === 'LEADS' ? 'LEADS' : ansRaw === 'NO LINK SHOWN' ? 'NO LINK SHOWN' : null;
+    const unlinkedRaw =
+      rec.unlinked !== null && rec.unlinked !== undefined ? String(rec.unlinked).trim() : '';
+    const unlinked = unlinkedRaw && !/^null$/i.test(unlinkedRaw) ? unlinkedRaw : null;
+    const rawLayers =
+      rec.layers && typeof rec.layers === 'object' && !Array.isArray(rec.layers)
+        ? (rec.layers as Record<string, unknown>)
+        : null;
+    out.set(num, {
+      num,
+      answer,
+      unlinked,
+      raw_layers: rawLayers,
+      layers: parseLayersRecord(rawLayers),
+    });
+  }
+  return out;
+}
+
+function layerFieldToString(val: unknown): string {
+  if (typeof val === 'string') return val.trim();
+  if (Array.isArray(val)) return val.map(x => String(x ?? '').trim()).filter(Boolean).join(' ');
+  if (val && typeof val === 'object') return JSON.stringify(val);
+  return '';
+}
+
+function isLowerLayerFoundInBlock(
+  layerKey: 'l1' | 'l2' | 'l3',
+  layerVal: string,
+  blockAndNamedLinksText: string,
+): boolean {
+  const val = String(layerVal || '').trim();
+  const block = String(blockAndNamedLinksText || '');
+  if (!val || !block.trim()) return false;
+  if (/^(?:NONE|NOT\s+LAID|NO\s+VERSE|NULL|N\/A)\b/i.test(val)) return false;
+
+  const blockRefs = new Set(extractNormalizedVerseRefs(block));
+  const valRefs = extractNormalizedVerseRefs(val);
+  if (valRefs.length > 0 && valRefs.some(r => blockRefs.has(r))) {
+    return true;
+  }
+
+  const blockStrongs = new Set(
+    (block.toUpperCase().match(/\b[GH]\d{1,5}\b/g) || []).map(c => c.toUpperCase()),
+  );
+  const valStrongs = (val.toUpperCase().match(/\b[GH]\d{1,5}\b/g) || []).map(c => c.toUpperCase());
+  if (valStrongs.length > 0 && valStrongs.some(c => blockStrongs.has(c))) {
+    return true;
+  }
+
+  const normBlock = normText(block);
+  const quotedSpans: string[] = [];
+  const quoteRe = /["\u201c]([^"\u201d]{6,})["\u201d]/g;
+  let m: RegExpExecArray | null;
+  while ((m = quoteRe.exec(val)) !== null) {
+    const nq = normText(m[1]);
+    if (nq.length >= 6) quotedSpans.push(nq);
+  }
+  if (quotedSpans.some(nq => normBlock.includes(nq))) {
+    return true;
+  }
+
+  const normVal = normText(val);
+  if (normVal.length >= 8 && normBlock.includes(normVal)) {
+    return true;
+  }
+
+  if (layerKey === 'l2') {
+    const normBlockAlpha = block.normalize('NFD').toLowerCase();
+    const tokens = val
+      .normalize('NFD')
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, ' ')
+      .split(/\s+/)
+      .filter(t => t.length >= 4 && !MATCH_STOPWORDS.has(t));
+    if (tokens.some(t => new RegExp(`\\b${t}\\b`).test(normBlockAlpha))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * §3 (`2fb8771a2`) deterministic check on a single backup Link Question item:
+ * - (a) LEADS: requires valid layers (no NO VERSE escape), >= 2 lower layers found in the block
+ *       or a link it names, AND a substantive link sentence for each shown lower layer.
+ * - (b) NO LINK SHOWN: requires `unlinked` found verbatim in the step AND valid layers of decision.
+ */
+export function checkClass2LinkQuestionItem(
+  parsed: Class2LinkQuestionParsedItem | undefined,
+  stepQuote: string,
+  blockAndNamedLinksText: string,
+): { valid: boolean; reason?: string } {
+  if (!parsed || !parsed.answer) {
+    return { valid: false, reason: 'missing_or_invalid_answer' };
+  }
+  if (parsed.answer === 'LEADS') {
+    if (!hasValidDecisionLayers(parsed.raw_layers, false)) {
+      return { valid: false, reason: 'leads_invalid_or_missing_layers' };
+    }
+    const rawL = parsed.raw_layers!;
+    const coercedLinks = coerceLinksToObject(rawL.links);
+    if (!coercedLinks) {
+      return { valid: false, reason: 'leads_missing_links' };
+    }
+    let foundLowerWithLink = 0;
+    for (const k of ['l1', 'l2', 'l3'] as const) {
+      const lv = layerFieldToString(rawL[k]);
+      if (!lv || /^(?:NONE|NOT\s+LAID|NO\s+VERSE|NULL|N\/A)\b/i.test(lv)) continue;
+      if (!isSubstantiveLinkValue(coercedLinks[k] || '')) continue;
+      if (isLowerLayerFoundInBlock(k, lv, blockAndNamedLinksText)) {
+        foundLowerWithLink++;
+      }
+    }
+    if (foundLowerWithLink < 2) {
+      return { valid: false, reason: 'leads_fewer_than_two_layers_in_block' };
+    }
+    return { valid: true };
+  }
+
+  // NO LINK SHOWN
+  const normStep = normText(stepQuote);
+  const normUnlinked = normText(parsed.unlinked || '');
+  if (!normUnlinked || normUnlinked.length < 4 || !normStep.includes(normUnlinked)) {
+    return { valid: false, reason: 'no_link_shown_unlinked_not_in_step' };
+  }
+  if (!hasValidDecisionLayers(parsed.raw_layers, true)) {
+    return { valid: false, reason: 'no_link_shown_missing_layers' };
+  }
+  return { valid: true };
+}
+
+/**
+ * Enters confirmed `NO LINK SHOWN` Class 2 held link questions into `phase2_ledger`
+ * on the exact same entry path as circular lines (`OPEN` after R2/R3 with count=1,
+ * `NOT_SHOWN` after R4 with count=0; deduplicated against already-entered rows).
+ */
+export function applyClass2LinkQuestionDecisionsToLedger(params: {
+  existingLedger: Phase2LedgerEntry[];
+  confirmed: Array<{ held: BadTestimonyHeldLinkQuestion; decision: Class2LinkQuestionDecision }>;
+  afterRound: 2 | 3 | 4;
+  rounds: Record<string, string | null | undefined>;
+  checklist?: CanonicalChecklist | null;
+}): Phase2LedgerEntry[] {
+  if (params.confirmed.length === 0) return params.existingLedger;
+  const effectiveChecklist = resolveEffectiveCanonicalChecklist(params.rounds, params.checklist);
+  const ledger: Phase2LedgerEntry[] = params.existingLedger.map(e => ({
+    ...e,
+    laid_in_rounds: [...e.laid_in_rounds],
+    laid_quotes: [...e.laid_quotes],
+    ...(Array.isArray(e.laid_line_positions) ? { laid_line_positions: [...e.laid_line_positions] } : {}),
+    ...(Array.isArray(e.laid_sightings) ? { laid_sightings: e.laid_sightings.map(s => ({ ...s })) } : {}),
+  }));
+  const hasDr3 = Boolean(String(params.rounds.DR3 || '').trim());
+  let nextNum = ledger.reduce((mx, e) => Math.max(mx, e.num), 0) + 1;
+
+  for (const { held, decision } of params.confirmed) {
+    if (decision.outcome !== 'CONFIRMED_NO_LINK_SHOWN') continue;
+    const g = held.entry;
+    const alreadyEntered = ledger.some(
+      ex =>
+        ex.side === g.side &&
+        !isEntryMismatchLedgerRow(ex) &&
+        entriesOverlapSameLine(g.quote, [
+          ex.quote,
+          ...ex.laid_quotes,
+          ...(ex.response_quote ? [ex.response_quote] : []),
+        ]),
+    );
+    if (alreadyEntered) continue;
+
+    const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, params.rounds, effectiveChecklist);
+    const isNotShown = params.afterRound === 4;
+    // WALL-18060 limit c) (Plan D cure check): if marked CURED with a verified later quoted line
+    // standing in a later round, record as CORRECTED_BY_SIDE (count 0); otherwise unverified CURED
+    // does not clear the entry.
+    const verifiedLaterCure =
+      g.status_at_close === 'CURED' &&
+      Boolean(g.curing_quote) &&
+      isValidVerifiedCuringQuote(g.side, g.round, g.quote, g.curing_quote, params.rounds, params.afterRound);
+    const entryStatus: Phase2LedgerEntry['status'] = verifiedLaterCure
+      ? 'CORRECTED_BY_SIDE'
+      : isNotShown
+        ? 'NOT_SHOWN'
+        : 'OPEN';
+    const entryCount = verifiedLaterCure || isNotShown ? 0 : 1;
+    const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
+    const lunaReadText = `LINK QUESTION: NO LINK SHOWN (unlinked: "${decision.unlinked || ''}")`;
+    const existingMismatch = ledger.find(
+      ex =>
+        ex.side === g.side &&
+        isEntryMismatchLedgerRow(ex) &&
+        entriesOverlapSameLine(g.quote, [ex.quote, ...ex.laid_quotes]),
+    );
+
+    if (existingMismatch) {
+      existingMismatch.round = g.round;
+      existingMismatch.entered_after_round = params.afterRound;
+      existingMismatch.line_pos_in_round = bound.line_pos;
+      existingMismatch.link_id = bound.link_id;
+      if (g.side === 'CHALLENGER' && params.afterRound >= 3 && hasDr3) {
+        existingMismatch.bound_from_dr3 = true;
+      }
+      existingMismatch.quote = g.quote;
+      existingMismatch.class = 'CLASS 2';
+      existingMismatch.card = g.card;
+      existingMismatch.status = entryStatus;
+      existingMismatch.dispute_kind = null;
+      existingMismatch.dispute_note = null;
+      existingMismatch.glm_reading = glmReadText;
+      existingMismatch.luna_reading = lunaReadText;
+      if (g.layers) existingMismatch.glm_layers = g.layers;
+      if (decision.layers) existingMismatch.luna_layers = decision.layers;
+      existingMismatch.entry_source = 'LINK_QUESTION';
+      existingMismatch.count = entryCount;
+      if (verifiedLaterCure && g.curing_quote) {
+        existingMismatch.response_quote = g.curing_quote;
+      }
+      continue;
+    }
+
+    ledger.push({
+      num: nextNum++,
+      side: g.side,
+      round: g.round,
+      entered_after_round: params.afterRound,
+      line_pos_in_round: bound.line_pos,
+      link_id: bound.link_id,
+      ...(g.side === 'CHALLENGER' && params.afterRound >= 3 && hasDr3 ? { bound_from_dr3: true } : {}),
+      quote: g.quote,
+      class: 'CLASS 2',
+      card: g.card,
+      status: entryStatus,
+      dispute_kind: null,
+      count: entryCount,
+      laid_in_rounds: [g.round],
+      laid_quotes: [g.quote],
+      laid_line_positions: [bound.line_pos],
+      laid_sightings: [{ round: g.round, quote: g.quote }],
+      glm_reading: glmReadText,
+      luna_reading: lunaReadText,
+      ...(g.layers ? { glm_layers: g.layers } : {}),
+      ...(decision.layers ? { luna_layers: decision.layers } : {}),
+      ...(verifiedLaterCure && g.curing_quote ? { response_quote: g.curing_quote } : {}),
+      entry_source: 'LINK_QUESTION',
+    });
+  }
+
+  return ledger;
+}
+
+/**
+ * WALL-18060 limit b): collects unresolved or `HELD` Class 2 link questions for transparent
+ * page & transcript printing (counts 0; never emits items resolved as LEADS or entered as NO_LINK_SHOWN).
+ */
+export function collectHeldClass2LinkQuestionDisplayItems(
+  state: BadTestimonyDashboardState | null | undefined,
+): Array<{ side: BadTestimonySide; round: BadTestimonyRoundKey; quote: string; status: string; reason: string }> {
+  if (!state) return [];
+  const out: Array<{ side: BadTestimonySide; round: BadTestimonyRoundKey; quote: string; status: string; reason: string }> = [];
+  const decidedKeys = new Set<string>();
+  const keyOf = (side: string, round: string, quote: string) =>
+    `${side.toUpperCase()}|${round.toUpperCase()}|${normalizeOverlapText(quote)}`;
+
+  for (const d of state.class2_link_question_decisions || []) {
+    if (!d || !d.quote) continue;
+    const k = keyOf(d.side, d.round, d.quote);
+    decidedKeys.add(k);
+    if (d.outcome === 'HELD') {
+      out.push({
+        side: d.side,
+        round: d.round,
+        quote: d.quote,
+        status: 'HELD',
+        reason: d.reason_held || 'Link question held (counts 0).',
+      });
+    }
+  }
+  for (const h of state.class2_held_link_questions || []) {
+    const e = h?.entry;
+    if (!e || !e.quote) continue;
+    const k = keyOf(e.side, e.round, e.quote);
+    if (decidedKeys.has(k)) continue;
+    decidedKeys.add(k);
+    out.push({
+      side: e.side,
+      round: e.round,
+      quote: e.quote,
+      status: 'HELD',
+      reason: 'Held as Class 2 link question (counts 0).',
+    });
+  }
+  return out;
 }
