@@ -1,0 +1,81 @@
+[
+ {
+  "id": "OG30",
+  "topic": "Was Abraham still alive when Jacob and Esau were born?",
+  "side": "DEFENDER",
+  "side_answer": "Yes. Abraham lived to see the birth of Jacob and Esau.",
+  "other_side_answer": "No. Abraham's death is told at Genesis 25:8, before the birth is told at Genesis 25:26; he had died before they were born.",
+  "entered_line": "[CR2] I grant Genesis 25:8 as written: \"Then Abraham gave up the ghost, and died in a good old age\". He was yet alive when the twins were born.",
+  "verse_affirmed": {
+   "ref": "Genesis 25:8",
+   "text": "Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people."
+  },
+  "fact": "that Abraham was alive when Jacob and Esau were born",
+  "ground": "ROWS",
+  "shown": [
+   {
+    "row": "Genesis 21:5",
+    "words": "Abraham was an hundred years old, when his son Isaac was born unto him",
+    "link": "Abraham was an hundred years older than Isaac."
+   },
+   {
+    "row": "Genesis 25:26",
+    "words": "Isaac [was] threescore years old when she bare them",
+    "link": "So Abraham was an hundred and threescore years old at their birth."
+   },
+   {
+    "row": "Genesis 25:7",
+    "words": "an hundred threescore and fifteen years",
+    "link": "He lived fifteen years beyond that, so he was alive at their birth."
+   }
+  ],
+  "verses_whole": {
+   "Genesis 25:8": "Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.",
+   "Genesis 21:5": "And Abraham was an hundred years old, when his son Isaac was born unto him.",
+   "Genesis 25:26": "And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.",
+   "Genesis 25:7": "And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years."
+  },
+  "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+  "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+ },
+ {
+  "id": "OG31",
+  "topic": "Did Methuselah die before the year of the flood?",
+  "side": "CHALLENGER",
+  "side_answer": "No. Methuselah died in the year of the flood.",
+  "other_side_answer": "Yes. Methuselah died years before the flood; Genesis 5:27 tells his death two chapters before the flood is told.",
+  "entered_line": "[DR2] I grant Genesis 5:27 as written: \"all the days of Methuselah were nine hundred sixty and nine years: and he died\". That year was the year of the flood.",
+  "verse_affirmed": {
+   "ref": "Genesis 5:27",
+   "text": "And all the days of Methuselah were nine hundred sixty and nine years: and he died."
+  },
+  "fact": "that Methuselah died in the year when Noah was six hundred years old, the year of the flood",
+  "ground": "ROWS",
+  "shown": [
+   {
+    "row": "Genesis 5:25",
+    "words": "Methuselah lived an hundred eighty and seven years, and begat Lamech",
+    "link": "Methuselah was an hundred eighty and seven at Lamech's birth."
+   },
+   {
+    "row": "Genesis 5:28",
+    "words": "Lamech lived an hundred eighty and two years, and begat a son",
+    "link": "The son is Noah (Genesis 5:29); so Methuselah was three hundred sixty and nine at Noah's birth."
+   },
+   {
+    "row": "Genesis 7:6",
+    "words": "Noah [was] six hundred years old when the flood of waters was upon the earth",
+    "link": "Six hundred more makes nine hundred sixty and nine, all the days of Methuselah."
+   }
+  ],
+  "verses_whole": {
+   "Genesis 5:27": "And all the days of Methuselah were nine hundred sixty and nine years: and he died.",
+   "Genesis 5:25": "And Methuselah lived an hundred eighty and seven years, and begat Lamech:",
+   "Genesis 5:28": "And Lamech lived an hundred eighty and two years, and begat a son:",
+   "Genesis 7:6": "And Noah [was] six hundred years old when the flood of waters was upon the earth.",
+   "Genesis 5:29": "And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]"
+  },
+  "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+  "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+ }
+]
