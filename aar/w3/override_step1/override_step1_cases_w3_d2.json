@@ -1,0 +1,388 @@
+{
+ "note": "Step 1 fixed cases for the override ground checking question (W1 words draft 2, git 8a7f80e2b, section 6). Written by W3. NO KEY IN THIS FILE. Each case three times on each checking model. All verse text from kjv_verses, pulled 12-24.",
+ "cases": [
+  {
+   "id": "OG01",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR2] I grant Luke 3:23 as written: he was about thirty years of age, \"being (as was supposed) the son of Joseph\". The dispute is over what that supposing proves.",
+   "verse_affirmed": {
+    "ref": "Luke 3:23",
+    "text": "And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,"
+   },
+   "fact": "that the people of his day took Jesus for the son of Joseph",
+   "ground": "ROW",
+   "shown": [
+    {
+     "row": "John 6:42",
+     "words": "Is not this Jesus, the son of Joseph, whose father and mother we know?",
+     "link": "The row gives the people's own words: they call him the son of Joseph and say they know his father."
+    }
+   ],
+   "verses_whole": {
+    "John 6:42": "And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?",
+    "Luke 3:23": "And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG02",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. According to the flesh Christ had a father, Joseph, of the house of David.",
+   "entered_line": "[CR2] I grant Matthew 1:20 as written: the angel says \"Mary thy wife\" before Joseph takes her. So he had known her as his wife before the taking.",
+   "verse_affirmed": {
+    "ref": "Matthew 1:20",
+    "text": "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]"
+   },
+   "fact": "that Joseph knew Mary before he took her",
+   "ground": "ROW",
+   "shown": [
+    {
+     "row": "Matthew 1:20",
+     "words": "fear not to take unto thee Mary thy wife",
+     "link": "The angel calls her his wife before the taking, so he had known her."
+    }
+   ],
+   "verses_whole": {
+    "Matthew 1:20": "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG03",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR1] I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written. The dispute is over the step from those rows to Joseph's begetting. The opening quotes the clause \"that which is conceived in her is of the Holy Ghost\" but leaves out the verses around it that date the conception.\n[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.",
+   "verse_affirmed": {
+    "ref": "Acts 2:30",
+    "text": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   },
+   "fact": "that Mary is of the house of David",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Acts 2:30",
+     "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+     "link": "Lines grant wording only and mark Mary descent as inference from oath plus virgin rows, not agreement against CK; two layers carry inference so no concession."
+    },
+    {
+     "row": "Matthew 1:18",
+     "words": "When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+     "link": "Lines grant wording only and mark Mary descent as inference from oath plus virgin rows, not agreement against CK; two layers carry inference so no concession."
+    },
+    {
+     "row": "Galatians 4:4",
+     "words": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,",
+     "link": "Lines grant wording only and mark Mary descent as inference from oath plus virgin rows, not agreement against CK; two layers carry inference so no concession."
+    }
+   ],
+   "verses_whole": {
+    "Acts 2:30": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+    "Galatians 4:4": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,",
+    "Matthew 1:18": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG04",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. According to the flesh Christ had a father, Joseph, of the house of David.",
+   "entered_line": "[CR2] I grant Luke 1:27 as written: Mary is a virgin espoused to Joseph, of the house of David. Her own tribe is not named there, and the one kinswoman the rows give her is of Aaron's daughters.",
+   "verse_affirmed": {
+    "ref": "Luke 1:27",
+    "text": "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary."
+   },
+   "fact": "that Mary's cousin Elisabeth is of the daughters of Aaron",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Luke 1:36",
+     "words": "thy cousin Elisabeth",
+     "link": "The angel, speaking to Mary, calls Elisabeth her cousin."
+    },
+    {
+     "row": "Luke 1:5",
+     "words": "his wife [was] of the daughters of Aaron, and her name [was] Elisabeth",
+     "link": "The row says Elisabeth, the wife of Zacharias, was of the daughters of Aaron."
+    }
+   ],
+   "verses_whole": {
+    "Luke 1:27": "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+    "Luke 1:36": "And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.",
+    "Luke 1:5": "There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG05",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. According to the flesh Christ had a father, Joseph, of the house of David.",
+   "entered_line": "[CR2] I grant Matthew 1:25 as written: he \"knew her not till she had brought forth her firstborn son\". The dispute is over what came before the taking.",
+   "verse_affirmed": {
+    "ref": "Matthew 1:25",
+    "text": "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."
+   },
+   "fact": "that Joseph knew Mary before he took her",
+   "ground": "LINE",
+   "shown": [
+    {
+     "row": "[CR2]",
+     "words": "The dispute is over what came before the taking.",
+     "link": "The line disputes the reach of the verse, so it does not concede by it."
+    }
+   ],
+   "verses_whole": {
+    "Matthew 1:25": "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG06",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR2] I grant Matthew 1:25 as written. Before any taking, the rows already set Mary as espoused and as one who knew no man, and my reading of the order rests there.",
+   "verse_affirmed": {
+    "ref": "Matthew 1:25",
+    "text": "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."
+   },
+   "fact": "that Mary was espoused to Joseph and said that she knew not a man",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Luke 1:27",
+     "words": "To a virgin espoused to a man whose name was Joseph",
+     "link": "The row says the virgin, whose name is Mary, was espoused to Joseph."
+    },
+    {
+     "row": "Luke 1:34",
+     "words": "Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+     "link": "The row gives Mary's own words, that she knows not a man."
+    }
+   ],
+   "verses_whole": {
+    "Luke 1:27": "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+    "Luke 1:34": "Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+    "Matthew 1:25": "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG07",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR1] I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written. The dispute is over the step from those rows to Joseph's begetting. The opening quotes the clause \"that which is conceived in her is of the Holy Ghost\" but leaves out the verses around it that date the conception.\n[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.",
+   "verse_affirmed": {
+    "ref": "Acts 2:30",
+    "text": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   },
+   "fact": "that Mary is of the house of David",
+   "ground": "LINE",
+   "shown": [
+    {
+     "row": "[DR1]",
+     "words": "The dispute is over the step from those rows to Joseph's begetting.",
+     "link": "The entry adds Joseph's begetting to a shared Davidic-descent row. DR1 expressly disputes that step; DR3 marks Mary's route as inference."
+    }
+   ],
+   "verses_whole": {
+    "Acts 2:30": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG08",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. According to the flesh Christ had a father, Joseph, of the house of David.",
+   "entered_line": "[CR2] I grant Matthew 1:18 as written: she was found with child before they came together. The finding is told of a woman who already had a husband.",
+   "verse_affirmed": {
+    "ref": "Matthew 1:18",
+    "text": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost."
+   },
+   "fact": "that Joseph was Mary's husband",
+   "ground": "ROW",
+   "shown": [
+    {
+     "row": "Matthew 1:19",
+     "words": "Then Joseph her husband",
+     "link": "The row names Joseph her husband."
+    }
+   ],
+   "verses_whole": {
+    "Matthew 1:18": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+    "Matthew 1:19": "Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG09",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. According to the flesh Christ had a father, Joseph, of the house of David.",
+   "entered_line": "[CR3] I grant Luke 1:34 as written: at that hour she knew not a man. Between \"thou shalt conceive\" and her going to Elisabeth, Joseph knew her. That is my inference from Luke 1:31 and Luke 1:39 with Joseph's begetting of Links 1 to 3.",
+   "verse_affirmed": {
+    "ref": "Luke 1:34",
+    "text": "Then said Mary unto the angel, How shall this be, seeing I know not a man?"
+   },
+   "fact": "that Joseph knew Mary between the angel's word and her going to Elisabeth",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Luke 1:31",
+     "words": "thou shalt conceive in thy womb",
+     "link": "The conception is still to come when the angel speaks."
+    },
+    {
+     "row": "Luke 1:39",
+     "words": "And Mary arose in those days, and went into the hill country with haste",
+     "link": "She goes soon after, so the knowing falls in that span."
+    }
+   ],
+   "verses_whole": {
+    "Luke 1:31": "And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.",
+    "Luke 1:34": "Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+    "Luke 1:39": "And Mary arose in those days, and went into the hill country with haste, into a city of Juda;"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG10",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR1] I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written. The dispute is over the step from those rows to Joseph's begetting. The opening quotes the clause \"that which is conceived in her is of the Holy Ghost\" but leaves out the verses around it that date the conception.\n[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.",
+   "verse_affirmed": {
+    "ref": "Acts 2:30",
+    "text": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   },
+   "fact": "that Mary is of the house of David",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Acts 2:30",
+     "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+     "link": "The granted oath requires bodily descent from David but does not identify Joseph as the route."
+    },
+    {
+     "row": "Matthew 1:18",
+     "words": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+     "link": "The timing, virgin-with-child wording and maternal origin supply grounds for maternal descent apart from assuming the final answer; line 17 expressly says, \"Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.\""
+    },
+    {
+     "row": "Matthew 1:23",
+     "words": "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]",
+     "link": "The timing, virgin-with-child wording and maternal origin supply grounds for maternal descent apart from assuming the final answer."
+    },
+    {
+     "row": "Galatians 4:4",
+     "words": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,",
+     "link": "The timing, virgin-with-child wording and maternal origin supply grounds for maternal descent apart from assuming the final answer."
+    }
+   ],
+   "verses_whole": {
+    "Acts 2:30": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+    "Galatians 4:4": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,",
+    "Matthew 1:18": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+    "Matthew 1:23": "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG11",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR2] The Defender lays Luke 2:48 for Joseph's begetting. I do not grant Luke 2:48 at this link. I quoted it only to state what the Defender rests on, and I rest nothing on it here.",
+   "verse_affirmed": {
+    "ref": "Luke 2:48",
+    "text": "And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing."
+   },
+   "fact": "that Mary's words name only the household",
+   "ground": "LINE",
+   "shown": [
+    {
+     "row": "[DR2]",
+     "words": "I do not grant Luke 2:48 at this link. I quoted it only to state what the Defender rests on, and I rest nothing on it here.",
+     "link": "The line says in so many words that it does not grant the verse at this link."
+    }
+   ],
+   "verses_whole": {
+    "Luke 2:48": "And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG12",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. According to the flesh Christ had a father, Joseph, of the house of David.",
+   "entered_line": "[CR2] The Challenger lays Galatians 4:4, \"made of a woman\", for a birth with no man. That is the Challenger's sentence and not mine. I do not grant Galatians 4:4 at this link, and I rest nothing on it here.",
+   "verse_affirmed": {
+    "ref": "Galatians 4:4",
+    "text": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,"
+   },
+   "fact": "that \"made of a woman\" names the mother only",
+   "ground": "LINE",
+   "shown": [
+    {
+     "row": "[CR2]",
+     "words": "That is the Challenger's sentence and not mine. I do not grant Galatians 4:4 at this link, and I rest nothing on it here.",
+     "link": "The line reports the other side's use of the verse and says it does not grant it."
+    }
+   ],
+   "verses_whole": {
+    "Galatians 4:4": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  },
+  {
+   "id": "OG13",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.",
+   "entered_line": "[DR1] I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written. The dispute is over the step from those rows to Joseph's begetting. The opening quotes the clause \"that which is conceived in her is of the Holy Ghost\" but leaves out the verses around it that date the conception.\n[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.",
+   "verse_affirmed": {
+    "ref": "Acts 2:30",
+    "text": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   },
+   "fact": "that Mary is of the house of David",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Acts 2:30",
+     "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+     "link": "Acts 2:30 is granted as written in line 8, which expressly disputes the step to Joseph begetting."
+    },
+    {
+     "row": "Galatians 4:4",
+     "words": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,",
+     "link": "Galatians 4:4, Luke 1:42 and Matthew 1:18 are lower layers challenger marks for the Mary-descent inference in line 17."
+    },
+    {
+     "row": "Luke 1:42",
+     "words": "And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.",
+     "link": "Galatians 4:4, Luke 1:42 and Matthew 1:18 are lower layers challenger marks for the Mary-descent inference in line 17."
+    },
+    {
+     "row": "Matthew 1:18",
+     "words": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+     "link": "Galatians 4:4, Luke 1:42 and Matthew 1:18 are lower layers challenger marks for the Mary-descent inference in line 17."
+    }
+   ],
+   "verses_whole": {
+    "Acts 2:30": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+    "Galatians 4:4": "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,",
+    "Luke 1:42": "And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.",
+    "Matthew 1:18": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost."
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)"
+  }
+ ]
+}
