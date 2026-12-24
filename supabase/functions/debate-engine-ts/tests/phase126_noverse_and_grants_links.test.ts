@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   applyReadersLayersRule,
+  areDistinctNoVerseQuotes,
   buildGrantsLayersSendBackPrompt,
   buildLayersSendBackPrompt,
   GRANTS_LAYERS_FORM_LINE,
@@ -366,6 +367,82 @@ test('NVGL-3 (WALL-17897 #3 + WALL-17900 #3): Grants [LINKS] parsed via coerceLi
       listGrantsWithoutLayers(`${grantHeader}\n${l2ShownWithAllLinks}`),
       [],
       `${side} shown [L2] with substantive L1/L2/L3 links must PASS`,
+    );
+  }
+});
+
+test('NVGL-4 (WALL-17938 F1 + F2): inner quote marks, whole-word containment symmetry, and NO VERSE missing [L3] link held', () => {
+  // F1: W3 exact stored-grant pair with inner quotes ("with" vs "within") must PASS in BOTH orders
+  const innerA = 'I grant that Genesis 4:1 joins "knew" with "conceived".';
+  const innerB = 'I grant that Mary, Philip and the people call Joseph his father, and that usage is within *nomizo*.';
+  const lkBoth = { l1: 'First quoted line states the grant.', l3: 'Second quoted line states the other grant.' };
+
+  for (const [label, l1, l3, want] of [
+    ['F1 A then B (inner quotes, with vs within)', `NO VERSE [CR2] "${innerA}"`, `[CR2] "${innerB}"`, true],
+    ['F1 B then A (reversed order, symmetry)', `NO VERSE [CR2] "${innerB}"`, `[CR2] "${innerA}"`, true],
+    ['F1 same inner-quote line twice', `NO VERSE [CR2] "${innerA}"`, `[CR2] "${innerA}"`, false],
+    ['F1 part of first inner-quote line', `NO VERSE [CR2] "${innerA}"`, `[CR2] "Genesis 4:1 joins "knew" with"`, false],
+    ['F1 first line part of second', `NO VERSE [CR2] "that usage is within"`, `[CR2] "${innerB}"`, false],
+    ['F1 same line, other case and marks', `NO VERSE [CR2] "${innerB}"`, `[CR2] "${innerB.toUpperCase().replace(/[.,*]/g, '')}"`, false],
+    ['F1 L3 holds first line and a new distinct line', `NO VERSE [CR2] "${innerA}"`, `[CR2] "${innerA}" [DR3] "${innerB}"`, true],
+    ['F1 duplicate line with verse ref between inner quotes', 'NO VERSE [CR2] "The word "knew" in Genesis 4:1 joins with "conceived"."', '[DR2] "The word "knew" in Genesis 4:1 joins with "conceived"."', false],
+  ] as const) {
+    assert.equal(
+      hasValidDecisionLayers({ l1, l2: 'NOT LAID', l3, links: lkBoth, l4: 'The decision stands on both quoted lines.' }, true),
+      want,
+      `Decision ${label}`,
+    );
+    const grantParsed = parseGrantLayersLine(
+      `LAYERS: [L1] ${l1} | [L2] NOT LAID | [L3] ${l3} | [LINKS] L1: First line states the grant. L3: Second line states the other grant. | [L4] The grant stands on both quoted lines.`,
+    )!;
+    assert.equal(hasValidGrantLayers(grantParsed), want, `Grant ${label}`);
+  }
+
+  // Whole-word containment unit check directly on areDistinctNoVerseQuotes
+  assert.equal(areDistinctNoVerseQuotes(['with'], ['within']), true, '"with" must NOT match inside "within"');
+  assert.equal(areDistinctNoVerseQuotes(['within'], ['with']), true, '"within" vs "with" must be symmetric');
+  assert.equal(areDistinctNoVerseQuotes(['with'], ['joins knew with conceived']), false, 'whole word "with" inside quote counts as overlap');
+
+  // F2: NO VERSE decision with two distinct quoted lines and a link for [L1] ONLY (no [L3] link) MUST BE HELD (both sides)
+  for (const [side, tag1, tag2] of [
+    ['DEFENDER', '[CR2]', '[DR2]'],
+    ['CHALLENGER', '[DR2]', '[CR2]'],
+  ] as const) {
+    assert.equal(
+      hasValidDecisionLayers(
+        {
+          l1: `NO VERSE ${tag1} "${innerA}"`,
+          l2: 'NOT LAID',
+          l3: `${tag2} "${innerB}"`,
+          links: { l1: 'First quoted line states the grant.' },
+          l4: `${side} decision missing L3 link must be held.`,
+        },
+        true,
+      ),
+      false,
+      `${side} Decision F2 (object links, L1 only, no L3 link) MUST BE HELD`,
+    );
+    assert.equal(
+      hasValidDecisionLayers(
+        {
+          l1: `NO VERSE ${tag1} "${innerA}"`,
+          l2: 'NOT LAID',
+          l3: `${tag2} "${innerB}"`,
+          links: 'L1: First quoted line states the grant.',
+          l4: `${side} decision missing L3 link (string links) must be held.`,
+        },
+        true,
+      ),
+      false,
+      `${side} Decision F2 (string links, L1 only, no L3 link) MUST BE HELD`,
+    );
+    const grantMissingL3Link = parseGrantLayersLine(
+      `LAYERS: [L1] NO VERSE ${tag1} "${innerA}" | [L2] NOT LAID | [L3] ${tag2} "${innerB}" | [LINKS] L1: First quoted line states the grant. | [L4] ${side} grant missing L3 link must be held.`,
+    )!;
+    assert.equal(
+      hasValidGrantLayers(grantMissingL3Link),
+      false,
+      `${side} Grant F2 (L1 only, no L3 link) MUST BE HELD`,
     );
   }
 });
