@@ -298,8 +298,8 @@ export function checkReaderPostureReply(rawText: string): {
 
 /**
  * Prepends the training-ban line (WALL-17113 2(a)) and comprehension line
- * strictly for the backup Dashboard reader (`btd_backup` / Luna 6.0) on P1-P5,
- * leaving shared prompt constants and `btd_admin` (GLM) untouched (WALL-17342 #2).
+ * for both Dashboard readers (`btd_backup` / Luna 6.0 and `btd_admin` / GLM)
+ * across P1-P6, leaving shared prompt constants untouched (WALL-17475 A).
  */
 export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): string {
   const base = String(baseSystemPrompt || '');

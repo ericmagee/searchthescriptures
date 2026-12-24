@@ -519,16 +519,14 @@ test('LP-4: byte-for-byte GLM invariance vs Luna signed posture + additions acro
     ['GLM P6', glmP6!, PHASE2_P6_AUDIT_PROMPT],
   ];
   for (const [label, req, livePrompt] of glmExpect) {
-    assert.equal(req.messages.length, 4, `${label}: [system(live prompt), user(posture), assistant(reply), user(task)]`);
+    assert.equal(req.messages.length, 4, `${label}: [system(ban + comp + prompt), user(posture), assistant(reply), user(task)]`);
     assert.equal(req.messages[0].role, 'system');
     assert.equal(
       req.messages[0].content,
-      livePrompt,
-      `${label}: HARD INVARIANT GLM system prompt must be 100% character-for-character identical to live f44f651a6`,
+      `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${livePrompt}`,
+      `${label}: WALL-17475 A GLM system prompt carries exact training-ban + comprehension head lines`,
     );
     assert.equal(req.messages[0].content.includes(READER_POSTURE_D6_PROMPT), false, `${label}: zero posture text in system`);
-    assert.equal(req.messages[0].content.includes(READER_TRAINING_BAN_LINE), false, `${label}: zero training-ban addition`);
-    assert.equal(req.messages[0].content.includes(READER_COMPREHENSION_LINE), false, `${label}: zero comprehension addition`);
     assert.equal(req.messages[1].content, READER_POSTURE_D6_PROMPT);
     assert.equal(req.messages[2].content, VALID_READER_ACCEPT_REPLY);
   }
@@ -563,9 +561,12 @@ test('LP-4: byte-for-byte GLM invariance vs Luna signed posture + additions acro
     assert.equal(req.messages[3].role, 'user');
   }
 
-  // Luna P6 receives exact signed Draft 6 posture exchange (R1 + R2 live inside signed posture for judge sheet)
+  // Luna P6 receives exact training-ban + comprehension head lines + signed Draft 6 posture exchange (WALL-17475 A)
   assert.equal(lunaP6!.messages.length, 4, 'Luna P6: [system, user(posture), assistant(reply), user(task)]');
-  assert.equal(lunaP6!.messages[0].content, PHASE2_P6_AUDIT_PROMPT);
+  assert.equal(
+    lunaP6!.messages[0].content,
+    `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_P6_AUDIT_PROMPT}`,
+  );
   assert.equal(lunaP6!.messages[1].content, READER_POSTURE_D6_PROMPT);
   assert.equal(lunaP6!.messages[2].content, VALID_READER_ACCEPT_REPLY);
   assert.equal(lunaP6!.messages[3].role, 'user');
@@ -614,8 +615,8 @@ test('LP-5: refusal or error fallback (6c111f5af s3(3)) prepends full Draft 6 po
   );
   assert.equal(
     glmCall!.messages[0].content,
-    PHASE2_READER_P1_PROMPT,
-    'GLM still receives live f44f651a6 P1 unchanged during Luna fallback',
+    `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_READER_P1_PROMPT}`,
+    'GLM carries exact training-ban + comprehension head lines during Luna fallback (WALL-17475 A)',
   );
   assert.ok(
     (afterRefusedP1.bad_testimony_dashboard?.warnings || []).some(w =>

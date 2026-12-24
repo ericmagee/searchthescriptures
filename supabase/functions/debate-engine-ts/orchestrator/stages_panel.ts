@@ -1,5 +1,6 @@
 import {
   appendDashboardBlockToUserMessages,
+  applyBackupReaderSystemAdditions,
   appendDashboardPartAToUserMessages,
   appendDashboardPartBToUserMessages,
   buildCheckpointKjvAndLexiconMaps,
@@ -8561,7 +8562,7 @@ export async function stagePanelP6Audit(
           const rT0 = Date.now();
           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
           const baseP6Messages: Array<{ role: string; content: string }> = [
-            { role: 'system', content: PHASE2_P6_AUDIT_PROMPT },
+            { role: 'system', content: applyBackupReaderSystemAdditions(PHASE2_P6_AUDIT_PROMPT) },
             { role: 'user', content: userPrompt },
           ];
           const readerExchange =

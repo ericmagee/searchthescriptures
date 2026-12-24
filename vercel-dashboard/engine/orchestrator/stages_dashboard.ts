@@ -334,7 +334,7 @@ export async function callDashboardModelWithRetry(
         : spec.seat === 'btd_admin'
           ? injectReaderPostureMessages(
               [
-                { role: 'system', content: spec.systemPrompt },
+                { role: 'system', content: applyBackupReaderSystemAdditions(spec.systemPrompt) },
                 { role: 'user', content: spec.userPrompt },
               ],
               cp.reader_posture_exchanges?.btd_admin,
