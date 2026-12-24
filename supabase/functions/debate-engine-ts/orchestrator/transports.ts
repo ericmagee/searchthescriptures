@@ -44,12 +44,19 @@ export const NO_RETRY_ABORT_THRESHOLD_MS = 120_000;
 /** Wave K (`v0.20.0` / `v0.20.1`, `BUG-TS8-PROVIDERS`): default SSE idle-chunk watchdog timeout (120s) for streaming OpenAI-compatible providers (`qwen`, `zai`, `minimax`). */
 export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 120_000;
 /**
+ * Default SSE idle-chunk watchdog timeout (600s) for direct OpenAI Chat Completions (`openai`).
+ * OpenAI sends HTTP 200 SSE headers right away (preventing Node 24 undici 300s `UND_ERR_HEADERS_TIMEOUT`)
+ * but hides internal reasoning tokens on Chat Completions and can pause >120s before the first content
+ * delta. Bounded by `attemptTimeoutMs` and `stepDeadlineMs`, and overridable by `idleTimeoutMs`/`idle_timeout_ms`.
+ */
+export const DEFAULT_OPENAI_SSE_IDLE_TIMEOUT_MS = 600_000;
+/**
  * Wave L (`v0.21.0`, `BUG-TS9-ZAI-540S` / `WALL-14980 N2`): default pre-header (time-to-first-byte)
  * watchdog for streaming requests. The 120s idle watchdog only starts once response headers arrive, so
  * a provider that never sends headers used to burn the whole 540s/660s/720s attempt budget.
  */
 export const DEFAULT_SSE_HEADERS_TIMEOUT_MS = 180_000;
-const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai', 'minimax']);
+const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['openai', 'qwen', 'zai', 'minimax']);
 const REASONING_DELTA_FIELDS = ['reasoning_content', 'reasoning'] as const;
 
 export function isDenoRuntime(): boolean {
@@ -1715,6 +1722,12 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           }
         : cleanBody;
 
+      const effectiveCallIdleTimeoutMs =
+        req.idle_timeout_ms ??
+        (req.fam === 'openai' && config.idleTimeoutMs === undefined
+          ? DEFAULT_OPENAI_SSE_IDLE_TIMEOUT_MS
+          : undefined);
+
       const json = await postWithRetry(
         url,
         headers,
@@ -1722,7 +1735,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         `${req.fam}/${req.model}`,
         req.timeout_ms,
         req.stepDeadlineMs,
-        req.idle_timeout_ms,
+        effectiveCallIdleTimeoutMs,
       );
       const parsed = parseLiveProviderResponse(req.fam, req, json);
       if (parsed.call_cost) {
