@@ -1,0 +1,109 @@
+{
+  "mode": "LIVE",
+  "old_text_mode": false,
+  "single_seat": "chatgpt",
+  "repeat_count": 1,
+  "extra_tag": "_d7_terra_r73",
+  "preflight": [
+    {
+      "fam": "openai",
+      "status": 200,
+      "ok": true,
+      "note": "GET /models HTTP 200"
+    },
+    {
+      "fam": "meta",
+      "status": 200,
+      "ok": true,
+      "note": "GET /models HTTP 200"
+    }
+  ],
+  "selected_runs": [
+    "ts73"
+  ],
+  "prior_spent_usd": 0,
+  "remaining_budget_usd": 2.45,
+  "commit8_sha": "83557ad6421010be85f7f6e415c3dcf72390e90e",
+  "budget_hard_stop_usd": 2.45,
+  "order": [
+    "ts78",
+    "ts73",
+    "ts77"
+  ],
+  "p6_audit_skipped": true,
+  "limits_w1_17567": [
+    "Runs 73 and 77 are judged in one call, while live judging uses two; only Run 78 tests the live form.",
+    "Runs with zero entered_conceded items are marked NOT EXERCISED for OVERRIDE, never PASS.",
+    "Option A has no fresh old arm; each difference from a stored baseline is one sample (WALL-17562 #2)."
+  ],
+  "runs": [
+    {
+      "key": "ts78",
+      "run_token": "ODV1-my0tazdb-pcaba481",
+      "two_call_live_form": true,
+      "entered_conceded_count": 1,
+      "entered_conceded_ids": [
+        "CK:KEYSTONE_SELF_CONCEDE"
+      ],
+      "override_exercise_status": "WILL_EXERCISE",
+      "judges": [
+        "chatgpt:openai/gpt-6.1-terra"
+      ],
+      "has_posture_exchanges": [
+        "sol",
+        "spark",
+        "chatgpt"
+      ],
+      "defender_links": 6,
+      "challenger_links": 7
+    },
+    {
+      "key": "ts73",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "two_call_live_form": false,
+      "entered_conceded_count": 0,
+      "entered_conceded_ids": [],
+      "override_exercise_status": "NOT_EXERCISED",
+      "judges": [
+        "chatgpt:openai/gpt-6.1-terra"
+      ],
+      "has_posture_exchanges": [
+        "sol",
+        "spark",
+        "chatgpt"
+      ],
+      "defender_links": 5,
+      "challenger_links": 7
+    },
+    {
+      "key": "ts77",
+      "run_token": "ODV1-mxzhlofw-1evc50lz",
+      "two_call_live_form": false,
+      "entered_conceded_count": 0,
+      "entered_conceded_ids": [],
+      "override_exercise_status": "NOT_EXERCISED",
+      "judges": [
+        "chatgpt:openai/gpt-6.1-terra"
+      ],
+      "has_posture_exchanges": [
+        "sol",
+        "spark",
+        "chatgpt"
+      ],
+      "defender_links": 6,
+      "challenger_links": 7
+    }
+  ],
+  "self_tests": {
+    "commit8_verbatim_weigh_first_and_override_active": "PASS",
+    "all_3_checkpoints_rebuild_and_carry_new_prompts": "PASS",
+    "override_quotes_none_of_three_all_3_roles": "PASS",
+    "flat_llm_call_response_cost_extraction": "PASS",
+    "credit_exhausted_and_auth_fail_fast_detectors": "PASS",
+    "zero_reasoning_params_check": "PASS",
+    "budget_stop_2_45_check": "PASS",
+    "stage_cursor_2step_and_abort_loop": "PASS",
+    "fatal_abort_short_circuit_check": "PASS",
+    "stale_prior_run_fields_cleared": "PASS"
+  }
+}
