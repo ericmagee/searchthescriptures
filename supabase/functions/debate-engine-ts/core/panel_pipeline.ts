@@ -2074,6 +2074,17 @@ function e4lClassifyL2Segment(seg: string, rt: string): { namesLexical: boolean;
   if (candidates.some(tok => laidForms.has(tok))) {
     return { namesLexical: true, valid: true };
   }
+  // A word that is NAMED ("the word X", or X alone) and stands nowhere in the rounds is held, as before (`WL-B5b`, `WALL-17920`).
+  if (!/^\W*(?:no|not|none)\b/i.test(headPart)) {
+    const m = headPart.match(
+      /\b(?:word|verb|noun|term)\s+["\u201c'*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb'-]+)/i,
+    );
+    let w = e4lStripLexDiacritics((m || [])[1] || '');
+    if (w.length < 2 || E4L_L2_STOPWORDS.has(w)) w = bareTokens.length === 1 ? bareTokens[0] : '';
+    if (w && !new RegExp(`(?<![a-z])${w.replace(/[^a-z\u00e0-\u024f-]/g, '.')}(?![a-z])`).test(e4lStripLexDiacritics(rt))) {
+      return { namesLexical: true, valid: false };
+    }
+  }
   return { namesLexical: false, valid: false };
 }
 

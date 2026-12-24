@@ -223,6 +223,54 @@ test('F2-2 (WALL-17891 #3 + WALL-17895 + WALL-17896 #2): plain-English [L2], 5 s
         { verdict: 'AGREE', flaggedLine: `${side} states fleshly descent.` },
       );
       assert.equal(fakeGreek.ok, false, `${fx.name} ${side} unlaid Greek word must fail`);
+
+      // WALL-17920 (WL-B5b): named made-up/unlaid words MUST BE HELD even when no word is at issue,
+      // while "The Greek word is not laid in the rounds" and "the word for seed is not laid" PASS when
+      // no word is at issue and are HELD when a word is at issue.
+      for (const bogusL2 of [
+        'the word inventedterm means whatever I claim',
+        'the Greek word bogusfake means nothing',
+        'ekklesia',
+      ]) {
+        const bogusChk = checkEnforcerFourLayerSubstance(
+          makeFourLayerLine(bogusL2, side),
+          'E-ASSUME',
+          fx.roundsText,
+          fx.kjvMap,
+          { verdict: 'AGREE', flaggedLine: `${side} states fleshly descent.` },
+        );
+        assert.equal(bogusChk.ok, false, `${fx.name} ${side} named unlaid word "[L2] ${bogusL2}" must FAIL`);
+      }
+
+      for (const unlaidPhrase of [
+        'The Greek word is not laid in the rounds',
+        'the word for seed is not laid',
+      ]) {
+        const noWordPass = checkEnforcerFourLayerSubstance(
+          makeFourLayerLine(unlaidPhrase, side),
+          'E-ASSUME',
+          fx.roundsText,
+          fx.kjvMap,
+          { verdict: 'AGREE', flaggedLine: `${side} states fleshly descent.` },
+        );
+        assert.equal(
+          noWordPass.ok,
+          true,
+          `${fx.name} ${side} "[L2] ${unlaidPhrase}" with no word at issue must PASS; got: ${noWordPass.reason}`,
+        );
+        const wordAtIssueHold = checkEnforcerFourLayerSubstance(
+          makeFourLayerLine(unlaidPhrase, side),
+          'E-COL',
+          fx.roundsText,
+          fx.kjvMap,
+          { verdict: 'DISAGREE', flaggedLine: `${side} presses Greek sperma (G4690).` },
+        );
+        assert.equal(
+          wordAtIssueHold.ok,
+          false,
+          `${fx.name} ${side} "[L2] ${unlaidPhrase}" with word at issue must FAIL`,
+        );
+      }
     }
   }
 
