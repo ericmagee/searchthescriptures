@@ -1,4 +1,5 @@
 import { extractQuotedL4Prefix, isInlineProseL4Mention, trimQuotedL4Segment } from './enforcer_parse.ts';
+import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import { wnOff390 } from './text_utils.ts';
 
 export interface DebateRoundsMap {
@@ -1632,7 +1633,7 @@ export const L4_MAX_CHARS_RULE = 'L4 field length MAX is 130 char.';
 export const JUDGE_L4_MAX_CHARS_RULE = 'L4 field length MAX is 240 char.';
 export const L3_MAX_VERSES_RULE = '[L3] MAX 6 verses.';
 export const L4_LAYER_DEFINITION_RULE =
-  'Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+  `Layers 1 to 3 are there only to justify Layer 4. ${CHAPTER2_LAYER4_RULE_VERBATIM} The link is shown by the layers; it is not written inside the [L4] field. Layer 4 does not justify Layer 1. ${L4_MAX_CHARS_RULE}`;
 
 /**
  * Strips trailing non-inference metadata footnotes from `[L4]` before measuring `L4_MAX_CHARS`

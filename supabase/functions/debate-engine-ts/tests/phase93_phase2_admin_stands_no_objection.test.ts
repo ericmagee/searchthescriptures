@@ -179,12 +179,12 @@ function makeBaseCp(rounds: Record<string, string> = SYNTH_ROUNDS): DebateCheckp
 }
 
 test('P93-1 (WALL-17049 LOCKS): P1..P5 byte-identical to 29bf724e6, B1 updated with exact approved sentence, 7 switches default OFF', () => {
-  assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 6968);
-  assert.equal(md5Lf(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
-  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6841);
-  assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'ce1fc078beb415340b34eaab6650fc69');
-  assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7129);
-  assert.equal(md5Lf(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
+  assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 7122);
+  assert.equal(md5Lf(PHASE2_READER_P1_PROMPT), 'b726782283b3518c3d4ce00da26c6c5f');
+  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6995);
+  assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'c2e17575a08bd4e52f946d5971ac488d');
+  assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7283);
+  assert.equal(md5Lf(PHASE2_SENDBACK_P3_PROMPT), 'bd8fb940a0c18f325bff91db5b38342d');
   assert.equal(Buffer.byteLength(PHASE2_KEYSTONE_P4_PROMPT, 'utf8'), 688);
   assert.equal(md5Lf(PHASE2_KEYSTONE_P4_PROMPT), '65070f7e1084f9f9ef3572d7bb2626e3');
   assert.equal(Buffer.byteLength(PHASE2_RESPONSE_P5_PROMPT, 'utf8'), 1998);

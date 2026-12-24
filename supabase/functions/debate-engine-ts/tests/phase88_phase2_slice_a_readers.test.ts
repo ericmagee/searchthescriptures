@@ -139,12 +139,12 @@ function mkEntry(
 }
 
 test('P88-1 (SLICE A VERBATIM PARITY & 7 DEFAULT-OFF SWITCHES): Exact Draft 11 a0cc39d4a MD5s for P1..P5, D4, D5 and all 7 Phase II switches default OFF', () => {
-  assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 6968);
-  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
-  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6729);
-  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
-  assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7129);
-  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
+  assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 7122);
+  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'b726782283b3518c3d4ce00da26c6c5f');
+  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6883);
+  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'a37a3930cdeb6381899d8aa2d2862808');
+  assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7283);
+  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'bd8fb940a0c18f325bff91db5b38342d');
   assert.equal(Buffer.byteLength(PHASE2_KEYSTONE_P4_PROMPT, 'utf8'), 688);
   assert.equal(md5(PHASE2_KEYSTONE_P4_PROMPT), '65070f7e1084f9f9ef3572d7bb2626e3');
   assert.equal(Buffer.byteLength(PHASE2_RESPONSE_P5_PROMPT, 'utf8'), 1998);

@@ -214,9 +214,9 @@ function makeMinimalCheckpoint(
 test('Slice (d) T1: all 41/41 Draft 11 PART TWO manifest constants match LF MD5 byte-for-byte & all 7 switches default OFF', () => {
   const all41: Array<[string, string, string]> = [
     // Slice (a) -- 7
-    ['P1', PHASE2_READER_P1_PROMPT, 'c45395c28e39fef83cf11d7c2bd9bd29'],
-    ['P2', PHASE2_BACKUP_P2_PROMPT, 'ecd9e0c051e9c19289e3d8d485c82abe'],
-    ['P3', PHASE2_SENDBACK_P3_PROMPT, 'edcc17fc6d4325f78ad8283d0d641756'],
+    ['P1', PHASE2_READER_P1_PROMPT, 'b726782283b3518c3d4ce00da26c6c5f'],
+    ['P2', PHASE2_BACKUP_P2_PROMPT, 'a37a3930cdeb6381899d8aa2d2862808'],
+    ['P3', PHASE2_SENDBACK_P3_PROMPT, 'bd8fb940a0c18f325bff91db5b38342d'],
     ['P4', PHASE2_KEYSTONE_P4_PROMPT, '65070f7e1084f9f9ef3572d7bb2626e3'],
     ['P5', PHASE2_RESPONSE_P5_PROMPT, '4e6b38e7f3276f16894f4807c48622b6'],
     ['D4_READERS_HEADER', PHASE2_D4_READERS_HEADER, '77d2f35e672e7c7818febf6101e6382c'],
