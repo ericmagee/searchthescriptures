@@ -1878,7 +1878,7 @@ export async function stagePersistAndDrive(
   const allJudgments = [...primaryJudgments, ...allAlts];
 
   // Pair seated alternates strictly 1:1 with eligible removed PRIMARY panel seats
-  // (`not_counted_missing_layers !== true`, `WALL-17791 R2`) via the ONE shared helper.
+  // (`isSeatNotCounted`, `WALL-17791 R2`) via the ONE shared helper.
   // Matches live Postgres odv1_record_panel_alternates invariants:
   //   - p_alternates=[] -> {ok:true, written:false} (panel_expected unchanged)
   //   - jsonb_array_length(p_alternates) <= 2
@@ -2060,7 +2060,11 @@ export async function stagePersistAndDrive(
       j.not_counted_missing_layers === true &&
       !/^\s*NOT COUNTED:\s*[0-9]+\s+RULINGS WITHOUT LAYERS:/i.test(unwrappedVerdictRaw)
         ? `${(j.not_counted_missing_layers_line || 'NOT COUNTED: 1 RULINGS WITHOUT LAYERS: MISSING LAYERS').trim()}\n\n${unwrappedVerdictRaw}`.trim()
-        : unwrappedVerdictRaw;
+        : j.removed === true &&
+            j.not_counted_unfinished_sheet === true &&
+            !/^\s*NOT COUNTED:\s*[0-9]+\s+ITEMS WITHOUT A GRADE:/i.test(unwrappedVerdictRaw)
+          ? `${(j.not_counted_unfinished_sheet_line || 'NOT COUNTED: 1 ITEMS WITHOUT A GRADE: NOT NAMED').trim()}\n\n${unwrappedVerdictRaw}`.trim()
+          : unwrappedVerdictRaw;
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
         debate_id: debateId,

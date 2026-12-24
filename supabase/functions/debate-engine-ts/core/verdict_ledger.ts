@@ -335,6 +335,7 @@ export interface PanelSeatSummary {
   derived: DerivedSeatOutcome;
   removed: boolean;
   not_counted_missing_layers?: boolean;
+  not_counted_unfinished_sheet?: boolean;
 }
 
 export interface PanelVerdictResult {
@@ -3960,7 +3961,7 @@ export function aggregatePanelOutcomes(seats: PanelSeatSummary[]): PanelVerdictR
   }
 
   const uncountedMissingLayersSeats = (seats || []).filter(
-    s => s && s.removed === true && s.not_counted_missing_layers === true,
+    s => isSeatNotCounted(s),
   ).length;
 
   // WALL-17748 S1: when a seat was left out for missing layers and the remaining 2 seats differ
@@ -4081,6 +4082,7 @@ export function renderLedgerMarkdown(
     tempLayerStatements?: TempLayerStatementSeatReport | null;
     layersSendBack?: JudgeLayersSendBackReport | null;
     notCountedMissingLayersLine?: string | null;
+    unfinishedSheetReplyNote?: string | null;
   },
 ): string {
   const fmtLayers = (l?: FourLayers): string => {
@@ -4228,6 +4230,10 @@ export function renderLedgerMarkdown(
     phase2Extras?.notCountedMissingLayersLine && phase2Extras.notCountedMissingLayersLine.trim()
       ? [phase2Extras.notCountedMissingLayersLine.trim(), '']
       : [];
+  const unfinishedNoteLines =
+    phase2Extras?.unfinishedSheetReplyNote && phase2Extras.unfinishedSheetReplyNote.trim()
+      ? [`NOTE IN THE JUDGE'S REPLY TO THE UNGRADED ITEMS: ${phase2Extras.unfinishedSheetReplyNote.trim()}`, '']
+      : [];
 
   const defKsId = derived.def_links_summary?.keystone_id || '';
   const chalKsId = derived.chal_links_summary?.keystone_id || '';
@@ -4237,6 +4243,7 @@ export function renderLedgerMarkdown(
 
   return [
     ...notCountedBannerLines,
+    ...unfinishedNoteLines,
     'DERIVED SUMMARY',
     `VERDICT: ${derived.verdict_tag}`,
     `RESULT: ${derived.result_word}`,
@@ -6713,6 +6720,324 @@ export function judgesLeftOutLayersConsequenceEnabled(
 ): boolean {
   const envRaw = readTempStatementEnv('JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', envOverride);
   return envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Unfinished judge sheet (`WALL-18227`, words and rule draft 3, git 413241720): ask once more for
+// the items of the shared checklist that have no grade, then do not count the sheet.
+// Own switch `UNFINISHED_SHEET_NOT_COUNTED_ENABLED`, default OFF.
+// ---------------------------------------------------------------------------------------------
+
+export function unfinishedSheetNotCountedEnabled(
+  envOverride?: Record<string, string | undefined>,
+): boolean {
+  const envRaw = readTempStatementEnv('UNFINISHED_SHEET_NOT_COUNTED_ENABLED', envOverride);
+  return envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
+}
+
+/** The ONE shared test for a seat whose sheet is printed and not counted (missing layers or unfinished sheet). */
+export function isSeatNotCounted(
+  j:
+    | { removed?: boolean; not_counted_missing_layers?: boolean; not_counted_unfinished_sheet?: boolean }
+    | null
+    | undefined,
+): boolean {
+  return Boolean(
+    j && j.removed === true && (j.not_counted_missing_layers === true || j.not_counted_unfinished_sheet === true),
+  );
+}
+
+export type UnfinishedSheetItemKind = 'link' | 'answer_check' | 'collision';
+
+export interface UnfinishedSheetItem {
+  kind: UnfinishedSheetItemKind;
+  id: string;
+  side: LedgerSide | null;
+  verse?: string;
+}
+
+const sheetItemId = (v: unknown): string => String(v ?? '').trim().toUpperCase();
+
+/**
+ * An item answered twice with two different grades has no grade: its entries become ONE entry whose
+ * grade is `UNREADABLE`. Every other entry is returned unchanged.
+ */
+export function dropConflictingDuplicateGrades(ledger: VerdictLedger): VerdictLedger {
+  const collapse = <T extends { id: string }>(
+    arr: T[] | undefined,
+    read: (x: T) => string,
+    blank: (x: T) => T,
+  ): T[] | undefined => {
+    if (!Array.isArray(arr)) return arr;
+    const gradesById = new Map<string, Set<string>>();
+    for (const x of arr) {
+      const g = read(x);
+      if (!g || g === 'UNREADABLE') continue;
+      const id = sheetItemId(x.id);
+      if (!gradesById.has(id)) gradesById.set(id, new Set());
+      gradesById.get(id)!.add(g);
+    }
+    const inConflict = new Set([...gradesById].filter(([, g]) => g.size > 1).map(([id]) => id));
+    if (inConflict.size === 0) return arr;
+    const done = new Set<string>();
+    const out: T[] = [];
+    for (const x of arr) {
+      const id = sheetItemId(x.id);
+      if (!inConflict.has(id)) {
+        out.push(x);
+      } else if (!done.has(id)) {
+        done.add(id);
+        out.push(blank(x));
+      }
+    }
+    return out;
+  };
+  const links = collapse(ledger.links, x => x.status, x => ({ ...x, status: 'UNREADABLE' as LinkStatus }));
+  const answer_checks = collapse(
+    ledger.answer_checks,
+    x => x.grade,
+    x => ({ ...x, grade: 'UNREADABLE' as AnswerGrade }),
+  );
+  const collisions = collapse(
+    ledger.collisions,
+    x => x.grade,
+    x => ({ ...x, grade: 'UNREADABLE' as CollisionGrade }),
+  );
+  if (links === ledger.links && answer_checks === ledger.answer_checks && collisions === ledger.collisions) {
+    return ledger;
+  }
+  return { ...ledger, links: links!, answer_checks: answer_checks!, collisions: collisions! };
+}
+
+/** Items of the shared checklist with no grade that can be read, in checklist order. */
+export function findUngradedChecklistItems(
+  ledger: VerdictLedger | null | undefined,
+  checklist: CanonicalChecklist | null | undefined,
+): UnfinishedSheetItem[] {
+  if (!checklist) return [];
+  const sheet = ledger ? dropConflictingDuplicateGrades(ledger) : null;
+  const graded = (arr: Array<{ id: string; status?: string; grade?: string }> | undefined): Set<string> =>
+    new Set(
+      (arr || [])
+        .filter(x => x && String(x.status ?? x.grade ?? '').trim() && (x.status ?? x.grade) !== 'UNREADABLE')
+        .map(x => sheetItemId(x.id)),
+    );
+  const gradedLinks = graded(sheet?.links);
+  const gradedAnswers = graded(sheet?.answer_checks);
+  const gradedCollisions = graded(sheet?.collisions);
+  const out: UnfinishedSheetItem[] = [];
+  const addLinks = (list: CanonicalLink[] | undefined, side: LedgerSide) => {
+    for (const l of list || []) {
+      const id = sheetItemId(l.id);
+      if (id && !gradedLinks.has(id)) out.push({ kind: 'link', id, side });
+    }
+  };
+  addLinks(checklist.defender_links, 'DEFENDER');
+  addLinks(checklist.challenger_links, 'CHALLENGER');
+  for (const pv of checklist.pressed_verses || []) {
+    const id = sheetItemId(pv.id);
+    if (id && !gradedAnswers.has(id)) out.push({ kind: 'answer_check', id, side: pv.side || null, verse: pv.verse });
+  }
+  for (const c of checklist.collisions || []) {
+    const id = sheetItemId(c.id);
+    if (id && !gradedCollisions.has(id)) {
+      out.push({ kind: 'collision', id, side: c.target_side || null, verse: c.verse });
+    }
+  }
+  return out;
+}
+
+/** `NOT COUNTED: <n> ITEMS WITHOUT A GRADE: <IDs>`, by side. */
+export function buildUnfinishedSheetNotCountedLine(items: UnfinishedSheetItem[]): string {
+  const ids = (side: LedgerSide | null) => items.filter(i => i.side === side).map(i => i.id);
+  const parts: string[] = [];
+  const def = ids('DEFENDER');
+  const chal = ids('CHALLENGER');
+  const other = ids(null);
+  if (def.length > 0) parts.push(`DEFENDER: ${def.join(', ')}`);
+  if (chal.length > 0) parts.push(`CHALLENGER: ${chal.join(', ')}`);
+  if (other.length > 0) parts.push(`OTHER: ${other.join(', ')}`);
+  return `NOT COUNTED: ${items.length} ITEMS WITHOUT A GRADE: ${parts.join(' | ')}`;
+}
+
+/** End index of the JSON object, array or string that opens at `start`, or -1 when the text is cut inside it. */
+function endOfJsonValue(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') {
+        inString = false;
+        if (depth === 0) return i;
+      }
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/** Reads the three item arrays of a reply; from a reply that is cut off, its whole items only. */
+function readSheetReplyArrays(raw: string): {
+  arrays: Record<'links' | 'answer_checks' | 'collisions', unknown[]>;
+  note: string | null;
+} {
+  const arrays: Record<'links' | 'answer_checks' | 'collisions', unknown[]> = {
+    links: [],
+    answer_checks: [],
+    collisions: [],
+  };
+  const isKey = (k: string): k is 'links' | 'answer_checks' | 'collisions' =>
+    k === 'links' || k === 'answer_checks' || k === 'collisions';
+  const notes: string[] = [];
+  const noteOf = (key: string, v: unknown) => {
+    if (typeof v === 'string' && v.trim()) notes.push(`${key}: ${v.trim()}`);
+  };
+  const finish = () => ({ arrays, note: notes.length > 0 ? notes.join(' | ').slice(0, 500) : null });
+
+  const obj = parseLooseJsonObject(raw);
+  if (obj) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (isKey(k)) arrays[k] = Array.isArray(v) ? v : [];
+      else noteOf(k, v);
+    }
+    return finish();
+  }
+
+  const text = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+  let i = text.indexOf('{') + 1;
+  if (i <= 0) return finish();
+  const skip = (re: RegExp) => {
+    while (i < text.length && re.test(text[i])) i++;
+  };
+  while (i < text.length) {
+    skip(/[\s,]/);
+    if (text[i] !== '"') break;
+    const keyEnd = endOfJsonValue(text, i);
+    if (keyEnd < 0) break;
+    const key = text.slice(i + 1, keyEnd);
+    i = keyEnd + 1;
+    skip(/[\s:]/);
+    if (isKey(key) && text[i] === '[') {
+      i++;
+      while (i < text.length) {
+        skip(/[\s,]/);
+        if (text[i] !== '{') break;
+        const itemEnd = endOfJsonValue(text, i);
+        if (itemEnd < 0) return finish();
+        try {
+          arrays[key].push(JSON.parse(text.slice(i, itemEnd + 1)));
+        } catch {
+          // an item that is not valid JSON is not a whole item
+        }
+        i = itemEnd + 1;
+      }
+      if (text[i] !== ']') break;
+      i++;
+    } else if (text[i] === '"' || text[i] === '{' || text[i] === '[') {
+      const valueEnd = endOfJsonValue(text, i);
+      if (valueEnd < 0) break;
+      if (text[i] === '"') noteOf(key, text.slice(i + 1, valueEnd));
+      i = valueEnd + 1;
+    } else {
+      while (i < text.length && !/[,}\]]/.test(text[i])) i++;
+      if (text[i] !== ',') break;
+    }
+  }
+  return finish();
+}
+
+export interface UnfinishedSheetReplyResult {
+  ledger: VerdictLedger;
+  filled: UnfinishedSheetItem[];
+  still_missing: UnfinishedSheetItem[];
+  reply_note: string | null;
+}
+
+/**
+ * Takes from the reply ONLY the items that were asked for, each with a grade of its own kind that can
+ * be read. No earlier grade is changed and no grade is supplied by code. The checklist, never the
+ * reply, says which side and verse an item belongs to.
+ */
+export function applyUnfinishedSheetReply(params: {
+  ledger: VerdictLedger;
+  checklist: CanonicalChecklist;
+  asked: UnfinishedSheetItem[];
+  rawReply: string;
+}): UnfinishedSheetReplyResult {
+  const { checklist, asked, rawReply } = params;
+  const base = dropConflictingDuplicateGrades(params.ledger);
+  const { arrays, note } = readSheetReplyArrays(rawReply);
+  const askedIds = (kind: UnfinishedSheetItemKind) =>
+    new Map(asked.filter(a => a.kind === kind).map(a => [a.id, a] as const));
+  const askedLinks = askedIds('link');
+  const askedAnswers = askedIds('answer_check');
+  const askedCollisions = askedIds('collision');
+  const pick = (arr: unknown[], ids: Map<string, UnfinishedSheetItem>, sideKey: 'side' | 'target_side') => {
+    const out: Record<string, unknown>[] = [];
+    for (const x of arr) {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
+      const it = x as Record<string, unknown>;
+      const hit = ids.get(sheetItemId(it.id));
+      if (!hit) continue;
+      out.push({
+        ...it,
+        id: hit.id,
+        ...(hit.side ? { [sideKey]: hit.side } : {}),
+        ...(hit.verse ? { verse: hit.verse } : {}),
+      });
+    }
+    return out;
+  };
+  const parsed = parseJudgeLedgerJson(
+    JSON.stringify({
+      links: pick(arrays.links, askedLinks, 'side'),
+      answer_checks: pick(arrays.answer_checks, askedAnswers, 'side'),
+      collisions: pick(arrays.collisions, askedCollisions, 'target_side'),
+    }),
+    checklist,
+    { noDefaultGradeOnInvalid: true },
+  );
+  const taken = parsed ? dropConflictingDuplicateGrades(parsed) : null;
+  const put = <T extends { id: string }>(prior: T[], next: T[] | undefined, read: (x: T) => string): T[] => {
+    const good = new Map<string, T>();
+    for (const x of next || []) if (read(x) !== 'UNREADABLE') good.set(sheetItemId(x.id), x);
+    if (good.size === 0) return prior;
+    const out: T[] = [];
+    for (const x of prior) {
+      const id = sheetItemId(x.id);
+      const hit = good.get(id);
+      if (!hit) out.push(x);
+      else if (!out.includes(hit)) out.push(hit);
+    }
+    for (const x of good.values()) if (!out.includes(x)) out.push(x);
+    return out;
+  };
+  const merged: VerdictLedger = {
+    ...base,
+    links: put(base.links || [], taken?.links, x => x.status),
+    answer_checks: put(base.answer_checks || [], taken?.answer_checks, x => x.grade),
+    collisions: put(base.collisions || [], taken?.collisions, x => x.grade),
+  };
+  const still_missing = findUngradedChecklistItems(merged, checklist);
+  const stillKeys = new Set(still_missing.map(m => `${m.kind}|${m.id}`));
+  const filled = asked.filter(a => !stillKeys.has(`${a.kind}|${a.id}`));
+  const filledIds = new Set(filled.map(f => f.id));
+  const parse_defects = (base.parse_defects || []).filter(d => !filledIds.has(sheetItemId(d.item_id)));
+  const { parse_defects: _prior, ...rest } = merged;
+  return {
+    ledger: { ...rest, ...(parse_defects.length > 0 ? { parse_defects } : {}) },
+    filled,
+    still_missing,
+    reply_note: note,
+  };
 }
 
 export function resolveJudgesLayersRuleConfig(

@@ -63,6 +63,7 @@ import {
   type JudgeAcknowledgmentItem,
   type JudgeConcedeAnswer,
   type JudgeLayersMissingItem,
+  type UnfinishedSheetItem,
   type JudgeStatementEntry,
   type LedgerDefect,
   type OversightPendingFinding,
@@ -1429,6 +1430,40 @@ export function buildVerdictLedgerRetryUserPrompt(
     `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]}\`) and nothing else. Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
   ];
   return lines.join('\n');
+}
+
+/**
+ * Unfinished judge sheet (`WALL-18227`, draft 3 section 1, git 413241720): the judge is asked ONCE for
+ * the items of the shared checklist that have no grade. It opens as the present send-back opens.
+ */
+export function buildUnfinishedSheetUserPrompt(
+  items: UnfinishedSheetItem[],
+  phase2Notice = false,
+  n5Active?: boolean,
+): string {
+  const list = items
+    .map(i =>
+      i.kind === 'link'
+        ? `Link ${i.id}`
+        : i.kind === 'answer_check'
+          ? `Answer check ${i.id} (${i.verse || ''})`
+          : `Collision ${i.id} (${i.verse || ''})`,
+    )
+    .join('\n');
+  const n5 = n5Active !== undefined ? n5Active : phase2Notice;
+  return [
+    ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
+    JUDGE_ENFORCER_OPERATOR_MANTRA,
+    '',
+    JUDGE_FOUR_LAYER_CORE,
+    '',
+    'YOUR SHEET IS NOT FINISHED. These items of the shared checklist have no grade from you:',
+    list,
+    '',
+    'Grade every item in this list. Return one strict JSON object that holds only these items, each in the form required before, with its `layers`: `{"links":[...],"answer_checks":[...],"collisions":[...]}`. Where the list has no item of a kind, that array is empty.',
+    'Your other grades stay as given. Do not repeat them or change them.',
+    'If an item in this list has no grade after this reply, your sheet is not counted.',
+  ].join('\n');
 }
 
 /**
