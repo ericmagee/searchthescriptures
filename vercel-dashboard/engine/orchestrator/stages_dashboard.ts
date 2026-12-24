@@ -16,6 +16,7 @@ import {
   buildUserPromptStep1,
   computePhase2ConcedeCounts,
   diffMissedClass1Candidates,
+  entriesOverlapSameLine,
   evaluateOrder7KeystoneJoin,
   evaluateOrder7SortAgreement,
   extractDashboardJsonObject,
@@ -40,6 +41,7 @@ import {
   parseOrder7SortReply,
   parseP4KeystoneReply,
   parseP5ResponseReply,
+  PHASE2_ADMIN_STANDS_ENABLED,
   PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PART_A_KEYSTONE_NOT_FOUND_LABEL,
   PHASE2_D5_READER_FAIL_TEMPLATE,
@@ -1724,6 +1726,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(prevDash?.backup_objected_lines?.length
+        ? { backup_objected_lines: prevDash.backup_objected_lines }
+        : {}),
       ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
       ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
       ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -1814,6 +1819,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(prevDash?.backup_objected_lines?.length
+        ? { backup_objected_lines: prevDash.backup_objected_lines }
+        : {}),
       ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
       ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
       ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -2181,6 +2189,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+      ...(prevDash?.backup_objected_lines?.length
+        ? { backup_objected_lines: prevDash.backup_objected_lines }
+        : {}),
       ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
       ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
       ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -2248,6 +2259,9 @@ export async function stagePhase2ReadingsStep1(
     phase2_reading_notes: readingNotes,
     phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+    ...(prevDash?.backup_objected_lines?.length
+      ? { backup_objected_lines: prevDash.backup_objected_lines }
+      : {}),
     ...(prevDash?.order7_posture !== undefined ? { order7_posture: prevDash.order7_posture } : {}),
     ...(prevDash?.order7_sort !== undefined ? { order7_sort: prevDash.order7_sort } : {}),
     ...(prevDash?.order7_keystone !== undefined ? { order7_keystone: prevDash.order7_keystone } : {}),
@@ -2489,6 +2503,9 @@ export async function stagePhase2ReadingsStep2(
     let backupAuditStep2: BadTestimonyCallRecord | null = prevDash.backup_audit_step2 ?? null;
     let backupAuditFlags: BadTestimonyBackupAuditFlag[] = [];
     let p2OkThisRound = false;
+    const backupObjectedLines: Array<{ side: BadTestimonySide; quote: string }> = [
+      ...(prevDash.backup_objected_lines || []),
+    ];
 
     if (adminOpen.length >= 1 && prompts.backupAuditSystemPrompt.trim()) {
       recordBackupReaderPostureFallbackWarning(
@@ -2534,6 +2551,18 @@ export async function stagePhase2ReadingsStep2(
         shownStep1Idxs,
       );
       backupAuditFlags = parsedP2Flags.flags;
+      // WALL-17488 B2: record every shown CLASS 3 line carrying a readable P2 flag RIGHT HERE in P2,
+      // regardless of what happens afterward (withdrawn, sibling unreadable flag, or kept).
+      if (PHASE2_ADMIN_STANDS_ENABLED) {
+        const readableFlaggedIdxs = new Set(backupAuditFlags.map(f => f.step1_idx));
+        for (const shown of adminOpen) {
+          if (shown.class !== 'CLASS 3') continue;
+          if (!readableFlaggedIdxs.has(shown.step1_idx)) continue;
+          if (!backupObjectedLines.some(w => w.side === shown.side && entriesOverlapSameLine(shown.quote, [w.quote]))) {
+            backupObjectedLines.push({ side: shown.side, quote: shown.quote });
+          }
+        }
+      }
       // W4 WALL-17049 #3 / W1 WALL-17051 #2(3): if any P2 flag had an unreadable number,
       // out-of-range step1_idx, or invalid type and was dropped, warn and allow no admin-only
       // entry of this reading to enter by no-objection.
@@ -2561,7 +2590,11 @@ export async function stagePhase2ReadingsStep2(
           p2_flags: backupAuditFlags,
         },
         ledger,
-        { backup_audit_step2: backupAuditStep2, backup_audit_flags: backupAuditFlags },
+        {
+          backup_audit_step2: backupAuditStep2,
+          backup_audit_flags: backupAuditFlags,
+          ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
+        },
       );
     }
 
@@ -2577,6 +2610,7 @@ export async function stagePhase2ReadingsStep2(
         shownStep1Idxs,
         flaggedStep1Idxs: new Set(backupAuditFlags.map(f => f.step1_idx)),
       },
+      backupObjectedLines,
     );
     commitRefusalNotes([]);
 
@@ -2597,6 +2631,7 @@ export async function stagePhase2ReadingsStep2(
           admin_step1_validation: adminStep1Validation,
           backup_step1_validation: backupStep1Validation,
           missed_class1_candidates: missedClass1,
+          ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
         },
       );
     }
@@ -2607,6 +2642,7 @@ export async function stagePhase2ReadingsStep2(
       admin_step1_validation: adminStep1Validation,
       backup_step1_validation: backupStep1Validation,
       missed_class1_candidates: missedClass1,
+      ...(backupObjectedLines.length > 0 ? { backup_objected_lines: backupObjectedLines } : {}),
     });
   }
 
@@ -2719,6 +2755,7 @@ export async function stagePhase2ReadingsStep2(
         shownStep1Idxs,
         flaggedStep1Idxs: new Set(p2FlagsThisRound.map(f => f.step1_idx)),
       },
+      prevDash.backup_objected_lines,
     );
 
     const p3Overrides: Partial<BadTestimonyDashboardState> = {
@@ -2731,6 +2768,7 @@ export async function stagePhase2ReadingsStep2(
       admin_sendback_decisions: adminSendBackDecisions,
       admin_sendback_missed_class1_decisions: adminSendBackMissedC1Decisions,
       admin_step2_validation: adminStep2Validation,
+      ...(prevDash.backup_objected_lines?.length ? { backup_objected_lines: prevDash.backup_objected_lines } : {}),
     };
 
     if (hasP4Work) {

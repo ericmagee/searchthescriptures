@@ -190,6 +190,7 @@ function renderBadTestimonyStudentReportCard(rep){
   body=items.map(function(it){
    var quoteLine='&ldquo;'+esc(it.quote||'')+'&rdquo; ('+esc(it.side_label||it.side||'')+', Round '+esc(String(it.round_num||''))+')';
    var detail='<span class="ttl" style="white-space:normal">What was said: '+quoteLine+'</span>';
+   if(it.stood_without_objection===true){detail+='<span class="sub" style="white-space:normal">Entered by the first reader. The second reader was shown it and did not object.</span>';}
    if(it.disputed){
     detail+='<div class="od-tags"><span class="tag t-gold">DISPUTED</span></div>';
     if(it.glm_reading)detail+='<span class="sub" style="white-space:normal">GLM reading: '+esc(it.glm_reading)+'</span>';

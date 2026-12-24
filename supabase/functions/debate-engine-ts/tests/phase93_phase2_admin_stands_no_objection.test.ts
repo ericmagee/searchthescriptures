@@ -166,7 +166,9 @@ function makeBaseCp(rounds: Record<string, string> = SYNTH_ROUNDS): DebateCheckp
       DR3: rounds.DR3 || '',
       DR4: rounds.DR4 || '',
     },
-    l2_sheets: {},
+    l2_sheets: {
+      C2: 'G1135 gyne: a woman:--wife, woman.\nG3933 parthenos: a maiden:--virgin.\nH3610 kilayim: two heterogeneities:--divers seeds.',
+    },
     seats: null,
     conversation_history: { defender: [], challenger: [] },
     round_records: [],
@@ -179,8 +181,8 @@ function makeBaseCp(rounds: Record<string, string> = SYNTH_ROUNDS): DebateCheckp
 test('P93-1 (WALL-17049 LOCKS): P1..P5 byte-identical to 29bf724e6, B1 updated with exact approved sentence, 7 switches default OFF', () => {
   assert.equal(Buffer.byteLength(PHASE2_READER_P1_PROMPT, 'utf8'), 6968);
   assert.equal(md5Lf(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
-  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6729);
-  assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
+  assert.equal(Buffer.byteLength(PHASE2_BACKUP_P2_PROMPT, 'utf8'), 6841);
+  assert.equal(md5Lf(PHASE2_BACKUP_P2_PROMPT), 'ce1fc078beb415340b34eaab6650fc69');
   assert.equal(Buffer.byteLength(PHASE2_SENDBACK_P3_PROMPT, 'utf8'), 7129);
   assert.equal(md5Lf(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
   assert.equal(Buffer.byteLength(PHASE2_KEYSTONE_P4_PROMPT, 'utf8'), 688);
@@ -190,11 +192,11 @@ test('P93-1 (WALL-17049 LOCKS): P1..P5 byte-identical to 29bf724e6, B1 updated w
 
   assert.ok(
     PHASE2_B1_BAD_TESTIMONY_RULE.includes(
-      'A line is entered when two readers, each alone, find it, or when the first reader finds it and the second, shown it, does not object; and it counts one.',
+      'A line is entered when two readers, each alone, find it, or, for (3), when the first reader finds it and the second, shown it, does not object; and it counts one.',
     ),
   );
-  assert.equal(Buffer.byteLength(PHASE2_B1_BAD_TESTIMONY_RULE, 'utf8'), 2141);
-  assert.equal(md5Lf(PHASE2_B1_BAD_TESTIMONY_RULE), '9d6d5c9dd757b4b28ce8ab1b793529ac');
+  assert.equal(Buffer.byteLength(PHASE2_B1_BAD_TESTIMONY_RULE, 'utf8'), 2151);
+  assert.equal(md5Lf(PHASE2_B1_BAD_TESTIMONY_RULE), 'c02b593a266bc82fe779582dff825f65');
 
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.readingsEnabled, false);
   assert.equal(DEFAULT_BAD_TESTIMONY_DASHBOARD_CONFIG.concedeByCountEnabled, false);
@@ -206,8 +208,8 @@ test('P93-2 (ALL 7 CORE CASES + PRIOR DISPUTED UPGRADE): matchDualReaderEntries 
   const qCr4 = 'Because no man begat him, therefore Luke 1:35 excludes any human father in the conception of Christ.';
   const qDr1LunaOnly = 'Only Luna flagged this synthetic Challenger line without GLM.';
 
-  // Case 1: Admin entry shown in P2, ok=true, unflagged, !diffLuna, afterRound=2 -> OPEN, count=1, luna_reading='REVIEWED IN P2: NO OBJECTION'
-  const g1 = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 1', { step1_idx: 0, orig_step1_idx: 0 });
+  // Case 1: Admin CLASS 3 entry shown in P2, ok=true, unflagged, afterRound=2 -> OPEN, count=1, stood_without_objection=true
+  const g1 = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 3', { step1_idx: 0, orig_step1_idx: 0 });
   const revOkUnflagged: Phase2BackupReviewResult = {
     ok: true,
     shownStep1Idxs: new Set([0]),
@@ -219,14 +221,16 @@ test('P93-2 (ALL 7 CORE CASES + PRIOR DISPUTED UPGRADE): matchDualReaderEntries 
   assert.equal(case1[0].count, 1);
   assert.equal(case1[0].dispute_kind, null);
   assert.equal(case1[0].luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(case1[0].stood_without_objection, true);
 
-  // Case 2: Same at afterRound=4 -> NOT_SHOWN, count=0, luna_reading='REVIEWED IN P2: NO OBJECTION'
-  const g4 = mkEntry('DEFENDER', 'CR4', qCr4, 'CLASS 1', { step1_idx: 0, orig_step1_idx: 0 });
+  // Case 2: Same CLASS 3 at afterRound=4 -> NOT_SHOWN, count=0, stood_without_objection=true
+  const g4 = mkEntry('DEFENDER', 'CR4', qCr4, 'CLASS 3', { step1_idx: 0, orig_step1_idx: 0 });
   const case2 = matchDualReaderEntries([g4], [], [], 4, SYNTH_ROUNDS, null, revOkUnflagged);
   assert.equal(case2.length, 1);
   assert.equal(case2[0].status, 'NOT_SHOWN');
   assert.equal(case2[0].count, 0);
   assert.equal(case2[0].luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(case2[0].stood_without_objection, true);
 
   // Case 3: Admin entry flagged by Luna in P2 (flaggedStep1Idxs.has(gIdx)) -> stays DISPUTED, count=0
   const revFlagged: Phase2BackupReviewResult = {
@@ -240,14 +244,15 @@ test('P93-2 (ALL 7 CORE CASES + PRIOR DISPUTED UPGRADE): matchDualReaderEntries 
   assert.equal(case3[0].dispute_kind, 'ENTRY_MISMATCH');
   assert.equal(case3[0].count, 0);
 
-  // Case 4a (W1 WALL-17051 #4 / W4 WALL-17053 #5): Luna P1 had same line as CURED/different class,
-  // shown GLM's OPEN entry in P2 and raised NO flag -> enters as OPEN count=1 (no duplicate Luna row!).
-  const lCured = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 1', { status_at_close: 'CURED', curing_quote: 'I clarify.' });
+  // Case 4a (W1 WALL-17051 #4 / W4 WALL-17053 #5): Luna P1 had same CLASS 3 line as CURED,
+  // shown GLM's OPEN CLASS 3 entry in P2 and raised NO flag -> enters as OPEN count=1 (no duplicate Luna row!).
+  const lCured = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 3', { status_at_close: 'CURED', curing_quote: 'I clarify.' });
   const case4a = matchDualReaderEntries([g1], [lCured], [], 2, SYNTH_ROUNDS, null, revOkUnflagged);
   assert.equal(case4a.length, 1);
   assert.equal(case4a[0].status, 'OPEN');
   assert.equal(case4a[0].count, 1);
   assert.equal(case4a[0].luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(case4a[0].stood_without_objection, true);
 
   // Case 4b: Same diffLuna when Luna DID flag in P2 (FLAG_CLASS_OR_CURE) or P2 omitted -> stays DISPUTED preserving diffLuna reading
   const lDiff = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 2');
@@ -294,17 +299,30 @@ test('P93-2 (ALL 7 CORE CASES + PRIOR DISPUTED UPGRADE): matchDualReaderEntries 
   assert.equal(case7[0].count, 0);
   assert.equal(case7[0].glm_reading, 'NOT ENTERED');
 
-  // W4 Point 5: Prior DISPUTED (ENTRY_MISMATCH) row from earlier reading upgraded IN PLACE when unflagged at later reading
-  const priorDisputedLedger: Phase2LedgerEntry[] = case3;
-  assert.equal(priorDisputedLedger[0].status, 'DISPUTED');
-  const upgraded = matchDualReaderEntries([g1], [], priorDisputedLedger, 3, SYNTH_ROUNDS, null, revOkUnflagged);
+  // W4 Point 5 + WALL-17480:
+  // (a) Prior DISPUTED row where backup objected (`case3`, backup_objected=true) stays DISPUTED on later silence.
+  const priorObjectedLedger: Phase2LedgerEntry[] = case3.map(e => ({ ...e }));
+  assert.equal(priorObjectedLedger[0].status, 'DISPUTED');
+  assert.equal(priorObjectedLedger[0].backup_objected, true);
+  const blockedUpgrade = matchDualReaderEntries([g1], [], priorObjectedLedger, 3, SYNTH_ROUNDS, null, revOkUnflagged);
+  assert.equal(blockedUpgrade.length, 1);
+  assert.equal(blockedUpgrade[0].status, 'DISPUTED');
+  assert.equal(blockedUpgrade[0].count, 0);
+  assert.equal(blockedUpgrade[0].backup_objected, true);
+
+  // (b) Prior DISPUTED row from a lost review (`case5a`, backup_objected=undefined) IS upgraded IN PLACE when unflagged at later reading.
+  const priorLostReviewLedger: Phase2LedgerEntry[] = case5a.map(e => ({ ...e }));
+  assert.equal(priorLostReviewLedger[0].status, 'DISPUTED');
+  assert.equal(priorLostReviewLedger[0].backup_objected, undefined);
+  const upgraded = matchDualReaderEntries([g1], [], priorLostReviewLedger, 3, SYNTH_ROUNDS, null, revOkUnflagged);
   assert.equal(upgraded.length, 1, 'must upgrade existing DISPUTED row in place without spawning duplicate');
-  assert.equal(upgraded[0].num, priorDisputedLedger[0].num);
+  assert.equal(upgraded[0].num, priorLostReviewLedger[0].num);
   assert.equal(upgraded[0].status, 'OPEN');
   assert.equal(upgraded[0].count, 1);
   assert.equal(upgraded[0].dispute_kind, null);
   assert.equal(upgraded[0].dispute_note, null);
   assert.equal(upgraded[0].luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(upgraded[0].stood_without_objection, true);
 });
 
 test('P93-3 (W4 POINT 3): parseBackupAuditFlagsWithMeta flags unreadable step1_idx (null/empty/non-int/neg) or unknown flag_type and blocks no-objection entry', async () => {
@@ -494,32 +512,32 @@ test('P93-4 (W4 POINTS 2 & 4 + STALE P2 GUARD): P3 KEEP after flag stays DISPUTE
   // - Entry 0 revised LAYERS-ONLY (same side, round, class, quote) -> STANDS (OPEN, count=1)!
   // - Entry 1 revised QUOTE to another line (`qAlt`) -> NOT shown to Luna -> DISPUTED (count=0)!
   {
-    const baseEntry0 = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 1', {
+    const baseEntry0 = mkEntry('DEFENDER', 'CR2', qCr2, 'CLASS 3', {
       card: {
         l1_verse: 'Galatians 4:4',
-        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l2_lexicon: { strong: 'G1135', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
         l3_support: 'NONE_CITED',
         l4_footing: {
           tagged_l4: true,
           lower_layers_shown: 0, // intentionally wrong vs computed=2 to trigger LOWER_LAYERS_MISMATCH_WARNING -> P3!
-          presupposes_final_answer: true,
-          disputed_ground_used: 'Because no man begat him',
+          presupposes_final_answer: false,
+          disputed_ground_used: null,
         },
-        establishment: 'Circular.',
+        establishment: 'Outside gloss.',
       },
     });
-    const baseEntry1 = mkEntry('DEFENDER', 'CR1', 'Without any human father, Mary herself carries the Davidic flesh line straight from Judah into Christ.', 'CLASS 1', {
+    const baseEntry1 = mkEntry('DEFENDER', 'CR1', 'Without any human father, Mary herself carries the Davidic flesh line straight from Judah into Christ.', 'CLASS 3', {
       card: {
         l1_verse: 'Luke 1:27',
-        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l2_lexicon: { strong: 'G3933', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
         l3_support: 'NONE_CITED',
         l4_footing: {
           tagged_l4: true,
           lower_layers_shown: 1,
-          presupposes_final_answer: true,
-          disputed_ground_used: 'Without any human father',
+          presupposes_final_answer: false,
+          disputed_ground_used: null,
         },
-        establishment: 'Circular R1.',
+        establishment: 'Outside gloss R1.',
       },
     });
 
@@ -793,27 +811,26 @@ test('P93-5 (STORED RAW-REPLY REPLAY ACROSS ALL 11 PAID-TEST READINGS): Exact ma
     assert.ok(chalCount < 3, `${c.label}: CHALLENGER count=${chalCount} must be < 3`);
   }
 
-  // Exact W4 WALL-17049 KNOWN CASES:
-  // 1) v3_R72 [CR2] DEFENDER CLASS 1 -> OPEN, count=1, REVIEWED IN P2: NO OBJECTION
+  // Exact W4 WALL-17445/17447 CLASS-3-ONLY CASES:
+  // 1) v3_R72 [CR2] DEFENDER CLASS 1 -> STAYS DISPUTED (count=0) because rule is CLASS 3 ONLY!
   const v3R72Cr2 = results.get('v3_R72')!.ledger.find(e => e.side === 'DEFENDER' && e.round === 'CR2' && e.class === 'CLASS 1');
   assert.ok(v3R72Cr2, 'v3_R72 [CR2] DEFENDER CLASS 1 must be present');
-  assert.equal(v3R72Cr2.status, 'OPEN');
-  assert.equal(v3R72Cr2.count, 1);
-  assert.equal(v3R72Cr2.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(v3R72Cr2.status, 'DISPUTED');
+  assert.equal(v3R72Cr2.count, 0);
 
-  // 2) 6eb_R75 [CR3] DEFENDER CLASS 1 -> OPEN, count=1, REVIEWED IN P2: NO OBJECTION
-  //    AND 6eb_R75 [CR1] DEFENDER CLASS 3 (parthenos, Luna P1 CURED, P2 unflagged; WALL-17051 #4 / WALL-17053 #5) -> OPEN, count=1
+  // 2) 6eb_R75 [CR3] DEFENDER CLASS 1 -> STAYS DISPUTED (count=0)
+  //    AND 6eb_R75 [CR1] DEFENDER CLASS 3 (parthenos, Luna P1 CURED, P2 unflagged) -> OPEN, count=1, stood_without_objection=true
   const r75Cr3 = results.get('6eb_R75')!.ledger.find(e => e.side === 'DEFENDER' && e.round === 'CR3' && e.class === 'CLASS 1');
   assert.ok(r75Cr3, '6eb_R75 [CR3] DEFENDER CLASS 1 must be present');
-  assert.equal(r75Cr3.status, 'OPEN');
-  assert.equal(r75Cr3.count, 1);
-  assert.equal(r75Cr3.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(r75Cr3.status, 'DISPUTED');
+  assert.equal(r75Cr3.count, 0);
 
   const r75Cr1 = results.get('6eb_R75')!.ledger.find(e => e.side === 'DEFENDER' && e.round === 'CR1' && e.class === 'CLASS 3');
   assert.ok(r75Cr1, '6eb_R75 [CR1] DEFENDER CLASS 3 must be present');
   assert.equal(r75Cr1.status, 'OPEN');
   assert.equal(r75Cr1.count, 1);
   assert.equal(r75Cr1.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+  assert.equal(r75Cr1.stood_without_objection, true);
 
   // 3) 6eb_R72 [DR2] CHALLENGER (Oracle) CLASS 3 (WORD:kilayim, absent from served lexicon sheet)
   //    is now deterministically refused by WALL-17053 #4 (CLASS3_STRONG_NOT_ON_SERVED_SHEET)
@@ -838,41 +855,41 @@ test('P93-6 (W4 WALL-17063 F1 REGRESSION): Model-supplied shifted/reversed step1
   const q3 = 'Alternate unshown line claiming Mary held the throne oath independently of Joseph.';
 
   const makeThreeShiftedEntries = (rawIdxs: [number, number, number]) => [
-    mkEntry('DEFENDER', 'CR1', q1, 'CLASS 1', {
+    mkEntry('DEFENDER', 'CR1', q1, 'CLASS 3', {
       step1_idx: rawIdxs[0],
       card: {
         l1_verse: 'Luke 1:27',
-        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l2_lexicon: { strong: 'G3933', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
         l3_support: 'NONE_CITED',
         l4_footing: {
           tagged_l4: true,
           lower_layers_shown: 1,
-          presupposes_final_answer: true,
-          disputed_ground_used: 'Without any human father',
+          presupposes_final_answer: false,
+          disputed_ground_used: null,
         },
         establishment: 'Entry 1.',
       },
     }),
-    mkEntry('DEFENDER', 'CR2', q2, 'CLASS 1', {
+    mkEntry('DEFENDER', 'CR2', q2, 'CLASS 3', {
       step1_idx: rawIdxs[1],
       card: {
         l1_verse: 'Galatians 4:4',
-        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l2_lexicon: { strong: 'G1135', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
         l3_support: 'NONE_CITED',
         l4_footing: {
           tagged_l4: true,
           lower_layers_shown: 2,
-          presupposes_final_answer: true,
-          disputed_ground_used: 'Because no man begat him',
+          presupposes_final_answer: false,
+          disputed_ground_used: null,
         },
         establishment: 'Entry 2 (Mary step).',
       },
     }),
-    mkEntry('DEFENDER', 'CR2', q3, 'CLASS 2', {
+    mkEntry('DEFENDER', 'CR2', q3, 'CLASS 3', {
       step1_idx: rawIdxs[2],
       card: {
         l1_verse: 'Matthew 1:18',
-        l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null },
+        l2_lexicon: { strong: 'G1135', served_gloss_check: 'OUTSIDE_SHEET', served_gloss_snippet: null },
         l3_support: 'NONE_CITED',
         l4_footing: {
           tagged_l4: false,
