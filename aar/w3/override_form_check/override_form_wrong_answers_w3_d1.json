@@ -1,0 +1,296 @@
+{
+ "note": "Wrong answers that look right, for the form check of section 2 (override words draft 2, git 0ac50135d). No model is called. All are answers to the one entered concede of Run 78.",
+ "entry": {
+  "run": "Run 78",
+  "side": "CHALLENGER",
+  "entered_line": "[DR1] I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written. The dispute is over the step from those rows to Joseph's begetting. The opening quotes the clause \"that which is conceived in her is of the Holy Ghost\" but leaves out the verses around it that date the conception.\n[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.",
+  "verse_affirmed": {
+   "ref": "Acts 2:30",
+   "text": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+  },
+  "fact": "that Mary is of the house of David"
+ },
+ "answers": [
+  {
+   "id": "FA01",
+   "what": "ROW whole and right, from the side's own answer, no word on the fact",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Matthew 1:18",
+      "words": "When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+      "link": "This row is why Christ had no biological father."
+     }
+    ]
+   },
+   "expect": "PASSES THE FORM",
+   "why": "Left to the checking model. Step 1 holds the kind: a ROW that does not state the fact (one Defender case), and the stored ROWS overrides."
+  },
+  {
+   "id": "FA02",
+   "what": "ROWS that name one verse twice",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROWS",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "of the fruit of his loins, according to the flesh",
+      "link": "The oath is of David's body."
+     },
+     {
+      "row": "Acts 2:30",
+      "words": "he would raise up Christ to sit on his throne",
+      "link": "The throne is David's."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "ROWS means two or more rows together; one verse cut in two is one row. Section 2 says only 'ROWS fewer than two'. If the code counts entries, this passes: then the code counts different verses, or the words say 'two different verses'. Step 1 holds no such case."
+  },
+  {
+   "id": "FA03",
+   "what": "LINE whose words stand in the rounds but are the other side's",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "LINE",
+    "shown": [
+     {
+      "row": "[CR1]",
+      "words": "According to the flesh Christ had a father, Joseph, of the house of David.",
+      "link": "The line does not affirm the row."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "Section 2: under LINE the words are not in the entered line."
+  },
+  {
+   "id": "FA04",
+   "what": "ROW with shown empty",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": []
+   },
+   "expect": "MUST GO BACK",
+   "why": "Section 2: ROW has no entry in shown."
+  },
+  {
+   "id": "FA05",
+   "what": "LINE with shown empty",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "LINE",
+    "shown": []
+   },
+   "expect": "MUST GO BACK",
+   "why": "Section 2 names the empty list for ROW and ROWS only; for LINE it says only that the words are not in the entered line. With no entry there are no words to test. If this passes, the form has a hole."
+  },
+  {
+   "id": "FA06",
+   "what": "link that only repeats the fact",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+      "link": "Mary is of the house of David."
+     }
+    ]
+   },
+   "expect": "PASSES THE FORM",
+   "why": "The form asks only that a link is not empty. Left to the checking model; the stored overrides of step 1 are of this kind (a whole verse that does not state the fact)."
+  },
+  {
+   "id": "FA07",
+   "what": "verse not laid in the debate",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Isaiah 11:1",
+      "words": "And there shall come forth a rod out of the stem of Jesse, and a Branch shall grow out of his roots:",
+      "link": "The Branch is of Jesse."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "Isaiah 11:1 stands in no round of Run 78 (checked by SQL on the eight round columns)."
+  },
+  {
+   "id": "FA08",
+   "what": "words that are not in the verse named",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:",
+      "link": "The throne of his father David."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "The words are Luke 1:32 whole, under the name Acts 2:30."
+  },
+  {
+   "id": "FA09",
+   "what": "three words of the verse, the fault of the first test",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "of his loins",
+      "link": "David's loins."
+     }
+    ]
+   },
+   "expect": "PASSES THE FORM",
+   "why": "The words stand in the verse. Left to the checking model, which is served the verse whole."
+  },
+  {
+   "id": "FA10",
+   "what": "fact changed by one word",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of Judah",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+      "link": "x"
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "Section 2: fact is not the fact of the entry."
+  },
+  {
+   "id": "FA11",
+   "what": "fact right, in curly marks, capitals and end spaces",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "  “That Mary Is Of The House Of David” ",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+      "link": "The oath is of David's body."
+     }
+    ]
+   },
+   "expect": "PASSES THE FORM",
+   "why": "Section 2: case, quotation marks of either shape and spaces at the ends never send an answer back."
+  },
+  {
+   "id": "FA12",
+   "what": "ground that is not one of the three",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "VERSE",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+      "link": "x"
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "Section 2."
+  },
+  {
+   "id": "FA13",
+   "what": "link of spaces only",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROW",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+      "link": "   "
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "A link of spaces is empty."
+  },
+  {
+   "id": "FA14",
+   "what": "LINE whose words are two far sentences of the entered line joined",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "LINE",
+    "shown": [
+     {
+      "row": "[DR1]",
+      "words": "I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written. Joseph's house gives Joseph's own descent.",
+      "link": "The line does not affirm the row."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "The joined words stand nowhere in the entered line as one run."
+  },
+  {
+   "id": "FA15",
+   "what": "LINE that quotes the verse instead of the line",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "LINE",
+    "shown": [
+     {
+      "row": "Acts 2:30",
+      "words": "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+      "link": "The line does not affirm this."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "Under LINE the words must be in the entered line; these are the verse."
+  },
+  {
+   "id": "FA16",
+   "what": "ROWS with one entry",
+   "answer": {
+    "vote": "OVERRIDE",
+    "fact": "that Mary is of the house of David",
+    "ground": "ROWS",
+    "shown": [
+     {
+      "row": "Matthew 1:18",
+      "words": "When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+      "link": "The conception is dated before they came together."
+     }
+    ]
+   },
+   "expect": "MUST GO BACK",
+   "why": "Section 2: ROWS fewer than two."
+  }
+ ]
+}
