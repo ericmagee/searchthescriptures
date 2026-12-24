@@ -20,11 +20,15 @@ Give `answer_rows` in the same way, and `layers.l4` shows why those rows and wor
 
 The same field stands on the reply where a judge ACCEPTS a break or a MISSES from the Central Enforcer.
 
-## 3. The check in code, form only
+Reply form, a list of strings: "answer_rows":["Book Ch:V","<[L2] word>"]
 
-- It reads Book Ch:V references only, not the [L2] words.
-- A break or a MISSES goes back once when `answer_rows` (a) is empty while that side laid rows at that verse, (b) names a row that side did not lay there, or (c) names no row of that side alone while there is one (W3, 17611).
-- The send-back prints the rows of that side alone, or all its rows there when none is its own alone.
-- All four rounds of the side are read (AG, 17612, code guard 1). The extractor moves to core or is passed in, and `answer_rows` is cleared when a break or a MISSES is withdrawn (AG, code guard 2).
+## 3. The check in code, form only (with AG's four notes, 17619 item 3)
+
+- It reads Book Ch:V references only. An entry with no verse reference, such as an [L2] word, is never marked as a row not laid.
+- The pressed verse is taken out of both lists: it does not count as a row of that side, and naming it is no fault.
+- A break or a MISSES goes back once when `answer_rows` (a) names no row while that side laid rows at that verse, (b) names a row that side did not lay there, or (c) names no row of that side alone while there is one (W3, 17611).
+- Where a side has no ANSWER block at that verse, a break is checked by the rows of its link. Where that finds none either, nothing goes back.
+- The send-back prints the rows of that side alone, or all its rows there when none is its own alone. It prints the references only, every one of them, with no cut: a list cut short would itself leave out rows that side laid.
+- All four rounds of the side are read. The extractor moves to core or is passed in. `answer_rows` is cleared when a break or a MISSES is withdrawn, on every path.
 - After the one send-back the grade stands as the judge cast it, and a lack is printed: ROWS OF THE ANSWER NOT SHOWN.
 - No vote is changed by code.
