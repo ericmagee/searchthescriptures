@@ -9606,7 +9606,7 @@ export function buildStudentBadTestimonyReportJson(
     const rawFirstSheet = (j as { first_judging_sheet?: string | null }).first_judging_sheet;
     if (typeof rawFirstSheet === 'string' && rawFirstSheet.trim()) {
       firstJudgingSheetsBySeat[j.seat] =
-        'FIRST JUDGING SHEET (NOT COUNTED -- RE-JUDGED FOR MISSING LAYERS)\n\n' + rawFirstSheet.trim();
+        'FIRST JUDGING SHEET, NOT COUNTED\n\n' + rawFirstSheet.trim();
     }
   }
   const hasExitInterviews = Object.keys(exitInterviewsBySeat).length > 0;

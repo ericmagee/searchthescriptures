@@ -10,7 +10,11 @@ import {
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { formatJudgeExitInterviewSection } from '../core/exit_interview.ts';
-import { buildRuling176SeatTrail, hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
+import {
+  buildRuling176SeatTrail,
+  hasDualSelfSupportedStanding,
+  pairPrimaryRemovedWithAlternates,
+} from '../core/panel_pipeline.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
@@ -913,10 +917,10 @@ export function formatDebateMarkdown(
         ? '\n\n*Unbroken-chain survival rule (Rulings 110 & 112 / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and 0 DEFENDER LINK BROKEN collisions resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
         : '';
     const exitInterviewBlock = formatJudgeExitInterviewSection(j.exit_interview);
-    // WALL-17748 F4: display 1st judging sheet in human-readable transcript ONLY (NEVER in raw_text/verdict_raw).
+    // WALL-17748 F4 + WALL-17791 R4: display 1st judging sheet in human-readable transcript ONLY (NEVER in raw_text/verdict_raw).
     const firstSheetBlock =
       typeof j.first_judging_sheet === 'string' && j.first_judging_sheet.trim()
-        ? '### First judging sheet (NOT COUNTED -- re-judged for missing layers)\n\n' +
+        ? '### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
           noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
         : '';
     return (
@@ -944,7 +948,7 @@ export function formatDebateMarkdown(
           const disp = unwrapJudgeTextForDisplay(j.raw_text || '');
           const firstSheetBlock =
             typeof j.first_judging_sheet === 'string' && j.first_judging_sheet.trim()
-              ? '\n\n#### First judging sheet (NOT COUNTED -- re-judged for missing layers)\n\n' +
+              ? '\n\n#### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
                 noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
               : '';
           return `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}${firstSheetBlock}`;
@@ -1828,8 +1832,6 @@ export async function stagePersistAndDrive(
     };
   }
   const primaryJudgments = cp.panel_judgments || [];
-  const primarySeated = primaryJudgments.filter(j => !j.removed);
-  const primaryRemoved = primaryJudgments.filter(j => j.removed);
   const allAlts = [
     ...(cp.alt1_judgments || []),
     ...(cp.alt2_judgments || []),
@@ -1838,17 +1840,15 @@ export async function stagePersistAndDrive(
   const altSeated = allAlts.filter(j => !j.removed);
   const allJudgments = [...primaryJudgments, ...allAlts];
 
-  // Pair seated alternates strictly 1:1 with removed PRIMARY panel seats (never removed alternates).
+  // Pair seated alternates strictly 1:1 with eligible removed PRIMARY panel seats
+  // (`not_counted_missing_layers !== true`, `WALL-17791 R2`) via the ONE shared helper.
   // Matches live Postgres odv1_record_panel_alternates invariants:
   //   - p_alternates=[] -> {ok:true, written:false} (panel_expected unchanged)
   //   - jsonb_array_length(p_alternates) <= 2
   //   - jsonb_array_length(p_drv_removed) === jsonb_array_length(p_alternates)
   //   - every p_alternates[i].removed_seat is in panel_expected (primary) and equals p_drv_removed[i].seat
-  const replacedCount = Math.min(altSeated.length, primaryRemoved.length, 2);
-  const altsReplacing = altSeated.slice(0, replacedCount);
-  const replacedPrimary = primaryRemoved.slice(0, replacedCount);
-  const unreplacedPrimary = primaryRemoved.slice(replacedCount);
-  const seated = [...primarySeated, ...altsReplacing];
+  const { primaryRemoved, altsReplacing, replacedPrimary, unreplacedPrimary, seated } =
+    pairPrimaryRemovedWithAlternates(primaryJudgments, altSeated);
 
   if (cp.flags.regrade_dry) {
     await transports.db.recordReplayJudgments({
@@ -2015,12 +2015,21 @@ export async function stagePersistAndDrive(
     // F-5 (`WALL-17572` / W1 `WALL-17574 #3` first repair): keep Exit Interview OUT of `verdict_raw`
     // so `debate_judgments_write_guard` never trips on `TRUNCAT` in judge interview prose and no
     // judge word is altered; the Dashboard page renders each judge's interview from `student_report`.
+    const unwrappedVerdictRaw = unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true });
+    // WALL-17791 R1: guarantee every left-out-layers seat carries the exact mark that
+    // `derive_debate_outcome(uuid)` reads on `debate_judgments.verdict_raw`.
+    const verdictRawForDb =
+      j.removed === true &&
+      j.not_counted_missing_layers === true &&
+      !/^\s*NOT COUNTED:\s*[0-9]+\s+RULINGS WITHOUT LAYERS:/i.test(unwrappedVerdictRaw)
+        ? `${(j.not_counted_missing_layers_line || 'NOT COUNTED: 1 RULINGS WITHOUT LAYERS: MISSING LAYERS').trim()}\n\n${unwrappedVerdictRaw}`.trim()
+        : unwrappedVerdictRaw;
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
         debate_id: debateId,
         judge_seat: j.seat,
         judge_api_model: j.api_model,
-        verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
+        verdict_raw: verdictRawForDb,
         verdict_tag: j.derived_outcome ? j.derived_outcome.verdict_tag : j.framework_verdict,
         defense_standing: j.defense_standing,
         challenge_standing: j.challenge_standing,

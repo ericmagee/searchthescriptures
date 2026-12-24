@@ -7819,6 +7819,44 @@ export interface AlternateMergeResult {
   deduped_enforcer_log: EnforcerLogEntry[];
 }
 
+export interface PrimaryAlternatePairing {
+  primarySeated: JudgeSeatOutcome[];
+  primaryRemoved: JudgeSeatOutcome[];
+  altsReplacing: JudgeSeatOutcome[];
+  replacedPrimary: JudgeSeatOutcome[];
+  unreplacedPrimary: JudgeSeatOutcome[];
+  seated: JudgeSeatOutcome[];
+}
+
+/**
+ * Pair seated alternates strictly 1:1 with removed PRIMARY panel seats eligible for
+ * alternate replacement (`not_counted_missing_layers !== true`, `WALL-17791 R2`).
+ * Seats left out for missing layers are NEVER replaced by alternates and always stay
+ * in `unreplacedPrimary` regardless of primary seat order.
+ */
+export function pairPrimaryRemovedWithAlternates(
+  primaryJudgments: JudgeSeatOutcome[],
+  altSeated: JudgeSeatOutcome[],
+): PrimaryAlternatePairing {
+  const primarySeated = (primaryJudgments || []).filter(j => !j.removed);
+  const primaryRemoved = (primaryJudgments || []).filter(j => j.removed);
+  const replaceableRemoved = primaryRemoved.filter(j => j.not_counted_missing_layers !== true);
+  const leftOutRemoved = primaryRemoved.filter(j => j.not_counted_missing_layers === true);
+  const replacedCount = Math.min((altSeated || []).length, replaceableRemoved.length, 2);
+  const altsReplacing = (altSeated || []).slice(0, replacedCount);
+  const replacedPrimary = replaceableRemoved.slice(0, replacedCount);
+  const unreplacedPrimary = [...leftOutRemoved, ...replaceableRemoved.slice(replacedCount)];
+  const seated = [...primarySeated, ...altsReplacing].slice(0, 3);
+  return {
+    primarySeated,
+    primaryRemoved,
+    altsReplacing,
+    replacedPrimary,
+    unreplacedPrimary,
+    seated,
+  };
+}
+
 /**
  * Exact Rev 50 Alternate Merge + enforcer_log >=2000-char prompt/reply deduplication
  * (matches scratch/ts_phase6_panel_spec.md §3.3 & §3.5).
@@ -7830,15 +7868,10 @@ export function runAlternateMerge(
   allLogs: EnforcerLogEntry[],
   alt3Judgments: JudgeSeatOutcome[] = [],
 ): AlternateMergeResult {
-  const primarySeated = panelJudgments.filter(j => !j.removed);
-  const primaryRemoved = panelJudgments.filter(j => j.removed);
   const allAlts = [...alt1Judgments, ...alt2Judgments, ...alt3Judgments];
   const altsSeated = allAlts.filter(j => !j.removed);
-  const replacedCount = Math.min(altsSeated.length, primaryRemoved.length, 2);
-  const altsReplacing = altsSeated.slice(0, replacedCount);
-  const replacedPrimary = primaryRemoved.slice(0, replacedCount);
-  const unreplacedPrimary = primaryRemoved.slice(replacedCount);
-  const seated = [...primarySeated, ...altsReplacing].slice(0, 3);
+  const { altsReplacing, replacedPrimary, unreplacedPrimary, seated } =
+    pairPrimaryRemovedWithAlternates(panelJudgments, altsSeated);
   const removed = [...panelJudgments, ...allAlts].filter(j => j.removed);
 
   const alternatesPayload: AlternateMergeResult['alternates_payload'] = [];

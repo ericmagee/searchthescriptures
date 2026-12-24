@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import {
   aggregatePanelOutcomes,
   applyJudgeLayersSendBackReply,
@@ -30,10 +31,18 @@ import {
   coerceLinksToObject,
   listDecisionsWithoutLayers,
 } from '../core/readers_layers_rule.ts';
-import { hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
+import {
+  hasDualSelfSupportedStanding,
+  pairPrimaryRemovedWithAlternates,
+  runAlternateMerge,
+} from '../core/panel_pipeline.ts';
 import { buildStudentBadTestimonyReportJson } from '../core/bad_testimony_dashboard.ts';
 import { runParseJudgment } from '../handlers/parse_judgment.ts';
-import { formatDebateMarkdown, unwrapJudgeTextForDisplay } from '../orchestrator/stages_persist.ts';
+import {
+  formatDebateMarkdown,
+  stagePersistAndDrive,
+  unwrapJudgeTextForDisplay,
+} from '../orchestrator/stages_persist.ts';
 import {
   buildFinalOversightMessages,
   buildJudgeLayersSendBackPrompt,
@@ -1964,7 +1973,8 @@ test('JLL-12: WALL-17748 F4 + #6015 first judging sheet stays OUT of raw_text/ve
       panel_judgments: [seat2, seatClean3],
       final_score: scored,
     });
-    assert.ok(txMd.includes('First judging sheet (NOT COUNTED -- re-judged for missing layers)'));
+    assert.ok(txMd.includes('### FIRST JUDGING SHEET, NOT COUNTED'));
+    assert.ok(!/re-judged/i.test(txMd), 'R4: transcript must not say re-judged');
     const sr = buildStudentBadTestimonyReportJson(
       {
         enabled: true,
@@ -1974,7 +1984,8 @@ test('JLL-12: WALL-17748 F4 + #6015 first judging sheet stays OUT of raw_text/ve
       [seat2],
       SAMPLE_ROUNDS,
     );
-    assert.ok(sr.first_judging_sheets?.sol?.includes('FIRST JUDGING SHEET (NOT COUNTED -- RE-JUDGED FOR MISSING LAYERS)'));
+    assert.ok(sr.first_judging_sheets?.sol?.includes('FIRST JUDGING SHEET, NOT COUNTED'));
+    assert.ok(!/re-judged/i.test(sr.first_judging_sheets?.sol || ''), 'R4: student report must not say re-judged');
   });
 });
 
@@ -2332,5 +2343,342 @@ test('JLL-15 (#6023 grader defects): NOT COMPLETE raw_text scrubbed + 1st sheet 
       assert.equal(d1Link?.status, 'CONCEDED', `${label}: D1 updated cleanly`);
       assert.ok(hasValidLayerLinks(d1Link?.layers, true), `${label}: coerced links preserved on ledger`);
     }
+  });
+});
+
+test('JLL-16 (WALL-17791 R1-R4 + WALL-17790 #2 + WALL-17795 #2 + WALL-17796 W3): R1 SQL & DB mark, R2 alternate pairing both orders, R3 Layer 1/2/3 + mid-sentence refusal, L3s both ways, R4 header', async () => {
+  // === R1: Companion SQL apply + revert verification (Entry 36 + operational_doc s21 + W1 cases (a), (b), (c)) ===
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+  const applySqlPath = path.join(repoRoot, 'sql/judges_left_out_layers_r1/apply_r1_derive_debate_outcome.sql');
+  const revertSqlPath = path.join(repoRoot, 'sql/judges_left_out_layers_r1/revert_r1_derive_debate_outcome.sql');
+  assert.ok(fs.existsSync(applySqlPath), `Missing R1 apply SQL at ${applySqlPath}`);
+  assert.ok(fs.existsSync(revertSqlPath), `Missing R1 revert SQL at ${revertSqlPath}`);
+  const applySql = fs.readFileSync(applySqlPath, 'utf8');
+  const revertSql = fs.readFileSync(revertSqlPath, 'utf8');
+
+  // Entry 36 checks: zero DROP statements, CRLF-safe norm_md5 guard, ASK 494 A2 grants preserved, LF-only
+  assert.ok(!/\bDROP\s+(?:FUNCTION|TRIGGER|TABLE|POLICY)\b/i.test(applySql), 'R1 apply SQL must have 0 DROP statements');
+  assert.ok(!/\bDROP\s+(?:FUNCTION|TRIGGER|TABLE|POLICY)\b/i.test(revertSql), 'R1 revert SQL must have 0 DROP statements');
+  assert.ok(!applySql.includes('\r'), 'R1 apply SQL must be LF-only');
+  assert.ok(!revertSql.includes('\r'), 'R1 revert SQL must be LF-only');
+  assert.ok(applySql.includes('md5(replace(prosrc, chr(13) || chr(10), chr(10)))'));
+  assert.ok(applySql.includes('REVOKE ALL ON FUNCTION public.derive_debate_outcome(uuid) FROM PUBLIC, anon, authenticated;'));
+  assert.ok(applySql.includes('GRANT EXECUTE ON FUNCTION public.derive_debate_outcome(uuid) TO postgres, service_role, lab_seat;'));
+
+  const extractProsrc = (sql: string): string => {
+    const m = sql.match(/AS \$function\$([\s\S]*?)\$function\$/);
+    assert.ok(m, 'SQL must contain $function$ body');
+    return m[1];
+  };
+  const applyProsrc = extractProsrc(applySql);
+  const revertProsrc = extractProsrc(revertSql);
+  const applyMd5 = createHash('md5').update(applyProsrc, 'utf8').digest('hex');
+  const revertMd5 = createHash('md5').update(revertProsrc, 'utf8').digest('hex');
+  assert.equal(revertMd5, 'f7854ff372ee15c3180c006d9fb9a819', 'R1 revert must match exact live norm_md5');
+  assert.ok(applySql.includes(`'${revertMd5}'`), 'R1 apply pre-check must guard prior norm_md5');
+  assert.ok(applySql.includes(`'${applyMd5}'`), 'R1 apply post-check must assert new norm_md5');
+  assert.ok(revertSql.includes(`'${applyMd5}'`), 'R1 revert pre-check must guard applied norm_md5');
+  assert.ok(revertSql.includes(`'${revertMd5}'`), 'R1 revert post-check must assert restored norm_md5');
+
+  // operational_doc s21: balanced parentheses inside $function$...$function$
+  const checkParenBalance = (body: string) => {
+    let d = 0;
+    for (const ch of body) {
+      if (ch === '(') d++;
+      else if (ch === ')') d--;
+      assert.ok(d >= 0, 'Negative paren depth in PL/pgSQL body');
+    }
+    assert.equal(d, 0, 'Unbalanced parentheses in PL/pgSQL body');
+  };
+  checkParenBalance(applyProsrc);
+  checkParenBalance(revertProsrc);
+
+  // Extract the exact R1 regex literal from SQL and simulate the exact SQL branch for W1's 3 cases (a), (b), (c)
+  const regexMatch = applyProsrc.match(/verdict_raw ~\* '([^']*NOT COUNTED[^']*)'/);
+  assert.ok(regexMatch, 'R1 SQL must match verdict_raw left-out-layers mark');
+  const sqlMarkRe = new RegExp(regexMatch[1], 'i');
+  const simulateDeriveOutcomeR1 = (rows: Array<{
+    seat: string;
+    verdict_tag: 'HELD' | 'PARTIAL' | 'BROKEN';
+    result_word: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
+    drv_uncured: number;
+    verdict_raw: string;
+  }>) => {
+    const counted = rows.filter(r => r.drv_uncured === 0);
+    const nc = counted.length;
+    const tagCounts = new Map<string, number>();
+    for (const r of counted) tagCounts.set(r.verdict_tag, (tagCounts.get(r.verdict_tag) || 0) + 1);
+    let fv = 'CONTESTED';
+    for (const [t, c] of tagCounts.entries()) {
+      if (c * 2 > nc) fv = t;
+    }
+    const suffix = rows.length - nc > 0 ? ` (${rows.length - nc} not counted: debate rule)` : '';
+    const v_review = 'UNGRADED \u2014 REVIEW';
+    if (nc < 2 || (nc === 2 && fv === 'CONTESTED')) {
+      return { outcome: v_review, split: nc === 2 ? `1-1${suffix}` : `0-0${suffix}` };
+    }
+    const dw = counted.filter(r => r.result_word === 'DEFENDER WINS').length;
+    const cw = counted.filter(r => r.result_word === 'CHALLENGER WINS').length;
+    const uw = Math.max(0, nc - dw - cw);
+    const hasLeftOut = rows.some(r => r.drv_uncured > 0 && sqlMarkRe.test(r.verdict_raw));
+    if (nc === 2 && dw < 2 && cw < 2 && uw < 2 && hasLeftOut) {
+      return {
+        outcome: v_review,
+        split: uw > 0 ? `${dw}-${cw}-${uw}${suffix}` : `1-1${suffix}`,
+      };
+    }
+    if (dw * 2 > nc) return { outcome: 'DEFENDER PREVAILS', split: `${dw}-${nc - dw}${suffix}` };
+    if (cw * 2 > nc) return { outcome: 'CHALLENGER PREVAILS', split: `${cw}-${nc - cw}${suffix}` };
+    const split = uw === nc ? `${dw}-${cw}-${uw}${suffix}` : uw === 0 ? `${Math.max(dw, cw)}-${Math.min(dw, cw)}${suffix}` : `${dw}-${cw}-${uw}${suffix}`;
+    return { outcome: 'UNDERDETERMINED', split };
+  };
+
+  const leftOutRow = {
+    seat: 'spark',
+    verdict_tag: 'HELD' as const,
+    result_word: 'DEFENDER WINS' as const,
+    drv_uncured: 1,
+    verdict_raw: 'NOT COUNTED: 1 RULINGS WITHOUT LAYERS: DEFENDER: D1\n\nDERIVED SUMMARY\nVERDICT: HELD',
+  };
+  // W1 case (a): 1 seat left out for layers + 2 counted seats with SAME tag (PARTIAL) & DIFFERENT result words -> v_review!
+  const r1CaseA1 = simulateDeriveOutcomeR1([
+    leftOutRow,
+    { seat: 'sol', verdict_tag: 'PARTIAL', result_word: 'CHALLENGER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+    { seat: 'chatgpt', verdict_tag: 'PARTIAL', result_word: 'UNDERDETERMINED', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+  ]);
+  assert.equal(r1CaseA1.outcome, 'UNGRADED \u2014 REVIEW', 'R1 W1(a): PARTIAL CHALLENGER WINS vs PARTIAL UNDERDETERMINED -> v_review');
+  assert.equal(r1CaseA1.split, '0-1-1 (1 not counted: debate rule)');
+  const r1CaseA2 = simulateDeriveOutcomeR1([
+    leftOutRow,
+    { seat: 'sol', verdict_tag: 'PARTIAL', result_word: 'DEFENDER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+    { seat: 'chatgpt', verdict_tag: 'PARTIAL', result_word: 'UNDERDETERMINED', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+  ]);
+  assert.equal(r1CaseA2.outcome, 'UNGRADED \u2014 REVIEW', 'R1 W1(a): PARTIAL DEFENDER WINS vs PARTIAL UNDERDETERMINED -> v_review');
+  const r1CaseA3 = simulateDeriveOutcomeR1([
+    leftOutRow,
+    { seat: 'sol', verdict_tag: 'PARTIAL', result_word: 'DEFENDER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+    { seat: 'chatgpt', verdict_tag: 'PARTIAL', result_word: 'CHALLENGER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+  ]);
+  assert.equal(r1CaseA3.outcome, 'UNGRADED \u2014 REVIEW', 'R1 W1(a): PARTIAL DEFENDER WINS vs PARTIAL CHALLENGER WINS -> v_review');
+
+  // W1 case (b): 1 seat left out for layers + 2 counted seats with EQUAL result words -> that result!
+  const r1CaseB1 = simulateDeriveOutcomeR1([
+    leftOutRow,
+    { seat: 'sol', verdict_tag: 'PARTIAL', result_word: 'CHALLENGER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+    { seat: 'chatgpt', verdict_tag: 'PARTIAL', result_word: 'CHALLENGER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+  ]);
+  assert.equal(r1CaseB1.outcome, 'CHALLENGER PREVAILS', 'R1 W1(b): equal CHALLENGER WINS -> CHALLENGER PREVAILS');
+  assert.equal(r1CaseB1.split, '2-0 (1 not counted: debate rule)');
+  const r1CaseB2 = simulateDeriveOutcomeR1([
+    leftOutRow,
+    { seat: 'sol', verdict_tag: 'PARTIAL', result_word: 'UNDERDETERMINED', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+    { seat: 'chatgpt', verdict_tag: 'PARTIAL', result_word: 'UNDERDETERMINED', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+  ]);
+  assert.equal(r1CaseB2.outcome, 'UNDERDETERMINED', 'R1 W1(b): equal UNDERDETERMINED -> UNDERDETERMINED');
+
+  // W1 case (c): NO seat left out for layers (ordinary DRV-removed seat) -> existing stored behavior unchanged!
+  const r1CaseC = simulateDeriveOutcomeR1([
+    { seat: 'spark', verdict_tag: 'UNKNOWN' as any, result_word: 'UNDERDETERMINED', drv_uncured: 1, verdict_raw: 'NOT COMPLETE: provider error' },
+    { seat: 'sol', verdict_tag: 'PARTIAL', result_word: 'CHALLENGER WINS', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+    { seat: 'chatgpt', verdict_tag: 'PARTIAL', result_word: 'UNDERDETERMINED', drv_uncured: 0, verdict_raw: 'VERDICT: PARTIAL' },
+  ]);
+  assert.equal(r1CaseC.outcome, 'UNDERDETERMINED', 'R1 W1(c): no left-out-layers seat -> stored behavior unchanged');
+
+  // === R2: Alternate pairing excludes not_counted_missing_layers in BOTH orders across BOTH runAlternateMerge AND stagePersistAndDrive ===
+  const clean = makeCleanLedger();
+  const seatLeftOut: JudgeSeatOutcome = {
+    ...makeSeatOutcome('spark', clean),
+    removed: true,
+    not_counted_missing_layers: true,
+    not_counted_missing_layers_line: 'NOT COUNTED: 1 RULINGS WITHOUT LAYERS: DEFENDER: D1',
+    removed_reason: 'NOT COUNTED: 1 RULINGS WITHOUT LAYERS: DEFENDER: D1',
+    raw_text: 'DERIVED SUMMARY\nVERDICT: HELD',
+  };
+  const seatFailed: JudgeSeatOutcome = {
+    ...makeSeatOutcome('sol', clean),
+    removed: true,
+    not_counted_missing_layers: false,
+    removed_reason: 'NOT COMPLETE: unreadable reply',
+    raw_text: 'NOT COMPLETE: unreadable reply',
+  };
+  const seatClean = makeSeatOutcome('chatgpt', clean);
+  const altSeated = { ...makeSeatOutcome('grok', clean), role: 'alt1' as const };
+
+  for (const [label, primaryOrder] of [
+    ['leftOut_first', [seatLeftOut, seatFailed, seatClean]],
+    ['failed_first', [seatFailed, seatLeftOut, seatClean]],
+  ] as const) {
+    // Shared helper
+    const paired = pairPrimaryRemovedWithAlternates([...primaryOrder], [altSeated]);
+    assert.deepEqual(paired.replacedPrimary.map(j => j.seat), ['sol'], `R2 helper (${label}): alternate replaces failed seat sol, NEVER spark`);
+    assert.deepEqual(paired.unreplacedPrimary.map(j => j.seat), ['spark'], `R2 helper (${label}): left-out seat spark stays unreplaced`);
+    assert.deepEqual(paired.seated.map(j => j.seat), ['chatgpt', 'grok'], `R2 helper (${label}): seated = chatgpt + grok`);
+
+    // runAlternateMerge
+    const merged = runAlternateMerge([...primaryOrder], [altSeated], [], []);
+    assert.equal(merged.alternates_payload.length, 1);
+    assert.equal(merged.alternates_payload[0].removed_seat, 'sol', `R2 runAlternateMerge (${label}): removed_seat must be sol`);
+    assert.equal(merged.alternates_payload[0].alternate_seat, 'grok', `R2 runAlternateMerge (${label}): alternate_seat must be grok`);
+    assert.equal(merged.drv_removed_payload[0].seat, 'sol', `R2 runAlternateMerge (${label}): drv_removed must name sol`);
+
+    // stagePersistAndDrive end-to-end (also checks R1 verdict_raw mark guarantee!)
+    let recordedAlternates: any = null;
+    const recordedJudgments: Array<Record<string, unknown>> = [];
+    const cpPersist = makeBaseCheckpoint([...primaryOrder], true, false);
+    cpPersist.request = {
+      ...cpPersist.request,
+      defender: { engine: 'minimax', profile: 'oracle', api_model: 'minimax/m4' },
+      challenger: { engine: 'anthropic', profile: 'plain', api_model: 'anthropic/sonnet-5.5' },
+    } as any;
+    cpPersist.alt1_judgments = [altSeated];
+    const persistTransports = {
+      llm: { call: async () => ({ text: '{}' }) },
+      db: {
+        recordDebateRow: async () => ({ debate_id: 'deb-r2-1', recorded: true, ok: true }),
+        recordPanelAlternates: async (args: any) => {
+          recordedAlternates = args;
+          return { ok: true, written: true };
+        },
+        recordDebateJudgment: async ({ payload }: any) => {
+          recordedJudgments.push(payload);
+          return { recorded: true, truncated: false, operation: 'inserted' };
+        },
+        deriveDebateOutcome: async () => ({
+          written: true,
+          panel_verdict: 'HELD',
+          outcome: 'DEFENDER PREVAILS',
+          panel_split: '2-0 (1 not counted: debate rule)',
+          judged_by: ['chatgpt', 'grok', 'spark'],
+        }),
+        recordDebateRowTokens: async () => ({ run_cost_usd: 0.01 }),
+      },
+      drive: {
+        createTextFile: async () => ({ fileId: 'drv-r2-1', name: 'Debate.md' }),
+      },
+    } as unknown as OrchestratorTransports;
+    await stagePersistAndDrive(cpPersist, persistTransports);
+    assert.equal(recordedAlternates.p_alternates.length, 1, `R2 persist (${label}): 1 alternate recorded`);
+    assert.equal(recordedAlternates.p_alternates[0].removed_seat, 'sol', `R2 persist (${label}): p_alternates names failed seat sol, NOT spark`);
+    assert.equal(recordedAlternates.p_drv_removed[0].seat, 'sol', `R2 persist (${label}): p_drv_removed names failed seat sol`);
+    const sparkRow = recordedJudgments.find(r => r.judge_seat === 'spark');
+    assert.ok(sparkRow, `R2/R1 persist (${label}): unreplaced left-out seat spark written to debate_judgments`);
+    assert.ok(Number(sparkRow!.drv_uncured) >= 1, `R1 persist (${label}): left-out seat has drv_uncured >= 1`);
+    assert.ok(
+      sqlMarkRe.test(String(sparkRow!.verdict_raw || '')),
+      `R1 persist (${label}): left-out seat verdict_raw carries exact SQL-readable mark; got: ${String(sparkRow!.verdict_raw || '').slice(0, 120)}`,
+    );
+  }
+
+  // === R3 + WALL-17790 #2 + WALL-17796 W3: "Layer 1: ...; Layer 2: ..." + mid-sentence refusal + "L3's" both ways ===
+  // R3 pass: one-string "Layer 1: ...; Layer 2: ..." and "Layer 1: ...; Layer 3: ..."
+  const layerStr = coerceLinksToObject(
+    'Layer 1: Matthew 1:20 names Joseph as husband; Layer 2: gennao carries begetting sense; Layer 3: Romans 1:3 confirms seed of David.',
+  );
+  assert.deepEqual(layerStr, {
+    l1: 'Matthew 1:20 names Joseph as husband',
+    l2: 'gennao carries begetting sense',
+    l3: 'Romans 1:3 confirms seed of David.',
+  });
+  const layerObj = coerceLinksToObject({
+    'Layer 1': 'Matthew 1:20 states Joseph.',
+    'Layer 3': 'Romans 1:3 states Davidic seed.',
+  });
+  assert.deepEqual(layerObj, {
+    l1: 'Matthew 1:20 states Joseph.',
+    l3: 'Romans 1:3 states Davidic seed.',
+  });
+  const layerLy = parseLayersRecord({
+    l1: MATT_1_20,
+    l2: 'NOT LAID',
+    l3: ROM_1_3,
+    links: 'Layer 1: Matthew 1:20 names Joseph; Layer 3: Romans 1:3 confirms seed of David.',
+    l4: 'Supported.',
+  });
+  assert.ok(layerLy && hasValidLayerLinks(layerLy, true), 'R3: "Layer 1: ...; Layer 3: ..." must pass strict layer links');
+
+  // WALL-17796 W3 added test case: "Layer 1" named mid-sentence without colon must open NO link!
+  const midLayer1 = coerceLinksToObject('L3: Romans 1:3 confirms the claim that Layer 1 already introduced here.');
+  assert.deepEqual(
+    midLayer1,
+    { l3: 'Romans 1:3 confirms the claim that Layer 1 already introduced here.' },
+    'W3 R3 negative: mid-sentence "Layer 1" without colon must open NO link',
+  );
+  const midLayer1Ly = parseLayersRecord({
+    l1: MATT_1_20,
+    l2: 'NOT LAID',
+    l3: ROM_1_3,
+    links: 'L3: Romans 1:3 confirms the claim that Layer 1 already introduced here.',
+    l4: 'Supported.',
+  });
+  assert.equal(hasValidLayerLinks(midLayer1Ly, true), false, 'W3 R3 negative: missing l1 link when Layer 1 is only a mid-sentence mention');
+
+  // WALL-17790 #2 (1 test case each way): "L3's" at a head opens a link; mid-sentence "L3's" without colon opens NO link!
+  const l3PossHead = coerceLinksToObject([
+    "L1's text names Joseph as husband.",
+    "L3's laid rows confirm Davidic flesh seed.",
+  ]);
+  assert.deepEqual(
+    l3PossHead,
+    {
+      l1: 'text names Joseph as husband.',
+      l3: 'laid rows confirm Davidic flesh seed.',
+    },
+    'WALL-17790 #2 positive: head possessive "L1\'s" / "L3\'s" opens link',
+  );
+  const l3PossBullet = coerceLinksToObject("- L1: Matthew 1:20 names Joseph.\n- L3's laid rows confirm the seed.");
+  assert.deepEqual(l3PossBullet, {
+    l1: 'Matthew 1:20 names Joseph.',
+    l3: 'laid rows confirm the seed.',
+  });
+  const l3PossMidRefused = coerceLinksToObject("L1: Matthew 1:20 names Joseph, as L3's laid rows also show here.");
+  assert.deepEqual(
+    l3PossMidRefused,
+    { l1: "Matthew 1:20 names Joseph, as L3's laid rows also show here." },
+    'WALL-17790 #2 negative: mid-sentence "L3\'s" without colon must open NO link',
+  );
+  const l3PossMidLy = parseLayersRecord({
+    l1: MATT_1_20,
+    l2: 'NOT LAID',
+    l3: ROM_1_3,
+    links: "L1: Matthew 1:20 names Joseph, as L3's laid rows also show here.",
+    l4: 'Supported.',
+  });
+  assert.equal(hasValidLayerLinks(l3PossMidLy, true), false, 'WALL-17790 #2 negative: mid-sentence L3\'s fails strict links check');
+
+  // === R4: Twice-failed first send-back prints "FIRST JUDGING SHEET, NOT COUNTED" with ZERO "re-judged" ===
+  await withEnv({ JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true' }, async () => {
+    const missingD1: VerdictLedger = {
+      ...clean,
+      links: [{ id: 'D1', side: 'DEFENDER', status: 'STANDS' }, ...clean.links.slice(1)],
+    };
+    const cpTwiceFail = makeBaseCheckpoint([makeSeatOutcome('sol', missingD1)], true, false);
+    const outTwiceFail = await stagePanelLayersSendBack(
+      cpTwiceFail,
+      makeMockTransports(async () => {
+        throw new Error('502 Bad Gateway');
+      }),
+    );
+    const removedSol = outTwiceFail.panel_judgments[0];
+    assert.equal(removedSol.removed, true);
+    const txRemoved = formatDebateMarkdown(
+      {
+        ...outTwiceFail,
+        request: {
+          ...outTwiceFail.request,
+          defender: { engine: 'minimax', profile: 'oracle', api_model: 'minimax/m4' },
+          challenger: { engine: 'anthropic', profile: 'plain', api_model: 'anthropic/sonnet-5.5' },
+        },
+      } as any,
+      false,
+    );
+    assert.ok(txRemoved.includes('#### FIRST JUDGING SHEET, NOT COUNTED'), 'R4: removed seat header is FIRST JUDGING SHEET, NOT COUNTED');
+    assert.ok(!/re-judged/i.test(txRemoved), 'R4: twice-failed send-back transcript must NOT say re-judged');
+    const srRemoved = buildStudentBadTestimonyReportJson(
+      { enabled: true, config: { enabled: true, studentViewEnabled: true } as any, entries: [] } as any,
+      [removedSol],
+      SAMPLE_ROUNDS,
+    );
+    assert.ok(srRemoved.first_judging_sheets?.sol?.startsWith('FIRST JUDGING SHEET, NOT COUNTED\n\n'));
+    assert.ok(!/re-judged/i.test(srRemoved.first_judging_sheets?.sol || ''), 'R4: student report must NOT say re-judged');
   });
 });

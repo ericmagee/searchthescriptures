@@ -254,28 +254,34 @@ export function isSubstantiveLinkValue(s: string): boolean {
   return t.replace(/[^a-zA-Z0-9]/g, '').length >= 2;
 }
 
+function normalizeLayerKey(raw: string): 'l1' | 'l2' | 'l3' | null {
+  const m = String(raw || '').trim().toLowerCase().match(/^\[?(?:l|layer\s*)([123])\]?$/);
+  return m ? (`l${m[1]}` as 'l1' | 'l2' | 'l3') : null;
+}
+
 function extractLabelledLinksFromString(raw: string, out: Record<string, string>): void {
   const t = String(raw || '').trim();
   if (!t || LINK_PLACEHOLDER_RE.test(t)) return;
-  // WALL-17749 #5 + WALL-17753 #1a/#1b:
-  // A layer's name (`L1`/`L2`/`L3`, optional brackets `[L1]`) opens a link ONLY:
+  // WALL-17749 #5 + WALL-17753 #1a/#1b + WALL-17790 #2 + WALL-17791 R3:
+  // A layer's name (`L1`/`L2`/`L3` or `Layer 1`/`Layer 2`/`Layer 3`, optional brackets `[L1]`) opens a link ONLY:
   //   (a) at the head of the string, of a list item (newline / `;` / `|`, optional bullet),
-  //       or of a sentence (after `.` `!` `?` + whitespace), OR
-  //   (b) anywhere when a colon follows it (`L1:`, `[L2]:`).
-  // A layer name inside a sentence without a colon (e.g. "as [L3] shows here") is a mention
-  // and does NOT open a link. Known limit (`WALL-17753 #1a`): a sentence-opening mention
+  //       or of a sentence (after `.` `!` `?` + whitespace), including possessive `'s` (`L3's laid rows`), OR
+  //   (b) anywhere when a colon follows it (`L1:`, `[L2]:`, `Layer 1:`).
+  // A layer name inside a sentence without a colon (e.g. "as [L3] shows here" or "as L3's rows show")
+  // is a mention and does NOT open a link. Known limit (`WALL-17753 #1a`): a sentence-opening mention
   // ("L3 agrees.") still counts as a link.
+  const layerToken = '(?:L|Layer\\s*)[123]';
   const headBoundary = '(?:(?:^|[\\n;|])\\s*(?:[-*\\u2022]\\s*|\\d+[.)]\\s*)?|(?:[.!?]["\'\\)\\]]*\\s+))';
-  const headLayer = `${headBoundary}(?:\\[\\s*(L[123])\\s*\\]\\s*[:=\\-]?\\s*|\\b(L[123])\\b(?:\\s*[:=\\-]\\s*|\\s+))`;
-  const colonLayer = '(?:^|[\\s;|(\\-\\u2013\\u2014,.])(?:\\[\\s*(L[123])\\s*\\]|\\b(L[123])\\b)\\s*:\\s*';
+  const headLayer = `${headBoundary}(?:\\[\\s*(${layerToken})\\s*\\](?:['\\u2019]s)?\\s*[:=\\-]?\\s*|\\b(${layerToken})(?:['\\u2019]s)?\\b(?:\\s*[:=\\-]\\s*|\\s+))`;
+  const colonLayer = `(?:^|[\\s;|(\\-\\u2013\\u2014,.])(?:\\[\\s*(${layerToken})\\s*\\]|\\b(${layerToken})\\b)\\s*:\\s*`;
   const labelRe = new RegExp(`${headLayer}|${colonLayer}`, 'gi');
   const matches: Array<{ key: 'l1' | 'l2' | 'l3'; matchStart: number; valStart: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = labelRe.exec(t)) !== null) {
-    const key = (m[1] || m[2] || m[3] || m[4] || '').toLowerCase() as 'l1' | 'l2' | 'l3';
-    if (key === 'l1' || key === 'l2' || key === 'l3') {
-      const prefixTrim = m[0].match(/^(?:[.!?]["'\)\]]*|[\n;|,\s(\-\u2013\u2014])*(?:(?:[-*\u2022]|\d+[.)])\s*)?/);
-      const splitAt = m.index + (prefixTrim ? prefixTrim[0].length : 0);
+    const key = normalizeLayerKey(m[1] || m[2] || m[3] || m[4] || '');
+    if (key) {
+      const sentEnd = m[0].match(/^[.!?]["'\)\]]*/);
+      const splitAt = m.index + (sentEnd ? sentEnd[0].length : 0);
       matches.push({ key, matchStart: splitAt, valStart: m.index + m[0].length });
     }
   }
@@ -287,10 +293,11 @@ function extractLabelledLinksFromString(raw: string, out: Record<string, string>
 }
 
 /**
- * Shared `WALL-17733 item 2` + `WALL-17749 #5` + `WALL-17753 #1b` `links` reader used across
- * Readers, Enforcers, Final Oversight, and Judges. Coerces a plain object, a labelled string
- * (opening at head of string/list item/sentence or anywhere with a colon), or a labelled string
- * list into `{ l1?, l2?, l3? }`. Returns `null` when no explicit `L1`/`L2`/`L3` link opens.
+ * Shared `WALL-17733 item 2` + `WALL-17749 #5` + `WALL-17753 #1b` + `WALL-17790 #2` + `WALL-17791 R3`
+ * `links` reader used across Readers, Enforcers, Final Oversight, and Judges. Coerces a plain object,
+ * a labelled string (opening at head of string/list item/sentence including possessive `'s`, or anywhere
+ * with a colon, for `L1`/`L2`/`L3` and `Layer 1`/`Layer 2`/`Layer 3`), or a labelled string list into
+ * `{ l1?, l2?, l3? }`. Returns `null` when no explicit layer link opens.
  */
 export function coerceLinksToObject(rawLinks: unknown): Record<string, string> | null {
   if (!rawLinks) return null;
@@ -305,8 +312,8 @@ export function coerceLinksToObject(rawLinks: unknown): Record<string, string> |
     }
   } else if (typeof rawLinks === 'object') {
     for (const [lk, lv] of Object.entries(rawLinks as Record<string, unknown>)) {
-      const normKey = lk.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
-      if ((normKey === 'l1' || normKey === 'l2' || normKey === 'l3') && typeof lv === 'string') {
+      const normKey = normalizeLayerKey(lk);
+      if (normKey && typeof lv === 'string') {
         out[normKey] = lv.trim();
       }
     }
