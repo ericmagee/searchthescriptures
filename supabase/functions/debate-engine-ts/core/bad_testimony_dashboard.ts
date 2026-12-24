@@ -3597,17 +3597,21 @@ export function computeLowerLayersShown(
       }
     }
   }
-  const b1 = buckets[1].join(' ').trim();
-  const b2 = buckets[2].join(' ').trim();
-  const b3 = buckets[3].join(' ').trim();
+  // WALL-18060 limit a), WALL-18066 #3, WALL-18071 #1(g): filter out per-line NOT LAID sentinels
+  // BEFORE joining across [L1], [L2], and [L3] so a block whose first line is NOT LAID and second
+  // line lays a real layer still counts the real layer, while NOT LAID lines naming a verse never count.
+  const b1 = buckets[1].filter(s => !/^NOT\s+LAID\b/i.test(s)).join(' ').trim();
+  const b2 = buckets[2]
+    .filter(s => !E4L_L2_NA_SENTINEL_RE.test(s) && !/^NOT\s+LAID\b/i.test(s))
+    .join(' ')
+    .trim();
+  const b3 = buckets[3].filter(s => !/^NOT\s+LAID\b/i.test(s)).join(' ').trim();
   const b4 = buckets[4].join(' ').trim();
   const b4Raw = rawBuckets4.join(' ').trim();
 
-  // WALL-18066 #3: reject "[L1] NOT LAID ..." and "[L3] NOT LAID ..." even if they name a verse.
   const has_l1 = Boolean(
     b1 && !/^NOT\s+LAID\b/i.test(b1) && VERSE_REF_RX.test(b1) && b1.replace(VERSE_REF_RX, '').trim().length >= 12,
   );
-  // WALL-18060 limit a): reuse E4L_L2_NA_SENTINEL_RE so "[L2] NOT LAID, ..." never counts as a lower layer.
   const has_l2 = Boolean(
     b2 &&
       !E4L_L2_NA_SENTINEL_RE.test(b2) &&
