@@ -34,6 +34,16 @@ export const JUDGE_L4_CHECKER_LINE = "A judge's L4 field length MAX is 240 char.
 export const ENFORCER_L2_SPEC_LINE =
   '[L2] the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID';
 
+/** Verbatim W1 Draft 1 (`5df1d6f81:fairjudge/w1/closeenf/link_words_w1_d1.md` §1) Close Enforcer `[LINKS]` appendix text. */
+export const CLOSE_ENFORCER_LINKS_APPENDIX_ADD =
+  '\n\nFORM OF THE LINE: between [L3] and [L4] each line carries one more place, [LINKS], with the link from each lower layer shown to the inference, one sentence for each:\n' +
+  '[L3] <...> | [LINKS] L1: <the link from [L1] to the inference> L2: <the link from [L2] to the inference> L3: <the link from [L3] to the inference> | [L4] <inference>\n' +
+  'A layer marked NOT LAID has no link. A line that lacks the link from a lower layer it shows is sent back once. After that, a line without it is not entered.';
+
+/** Verbatim W1 Draft 1 (`5df1d6f81:fairjudge/w1/closeenf/link_words_w1_d1.md` §2) Close Enforcer send-back `[LINKS]` clause. */
+export const CLOSE_ENFORCER_LINKS_RETRY_CLAUSE =
+  ' | [LINKS] L1: L2: L3: the link from each lower layer shown to the inference, one sentence for each';
+
 const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
 const LY = `"layers":${LY_OBJ}`;
 
@@ -76,6 +86,19 @@ export function readersLayersRuleEnabled(env?: Record<string, string | undefined
     env ??
     ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
   return /^(?:1|true|yes|on)$/i.test(String(e.READERS_ENFORCERS_LAYERS_RULE_ENABLED ?? '').trim());
+}
+
+/**
+ * Close Enforcer `[LINKS]` switch (`WALL-17887 #1`, `WALL-17894 #1`, `WALL-17907`):
+ * default OFF when unset/false (0-byte behavior change in Close Enforcer prompt, send-back, and gate).
+ */
+export function closeEnforcerLinksEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  const e =
+    env ??
+    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e.CLOSE_ENFORCER_LINKS_ENABLED ?? '').trim());
 }
 
 /** Each edit: [text that must stand once in the prompt, its replacement]. */

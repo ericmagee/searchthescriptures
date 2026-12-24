@@ -63,6 +63,7 @@ import {
   type EnforcerItemMeta,
 } from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
+import { coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import {
   bnsRefuse,
   dedupNotAppliedGateItems,
@@ -1985,6 +1986,9 @@ function e4lLookupKjvMap(
   return null;
 }
 
+const E4L_L2_NA_SENTINEL_RE =
+  /^(?:(?:not\s+laid(?:\s*(?:--|-|:|,|\().*)?)|(?:no\s+(?:lexical|greek|hebrew|greek\/hebrew|hebrew\/greek|source[- ]language|original[- ]language|word)\s+(?:point|term|word|issue|matter|dispute|change)?\s*(?:at\s+issue|is\s+at\s+issue|required|applicable|in\s+dispute|contested|pressed)?)|(?:none(?:\s+(?:at\s+issue|required|applicable))?)|(?:n\/a|na|not\s+applicable|not\s+at\s+issue|no\s+word\s+at\s+issue|no\s+lexical\s+issue))\.?$/i;
+
 const E4L_HEB_GRK_TOKEN_RE = /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]{2,}/g;
 
 function e4lStripLexDiacritics(s: string): string {
@@ -1994,29 +1998,41 @@ function e4lStripLexDiacritics(s: string): string {
     .toLowerCase();
 }
 
-function e4lExtractLaidTransliterations(rt: string): Set<string> {
-  const out = new Set<string>();
+function e4lExtractLaidTransliterationMap(rt: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
   const s = String(rt || '');
   if (!s) return out;
+  const record = (rawWord: string, strongs: string): void => {
+    const norm = e4lStripLexDiacritics(rawWord.replace(/^-+|-+$/g, ''));
+    if (norm.length < 2 || E4L_L2_STOPWORDS.has(norm)) return;
+    const sn = strongs.toUpperCase();
+    let set = out.get(norm);
+    if (!set) {
+      set = new Set<string>();
+      out.set(norm, set);
+    }
+    set.add(sn);
+  };
   // Pattern 1: Strong's number followed by a written/transliterated form on the sheet or in rounds:
-  // e.g. `G2590 karpós:`, `G4690 (sperma)`, `G4690 *sperma*`, `G4690 sperma ("seed")`, `G4690: sperma`.
+  // e.g. `G2590 karpos:`, `G4690 (sperma)`, `G4690 *sperma*`, `G4690 sperma ("seed")`, `G4690: sperma`.
   const afterRe =
-    /\b[GH]\d{1,5}\b(?:\s*[:=-]\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+\(\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+[*_]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]+|\s+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})(?=\s*[:(,)]))/gi;
+    /\b([GH]\d{1,5})\b(?:\s*[:=-]\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+\(\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+[*_]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]+|\s+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})(?=\s*[:(,)]))/gi;
   for (const m of s.matchAll(afterRe)) {
-    const raw = m[1] || m[2] || m[3] || m[4] || '';
-    const norm = e4lStripLexDiacritics(raw.replace(/^-+|-+$/g, ''));
-    if (norm.length >= 2 && !E4L_L2_STOPWORDS.has(norm)) out.add(norm);
+    record(m[2] || m[3] || m[4] || m[5] || '', m[1]);
   }
   // Pattern 2: unquoted written/transliterated form immediately before a Strong's number:
-  // e.g. `*karpos* (G2590`, `(ginōskō, G1097`, `sperma (G4690)`, `zera', H2233`.
+  // e.g. `*karpos* (G2590`, `(ginosko, G1097`, `sperma (G4690)`, `zera', H2233`.
   // Excludes quoted English glosses like `"seed" (G4690)` or `G4690, "seed"`.
   const beforeRe =
-    /(?<![A-Za-z0-9"\u201c])[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*(?![A-Za-z0-9"\u201d])(?:\s*,\s*|\s*\(\s*|\s+)\b[GH]\d{1,5}\b/gi;
+    /(?<![A-Za-z0-9"\u201c])[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*(?![A-Za-z0-9"\u201d])(?:\s*,\s*|\s*\(\s*|\s+)\b([GH]\d{1,5})\b/gi;
   for (const m of s.matchAll(beforeRe)) {
-    const norm = e4lStripLexDiacritics(m[1].replace(/^-+|-+$/g, ''));
-    if (norm.length >= 2 && !E4L_L2_STOPWORDS.has(norm)) out.add(norm);
+    record(m[1], m[2]);
   }
   return out;
+}
+
+function e4lExtractLaidTransliterations(rt: string): Set<string> {
+  return new Set(e4lExtractLaidTransliterationMap(rt).keys());
 }
 
 function e4lClassifyL2Segment(
@@ -2265,8 +2281,6 @@ export function checkEnforcerFourLayerSubstance(
   // and no laid transliterated form is read as LEFT OUT (not held, and not counted as a lower
   // layer); when a Hebrew/Greek or Strong's word IS at issue, any left-out or non-lexical `[L2]`
   // is HELD (`WALL-17895`, `WALL-17896 #2`).
-  const E4L_L2_NA_SENTINEL_RE =
-    /^(?:(?:not\s+laid(?:\s*(?:--|-|:|,|\().*)?)|(?:no\s+(?:lexical|greek|hebrew|greek\/hebrew|hebrew\/greek|source[- ]language|original[- ]language|word)\s+(?:point|term|word|issue|matter|dispute|change)?\s*(?:at\s+issue|is\s+at\s+issue|required|applicable|in\s+dispute|contested|pressed)?)|(?:none(?:\s+(?:at\s+issue|required|applicable))?)|(?:n\/a|na|not\s+applicable|not\s+at\s+issue|no\s+word\s+at\s+issue|no\s+lexical\s+issue))\.?$/i;
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
   const wordAtIssue =
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(opts?.flaggedLine || ''))) ||
@@ -2453,6 +2467,200 @@ export function checkEnforcerFourLayerSubstance(
     exempt: false,
     missing,
     reason: `${holdPrefix}: ${missing.join('; ')}`,
+  };
+}
+
+export interface CloseEnforcerLinksCheck {
+  ok: boolean;
+  missing: string[];
+  reason: string;
+  linksRaw: string;
+  parsedLinks: Record<string, string> | null;
+}
+
+/**
+ * Extracts the `[LINKS] ...` segment standing between `[L3]` and `[L4]` in a Close Enforcer
+ * note line (handling both `| [L4]` and bare `[L4]` without a pipe, while preserving inline
+ * mentions of `[L4]` inside a link sentence when a later structural `| [L4]` opens Layer 4).
+ */
+function extractCloseEnforcerLinksSegment(note: string): string | null {
+  const s = String(note || '')
+    .replace(/(?:\*\*|__|`)+\s*(\[\s*(?:LINKS|L[1-4])\s*\])\s*(?:\*\*|__|`)*/gi, '$1')
+    .replace(/(\[\s*(?:LINKS|L[1-4])\s*\])\s*(?:\*\*|__|`)+/gi, '$1');
+  const m = /\[\s*LINKS\s*\]\s*:?/i.exec(s);
+  if (!m) return null;
+  const start = m.index + m[0].length;
+  const tail = s.slice(start);
+  // Prefer the last pipe/newline-delimited `[L4]` tag after `[LINKS]`; fall back to the last `[L4]` tag.
+  let end = tail.length;
+  const pipedL4 = [...tail.matchAll(/(?:\||\r?\n)\s*\[\s*L\s*4\s*\]/gi)];
+  if (pipedL4.length > 0) {
+    end = pipedL4[pipedL4.length - 1].index ?? tail.length;
+  } else {
+    const bareL4 = [...tail.matchAll(/\[\s*L\s*4\s*\]/gi)];
+    if (bareL4.length > 0) {
+      end = bareL4[bareL4.length - 1].index ?? tail.length;
+    }
+  }
+  return tail.slice(0, end).replace(/[\s|;]+$/, '').trim();
+}
+
+/**
+ * Close Enforcer `[LINKS]` gate (`WALL-17887 #1`, `WALL-17890 #1`, `WALL-17891 #2`, `WALL-17907`):
+ * runs ONLY in the Close Enforcer's own gate when `CLOSE_ENFORCER_LINKS_ENABLED=true`.
+ * Checks:
+ * 1. `[LINKS]` parsed via shared `coerceLinksToObject` holds a substantive link (`isSubstantiveLinkValue`)
+ *    for every lower layer shown (`[L1]`, `[L2]` when shown and not left out, `[L3]`), printing exact
+ *    W1 Draft 1 reason `[LINKS] does not hold the link from [L<n>] to the inference`.
+ * 2. (`WALL-17890 #1(a)`) Any quoted words inside `[LINKS]` must stand in a cited verse of the line
+ *    OR in the rounds of the debate.
+ * 3. (`WALL-17890 #1(b)` + `WALL-17891 #2`) Any NAMED Hebrew/Greek word inside `[LINKS]` (a Strong's
+ *    number `[GH]\d+`, Hebrew/Greek letters, or a laid written/transliterated form -- NEVER bare
+ *    English `"Greek"` or `"Hebrew"`) must also be shown in `[L2]`, else held with exact reason
+ *    `[LINKS] names a Hebrew or Greek word that [L2] does not show`.
+ */
+export function checkCloseEnforcerLinks(
+  note: string,
+  roundsText: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): CloseEnforcerLinksCheck {
+  const rt = String(roundsText || '');
+  const rtFold = e4lFold(rt);
+  const layers = parseFourLayerWhy(note);
+  const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
+  const effectiveL2 = nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
+  const l2Shown = effectiveL2.some(seg => e4lClassifyL2Segment(seg, rt).valid);
+
+  const requiredKeys: Array<'l1' | 'l2' | 'l3'> = [];
+  if (layers.l1 && layers.l1.trim()) requiredKeys.push('l1');
+  if (l2Shown) requiredKeys.push('l2');
+  if (layers.l3.some(seg => Boolean(seg && seg.trim()))) requiredKeys.push('l3');
+  if (requiredKeys.length === 0) {
+    requiredKeys.push('l1', 'l3');
+  }
+
+  const linksRaw = extractCloseEnforcerLinksSegment(note);
+  const parsedLinks = linksRaw ? coerceLinksToObject(linksRaw) : null;
+  const missing: string[] = [];
+
+  for (const key of requiredKeys) {
+    const label = key.toUpperCase();
+    const val = parsedLinks ? parsedLinks[key] : '';
+    if (!val || !isSubstantiveLinkValue(val)) {
+      missing.push(`[LINKS] does not hold the link from [${label}] to the inference`);
+    }
+  }
+
+  if (linksRaw) {
+    // WALL-17890 #1(a): quoted words inside `[LINKS]` pass when standing in a cited verse OR in roundsText.
+    const linksQuotes = e4lQuotes(linksRaw);
+    if (linksQuotes.length > 0) {
+      const citedRefs = [
+        ...e4lRefs(layers.l1 || ''),
+        ...layers.l3.flatMap(seg => e4lRefs(seg)),
+      ];
+      const citedVerseTexts: string[] = [];
+      for (const r of citedRefs) {
+        const vt = e4lLookupKjvMap(kjvMap, r);
+        if (vt) citedVerseTexts.push(vt);
+      }
+      const citedVersesFold = citedVerseTexts.length > 0 ? e4lFold(citedVerseTexts.join(' ')) : '';
+      const ungroundedQuote = linksQuotes.some(
+        q => !e4lQuoteInRecord(q, rtFold) && !(citedVersesFold && e4lQuoteInRecord(q, citedVersesFold)),
+      );
+      if (ungroundedQuote) {
+        missing.push('[LINKS] quoted words do not stand in any cited verse or in the rounds');
+      }
+    }
+
+    // WALL-17890 #1(b) + WALL-17891 #2: any NAMED Hebrew/Greek word in `[LINKS]` (Strong's number,
+    // Hebrew/Greek script, or laid written/transliterated form -- NEVER bare "Greek" or "Hebrew")
+    // must also be shown in `[L2]`.
+    const l2Joined = effectiveL2.join(' ; ');
+    const l2Stripped = e4lStripLexDiacritics(l2Joined);
+    const l2StrongsSet = new Set((l2Joined.match(/\b[GH][1-9]\d{0,4}\b/gi) || []).map(x => x.toUpperCase()));
+
+    let namesHiddenLexical = false;
+
+    // (i) Strong's numbers named in `[LINKS]`
+    const linkStrongs = [...new Set((linksRaw.match(/\b[GH][1-9]\d{0,4}\b/gi) || []).map(x => x.toUpperCase()))];
+    for (const sn of linkStrongs) {
+      if (!l2Shown || !l2StrongsSet.has(sn)) {
+        namesHiddenLexical = true;
+        break;
+      }
+    }
+
+    // (ii) Hebrew/Greek script tokens named in `[LINKS]`
+    if (!namesHiddenLexical) {
+      const linkScriptTokens = linksRaw.match(E4L_HEB_GRK_TOKEN_RE) || [];
+      for (const tok of linkScriptTokens) {
+        if (!l2Shown) {
+          namesHiddenLexical = true;
+          break;
+        }
+        const norm = e4lStripLexDiacritics(tok);
+        if (norm.length < 2) continue;
+        const escNorm = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const inL2Script = new RegExp(
+          `(?<![\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff])${escNorm}(?![\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff])`,
+          'i',
+        ).test(l2Stripped);
+        if (!inL2Script) {
+          // Also allow if `[LINKS]` pairs this Greek/Hebrew token immediately with a Strong's tag that IS in `[L2]`
+          const escRaw = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const nearM = linksRaw.match(new RegExp(`${escRaw}[^.;|\\n]{0,25}\\b([GH][1-9]\\d{0,4})\\b`, 'i'));
+          if (!nearM || !l2StrongsSet.has(nearM[1].toUpperCase())) {
+            namesHiddenLexical = true;
+            break;
+          }
+        }
+      }
+    }
+
+    // (iii) Laid written/transliterated forms named in `[LINKS]` (strip multi-word English quotes
+    // so ordinary KJV quotes never false-fire, while keeping single-word quotes and unquoted terms).
+    if (!namesHiddenLexical) {
+      const laidMap = e4lExtractLaidTransliterationMap(rt);
+      if (laidMap.size > 0) {
+        const linksForTranslit = linksRaw.replace(/["\u201c]([^"\u201c\u201d\n]+)["\u201d]/g, (full, inner: string) =>
+          inner.trim().split(/\s+/).filter(Boolean).length >= 2 ? ' ' : full,
+        );
+        const latinTokens =
+          linksForTranslit.match(
+            /[A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,}/g,
+          ) || [];
+        for (const rawTok of latinTokens) {
+          const norm = e4lStripLexDiacritics(rawTok.replace(/^['-]+|['-]+$/g, ''));
+          if (norm.length < 2 || E4L_L2_STOPWORDS.has(norm)) continue;
+          const strongsForWord = laidMap.get(norm);
+          if (!strongsForWord) continue;
+          if (!l2Shown) {
+            namesHiddenLexical = true;
+            break;
+          }
+          const escNorm = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const wordInL2 = new RegExp(`(?<![a-z0-9])${escNorm}(?![a-z0-9])`, 'i').test(l2Stripped);
+          const strongsInL2 = [...strongsForWord].some(sn => l2StrongsSet.has(sn));
+          if (!wordInL2 && !strongsInL2) {
+            namesHiddenLexical = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (namesHiddenLexical) {
+      missing.push('[LINKS] names a Hebrew or Greek word that [L2] does not show');
+    }
+  }
+
+  return {
+    ok: missing.length === 0,
+    missing,
+    reason: missing.join('; '),
+    linksRaw: linksRaw || '',
+    parsedLinks,
   };
 }
 

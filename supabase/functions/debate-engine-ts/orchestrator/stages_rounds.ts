@@ -1,6 +1,9 @@
 import {
   applyReadersLayersRuleToSystemMessage,
   buildLayersSendBackPrompt,
+  CLOSE_ENFORCER_LINKS_APPENDIX_ADD,
+  CLOSE_ENFORCER_LINKS_RETRY_CLAUSE,
+  closeEnforcerLinksEnabled,
   ENFORCER_L2_SPEC_LINE,
   leftOutLayersConsequenceEnabled,
   listGrantsWithoutLayers,
@@ -31,6 +34,7 @@ import {
   matchMeansHoldGrant,
 } from '../core/panel_artifacts.ts';
 import {
+  checkCloseEnforcerLinks,
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
@@ -9282,11 +9286,28 @@ function getESynRules(): string {
   );
 }
 
-function getCloseEnforcerFourLayerAppendix(): string {
-  if (!readersLayersRuleEnabled()) return CLOSE_ENFORCER_FOUR_LAYER_APPENDIX;
-  return CLOSE_ENFORCER_FOUR_LAYER_APPENDIX.replace(
-    "[L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue",
-    ENFORCER_L2_SPEC_LINE,
+export function getCloseEnforcerFourLayerAppendix(): string {
+  const base = readersLayersRuleEnabled()
+    ? CLOSE_ENFORCER_FOUR_LAYER_APPENDIX.replace(
+        "[L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue",
+        ENFORCER_L2_SPEC_LINE,
+      )
+    : CLOSE_ENFORCER_FOUR_LAYER_APPENDIX;
+  return closeEnforcerLinksEnabled() ? `${base}${CLOSE_ENFORCER_LINKS_APPENDIX_ADD}` : base;
+}
+
+export function buildCloseFormatRetryPrompt(
+  heldForSide: Array<{ id: string; side: string; link: string; note: string }>,
+): string {
+  const l2Spec = readersLayersRuleEnabled()
+    ? ENFORCER_L2_SPEC_LINE
+    : "[L2] Hebrew/Greek & Strong's when at issue";
+  const linksSpec = closeEnforcerLinksEnabled() ? CLOSE_ENFORCER_LINKS_RETRY_CLAUSE : '';
+  return (
+    'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
+    'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+    `Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses.${linksSpec} | L4 field length MAX is 130 char.) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
+    heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n')
   );
 }
 
@@ -10932,11 +10953,19 @@ export async function stagePrePanelCloseChal(
         verdict: row.status,
         flaggedLine: `${row.earlier_q} | ${row.closing_q}`,
       });
-      if (!chk.ok) {
+      const linksChk = closeEnforcerLinksEnabled()
+        ? checkCloseEnforcerLinks(row.note, cecRoundsText, kjvMapArg)
+        : null;
+      if (!chk.ok || (linksChk && !linksChk.ok)) {
+        const reasonText = !chk.ok
+          ? linksChk && !linksChk.ok
+            ? `${chk.reason}; ${linksChk.missing.join('; ')}`
+            : chk.reason
+          : linksChk!.reason;
         return {
           ...row,
           four_layer_held: true,
-          note: `ENFORCER HELD (E-4L E-CLOSECON): ${chk.reason} -- ${row.note}`.trim(),
+          note: `ENFORCER HELD (E-4L E-CLOSECON): ${reasonText} -- ${row.note}`.trim(),
         };
       }
       return row;
@@ -10981,11 +11010,7 @@ export async function stagePrePanelCloseChal(
       ? `${cp.run_token}:close_enforcer_c2:${seatCfg.seat}`
       : `${cp.run_token}:close_enforcer:${seatCfg.seat}`;
     const baseMsgs = buildCloseMsgsForSide(side, seatCfg);
-    const retryPrompt =
-      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
-      'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-      'Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n' +
-      heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n');
+    const retryPrompt = buildCloseFormatRetryPrompt(heldForSide);
     try {
       const retryRes = await transports.llm.call({
         stage: retryStage,
