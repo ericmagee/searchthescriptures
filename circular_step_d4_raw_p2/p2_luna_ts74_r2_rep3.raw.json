@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 2,
+  "tag": "p2_luna_ts74_r2_rep3",
+  "model": "gpt-6-luna",
+  "input_id": "ts74_r2",
+  "rep": 3,
+  "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Mary conceived without union with a man\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:34\",\"Matthew 1:18\",\"Matthew 1:25\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"The conception’s source is the Holy Ghost\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\",\"Luke 1:35\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph did not beget Jesus; his fatherhood is household reckoning\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:16\",\"Matthew 1:18\",\"Luke 3:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"Davidic descent reaches Christ through his mother\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Maternal Davidic route is inferential, not shown; no answer-grounding established.\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"God’s fatherhood is not biological fathering\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"John 4:24\",\"Luke 24:39\",\"Luke 1:35\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Christ is of David’s seed according to the flesh\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Acts 2:30\",\"Romans 1:3\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Joseph is named beside Mary as the child’s father\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 2:48\",\"John 6:42\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Spirit birth stands beside a father in the flesh\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Galatians 4:29\",\"Genesis 21:2\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Marked inference has two layers; yes alone does not entail intercourse.\"}],\"entries\":[{\"run\":\"ODV1-mxyoeg3i-jsd223cs\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.\",\"layers\":{\"l1\":\"NO VERSE; [CR1] “The union by which a man fathers a child is therefore shut out on Joseph's side through the whole pregnancy.”\",\"l2\":\"NOT LAID\",\"l3\":\"[CR2] “From the taking to the birth he knows her not (Matthew 1:25).”\",\"links\":{\"l1\":\"The CR1 wording asserts exclusion throughout pregnancy.\",\"l3\":\"The CR2 wording specifies the taking-to-birth span instead.\"},\"l4\":\"Does the later narrower span silently leave the earlier whole-pregnancy link open?\"},\"class\":\"CLASS 4\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G1097; G435\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1097 ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand.\\nG435 anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir.\"},\"l3_support\":\"Matthew 1:18, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":2,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 states the union was shut out through the whole pregnancy; CR2 specifies only the taking-to-birth span without words expressly withdrawing or narrowing the earlier link.\"},\"reason\":\"The later wording may narrow the earlier declared span without expressly saying the earlier link is withdrawn.\"}]}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 40781,
+    "uncached_input_tokens": 3,
+    "cache_read_tokens": 40778,
+    "output_tokens": 8442,
+    "reasoning_tokens": 7328,
+    "elapsed_ms": 68605,
+    "finish_reason": "stop",
+    "model_served": "gpt-6-luna",
+    "cost_usd": 0.004425
+  },
+  "messages_sha256_16": "0dc5bc8a725ba0a5",
+  "at": "2026-12-24T14:17:33.209Z"
+}

@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 2,
+  "tag": "p2_luna_ts78_r3_rep1",
+  "model": "gpt-6-luna",
+  "input_id": "ts78_r3",
+  "rep": 1,
+  "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Christ's descent from David is bodily\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Acts 2:30\",\"Romans 1:3\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"David's bodily line reaches Christ through Joseph\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows are offered as grounds; Joseph's biological begetting is not stated.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Christ's flesh came with a father of the flesh\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows support an analogy; they do not state Christ's human father.\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The Spirit's work stands with a human father in Christ's conception\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Other births are cited; the claim about Christ is an inference, not answer-ground.\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"The record calls Joseph the child's father\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Mary was with child before she and Joseph came together\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"The angel names the Holy Ghost and God's power in the conception\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:35\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"The woman is a virgin while with child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"David's line reached Christ through Mary\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"It is marked as an inference from lower layers, not derived from No alone.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"}],\"entries\":[]}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 42399,
+    "uncached_input_tokens": 42399,
+    "cache_read_tokens": 0,
+    "output_tokens": 5528,
+    "reasoning_tokens": 4936,
+    "elapsed_ms": 45530,
+    "finish_reason": "stop",
+    "model_served": "gpt-6-luna",
+    "cost_usd": 0.007004
+  },
+  "messages_sha256_16": "9253d6cdee77ba0a",
+  "at": "2026-12-24T14:11:45.818Z"
+}
