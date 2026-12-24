@@ -9296,6 +9296,46 @@ export function getCloseEnforcerFourLayerAppendix(): string {
   return closeEnforcerLinksEnabled() ? `${base}${CLOSE_ENFORCER_LINKS_APPENDIX_ADD}` : base;
 }
 
+const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
+
+/**
+ * Close Enforcer four-layer + opt-in `[LINKS]` gate (`WALL-17887 #1`, `WALL-17923 F2`):
+ * runs `checkEnforcerFourLayerSubstance` and, when `CLOSE_ENFORCER_LINKS_ENABLED=true`,
+ * also runs `checkCloseEnforcerLinks` on every non-deterministic Close Enforcer row.
+ */
+export function applyCloseFourLayerGate(
+  rows: ParsedCloseConLine[],
+  cecRoundsText: string,
+  kjvMapArg: Map<string, string> | Record<string, string>,
+): Array<ParsedCloseConLine & { four_layer_held?: boolean }> {
+  return rows.map(row => {
+    // Preserve deterministic rejections (`ovsGov`, `Check A/B/C`, `__occ`, `BUG-TS9-ECLOSECON-GAP`) untouched.
+    if (row.status === 'NOT A CONTRADICTION' && DET_CLOSE_REJ_RE.test(row.note || '')) {
+      return row;
+    }
+    const chk = checkEnforcerFourLayerSubstance(row.note, 'E-CLOSECON', cecRoundsText, kjvMapArg, {
+      verdict: row.status,
+      flaggedLine: `${row.earlier_q} | ${row.closing_q}`,
+    });
+    const linksChk = closeEnforcerLinksEnabled()
+      ? checkCloseEnforcerLinks(row.note, cecRoundsText, kjvMapArg)
+      : null;
+    if (!chk.ok || (linksChk && !linksChk.ok)) {
+      const reasonText = !chk.ok
+        ? linksChk && !linksChk.ok
+          ? `${chk.reason}; ${linksChk.missing.join('; ')}`
+          : chk.reason
+        : linksChk!.reason;
+      return {
+        ...row,
+        four_layer_held: true,
+        note: `ENFORCER HELD (E-4L E-CLOSECON): ${reasonText} -- ${row.note}`.trim(),
+      };
+    }
+    return row;
+  });
+}
+
 export function buildCloseFormatRetryPrompt(
   heldForSide: Array<{ id: string; side: string; link: string; note: string }>,
 ): string {
@@ -10939,43 +10979,12 @@ export async function stagePrePanelCloseChal(
     [finalDefR1Text, finalDefR2Text, finalChalR1Text, finalChalR2Text].filter(Boolean).join('\n'),
     transports,
   );
-  const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
-  const applyCloseFourLayerGate = (
-    rows: ParsedCloseConLine[],
-    kjvMapArg: Map<string, string>,
-  ): Array<ParsedCloseConLine & { four_layer_held?: boolean }> =>
-    rows.map(row => {
-      // Preserve deterministic rejections (`ovsGov`, `Check A/B/C`, `__occ`, `BUG-TS9-ECLOSECON-GAP`) untouched.
-      if (row.status === 'NOT A CONTRADICTION' && DET_CLOSE_REJ_RE.test(row.note || '')) {
-        return row;
-      }
-      const chk = checkEnforcerFourLayerSubstance(row.note, 'E-CLOSECON', cecRoundsText, kjvMapArg, {
-        verdict: row.status,
-        flaggedLine: `${row.earlier_q} | ${row.closing_q}`,
-      });
-      const linksChk = closeEnforcerLinksEnabled()
-        ? checkCloseEnforcerLinks(row.note, cecRoundsText, kjvMapArg)
-        : null;
-      if (!chk.ok || (linksChk && !linksChk.ok)) {
-        const reasonText = !chk.ok
-          ? linksChk && !linksChk.ok
-            ? `${chk.reason}; ${linksChk.missing.join('; ')}`
-            : chk.reason
-          : linksChk!.reason;
-        return {
-          ...row,
-          four_layer_held: true,
-          note: `ENFORCER HELD (E-4L E-CLOSECON): ${reasonText} -- ${row.note}`.trim(),
-        };
-      }
-      return row;
-    });
-
   let copy1All = applyCloseFourLayerGate(
     filterAndRoute([
       ...parseCloseEnforcerReply(finalDefR1Text),
       ...(rChal1 ? parseCloseEnforcerReply(finalChalR1Text) : []),
     ]),
+    cecRoundsText,
     cecKjvMap,
   );
   let copy2All = applyCloseFourLayerGate(
@@ -10983,6 +10992,7 @@ export async function stagePrePanelCloseChal(
       ...parseCloseEnforcerReply(finalDefR2Text),
       ...(rChal2 ? parseCloseEnforcerReply(finalChalR2Text) : []),
     ]),
+    cecRoundsText,
     cecKjvMap,
   );
 
@@ -11034,7 +11044,11 @@ export async function stagePrePanelCloseChal(
       for (const [k, v] of extraKjvMap.entries()) {
         if (!cecKjvMap.has(k)) cecKjvMap.set(k, v);
       }
-      const retriedGated = applyCloseFourLayerGate(filterAndRoute(parseCloseEnforcerReply(retryText)), cecKjvMap);
+      const retriedGated = applyCloseFourLayerGate(
+        filterAndRoute(parseCloseEnforcerReply(retryText)),
+        cecRoundsText,
+        cecKjvMap,
+      );
       const passedByKey = new Map(
         retriedGated.filter(r => !r.four_layer_held).map(r => [`${r.side}|${r.id}`, r]),
       );

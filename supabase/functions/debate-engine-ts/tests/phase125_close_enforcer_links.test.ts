@@ -15,6 +15,7 @@ import {
   checkEnforcerFourLayerSubstance,
 } from '../core/panel_pipeline.ts';
 import {
+  applyCloseFourLayerGate,
   buildCloseFormatRetryPrompt,
   getCloseEnforcerFourLayerAppendix,
   parseCloseEnforcerReply,
@@ -448,5 +449,137 @@ test('CEL-3 (WALL-17890 #1a/#1b + WALL-17891 #2): [LINKS] quote grounding (cited
       true,
       `${side} bare "Greek"/"Hebrew" inside [LINKS] with [L2] NOT LAID MUST PASS (WALL-17891 #2); got: ${bareGreekPass.reason}`,
     );
+
+    // 7. WALL-17923 F1 + WALL-17925 #3: KJV English words printed beside Strong's in rounds
+    // (like Run 77 "house (H1004)" and "numbered (H6485)") MUST PASS as plain English in [LINKS],
+    // while "house (H1004)" (Strong's) or Hebrew script or genuine transliterations ("gennao", "sperma", "oikos") STAY HELD!
+    const r77LikeRounds = `${TS76.roundsText}\n[CR2] Numbers 1:2 lists house (H1004) and numbered (H6485) with oikos (G3624).`;
+    const r77LikeKjv = new Map(TS76.kjvMap);
+    r77LikeKjv.set('numbers 1:2', 'Take ye the sum of all the congregation of the children of Israel, after their families, by the house of their fathers, with the number of their names, every male by their polls;');
+    r77LikeKjv.set('numbers 1:18', 'And they assembled all the congregation together on the first day of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.');
+    r77LikeKjv.set('numbers 1:19', 'As the LORD commanded Moses, so he numbered them in the wilderness of Sinai.');
+
+    const houseNumberedPass = checkCloseEnforcerLinks(
+      makeCloseNote({
+        side,
+        l2: 'NOT LAID',
+        links:
+          'L1: Romans 1:3 grounds lineage in the house of David as numbered in Israel. ' +
+          'L3: Acts 2:30 ties the throne promise to the same house.',
+      }),
+      r77LikeRounds,
+      r77LikeKjv,
+    );
+    assert.equal(
+      houseNumberedPass.ok,
+      true,
+      `${side} KJV words "house"/"numbered" in [LINKS] with "house (H1004)" in rounds must PASS (WALL-17923 F1); got: ${houseNumberedPass.reason}`,
+    );
+
+    const houseWithStrongsHold = checkCloseEnforcerLinks(
+      makeCloseNote({
+        side,
+        l2: 'NOT LAID',
+        links:
+          'L1: Romans 1:3 grounds lineage in the house (H1004) of David. ' +
+          'L3: Acts 2:30 ties the throne promise to the same line.',
+      }),
+      r77LikeRounds,
+      r77LikeKjv,
+    );
+    assert.equal(houseWithStrongsHold.ok, false, `${side} "house (H1004)" with no [L2] MUST BE HELD (WALL-17925 #3)`);
+    assert.equal(
+      houseWithStrongsHold.missing.includes('[LINKS] names a Hebrew or Greek word that [L2] does not show'),
+      true,
+    );
+
+    for (const hiddenTranslit of ['gennao', 'sperma', 'oikos']) {
+      const trHold = checkCloseEnforcerLinks(
+        makeCloseNote({
+          side,
+          l2: 'NOT LAID',
+          links: `L1: Romans 1:3 turns on ${hiddenTranslit} in the record. L3: Acts 2:30 confirms the seed.`,
+        }),
+        r77LikeRounds,
+        r77LikeKjv,
+      );
+      assert.equal(trHold.ok, false, `${side} hidden transliteration "${hiddenTranslit}" MUST STAY HELD`);
+      assert.equal(
+        trHold.missing.includes('[LINKS] names a Hebrew or Greek word that [L2] does not show'),
+        true,
+      );
+    }
+
+    // 8. WALL-17923 #3: plain quote of a side from the rounds (with NO Greek words) passes cleanly
+    const plainSideQuote = 'Christ is truly flesh. He is of the seed of David and of Abraham.';
+    assert.equal(TS76.roundsText.includes(plainSideQuote), true);
+    const plainSideQuotePass = checkCloseEnforcerLinks(
+      makeCloseNote({
+        side,
+        l2: 'NOT LAID',
+        links:
+          `L1: The side wrote "${plainSideQuote}" which matches Romans 1:3 directly. ` +
+          'L3: Acts 2:30 states the same fleshly seed out of David.',
+      }),
+      TS76.roundsText,
+      TS76.kjvMap,
+    );
+    assert.equal(
+      plainSideQuotePass.ok,
+      true,
+      `${side} plain quote of a side from rounds (no Greek words) must PASS; got: ${plainSideQuotePass.reason}`,
+    );
   }
+});
+
+test('CEL-4 (WALL-17923 F2 + WALL-17925 #4): applyCloseFourLayerGate enforces [LINKS] when switch is ON and leaves stored line passing when OFF', () => {
+  // Pick a real stored TS76 E-CLOSECON line that passes E-4L as stored (without [LINKS])
+  const storedPassingRow = TS76.logs
+    .filter(e => e && e.rule === 'E-CLOSECON' && e.response_line)
+    .map(e => {
+      const parsed = parseCloseEnforcerReply(String(e.response_line || ''))[0];
+      if (!parsed) return null;
+      const e4l = checkEnforcerFourLayerSubstance(parsed.note, 'E-CLOSECON', TS76.roundsText, TS76.kjvMap, {
+        verdict: parsed.status,
+        flaggedLine: `${parsed.earlier_q} | ${parsed.closing_q}`,
+      });
+      return e4l.ok ? parsed : null;
+    })
+    .find(Boolean);
+  assert.ok(storedPassingRow, 'Expected at least 1 stored TS76 E-CLOSECON line passing E-4L as stored');
+
+  // Switch OFF: same stored line without [LINKS] passes through applyCloseFourLayerGate as live
+  withEnv({ CLOSE_ENFORCER_LINKS_ENABLED: 'false' }, () => {
+    const outOff = applyCloseFourLayerGate([storedPassingRow!], TS76.roundsText, TS76.kjvMap);
+    assert.equal(outOff.length, 1);
+    assert.equal(Boolean(outOff[0].four_layer_held), false, 'Switch OFF must NOT hold stored line without [LINKS]');
+  });
+
+  // Switch ON: same stored line without [LINKS] is HELD by applyCloseFourLayerGate with exact W1 reason
+  withEnv({ CLOSE_ENFORCER_LINKS_ENABLED: 'true' }, () => {
+    const outOn = applyCloseFourLayerGate([storedPassingRow!], TS76.roundsText, TS76.kjvMap);
+    assert.equal(outOn.length, 1);
+    assert.equal(outOn[0].four_layer_held, true, 'Switch ON must HOLD stored line without [LINKS]');
+    assert.equal(
+      outOn[0].note.includes('[LINKS] does not hold the link from [L1] to the inference'),
+      true,
+      `Expected exact W1 missing-link reason in held note; got: ${outOn[0].note}`,
+    );
+
+    // Same line WITH valid [LINKS] injected passes through applyCloseFourLayerGate when switch is ON
+    const withLinksRow = {
+      ...storedPassingRow!,
+      note: storedPassingRow!.note.replace(
+        /(\|\s*\[L4\])/i,
+        '| [LINKS] L1: The quoted primary verse directly governs the claim. L2: The laid original word confirms the sense. L3: The supporting verse confirms the same line. $1',
+      ),
+    };
+    const outOnValid = applyCloseFourLayerGate([withLinksRow], TS76.roundsText, TS76.kjvMap);
+    assert.equal(outOnValid.length, 1);
+    assert.equal(
+      Boolean(outOnValid[0].four_layer_held),
+      false,
+      `Switch ON must PASS stored line with valid [LINKS]; got: ${outOnValid[0].note}`,
+    );
+  });
 });

@@ -2620,9 +2620,21 @@ export function checkCloseEnforcerLinks(
 
     // (iii) Laid written/transliterated forms named in `[LINKS]` (strip multi-word English quotes
     // so ordinary KJV quotes never false-fire, while keeping single-word quotes and unquoted terms).
+    // WALL-17923 F1 + WALL-17925 #3: a written form that is also a word of the KJV text (`kjvMap`
+    // values) is NOT taken as a named Hebrew or Greek word in `[LINKS]` (e.g. `"house"` or `"numbered"`
+    // when rounds print `"house (H1004)"`); Strong's numbers (i) and Hebrew/Greek script (ii) above
+    // remain flagged regardless of any English word beside them.
     if (!namesHiddenLexical) {
       const laidMap = e4lExtractLaidTransliterationMap(rt);
       if (laidMap.size > 0) {
+        const kjvWords = new Set<string>();
+        if (kjvMap) {
+          const vals = kjvMap instanceof Map ? kjvMap.values() : Object.values(kjvMap);
+          for (const vt of vals) {
+            const toks = String(vt || '').match(/[A-Za-z]{2,}/g) || [];
+            for (const t of toks) kjvWords.add(t.toLowerCase());
+          }
+        }
         const linksForTranslit = linksRaw.replace(/["\u201c]([^"\u201c\u201d\n]+)["\u201d]/g, (full, inner: string) =>
           inner.trim().split(/\s+/).filter(Boolean).length >= 2 ? ' ' : full,
         );
@@ -2632,7 +2644,7 @@ export function checkCloseEnforcerLinks(
           ) || [];
         for (const rawTok of latinTokens) {
           const norm = e4lStripLexDiacritics(rawTok.replace(/^['-]+|['-]+$/g, ''));
-          if (norm.length < 2 || E4L_L2_STOPWORDS.has(norm)) continue;
+          if (norm.length < 2 || E4L_L2_STOPWORDS.has(norm) || kjvWords.has(norm)) continue;
           const strongsForWord = laidMap.get(norm);
           if (!strongsForWord) continue;
           if (!l2Shown) {
