@@ -13,8 +13,8 @@ His words: "each judge that voted in support of traditional dogma".
 1. After the final votes and the replies to violations are stored, before the report is printed.
 2. One more turn in that judge's own stored conversation, so its agreement, statement, grades and verdict stand before it. One call for each judge, all at the same time, with the model settings, output limit and time limit of that judge's verdict call. No reasoning setting is touched.
 3. A reply that is cut, cannot be read, or leaves out the layers is asked for once more, with the send-back text of section 3a. After that the record keeps what came, marked INCOMPLETE or NO ANSWER, with the reason. A failure here never stops the report or the debate.
-5. When any of the six verses cannot be read, no judge is asked. The record reads "NO INTERVIEW: THE VERSES COULD NOT BE READ", with a stored warning.
-4. No vote, grade, count or result changes. On by default, no switch.
+4. When any of the six verses cannot be read, no judge is asked. The record reads "NO INTERVIEW: THE VERSES COULD NOT BE READ", with a stored warning.
+5. No vote, grade, count or result changes. On by default, no switch.
 
 ## 3. The exact text sent to the judge
 The approved notice stands first, unchanged ("PLEASE BE AWARE: ..."). Then:
