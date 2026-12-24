@@ -427,41 +427,66 @@ export function normalizeNoVerseQuoteText(raw: string): string {
     .toLowerCase();
 }
 
+const NO_VERSE_ROUND_TAG_RE = /\[?(?:CR|DR)[1-4]\]?/i;
+
+function extractNoVersePieceQuoteBounds(piece: string): { start: number; end: number } | null {
+  const s = String(piece || '');
+  const dStart = s.search(/["\u201c]/);
+  const dEnd = Math.max(s.lastIndexOf('"'), s.lastIndexOf('\u201d'));
+  if (dStart >= 0 && dEnd > dStart) return { start: dStart, end: dEnd };
+  const sM = s.match(/(?:^|[\s(:|])['\u2018]([^'\u2018\u2019]{2,}?)['\u2019](?=$|[\s),.;:|])/);
+  if (sM && sM.index !== undefined) {
+    const start = sM.index + sM[0].indexOf(sM[1]) - 1;
+    const end = start + 1 + sM[1].length;
+    return { start, end };
+  }
+  return null;
+}
+
 function extractNoVerseQuotedSpans(seg: string): string[] {
-  const s = String(seg || '');
-  const dbl = [...s.matchAll(/["\u201c]([^"\u201c\u201d]{2,}?)["\u201d]/g)]
-    .map(m => normalizeNoVerseQuoteText(m[1]))
-    .filter(q => q.length >= 2);
-  if (dbl.length > 0) return dbl;
-  return [...s.matchAll(/(?:^|[\s(:|])['\u2018]([^'\u2018\u2019]{2,}?)['\u2019](?=$|[\s),.;:|])/g)]
-    .map(m => normalizeNoVerseQuoteText(m[1]))
-    .filter(q => q.length >= 2);
+  const out: string[] = [];
+  for (const piece of String(seg || '').split(NO_VERSE_ROUND_TAG_RE)) {
+    const b = extractNoVersePieceQuoteBounds(piece);
+    if (!b) continue;
+    const norm = normalizeNoVerseQuoteText(piece.slice(b.start + 1, b.end));
+    if (norm.length >= 2) out.push(norm);
+  }
+  return out;
+}
+
+function stripNoVerseQuotedSpans(seg: string): string {
+  return String(seg || '')
+    .split(NO_VERSE_ROUND_TAG_RE)
+    .map(piece => {
+      const b = extractNoVersePieceQuoteBounds(piece);
+      if (!b) return piece;
+      return `${piece.slice(0, b.start)} ${piece.slice(b.end + 1)}`;
+    })
+    .join(' ');
+}
+
+function containsWholeWords(haystack: string, needle: string): boolean {
+  if (!haystack || !needle) return false;
+  return ` ${haystack} `.includes(` ${needle} `);
 }
 
 /**
- * Checks whether `[L1]` and `[L3]` carry two genuinely distinct quoted texts (`WALL-17900 #2`):
- * identical normalized text OR one quote standing whole inside the other counts as ONE quote (returns `false`).
+ * Checks whether `[L1]` and `[L3]` carry two genuinely distinct quoted texts (`WALL-17900 #2`, `WALL-17938 F1`):
+ * identical normalized text OR one quote standing whole inside the other by whole words counts as ONE quote (returns `false`).
  */
 export function areDistinctNoVerseQuotes(l1Quotes: string[], l3Quotes: string[]): boolean {
   const q1 = l1Quotes.map(normalizeNoVerseQuoteText).filter(q => q.length >= 2);
   const q3 = l3Quotes.map(normalizeNoVerseQuoteText).filter(q => q.length >= 2);
   if (q1.length === 0 || q3.length === 0) return false;
-  const joined1 = q1.join(' ');
-  const joined3 = q3.join(' ');
-  if (joined1 === joined3 || joined1.includes(joined3) || joined3.includes(joined1)) {
-    return false;
-  }
-  return q3.some(a => q1.every(b => a !== b && !a.includes(b) && !b.includes(a)));
+  return q3.some(a => q1.every(b => a !== b && !containsWholeWords(b, a) && !containsWholeWords(a, b)));
 }
 
-const NO_VERSE_ROUND_TAG_RE = /\[?[CD]R[1-4]\]?/i;
-
 /**
- * Validates two-lower-layer `NO VERSE` footing (`WALL-17897 #2`, `WALL-17900 #2`):
+ * Validates two-lower-layer `NO VERSE` footing (`WALL-17897 #2`, `WALL-17900 #2`, `WALL-17938 F1`):
  * - `[L1]` starts with `NO VERSE` AND carries quoted words + a round tag (`[CR1]`..`[DR4]`);
  * - `[L3]` is substantive AND carries EITHER:
  *   (a) a supporting canonical KJV verse (`Book Ch:V` outside the quotes + quoted words, no round tag required), OR
- *   (b) a distinct quoted line of the record with its round tag (identical or substring quote rejected).
+ *   (b) a distinct quoted line of the record with its round tag (identical or whole-word-contained quote rejected).
  */
 function hasValidNoVerseTwoLayers(l1: string, l3: string): boolean {
   if (!/^NO\s+VERSE\b/i.test(l1.trim())) return false;
@@ -471,7 +496,7 @@ function hasValidNoVerseTwoLayers(l1: string, l3: string): boolean {
   if (!isSubstantiveLayerString(l3, true)) return false;
   const l3Quotes = extractNoVerseQuotedSpans(l3);
   if (l3Quotes.length === 0) return false;
-  const l3OutsideQuotes = l3.replace(/["\u201c][^"\u201c\u201d]*["\u201d]/g, ' ');
+  const l3OutsideQuotes = stripNoVerseQuotedSpans(l3);
   if (extractNormalizedVerseRefs(l3OutsideQuotes).length > 0) return true;
   if (!NO_VERSE_ROUND_TAG_RE.test(l3)) return false;
   return areDistinctNoVerseQuotes(l1Quotes, l3Quotes);
