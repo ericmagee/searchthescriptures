@@ -1916,7 +1916,7 @@ export function isHardEvictingCureRule(item: CureRuleItemLike | null | undefined
     if (
       /^ANSWER\s+CHECK\s*:/i.test(line) ||
       /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(line) ||
-      /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\bSTANDS\b/i.test(line) ||
+      /^KEYSTONE\s*:?\s*(?:D\d+|CK|C\d+)\b[^\n]*\bSTANDS\b/i.test(line) ||
       /^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:HELD|UNDERDETERMINED|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS)\b/i.test(line)
     ) {
       return false;

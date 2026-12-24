@@ -7900,20 +7900,28 @@ export function runAlternateMerge(
     });
   });
 
-  // Deduplicate identical prompt_sent / full_reply strings >= 2000 chars keyed by md5Hex
+  // Deduplicate identical prompt_sent / full_reply strings >= 2000 chars keyed by md5Hex.
+  // Keep prompt_sent_full_md5 / full_reply_full_md5 intact on out through SCORE_PANEL so
+  // stagePersistAndDrive -> dedupeEnforcerLogRows compares uncut hashes before DB write strip.
   const seenPrompt = new Map<string, string>();
   const seenReply = new Map<string, string>();
   const dedupedLogs = allLogs.map((row, i) => {
     const out: EnforcerLogEntry = { ...row };
+    const promptFullMd5 = typeof out.prompt_sent_full_md5 === 'string' && out.prompt_sent_full_md5.trim()
+      ? out.prompt_sent_full_md5.trim()
+      : null;
+    const replyFullMd5 = typeof out.full_reply_full_md5 === 'string' && out.full_reply_full_md5.trim()
+      ? out.full_reply_full_md5.trim()
+      : null;
     const refTag = `row ${i + 1} of the run log: seat ${row.seat}, kind ${row.kind || 'enforcer_check'}, rule ${row.rule}, item ${row.item}`;
     if (typeof out.prompt_sent === 'string' && out.prompt_sent.length >= 2000) {
-      const pKey = md5Hex(out.prompt_sent);
+      const pKey = promptFullMd5 || md5Hex(out.prompt_sent);
       const prev = seenPrompt.get(pKey);
       if (prev) out.prompt_sent = `[SAME prompt_sent AS ${prev}]`;
       else seenPrompt.set(pKey, refTag);
     }
     if (typeof out.full_reply === 'string' && out.full_reply.length >= 2000) {
-      const rKey = md5Hex(out.full_reply);
+      const rKey = replyFullMd5 || md5Hex(out.full_reply);
       const prev = seenReply.get(rKey);
       if (prev) out.full_reply = `[SAME full_reply AS ${prev}]`;
       else seenReply.set(rKey, refTag);

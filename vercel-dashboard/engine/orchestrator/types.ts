@@ -488,6 +488,10 @@ export interface EnforcerLogEntry {
   flagged_line?: string | null;
   prompt_sent?: string | null;
   full_reply?: string | null;
+  /** Optional MD5 of full uncut `prompt_sent` for compare-before-cut deduplication (stripped before DB write). */
+  prompt_sent_full_md5?: string | null;
+  /** Optional MD5 of full uncut `full_reply` for compare-before-cut deduplication (stripped before DB write). */
+  full_reply_full_md5?: string | null;
   response_line?: string | null;
   reply_error?: string | null;
   at?: string | null;

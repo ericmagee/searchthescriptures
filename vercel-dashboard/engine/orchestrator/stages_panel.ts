@@ -1254,7 +1254,27 @@ export function parseWaveBjJsonObject(raw: string): Record<string, unknown> | nu
   }
 }
 
-function formatWaveBjPromptForLog(msgs: Array<{ role: string; content: string }>): string {
+function cutEnforcerLogPrompt(
+  full: string | null | undefined,
+  limit = 4000,
+): { prompt_sent: string; prompt_sent_full_md5?: string } {
+  const raw = String(full || '');
+  const cut = raw.slice(0, limit);
+  return raw.length > cut.length ? { prompt_sent: cut, prompt_sent_full_md5: md5Hex(raw) } : { prompt_sent: cut };
+}
+
+function cutEnforcerLogReply(
+  full: string | null | undefined,
+  limit = 4000,
+): { full_reply: string; full_reply_full_md5?: string } {
+  const raw = String(full || '');
+  const cut = raw.slice(0, limit);
+  return raw.length > cut.length ? { full_reply: cut, full_reply_full_md5: md5Hex(raw) } : { full_reply: cut };
+}
+
+function formatWaveBjPromptForLog(
+  msgs: Array<{ role: string; content: string }>,
+): { prompt_sent: string; prompt_sent_full_md5?: string } {
   const parts: string[] = [];
   for (const m of msgs || []) {
     const role = String(m.role || '').trim().toUpperCase() || 'MSG';
@@ -1265,7 +1285,7 @@ function formatWaveBjPromptForLog(msgs: Array<{ role: string; content: string }>
     }
     parts.push(`[${role}]\n${content}`);
   }
-  return parts.join('\n\n').slice(0, 24_000);
+  return cutEnforcerLogPrompt(parts.join('\n\n'), 24_000);
 }
 
 function extractOversightDecisionsFromObj(obj: Record<string, unknown> | null): OversightFinalDecision[] {
@@ -1800,7 +1820,7 @@ export async function parseAndValidateWaveBjPass1(
       item: `TRUNCATED:${frNorm}`,
       cure_status: 'RETRY_PENDING',
       cure_reason: `Pass 1 ${truncReason}; queued for dedicated fresh-step whole-sheet retry`,
-      full_reply: rawText.slice(0, 4000),
+      ...cutEnforcerLogReply(rawText),
       at: nowIso,
     });
     const sealedCall1Stmt = cp.bad_testimony_dashboard?.phase2_sealed_statements?.[seatCfg.seat] ?? null;
@@ -1873,7 +1893,7 @@ export async function parseAndValidateWaveBjPass1(
       item: 'NON_JSON',
       cure_status: 'DISQUALIFIED',
       cure_reason: reason,
-      full_reply: rawText.slice(0, 4000),
+      ...cutEnforcerLogReply(rawText),
       at: nowIso,
     });
     return {
@@ -2071,7 +2091,7 @@ export async function parseAndValidateWaveBjPass1(
     item: defectSummary.slice(0, 200),
     cure_status: 'RETRY_PENDING',
     cure_reason: `Pass 1 failed Step 2; queued for dedicated fresh-step retry: ${validation.defects.map(d => `${d.item_id}:${d.reason}`).join(' ; ').slice(0, 500)}`,
-    full_reply: rawText.slice(0, 4000),
+    ...cutEnforcerLogReply(rawText),
     at: nowIso,
   });
 
@@ -2390,8 +2410,8 @@ export async function runWaveBjStep2RetryInFreshStep(
             item: weighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
             cure_status: 'RECORD-ONLY',
             cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
-            prompt_sent: retryPrompt.slice(0, 4000),
-            full_reply: retryRaw.slice(0, 4000),
+            ...cutEnforcerLogPrompt(retryPrompt),
+            ...cutEnforcerLogReply(retryRaw),
             at: nowIso,
           });
         } else {
@@ -2406,8 +2426,8 @@ export async function runWaveBjStep2RetryInFreshStep(
             item: 'RETRY',
             cure_status: 'PASS',
             cure_reason: `Step 2 retry passed cleanly in ${Date.now() - rT0}ms`,
-            prompt_sent: retryPrompt.slice(0, 4000),
-            full_reply: retryRaw.slice(0, 4000),
+            ...cutEnforcerLogPrompt(retryPrompt),
+            ...cutEnforcerLogReply(retryRaw),
             at: nowIso,
           });
         }
@@ -2525,8 +2545,8 @@ export async function runWaveBjStep2RetryInFreshStep(
           item: defects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
           cure_status: 'RECORD-ONLY',
           cure_reason: `V3 readable sheet preserved (NOT disqualified; vote stands as cast): ${reason}`,
-          prompt_sent: retryPrompt.slice(0, 4000),
-          full_reply: (retryRaw || j.raw_text).slice(0, 4000),
+          ...cutEnforcerLogPrompt(retryPrompt),
+          ...cutEnforcerLogReply(retryRaw || j.raw_text),
           at: nowIso,
         });
         const preservedStmt =
@@ -2574,8 +2594,8 @@ export async function runWaveBjStep2RetryInFreshStep(
           item: priorWeighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
           cure_status: 'RECORD-ONLY',
           cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
-          prompt_sent: retryPrompt.slice(0, 4000),
-          full_reply: (retryRaw || j.raw_text).slice(0, 4000),
+          ...cutEnforcerLogPrompt(retryPrompt),
+          ...cutEnforcerLogReply(retryRaw || j.raw_text),
           at: nowIso,
         });
         const preservedStmt =
@@ -2615,8 +2635,8 @@ export async function runWaveBjStep2RetryInFreshStep(
         item: logItem,
         cure_status: 'DISQUALIFIED',
         cure_reason: reason,
-        prompt_sent: retryPrompt.slice(0, 4000),
-        full_reply: (retryRaw || j.raw_text).slice(0, 4000),
+        ...cutEnforcerLogPrompt(retryPrompt),
+        ...cutEnforcerLogReply(retryRaw || j.raw_text),
         at: nowIso,
       });
       disqualifiedSlots.push({ slot_idx: idx, seat: j.seat, reason });
@@ -2840,8 +2860,8 @@ export async function runWaveBjStatementRetryForOutcomes(
         cure_reason: passed
           ? `Statement-only S5 retry passed cleanly in ${Date.now() - rT0}ms (0 grades altered)`
           : `Passive statement defect recorded after 1 S5 retry (judge NOT disqualified, 0 grades altered): ${finalDefects.map(d => `${d.slot}[${d.code}]`).join(', ')}`,
-        prompt_sent: stmtPrompt.slice(0, 4000),
-        full_reply: retryRaw.slice(0, 4000),
+        ...cutEnforcerLogPrompt(stmtPrompt),
+        ...cutEnforcerLogReply(retryRaw),
         at: nowIso,
       });
 
@@ -3158,7 +3178,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
           item: missingItems.map(m => m.id).join(',').slice(0, 200),
           cure_status: 'NOT_COMPLETE',
           cure_reason: heldReason,
-          prompt_sent: prompt.slice(0, 4000),
+          ...cutEnforcerLogPrompt(prompt),
           reply_error: callError,
           at: new Date().toISOString(),
         });
@@ -3277,8 +3297,8 @@ export async function runWaveBjLayersSendBackForOutcomes(
           cure_reason:
             `targets=${applied.report.target_ids.length}, filled=${applied.report.filled_ids.length}, not_entered=${conseq.notEnteredItems.length}` +
             (conseq.notCountedLine ? ` | ${conseq.notCountedLine}` : ''),
-          prompt_sent: prompt.slice(0, 4000),
-          full_reply: rawReply.slice(0, 4000),
+          ...cutEnforcerLogPrompt(prompt),
+          ...cutEnforcerLogReply(rawReply),
           at: new Date().toISOString(),
         });
         return {
@@ -3330,8 +3350,8 @@ export async function runWaveBjLayersSendBackForOutcomes(
         cure_reason:
           `targets=${applied.report.target_ids.length}, filled=${applied.report.filled_ids.length}, still_missing=${applied.report.still_missing_ids.length}` +
           (callError ? `, error=${callError.slice(0, 200)}` : ''),
-        prompt_sent: prompt.slice(0, 4000),
-        full_reply: rawReply.slice(0, 4000),
+        ...cutEnforcerLogPrompt(prompt),
+        ...cutEnforcerLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -4263,8 +4283,8 @@ export async function stagePanelTempLayerStatements(
         cure_reason:
           `targets=${targets.length}, changed=${changedCount}, coupled_applied=${coupledAppliedCount}, flagged=${flaggedCount}` +
           (callError ? `, error=${callError.slice(0, 200)}` : ''),
-        prompt_sent: prompt.slice(0, 4000),
-        full_reply: rawReply.slice(0, 4000),
+        ...cutEnforcerLogPrompt(prompt),
+        ...cutEnforcerLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -4836,7 +4856,7 @@ async function runWaveBjCentralEnforcer(
         cure_reason:
           `1x blind Central Enforcer graded ${refTable.items.length} canonical items in ${Date.now() - t0}ms` +
           (filterNotes.length ? `; ${filterNotes.join('; ')}` : ''),
-        prompt_sent: centralPromptForLog,
+        ...centralPromptForLog,
         full_reply: res.text,
         at: new Date().toISOString(),
       });
@@ -4853,7 +4873,7 @@ async function runWaveBjCentralEnforcer(
         item: 'CENTRAL-CHECKLIST',
         cure_status: 'ERROR',
         cure_reason: `Central Enforcer error (fail-open to blind ledgers): ${msg.slice(0, 240)}`,
-        prompt_sent: centralPromptForLog,
+        ...centralPromptForLog,
         reply_error: msg,
         at: new Date().toISOString(),
       });
@@ -5184,8 +5204,8 @@ export async function runWaveBjReconPhaseForOutcomes(
                 item: targetIds.join(',').slice(0, 200),
                 cure_status: linksById.size > 0 ? 'FILLED' : 'NO_LINKS_RETURNED',
                 cure_reason: `Sent 1-shot links send-back for ${targetIds.length} item(s); filled=${linksById.size}`,
-                prompt_sent: linksPrompt.slice(0, 4000),
-                full_reply: String(linksRes.text || '').slice(0, 4000),
+                ...cutEnforcerLogPrompt(linksPrompt),
+                ...cutEnforcerLogReply(String(linksRes.text || '')),
                 at: new Date().toISOString(),
               });
             } catch (linksErr) {
@@ -5222,6 +5242,8 @@ export async function runWaveBjReconPhaseForOutcomes(
             : partBBlock && !sentReconUserContent.slice(0, 4000).includes(partBBlock.slice(0, 40))
               ? `${sentReconUserContent.slice(0, Math.max(0, 4000 - Math.min(partBBlock.length, 2400) - 16))}\n...\n${partBBlock.slice(0, 2400)}`
               : sentReconUserContent.slice(0, 4000);
+        const reconPromptFullMd5 =
+          sentReconUserContent.length > loggedReconPrompt.length ? md5Hex(sentReconUserContent) : null;
         const reconItemLabel =
           diffs.map(d => d.item_id).join(',') ||
           (dualAlarm ? 'RULING-176-ALARM' : 'BAD-TESTIMONY-PART-B');
@@ -5236,6 +5258,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           cure_status: reconStatus,
           cure_reason: reconNote,
           prompt_sent: loggedReconPrompt,
+          ...(reconPromptFullMd5 ? { prompt_sent_full_md5: reconPromptFullMd5 } : {}),
           full_reply: res.text,
           at: new Date().toISOString(),
         });
@@ -6254,7 +6277,7 @@ async function runWaveBjOversightPhaseForOutcomes(
             (ovLayersMissingAfter.length > 0
               ? `; decisions_without_layers=[${ovLayersMissingAfter.join(',')}]`
               : ''),
-        prompt_sent: ovPromptForLog,
+        ...ovPromptForLog,
         full_reply: finalReplyText,
         at: new Date().toISOString(),
       });
@@ -6292,7 +6315,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         item: `${itemsToReview.length}_ITEMS`,
         cure_status: 'ERROR',
         cure_reason: `Final-Item Oversight error (B2.5 safeguard holds): ${msg.slice(0, 240)}`,
-        prompt_sent: ovPromptForLog,
+        ...ovPromptForLog,
         reply_error: msg,
         at: new Date().toISOString(),
       });
@@ -6848,8 +6871,8 @@ export async function stagePanelOversightAnswers(
         cure_reason:
           `V5 answers: corrected=[${applied.corrected_ids.join(',')}], kept=[${applied.kept_ids.join(',')}], ` +
           `form_invalid=${applied.form_invalid_items.length}, unanswered=${applied.unanswered_findings.length}`,
-        prompt_sent: prompt.slice(0, 4000),
-        full_reply: rawReply.slice(0, 4000),
+        ...cutEnforcerLogPrompt(prompt),
+        ...cutEnforcerLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -9792,8 +9815,8 @@ export async function stagePanelCall1SendBack(
           : remainingFaults.length === 0
             ? `Call 1 pass ${seatPass} send-back resolved all faults`
             : `Call 1 pass ${seatPass} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
-        prompt_sent: prompt.slice(0, 4000),
-        full_reply: replyText.slice(0, 4000),
+        ...cutEnforcerLogPrompt(prompt),
+        ...cutEnforcerLogReply(replyText),
         at: new Date().toISOString(),
       });
       const finalThread = replyText.trim()
@@ -11077,7 +11100,7 @@ export async function stagePanelV2ViolationReply(
           item: 'TRANSPORT_ERROR',
           cure_status: 'TRANSPORT_ERROR',
           cure_reason: `V2 transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`,
-          prompt_sent: prompt.slice(0, 4000),
+          ...cutEnforcerLogPrompt(prompt),
           at: new Date().toISOString(),
         });
         return { ...j, phase2_violations: markedViols };
@@ -11107,8 +11130,8 @@ export async function stagePanelV2ViolationReply(
           `V2 reply parsed ${appliedV2.parsedAnsCount}/${appliedV2.updatedViols.length} answers; ` +
           `corrected=${appliedV2.updatedViols.filter(v => v.judge_action === 'CORRECTED IT').length}, ` +
           `taken_back=${appliedV2.updatedViols.filter(v => v.judge_action === 'TOOK BACK ITS POINT').length}`,
-        prompt_sent: prompt.slice(0, 4000),
-        full_reply: rawReply.slice(0, 4000),
+        ...cutEnforcerLogPrompt(prompt),
+        ...cutEnforcerLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -18963,7 +18986,9 @@ export async function stageJudgeContradiction(
       item: itemStr,
       flagged_line: row.flagged_line || null,
       prompt_sent: row.prompt_sent || null,
+      ...(row.prompt_sent_full_md5 ? { prompt_sent_full_md5: row.prompt_sent_full_md5 } : {}),
       full_reply: row.full_reply || null,
+      ...(row.full_reply_full_md5 ? { full_reply_full_md5: row.full_reply_full_md5 } : {}),
       response_line: row.response_line || null,
       reply_error: row.reply_error || null,
       cure_status: finalStatus,

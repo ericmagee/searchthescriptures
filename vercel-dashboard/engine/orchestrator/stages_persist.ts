@@ -1780,15 +1780,27 @@ export function dedupeEnforcerLogRows(rows: EnforcerLogEntry[]): EnforcerLogEntr
     const itemTag = out.item ? `, item ${out.item}` : '';
     const tag = `row ${idx + 1} of the run log: seat ${out.seat}, kind ${out.kind}, rule ${out.rule}${itemTag}`;
     const isRetryAuditRow = /-RETRY$/i.test(String(out.rule || ''));
+    // Catch 4: compare full uncut text (via `*_full_md5` when a log field was cut) BEFORE deduping
+    // so two distinct prompts sharing the same leading 4000 chars never falsely collapse to `[SAME ...]`.
+    const promptFullMd5 = typeof out.prompt_sent_full_md5 === 'string' && out.prompt_sent_full_md5.trim()
+      ? out.prompt_sent_full_md5.trim()
+      : null;
+    const replyFullMd5 = typeof out.full_reply_full_md5 === 'string' && out.full_reply_full_md5.trim()
+      ? out.full_reply_full_md5.trim()
+      : null;
+    delete out.prompt_sent_full_md5;
+    delete out.full_reply_full_md5;
     if (!isRetryAuditRow && typeof out.prompt_sent === 'string' && out.prompt_sent.length >= 2000) {
-      const prev = seenPrompt.get(out.prompt_sent);
+      const pKey = promptFullMd5 ? `md5:${promptFullMd5}` : out.prompt_sent;
+      const prev = seenPrompt.get(pKey);
       if (prev) out.prompt_sent = `[SAME prompt_sent AS ${prev}]`;
-      else seenPrompt.set(out.prompt_sent, tag);
+      else seenPrompt.set(pKey, tag);
     }
     if (!isRetryAuditRow && typeof out.full_reply === 'string' && out.full_reply.length >= 2000) {
-      const prev = seenReply.get(out.full_reply);
+      const rKey = replyFullMd5 ? `md5:${replyFullMd5}` : out.full_reply;
+      const prev = seenReply.get(rKey);
       if (prev) out.full_reply = `[SAME full_reply AS ${prev}]`;
-      else seenReply.set(out.full_reply, tag);
+      else seenReply.set(rKey, tag);
     }
     return out;
   });
