@@ -1115,3 +1115,77 @@ test('O7L-7 (WALL-17759..17769): F1 shared coerceLinksToObject, F2/note/17766 #2
     assert.equal(sortBypassBlocked.facts[0].terra_c?.no_row_laid, undefined);
   }
 });
+
+test('O7L-8 (WALL-17786 F1): stored Order 7 sort with NO ROW LAID item is reused cleanly with 0 LLM calls on both sides', async () => {
+  const topic = 'Did Jesus have a biological father?';
+  const bothNotStated: Array<{ side: 'DEFENDER' | 'CHALLENGER'; fact: string; reason: string }> = [
+    { side: 'DEFENDER', fact: 'that Joseph lived in Bethlehem before marriage', reason: '' },
+    { side: 'CHALLENGER', fact: 'that Mary was of the house of David', reason: '' },
+  ];
+  const sortBuilt = buildUserPromptOrder7Sort(topic, bothNotStated);
+  const noRowItem = (num: number, person: string): Order7SortItem => ({
+    num,
+    sort: 'LINE',
+    person,
+    layers: { l1: 'NOT LAID', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'NOT LAID' },
+    note: 'Sorted by words of the fact because no row was laid.',
+  });
+  const storedSort = evaluateOrder7SortAgreement({
+    topic,
+    factsHash: sortBuilt.factsHash,
+    orderedFacts: sortBuilt.orderedFacts,
+    terraCStatus: 'OK',
+    terraDStatus: 'OK',
+    terraCItems: [noRowItem(1, 'Joseph'), noRowItem(2, 'Mary')],
+    terraDItems: [noRowItem(1, 'Joseph'), noRowItem(2, 'Mary')],
+    enforceLayers: true,
+  });
+  assert.equal(storedSort.status, 'COMPLETED');
+  assert.equal(storedSort.layers_enforced, true);
+  assert.equal(storedSort.facts[0].terra_c?.no_row_laid, true);
+  assert.equal(storedSort.facts[1].terra_d?.no_row_laid, true);
+
+  const cp = {
+    run_token: 'ODV1-o7l-f1-reuse',
+    request: { topic },
+    rounds: SAMPLE_ROUNDS,
+    assume_check: {
+      skipped: false,
+      both_not_stated: bothNotStated,
+    },
+  } as unknown as DebateCheckpoint;
+  const cfg: BadTestimonyDashboardConfig = resolveBadTestimonyDashboardConfig({
+    order7Enabled: true,
+    order7LayersEnforcementEnabled: true,
+  });
+  const prevDash: BadTestimonyDashboardState = {
+    enabled: true,
+    order7_posture: {
+      terra_c_accepted: true,
+      terra_d_accepted: true,
+      terra_c_messages: [],
+      terra_d_messages: [],
+    },
+    order7_sort: storedSort,
+  };
+  let llmCalls = 0;
+  const res = await runOrder7AfterRound4({
+    cp,
+    transports: makeTransports(async stage => {
+      llmCalls++;
+      throw new Error(`Expected 0 LLM calls on cached NO ROW LAID sort, got ${stage}`);
+    }),
+    cfg,
+    prevDash,
+    keystoneGrantsEntries: [],
+    rounds: SAMPLE_ROUNDS,
+    addedCosts: [],
+    warnings: [],
+    readingNotes: [],
+    entryReadingRun: true,
+  });
+  assert.equal(llmCalls, 0, 'Stored sort with NO ROW LAID items must be reused with 0 LLM calls');
+  assert.equal(res.order7Sort?.status, 'COMPLETED');
+  assert.equal(res.order7Sort?.facts[0].terra_c?.no_row_laid, true);
+  assert.equal(res.order7Sort?.facts[1].terra_d?.no_row_laid, true);
+});

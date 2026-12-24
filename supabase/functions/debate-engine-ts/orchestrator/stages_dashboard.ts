@@ -3309,11 +3309,13 @@ export async function runOrder7PostureAndSort(params: {
             !f.terra_c ||
             f.terra_c.sort !== 'LINE' ||
             f.terra_c.not_entered_no_layers === true ||
+            f.terra_c.no_row_laid === true ||
             hasValidOrder7Layers(f.terra_c.layers, { allowNoRow });
           const dOk =
             !f.terra_d ||
             f.terra_d.sort !== 'LINE' ||
             f.terra_d.not_entered_no_layers === true ||
+            f.terra_d.no_row_laid === true ||
             hasValidOrder7Layers(f.terra_d.layers, { allowNoRow });
           return cOk && dOk;
         })))
