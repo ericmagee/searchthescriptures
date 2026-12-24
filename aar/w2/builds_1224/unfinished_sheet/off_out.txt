@@ -1,0 +1,17 @@
+SAME      sheet whole, statements ON , reply stored retry: 0 calls, 6995746 characters
+SAME      sheet whole, statements ON , reply empty lists: 0 calls, 6995746 characters
+SAME      sheet whole, statements ON , reply not json: 0 calls, 6995746 characters
+SAME      sheet whole, statements ON , reply call fails: 0 calls, 6995746 characters
+SAME      sheet whole, statements OFF, reply stored retry: 0 calls, 6995743 characters
+SAME      sheet whole, statements OFF, reply empty lists: 0 calls, 6995743 characters
+SAME      sheet whole, statements OFF, reply not json: 0 calls, 6995743 characters
+SAME      sheet whole, statements OFF, reply call fails: 0 calls, 6995743 characters
+SAME      sheet terra, statements ON , reply stored retry: 1 calls, 6788470 characters
+SAME      sheet terra, statements ON , reply empty lists: 1 calls, 6747305 characters
+SAME      sheet terra, statements ON , reply not json: 1 calls, 6738083 characters
+SAME      sheet terra, statements ON , reply call fails: 1 calls, 6742088 characters
+SAME      sheet terra, statements OFF, reply stored retry: 1 calls, 8077894 characters
+SAME      sheet terra, statements OFF, reply empty lists: 1 calls, 8073825 characters
+SAME      sheet terra, statements OFF, reply not json: 1 calls, 8071487 characters
+SAME      sheet terra, statements OFF, reply call fails: 1 calls, 8075632 characters
+ALL SAME
