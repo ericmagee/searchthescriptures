@@ -9139,6 +9139,7 @@ function isSubstantiveL2Clause(raw: string): boolean {
 function collectLaidVersesAndMetaInRounds(
   sideRounds: Array<string | null | undefined>,
   pressedVerse: string | null | undefined,
+  includePressLines = true,
 ): LaidVerseDetailsInRounds {
   const targetRefs = extractAllCanonicalKjvRefs(String(pressedVerse || ''));
   if (!targetRefs.length) {
@@ -9185,9 +9186,9 @@ function collectLaidVersesAndMetaInRounds(
     };
     for (const rawLine of String(roundText).split(/\r?\n/)) {
       const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-\u2022]+\s*)+/, '').trim();
-      // Draft 7 s3.1 (#5992 / #5993 / WALL-17746 #3): per-line `-- MEANS:` press-line extraction
-      // (scoped strictly to the lead ref before `-- MEANS:` so adjacent press lines never bleed).
-      const meansIdx = cleanLine.search(/--\s*MEANS\s*:/i);
+      // Draft 7 s3.1 (#5992 / #5993 / WALL-17746 #3 / WALL-17782 F-A): per-line `-- MEANS:` press-line
+      // extraction is gated strictly behind `includePressLines` so switch-OFF matches live `d22cc7e2e`.
+      const meansIdx = includePressLines ? cleanLine.search(/--\s*MEANS\s*:/i) : -1;
       if (meansIdx > 0) {
         if (inTarget) {
           flushBlock();
@@ -9256,7 +9257,11 @@ function collectLaidVersesForAnswerCheckInRounds(
   sideRounds: Array<string | null | undefined>,
   pressedVerse: string | null | undefined,
 ): string[] {
-  return collectLaidVersesAndMetaInRounds(sideRounds, pressedVerse).laid;
+  return collectLaidVersesAndMetaInRounds(
+    sideRounds,
+    pressedVerse,
+    judgesWeighFirstOverrideEnabled(),
+  ).laid;
 }
 
 /**

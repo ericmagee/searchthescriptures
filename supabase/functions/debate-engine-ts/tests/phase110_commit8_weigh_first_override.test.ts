@@ -16,7 +16,10 @@ import {
   toPlainEnglishV3Fault,
   validateConcedeAnswersVsAcknowledgment,
 } from '../core/bad_testimony_dashboard.ts';
-import { extractLaidRowsAtVerse } from '../core/panel_pipeline.ts';
+import {
+  extractLaidRowsAtVerse,
+  extractLaidVersesForAnswerCheckAndComputeOmitted,
+} from '../core/panel_pipeline.ts';
 import {
   applyJudgeOversightAnswers,
   applyReconsiderationAndOversight,
@@ -1876,4 +1879,205 @@ test('C8-10: #6017 delta checks -- missed_half on UNFOOTED/overlapping/off-colli
     kjvMap,
   );
   assert.equal(dOffColOk.length, 0, 'Off-collision MISSES with real missed_half + Psalm 132:11 passes cleanly');
+});
+
+test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check laid-verse reader and downgraded collision break fields on BOTH sides', () => {
+  const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
+  const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  try {
+    // --- F-A: extractLaidVersesForAnswerCheckAndComputeOmitted skips `-- MEANS:` press lines when switch OFF ---
+    const pressRounds = {
+      CR2: [
+        '1. Acts 2:30 "of the fruit of his loins, according to the flesh" -- MEANS: [L2] osphys (G3751) loins [L3] 2 Samuel 7:12 "which shall proceed out of thy bowels" | PROVEN',
+      ].join('\n'),
+      DR2: [
+        '1. Matthew 1:25 "And knew her not till she had brought forth her firstborn son" -- MEANS: [L2] ginosko (G1097) know [L3] Luke 1:34 "seeing I know not a man" | PROVEN',
+      ].join('\n'),
+      CR3: '',
+      DR3: '',
+      CR4: '',
+      DR4: '',
+    };
+
+    delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
+    delete process.env.JUDGES_LAYERS_RULE_ENABLED;
+    const defOff = extractLaidVersesForAnswerCheckAndComputeOmitted(pressRounds, 'DEFENDER', 'Acts 2:30', '');
+    const chalOff = extractLaidVersesForAnswerCheckAndComputeOmitted(pressRounds, 'CHALLENGER', 'Matthew 1:25', '');
+    assert.deepEqual(defOff.laid_verses, [], 'F-A switch OFF: Defender press-line-only verse must return [] like live d22cc7e2e');
+    assert.deepEqual(chalOff.laid_verses, [], 'F-A switch OFF: Challenger press-line-only verse must return [] like live d22cc7e2e');
+
+    process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = 'true';
+    process.env.JUDGES_LAYERS_RULE_ENABLED = 'true';
+    const defOn = extractLaidVersesForAnswerCheckAndComputeOmitted(pressRounds, 'DEFENDER', 'Acts 2:30', '');
+    const chalOn = extractLaidVersesForAnswerCheckAndComputeOmitted(pressRounds, 'CHALLENGER', 'Matthew 1:25', '');
+    assert.ok(defOn.laid_verses.includes('2 Samuel 7:12'), 'F-A switch ON: Defender press line [L3] row is read');
+    assert.ok(chalOn.laid_verses.includes('Luke 1:34'), 'F-A switch ON: Challenger press line [L3] row is read');
+
+    // --- F-B: applyTempLayerStatementReply keeps break fields on UNDERDETERMINED when switch OFF (both sides, direct + coupled) ---
+    const makeBaseLedger = (): VerdictLedger => ({
+      links: [
+        { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+        { id: 'D2', side: 'DEFENDER', status: 'STANDS' },
+        { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+        { id: 'C2', side: 'CHALLENGER', status: 'STANDS' },
+      ],
+      answer_checks: [],
+      collisions: [
+        {
+          id: 'P1',
+          def_link: 'D1',
+          chal_link: null,
+          verse: 'Matthew 1:19',
+          grade: 'DEFENDER_LINK_BROKEN',
+          pressed_verse: 'Matthew 1:19 "being a just man"',
+          quoted_answer: 'spared her social shame',
+          why_not_fit: 'prior defender break reason',
+          layers: { l1: 'Matthew 1:19 "being a just man"', l3: 'Hebrews 6:6 "open shame"', l4: 'prior def' },
+        },
+        {
+          id: 'P2',
+          def_link: 'D1',
+          chal_link: null,
+          verse: 'Matthew 1:24',
+          grade: 'DEFENDER_LINK_BROKEN',
+          pressed_verse: 'Matthew 1:24 "took unto him his wife"',
+          quoted_answer: 'took unto him his wife',
+          why_not_fit: 'prior coupled defender break reason',
+          layers: { l1: 'Matthew 1:24 "took unto him his wife"', l3: 'Matthew 1:18 "before they came together"', l4: 'prior coupled def' },
+        },
+        {
+          id: 'P3',
+          def_link: null,
+          chal_link: 'C1',
+          verse: 'Luke 1:34',
+          grade: 'CHALLENGER_LINK_BROKEN',
+          pressed_verse: 'Luke 1:34 "seeing I know not a man"',
+          quoted_answer: 'permanent celibacy vow',
+          why_not_fit: 'prior challenger break reason',
+          layers: { l1: 'Luke 1:34 "seeing I know not a man"', l3: 'Luke 1:31 "thou shalt conceive"', l4: 'prior chal' },
+        },
+        {
+          id: 'P4',
+          def_link: null,
+          chal_link: 'C1',
+          verse: 'Luke 1:31',
+          grade: 'CHALLENGER_LINK_BROKEN',
+          pressed_verse: 'Luke 1:31 "thou shalt conceive"',
+          quoted_answer: 'thou shalt conceive',
+          why_not_fit: 'prior coupled challenger break reason',
+          layers: { l1: 'Luke 1:31 "thou shalt conceive"', l3: 'Luke 1:34 "seeing I know not a man"', l4: 'prior coupled chal' },
+        },
+      ],
+    });
+    const fbRounds = {
+      CR3: [
+        'ANSWER: Matthew 1:19\n[L1] Matthew 1:19 "being a just man"\n[L3] Hebrews 6:6 "open shame"\n[L4] spared her social shame',
+        'ANSWER: Matthew 1:24\n[L1] Matthew 1:24 "took unto him his wife"\n[L3] Matthew 1:18 "before they came together"\n[L4] took unto him his wife',
+      ].join('\n\n'),
+      DR3: [
+        'ANSWER: Luke 1:34\n[L1] Luke 1:34 "seeing I know not a man"\n[L3] Luke 1:31 "thou shalt conceive"\n[L4] permanent celibacy vow',
+        'ANSWER: Luke 1:31\n[L1] Luke 1:31 "thou shalt conceive"\n[L3] Luke 1:34 "seeing I know not a man"\n[L4] thou shalt conceive',
+      ].join('\n\n'),
+    };
+    const fbChecklist = {
+      defender_links: [
+        { id: 'D1', side: 'DEFENDER' as const, num: 1, claim: 'D1', is_keystone: true },
+        { id: 'D2', side: 'DEFENDER' as const, num: 2, claim: 'D2', is_keystone: false },
+      ],
+      challenger_links: [
+        { id: 'C1', side: 'CHALLENGER' as const, num: 1, claim: 'C1', is_keystone: true },
+        { id: 'C2', side: 'CHALLENGER' as const, num: 2, claim: 'C2', is_keystone: false },
+      ],
+      pressed_verses: [],
+      collisions: [
+        { id: 'P1', target_side: 'DEFENDER' as const, def_link: 'D1', chal_link: null, premise: 1, verse: 'Matthew 1:19', verses: ['Matthew 1:19'] },
+        { id: 'P2', target_side: 'DEFENDER' as const, def_link: 'D1', chal_link: null, premise: 2, verse: 'Matthew 1:24', verses: ['Matthew 1:24'] },
+        { id: 'P3', target_side: 'CHALLENGER' as const, def_link: null, chal_link: 'C1', premise: 1, verse: 'Luke 1:34', verses: ['Luke 1:34'] },
+        { id: 'P4', target_side: 'CHALLENGER' as const, def_link: null, chal_link: 'C1', premise: 2, verse: 'Luke 1:31', verses: ['Luke 1:31'] },
+      ],
+    };
+    const fbTargets = [
+      { id: 'P1', kind: 'collision' as const, side: 'DEFENDER' as const, first_grade: 'DEFENDER_LINK_BROKEN', verse: 'Matthew 1:19' },
+      { id: 'P3', kind: 'collision' as const, side: 'CHALLENGER' as const, first_grade: 'CHALLENGER_LINK_BROKEN', verse: 'Luke 1:34' },
+    ];
+    const fbReply = {
+      statements: [
+        {
+          id: 'P1',
+          grade: 'UNDERDETERMINED',
+          quoted_answer: 'NONE',
+          layers: { l1: 'Matthew 1:19 "being a just man"', l3: 'Hebrews 6:6 "open shame"', l4: 'Both sides keep rows open.' },
+          reason: 'Revising P1 to UNDERDETERMINED.',
+        },
+        {
+          id: 'P3',
+          grade: 'UNDERDETERMINED',
+          quoted_answer: 'NONE',
+          layers: { l1: 'Luke 1:34 "seeing I know not a man"', l3: 'Luke 1:31 "thou shalt conceive"', l4: 'Both sides keep rows open.' },
+          reason: 'Revising P3 to UNDERDETERMINED.',
+        },
+      ],
+      coupled_changes: {
+        collisions: [
+          {
+            id: 'P2',
+            grade: 'UNDERDETERMINED',
+            layers: { l1: 'Matthew 1:24 "took unto him his wife"', l3: 'Matthew 1:18 "before they came together"', l4: 'Coupled P2 stays open.' },
+            reason: 'Coupled P2 revised.',
+          },
+          {
+            id: 'P4',
+            grade: 'UNDERDETERMINED',
+            layers: { l1: 'Luke 1:31 "thou shalt conceive"', l3: 'Luke 1:34 "seeing I know not a man"', l4: 'Coupled P4 stays open.' },
+            reason: 'Coupled P4 revised.',
+          },
+        ],
+      },
+    };
+
+    // Switch OFF: pressed_verse, quoted_answer, why_not_fit MUST remain preserved on all 4 downgraded collisions
+    delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
+    delete process.env.JUDGES_LAYERS_RULE_ENABLED;
+    const resOff = applyTempLayerStatementReply({
+      seat: 'spark',
+      ledger: makeBaseLedger(),
+      targets: fbTargets,
+      targetVerses: ['Matthew 1:19', 'Matthew 1:24', 'Luke 1:34', 'Luke 1:31'],
+      rawReply: JSON.stringify(fbReply),
+      rounds: fbRounds,
+      checklist: fbChecklist,
+    });
+    for (const id of ['P1', 'P2', 'P3', 'P4']) {
+      const c = resOff.ledger.collisions.find(x => x.id === id)!;
+      assert.equal(c.grade, 'UNDERDETERMINED', `F-B OFF ${id} grade changed`);
+      assert.ok(c.pressed_verse, `F-B OFF ${id} must preserve pressed_verse like live d22cc7e2e`);
+      assert.ok(c.quoted_answer, `F-B OFF ${id} must preserve quoted_answer like live d22cc7e2e`);
+      assert.ok(c.why_not_fit, `F-B OFF ${id} must preserve why_not_fit like live d22cc7e2e`);
+    }
+
+    // Switch ON: pressed_verse, quoted_answer, why_not_fit MUST be cleared on all 4 downgraded collisions
+    process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = 'true';
+    process.env.JUDGES_LAYERS_RULE_ENABLED = 'true';
+    const resOn = applyTempLayerStatementReply({
+      seat: 'spark',
+      ledger: makeBaseLedger(),
+      targets: fbTargets,
+      targetVerses: ['Matthew 1:19', 'Matthew 1:24', 'Luke 1:34', 'Luke 1:31'],
+      rawReply: JSON.stringify(fbReply),
+      rounds: fbRounds,
+      checklist: fbChecklist,
+    });
+    for (const id of ['P1', 'P2', 'P3', 'P4']) {
+      const c = resOn.ledger.collisions.find(x => x.id === id)!;
+      assert.equal(c.grade, 'UNDERDETERMINED', `F-B ON ${id} grade changed`);
+      assert.equal(c.pressed_verse, undefined, `F-B ON ${id} clears stale pressed_verse`);
+      assert.equal(c.quoted_answer, undefined, `F-B ON ${id} clears stale quoted_answer`);
+      assert.equal(c.why_not_fit, undefined, `F-B ON ${id} clears stale why_not_fit`);
+    }
+  } finally {
+    if (prevWf === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
+    else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
+    if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
+    else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+  }
 });

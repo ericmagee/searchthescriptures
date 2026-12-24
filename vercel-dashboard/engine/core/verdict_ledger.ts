@@ -6144,7 +6144,8 @@ export function applyTempLayerStatementReply(params: {
             delete col.rows_answered;
           }
           delete col.weigh_first_lacks;
-          if (normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') {
+          const weighFirstOn = judgesWeighFirstOverrideEnabled();
+          if (!weighFirstOn || normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') {
             if (item.pressed_verse) col.pressed_verse = item.pressed_verse;
             if (!qCheck.isNone && qCheck.cleanedQuote) col.quoted_answer = qCheck.cleanedQuote;
             if (item.why_not_fit) col.why_not_fit = item.why_not_fit;
@@ -6306,7 +6307,8 @@ export function applyTempLayerStatementReply(params: {
       delete targetCol.rows_answered;
     }
     delete targetCol.weigh_first_lacks;
-    if (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') {
+    const weighFirstOn = judgesWeighFirstOverrideEnabled();
+    if (!weighFirstOn || normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') {
       if (cc.pressed_verse) targetCol.pressed_verse = cc.pressed_verse;
       if (cc.quoted_answer) {
         const cleanedCcQuote = stripRoundTagForQuoteMatch(cc.quoted_answer);

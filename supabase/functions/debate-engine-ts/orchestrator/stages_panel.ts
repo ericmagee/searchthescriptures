@@ -9198,7 +9198,8 @@ async function applyV2ViolationReplyToSeat(
             delete target.rows_answered;
           }
           delete target.weigh_first_lacks;
-          if (item.grade === 'DEFENDER_LINK_BROKEN' || item.grade === 'CHALLENGER_LINK_BROKEN') {
+          const weighFirstOn = judgesWeighFirstOverrideEnabled();
+          if (!weighFirstOn || item.grade === 'DEFENDER_LINK_BROKEN' || item.grade === 'CHALLENGER_LINK_BROKEN') {
             if (item.pressed_verse) target.pressed_verse = item.pressed_verse;
             if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
             if (item.why_not_fit) target.why_not_fit = item.why_not_fit;
