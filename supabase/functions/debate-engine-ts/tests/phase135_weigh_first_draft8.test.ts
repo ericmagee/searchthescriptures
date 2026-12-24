@@ -1325,3 +1325,71 @@ test('P135-9: W4 WALL-18153 F1, F2, F3 repairs + all 6 W4 free cases for BOTH si
     );
   }
 });
+
+test('P135-10: W4 WALL-18185 item 4 a) gloss on the same line as its [L1] is footing for that verse, for BOTH sides', () => {
+  // Line forms copied from stored rounds: Run 70 [DR3] and Run 68 [CR2] (plain), Run 74 [CR2] (bulleted, bold).
+  const plain =
+    '[L1] Matthew 1:16 "of whom was born Jesus". [L2] *gennaō* (G1080) "to procreate (properly, of the father, but by extension of the mother)". [L3] John 3:6; Luke 3:23 "as was supposed". [L4] Inference.';
+  const bold =
+    '- **[L1]** Matthew 1:16: "of whom was born Jesus". **[L2]** gennaō (G1080, "to procreate (properly, of the father, but by extension of the mother)"). **[L3]** John 3:6: "born of the flesh". **[L4]** Inference.';
+  const kjvMap = new Map<string, string>([
+    ['Matthew 1:16', 'And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.'],
+    ['John 3:6', 'That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.'],
+  ]);
+  const gloss = 'to procreate (properly, of the father';
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    const own = side === 'DEFENDER' ? 'CR2' : 'DR2';
+    const other = side === 'DEFENDER' ? 'DR2' : 'CR2';
+    const otherText = '[L1] Matthew 1:16 "the husband of Mary".\n[L3] John 3:6\n[L4] Inference.';
+    const run = (line: string, row: string, words: string, glossLaidBy: string = own) => {
+      const cl: CanonicalChecklist = {
+        defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, is_keystone: true, claim: 'x' }],
+        challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, is_keystone: true, claim: 'y' }],
+        pressed_verses: [],
+        collisions: [
+          {
+            id: 'P1',
+            target_side: side,
+            def_link: side === 'DEFENDER' ? 'D1' : null,
+            chal_link: side === 'CHALLENGER' ? 'C1' : null,
+            premise: 1,
+            verse: 'Matthew 1:16',
+            verses: ['Matthew 1:16'],
+            laid_rows_by_verse: { 'Matthew 1:16': { defender: [], challenger: [] } },
+          },
+        ],
+      };
+      const meaning = (s: 'DEFENDER' | 'CHALLENGER') => ({
+        side: s,
+        meaning: 'What the verse states.',
+        footing: [
+          s === side
+            ? { row, layer: 'L2' as const, words, link: 'The word stands in the verse.' }
+            : { row: 'Matthew 1:16', layer: 'L1' as const, words: 'the husband of Mary', link: 'Stated there.' },
+        ],
+        ruling: 'AGREES' as const,
+      });
+      return validateWeighFirstCollision(
+        {
+          id: 'P1',
+          def_link: side === 'DEFENDER' ? 'D1' : null,
+          chal_link: side === 'CHALLENGER' ? 'C1' : null,
+          verse: 'Matthew 1:16',
+          grade: 'UNDERDETERMINED',
+          meanings: [meaning('DEFENDER'), meaning('CHALLENGER')],
+          both_agree: 'Both stand on the text of Matthew 1:16.',
+        } as any,
+        { [glossLaidBy]: line, [glossLaidBy === own ? other : own]: otherText },
+        cl,
+        kjvMap,
+      );
+    };
+    for (const line of [plain, bold]) {
+      assert.deepEqual(run(line, 'Matthew 1:16 gennaō (G1080)', gloss), [], `${side}: gloss laid on the [L1] line passes`);
+      assert.ok(run(line, 'John 3:6', gloss).length > 0, `${side}: a verse named only in [L3] does not take the gloss`);
+      assert.ok(run(line, 'Matthew 1:16', 'a gloss never laid').length > 0, `${side}: a gloss never laid goes back`);
+      assert.ok(run(line, 'Matthew 1:16', gloss, other).length > 0, `${side}: a gloss only the other side laid goes back`);
+      assert.ok(run(line, 'Matthew 1:16', 'born of the flesh').length > 0, `${side}: text of a later layer is not a gloss`);
+    }
+  }
+});

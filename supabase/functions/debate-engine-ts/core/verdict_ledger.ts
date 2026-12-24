@@ -3051,6 +3051,12 @@ function collectSideL2LinesTextForVerse(
       const isL2Start = /^(?:#+\s*|[*_`>\-\u2022]+\s*)*\[L2\]/i.test(trimmed);
       if (isL1Start) {
         activeL1MatchesTarget = lineHasTargetRef(trimmed);
+        // W4 WALL-18185 item 4 a): a gloss written on the same line as its [L1] is that side's [L2] text for the verse.
+        // The verse must stand before the [L2] on this line; a verse named only in [L3] or [L4] does not take the gloss.
+        const sameLineL2 = trimmed.match(/\[L2\]([\s\S]*?)(?=\s*(?:\||\[L[134]\]|$))/i);
+        if (sameLineL2 && lineHasTargetRef(trimmed.slice(0, sameLineL2.index ?? 0))) {
+          matched.push(sameLineL2[0]);
+        }
         continue;
       }
       if (isL2Start) {
