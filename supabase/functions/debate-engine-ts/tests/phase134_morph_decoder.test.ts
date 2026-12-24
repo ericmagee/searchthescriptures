@@ -99,6 +99,14 @@ test('P134-3: Hebrew (H...) and Aramaic (A...) OSHB/TAHOT codes decode cleanly w
     ['HTd/Aamsa', 'hebrew', 'definite article + adjective, masculine, singular, absolute (HTd/Aamsa)'],
     ['HPp3ms', 'hebrew', 'personal pronoun, third person, masculine, singular (HPp3ms)'],
     ['HVhc', 'hebrew', 'verb, Hiphil, infinitive construct (HVhc)'],
+    ['HVpcc', 'hebrew', 'verb, Piel, infinitive construct (HVpcc)'],
+    ['HR/Vqcc', 'hebrew', 'preposition + verb, Qal, infinitive construct (HR/Vqcc)'],
+    [
+      'HR/Vqcc/Sp3ms',
+      'hebrew',
+      'preposition + verb, Qal, infinitive construct + pronominal suffix, third person, masculine, singular (HR/Vqcc/Sp3ms)',
+    ],
+    ['HVqaa', 'hebrew', 'verb, Qal, infinitive absolute (HVqaa)'],
     [
       'AVqrmsa',
       'aramaic',
@@ -141,4 +149,8 @@ test('P134-4: Safe fallback never throws or guesses on empty or unknown tokens',
     assert.equal(res.language, 'unknown');
     assert.equal(res.plain, stripMorphMetadata(raw));
   }
+});
+
+test('P134-5 (WALL-18271 B 5): an infinitive with a state letter that differs from its own form stays a bare code', () => {
+  for (const code of ['HVqca', 'HVqac', 'HVqccc']) assert.equal(decodeMorph(code).ok, false, code);
 });

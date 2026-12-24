@@ -568,7 +568,8 @@ function decodeOshbSegment(seg: string, lang: 'hebrew' | 'aramaic'): string | nu
     if (conjKey === 'r' || conjKey === 's') {
       if (rest.length > 0 && !decodeOshbGns(rest, out)) return null;
     } else if (conjKey === 'a' || conjKey === 'c') {
-      if (rest.length > 0) return null;
+      // `original_words` repeats the state after an infinitive (`Vqcc`, `Vqaa`): the same letter only.
+      if (rest.length > 0 && rest !== conjKey) return null;
     } else {
       if (rest.length > 0 && !decodeOshbPgn(rest, out)) return null;
     }
