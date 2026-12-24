@@ -143,7 +143,12 @@ test('LR-2: Final Oversight and grants messages carry the rule only when the swi
 });
 
 test('LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 and Central Enforcer', () => {
-  const nv = { l1: 'NO VERSE "x" [CR1]', links: { l1: 'The quoted round words carry it.' }, l4: 'q' };
+  const nv = {
+    l1: 'NO VERSE "The Defender narrowed the claim" [CR1]',
+    l3: '[CR2] "The Defender later restated the claim"',
+    links: { l1: 'The CR1 words show the opening.', l3: 'The CR2 words show the change.' },
+    l4: 'q',
+  };
   assert.deepEqual(
     listDecisionsWithoutLayers({
       entries: [
@@ -222,7 +227,7 @@ test('LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 
 test('LR-4: a grants reply with LAYERS lines parses to the same entries, and a missing line is named', () => {
   const g = 'GRANT-LEDGER: DEFENDER -- [CR2] -- GRANT -- "I grant that he is of David" -- grants the seed of David';
   const l =
-    'LAYERS: [L1] NO VERSE | [L2] NOT LAID | [L3] "I grant that he is of David" [CR2] | [LINKS] its own words grant it | [L4] a grant';
+    'LAYERS: [L1] NO VERSE [CR2] "I grant that he is of David" | [L2] NOT LAID | [L3] [DR1] "Christ is of David according to the flesh" | [LINKS] L1: CR2 words grant it. L3: DR1 words state the point granted. | [L4] a grant';
   assert.deepEqual(
     parseMidDebateGrantsReply(`${g}\n${l}\n${g.replace('CR2', 'CR3')}`),
     parseMidDebateGrantsReply(`${g}\n${g.replace('CR2', 'CR3')}`),

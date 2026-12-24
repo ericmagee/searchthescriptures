@@ -1,3 +1,5 @@
+import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
+
 /**
  * Layers on every decision: readers' and enforcers' half (WALL-17360, WALL-17470, WALL-17475 C/D/E;
  * text `668d4806e:fairjudge/w1/next_test/layers_rule_w1_d4.md`, 130-character form).
@@ -12,7 +14,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130 =
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
   'A layer marked NOT LAID has no link.\n' +
   '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
-  'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote the words of the record with their round tag; `l4` then stands on those quoted words.\n' +
+  'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote those words with their round tag. `l3` holds other words of the record, quoted with their round tag, or a supporting verse, whole. `links` holds one sentence for each. `l4` stands on both.\n' +
   'A decision without layers is recorded as a violation.';
 
 /**
@@ -58,6 +60,10 @@ export const READERS_LAYERS_ENDING_CONSEQUENCE =
 export const ENFORCERS_LAYERS_ENDING_CONSEQUENCE =
   'A decision without layers is sent back once. After that, a decision without layers is not entered.';
 
+/** Verbatim W1 Draft 1 (`b14c60650:fairjudge/w1/noverse/noverse_words_w1_d1.md` Section 2) Grants-list form line. */
+export const GRANTS_LAYERS_FORM_LINE =
+  'LAYERS: [L1] <verse whole, or NO VERSE and the quoted words of the record with their round tag> | [L2] <word, or NOT LAID> | [L3] <verses whole, or other quoted words of the record with their round tag> | [LINKS] L1: <the link from [L1] to your decision> L2: <the link from [L2] to your decision> L3: <the link from [L3] to your decision> | [L4] <your decision>';
+
 /** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). */
 export function buildLayersSendBackPrompt(ids: string[]): string {
   return (
@@ -66,6 +72,14 @@ export function buildLayersSendBackPrompt(ids: string[]): string {
     'Do not add, change or take back a decision. Quote only what the record or the served sheet holds. ' +
     'Where you cannot give them, write NONE for that ID.'
   );
+}
+
+/**
+ * Grants-list layers send-back prompt (`WALL-17898 #2`, `WALL-17900 #4`):
+ * reprints the flat `LAYERS:` form line for the Grants list ONLY (JSON callers keep `buildLayersSendBackPrompt`).
+ */
+export function buildGrantsLayersSendBackPrompt(ids: string[]): string {
+  return `${buildLayersSendBackPrompt(ids)}\n${GRANTS_LAYERS_FORM_LINE}`;
 }
 
 /**
@@ -213,7 +227,7 @@ const GRANTS_EDITS: Array<[string, string]> = [
   [
     'If neither side made any explicit grant',
     'Under each GRANT-LEDGER line write one more line, the layers of that decision, in this exact format:\n' +
-      'LAYERS: [L1] <verse whole, or NO VERSE> | [L2] <word, or NOT LAID> | [L3] <verses whole, or the words of the record with their round tag> | [LINKS] <one sentence for each layer shown> | [L4] <your decision>\n' +
+      `${GRANTS_LAYERS_FORM_LINE}\n` +
       `${RULE_BLOCK('')}If neither side made any explicit grant`,
   ],
   [
@@ -398,6 +412,71 @@ export function coerceLinksToObject(rawLinks: unknown): Record<string, string> |
   return Object.keys(out).length > 0 ? out : null;
 }
 
+/**
+ * Normalizes a quoted span for `NO VERSE` two-quote distinctness checks (`WALL-17897 #2`, `WALL-17900 #2`):
+ * strips round tags (`[CR1]`..`[DR4]`), smart/straight quotes, punctuation, and collapses whitespace.
+ */
+export function normalizeNoVerseQuoteText(raw: string): string {
+  return String(raw || '')
+    .replace(/\[?(?:CR|DR)[1-4]\]?/gi, ' ')
+    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201f\u2033]/g, '"')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function extractNoVerseQuotedSpans(seg: string): string[] {
+  const s = String(seg || '');
+  const dbl = [...s.matchAll(/["\u201c]([^"\u201c\u201d]{2,}?)["\u201d]/g)]
+    .map(m => normalizeNoVerseQuoteText(m[1]))
+    .filter(q => q.length >= 2);
+  if (dbl.length > 0) return dbl;
+  return [...s.matchAll(/(?:^|[\s(:|])['\u2018]([^'\u2018\u2019]{2,}?)['\u2019](?=$|[\s),.;:|])/g)]
+    .map(m => normalizeNoVerseQuoteText(m[1]))
+    .filter(q => q.length >= 2);
+}
+
+/**
+ * Checks whether `[L1]` and `[L3]` carry two genuinely distinct quoted texts (`WALL-17900 #2`):
+ * identical normalized text OR one quote standing whole inside the other counts as ONE quote (returns `false`).
+ */
+export function areDistinctNoVerseQuotes(l1Quotes: string[], l3Quotes: string[]): boolean {
+  const q1 = l1Quotes.map(normalizeNoVerseQuoteText).filter(q => q.length >= 2);
+  const q3 = l3Quotes.map(normalizeNoVerseQuoteText).filter(q => q.length >= 2);
+  if (q1.length === 0 || q3.length === 0) return false;
+  const joined1 = q1.join(' ');
+  const joined3 = q3.join(' ');
+  if (joined1 === joined3 || joined1.includes(joined3) || joined3.includes(joined1)) {
+    return false;
+  }
+  return q3.some(a => q1.every(b => a !== b && !a.includes(b) && !b.includes(a)));
+}
+
+const NO_VERSE_ROUND_TAG_RE = /\[?[CD]R[1-4]\]?/i;
+
+/**
+ * Validates two-lower-layer `NO VERSE` footing (`WALL-17897 #2`, `WALL-17900 #2`):
+ * - `[L1]` starts with `NO VERSE` AND carries quoted words + a round tag (`[CR1]`..`[DR4]`);
+ * - `[L3]` is substantive AND carries EITHER:
+ *   (a) a supporting canonical KJV verse (`Book Ch:V` outside the quotes + quoted words, no round tag required), OR
+ *   (b) a distinct quoted line of the record with its round tag (identical or substring quote rejected).
+ */
+function hasValidNoVerseTwoLayers(l1: string, l3: string): boolean {
+  if (!/^NO\s+VERSE\b/i.test(l1.trim())) return false;
+  if (!NO_VERSE_ROUND_TAG_RE.test(l1)) return false;
+  const l1Quotes = extractNoVerseQuotedSpans(l1);
+  if (l1Quotes.length === 0) return false;
+  if (!isSubstantiveLayerString(l3, true)) return false;
+  const l3Quotes = extractNoVerseQuotedSpans(l3);
+  if (l3Quotes.length === 0) return false;
+  const l3OutsideQuotes = l3.replace(/["\u201c][^"\u201c\u201d]*["\u201d]/g, ' ');
+  if (extractNormalizedVerseRefs(l3OutsideQuotes).length > 0) return true;
+  if (!NO_VERSE_ROUND_TAG_RE.test(l3)) return false;
+  return areDistinctNoVerseQuotes(l1Quotes, l3Quotes);
+}
+
 /** Single source of truth for checking whether a JSON decision's `layers` satisfies the four-layer rule. */
 export function hasValidDecisionLayers(
   rawLayers: unknown,
@@ -408,46 +487,61 @@ export function hasValidDecisionLayers(
   const v = (k: string) => {
     const val = l[k];
     if (typeof val === 'string') return val.trim();
-    if (Array.isArray(val)) return val.length > 0 ? JSON.stringify(val) : '';
+    if (Array.isArray(val)) {
+      if (val.length === 0) return '';
+      if (val.every(item => typeof item === 'string')) {
+        return val.map(item => String(item).trim()).filter(Boolean).join(' ');
+      }
+      return JSON.stringify(val);
+    }
     if (val && typeof val === 'object') return Object.keys(val as Record<string, unknown>).length > 0 ? JSON.stringify(val) : '';
     return '';
   };
   const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
   const shownLower = (s: string) => isSubstantiveLayerString(s, true);
   const shownProse = (s: string) => isSubstantiveLayerString(s, false);
-  const isNoVerse = noVerse(v('l1'));
+  const l1Val = v('l1');
+  const l3Val = v('l3');
+  const isNoVerse = noVerse(l1Val);
   const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(v(k)));
-  const quoted =
-    isNoVerse && /["\u201c]/.test(`${v('l1')}${v('l3')}`) && /\[?[CD]R[1-4]\]?/.test(`${v('l1')}${v('l3')}`);
-  const lowerOk = isNoVerse ? noVerseAllowed && quoted : shownLowerKeys.length >= 2;
+  const lowerOk = isNoVerse ? noVerseAllowed && hasValidNoVerseTwoLayers(l1Val, l3Val) : shownLowerKeys.length >= 2;
   if (!lowerOk || !shownProse(v('l4'))) return false;
 
-  // WALL-17702 A.2 + WALL-17733 item 2: coerce plain object OR explicitly L1/L2/L3-labelled
+  // WALL-17702 A.2 + WALL-17733 item 2 + WALL-17897 #2: coerce plain object OR explicitly L1/L2/L3-labelled
   // string/list into `{ l1, l2, l3 }`, and require a substantive (>=2 alnum, non-placeholder)
-  // sentence for EVERY shown lower layer (and `l1` whenever `isNoVerse && quoted`).
+  // sentence for EVERY shown lower layer (and both `l1` and `l3` whenever `isNoVerse`).
   const coercedLinks = coerceLinksToObject(l.links);
   if (!coercedLinks) return false;
   const requiredLinkKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
-    ? (Array.from(new Set(['l1', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
+    ? (Array.from(new Set(['l1', 'l3', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
     : shownLowerKeys;
   if (requiredLinkKeys.length === 0) return false;
   return requiredLinkKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
 }
 
-/** Validates a flat Mid-Debate Grants `LAYERS: [L1] ... | [L2] ... | [L3] ... | [LINKS] ... | [L4] ...` line. */
-function hasValidGrantLayers(
+/**
+ * Validates a flat Mid-Debate Grants `LAYERS: [L1] ... | [L2] ... | [L3] ... | [LINKS] ... | [L4] ...` line
+ * (`WALL-17897 #2/#3`, `WALL-17900 #2/#3`): reads `[LINKS]` via shared `coerceLinksToObject` and requires a
+ * substantive link for every lower layer shown (and both `l1` and `l3` on two-layer `NO VERSE`).
+ */
+export function hasValidGrantLayers(
   parsed: { l1: string; l2: string; l3: string; links: string; l4: string },
 ): boolean {
   const noVerse = (s: string) => /^NO VERSE\b/i.test(s);
   const shownLower = (s: string) => isSubstantiveLayerString(s, true);
   const shownProse = (s: string) => isSubstantiveLayerString(s, false);
   const isNoVerse = noVerse(parsed.l1);
-  const lower = [parsed.l1, parsed.l2, parsed.l3].filter(val => shownLower(val)).length;
-  const quoted =
-    isNoVerse &&
-    /["\u201c]/.test(`${parsed.l1}${parsed.l3}`) &&
-    /\[?[CD]R[1-4]\]?/.test(`${parsed.l1}${parsed.l3}`);
-  return shownProse(parsed.l4) && shownProse(parsed.links) && (isNoVerse ? quoted : lower >= 2);
+  const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(parsed[k]));
+  const lowerOk = isNoVerse ? hasValidNoVerseTwoLayers(parsed.l1, parsed.l3) : shownLowerKeys.length >= 2;
+  if (!lowerOk || !shownProse(parsed.l4)) return false;
+
+  const coercedLinks = coerceLinksToObject(parsed.links);
+  if (!coercedLinks) return false;
+  const requiredLinkKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
+    ? (Array.from(new Set(['l1', 'l3', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
+    : shownLowerKeys;
+  if (requiredLinkKeys.length === 0) return false;
+  return requiredLinkKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
 }
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(
