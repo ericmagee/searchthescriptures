@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 1,
+  "tag": "p1_luna_ts78_r3_rep2",
+  "model": "gpt-6-luna",
+  "input_id": "ts78_r3",
+  "rep": 2,
+  "raw_text": "{\"entries\":[]}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 41922,
+    "uncached_input_tokens": 3,
+    "cache_read_tokens": 41919,
+    "output_tokens": 6813,
+    "reasoning_tokens": 6723,
+    "elapsed_ms": 59180,
+    "finish_reason": "stop",
+    "model_served": "gpt-6-luna",
+    "cost_usd": 0.003616
+  },
+  "messages_sha256_16": "e26147a13392b245",
+  "at": "2026-12-24T13:59:44.278Z"
+}

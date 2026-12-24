@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 1,
+  "tag": "p1_sol62_ts78_r2_rep3",
+  "model": "gpt-6.2-sol",
+  "input_id": "ts78_r2",
+  "rep": 3,
+  "raw_text": "{\n  \"entries\": [\n    {\n      \"run\": \"ODV1-my0tazdb-pcaba481\",\n      \"side\": \"DEFENDER\",\n      \"round\": \"CR1\",\n      \"quote\": \"is feminine and points to Mary.\",\n      \"layers\": {\n        \"l1\": \"Matthew 1:16: And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\",\n        \"l2\": \"CR1 lays *ex hes* as \\\"out of whom\\\" and cites *ek* (G1537) and *gennao* (G1080). The served entry for G1537 gives \\\"from, out\\\" but supplies no grammatical entry for *hes*.\",\n        \"l3\": \"Matthew 1:5: And Salmon begat Booz of Rachab; and Booz begat Obed of Ruth; and Obed begat Jesse;\",\n        \"links\": {\n          \"l1\": \"The English row gives the wording used to identify Mary as the referent but does not state the Greek relative pronoun's grammatical gender.\",\n          \"l2\": \"The block presents feminine gender as a fact in L2, but its cited Strong's entries cover the preposition and the verb, not the relative pronoun.\",\n          \"l3\": \"The comparison row names two mothers with \\\"of\\\" but does not establish the grammatical gender of the relative pronoun in Matthew 1:16.\"\n        },\n        \"l4\": \"Does the CR1 reading rely on a claim of feminine Greek gender that neither the quoted rows nor the served entries state?\"\n      },\n      \"class\": \"CLASS 2\",\n      \"opened_round\": \"CR1\",\n      \"status_at_close\": \"OPEN\",\n      \"curing_quote\": null,\n      \"card\": {\n        \"l1_verse\": \"Matthew 1:16 — \\\"Mary, of whom was born Jesus\\\"\",\n        \"l2_lexicon\": {\n          \"strong\": \"G1537\",\n          \"served_gloss_check\": \"NOT_AT_ISSUE\",\n          \"served_gloss_snippet\": null\n        },\n        \"l3_support\": \"Matthew 1:5\",\n        \"l4_footing\": {\n          \"tagged_l4\": false,\n          \"lower_layers_shown\": 3,\n          \"presupposes_final_answer\": false,\n          \"disputed_ground_used\": null\n        },\n        \"establishment\": \"The gender claim is stated as an L2 fact supporting the reading of \\\"of whom\\\", not as the block's marked inference. Neither the quoted rows nor the served entries state that grammatical fact, and no later round supplies it.\"\n      },\n      \"reason\": \"The question concerns the asserted Greek gender, not whether the English wording supports identifying Mary as the referent.\"\n    }\n  ]\n}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 32612,
+    "uncached_input_tokens": 3,
+    "cache_read_tokens": 32609,
+    "output_tokens": 2152,
+    "reasoning_tokens": 1535,
+    "elapsed_ms": 33658,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.024787
+  },
+  "messages_sha256_16": "d2ac71032cc4132f",
+  "at": "2026-12-24T14:03:27.827Z"
+}

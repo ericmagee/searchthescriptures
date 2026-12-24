@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "part": 1,
+  "tag": "p1_sol62_ts78_r3_rep2",
+  "model": "gpt-6.2-sol",
+  "input_id": "ts78_r3",
+  "rep": 2,
+  "raw_text": "{\"entries\":[]}",
+  "empty_reply": false,
+  "usage": {
+    "prompt_tokens_total": 41955,
+    "uncached_input_tokens": 3,
+    "cache_read_tokens": 41952,
+    "output_tokens": 1914,
+    "reasoning_tokens": 1883,
+    "elapsed_ms": 32568,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.023341
+  },
+  "messages_sha256_16": "8f166bc28b69c253",
+  "at": "2026-12-24T14:04:52.639Z"
+}
