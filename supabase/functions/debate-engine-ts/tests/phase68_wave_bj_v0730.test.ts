@@ -406,7 +406,7 @@ await test('T1: All 9 rows of Ruling 185 truth table + L1 (strictly HELD/BROKEN,
     expWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
     expAlarm: boolean;
   }> = [
-    { defFail: 0, chalFail: 0, expDef: 'SELF-SUPPORTED', expChal: 'UNPROVEN', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: true },
+    { defFail: 0, chalFail: 0, expDef: 'SELF-SUPPORTED', expChal: 'SELF-SUPPORTED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: true },
     { defFail: 0, chalFail: 1, expDef: 'SELF-SUPPORTED', expChal: 'PROP-DEPENDENT', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
     { defFail: 0, chalFail: 2, expDef: 'SELF-SUPPORTED', expChal: 'COLLAPSED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
     { defFail: 1, chalFail: 0, expDef: 'PROP-DEPENDENT', expChal: 'SELF-SUPPORTED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },

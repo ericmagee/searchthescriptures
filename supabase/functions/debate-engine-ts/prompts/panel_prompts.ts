@@ -1917,6 +1917,7 @@ export function buildReconsiderationUserPrompt(
   dualAlarm: boolean,
   phase2Notice = false,
   n5Active?: boolean,
+  alarmStandings?: { defense?: string | null; challenge?: string | null } | null,
 ): string {
   const diffLines = diffs
     .map((d, i) => {
@@ -1932,8 +1933,10 @@ export function buildReconsiderationUserPrompt(
     })
     .join('\n\n');
 
+  const defWord = String(alarmStandings?.defense || 'SELF-SUPPORTED').trim().toUpperCase();
+  const chalWord = String(alarmStandings?.challenge || 'SELF-SUPPORTED').trim().toUpperCase();
   const alarmNote = dualAlarm
-    ? '\n\nDUAL SELF-SUPPORTED ALARM (Ruling 176 -- 0 vs 0): Your ledger currently yields BOTH sides SELF-SUPPORTED. Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.\n'
+    ? `\n\n0 VS 0 ALARM (Ruling 176): your grades leave 0 failed links on both sides (DEFENSE ${defWord} / CHALLENGE ${chalWord}). Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.\n`
     : '';
 
   const useN5 = n5Active !== undefined ? n5Active : phase2Notice;
@@ -1953,7 +1956,7 @@ export function buildReconsiderationUserPrompt(
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
     alarmNote,
     'DISAGREEING ITEMS:',
-    diffLines || '(none -- Dual Self-Supported Alarm review only)',
+    diffLines || '(none -- 0 vs 0 Alarm review only)',
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
     '{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}',
@@ -2081,7 +2084,7 @@ export function buildFinalOversightMessages(
   const sysText = applyReadersLayersRule(finalSysLines.join('\n'), 'OVERSIGHT', undefined, warningsOut);
 
   const userLines: string[] = [
-    `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,
+    `0 VS 0 ALARM SEATS: ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,
     '',
     'FINAL ITEMS FOR OVERSIGHT REVIEW:',
     JSON.stringify(itemsToReview, null, 2),

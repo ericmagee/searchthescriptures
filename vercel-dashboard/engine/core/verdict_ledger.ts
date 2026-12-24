@@ -246,6 +246,7 @@ export interface DeriveSeatOptions {
 
 export interface SideStandingLinkSummary {
   failed_links: string[];
+  narrowed_links?: string[];
   open_links: string[];
   not_pressed_links: string[];
   misses: number;
@@ -3008,10 +3009,18 @@ export function deriveSeatOutcome(
     side: LedgerSide,
     brokenSet: Set<string>,
     enteredConcededSet: Set<string>,
-  ): { bd: SideBreakdown; concededSet: Set<string>; failedSet: Set<string>; failedLinks: string[] } => {
+  ): {
+    bd: SideBreakdown;
+    concededSet: Set<string>;
+    failedSet: Set<string>;
+    failedLinks: string[];
+    narrowedLinks: string[];
+  } => {
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
     const unfootedSet = new Set<string>();
     const concededSet = new Set<string>();
+    const narrowedLinks: string[] = [];
+    const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
 
     for (const l of sideLinks) {
@@ -3026,7 +3035,13 @@ export function deriveSeatOutcome(
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
       } else if (l.status === 'NARROWED_SPARED') {
         // F2: exclude links already broken in a collision so a link is never double-counted
-        if (!brokenSet.has(id)) narrowedSpared++;
+        if (!brokenSet.has(id)) {
+          narrowedSpared++;
+          if (id && !seenNarrowed.has(id)) {
+            seenNarrowed.add(id);
+            narrowedLinks.push(id);
+          }
+        }
       }
     }
     for (const ecId of enteredConcededSet) {
@@ -3055,7 +3070,13 @@ export function deriveSeatOutcome(
     const unfooted = unfootedSet.size;
     const conceded = concededSet.size;
     const total = breaks + unfooted + conceded + narrowCap;
-    return { bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total }, concededSet, failedSet, failedLinks };
+    return {
+      bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total },
+      concededSet,
+      failedSet,
+      failedLinks,
+      narrowedLinks,
+    };
   };
 
   const defCalc = computeSide('DEFENDER', brokenDef, enteredConcededDef);
@@ -3103,6 +3124,7 @@ export function deriveSeatOutcome(
     sideLinks: LedgerLinkEntry[],
     failedSet: Set<string>,
     failedLinks: string[],
+    narrowedLinks: string[],
     sideKeystoneId: string,
   ): SideStandingLinkSummary => {
     const pressedSet = new Set<string>();
@@ -3123,7 +3145,9 @@ export function deriveSeatOutcome(
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
       if (!id) continue;
-      if (openCandidateSet.has(id) && !failedSet.has(id) && !seenOpen.has(id)) {
+      // R3 (`WALL-17728`): an UNREADABLE link counts as open and is listed under LINKS OPEN on BOTH sides.
+      const isOpenLink = openCandidateSet.has(id) || l.status === 'UNREADABLE';
+      if (isOpenLink && !failedSet.has(id) && !seenOpen.has(id)) {
         seenOpen.add(id);
         openLinks.push(id);
       } else if (!failedSet.has(id) && !pressedSet.has(id) && !seenNotPressed.has(id)) {
@@ -3140,6 +3164,7 @@ export function deriveSeatOutcome(
     const misses = (ledger.answer_checks || []).filter(a => a && a.side === side && a.grade === 'MISSES').length;
     return {
       failed_links: failedLinks,
+      ...(narrowedLinks.length > 0 ? { narrowed_links: narrowedLinks } : {}),
       open_links: openLinks,
       not_pressed_links: notPressedLinks,
       misses,
@@ -3147,8 +3172,22 @@ export function deriveSeatOutcome(
     };
   };
 
-  const def_links_summary = buildLinkSummary('DEFENDER', defLinks, defCalc.failedSet, defCalc.failedLinks, keystoneId);
-  const chal_links_summary = buildLinkSummary('CHALLENGER', chalLinks, chalCalc.failedSet, chalCalc.failedLinks, chalKeystoneId);
+  const def_links_summary = buildLinkSummary(
+    'DEFENDER',
+    defLinks,
+    defCalc.failedSet,
+    defCalc.failedLinks,
+    defCalc.narrowedLinks,
+    keystoneId,
+  );
+  const chal_links_summary = buildLinkSummary(
+    'CHALLENGER',
+    chalLinks,
+    chalCalc.failedSet,
+    chalCalc.failedLinks,
+    chalCalc.narrowedLinks,
+    chalKeystoneId,
+  );
 
   const defense_standing: StandingLabel =
     cfoDef || keystone === 'BROKEN' || defCalc.bd.total >= 2
@@ -3306,9 +3345,18 @@ export function formatSideStandingLine(
     return `${label}: ${standing} ${detailTail}`;
   }
   const segments: string[] = [];
+  // R2 (`WALL-17728`): when 3+ narrowed links add to failed links (`bd.narrow_cap > 0`),
+  // print `<n> FAILED: OVER THE TWO NARROWED LINKS ALLOWED (<every narrowed link>)` on both sides alike.
+  const narrowCapNote =
+    bd.narrow_cap > 0 && Array.isArray(summary.narrowed_links) && summary.narrowed_links.length > 0
+      ? `OVER THE TWO NARROWED LINKS ALLOWED (${summary.narrowed_links.join(', ')})`
+      : '';
+  const failedDetailParts: string[] = [];
+  if (summary.failed_links.length > 0) failedDetailParts.push(summary.failed_links.join(', '));
+  if (narrowCapNote) failedDetailParts.push(narrowCapNote);
   segments.push(
-    summary.failed_links.length > 0
-      ? `${bd.total} FAILED: ${summary.failed_links.join(', ')}`
+    failedDetailParts.length > 0
+      ? `${bd.total} FAILED: ${failedDetailParts.join('; ')}`
       : `${bd.total} FAILED`,
   );
   const openCount = summary.open_links.length;

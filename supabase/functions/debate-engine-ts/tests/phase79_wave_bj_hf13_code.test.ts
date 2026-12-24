@@ -643,7 +643,7 @@ await test('TRANSCRIPT-GUIDE: formatDebateMarkdown restores full updated "How to
     '**SELF-SUPPORTED:**',
     '**PROP-DEPENDENT:**',
     '**COLLAPSED:**',
-    '**UNPROVEN (Challenger only):**',
+    '**UNPROVEN:**',
   ];
   for (const phrase of requiredPhrases) {
     assert.ok(section.includes(phrase), `How to read this debate missing required phrase: ${phrase}`);

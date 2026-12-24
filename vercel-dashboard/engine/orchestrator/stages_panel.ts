@@ -4014,7 +4014,10 @@ async function runWaveBjReconPhaseForOutcomes(
       const phase2Notice = isPhase2JudgesActive(
         resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard),
       );
-      const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm, phase2Notice);
+      const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm, phase2Notice, undefined, {
+        defense: j.derived_outcome?.defense_standing || j.defense_standing,
+        challenge: j.derived_outcome?.challenge_standing || j.challenge_standing,
+      });
       const msgs = appendDashboardPartBToUserMessages(
         [...baseThread, { role: 'user', content: userPrompt }],
         cp.bad_testimony_dashboard,

@@ -14,7 +14,12 @@ import {
 import {
   deriveStandingForErt386,
   hasDualSelfSupportedStanding,
+  runEnforcerAudit,
 } from '../core/panel_pipeline.ts';
+import {
+  buildFinalOversightMessages,
+  buildReconsiderationUserPrompt,
+} from '../prompts/panel_prompts.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
 import { validateJudgmentOutput } from '../schemas/judgment.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
@@ -322,4 +327,115 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
   assert.equal(odJudgeWord({ verdict_raw: md, defense_standing: 'UNPROVEN', challenge_standing: 'UNPROVEN' }), 'DEFENDER WINS');
   assert.equal(isSeatDualSelfSupported({ defense_standing: 'UNPROVEN', challenge_standing: 'UNPROVEN' }), true);
   assert.equal(isDualSelfSupported({ defense_standing: 'UNPROVEN', challenge_standing: 'UNPROVEN', judges: [] }), true);
+});
+
+test('SW-6 (WALL-17728 R1, R2, R3): 0 vs 0 alarm wording, 3+ narrowed links failed reason on both sides, and UNREADABLE link listed as OPEN on both sides', () => {
+  // R1 (a): buildReconsiderationUserPrompt emits exact 0 VS 0 ALARM wording with actual standings
+  const reconPrompt = buildReconsiderationUserPrompt([], true, false, false, {
+    defense: 'UNPROVEN',
+    challenge: 'UNPROVEN',
+  });
+  assert.ok(
+    reconPrompt.includes('0 VS 0 ALARM (Ruling 176): your grades leave 0 failed links on both sides (DEFENSE UNPROVEN / CHALLENGE UNPROVEN).'),
+  );
+  assert.ok(!reconPrompt.includes('DUAL SELF-SUPPORTED ALARM'));
+
+  // R1 (b): buildFinalOversightMessages emits `0 VS 0 ALARM SEATS:`
+  const ovMsgs = buildFinalOversightMessages(
+    { CR1: 'd', DR1: 'c' },
+    [],
+    ['sol'],
+  );
+  const ovUser = ovMsgs[ovMsgs.length - 1].content;
+  assert.ok(ovUser.includes('0 VS 0 ALARM SEATS: sol'));
+  assert.ok(!ovUser.includes('DUAL SELF-SUPPORTED ALARM SEATS'));
+
+  // R1 (c): runEnforcerAudit K-DSS log emits `0 vs 0 alarm: DEFENSE <word> / CHALLENGE <word>`
+  const auditRes = runEnforcerAudit(
+    [
+      {
+        seat: 'sol',
+        api_model: 'gpt-6.1-sol',
+        raw_text: 'DEFENSE STANDING: UNPROVEN\nCHALLENGE STANDING: UNPROVEN',
+        defense_standing: 'UNPROVEN',
+        challenge_standing: 'UNPROVEN',
+      },
+    ],
+    [],
+    '',
+    'ODV1-r1-test',
+    'panel',
+    '',
+  );
+  const kdss = auditRes.logs.find(l => l.rule === 'K-DSS');
+  assert.ok(kdss, 'K-DSS log must fire on UNPROVEN vs UNPROVEN');
+  assert.equal(kdss!.cure_reason, '0 vs 0 alarm: DEFENSE UNPROVEN / CHALLENGE UNPROVEN');
+  assert.equal(kdss!.flagged_line, 'DEFENSE STANDING: UNPROVEN | CHALLENGE STANDING: UNPROVEN');
+
+  // R2: 3+ narrowed links adds to failed links and prints `OVER THE TWO NARROWED LINKS ALLOWED (<every narrowed link>)` on BOTH sides
+  const narrowedBothLedger: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'NARROWED_SPARED' },
+      { id: 'D2', side: 'DEFENDER', status: 'NARROWED_SPARED' },
+      { id: 'D3', side: 'DEFENDER', status: 'NARROWED_SPARED' },
+      { id: 'D4', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'NARROWED_SPARED' },
+      { id: 'C2', side: 'CHALLENGER', status: 'NARROWED_SPARED' },
+      { id: 'C3', side: 'CHALLENGER', status: 'NARROWED_SPARED' },
+      { id: 'C4', side: 'CHALLENGER', status: 'NARROWED_SPARED' },
+      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [],
+  };
+  const narrowedDerived = deriveSeatOutcome(narrowedBothLedger);
+  assert.equal(narrowedDerived.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(narrowedDerived.challenge_standing, 'COLLAPSED');
+  const defLineR2 = formatSideStandingLine(
+    'DEFENSE STANDING',
+    narrowedDerived.defense_standing,
+    narrowedDerived.def_breakdown,
+    narrowedDerived.def_links_summary,
+  );
+  const chalLineR2 = formatSideStandingLine(
+    'CHALLENGE STANDING',
+    narrowedDerived.challenge_standing,
+    narrowedDerived.chal_breakdown,
+    narrowedDerived.chal_links_summary,
+  );
+  assert.ok(defLineR2.includes('1 FAILED: OVER THE TWO NARROWED LINKS ALLOWED (D1, D2, D3)'), defLineR2);
+  assert.ok(chalLineR2.includes('2 FAILED: OVER THE TWO NARROWED LINKS ALLOWED (C1, C2, C3, C4)'), chalLineR2);
+
+  // R3: UNREADABLE link counts as OPEN (making 0-failed side UNPROVEN) and is listed under LINKS OPEN on BOTH sides
+  const unreadableBothLedger: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'UNREADABLE' },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'UNREADABLE' },
+      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [],
+  };
+  const unrDerived = deriveSeatOutcome(unreadableBothLedger);
+  assert.equal(unrDerived.defense_standing, 'UNPROVEN');
+  assert.equal(unrDerived.challenge_standing, 'UNPROVEN');
+  assert.deepEqual(unrDerived.def_links_summary?.open_links, ['D1']);
+  assert.deepEqual(unrDerived.chal_links_summary?.open_links, ['C1']);
+  assert.deepEqual(unrDerived.def_links_summary?.not_pressed_links, ['D2']);
+  assert.deepEqual(unrDerived.chal_links_summary?.not_pressed_links, ['CK']);
+  const defLineR3 = formatSideStandingLine(
+    'DEFENSE STANDING',
+    unrDerived.defense_standing,
+    unrDerived.def_breakdown,
+    unrDerived.def_links_summary,
+  );
+  const chalLineR3 = formatSideStandingLine(
+    'CHALLENGE STANDING',
+    unrDerived.challenge_standing,
+    unrDerived.chal_breakdown,
+    unrDerived.chal_links_summary,
+  );
+  assert.ok(defLineR3.includes('1 LINK OPEN: D1; NOT PRESSED: D2 (KEYSTONE)'), defLineR3);
+  assert.ok(chalLineR3.includes('1 LINK OPEN: C1; NOT PRESSED: CK (KEYSTONE)'), chalLineR3);
 });

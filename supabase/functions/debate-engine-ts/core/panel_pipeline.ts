@@ -1440,16 +1440,18 @@ export function extractJudgeEnforcerItems(
           const c = l.replace(/[*_`]+/g, '').trim();
           return /^(?:DEFENSE\s+STANDING|CHALLENGE\s+STANDING|KEYSTONE|RESULT)\s*:/i.test(c);
         });
+      const defSt = String(j.defense_standing || 'SELF-SUPPORTED').trim().toUpperCase();
+      const chalSt = String(j.challenge_standing || 'SELF-SUPPORTED').trim().toUpperCase();
       const dssLine =
         summaryLines.length > 0
           ? summaryLines.join(' | ')
-          : 'DEFENSE STANDING: SELF-SUPPORTED | CHALLENGE STANDING: SELF-SUPPORTED';
+          : `DEFENSE STANDING: ${defSt} | CHALLENGE STANDING: ${chalSt}`;
       out.push({
         id: `H${++seq}.1`,
         seat: j.seat,
         rule: 'E-DSS',
         line: dssLine,
-        grade: 'SELF-SUPPORTED',
+        grade: defSt,
         at_issue_lines: atIssueLines,
       });
     }
@@ -2656,6 +2658,8 @@ export function runEnforcerAudit(
     // Wave AY (`Ruling 138`): deterministic `K-DSS` RECORD-ONLY bell telemetry whenever a seat
     // grades both opposing sides `SELF-SUPPORTED` (always recorded even if Enforcer agrees).
     if (hasDualSelfSupportedStanding(seatText, j.defense_standing, j.challenge_standing)) {
+      const defSt = String(j.defense_standing || 'SELF-SUPPORTED').trim().toUpperCase();
+      const chalSt = String(j.challenge_standing || 'SELF-SUPPORTED').trim().toUpperCase();
       const dssLines = seatText
         .split('\n')
         .map(l => l.trim())
@@ -2670,10 +2674,10 @@ export function runEnforcerAudit(
         item: 'DUAL-SELF-SUPPORTED',
         flagged_line:
           dssLines.join(' | ') ||
-          'DEFENSE STANDING: SELF-SUPPORTED | CHALLENGE STANDING: SELF-SUPPORTED',
+          `DEFENSE STANDING: ${defSt} | CHALLENGE STANDING: ${chalSt}`,
         cure_status: 'RECORD-ONLY',
         cure_reason:
-          'Ruling 138 Dual SELF-SUPPORTED alarm triggered: both DEFENSE STANDING and CHALLENGE STANDING graded SELF-SUPPORTED',
+          `0 vs 0 alarm: DEFENSE ${defSt} / CHALLENGE ${chalSt}`,
         at: nowIso,
       });
     }
