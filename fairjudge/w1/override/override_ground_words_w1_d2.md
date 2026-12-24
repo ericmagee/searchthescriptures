@@ -75,9 +75,9 @@ If your answer to this message is an OVERRIDE whose ground is still not shown, i
 
 The second answer is checked once more by sections 2 and 3. Then the page prints the answer, its ground and the finding, with the name of the seat: GROUND SHOWN, GROUND NOT SHOWN or GROUND NOT CHECKED. No answer is sent back twice.
 
-## 5. FOR THE OPERATOR, NOT DECIDED
+## 5. DECIDED BY THE OPERATOR
 
-His card of 08:34 CST 12-24, "Test it; the concede stands", was given for an OVERRIDE that omits the fact. Here a model finds that the ground is not shown. Whether the concede also stands then is his to say. The team recommends that it stands. His words that bear on it: "correct layers are required to affirm overrides, send-backs, and vetos" (09:00 CST 12-16) and "we must force compliance (to the rules) without overriding their vote" (21:18 CST 12-22).
+His card, 10:17 CST 12-24: "Test it; the concede stands". After the one send-back, an OVERRIDE whose ground is not shown does not undo the concede on that judge's sheet. The vote stays as given, and the page prints the lack. For a ground NOT CHECKED, section 3 holds: the OVERRIDE stands.
 
 ## 6. TEST, AND PASS MARKS SET BEFORE ANY REPLY
 
