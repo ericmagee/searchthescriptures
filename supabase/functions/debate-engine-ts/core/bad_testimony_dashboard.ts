@@ -12230,10 +12230,23 @@ function layerFieldToString(val: unknown): string {
   return '';
 }
 
+function stripVerseRefsForL2Check(raw: string): string {
+  let out = String(raw || '');
+  for (const r of extractNormalizedVerseRefs(out)) {
+    const rs = typeof r === 'string' ? r : '';
+    if (!rs) continue;
+    const escaped = rs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    out = out.replace(new RegExp(escaped, 'gi'), ' ');
+  }
+  out = out.replace(/\b(?:[1-3]\s+)?[A-Za-z][A-Za-z.]{1,18}\s+\d{1,3}:\d{1,3}(?:\s*-\s*\d{1,3})?\b/g, ' ');
+  return out.replace(/[^A-Za-z0-9]/g, '');
+}
+
 function isLowerLayerFoundInBlock(
   layerKey: 'l1' | 'l2' | 'l3',
   layerVal: string,
   blockAndNamedLinksText: string,
+  otherLayerNorms: string[] = [],
 ): boolean {
   const val = String(layerVal || '').trim();
   const block = String(blockAndNamedLinksText || '');
@@ -12241,7 +12254,7 @@ function isLowerLayerFoundInBlock(
   if (/^(?:NONE|NOT\s+LAID|NO\s+VERSE|NULL|N\/A)\b/i.test(val)) return false;
 
   // WALL-18120 F2: for l2, match ONLY on a shared Strong's number, a quoted span, or the whole value
-  // (never on a bare verse ref or single English word).
+  // (never on a bare verse ref, copied L1/L3 KJV quote, or single English word).
   if (layerKey !== 'l2') {
     const blockRefs = new Set(extractNormalizedVerseRefs(block));
     const valRefs = extractNormalizedVerseRefs(val);
@@ -12258,6 +12271,10 @@ function isLowerLayerFoundInBlock(
     return true;
   }
 
+  if (layerKey === 'l2' && stripVerseRefsForL2Check(val).length < 6) {
+    return false;
+  }
+
   const normBlock = normText(block);
   const quotedSpans: string[] = [];
   const quoteRe = /["\u201c]([^"\u201d]{6,})["\u201d]/g;
@@ -12266,12 +12283,22 @@ function isLowerLayerFoundInBlock(
     const nq = normText(m[1]);
     if (nq.length >= 6) quotedSpans.push(nq);
   }
-  if (quotedSpans.some(nq => normBlock.includes(nq))) {
+  if (
+    quotedSpans.some(
+      nq =>
+        normBlock.includes(nq) &&
+        (layerKey !== 'l2' || !otherLayerNorms.some(other => other.includes(nq))),
+    )
+  ) {
     return true;
   }
 
   const normVal = normText(val);
-  if (normVal.length >= 8 && normBlock.includes(normVal)) {
+  if (
+    normVal.length >= 8 &&
+    normBlock.includes(normVal) &&
+    (layerKey !== 'l2' || !otherLayerNorms.some(other => other === normVal || other.includes(normVal)))
+  ) {
     return true;
   }
 
@@ -12282,7 +12309,7 @@ function isLowerLayerFoundInBlock(
  * §3 (`2fb8771a2`) deterministic check on a single backup Link Question item:
  * - WALL-18120 N2 / WALL-18121 #1: if the block is missing/empty, neither LEADS nor NO LINK SHOWN
  *   may pass -- the step is HELD (`block_not_found`) and never entered.
- * - (a) LEADS: requires valid layers (no NO VERSE escape), >= 2 lower layers found in the block
+ * - (a) LEADS: requires valid layers (no NO VERSE escape), >= 2 distinct lower layers found in the block
  *       or a link it names, AND a substantive link sentence for each shown lower layer.
  * - (b) NO LINK SHOWN: requires `unlinked` found verbatim in the step AND valid layers of decision.
  */
@@ -12307,12 +12334,17 @@ export function checkClass2LinkQuestionItem(
       return { valid: false, reason: 'leads_missing_links' };
     }
     let foundLowerWithLink = 0;
-    for (const k of ['l1', 'l2', 'l3'] as const) {
+    const countedLayerNorms: string[] = [];
+    // Evaluate l1 & l3 before l2 so l2 cannot reuse an L1/L3 verse quote on a zero-L2 block (#6325).
+    for (const k of ['l1', 'l3', 'l2'] as const) {
       const lv = layerFieldToString(rawL[k]);
       if (!lv || /^(?:NONE|NOT\s+LAID|NO\s+VERSE|NULL|N\/A)\b/i.test(lv)) continue;
       if (!isSubstantiveLinkValue(coercedLinks[k] || '')) continue;
-      if (isLowerLayerFoundInBlock(k, lv, blockAndNamedLinksText)) {
+      const lvNorm = normText(lv);
+      if (lvNorm && countedLayerNorms.includes(lvNorm)) continue;
+      if (isLowerLayerFoundInBlock(k, lv, blockAndNamedLinksText, countedLayerNorms)) {
         foundLowerWithLink++;
+        if (lvNorm) countedLayerNorms.push(lvNorm);
       }
     }
     if (foundLowerWithLink < 2) {
