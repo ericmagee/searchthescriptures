@@ -1932,7 +1932,7 @@ export async function parseAndValidateWaveBjPass1(
   const validation = ledger
     ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist, {
         checkStandsKjv: phase2Active,
-        requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+        requireAllChecklistItems: true,
         kjvTextByRef: hydrated.kjvMap,
       })
     : {
@@ -2273,7 +2273,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         const val = ledger
           ? validateJudgeLedger(ledger, cp.rounds, kjvCheckFn, checklist, {
               checkStandsKjv: phase2Active,
-              requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+              requireAllChecklistItems: true,
               kjvTextByRef: hydrated.kjvMap,
             })
           : {
@@ -4244,7 +4244,7 @@ export async function stagePanelTempLayerStatements(
         checklist,
         valOpts: {
           checkStandsKjv: phase2Active,
-          requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+          requireAllChecklistItems: true,
           kjvTextByRef: hydrated.kjvMap,
         },
         error: callError,
@@ -6728,7 +6728,7 @@ export async function stagePanelOversightAnswers(
         findings,
         parsedAnswers,
         { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn: kjvCtx.kjvCheckFn, kjvTextByRef: kjvCtx.kjvMap },
-        { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
+        { checkStandsKjv: phase2Active, requireAllChecklistItems: true },
       );
 
       // Max-1 form retry on form-invalid V5 answers (Draft 11 V5 / Part Three #21 + B-8c N2 notice + Rev 2 #17 A4 tail).
@@ -6775,7 +6775,7 @@ export async function stagePanelOversightAnswers(
                 findings,
                 parsedAnswers,
                 { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn: kjvCtx.kjvCheckFn, kjvTextByRef: kjvCtx.kjvMap },
-                { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
+                { checkStandsKjv: phase2Active, requireAllChecklistItems: true },
               );
             }
           } catch (retryErr) {
@@ -10742,7 +10742,7 @@ async function applyV2ViolationReplyToSeat(
     const kjvCheck = buildWaveBjKjvCheckFn(cp, hydrated);
     const valOpts = {
       checkStandsKjv: phase2Active,
-      requireAllChecklistItems: dashCfg.violationStatementsEnabled,
+      requireAllChecklistItems: true,
       kjvTextByRef: hydrated.kjvMap,
     };
 

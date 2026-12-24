@@ -911,6 +911,22 @@ test('P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (le
 
   // (a) Whole reply (`finish_reason='stop'`) is KEPT cleanly (`ok: true`, NOT `PENDING_STEP2`).
   const cpBase = makeTestCheckpoint([], { judgesLayersEnabled: true });
+  // Align checklist to the exact items emitted by `makeCleanLedgerObjectLinks()` so unconditional checklist completeness passes on the whole reply.
+  cpBase.canonical_checklist = {
+    defender_links: [
+      { id: 'D1', side: 'DEFENDER', num: 1, is_keystone: false, claim: 'Matthew 1:18 finding before coming together' },
+      { id: 'D2', side: 'DEFENDER', num: 2, is_keystone: true, claim: 'Romans 1:3 seed of David' },
+    ],
+    challenger_links: [
+      { id: 'C1', side: 'CHALLENGER', num: 1, is_keystone: false, claim: 'Luke 1:34' },
+    ],
+    pressed_verses: [
+      { id: 'V1', side: 'DEFENDER', verse: 'Luke 1:34', round: 'CR2' },
+    ],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, point: 'Luke 1:34' },
+    ],
+  };
   const transportsStop = makeMockTransports(() => wholeJson);
   const wholeEval = await parseAndValidateWaveBjPass1(
     cpBase,
@@ -953,6 +969,7 @@ test('P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (le
 
   // (c) Dedicated Step-2 retry succeeds when the judge returns a whole sheet (`finish_reason='stop'`).
   const cpRetryPass = makeTestCheckpoint([cutEval.outcome], { judgesLayersEnabled: true });
+  cpRetryPass.canonical_checklist = cpBase.canonical_checklist;
   const retryPass = await runWaveBjStep2RetryInFreshStep(cpRetryPass, cpRetryPass.panel_judgments, transportsStop, 'PANEL_CURING');
   assert.equal(retryPass.ranRetryCount, 1);
   assert.equal(retryPass.disqualifiedSlots.length, 0);

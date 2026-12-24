@@ -883,9 +883,23 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
     answer_checks: [
       { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:23', grade: 'MEETS', quoted_answer: 'the sign is laid on the account as a whole', layers: VALID_LAYERS },
       { id: 'V2', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MEETS', quoted_answer: 'begins the withholding at the taking', layers: VALID_LAYERS },
+      ...checklist.pressed_verses.slice(2).map(v => ({
+        id: v.id,
+        side: v.side,
+        verse: v.verse,
+        grade: 'MEETS' as const,
+        layers: VALID_LAYERS,
+      })),
     ],
     collisions: [
       { id: 'P1', def_link: 'D4', chal_link: 'C1', verse: 'Matthew 1:23', grade: 'STANDS' },
+      ...checklist.collisions.slice(1).map(c => ({
+        id: c.id,
+        def_link: c.def_link,
+        chal_link: c.chal_link,
+        verse: c.verse,
+        grade: 'STANDS' as const,
+      })),
     ],
   };
 
@@ -905,7 +919,7 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
     ...goodLedgerDefWins,
     answer_checks: [
       { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:23', grade: 'MISSES', quoted_answer: 'the sign is laid on the account as a whole', layers: { ...VALID_LAYERS, l1: 'Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."' } },
-      goodLedgerDefWins.answer_checks[1],
+      ...goodLedgerDefWins.answer_checks.slice(1),
     ],
     collisions: [
       {
@@ -919,6 +933,7 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
         why_not_fit: 'Matthew 1:23 renders the sign with parthenos (G3933) directly in the Gospel fulfillment.',
         layers: { ...VALID_LAYERS, l1: 'Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."' },
       },
+      ...goodLedgerDefWins.collisions.slice(1),
     ],
   };
 
