@@ -1,0 +1,8 @@
+N1 NOT LAID, rounds without the word laid => HELD ["[L2] cites no Strongs number or lexical term standing in the record"] 
+N2 NOT LAID, rounds with the word laid => PASS 
+K0 no LINKS place => PASS 
+K1 LINKS plain sentences => PASS | links read: ["l1","l3"]
+K2 LINKS name the two verses again => PASS | links read: ["l1","l3"]
+K3 LINKS name six more verses of the record => PASS | links read: ["l1","l3"]
+K4 LINKS quote words that stand in no verse => PASS | links read: ["l1","l3"]
+K5 LINKS with a Greek word named => PASS | links read: ["l1","l3"]
