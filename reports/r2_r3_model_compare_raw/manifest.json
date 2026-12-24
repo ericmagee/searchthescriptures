@@ -1,0 +1,137 @@
+{
+  "mode": "LIVE",
+  "only_missing": false,
+  "active_providers": [
+    "openai",
+    "zai"
+  ],
+  "preflight": [
+    {
+      "fam": "openai",
+      "status": 200,
+      "ok": true,
+      "note": "HTTP 200 (95 models; missing=none)"
+    },
+    {
+      "fam": "zai",
+      "status": 200,
+      "ok": true,
+      "note": "HTTP 200 (13 models; missing=none)"
+    }
+  ],
+  "run_token": "ODV1-my0tazdb-pcaba481",
+  "live_code_commit": "ccb0a7cec42bd7379b557c5f938a718c1d81780d",
+  "budget_hard_stop_usd": 3.9,
+  "prior_spent_usd": 0.10874,
+  "remaining_budget_usd": 3.79126,
+  "repeats_per_round": 3,
+  "total_calls": 18,
+  "models_order": [
+    {
+      "id": "gpt-6.1-terra",
+      "fam": "openai",
+      "max_tokens": 128000,
+      "temperature": null,
+      "stream": false
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "fam": "openai",
+      "max_tokens": 128000,
+      "temperature": null,
+      "stream": false
+    },
+    {
+      "id": "glm-5.3-flashx-legal",
+      "fam": "zai",
+      "max_tokens": 131072,
+      "temperature": 0,
+      "stream": true
+    }
+  ],
+  "r2_prompt": {
+    "messages": 4,
+    "total_chars": 99690,
+    "approx_tokens_div4": 24923,
+    "facts_not_stated_count": 0,
+    "system": {
+      "bytes": 7290,
+      "md5": "4d49e4860e03c0144287f114e2e8307a",
+      "sha256_16": "5e3b06a504538867"
+    },
+    "posture_user": {
+      "bytes": 6171,
+      "md5": "2015730a0f9d452e448b4f4780f0e7e1",
+      "sha256_16": "badc86af48ec152f"
+    },
+    "posture_assistant": {
+      "bytes": 1418,
+      "md5": "2e8dcb5a067c2221c851e23e632a3b8d",
+      "sha256_16": "a19d8bac16724d5b"
+    },
+    "user": {
+      "bytes": 86114,
+      "md5": "97be0de6a9319c3e8213e3eb46561201",
+      "sha256_16": "3e03306b3b310c8b"
+    }
+  },
+  "r3_prompt": {
+    "messages": 4,
+    "total_chars": 130295,
+    "approx_tokens_div4": 32574,
+    "facts_not_stated_count": 2,
+    "system": {
+      "bytes": 7290,
+      "md5": "4d49e4860e03c0144287f114e2e8307a",
+      "sha256_16": "5e3b06a504538867"
+    },
+    "posture_user": {
+      "bytes": 6171,
+      "md5": "2015730a0f9d452e448b4f4780f0e7e1",
+      "sha256_16": "badc86af48ec152f"
+    },
+    "posture_assistant": {
+      "bytes": 1418,
+      "md5": "2e8dcb5a067c2221c851e23e632a3b8d",
+      "sha256_16": "a19d8bac16724d5b"
+    },
+    "user": {
+      "bytes": 116719,
+      "md5": "d0878ab821cdc54a2be4aedb76eefb02",
+      "sha256_16": "613c3f260a0b4054"
+    }
+  },
+  "verified_prices_per_m": {
+    "gpt-6.1-terra": {
+      "input": 1,
+      "cacheRead": 0.05,
+      "output": 5
+    },
+    "gpt-6.2-sol": {
+      "input": 2,
+      "cacheRead": 0.1,
+      "output": 10
+    },
+    "glm-5.3-flashx-legal": {
+      "input": 1.4,
+      "cacheRead": 0.26,
+      "output": 4.4
+    }
+  },
+  "mock_validator_counts": {
+    "raw": 2,
+    "kept": 1,
+    "rejected": 1,
+    "info_link4_c4_hint": true
+  },
+  "self_tests": {
+    "prompt_rebuild_and_round_caps": "PASS",
+    "run78_exact_price_parity_all_rows": "PASS",
+    "flat_llm_call_response_unit_test": "PASS",
+    "full_post_call_validate_cards_kept_and_rejected": "PASS",
+    "raw_text_survives_validator_exception": "PASS",
+    "credit_exhausted_and_auth_fail_fast_detectors": "PASS",
+    "zero_reasoning_params_check": "PASS",
+    "budget_stop_3_90_check": "PASS"
+  }
+}

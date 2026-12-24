@@ -1,0 +1,21 @@
+{
+  "tag": "glm53_r3_run2",
+  "model": "glm-5.3-flashx-legal",
+  "round": 3,
+  "rep": 2,
+  "saved_at": "2026-12-24T03:15:01.435Z",
+  "usage": {
+    "prompt_tokens_total": 38616,
+    "uncached_input_tokens": 24,
+    "cache_read_tokens": 38592,
+    "output_tokens": 46053,
+    "reasoning_tokens": 45617,
+    "visible_output_tokens": 436,
+    "elapsed_ms": 336652,
+    "finish_reason": "stop",
+    "model_served": "glm-5.3-flashx-legal",
+    "cost_usd": 0.212701
+  },
+  "cumulative_usd": 2.770461,
+  "raw_text": "{\"entries\":[{\"run\":\"ODV1-my0tazdb-pcaba481\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"Since he is David's fruit, and Links 1 to 3 place his conception in a virgin by the Holy Ghost, I infer that David's line reached his flesh through Mary.\",\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to become (come into being)\"},\"l3_support\":\"Romans 1:3, Luke 1:42, Genesis 46:15, Genesis 46:26\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"DR1: Links 1 to 3 place his conception in a virgin by the Holy Ghost\"},\"establishment\":\"The [L4] that David's line reached Christ through Mary takes as a ground the Challenger's own answer that the conception was of the Holy Ghost without a man. No quoted row states that Mary is of the house of David (Luke 1:27 states it of Joseph), and with the virgin conception set aside the remaining rows do not establish her Davidic descent; the same step is restated at DR3 (\\\"The human source of flesh these rows leave is his mother, so I infer that David's line came through her\\\") and is never withdrawn, so the fault remains OPEN.\"},\"reason\":\"CLASS 1 circular footing: the inference that Mary is of David's line takes the Challenger's answer (conception without a man) as a ground, and no quoted row states that Mary is of the house of David.\"}]}"
+}

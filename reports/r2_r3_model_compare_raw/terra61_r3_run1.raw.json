@@ -1,0 +1,21 @@
+{
+  "tag": "terra61_r3_run1",
+  "model": "gpt-6.1-terra",
+  "round": 3,
+  "rep": 1,
+  "saved_at": "2026-12-24T02:33:40.395Z",
+  "usage": {
+    "prompt_tokens_total": 38059,
+    "uncached_input_tokens": 38059,
+    "cache_read_tokens": 0,
+    "output_tokens": 1304,
+    "reasoning_tokens": 1276,
+    "visible_output_tokens": 28,
+    "elapsed_ms": 23548,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.1-terra",
+    "cost_usd": 0.044579
+  },
+  "cumulative_usd": 0.255064,
+  "raw_text": "{\"entries\":[]}"
+}

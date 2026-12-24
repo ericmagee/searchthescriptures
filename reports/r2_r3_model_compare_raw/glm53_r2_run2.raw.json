@@ -1,0 +1,21 @@
+{
+  "tag": "glm53_r2_run2",
+  "model": "glm-5.3-flashx-legal",
+  "round": 2,
+  "rep": 2,
+  "saved_at": "2026-12-24T02:55:03.429Z",
+  "usage": {
+    "prompt_tokens_total": 29781,
+    "uncached_input_tokens": 21,
+    "cache_read_tokens": 29760,
+    "output_tokens": 131072,
+    "reasoning_tokens": 131067,
+    "visible_output_tokens": 5,
+    "elapsed_ms": 594461,
+    "finish_reason": "length",
+    "model_served": "glm-5.3-flashx-legal",
+    "cost_usd": 0.584484
+  },
+  "cumulative_usd": 1.780908,
+  "raw_text": ""
+}

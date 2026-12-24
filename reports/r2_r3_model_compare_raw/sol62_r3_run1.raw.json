@@ -1,0 +1,21 @@
+{
+  "tag": "sol62_r3_run1",
+  "model": "gpt-6.2-sol",
+  "round": 3,
+  "rep": 1,
+  "saved_at": "2026-12-24T02:37:56.182Z",
+  "usage": {
+    "prompt_tokens_total": 38059,
+    "uncached_input_tokens": 38059,
+    "cache_read_tokens": 0,
+    "output_tokens": 1747,
+    "reasoning_tokens": 1387,
+    "visible_output_tokens": 360,
+    "elapsed_ms": 26759,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.093588
+  },
+  "cumulative_usd": 0.73068,
+  "raw_text": "{\n  \"entries\": [\n    {\n      \"run\": \"ODV1-my0tazdb-pcaba481\",\n      \"side\": \"CHALLENGER\",\n      \"round\": \"DR1\",\n      \"quote\": \"which the KJV margin gives as \\\"Gr. begotten\\\"\",\n      \"class\": \"CLASS 2\",\n      \"opened_round\": \"DR1\",\n      \"status_at_close\": \"OPEN\",\n      \"curing_quote\": null,\n      \"card\": {\n        \"l1_verse\": \"Matthew 1:20 — that which is conceived in her is of the Holy Ghost.\",\n        \"l2_lexicon\": {\n          \"strong\": \"G1080\",\n          \"served_gloss_check\": \"MATCHES_SHEET\",\n          \"served_gloss_snippet\": \"bear, beget, be born\"\n        },\n        \"l3_support\": \"Matthew 1:5, Matthew 1:16\",\n        \"l4_footing\": {\n          \"tagged_l4\": false,\n          \"lower_layers_shown\": 3,\n          \"presupposes_final_answer\": false,\n          \"disputed_ground_used\": null\n        },\n        \"establishment\": \"The [L2] cites the KJV margin as support for the rendering of G1080 in Matthew 1:20. The served entry supports the sense, but no quoted verse states the marginal attribution, and no later round supplies or withdraws it.\"\n      },\n      \"reason\": \"Does the record establish the claimed marginal reading, separately from the served sense of G1080?\"\n    }\n  ]\n}"
+}

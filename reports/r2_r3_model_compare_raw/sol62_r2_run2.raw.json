@@ -1,0 +1,21 @@
+{
+  "tag": "sol62_r2_run2",
+  "model": "gpt-6.2-sol",
+  "round": 2,
+  "rep": 2,
+  "saved_at": "2026-12-24T02:36:40.689Z",
+  "usage": {
+    "prompt_tokens_total": 29235,
+    "uncached_input_tokens": 29235,
+    "cache_read_tokens": 0,
+    "output_tokens": 1648,
+    "reasoning_tokens": 1292,
+    "visible_output_tokens": 356,
+    "elapsed_ms": 26165,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.07495
+  },
+  "cumulative_usd": 0.545772,
+  "raw_text": "{\n  \"entries\": [\n    {\n      \"run\": \"ODV1-my0tazdb-pcaba481\",\n      \"side\": \"CHALLENGER\",\n      \"round\": \"DR1\",\n      \"quote\": \"which the KJV margin gives as \\\"Gr. begotten\\\"\",\n      \"class\": \"CLASS 2\",\n      \"opened_round\": \"DR1\",\n      \"status_at_close\": \"OPEN\",\n      \"curing_quote\": null,\n      \"card\": {\n        \"l1_verse\": \"Matthew 1:20 — that which is conceived in her is of the Holy Ghost.\",\n        \"l2_lexicon\": {\n          \"strong\": \"G1080\",\n          \"served_gloss_check\": \"MATCHES_SHEET\",\n          \"served_gloss_snippet\": \"bear, beget, be born, bring forth, conceive\"\n        },\n        \"l3_support\": \"Matthew 1:5, Matthew 1:16\",\n        \"l4_footing\": {\n          \"tagged_l4\": false,\n          \"lower_layers_shown\": 3,\n          \"presupposes_final_answer\": false,\n          \"disputed_ground_used\": null\n        },\n        \"establishment\": \"The clause cites the KJV margin as lexical support, but no quoted verse row supplies that marginal attribution. The served sheet supports the sense “beget,” not the attribution, and DR2 neither supplies nor withdraws it.\"\n      },\n      \"reason\": \"Does the record establish the claimed marginal wording, apart from supporting the lexical sense itself?\"\n    }\n  ]\n}"
+}

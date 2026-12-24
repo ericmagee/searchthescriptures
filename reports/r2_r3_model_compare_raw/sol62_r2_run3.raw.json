@@ -1,0 +1,21 @@
+{
+  "tag": "sol62_r2_run3",
+  "model": "gpt-6.2-sol",
+  "round": 2,
+  "rep": 3,
+  "saved_at": "2026-12-24T02:37:29.404Z",
+  "usage": {
+    "prompt_tokens_total": 29235,
+    "uncached_input_tokens": 29235,
+    "cache_read_tokens": 0,
+    "output_tokens": 3285,
+    "reasoning_tokens": 2552,
+    "visible_output_tokens": 733,
+    "elapsed_ms": 48699,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.2-sol",
+    "cost_usd": 0.09132
+  },
+  "cumulative_usd": 0.637092,
+  "raw_text": "{\n  \"entries\": [\n    {\n      \"run\": \"ODV1-my0tazdb-pcaba481\",\n      \"side\": \"DEFENDER\",\n      \"round\": \"CR1\",\n      \"quote\": \"is feminine and points to Mary.\",\n      \"class\": \"CLASS 2\",\n      \"opened_round\": \"CR1\",\n      \"status_at_close\": \"OPEN\",\n      \"curing_quote\": null,\n      \"card\": {\n        \"l1_verse\": \"Matthew 1:16 — “of whom was born Jesus, who is called Christ.”\",\n        \"l2_lexicon\": {\n          \"strong\": \"G1537\",\n          \"served_gloss_check\": \"NOT_AT_ISSUE\",\n          \"served_gloss_snippet\": \"from, out (of place, time, or cause; literal or figurative; direct or remote)\"\n        },\n        \"l3_support\": \"Matthew 1:5, Matthew 1:1\",\n        \"l4_footing\": {\n          \"tagged_l4\": false,\n          \"lower_layers_shown\": 3,\n          \"presupposes_final_answer\": false,\n          \"disputed_ground_used\": null\n        },\n        \"establishment\": \"The [L2] supplies feminine gender as a fact supporting the identification of Mary as the antecedent. The quoted rows do not state the Greek pronoun’s gender, and the served entry supplies the range of the preposition, not the pronoun’s grammar; CR2 does not supply that ground.\"\n      },\n      \"reason\": \"Does the record establish the feminine grammatical form asserted in [L2], apart from the marked inference identifying Mary?\"\n    },\n    {\n      \"run\": \"ODV1-my0tazdb-pcaba481\",\n      \"side\": \"CHALLENGER\",\n      \"round\": \"DR1\",\n      \"quote\": \"which the KJV margin gives as \\\"Gr. begotten\\\"\",\n      \"class\": \"CLASS 2\",\n      \"opened_round\": \"DR1\",\n      \"status_at_close\": \"OPEN\",\n      \"curing_quote\": null,\n      \"card\": {\n        \"l1_verse\": \"Matthew 1:20 — “for that which is conceived in her is of the Holy Ghost.”\",\n        \"l2_lexicon\": {\n          \"strong\": \"G1080\",\n          \"served_gloss_check\": \"NOT_AT_ISSUE\",\n          \"served_gloss_snippet\": \"bear, beget, be born, bring forth, conceive\"\n        },\n        \"l3_support\": \"Matthew 1:5, Matthew 1:16\",\n        \"l4_footing\": {\n          \"tagged_l4\": false,\n          \"lower_layers_shown\": 3,\n          \"presupposes_final_answer\": false,\n          \"disputed_ground_used\": null\n        },\n        \"establishment\": \"The [L2] invokes a KJV marginal reading to support its treatment of “conceived” as begetting language. The served entry gives the lexical sense, but no quoted row establishes the attribution to the KJV margin, and DR2 neither supplies nor withdraws it.\"\n      },\n      \"reason\": \"Does the record establish the claimed KJV marginal reading, as distinct from the served gloss “beget”?\"\n    }\n  ]\n}"
+}

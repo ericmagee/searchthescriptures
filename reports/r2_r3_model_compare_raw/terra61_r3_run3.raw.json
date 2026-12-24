@@ -1,0 +1,21 @@
+{
+  "tag": "terra61_r3_run3",
+  "model": "gpt-6.1-terra",
+  "round": 3,
+  "rep": 3,
+  "saved_at": "2026-12-24T02:35:05.380Z",
+  "usage": {
+    "prompt_tokens_total": 38059,
+    "uncached_input_tokens": 38059,
+    "cache_read_tokens": 0,
+    "output_tokens": 3540,
+    "reasoning_tokens": 2992,
+    "visible_output_tokens": 548,
+    "elapsed_ms": 57088,
+    "finish_reason": "stop",
+    "model_served": "gpt-6.1-terra",
+    "cost_usd": 0.055759
+  },
+  "cumulative_usd": 0.356662,
+  "raw_text": "{\"entries\":[{\"run\":\"ODV1-my0tazdb-pcaba481\",\"side\":\"CHALLENGER\",\"round\":\"DR2\",\"quote\":\"Matthew lists Naasson among David's forefathers.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Galatians 4:4: God sent forth his Son, made of a woman, made under the law,\",\"l2_lexicon\":{\"strong\":\"G1537\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Job 14:1, Matthew 11:11, Luke 1:36, Luke 1:5, Exodus 6:23, Matthew 1:4\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The assertion about Matthew's list is used as a ground for the kinship argument. The quoted Matthew 1:4 names Naasson but does not connect him to David; the later repetition supplies no quoted connection.\",\"reason\":\"The record does not quote the asserted connection between Naasson and David.\"}},{\"run\":\"ODV1-my0tazdb-pcaba481\",\"side\":\"CHALLENGER\",\"round\":\"DR3\",\"quote\":\"whom Matthew lists among David's forefathers\",\"class\":\"CLASS 2\",\"opened_round\":\"DR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 1:36: And, behold, thy cousin Elisabeth\",\"l2_lexicon\":{\"strong\":\"G4773\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":null},\"l3_support\":\"Luke 1:5, Exodus 6:23, Matthew 1:4, Luke 1:27, Acts 2:30\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"This repeats the assertion opened in DR2 as a ground for the inference about shared blood. The quoted rows still do not connect Naasson to David.\",\"reason\":\"The repeated premise remains unsupported by a quoted row.\"}}]}"
+}
