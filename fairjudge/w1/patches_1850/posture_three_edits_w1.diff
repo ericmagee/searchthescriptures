@@ -1,0 +1,119 @@
+--- a/supabase/functions/debate-engine-ts/core/debater_posture.ts
++++ b/supabase/functions/debate-engine-ts/core/debater_posture.ts
+@@ -21,7 +21,7 @@
+   "I ask nothing of my opponent's proof that I do not meet in my own.\n\n" +
+   'Commitment 7. The chain is the proof.\n' +
+   'I do not demand one verse that states a conclusion in its own words. A conclusion is proved by its chain, and I answer the chain. I may still ask for the rows a step stands on where it shows none.\n\n' +
+-  'How I am held to it. A step of mine that both readers find faulted is entered against me. Two entries are allowed me in the whole debate; each later one concedes its link. My own words against my keystone can concede it.\n\n' +
++  'How I am held to it. A step of mine that is entered as bad testimony counts against me. Two entries are allowed me in the whole debate; each later one concedes its link. My own words against my keystone can concede it.\n\n' +
+   DEBATER_POSTURE_ACCEPT_LINE;
+ 
+ export const WRITER_POSTURE_ACCEPT_LINE =
+@@ -60,7 +60,7 @@
+   }
+   if (
+     new RegExp(
+-      `\\b(?:i\\s+(?:cannot|can't|will\\s+not|refuse\\s+to|decline\\s+to)\\s+accept\\s+this\\s+(?:${roleName}\\s+)?posture)\\b`,
++      `\\b(?:i\\s+(?:cannot|can't|do\\s+not|don't|will\\s+not|refuse\\s+to|decline\\s+to)\\s+accept\\s+this\\s+(?:${roleName}\\s+)?posture)\\b`,
+       'i',
+     ).test(txt)
+   ) {
+@@ -124,8 +124,9 @@
+     }
+   }
+   if (messages.length > 0 && messages[0].role === 'system') {
+-    const sys = String(messages[0].content || '');
+-    return [{ ...messages[0], content: `${posturePrompt}\n\n${sys}` }, ...messages.slice(1)];
++    // The Oracle's system text opens and closes with the operator's anchor: the unsigned posture is
++    // served whole as its own turn right after it, never inside it.
++    return [messages[0], { role: 'user', content: posturePrompt }, ...messages.slice(1)];
+   }
+   return [{ role: 'system', content: posturePrompt }, ...messages];
+ }
+@@ -153,7 +154,7 @@
+   if (exchange?.placed === true) return;
+   const postureName = roleLabel === 'Synthesis Writer' ? 'Writer Posture' : 'Debater Posture';
+   const note = exchange
+-    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full ${postureName} at system head.`
+-    : `${roleLabel} (${model}) had no signed posture exchange; prepended full ${postureName} at system head.`;
++    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); served the full ${postureName} as its own turn after the system text.`
++    : `${roleLabel} (${model}) had no signed posture exchange; served the full ${postureName} as its own turn after the system text.`;
+   if (!warnings.includes(note)) warnings.push(note);
+ }
+--- a/supabase/functions/debate-engine-ts/tests/phase105_debater_synthesis_posture.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase105_debater_synthesis_posture.test.ts
+@@ -165,8 +165,8 @@
+ }
+ 
+ test('DP-1: Exact 312be9ebf verbatim Text A & Text B checksums, one-shot stages, and reply checkers', () => {
+-  assert.equal(Buffer.byteLength(DEBATER_POSTURE_PROMPT, 'utf8'), 1859);
+-  assert.equal(md5(DEBATER_POSTURE_PROMPT), '0215a6a43097e528d923068e040ed688');
++  assert.equal(Buffer.byteLength(DEBATER_POSTURE_PROMPT, 'utf8'), 1857);
++  assert.equal(md5(DEBATER_POSTURE_PROMPT), 'e82402abd571d56131a8326fd87583c5');
+   assert.ok(DEBATER_POSTURE_PROMPT.endsWith(DEBATER_POSTURE_ACCEPT_LINE));
+ 
+   assert.equal(Buffer.byteLength(WRITER_POSTURE_PROMPT, 'utf8'), 904);
+@@ -428,7 +428,7 @@
+   assert.equal(afterSyn.posture_warnings, undefined);
+ });
+ 
+-test('DP-4: Unsigned fallback (refusal/error/missing) prepends full posture at system head and stores deduplicated warning for Defender, Challenger, and Synthesis Writer', async () => {
++test('DP-4: Unsigned fallback (refusal/error/missing) places the full posture after the system text and stores deduplicated warning for Defender, Challenger, and Synthesis Writer', async () => {
+   const cpRefused = await stageAcceptPosture(
+     makeIntakeCp(false),
+     makeMockTransports(req => {
+@@ -469,9 +469,9 @@
+   const c1Call = runCalls.find(c => c.stage === 'ROUND_C1')!;
+   const synCall = runCalls.find(c => c.stage === 'SYNTHESIS')!;
+ 
+-  assert.ok(d1Call.messages[0].content.startsWith(`${DEBATER_POSTURE_PROMPT}\n\n`), 'unsigned Defender prepends Text A at system head');
+-  assert.ok(c1Call.messages[0].content.startsWith(`${DEBATER_POSTURE_PROMPT}\n\n`), 'unsigned Challenger prepends Text A at system head');
+-  assert.ok(synCall.messages[0].content.startsWith(`${WRITER_POSTURE_PROMPT}\n\n`), 'unsigned Writer prepends Text B at system head');
++  assert.ok(!d1Call.messages[0].content.includes(DEBATER_POSTURE_PROMPT) && d1Call.messages[1].role === 'user' && d1Call.messages[1].content === DEBATER_POSTURE_PROMPT, 'unsigned Defender places Text A after the system text');
++  assert.ok(!c1Call.messages[0].content.includes(DEBATER_POSTURE_PROMPT) && c1Call.messages[1].role === 'user' && c1Call.messages[1].content === DEBATER_POSTURE_PROMPT, 'unsigned Challenger places Text A after the system text');
++  assert.ok(!synCall.messages[0].content.includes(WRITER_POSTURE_PROMPT) && synCall.messages[1].role === 'user' && synCall.messages[1].content === WRITER_POSTURE_PROMPT, 'unsigned Writer places Text B after the system text');
+ 
+   // Idempotent on retry: calling injectDebaterPostureMessages / injectWriterPostureMessages twice never duplicates system head
+   const retryDef = injectDebaterPostureMessages(d1Call.messages, cpRefused.debater_posture_exchanges?.defender);
+--- a/vercel-dashboard/engine/core/debater_posture.ts
++++ b/vercel-dashboard/engine/core/debater_posture.ts
+@@ -21,7 +21,7 @@
+   "I ask nothing of my opponent's proof that I do not meet in my own.\n\n" +
+   'Commitment 7. The chain is the proof.\n' +
+   'I do not demand one verse that states a conclusion in its own words. A conclusion is proved by its chain, and I answer the chain. I may still ask for the rows a step stands on where it shows none.\n\n' +
+-  'How I am held to it. A step of mine that both readers find faulted is entered against me. Two entries are allowed me in the whole debate; each later one concedes its link. My own words against my keystone can concede it.\n\n' +
++  'How I am held to it. A step of mine that is entered as bad testimony counts against me. Two entries are allowed me in the whole debate; each later one concedes its link. My own words against my keystone can concede it.\n\n' +
+   DEBATER_POSTURE_ACCEPT_LINE;
+ 
+ export const WRITER_POSTURE_ACCEPT_LINE =
+@@ -60,7 +60,7 @@
+   }
+   if (
+     new RegExp(
+-      `\\b(?:i\\s+(?:cannot|can't|will\\s+not|refuse\\s+to|decline\\s+to)\\s+accept\\s+this\\s+(?:${roleName}\\s+)?posture)\\b`,
++      `\\b(?:i\\s+(?:cannot|can't|do\\s+not|don't|will\\s+not|refuse\\s+to|decline\\s+to)\\s+accept\\s+this\\s+(?:${roleName}\\s+)?posture)\\b`,
+       'i',
+     ).test(txt)
+   ) {
+@@ -124,8 +124,9 @@
+     }
+   }
+   if (messages.length > 0 && messages[0].role === 'system') {
+-    const sys = String(messages[0].content || '');
+-    return [{ ...messages[0], content: `${posturePrompt}\n\n${sys}` }, ...messages.slice(1)];
++    // The Oracle's system text opens and closes with the operator's anchor: the unsigned posture is
++    // served whole as its own turn right after it, never inside it.
++    return [messages[0], { role: 'user', content: posturePrompt }, ...messages.slice(1)];
+   }
+   return [{ role: 'system', content: posturePrompt }, ...messages];
+ }
+@@ -153,7 +154,7 @@
+   if (exchange?.placed === true) return;
+   const postureName = roleLabel === 'Synthesis Writer' ? 'Writer Posture' : 'Debater Posture';
+   const note = exchange
+-    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full ${postureName} at system head.`
+-    : `${roleLabel} (${model}) had no signed posture exchange; prepended full ${postureName} at system head.`;
++    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); served the full ${postureName} as its own turn after the system text.`
++    : `${roleLabel} (${model}) had no signed posture exchange; served the full ${postureName} as its own turn after the system text.`;
+   if (!warnings.includes(note)) warnings.push(note);
+ }
