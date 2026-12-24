@@ -1,5 +1,8 @@
 import {
   applyBackupReaderSystemAdditions,
+  applyP1EntriesLayersConsequence,
+  applyP2FlagsLayersConsequence,
+  applyP3DecisionsLayersConsequence,
   applyP5ResponseUpdates,
   attachDashboardDisplayMetadata,
   buildAdminSendBackUserPrompt,
@@ -76,6 +79,7 @@ import {
   type Order7PostureSignState,
   type Order7SortState,
   type Phase2KeystoneConcedeDecision,
+  type Phase2LayerConsequenceRecord,
   type Phase2LedgerEntry,
   type Phase2PendingStepState,
   type Phase2RoundReadingRecord,
@@ -83,7 +87,11 @@ import {
 } from '../core/bad_testimony_dashboard.ts';
 import {
   applyReadersLayersRule,
+  buildLayersSendBackPrompt,
+  hasValidDecisionLayers,
+  leftOutLayersConsequenceEnabled,
   listDecisionsWithoutLayers,
+  mergeLayersSendBackReply,
   placeForReaderKey,
   readersLayersRuleEnabled,
 } from '../core/readers_layers_rule.ts';
@@ -364,6 +372,10 @@ export interface DashboardModelCallSpec {
   maxAttempts?: number;
   attemptOffset?: number;
   postureTurns?: { prompt: string; reply: string; accepted: boolean };
+  /** Commit 10: step1_idx values whose target entry is CLASS 1 (NO VERSE disallowed in P2/P3). */
+  class1Step1Idxs?: Set<number>;
+  /** Commit 10: ledger entry num values whose target entry is CLASS 1 (NO VERSE disallowed in P5). */
+  class1Nums?: Set<number>;
 }
 
 /** Item 6 (`WALL-16899` / `WALL-16901`): hard per-step budget inside Vercel Pro 800s ceiling (100s safety cushion). */
@@ -403,6 +415,92 @@ export async function callDashboardModelWithRetry(
   const effectiveDeadlineMs = stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
   const maxAttempts = Math.max(1, spec.maxAttempts ?? 2);
   const attemptOffset = Math.max(0, spec.attemptOffset ?? 0);
+
+  const runLayersSendBackOnceIfNeeded = async (
+    baseObj: Record<string, unknown>,
+    baseRawText: string,
+    baseMessages: LlmCallRequest['messages'],
+    cacheStem: string,
+    layersPlace: ReturnType<typeof placeForReaderKey>,
+  ): Promise<{
+    finalObj: Record<string, unknown>;
+    decisionsWithoutLayers?: string[];
+    layersSendBackFailed?: boolean;
+  }> => {
+    if (!layersPlace || !readersLayersRuleEnabled()) {
+      return { finalObj: baseObj };
+    }
+    const layersCheckOpts =
+      spec.class1Step1Idxs || spec.class1Nums
+        ? {
+            ...(spec.class1Step1Idxs ? { class1Step1Idxs: spec.class1Step1Idxs } : {}),
+            ...(spec.class1Nums ? { class1Nums: spec.class1Nums } : {}),
+          }
+        : undefined;
+    const missing = listDecisionsWithoutLayers(baseObj, layersCheckOpts);
+    if (!leftOutLayersConsequenceEnabled() || missing.length === 0) {
+      return { finalObj: baseObj, decisionsWithoutLayers: missing };
+    }
+    const sbRemainingMs = effectiveDeadlineMs - Date.now();
+    if (sbRemainingMs < 30_000) {
+      warningsOut?.push(
+        `LAYERS SEND-BACK SKIPPED (OUT OF STEP TIME, ${Math.max(0, sbRemainingMs)}ms left) for ${spec.stage} [${missing.join(', ')}]; HELD: SEND-BACK CALL FAILED.`,
+      );
+      return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
+    }
+    const sbT0 = Date.now();
+    const sbReq: LlmCallRequest = {
+      stage: `${spec.stage}_LAYERS_SENDBACK`,
+      seat: spec.seat,
+      fam: spec.fam,
+      model: spec.model,
+      max_tokens: spec.maxTokens,
+      ...(spec.temperature !== null && spec.fam !== 'openai' ? { temperature: spec.temperature } : {}),
+      timeout_ms: Math.min(spec.timeoutMs, Math.max(15_000, sbRemainingMs - 5_000)),
+      stepDeadlineMs: effectiveDeadlineMs - 5_000,
+      cache_key: `${cacheStem}:layers_sb:1`,
+      conv_id: cacheStem,
+      extra_body: {
+        response_format: { type: 'json_object' },
+        ...(spec.stream ? { stream: true, stream_options: { include_usage: true } } : {}),
+      },
+      messages: [
+        ...baseMessages,
+        { role: 'assistant', content: baseRawText },
+        { role: 'user', content: buildLayersSendBackPrompt(missing) },
+      ],
+    };
+    try {
+      const sbRes = await transports.llm.call(sbReq);
+      addedCosts.push(toDashboardCallCostEntry(sbReq.stage, spec.seat, spec.model, sbRes));
+      const sbRaw = String(sbRes.text || '');
+      const sbFr = sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null;
+      if (isTruncatedFinishReason(sbFr) || !sbRaw.trim()) {
+        warningsOut?.push(
+          `LAYERS SEND-BACK FAILED (${sbReq.stage}): ${isTruncatedFinishReason(sbFr) ? `truncated finish_reason=${String(sbFr)}` : 'empty reply'}; HELD: SEND-BACK CALL FAILED.`,
+        );
+        return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
+      }
+      const sbObj = extractDashboardJsonObject(sbRaw);
+      if (!sbObj) {
+        warningsOut?.push(
+          `LAYERS SEND-BACK FAILED (${sbReq.stage}): unparseable JSON; HELD: SEND-BACK CALL FAILED.`,
+        );
+        return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
+      }
+      const merged = mergeLayersSendBackReply(baseObj, sbObj, missing, layersCheckOpts);
+      return {
+        finalObj: merged.mergedObj,
+        decisionsWithoutLayers: merged.stillMissingIds,
+        layersSendBackFailed: false,
+      };
+    } catch (sbErr) {
+      const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
+      addedCosts.push(toDashboardFailedCallCostEntry(sbReq.stage, spec.seat, spec.model, Date.now() - sbT0, sbMsg));
+      warningsOut?.push(`LAYERS SEND-BACK FAILED (${sbReq.stage}): ${sbMsg}; HELD: SEND-BACK CALL FAILED.`);
+      return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
+    }
+  };
 
   for (let localAttempt = 1; localAttempt <= maxAttempts; localAttempt++) {
     const attemptNum = attemptOffset + localAttempt;
@@ -496,7 +594,14 @@ export async function callDashboardModelWithRetry(
           !(layersPlace === 'P2' && readersLayersRuleEnabled());
         const repaired = tryRepairBlankTailClosingBrace(rawText, spec.requiredArrayKey, allowRepair);
         if (repaired.repaired) {
-          parsedObj = repaired.obj;
+          const sbRes = await runLayersSendBackOnceIfNeeded(
+            repaired.obj,
+            repaired.repairedText,
+            messages,
+            cacheStem,
+            layersPlace,
+          );
+          parsedObj = sbRes.finalObj;
           const repairWarn = `${req.stage} (${spec.seat}, ${spec.model}): ${BLANK_TAIL_REPAIR_NOTE} (finish_reason=${String(fr)}, trailing_blanks=${repaired.trailingBlanks})`;
           warningsOut?.push(repairWarn);
           console.log(
@@ -521,12 +626,13 @@ export async function callDashboardModelWithRetry(
               fam: spec.fam,
               attempt_status: 'OK',
               attempts,
-              parsed_count: (repaired.obj[spec.requiredArrayKey] as unknown[]).length,
+              parsed_count: (sbRes.finalObj[spec.requiredArrayKey] as unknown[]).length,
               error: null,
               repair_note: BLANK_TAIL_REPAIR_NOTE,
-              ...(layersPlace && readersLayersRuleEnabled()
-                ? { decisions_without_layers: listDecisionsWithoutLayers(repaired.obj) }
+              ...(sbRes.decisionsWithoutLayers !== undefined
+                ? { decisions_without_layers: sbRes.decisionsWithoutLayers }
                 : {}),
+              ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
             },
             parsedObj,
           };
@@ -579,7 +685,8 @@ export async function callDashboardModelWithRetry(
         continue;
       }
 
-      parsedObj = obj;
+      const sbRes = await runLayersSendBackOnceIfNeeded(obj, rawText, messages, cacheStem, layersPlace);
+      parsedObj = sbRes.finalObj;
       attempts.push({
         attempt_num: attemptNum,
         status: 'OK',
@@ -598,11 +705,12 @@ export async function callDashboardModelWithRetry(
           fam: spec.fam,
           attempt_status: 'OK',
           attempts,
-          parsed_count: (obj[spec.requiredArrayKey] as unknown[]).length,
+          parsed_count: (sbRes.finalObj[spec.requiredArrayKey] as unknown[]).length,
           error: null,
-          ...(layersPlace && readersLayersRuleEnabled()
-            ? { decisions_without_layers: listDecisionsWithoutLayers(obj) }
+          ...(sbRes.decisionsWithoutLayers !== undefined
+            ? { decisions_without_layers: sbRes.decisionsWithoutLayers }
             : {}),
+          ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
         },
         parsedObj,
       };
@@ -655,7 +763,7 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
   addedCosts: CallCostEntry[];
   stepDeadlineMs: number;
   warningsOut?: string[];
-}): Promise<{ byNum: Map<number, T>; stillMissing: number[] }> {
+}): Promise<{ byNum: Map<number, T>; stillMissing: number[]; retryLayersSendBackFailed: boolean }> {
   const expectedSet = new Set(params.expectedNums);
   const byNum = new Map<number, T>();
   for (const item of params.parseReply(params.initialParsedObj)) {
@@ -665,7 +773,7 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
   }
   const missingNums = params.expectedNums.filter(n => !byNum.has(n));
   if (missingNums.length === 0) {
-    return { byNum, stillMissing: [] };
+    return { byNum, stillMissing: [], retryLayersSendBackFailed: false };
   }
   const retryRes = await callDashboardModelWithRetry(
     params.cp,
@@ -687,7 +795,11 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
     }
   }
   const stillMissing = params.expectedNums.filter(n => !byNum.has(n));
-  return { byNum, stillMissing };
+  return {
+    byNum,
+    stillMissing,
+    retryLayersSendBackFailed: Boolean(retryRes.record.layers_sendback_failed),
+  };
 }
 
 export function parseBackupAuditFlagsWithMeta(
@@ -1710,6 +1822,12 @@ export async function stagePhase2ReadingsStep1(
     warnings,
   );
   const readingNotes = [...(prevDash?.phase2_reading_notes || [])];
+  const droppedLayerDecisions: Phase2LayerConsequenceRecord[] = [
+    ...(prevDash?.dropped_layer_decisions || []),
+  ];
+  const heldLayerDecisions: Phase2LayerConsequenceRecord[] = [
+    ...(prevDash?.held_layer_decisions || []),
+  ];
   const preReadingLedger: Phase2LedgerEntry[] = prevPending?.pre_reading_ledger
     ? prevPending.pre_reading_ledger
     : [...(prevDash?.phase2_ledger || [])];
@@ -1777,6 +1895,8 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
+      ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
@@ -1879,6 +1999,8 @@ export async function stagePhase2ReadingsStep1(
       phase2_entered_conceded: prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
+      ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
+      ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
@@ -1912,6 +2034,7 @@ export async function stagePhase2ReadingsStep1(
   // Step 1a: If P5 is needed, run P5 (+ early R3 ASSUME_CHECK in parallel) in its own bounded step
   // so P5 + P1 never stack inside a single Vercel 800s invocation (Item 6), and abort atomically if P5 fails (Item 18).
   if (needsP5SubPhase) {
+    const p5Class1Nums = new Set(p5Targets.filter(e => e.class === 'CLASS 1').map(e => e.num));
     const p5UserPrompt = buildUserPromptP5Response(p5Targets, afterRound as 3 | 4, cappedRounds, lex.text);
     const runEarlyAcxInStep1a = async () => {
       if (factsMarkedNotStatedOverride !== undefined || afterRound !== 3) return null;
@@ -1935,6 +2058,7 @@ export async function stagePhase2ReadingsStep1(
           systemPrompt: String(prompts.responseP5Prompt || ''),
           userPrompt: p5UserPrompt,
           requiredArrayKey: 'items',
+          class1Nums: p5Class1Nums,
         },
         addedCosts,
         stepDeadlineMs,
@@ -1956,6 +2080,7 @@ export async function stagePhase2ReadingsStep1(
           systemPrompt: String(prompts.responseP5Prompt || ''),
           userPrompt: p5UserPrompt,
           requiredArrayKey: 'items',
+          class1Nums: p5Class1Nums,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2013,6 +2138,7 @@ export async function stagePhase2ReadingsStep1(
           stream: cfg.adminFam === 'zai',
           systemPrompt: String(prompts.responseP5Prompt || ''),
           requiredArrayKey: 'items',
+          class1Nums: p5Class1Nums,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2037,6 +2163,7 @@ export async function stagePhase2ReadingsStep1(
           stream: false,
           systemPrompt: String(prompts.responseP5Prompt || ''),
           requiredArrayKey: 'items',
+          class1Nums: p5Class1Nums,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2056,14 +2183,66 @@ export async function stagePhase2ReadingsStep1(
       );
     }
 
+    const p5LayersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
+    const ledgerByNum = new Map(ledger.map(e => [e.num, e]));
+    let p5HadLayerDropOrHold = false;
+    const filterP5ByLayers = (
+      items: ReturnType<typeof parseP5ResponseReply>,
+      reader: 'GLM' | 'LUNA',
+      sendBackFailed: boolean,
+    ) => {
+      if (!p5LayersConseqOn) return items;
+      const kept: typeof items = [];
+      for (let idx = 0; idx < items.length; idx++) {
+        const it = items[idx];
+        const target = ledgerByNum.get(it.num);
+        const noVerseAllowed = target?.class !== 'CLASS 1';
+        if (hasValidDecisionLayers(it.layers, noVerseAllowed)) {
+          kept.push(it);
+          continue;
+        }
+        p5HadLayerDropOrHold = true;
+        const rec: Phase2LayerConsequenceRecord = {
+          after_round: afterRound,
+          phase: 'P5_RESPONSE',
+          reader,
+          id: `items[${idx}]`,
+          side: target?.side || 'DEFENDER',
+          round: target?.round || null,
+          class: target?.class || null,
+          quote: target?.quote || `entry #${it.num}`,
+          action: it.response,
+          mark: sendBackFailed
+            ? 'HELD: SEND-BACK CALL FAILED'
+            : it.response === 'WITHDRAWN'
+              ? 'WITHDRAWAL IGNORED: NO LAYERS'
+              : 'NOT ENTERED: NO LAYERS',
+          reason: sendBackFailed
+            ? 'P5 layers send-back failed or ran out of step time; response update held.'
+            : 'P5 response update lacked valid layers after send-back; changes nothing.',
+        };
+        if (sendBackFailed) heldLayerDecisions.push(rec);
+        else droppedLayerDecisions.push(rec);
+      }
+      return kept;
+    };
+
+    const glmP5SendBackFailed =
+      Boolean(glmP5.record.layers_sendback_failed) || glmP5Completed.retryLayersSendBackFailed;
+    const lunaP5SendBackFailed =
+      Boolean(lunaP5.record.layers_sendback_failed) || lunaP5Completed.retryLayersSendBackFailed;
+
     ledger = applyP5ResponseUpdates(
       ledger,
-      [...glmP5Completed.byNum.values()],
-      [...lunaP5Completed.byNum.values()],
+      filterP5ByLayers([...glmP5Completed.byNum.values()], 'GLM', glmP5SendBackFailed),
+      filterP5ByLayers([...lunaP5Completed.byNum.values()], 'LUNA', lunaP5SendBackFailed),
       afterRound as 3 | 4,
       cappedRounds,
       lex.text,
     );
+    if (p5HadLayerDropOrHold && !readingNotes.includes(failNotice)) {
+      readingNotes.push(failNotice);
+    }
     postP5Ledger = ledger;
 
     return yieldToP1Step({ p5_admin: glmP5.record, p5_backup: lunaP5.record });
@@ -2170,10 +2349,27 @@ export async function stagePhase2ReadingsStep1(
   const adminAttemptsDone = adminAlreadyOk ? prevAdminDone : prevAdminDone + 1;
   const backupAttemptsDone = backupAlreadyOk ? prevBackupDone : prevBackupDone + 1;
 
+  const layersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
+  let p1HadLayerDropOrHold = false;
+
   let adminStep1Validation: BadTestimonyValidationResult | null = prevAdminVal;
   if (!adminAlreadyOk && glmP1Call && glmP1Call.record.attempt_status === 'OK' && glmP1Call.parsedObj) {
+    let rawAdminEntries = glmP1Call.parsedObj.entries as unknown[];
+    if (layersConseqOn) {
+      const p1AdminConseq = applyP1EntriesLayersConsequence(rawAdminEntries, {
+        afterRound,
+        reader: 'GLM',
+        sendBackFailed: Boolean(glmRecord.layers_sendback_failed),
+      });
+      rawAdminEntries = p1AdminConseq.keptRawEntries;
+      if (p1AdminConseq.records.length > 0) {
+        p1HadLayerDropOrHold = true;
+        if (glmRecord.layers_sendback_failed) heldLayerDecisions.push(...p1AdminConseq.records);
+        else droppedLayerDecisions.push(...p1AdminConseq.records);
+      }
+    }
     adminStep1Validation = validateCardsDeterministic(
-      glmP1Call.parsedObj.entries as unknown[],
+      rawAdminEntries,
       cappedRounds,
       lex.servedMap,
       { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
@@ -2187,12 +2383,30 @@ export async function stagePhase2ReadingsStep1(
 
   let backupStep1Validation: BadTestimonyValidationResult | null = prevBackupVal;
   if (!backupAlreadyOk && lunaP1Call && lunaP1Call.record.attempt_status === 'OK' && lunaP1Call.parsedObj) {
+    let rawBackupEntries = lunaP1Call.parsedObj.entries as unknown[];
+    if (layersConseqOn) {
+      const p1BackupConseq = applyP1EntriesLayersConsequence(rawBackupEntries, {
+        afterRound,
+        reader: 'LUNA',
+        sendBackFailed: Boolean(lunaRecord.layers_sendback_failed),
+      });
+      rawBackupEntries = p1BackupConseq.keptRawEntries;
+      if (p1BackupConseq.records.length > 0) {
+        p1HadLayerDropOrHold = true;
+        if (lunaRecord.layers_sendback_failed) heldLayerDecisions.push(...p1BackupConseq.records);
+        else droppedLayerDecisions.push(...p1BackupConseq.records);
+      }
+    }
     backupStep1Validation = validateCardsDeterministic(
-      lunaP1Call.parsedObj.entries as unknown[],
+      rawBackupEntries,
       cappedRounds,
       lex.servedMap,
       { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
     );
+  }
+  const p1NotCompleteNotice = Array.isArray(postP5Ledger) ? failNoticeP5Kept : failNotice;
+  if (p1HadLayerDropOrHold && !readingNotes.includes(p1NotCompleteNotice)) {
+    readingNotes.push(p1NotCompleteNotice);
   }
 
   const adminOk = glmRecord.attempt_status === 'OK' && adminStep1Validation !== null;
@@ -2265,6 +2479,8 @@ export async function stagePhase2ReadingsStep1(
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       phase2_readings_by_round: retryRoundReadings,
+      ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
+      ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2345,6 +2561,8 @@ export async function stagePhase2ReadingsStep1(
     phase2_reading_notes: readingNotes,
     phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
     phase2_readings_by_round: step1RoundReadings,
+    ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
+    ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     ...(prevDash?.backup_objected_lines?.length
       ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2413,6 +2631,13 @@ export async function stagePhase2ReadingsStep2(
   const warnings = [...(prevDash.warnings || [])];
   const readingNotes = [...(prevDash.phase2_reading_notes || [])];
   const refusalNotes = [...(prevDash.phase2_refusal_notes || [])];
+  const droppedLayerDecisions: Phase2LayerConsequenceRecord[] = [
+    ...(prevDash.dropped_layer_decisions || []),
+  ];
+  const heldLayerDecisions: Phase2LayerConsequenceRecord[] = [
+    ...(prevDash.held_layer_decisions || []),
+  ];
+  const layersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
   const commitRefusalNotes = (extraNotes: Array<string | null | undefined>): void => {
     for (const note of [...(pending.p1_refusal_notes || []), ...extraNotes]) {
       if (note && !refusalNotes.includes(note)) refusalNotes.push(note);
@@ -2498,6 +2723,8 @@ export async function stagePhase2ReadingsStep2(
       phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: refusalNotes,
+      ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
+      ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
@@ -2540,6 +2767,8 @@ export async function stagePhase2ReadingsStep2(
       phase2_ledger: currentLedger,
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: refusalNotes,
+      ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
+      ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: nextPending,
@@ -2618,6 +2847,7 @@ export async function stagePhase2ReadingsStep2(
           systemPrompt: prompts.backupAuditSystemPrompt,
           userPrompt: p2UserPrompt,
           requiredArrayKey: 'flags',
+          class1Step1Idxs: new Set(adminOpen.filter(e => e.class === 'CLASS 1').map(e => e.step1_idx)),
         },
         addedCosts,
         stepDeadlineMs,
@@ -2648,6 +2878,23 @@ export async function stagePhase2ReadingsStep2(
         shownStep1Idxs,
       );
       backupAuditFlags = parsedP2Flags.flags;
+      const p2HeldTargetIdxs = new Set<number>();
+      if (layersConseqOn && backupAuditFlags.length > 0) {
+        const p2Conseq = applyP2FlagsLayersConsequence(backupAuditFlags, adminOpen, {
+          afterRound,
+          sendBackFailed: Boolean(p2ThisRoundRecord?.layers_sendback_failed),
+        });
+        backupAuditFlags = p2Conseq.keptFlags;
+        for (const hIdx of p2Conseq.heldTargetStep1Idxs) p2HeldTargetIdxs.add(hIdx);
+        if (p2Conseq.records.length > 0) {
+          if (p2ThisRoundRecord?.layers_sendback_failed) {
+            heldLayerDecisions.push(...p2Conseq.records);
+            if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
+          } else {
+            droppedLayerDecisions.push(...p2Conseq.records);
+          }
+        }
+      }
       // WALL-17488 B2: record every shown CLASS 3 line carrying a readable P2 flag RIGHT HERE in P2,
       // regardless of what happens afterward (withdrawn, sibling unreadable flag, or kept).
       if (PHASE2_ADMIN_STANDS_ENABLED) {
@@ -2668,6 +2915,9 @@ export async function stagePhase2ReadingsStep2(
         warnings.push(
           `P2 after Round ${afterRound} dropped ${parsedP2Flags.droppedCount} unreadable/out-of-range flag(s); admin-only no-objection promotion disabled for this reading.`,
         );
+      }
+      if (p2HeldTargetIdxs.size > 0) {
+        for (const hIdx of p2HeldTargetIdxs) shownStep1Idxs.delete(hIdx);
       }
     }
 
@@ -2700,8 +2950,15 @@ export async function stagePhase2ReadingsStep2(
       );
     }
 
+    const p2HeldIdxsFinal = new Set(
+      heldLayerDecisions
+        .filter(h => h.after_round === afterRound && h.phase === 'P2_BACKUP' && typeof h.step1_idx === 'number')
+        .map(h => h.step1_idx as number),
+    );
     ledger = matchDualReaderEntries(
-      adminStep1Validation.kept.map(e => ({ ...e, orig_step1_idx: e.step1_idx })),
+      adminStep1Validation.kept
+        .filter(e => !p2HeldIdxsFinal.has(e.step1_idx))
+        .map(e => ({ ...e, orig_step1_idx: e.step1_idx })),
       backupStep1Validation.kept,
       ledger,
       afterRound,
@@ -2714,6 +2971,17 @@ export async function stagePhase2ReadingsStep2(
       },
       backupObjectedLines,
     );
+    const noLayersObjRecordsP2 = droppedLayerDecisions.filter(
+      d => d.after_round === afterRound && d.mark === 'STANDS: OBJECTION HAD NO LAYERS',
+    );
+    if (noLayersObjRecordsP2.length > 0) {
+      ledger = ledger.map(ex =>
+        ex.status !== 'DISPUTED' &&
+        noLayersObjRecordsP2.some(d => d.side === ex.side && entriesOverlapSameLine(d.quote, [ex.quote, ...ex.laid_quotes]))
+          ? { ...ex, stood_no_layers_objection: true }
+          : ex,
+      );
+    }
     commitRefusalNotes([]);
 
     const p2DoneRoundReadings = mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
@@ -2799,9 +3067,11 @@ export async function stagePhase2ReadingsStep2(
         systemPrompt: prompts.adminSendBackSystemPrompt,
         userPrompt: p3UserPrompt,
         requiredArrayKey: 'decisions',
+        class1Step1Idxs: new Set(adminStep1Validation.kept.filter(e => e.class === 'CLASS 1').map(e => e.step1_idx)),
       },
       addedCosts,
       stepDeadlineMs,
+      warnings,
     );
     const adminSendBackStep2 = p3Res.record;
     if (p3Res.record.attempt_status !== 'OK' || !p3Res.parsedObj) {
@@ -2822,8 +3092,29 @@ export async function stagePhase2ReadingsStep2(
     }
 
     const parsed = parseSendBackDecisions(p3Res.parsedObj);
-    const adminSendBackDecisions = parsed.decisions;
-    const adminSendBackMissedC1Decisions = parsed.missedClass1Decisions;
+    let adminSendBackDecisions = parsed.decisions;
+    let adminSendBackMissedC1Decisions = parsed.missedClass1Decisions;
+    if (layersConseqOn) {
+      const p3Conseq = applyP3DecisionsLayersConsequence(
+        adminSendBackDecisions,
+        adminSendBackMissedC1Decisions,
+        adminStep1Validation.kept,
+        {
+          afterRound,
+          sendBackFailed: Boolean(adminSendBackStep2.layers_sendback_failed),
+        },
+      );
+      adminSendBackDecisions = p3Conseq.keptDecisions;
+      adminSendBackMissedC1Decisions = p3Conseq.keptMissedClass1Decisions;
+      if (p3Conseq.records.length > 0) {
+        if (adminSendBackStep2.layers_sendback_failed) {
+          heldLayerDecisions.push(...p3Conseq.records);
+        } else {
+          droppedLayerDecisions.push(...p3Conseq.records);
+        }
+        if (!readingNotes.includes(activeFailNotice)) readingNotes.push(activeFailNotice);
+      }
+    }
     const merged = mergeStep2Decisions(
       adminStep1Validation.kept,
       adminSendBackDecisions,
@@ -2857,8 +3148,17 @@ export async function stagePhase2ReadingsStep2(
     const p2OkThisRound = pending.p2_record?.attempt_status === 'OK';
     const p2FlagsThisRound = p2OkThisRound ? (pending.p2_flags ?? []) : [];
 
+    const p2HeldIdxsP3 = new Set(
+      heldLayerDecisions
+        .filter(h => h.after_round === afterRound && h.phase === 'P2_BACKUP' && typeof h.step1_idx === 'number')
+        .map(h => h.step1_idx as number),
+    );
+    for (const hIdx of p2HeldIdxsP3) shownStep1Idxs.delete(hIdx);
+
     ledger = matchDualReaderEntries(
-      adminStep2Validation.kept,
+      adminStep2Validation.kept.filter(
+        e => !(typeof e.orig_step1_idx === 'number' && p2HeldIdxsP3.has(e.orig_step1_idx)),
+      ),
       backupStep1Validation.kept,
       ledger,
       afterRound,
@@ -2870,8 +3170,19 @@ export async function stagePhase2ReadingsStep2(
         flaggedStep1Idxs: new Set(p2FlagsThisRound.map(f => f.step1_idx)),
       },
       prevDash.backup_objected_lines,
-      adminStep1Validation.kept,
+      adminStep1Validation.kept.filter(e => !p2HeldIdxsP3.has(e.step1_idx)),
     );
+    const noLayersObjRecordsP3 = droppedLayerDecisions.filter(
+      d => d.after_round === afterRound && d.mark === 'STANDS: OBJECTION HAD NO LAYERS',
+    );
+    if (noLayersObjRecordsP3.length > 0) {
+      ledger = ledger.map(ex =>
+        ex.status !== 'DISPUTED' &&
+        noLayersObjRecordsP3.some(d => d.side === ex.side && entriesOverlapSameLine(d.quote, [ex.quote, ...ex.laid_quotes]))
+          ? { ...ex, stood_no_layers_objection: true }
+          : ex,
+      );
+    }
 
     const p3Overrides: Partial<BadTestimonyDashboardState> = {
       admin_step1_validation: adminStep1Validation,

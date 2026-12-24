@@ -1,7 +1,10 @@
 import {
   applyReadersLayersRule,
+  buildLayersSendBackPrompt,
   ENFORCER_L2_SPEC_LINE,
+  leftOutLayersConsequenceEnabled,
   listDecisionsWithoutLayers,
+  mergeLayersSendBackReply,
   readersLayersRuleEnabled,
 } from '../core/readers_layers_rule.ts';
 import {
@@ -3522,6 +3525,27 @@ async function runWaveBjCentralEnforcer(
                 const byId = new Map(centralConcede.map(x => [normCid(x.id), x]));
                 for (const it of sbParsed) byId.set(normCid(it.id), { ...it, id: normCid(it.id) });
                 centralConcede = Array.from(byId.values());
+                // Sync raw obj.concede_answers with post-CONCEDE_SENDBACK entries before layers check.
+                if (obj && Array.isArray(sbObj?.concede_answers)) {
+                  const rawMap = new Map<string, Record<string, unknown>>();
+                  if (Array.isArray(obj.concede_answers)) {
+                    for (const rawItem of obj.concede_answers) {
+                      if (rawItem && typeof rawItem === 'object' && !Array.isArray(rawItem)) {
+                        const r = rawItem as Record<string, unknown>;
+                        const cid = normCid(String(r.id || r.link_id || ''));
+                        if (cid) rawMap.set(cid, r);
+                      }
+                    }
+                  }
+                  for (const rawItem of sbObj.concede_answers) {
+                    if (rawItem && typeof rawItem === 'object' && !Array.isArray(rawItem)) {
+                      const r = rawItem as Record<string, unknown>;
+                      const cid = normCid(String(r.id || r.link_id || ''));
+                      if (cid) rawMap.set(cid, r);
+                    }
+                  }
+                  obj.concede_answers = Array.from(rawMap.values());
+                }
               }
               ceChk = validateConcedeAnswersVsAcknowledgment(
                 centralConcede,
@@ -3557,6 +3581,101 @@ async function runWaveBjCentralEnforcer(
           };
         }
       }
+      const filterNotes: string[] = [];
+      let ceLayersMissingAfter: string[] = [];
+      let ceLayersSendBackFailed = false;
+      if (readersLayersRuleEnabled() && obj) {
+        const ceLayersOpts = { disallowNoVerseKeys: ['items', 'concede_answers'] };
+        let ceLayersObj: Record<string, unknown> = {
+          items: obj.items,
+          concede_answers: obj.concede_answers,
+        };
+        ceLayersMissingAfter = listDecisionsWithoutLayers(ceLayersObj, ceLayersOpts);
+        if (leftOutLayersConsequenceEnabled() && ceLayersMissingAfter.length > 0) {
+          const outOfTime = Boolean(stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000);
+          if (outOfTime) {
+            ceLayersSendBackFailed = true;
+            filterNotes.push(`layers_sendback=HELD_SEND_BACK_CALL_FAILED(out_of_step_time)`);
+          } else {
+            const lsbT0 = Date.now();
+            try {
+              const lsbRes = await transports.llm.call({
+                stage: 'WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK',
+                seat: enfSeat.seat,
+                fam: enfSeat.fam,
+                model: enfSeat.api_model,
+                max_tokens: seatMaxTokens(enfSeat),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs,
+                cache_key: `${cp.run_token}:central_enforcer_layers_sb:${enfSeat.seat}`,
+                conv_id: `${cp.run_token}:central_enforcer:${enfSeat.seat}`,
+                messages: [
+                  ...msgs,
+                  { role: 'assistant', content: res.text },
+                  { role: 'user', content: buildLayersSendBackPrompt(ceLayersMissingAfter) },
+                ],
+              });
+              newCosts.push(
+                toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK', enfSeat.seat, enfSeat.api_model, lsbRes),
+              );
+              const lsbFr = lsbRes.finish_reason ?? lsbRes.normalized_finish_reason ?? null;
+              const lsbTruncated = lsbFr === 'length' || lsbFr === 'max_tokens' || lsbFr === 'MAX_TOKENS';
+              const lsbObj = lsbTruncated ? null : parseWaveBjJsonObject(lsbRes.text);
+              if (!lsbObj) {
+                ceLayersSendBackFailed = true;
+                filterNotes.push(
+                  `layers_sendback=HELD_SEND_BACK_CALL_FAILED(${lsbTruncated ? `truncated:${String(lsbFr)}` : 'unparseable'})`,
+                );
+              } else {
+                const merged = mergeLayersSendBackReply(ceLayersObj, lsbObj, ceLayersMissingAfter, ceLayersOpts);
+                ceLayersObj = merged.mergedObj;
+                ceLayersMissingAfter = merged.stillMissingIds;
+                if (merged.filledIds.length > 0) {
+                  obj.items = ceLayersObj.items;
+                  obj.concede_answers = ceLayersObj.concede_answers;
+                  filterNotes.push(`layers_sendback_filled=[${merged.filledIds.join(',')}]`);
+                  // Refresh stored concede_answers layers ONLY without changing any answer/lines.
+                  if (
+                    updatedDashboard &&
+                    Array.isArray(updatedDashboard.phase2_central_concede_answers) &&
+                    Array.isArray(obj.concede_answers)
+                  ) {
+                    const updatedConById = new Map<string, ReturnType<typeof parseLayersRecord>>();
+                    for (const rawC of obj.concede_answers) {
+                      if (!rawC || typeof rawC !== 'object') continue;
+                      const rc = rawC as Record<string, unknown>;
+                      const cid = String(rc.id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+                      const pl = parseLayersRecord(rc.layers);
+                      if (cid && pl) updatedConById.set(cid, pl);
+                    }
+                    updatedDashboard = {
+                      ...updatedDashboard,
+                      phase2_central_concede_answers: updatedDashboard.phase2_central_concede_answers.map(ca => {
+                        const cid = String(ca.id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+                        const pl = updatedConById.get(cid);
+                        return pl ? { ...ca, layers: pl } : ca;
+                      }),
+                    };
+                  }
+                }
+              }
+            } catch (lsbErr) {
+              const lsbMsg = lsbErr instanceof Error ? lsbErr.message : String(lsbErr);
+              newCosts.push(
+                toFailedCallCostEntry(
+                  'WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK',
+                  enfSeat.seat,
+                  enfSeat.api_model,
+                  Date.now() - lsbT0,
+                  lsbMsg,
+                ),
+              );
+              ceLayersSendBackFailed = true;
+              filterNotes.push(`layers_sendback=HELD_SEND_BACK_CALL_FAILED(error)`);
+            }
+          }
+        }
+      }
       const rawItems = Array.isArray(obj?.items) ? obj.items : [];
       const mappedRaw: EnforcerReferenceItem[] = rawItems
         .filter(x => x && typeof x === 'object')
@@ -3582,7 +3701,6 @@ async function runWaveBjCentralEnforcer(
         .filter(x => Boolean(x.id) && Boolean(x.grade));
       const filteredRef = filterCentralEnforcerReference(mappedRaw, checklist);
       refTable = { items: filteredRef.items };
-      const filterNotes: string[] = [];
       if (filteredRef.droppedInvalidEnums.length > 0) {
         filterNotes.push(`dropped_invalid_enums=[${filteredRef.droppedInvalidEnums.join(',')}]`);
       }
@@ -3590,18 +3708,25 @@ async function runWaveBjCentralEnforcer(
         filterNotes.push(`dropped_contradictions=[${filteredRef.droppedContradictions.join(',')}]`);
       }
       if (readersLayersRuleEnabled() && obj) {
-        const ceNoLayers = listDecisionsWithoutLayers(
-          { items: obj.items, concede_answers: obj.concede_answers },
-          { disallowNoVerseKeys: ['items', 'concede_answers'] },
-        );
-        if (ceNoLayers.length > 0) {
-          filterNotes.push(`decisions_without_layers=[${ceNoLayers.join(',')}]`);
+        if (ceLayersSendBackFailed && ceLayersMissingAfter.length > 0) {
+          filterNotes.push(`decisions_without_layers=[${ceLayersMissingAfter.join(',')}]`);
           if (updatedDashboard) {
             updatedDashboard = {
               ...updatedDashboard,
               warnings: [
                 ...(updatedDashboard.warnings || []),
-                `LAYERS RULE VIOLATION (Central Enforcer): no layers on ${ceNoLayers.join(', ')}.`,
+                `LAYERS RULE (Central Enforcer): HELD: SEND-BACK CALL FAILED on ${ceLayersMissingAfter.join(', ')}; vote kept as given.`,
+              ],
+            };
+          }
+        } else if (ceLayersMissingAfter.length > 0) {
+          filterNotes.push(`decisions_without_layers=[${ceLayersMissingAfter.join(',')}]`);
+          if (updatedDashboard) {
+            updatedDashboard = {
+              ...updatedDashboard,
+              warnings: [
+                ...(updatedDashboard.warnings || []),
+                `LAYERS RULE VIOLATION (Central Enforcer): no layers on ${ceLayersMissingAfter.join(', ')}.`,
               ],
             };
           }
@@ -4572,6 +4697,106 @@ async function runWaveBjOversightPhaseForOutcomes(
       }
 
       const parsedOvObj = parseWaveBjJsonObject(finalReplyText);
+      let ovLayersMissingAfter: string[] = [];
+      let ovLayersSendBackFailed = false;
+      let ovLayersSendBackNote = '';
+      if (readersLayersRuleEnabled() && parsedOvObj) {
+        let ovLayersObj: Record<string, unknown> = {
+          decisions: parsedOvObj.decisions,
+          violation_reviews: parsedOvObj.violation_reviews,
+        };
+        ovLayersMissingAfter = listDecisionsWithoutLayers(ovLayersObj);
+        if (leftOutLayersConsequenceEnabled() && ovLayersMissingAfter.length > 0) {
+          const outOfTime = Boolean(stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000);
+          if (outOfTime) {
+            ovLayersSendBackFailed = true;
+            ovLayersSendBackNote = '; layers_sendback=HELD_SEND_BACK_CALL_FAILED(out_of_step_time)';
+          } else {
+            const ovLsbT0 = Date.now();
+            try {
+              const ovLsbRes = await transports.llm.call({
+                stage: 'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK',
+                seat: oversightSeat.seat,
+                fam: oversightSeat.fam,
+                model: oversightSeat.api_model,
+                max_tokens: seatMaxTokens(oversightSeat),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs,
+                cache_key: `${cp.run_token}:oversight_final_layers_sb:${oversightSeat.seat}`,
+                conv_id: `${cp.run_token}:oversight_final:${oversightSeat.seat}`,
+                messages: [
+                  ...ovMsgs,
+                  { role: 'assistant', content: finalReplyText },
+                  { role: 'user', content: buildLayersSendBackPrompt(ovLayersMissingAfter) },
+                ],
+              });
+              addedCosts.push(
+                toCallCostEntry(
+                  'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK',
+                  oversightSeat.seat,
+                  oversightSeat.api_model,
+                  ovLsbRes,
+                ),
+              );
+              const lsbFr = ovLsbRes.finish_reason ?? ovLsbRes.normalized_finish_reason ?? null;
+              const lsbTruncated = lsbFr === 'length' || lsbFr === 'max_tokens' || lsbFr === 'MAX_TOKENS';
+              const ovLsbObj = lsbTruncated ? null : parseWaveBjJsonObject(ovLsbRes.text);
+              if (!ovLsbObj) {
+                ovLayersSendBackFailed = true;
+                ovLayersSendBackNote = `; layers_sendback=HELD_SEND_BACK_CALL_FAILED(${lsbTruncated ? `truncated:${String(lsbFr)}` : 'unparseable'})`;
+              } else {
+                const merged = mergeLayersSendBackReply(ovLayersObj, ovLsbObj, ovLayersMissingAfter);
+                ovLayersObj = merged.mergedObj;
+                ovLayersMissingAfter = merged.stillMissingIds;
+                if (merged.filledIds.length > 0) {
+                  parsedOvObj.decisions = ovLayersObj.decisions;
+                  parsedOvObj.violation_reviews = ovLayersObj.violation_reviews;
+                  ovLayersSendBackNote = `; layers_sendback_filled=[${merged.filledIds.join(',')}]`;
+                  // Update ONLY `layers` on `oversightDecisions`; NEVER change verdict or reason.
+                  if (Array.isArray(parsedOvObj.decisions)) {
+                    const layersByKey = new Map<string, ReturnType<typeof parseLayersRecord>>();
+                    for (const rawD of parsedOvObj.decisions) {
+                      if (!rawD || typeof rawD !== 'object') continue;
+                      const rd = rawD as Record<string, unknown>;
+                      const dKey = `${String(rd.seat || '').trim()}::${String(rd.item_id || '').trim()}`;
+                      const pl = parseLayersRecord(rd.layers);
+                      if (dKey !== '::' && pl) layersByKey.set(dKey, pl);
+                    }
+                    oversightDecisions = oversightDecisions.map(dec => {
+                      const pl = layersByKey.get(`${dec.seat}::${dec.item_id}`);
+                      return pl
+                        ? {
+                            ...dec,
+                            layers: {
+                              l1: pl.l1 || '',
+                              l2: pl.l2 || '',
+                              l3: pl.l3 || '',
+                              ...(pl.links !== undefined ? { links: pl.links } : {}),
+                              l4: pl.l4 || '',
+                            },
+                          }
+                        : dec;
+                    });
+                  }
+                }
+              }
+            } catch (ovLsbErr) {
+              const ovLsbMsg = ovLsbErr instanceof Error ? ovLsbErr.message : String(ovLsbErr);
+              addedCosts.push(
+                toFailedCallCostEntry(
+                  'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK',
+                  oversightSeat.seat,
+                  oversightSeat.api_model,
+                  Date.now() - ovLsbT0,
+                  ovLsbMsg,
+                ),
+              );
+              ovLayersSendBackFailed = true;
+              ovLayersSendBackNote = '; layers_sendback=HELD_SEND_BACK_CALL_FAILED(error)';
+            }
+          }
+        }
+      }
       if (phase2Active) {
         const nextDash: BadTestimonyDashboardState = updatedDashboard
           ? { ...updatedDashboard }
@@ -4785,14 +5010,16 @@ async function runWaveBjOversightPhaseForOutcomes(
           dashMutated = true;
         }
         if (readersLayersRuleEnabled() && parsedOvObj) {
-          const noLayers = listDecisionsWithoutLayers({
-            decisions: parsedOvObj.decisions,
-            violation_reviews: parsedOvObj.violation_reviews,
-          });
-          if (noLayers.length > 0) {
+          if (ovLayersSendBackFailed && ovLayersMissingAfter.length > 0) {
             nextDash.warnings = [
               ...(nextDash.warnings || []),
-              `LAYERS RULE VIOLATION (Final Oversight): no layers on ${noLayers.join(', ')}.`,
+              `LAYERS RULE (Final Oversight): HELD: SEND-BACK CALL FAILED on ${ovLayersMissingAfter.join(', ')}; vote kept as given.`,
+            ];
+            dashMutated = true;
+          } else if (ovLayersMissingAfter.length > 0) {
+            nextDash.warnings = [
+              ...(nextDash.warnings || []),
+              `LAYERS RULE VIOLATION (Final Oversight): no layers on ${ovLayersMissingAfter.join(', ')}.`,
             ];
             dashMutated = true;
           }
@@ -4824,7 +5051,11 @@ async function runWaveBjOversightPhaseForOutcomes(
           : `Final-Item Oversight emitted ${oversightDecisions.length} decisions across ${itemsToReview.length} review items` +
             (recoveredViaRetry ? ' [recovered via 1-shot format retry]' : '') +
             (vetoList.length > 0 ? `; VETOS=[${vetoList.join(',')}]` : '; VETOS=[]') +
-            (enforceList.length > 0 ? `; ENFORCE_CONCEDED=[${enforceList.join(',')}]` : ''),
+            (enforceList.length > 0 ? `; ENFORCE_CONCEDED=[${enforceList.join(',')}]` : '') +
+            ovLayersSendBackNote +
+            (ovLayersMissingAfter.length > 0
+              ? `; decisions_without_layers=[${ovLayersMissingAfter.join(',')}]`
+              : ''),
         prompt_sent: ovPromptForLog,
         full_reply: finalReplyText,
         at: new Date().toISOString(),
@@ -8823,10 +9054,85 @@ export async function stagePanelP6Audit(
             const rawText = String(res.text || '');
             const fr = res.finish_reason ?? res.normalized_finish_reason ?? null;
             const truncated = fr === 'length' || fr === 'max_tokens' || fr === 'MAX_TOKENS';
-            const p6Obj = truncated ? null : extractDashboardJsonObject(rawText);
+            let p6Obj = truncated ? null : extractDashboardJsonObject(rawText);
             if (p6Obj && readersLayersRuleEnabled()) {
-              const noLayers = listDecisionsWithoutLayers(p6Obj);
-              if (noLayers.length > 0) {
+              let noLayers = listDecisionsWithoutLayers(p6Obj);
+              if (leftOutLayersConsequenceEnabled() && noLayers.length > 0) {
+                let p6SendBackFailed = false;
+                const outOfTime = Boolean(stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000);
+                if (outOfTime) {
+                  p6SendBackFailed = true;
+                } else {
+                  const sbT0 = Date.now();
+                  try {
+                    const sbRes = await transports.llm.call({
+                      stage: `${stageName}_LAYERS_SENDBACK`,
+                      seat: `p6_${readerTag.toLowerCase()}_${j.seat}`,
+                      fam,
+                      model,
+                      max_tokens: 64000,
+                      timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                      stepDeadlineMs,
+                      ...(fam === 'zai' ? { stream: true } : {}),
+                      messages: [
+                        ...p6Messages,
+                        { role: 'assistant', content: rawText },
+                        { role: 'user', content: buildLayersSendBackPrompt(noLayers) },
+                      ],
+                    });
+                    addedCosts.push(
+                      toCallCostEntry(`${stageName}_LAYERS_SENDBACK`, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, sbRes),
+                    );
+                    const sbFr = sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null;
+                    const sbTrunc = sbFr === 'length' || sbFr === 'max_tokens' || sbFr === 'MAX_TOKENS';
+                    const sbObj = sbTrunc ? null : extractDashboardJsonObject(String(sbRes.text || ''));
+                    if (!sbObj) {
+                      p6SendBackFailed = true;
+                    } else {
+                      const merged = mergeLayersSendBackReply(p6Obj, sbObj, noLayers);
+                      p6Obj = merged.mergedObj;
+                      noLayers = merged.stillMissingIds;
+                    }
+                  } catch (sbErr) {
+                    const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
+                    addedCosts.push(
+                      toFailedCallCostEntry(
+                        `${stageName}_LAYERS_SENDBACK`,
+                        `p6_${readerTag.toLowerCase()}_${j.seat}`,
+                        model,
+                        Date.now() - sbT0,
+                        sbMsg,
+                      ),
+                    );
+                    p6SendBackFailed = true;
+                  }
+                }
+                if (noLayers.length > 0) {
+                  const missingSet = new Set(noLayers);
+                  const sanitized: Record<string, unknown> = { ...p6Obj };
+                  if (Array.isArray(sanitized.items)) {
+                    sanitized.items = sanitized.items.filter((_, idx) => !missingSet.has(`items[${idx}]`));
+                  }
+                  if (Array.isArray(sanitized.violations)) {
+                    sanitized.violations = sanitized.violations.filter((_, idx) => !missingSet.has(`violations[${idx}]`));
+                  }
+                  for (const fk of ['unequal', 'outside', 'taken_as_given'] as const) {
+                    if (missingSet.has(fk)) sanitized[fk] = 'NO';
+                  }
+                  p6Obj = sanitized;
+                  if (p6SendBackFailed) {
+                    warnings.push(
+                      `LAYERS RULE (${stageName}, ${j.seat}): HELD: SEND-BACK CALL FAILED on ${noLayers.join(', ')}.`,
+                    );
+                    readingNotes.push(`P6 AUDIT (${j.seat}, ${readerTag}): NOT COMPLETE.`);
+                  } else {
+                    warnings.push(
+                      `LAYERS RULE VIOLATION (${stageName}, ${j.seat}): NOT ENTERED: NO LAYERS on ${noLayers.join(', ')}.`,
+                    );
+                    readingNotes.push(`P6 AUDIT (${j.seat}, ${readerTag}): NOT COMPLETE.`);
+                  }
+                }
+              } else if (noLayers.length > 0) {
                 warnings.push(`LAYERS RULE VIOLATION (${stageName}, ${j.seat}): no layers on ${noLayers.join(', ')}.`);
               }
             }

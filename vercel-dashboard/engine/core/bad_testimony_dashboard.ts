@@ -3,7 +3,11 @@ import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
-import { applyReadersLayersRule, readersLayersRuleEnabled } from './readers_layers_rule.ts';
+import {
+  applyReadersLayersRule,
+  hasValidDecisionLayers,
+  readersLayersRuleEnabled,
+} from './readers_layers_rule.ts';
 import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
@@ -730,6 +734,8 @@ export interface BadTestimonyCallRecord {
   repair_note?: string | null;
   /** Record only (WALL-17470): decisions of this reply that did not carry their layers. */
   decisions_without_layers?: string[];
+  /** Commit 10 (WALL-17559 #1 / WALL-17561 #1): true when layers send-back failed, was cut, or lacked step time. */
+  layers_sendback_failed?: boolean;
 }
 
 export interface Order7FourLayers {
@@ -843,6 +849,25 @@ export interface BadTestimonySignOffRecord {
   at: string;
 }
 
+export interface Phase2LayerConsequenceRecord {
+  after_round: 2 | 3 | 4;
+  phase: 'P1_ADMIN' | 'P1_BACKUP' | 'P2_BACKUP' | 'P3_ADMIN' | 'P5_RESPONSE';
+  reader: 'GLM' | 'LUNA';
+  id: string;
+  side: BadTestimonySide;
+  round?: BadTestimonyRoundKey | null;
+  class?: BadTestimonyClass | null;
+  quote: string;
+  step1_idx?: number | null;
+  action?: string | null;
+  mark:
+    | 'NOT ENTERED: NO LAYERS'
+    | 'STANDS: OBJECTION HAD NO LAYERS'
+    | 'WITHDRAWAL IGNORED: NO LAYERS'
+    | 'HELD: SEND-BACK CALL FAILED';
+  reason?: string | null;
+}
+
 export interface Phase2RoundReadingRecord {
   after_round: 2 | 3 | 4;
   p5_admin?: BadTestimonyCallRecord | null;
@@ -942,6 +967,10 @@ export interface BadTestimonyDashboardState {
   phase2_p6_audit_records?: Record<string, Phase2P6SeatAuditRecord>;
   /** Commit 6 (WALL-17515 (d)): per-round P1/P2/P3/P5 call records & parsed metadata keyed by R2/R3/R4 (keeps every reading, not just the last). */
   phase2_readings_by_round?: Partial<Record<'R2' | 'R3' | 'R4', Phase2RoundReadingRecord>>;
+  /** Commit 10 (WALL-17550 #2, #3(b)): entries/objections/withdrawals dropped after layers send-back (operator page + stored record only). */
+  dropped_layer_decisions?: Phase2LayerConsequenceRecord[];
+  /** Commit 10 (WALL-17559 #1 / WALL-17561 #1): decisions held when layers send-back failed or lacked step time. */
+  held_layer_decisions?: Phase2LayerConsequenceRecord[];
   phase2_oversight_ack?: JudgeAcknowledgmentItem[];
   phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
@@ -3857,8 +3886,10 @@ export function mergeStep2Decisions(
     } else if (dec.action === 'WITHDRAW') {
       continue;
     } else if (dec.action === 'REVISE' && dec.updated_entry && typeof dec.updated_entry === 'object') {
+      const updLayers = (dec.updated_entry as { layers?: unknown }).layers ?? dec.layers ?? entry.layers ?? null;
       candidateList.push({
         ...dec.updated_entry,
+        ...(updLayers ? { layers: updLayers } : {}),
         orig_step1_idx: entry.step1_idx,
       });
     } else {
@@ -3871,8 +3902,10 @@ export function mergeStep2Decisions(
 
   for (const mc of missedClass1Decisions) {
     if (mc.action === 'ACCEPT' && mc.accepted_entry && typeof mc.accepted_entry === 'object') {
+      const accLayers = (mc.accepted_entry as { layers?: unknown }).layers ?? mc.layers ?? null;
       candidateList.push({
         ...mc.accepted_entry,
+        ...(accLayers ? { layers: accLayers } : {}),
         orig_step1_idx: null,
         from_missed_class1_flag_id: mc.flag_id,
       });
@@ -5365,11 +5398,20 @@ export function renderBadTestimonyDashboardTranscriptSection(
         `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
       );
       lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
+      if (e.glm_layers) {
+        lines.push(`  - **GLM reader layers:** ${formatReaderFourLayersOneLine(e.glm_layers)}`);
+      }
+      if (e.luna_layers) {
+        lines.push(`  - **Luna reader layers:** ${formatReaderFourLayersOneLine(e.luna_layers)}`);
+      }
       if (e.quote_set_by_code_note) {
         lines.push(`  - **Quote note:** ${e.quote_set_by_code_note}`);
       }
-      if (e.stood_without_objection === true) {
+      if (e.stood_without_objection === true && e.stood_no_layers_objection !== true) {
         lines.push(`  - ${PHASE2_STOOD_WITHOUT_OBJECTION_NOTE}`);
+      }
+      if (e.stood_no_layers_objection === true) {
+        lines.push('  - **STANDS: OBJECTION HAD NO LAYERS**');
       }
       if (e.status === 'DISPUTED') {
         if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
@@ -5393,6 +5435,71 @@ export function renderBadTestimonyDashboardTranscriptSection(
           `  - **Response (${e.response_round || 'prior'}):** "${e.response_quote}"`,
         );
       }
+    }
+    const heldCount = Array.isArray(state.held_layer_decisions) ? state.held_layer_decisions.length : 0;
+    if (heldCount > 0) {
+      const defCnt = state.phase2_ledger
+        .filter(e => e.side === 'DEFENDER' && e.status !== 'NOT_SHOWN' && e.count > 0)
+        .reduce((s, e) => s + e.count, 0);
+      const chalCnt = state.phase2_ledger
+        .filter(e => e.side === 'CHALLENGER' && e.status !== 'NOT_SHOWN' && e.count > 0)
+        .reduce((s, e) => s + e.count, 0);
+      lines.push('');
+      lines.push(
+        `- **CONCEDE COUNT SUMMARY:** DEFENDER=${defCnt} of 2 allowed, CHALLENGER=${chalCnt} of 2 allowed | **HELD ENTRIES PRESENT (${heldCount} held: HELD: SEND-BACK CALL FAILED; NOT COMPLETE -- a forced concede may have been lost here)**`,
+      );
+    }
+  } else if (Array.isArray(state.held_layer_decisions) && state.held_layer_decisions.length > 0) {
+    lines.push('');
+    lines.push(
+      `- **CONCEDE COUNT SUMMARY:** DEFENDER=0 of 2 allowed, CHALLENGER=0 of 2 allowed | **HELD ENTRIES PRESENT (${state.held_layer_decisions.length} held: HELD: SEND-BACK CALL FAILED; NOT COMPLETE -- a forced concede may have been lost here)**`,
+    );
+  }
+  const flagsWithLayers: Array<{ roundLabel: string; flag: BadTestimonyBackupAuditFlag }> = [];
+  if (state.phase2_readings_by_round) {
+    for (const rk of ['R2', 'R3', 'R4'] as const) {
+      const rr = state.phase2_readings_by_round[rk];
+      if (!rr || !Array.isArray(rr.p2_backup_flags)) continue;
+      for (const f of rr.p2_backup_flags) {
+        if (f && f.layers) flagsWithLayers.push({ roundLabel: `[${rk}] `, flag: f });
+      }
+    }
+  }
+  if (flagsWithLayers.length === 0) {
+    for (const f of state.backup_audit_flags || []) {
+      if (f && f.layers) flagsWithLayers.push({ roundLabel: '', flag: f });
+    }
+  }
+  if (flagsWithLayers.length > 0) {
+    lines.push('');
+    lines.push(`### Backup Reader Objections & Layers (${flagsWithLayers.length})`);
+    for (const { roundLabel, flag: f } of flagsWithLayers) {
+      lines.push(
+        `- **${roundLabel}Objection step1_idx=${f.step1_idx} (${f.flag_type} / ${f.reason_code}):** ${f.explanation}`,
+      );
+      if (f.layers) {
+        lines.push(`  - **Luna objection layers:** ${formatReaderFourLayersOneLine(f.layers)}`);
+      }
+    }
+  }
+  if (Array.isArray(state.dropped_layer_decisions) && state.dropped_layer_decisions.length > 0) {
+    lines.push('');
+    lines.push(`### Left-Out Layers Decisions (${state.dropped_layer_decisions.length})`);
+    for (const d of state.dropped_layer_decisions) {
+      const meta = [d.side, d.round ? `[${d.round}]` : '', d.class || '', d.reader, d.phase, d.id]
+        .filter(Boolean)
+        .join(', ');
+      lines.push(`- **${d.mark}** (${meta}): "${d.quote}"${d.reason ? ` -- ${d.reason}` : ''}`);
+    }
+  }
+  if (Array.isArray(state.held_layer_decisions) && state.held_layer_decisions.length > 0) {
+    lines.push('');
+    lines.push(`### Held Decisions (NOT COMPLETE -- HELD: SEND-BACK CALL FAILED) (${state.held_layer_decisions.length})`);
+    for (const h of state.held_layer_decisions) {
+      const meta = [h.side, h.round ? `[${h.round}]` : '', h.class || '', h.reader, h.phase, h.id]
+        .filter(Boolean)
+        .join(', ');
+      lines.push(`- **${h.mark}** | **NOT COMPLETE** (${meta}): "${h.quote}"${h.reason ? ` -- ${h.reason}` : ''}`);
     }
   }
   if (
@@ -5549,6 +5656,248 @@ export interface Phase2LedgerEntry {
   stood_without_objection?: boolean;
   /** WALL-17477 / WALL-17480: true once backup reader (P2 ok, entry shown) explicitly flagged this CLASS 3 line. */
   backup_objected?: boolean;
+  /** Commit 10 (WALL-17550 #6): GLM reader's own decision layers preserved for operator page printing. */
+  glm_layers?: FourLayers | null;
+  /** Commit 10 (WALL-17550 #6): Luna reader's own decision layers preserved for operator page printing. */
+  luna_layers?: FourLayers | null;
+  /** Commit 10 (WALL-17550 #3(b)): true when a P2 objection against this entry lacked valid layers. */
+  stood_no_layers_objection?: boolean;
+}
+
+function formatReaderFourLayersOneLine(ly: FourLayers): string {
+  const parts = [
+    `[L1] ${ly.l1 || 'NOT LAID'}`,
+    `[L2] ${ly.l2 || 'NOT LAID'}`,
+    `[L3] ${ly.l3 || 'NOT LAID'}`,
+  ];
+  if (ly.links) parts.push(`[LINKS] ${ly.links}`);
+  parts.push(`[L4] ${ly.l4 || 'NOT LAID'}`);
+  return parts.join(' | ');
+}
+
+/**
+ * Commit 10 (`WALL-17550 #3(b),(f)` + `WALL-17559 #1` + `WALL-17561 #1`):
+ * filters raw P1 reader `entries` after the single layers send-back. Any entry without valid
+ * layers (respecting `CLASS 1` NO VERSE ban) is excluded from entering or counting (and cannot
+ * count as found alone for Commit 9) and emitted as `NOT ENTERED: NO LAYERS` or
+ * `HELD: SEND-BACK CALL FAILED`.
+ */
+export function applyP1EntriesLayersConsequence(
+  rawEntries: unknown[],
+  params: {
+    afterRound: 2 | 3 | 4;
+    reader: 'GLM' | 'LUNA';
+    sendBackFailed: boolean;
+  },
+): {
+  keptRawEntries: unknown[];
+  records: Phase2LayerConsequenceRecord[];
+} {
+  const keptRawEntries: unknown[] = [];
+  const records: Phase2LayerConsequenceRecord[] = [];
+  const phase = params.reader === 'GLM' ? 'P1_ADMIN' : 'P1_BACKUP';
+  rawEntries.forEach((raw, idx) => {
+    const r = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+    const cls = String(r.class || '').toUpperCase().trim();
+    const noVerseAllowed = cls !== 'CLASS 1';
+    if (hasValidDecisionLayers(r.layers, noVerseAllowed)) {
+      keptRawEntries.push(raw);
+      return;
+    }
+    const sideRaw = String(r.side || '').toUpperCase().trim();
+    const side: BadTestimonySide = sideRaw === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER';
+    const roundRaw = String(r.round || '').toUpperCase().trim() as BadTestimonyRoundKey;
+    records.push({
+      after_round: params.afterRound,
+      phase,
+      reader: params.reader,
+      id: `entries[${idx}]`,
+      side,
+      round: roundRaw || null,
+      class: (cls as BadTestimonyClass) || null,
+      quote: String(r.quote || '').trim(),
+      mark: params.sendBackFailed ? 'HELD: SEND-BACK CALL FAILED' : 'NOT ENTERED: NO LAYERS',
+      reason: params.sendBackFailed
+        ? 'Layers send-back failed or lacked step time; entry held and adds nothing to count.'
+        : 'Decision lacked valid layers after send-back; entry not entered.',
+    });
+  });
+  return { keptRawEntries, records };
+}
+
+/**
+ * Commit 10 (`WALL-17550 #3(b)` + `WALL-17559 #1` + `WALL-17561 #1`):
+ * filters P2 backup objections (`flags`) after the single layers send-back.
+ * - On normal send-back: an objection without valid layers is dropped (does not clear entry,
+ *   does not set `backup_objected`) and its target entry is marked `STANDS: OBJECTION HAD NO LAYERS`.
+ * - On failed/out-of-time send-back (`3(d)`): the objection AND its target entry are held
+ *   (`HELD: SEND-BACK CALL FAILED`, neither cleared nor counted).
+ */
+export function applyP2FlagsLayersConsequence(
+  flags: BadTestimonyBackupAuditFlag[],
+  adminOpen: BadTestimonyValidatedEntry[],
+  params: {
+    afterRound: 2 | 3 | 4;
+    sendBackFailed: boolean;
+  },
+): {
+  keptFlags: BadTestimonyBackupAuditFlag[];
+  standsNoLayersTargetStep1Idxs: Set<number>;
+  heldTargetStep1Idxs: Set<number>;
+  records: Phase2LayerConsequenceRecord[];
+} {
+  const keptFlags: BadTestimonyBackupAuditFlag[] = [];
+  const standsNoLayersTargetStep1Idxs = new Set<number>();
+  const heldTargetStep1Idxs = new Set<number>();
+  const records: Phase2LayerConsequenceRecord[] = [];
+  const byIdx = new Map(adminOpen.map(e => [e.step1_idx, e]));
+
+  flags.forEach((f, idx) => {
+    const target = byIdx.get(f.step1_idx);
+    const noVerseAllowed = target?.class !== 'CLASS 1';
+    if (hasValidDecisionLayers(f.layers, noVerseAllowed)) {
+      keptFlags.push(f);
+      return;
+    }
+    const side: BadTestimonySide = target?.side || 'DEFENDER';
+    if (params.sendBackFailed) {
+      heldTargetStep1Idxs.add(f.step1_idx);
+      records.push({
+        after_round: params.afterRound,
+        phase: 'P2_BACKUP',
+        reader: 'LUNA',
+        id: `flags[${idx}]`,
+        side,
+        round: target?.round || null,
+        class: target?.class || null,
+        quote: target?.quote || f.evidence_quote,
+        step1_idx: f.step1_idx,
+        action: f.flag_type,
+        mark: 'HELD: SEND-BACK CALL FAILED',
+        reason: 'Objection layers send-back failed or lacked step time; entry neither cleared nor counted.',
+      });
+    } else {
+      standsNoLayersTargetStep1Idxs.add(f.step1_idx);
+      records.push({
+        after_round: params.afterRound,
+        phase: 'P2_BACKUP',
+        reader: 'LUNA',
+        id: `flags[${idx}]`,
+        side,
+        round: target?.round || null,
+        class: target?.class || null,
+        quote: target?.quote || f.evidence_quote,
+        step1_idx: f.step1_idx,
+        action: f.flag_type,
+        mark: 'STANDS: OBJECTION HAD NO LAYERS',
+        reason: 'Backup objection lacked valid layers after send-back; does not clear entry or set backup_objected.',
+      });
+    }
+  });
+
+  return { keptFlags, standsNoLayersTargetStep1Idxs, heldTargetStep1Idxs, records };
+}
+
+/**
+ * Commit 10 (`WALL-17550 #3(b)` + `WALL-17559 #1` + `WALL-17561 #1`):
+ * filters P3 admin send-back `decisions` and `missed_class1_decisions` after layers send-back.
+ * - A `WITHDRAW` without layers takes nothing off (entry stays intact).
+ * - A `missed_class1_decisions` `ACCEPT` without layers is not entered.
+ * - A `REVISE` without layers does not replace the entry with an unlayered version.
+ */
+export function applyP3DecisionsLayersConsequence(
+  decisions: BadTestimonySendBackDecision[],
+  missedClass1Decisions: BadTestimonyMissedClass1Decision[],
+  adminStep1Kept: BadTestimonyValidatedEntry[],
+  params: {
+    afterRound: 2 | 3 | 4;
+    sendBackFailed: boolean;
+  },
+): {
+  keptDecisions: BadTestimonySendBackDecision[];
+  keptMissedClass1Decisions: BadTestimonyMissedClass1Decision[];
+  records: Phase2LayerConsequenceRecord[];
+} {
+  const keptDecisions: BadTestimonySendBackDecision[] = [];
+  const keptMissedClass1Decisions: BadTestimonyMissedClass1Decision[] = [];
+  const records: Phase2LayerConsequenceRecord[] = [];
+  const byIdx = new Map(adminStep1Kept.map(e => [e.step1_idx, e]));
+
+  decisions.forEach((d, idx) => {
+    const target = byIdx.get(d.step1_idx);
+    const updCls = String((d.updated_entry as { class?: string } | null)?.class || target?.class || '').toUpperCase();
+    const noVerseAllowed = updCls !== 'CLASS 1';
+    if (hasValidDecisionLayers(d.layers, noVerseAllowed)) {
+      keptDecisions.push(d);
+      return;
+    }
+    const side: BadTestimonySide = target?.side || 'DEFENDER';
+    if (d.action === 'WITHDRAW') {
+      records.push({
+        after_round: params.afterRound,
+        phase: 'P3_ADMIN',
+        reader: 'GLM',
+        id: `decisions[${idx}]`,
+        side,
+        round: target?.round || null,
+        class: target?.class || null,
+        quote: target?.quote || '',
+        step1_idx: d.step1_idx,
+        action: 'WITHDRAW',
+        mark: params.sendBackFailed ? 'HELD: SEND-BACK CALL FAILED' : 'WITHDRAWAL IGNORED: NO LAYERS',
+        reason: 'Withdrawal without valid layers takes nothing off.',
+      });
+      return;
+    }
+    if (d.action === 'REVISE') {
+      records.push({
+        after_round: params.afterRound,
+        phase: 'P3_ADMIN',
+        reader: 'GLM',
+        id: `decisions[${idx}]`,
+        side,
+        round: target?.round || null,
+        class: target?.class || null,
+        quote: String((d.updated_entry as { quote?: string } | null)?.quote || target?.quote || ''),
+        step1_idx: d.step1_idx,
+        action: 'REVISE',
+        mark: params.sendBackFailed ? 'HELD: SEND-BACK CALL FAILED' : 'NOT ENTERED: NO LAYERS',
+        reason: 'Revision without valid layers was not applied.',
+      });
+      return;
+    }
+    keptDecisions.push(d);
+  });
+
+  missedClass1Decisions.forEach((m, idx) => {
+    if (m.action !== 'ACCEPT') {
+      keptMissedClass1Decisions.push(m);
+      return;
+    }
+    // CLASS 1 missed candidates never allow NO VERSE
+    if (hasValidDecisionLayers(m.layers, false)) {
+      keptMissedClass1Decisions.push(m);
+      return;
+    }
+    const acc = (m.accepted_entry || {}) as Record<string, unknown>;
+    const sideRaw = String(acc.side || '').toUpperCase().trim();
+    const side: BadTestimonySide = sideRaw === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER';
+    records.push({
+      after_round: params.afterRound,
+      phase: 'P3_ADMIN',
+      reader: 'GLM',
+      id: `missed_class1_decisions[${idx}]`,
+      side,
+      round: (String(acc.round || '').toUpperCase().trim() as BadTestimonyRoundKey) || null,
+      class: 'CLASS 1',
+      quote: String(acc.quote || '').trim(),
+      action: 'ACCEPT',
+      mark: params.sendBackFailed ? 'HELD: SEND-BACK CALL FAILED' : 'NOT ENTERED: NO LAYERS',
+      reason: 'Accepted missed CLASS 1 entry lacked valid layers; not entered.',
+    });
+  });
+
+  return { keptDecisions, keptMissedClass1Decisions, records };
 }
 
 export interface Phase2P5ResponseItem {
@@ -6719,6 +7068,7 @@ export function matchDualReaderEntries(
       priorLunaSoloMismatch.dispute_kind = null;
       priorLunaSoloMismatch.dispute_note = null;
       priorLunaSoloMismatch.glm_reading = glmReadText;
+      if (g.layers) priorLunaSoloMismatch.glm_layers = g.layers;
       delete priorLunaSoloMismatch.stood_without_objection;
       if (g.quote_set_by_code_note && !priorLunaSoloMismatch.quote_set_by_code_note) {
         priorLunaSoloMismatch.quote_set_by_code_note = g.quote_set_by_code_note;
@@ -6826,6 +7176,8 @@ export function matchDualReaderEntries(
         existingMismatch.dispute_note = null;
         existingMismatch.glm_reading = glmReadText;
         existingMismatch.luna_reading = lunaReadText;
+        if (g.layers) existingMismatch.glm_layers = g.layers;
+        if (matchedLuna?.layers) existingMismatch.luna_layers = matchedLuna.layers;
         if (adminStandsByNoObjection) {
           existingMismatch.stood_without_objection = true;
         } else {
@@ -6857,6 +7209,8 @@ export function matchDualReaderEntries(
           dispute_kind: null,
           glm_reading: glmReadText,
           luna_reading: lunaReadText,
+          ...(g.layers ? { glm_layers: g.layers } : {}),
+          ...(matchedLuna?.layers ? { luna_layers: matchedLuna.layers } : {}),
           ...(adminStandsByNoObjection ? { stood_without_objection: true } : {}),
           ...(backupObjectedNow ? { backup_objected: true } : {}),
           ...(quoteSetNote ? { quote_set_by_code_note: quoteSetNote } : {}),
@@ -6895,6 +7249,8 @@ export function matchDualReaderEntries(
         luna_reading: diffLuna
           ? `${diffLuna.status_at_close} (${diffLuna.class}): ${diffLuna.card?.establishment || diffLuna.reason}`
           : 'NOT ENTERED',
+        ...(g.layers ? { glm_layers: g.layers } : {}),
+        ...(diffLuna?.layers ? { luna_layers: diffLuna.layers } : {}),
         ...(backupObjectedNow ? { backup_objected: true } : {}),
         ...(g.quote_set_by_code_note ? { quote_set_by_code_note: g.quote_set_by_code_note } : {}),
       });
@@ -6944,6 +7300,7 @@ export function matchDualReaderEntries(
         priorGlmSoloMismatch.dispute_kind = null;
         priorGlmSoloMismatch.dispute_note = null;
         priorGlmSoloMismatch.luna_reading = lunaReadText;
+        if (l.layers) priorGlmSoloMismatch.luna_layers = l.layers;
         delete priorGlmSoloMismatch.stood_without_objection;
         if (l.quote_set_by_code_note && !priorGlmSoloMismatch.quote_set_by_code_note) {
           priorGlmSoloMismatch.quote_set_by_code_note = l.quote_set_by_code_note;
@@ -6977,6 +7334,7 @@ export function matchDualReaderEntries(
       dispute_note: 'Luna found entry; GLM did not match same side/line/class.',
       glm_reading: 'NOT ENTERED',
       luna_reading: `${l.status_at_close} (${l.class}): ${l.card?.establishment || l.reason}`,
+      ...(l.layers ? { luna_layers: l.layers } : {}),
       ...(l.quote_set_by_code_note ? { quote_set_by_code_note: l.quote_set_by_code_note } : {}),
     });
   }
