@@ -545,6 +545,8 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   // `-- DECIDES`, `||`), debater round-citation clauses (`defender [CR3]`, `challenger [DR3]`),
   // AND single pipe `|` so debater prose quotes never bleed into `[L1]`/`[L2]`/`[L3]` verification.
   // Negative lookbehind `(?<!:)` preserves Strong's `:--` gloss delimiters.
+  const c13FieldStopNoRoundRe =
+    /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM|OPEN)\s*:|(?<=[.!?])\s+OPEN\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\|)/i;
   const c13FieldStopRe =
     /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM|OPEN)\s*:|(?<=[.!?])\s+OPEN\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\||(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*|\s+)\b(?:defender|challenger)\s+\[(?:CR|DR)[1-4]\])/i;
   let leadingL4: string | null = null;
@@ -564,7 +566,12 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
       );
       if (nextRawTag) stop = nextRawTag.start;
     }
-    const fieldMatch = c13FieldStopRe.exec(s.slice(h.end, stop));
+    const segSlice = s.slice(h.end, stop);
+    const stopRe =
+      h.n === 1 && /^[\s:|;,-]*NO\s+VERSE\b/i.test(segSlice)
+        ? c13FieldStopNoRoundRe
+        : c13FieldStopRe;
+    const fieldMatch = stopRe.exec(segSlice);
     if (fieldMatch && h.end + fieldMatch.index < stop) {
       stop = h.end + fieldMatch.index;
     }

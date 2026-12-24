@@ -10149,6 +10149,7 @@ export async function stagePrePanelAssumeAndSyn(
         const firstChk = checkEnforcerFourLayerSubstance(h.why, 'E-SYN', synRoundsText, synKjvMap, {
           verdict: h.v,
           flaggedLine: c.sentence,
+          allowNoVerse: true,
         });
         if (!firstChk.ok) {
           synRetrySpec.push({ claim: c, reason: firstChk.reason, isFormat: true });
@@ -10221,6 +10222,7 @@ export async function stagePrePanelAssumeAndSyn(
               const rChk = checkEnforcerFourLayerSubstance(rh.why, 'E-SYN', synRoundsText, synKjvMap, {
                 verdict: rh.v,
                 flaggedLine: c.sentence,
+                allowNoVerse: true,
               });
               if (rChk.ok) {
                 mergedV2[c.id] = rh;
@@ -10258,6 +10260,7 @@ export async function stagePrePanelAssumeAndSyn(
               ? checkEnforcerFourLayerSubstance(hit.why, 'E-SYN', synRoundsText, synKjvMap, {
                   verdict: hit.v,
                   flaggedLine: c.sentence,
+                  allowNoVerse: true,
                 })
               : null;
           const synHeld = Boolean(synChk && !synChk.ok);

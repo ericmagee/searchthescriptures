@@ -1693,6 +1693,8 @@ const E4L_L2_STOPWORDS: ReadonlySet<string> = new Set([
   'exact', 'exactly', 'literal', 'literally', 'actually', 'simply', 'merely', 'rather', 'cannot',
   'because', 'since', 'while', 'though', 'although', 'unless', 'until',
   'defender', 'challenger', 'judge', 'enforcer', 'link', 'premise', 'claim', 'grade',
+  'in', 'of', 'to', 'as', 'at', 'by', 'is', 'on', 'or', 'be', 'no', 'so', 'it', 'an', 'up',
+  'we', 'he', 'me', 'my', 'us', 'do', 'go', 'if', 'am',
 ]);
 
 const E4L_CANON_DB_BOOKS: Readonly<Record<string, string>> = {
@@ -1983,26 +1985,96 @@ function e4lLookupKjvMap(
   return null;
 }
 
-function e4lCheckL2Segment(seg: string, rt: string): boolean {
-  if (!seg) return false;
+const E4L_HEB_GRK_TOKEN_RE = /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]{2,}/g;
+
+function e4lStripLexDiacritics(s: string): string {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f\u0591-\u05c7\u02bc\u02bb\u02be\u02bf'\u2019`]/g, '')
+    .toLowerCase();
+}
+
+function e4lExtractLaidTransliterations(rt: string): Set<string> {
+  const out = new Set<string>();
+  const s = String(rt || '');
+  if (!s) return out;
+  // Pattern 1: Strong's number followed by a written/transliterated form on the sheet or in rounds:
+  // e.g. `G2590 karpós:`, `G4690 (sperma)`, `G4690 *sperma*`, `G4690 sperma ("seed")`, `G4690: sperma`.
+  const afterRe =
+    /\b[GH]\d{1,5}\b(?:\s*[:=-]\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+\(\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+[*_]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]+|\s+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})(?=\s*[:(,)]))/gi;
+  for (const m of s.matchAll(afterRe)) {
+    const raw = m[1] || m[2] || m[3] || m[4] || '';
+    const norm = e4lStripLexDiacritics(raw.replace(/^-+|-+$/g, ''));
+    if (norm.length >= 2 && !E4L_L2_STOPWORDS.has(norm)) out.add(norm);
+  }
+  // Pattern 2: unquoted written/transliterated form immediately before a Strong's number:
+  // e.g. `*karpos* (G2590`, `(ginōskō, G1097`, `sperma (G4690)`, `zera', H2233`.
+  // Excludes quoted English glosses like `"seed" (G4690)` or `G4690, "seed"`.
+  const beforeRe =
+    /(?<![A-Za-z0-9"\u201c])[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*(?![A-Za-z0-9"\u201d])(?:\s*,\s*|\s*\(\s*|\s+)\b[GH]\d{1,5}\b/gi;
+  for (const m of s.matchAll(beforeRe)) {
+    const norm = e4lStripLexDiacritics(m[1].replace(/^-+|-+$/g, ''));
+    if (norm.length >= 2 && !E4L_L2_STOPWORDS.has(norm)) out.add(norm);
+  }
+  return out;
+}
+
+function e4lClassifyL2Segment(seg: string, rt: string): { namesLexical: boolean; valid: boolean } {
+  if (!seg) return { namesLexical: false, valid: false };
   const strongs = seg.match(/\b[GH]\d{1,5}\b/gi) || [];
   // DEF-WL-2(a): explicit Strong's citation must stand in roundsText (zero prose fallback on fabricated tags)
   if (strongs.length > 0) {
-    return strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(rt));
+    return {
+      namesLexical: true,
+      valid: strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(rt)),
+    };
   }
-  // DEF-WL-2(b): no Strong's cited -> extract non-stopword lexical headword before gloss/explanation separator
+  // F2 (`WALL-17891 #3`, `WALL-17895`, `WALL-17896 #2`): when no Strong's number is cited,
+  // a word counts ONLY if it is in Hebrew or Greek script standing in `rt`, OR is the
+  // transliterated/written form of a word laid with its Strong's number (`[GH]\d+`) in `rt`.
   const headPart =
     seg.split(/[:=]|--|\b(?:means?|denotes?|refers?\s+to|applies?\s+to|is\s+used|carries?)\b/i)[0] || seg;
-  const quotedLex = [...headPart.matchAll(/["\u201c']([A-Za-z\u00C0-\u024F\u1E00-\u1FFF'-]{3,})["\u201d']/g)]
-    .map(m => m[1].replace(/^['-]+|['-]+$/g, ''))
-    .filter(w => w.length >= 3 && !E4L_L2_STOPWORDS.has(w.toLowerCase()));
-  const bareTokens = (headPart.match(/[A-Za-z\u00C0-\u024F\u1E00-\u1FFF]{4,}/g) || []).filter(
-    w => !E4L_L2_STOPWORDS.has(w.toLowerCase()),
-  );
+  const hebGrkTokens = headPart.match(E4L_HEB_GRK_TOKEN_RE) || [];
+  if (hebGrkTokens.length > 0) {
+    const rtStrip = e4lStripLexDiacritics(rt);
+    const matched = hebGrkTokens.some(tok => {
+      const esc = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (
+        new RegExp(
+          `(?<![\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff])${esc}(?![\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff])`,
+          'i',
+        ).test(rt)
+      ) {
+        return true;
+      }
+      const norm = e4lStripLexDiacritics(tok);
+      if (norm.length < 2) return false;
+      const escNorm = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(
+        `(?<![\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff])${escNorm}(?![\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff])`,
+        'i',
+      ).test(rtStrip);
+    });
+    return { namesLexical: true, valid: matched };
+  }
+  const quotedLex = [
+    ...headPart.matchAll(/["\u201c']([A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'-]{2,})["\u201d']/g),
+  ]
+    .map(m => e4lStripLexDiacritics(m[1].replace(/^['-]+|['-]+$/g, '')))
+    .filter(w => w.length >= 2 && !E4L_L2_STOPWORDS.has(w));
+  const bareTokens = (
+    headPart.match(/[A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,}/g) ||
+    []
+  )
+    .map(w => e4lStripLexDiacritics(w.replace(/^['-]+|['-]+$/g, '')))
+    .filter(w => w.length >= 2 && !E4L_L2_STOPWORDS.has(w));
   const candidates = [...new Set([...quotedLex, ...bareTokens])];
-  return candidates.some(tok =>
-    new RegExp(`(?<![A-Za-z0-9])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i').test(rt),
-  );
+  if (candidates.length === 0) return { namesLexical: false, valid: false };
+  const laidForms = e4lExtractLaidTransliterations(rt);
+  if (candidates.some(tok => laidForms.has(tok))) {
+    return { namesLexical: true, valid: true };
+  }
+  return { namesLexical: false, valid: false };
 }
 
 function e4lQuotesMatchNamedVerse(
@@ -2053,6 +2125,8 @@ export interface EnforcerFourLayerSubstanceOptions {
   flaggedLine?: string;
   /** Optional Enforcer `RIGHT:` grade (used to enforce `#25` equal `OPEN:` duty on `E-COL` `RIGHT: UNDERDETERMINED`). */
   right?: string | null;
+  /** Opt-in `NO VERSE` support (`WALL-17884 #3(b)`): enabled ONLY by callers whose prompt allows `[L1] NO VERSE` (`E-SYN`). */
+  allowNoVerse?: boolean;
 }
 
 // Wave AD v1 (`BUG-TS25-3` + `DEF-WAD1-2`): 100% topic-neutral word-at-issue detector.
@@ -2110,9 +2184,26 @@ export function checkEnforcerFourLayerSubstance(
   const missing: string[] = [];
 
   // [L1]: a canonical verse in the record + quoted words standing in that named verse & the record
+  // (or, ONLY when opt-in `opts.allowNoVerse === true` on `E-SYN`, `[L1] NO VERSE` with a `[CD]R[1-4]`
+  // round tag + quoted words standing in the rounds, `WALL-17884 #3(b)`).
   const l1Keys = new Set<string>();
+  const isNoVerseL1 =
+    Boolean(opts?.allowNoVerse) &&
+    layers.l1 !== null &&
+    /^NO\s+VERSE\b/i.test(layers.l1.trim());
   if (layers.l1 === null || !layers.l1) {
     missing.push('[L1] absent');
+  } else if (isNoVerseL1) {
+    const hasRoundTag = /\[?[CD]R[1-4]\]?/i.test(layers.l1);
+    const quotes = e4lQuotes(layers.l1);
+    if (!hasRoundTag) {
+      missing.push('[L1] NO VERSE cites no round tag ([CR1]-[CR4] or [DR1]-[DR4])');
+    }
+    if (!quotes.length) {
+      missing.push('[L1] NO VERSE quotes no words from the record');
+    } else if (!quotes.every(q => e4lQuoteInRecord(q, rtFold))) {
+      missing.push('[L1] NO VERSE quoted words do not stand in the record');
+    }
   } else {
     const refs = e4lRefs(layers.l1);
     const distinctL1Keys = new Set(refs.map(r => r.key));
@@ -2142,37 +2233,52 @@ export function checkEnforcerFourLayerSubstance(
     }
   }
 
-  // [L2]: strictly validated whenever present, AND required whenever a Hebrew/Greek/Strong's word is pressed.
-  // Wave AK (`W-AK-3`, `BUG-R32-3`): when `wordAtIssue === false`, treat explicit N/A sentinels
-  // (e.g. `[L2] No lexical point at issue`, `[L2] none`, `[L2] n/a`, `[L2] not at issue`) as omitted `[L2]`
-  // rather than failing E-4L (eliminating the 74-item Run 32 `ASSUME_CHECK` retry storm `85862/85863`).
+  // [L2]: explicit omitted sentinels (including `NOT LAID`, alone or with trailing reason) are
+  // stripped BEFORE any word search (`WALL-17884 #3(a)`, `WALL-17887 #2`, `WALL-17891 #3`).
+  // When no word is at issue, an `[L2]` that names no Strong's number, no Hebrew/Greek script,
+  // and no laid transliterated form is read as LEFT OUT (not held, and not counted as a lower
+  // layer); when a Hebrew/Greek or Strong's word IS at issue, any left-out or non-lexical `[L2]`
+  // is HELD (`WALL-17895`, `WALL-17896 #2`).
   const E4L_L2_NA_SENTINEL_RE =
-    /^(?:(?:no\s+(?:lexical|greek|hebrew|greek\/hebrew|hebrew\/greek|source[- ]language|original[- ]language|word)\s+(?:point|term|word|issue|matter)?\s*(?:at\s+issue|is\s+at\s+issue|required|applicable|in\s+dispute|contested|pressed)?)|(?:none(?:\s+(?:at\s+issue|required|applicable))?)|(?:n\/a|na|not\s+applicable|not\s+at\s+issue|no\s+word\s+at\s+issue|no\s+lexical\s+issue))\.?$/i;
+    /^(?:(?:not\s+laid(?:\s*(?:--|-|:|,|\().*)?)|(?:no\s+(?:lexical|greek|hebrew|greek\/hebrew|hebrew\/greek|source[- ]language|original[- ]language|word)\s+(?:point|term|word|issue|matter|dispute|change)?\s*(?:at\s+issue|is\s+at\s+issue|required|applicable|in\s+dispute|contested|pressed)?)|(?:none(?:\s+(?:at\s+issue|required|applicable))?)|(?:n\/a|na|not\s+applicable|not\s+at\s+issue|no\s+word\s+at\s+issue|no\s+lexical\s+issue))\.?$/i;
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
   const wordAtIssue =
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(opts?.flaggedLine || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l1 || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l4 || '')));
-  const effectiveL2 = wordAtIssue
-    ? nonEmptyL2
-    : nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
+  const effectiveL2 = nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
   let l2Valid = false;
   if (effectiveL2.length > 0) {
-    l2Valid = effectiveL2.some(seg => e4lCheckL2Segment(seg, rt));
+    const l2Checks = effectiveL2.map(seg => e4lClassifyL2Segment(seg, rt));
+    l2Valid = l2Checks.some(c => c.valid);
+    const l2NamedAnyLexical = l2Checks.some(c => c.namesLexical);
     if (!l2Valid) {
-      missing.push('[L2] cites no Strongs number or lexical term standing in the record');
+      if (l2NamedAnyLexical) {
+        missing.push('[L2] cites no Strongs number or lexical term standing in the record');
+      } else if (wordAtIssue) {
+        missing.push('[L2] absent when a Hebrew/Greek or Strongs word is at issue');
+      }
     }
   } else if (wordAtIssue) {
     missing.push('[L2] absent when a Hebrew/Greek or Strongs word is at issue');
   }
 
   // [L3]: REQUIRED distinct second canonical Book Ch:V standing in the record + quoted KJV words
-  // standing in that named verse & the record (WALL-15010 G2/G3, WALL-15016 V1/V2)
-  const nonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
+  // standing in that named verse & the record (WALL-15010 G2/G3, WALL-15016 V1/V2).
+  // Under opt-in `allowNoVerse` (`E-SYN` `[L1] NO VERSE`), `[L3]` may be omitted or an explicit
+  // `NO VERSE`/`NOT LAID`/`none`/`n/a` sentinel, or may carry a second round-tagged quote or KJV verse.
+  const E4L_L3_NO_VERSE_NA_RE =
+    /^(?:no\s+verse(?:\s*(?:--|-|:|,|\().*)?|not\s+laid(?:\s*(?:--|-|:|,|\().*)?|none|n\/a|na|not\s+applicable)\.?$/i;
+  const rawNonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
+  const nonEmptyL3 = isNoVerseL1
+    ? rawNonEmptyL3.filter(seg => !E4L_L3_NO_VERSE_NA_RE.test(seg.trim()))
+    : rawNonEmptyL3;
   const matchedL3Keys = new Set<string>();
   const verifiedL3Segs: string[] = [];
   if (nonEmptyL3.length === 0) {
-    missing.push('[L3] absent (single-verse override prohibited)');
+    if (!isNoVerseL1) {
+      missing.push('[L3] absent (single-verse override prohibited)');
+    }
   } else {
     let l3Ok = false;
     let l3HasDistinctRef = false;
@@ -2186,10 +2292,22 @@ export function checkEnforcerFourLayerSubstance(
         /--\s*(?:DECIDES|FROM|MEETS|ANSWER|FAILS|WHY\s+IT\s+FAILS|POINT|CARRIED\s+BY|(?:DEFENDER|CHALLENGER)\s+WORDS)\b|\|\||\n/i,
       )[0];
       cleanL3CapSegs.push(segForCap);
+      const segRefs = e4lRefs(seg);
+      if (isNoVerseL1 && segRefs.length === 0) {
+        const hasTag = /\[?[CD]R[1-4]\]?/i.test(seg);
+        const qs = e4lQuotes(seg);
+        if (hasTag) l3HasDistinctRef = true;
+        if (qs.length) l3HasQuote = true;
+        if (hasTag && qs.length > 0 && qs.every(q => e4lQuoteInRecord(q, rtFold))) {
+          l3Ok = true;
+          verifiedL3Segs.push(seg);
+        }
+        continue;
+      }
       for (const r of e4lRefs(segForCap)) {
         if (!l1Keys.has(r.key)) allL3DistinctKeys.add(r.key);
       }
-      const distinctInRec = e4lRefs(seg).filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
+      const distinctInRec = segRefs.filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
       if (!distinctInRec.length) continue;
       l3HasDistinctRef = true;
       const qs = e4lQuotes(seg);
