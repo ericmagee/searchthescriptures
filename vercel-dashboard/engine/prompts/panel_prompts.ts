@@ -1493,7 +1493,8 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
     state.entries[i.id] ? readSheetEntry(i, state.entries[i.id], checklist) : null;
 
   if (part.kind === 'collisions' && !state.collisions_first) {
-    const grades = given.map(i => {
+    // `changed` holds links and answer checks, so a collision of an earlier part is not listed as one that can be changed.
+    const grades = given.filter(i => i.kind !== 'collision').map(i => {
       const e = readGiven(i);
       return `${i.id}: ${e?.grade ?? ''}. l4: ${e?.layers?.l4 ?? ''}`;
     });
@@ -1530,7 +1531,7 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
     '',
     ...(rulings.length > 0
       ? [
-          'Your rulings from the first part, as you gave them, each at its own verse and at no other:',
+          'Your rulings on the collisions, as you gave them, each at its own verse and at no other:',
           ...rulings,
           '',
         ]

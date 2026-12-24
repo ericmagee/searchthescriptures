@@ -193,7 +193,7 @@ test('SP-4: the words are those of draft 5, and hold the list, the earlier grade
   ];
   st = take(st, reply(['P1', 'P2', 'P3'], {}, { P1: entry('P1', 'STANDS', { meanings }) }));
   const second = buildSheetPartUserPrompt({ ...st, index: 1 }, CHECKLIST);
-  assert.ok(second.includes('Your rulings from the first part, as you gave them, each at its own verse and at no other:'));
+  assert.ok(second.includes('Your rulings on the collisions, as you gave them, each at its own verse and at no other:'));
   assert.ok(second.includes('DEFENDER: meaning: A father is named. ruling: RULED AGAINST'));
   assert.ok(second.indexOf('Your rulings') < second.indexOf('Grade every item in this list'));
 });
@@ -599,7 +599,7 @@ test('SP-W12: weigh first ON: a collision with no meanings goes back before the 
         ]);
         assert.deepEqual(askedIds(seen[0]), ['P1', 'P2', 'P3']);
         assert.match(lastUser(seen[1]), new RegExp(`\\b${id}\\b`));
-        assert.ok(lastUser(seen[2]).includes('Your rulings from the first part'));
+        assert.ok(lastUser(seen[2]).includes('Your rulings on the collisions'));
         assert.equal(seen.filter(s => s.stage.endsWith('_RULINGS')).length, 1);
         assert.ok(!seen.some(s => s.stage.endsWith('STEP2_RETRY')), 'the same fault is not sent back twice');
         const c = r.cp.panel_judgments[0].verdict_ledger!.collisions.find(x => x.id === id)!;
@@ -665,6 +665,79 @@ test('SP-W11: a ruling at one verse is no ground at another verse', async () => 
         if (given === misses) assert.match(back, new RegExp(`\\. ${v}: `), 'the rows laid at its own verse are still owed');
         else assert.ok(!new RegExp(`\\. ${v}: `).test(back), 'a ruling at another verse is not held against MEETS here');
       }
+    }
+  });
+});
+
+test('SP-12: sixteen collisions, weigh first OFF: the last part lists no earlier collision, and a collision in `changed` is not taken', () => {
+  const cl = {
+    ...CHECKLIST,
+    collisions: Array.from({ length: 16 }, (_, i) => ({ id: `P${i + 1}`, def_link: 'D1', chal_link: 'C1', verse: DV, target_side: 'DEFENDER' })),
+  } as unknown as CanonicalChecklist;
+  const col = (id: string, grade = 'STANDS') => ({ ...entry('P1', grade), id });
+  let st = startSheetParts(cl, false)!;
+  while (st.index < st.parts.length - 1) {
+    const items = st.parts[st.index].items;
+    const raw = items[0].kind === 'collision' ? JSON.stringify({ collisions: items.map(i => col(i.id)) }) : reply(items.map(i => i.id));
+    st = takeSheetPartReply(st, raw, items, cl, ROUNDS);
+    assert.deepEqual(ungradedOfPart(st), []);
+    st = { ...st, index: st.index + 1 };
+  }
+  const first = buildSheetPartUserPrompt({ ...st, index: st.index - 1 }, cl);
+  assert.ok(first.includes(`THIS IS PART ${st.index}. Your grades from the earlier parts`));
+  const last = buildSheetPartUserPrompt(st, cl);
+  assert.ok(last.includes('THIS IS THE LAST PART.'));
+  assert.ok(!/^P\d+: /m.test(last));
+  assert.ok(last.includes('\nD1: STANDS. l4: '));
+  const raw = JSON.stringify({ collisions: [col('P16')], changed: { links: [], answer_checks: [], collisions: [{ ...col('P1', 'UNDERDETERMINED'), why: 'x' }] } });
+  st = takeSheetPartReply(st, raw, st.parts[st.index].items, cl, ROUNDS);
+  assert.equal(gradeOf(st, 'P1'), 'STANDS');
+  assert.match(st.notes.join(), /a collision was given in it/);
+});
+
+test('SP-13: weigh first ON, answers to the count and to the statement left out: asked for once more by name, on both sides', async () => {
+  await withEnv(WEIGH, async () => {
+    const points = [['DEFENDER', 'STRONGEST', 'D1'], ['DEFENDER', 'WEAKEST', 'DK'], ['CHALLENGER', 'STRONGEST', 'C1'], ['CHALLENGER', 'WEAKEST', 'CK']];
+    const sa = points.map(([side, point, id]) => ({ side, point, id, grade: 'STANDS', layers: layers() }));
+    const ca = ['D1', 'C1'].map(id => ({ id, answer: 'AGREE', lines: [1], layers: layers() }));
+    const sealed = points.map(([side, point, id]) => ({ side, point, id, round: side === 'DEFENDER' ? 'CR1' : 'DR1', line: 'x', layers: layers() }));
+    const more = {
+      request: {
+        topic: 'Did Christ have a father according to the flesh?',
+        judges_layers_rule: { enabled: true, consequence_enabled: false },
+        bad_testimony_dashboard: {
+          enabled: true, acknowledgmentEnabled: true, twoCallEnabled: true, statementHeldAgainstGradesEnabled: true, concedeByCountEnabled: true,
+        },
+      },
+      bad_testimony_dashboard: {
+        phase2_ledger: [], phase2_sealed_statements: { sol: sealed }, phase2_judge_acknowledgments: { sol: [] },
+        phase2_entered_conceded: ['D1', 'C1'].map(id => ({ id, side: id[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', source: 'COUNT', line_nums: [1] })),
+      },
+    };
+    for (const out of ['none', 'DEFENDER', 'CHALLENGER']) {
+      const keep = (id: string) => out !== 'none' && sideOf(id) !== out;
+      const seen: any[] = [];
+      const judge: Judge = (req, ids) =>
+        /STEP2_RETRY/.test(req.stage)
+          ? JSON.stringify({ concede_answers: ca, statement_answers: sa, links: [], answer_checks: [], collisions: [] })
+          : reply(ids, {
+              concede_answers: ca.filter(x => ids.includes(x.id) && keep(x.id)),
+              statement_answers: sa.filter(x => ids.includes(x.id) && keep(x.id)),
+            }, evenCols());
+      const r = await walk(checkpoint([pendingSeat('sol')], more), transports(judge, seen));
+      const back = seen.filter(s => s.stage.endsWith('STEP2_RETRY'));
+      assert.equal(back.length, 1, `left out: ${out}`);
+      const text = lastUser(back[0]);
+      for (const [side, point, id] of points) {
+        const named = new RegExp(`${side}[ _]${point}`).test(text);
+        assert.equal(named, !keep(id), `${side} ${point}, left out: ${out}`);
+      }
+      for (const id of ['D1', 'C1']) assert.equal(new RegExp(`LINK ${id}\\b`).test(text), !keep(id), `${id}, left out: ${out}`);
+      const j = r.cp.panel_judgments[0];
+      assert.equal(j.removed, false, j.removed_reason || '');
+      assert.deepEqual(j.verdict_ledger!.concede_answers!.map(x => x.id).sort(), ['C1', 'D1']);
+      assert.equal(j.verdict_ledger!.statement_answers!.length, 4);
+      assert.deepEqual([...j.verdict_ledger!.links, ...j.verdict_ledger!.answer_checks, ...j.verdict_ledger!.collisions].map(x => x.id), ALL);
     }
   });
 });

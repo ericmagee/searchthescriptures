@@ -163,6 +163,9 @@ function takeChanges(
   const notes = [...state.notes];
   const record = normalizeForVerbatimMatch(Object.values(rounds || {}).join('\n')).toLowerCase();
   const items = new Map(state.parts.flatMap(p => p.items).map(i => [`${i.kind}|${i.id}`, i]));
+  if (Array.isArray(changed.collisions) && changed.collisions.length > 0) {
+    notes.push('CHANGE NOT TAKEN: `changed` holds links and answer checks only; a collision was given in it');
+  }
   for (const [key, kind] of [['links', 'link'], ['answer_checks', 'answer_check']] as const) {
     const list = Array.isArray(changed[key]) ? (changed[key] as unknown[]) : [];
     const byId = new Map<string, SheetRawEntry[]>();
