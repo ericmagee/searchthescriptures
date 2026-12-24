@@ -74,7 +74,13 @@ test('LR-1: OFF leaves every prompt unchanged; ON puts the rule and the layers f
     assert.equal(applyReadersLayersRule(p, place as keyof typeof PROMPTS, false), p);
     const on = applyReadersLayersRule(p, place as keyof typeof PROMPTS, true);
     assert.equal(on.split(READERS_ENFORCERS_LAYERS_RULE_130).length, 2, `${place}: rule once`);
-    assert.ok(place === 'GRANTS' ? on.includes('\nLAYERS: [L1]') : on.includes('"links":"..."'), `${place}: form`);
+    assert.ok(
+      place === 'GRANTS'
+        ? on.includes('\nLAYERS: [L1]')
+        : on.includes('"links":{"l1":"...","l2":"...","l3":"..."}'),
+      `${place}: form`,
+    );
+    assert.ok(on.includes('A layer marked NOT LAID has no link.'), `${place}: NOT LAID has no link line`);
     if (place === 'P6') {
       assert.ok(on.includes(JUDGE_L4_CHECKER_LINE), 'P6 includes judge 240-char L4 checker line');
       assert.ok(
@@ -84,12 +90,12 @@ test('LR-1: OFF leaves every prompt unchanged; ON puts the rule and the layers f
         'P6 uses exact WALL-17493 #2 sentence before Return strict JSON',
       );
       assert.ok(
-        on.includes('"point":"STRONGEST|WEAKEST","layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"named":'),
+        on.includes('"point":"STRONGEST|WEAKEST","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"named":'),
         'P6 items carries layers before named (WALL-17484 D(i))',
       );
-      assert.ok(on.includes('"unequal_layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"unequal":"YES|NO"'));
-      assert.ok(on.includes('"outside_layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"outside":"YES|NO"'));
-      assert.ok(on.includes('"taken_as_given_layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"taken_as_given":"YES|NO"'));
+      assert.ok(on.includes('"unequal_layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"unequal":"YES|NO"'));
+      assert.ok(on.includes('"outside_layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"outside":"YES|NO"'));
+      assert.ok(on.includes('"taken_as_given_layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"taken_as_given":"YES|NO"'));
     }
   }
   // WALL-17484 D(ii): missing anchor records a warning when switch is ON and returns original prompt
@@ -125,11 +131,11 @@ test('LR-2: Final Oversight and grants messages carry the rule only when the swi
     assert.equal(ovOn.split(READERS_ENFORCERS_LAYERS_RULE_130).length, 2, 'OVERSIGHT: rule once');
     assert.ok(ovOn.includes(JUDGE_L4_CHECKER_LINE));
     assert.ok(
-      ovOn.indexOf('"violation_reviews":[{"seat":"...","num":1,"layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"verdict"') >= 0,
+      ovOn.indexOf('"violation_reviews":[{"seat":"...","num":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"verdict"') >= 0,
       'violation_reviews puts layers+links before verdict',
     );
     assert.ok(
-      ovOn.indexOf('"decisions":[{"seat":"...","item_id":"...","layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"verdict"') >= 0,
+      ovOn.indexOf('"decisions":[{"seat":"...","item_id":"...","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"verdict"') >= 0,
       'decisions puts layers+links before verdict',
     );
     assert.equal(gr().split(READERS_ENFORCERS_LAYERS_RULE_130).length, 2, 'GRANTS: rule once');
@@ -248,11 +254,11 @@ test('LR-6: Central Enforcer (WALL-17475 C1 & E(2)) is OFF-invariant and ON carr
   assert.ok(onMsg.includes(JUDGE_L4_CHECKER_LINE));
   assert.ok(onMsg.includes('`[L2]` the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID'));
   assert.ok(
-    onMsg.includes('{"id":"D2","layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"answer":"AGREE|OVERRIDE"'),
+    onMsg.includes('{"id":"D2","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"answer":"AGREE|OVERRIDE"'),
     'concede_answers places layers+links before answer',
   );
   assert.ok(
-    onMsg.includes('{"id":"D1","kind":"link","layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."},"grade":"STANDS'),
+    onMsg.includes('{"id":"D1","kind":"link","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"STANDS'),
     'items places layers+links before grade',
   );
 });

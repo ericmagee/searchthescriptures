@@ -10,6 +10,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130 =
   '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
+  'A layer marked NOT LAID has no link.\n' +
   '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
   'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote the words of the record with their round tag; `l4` then stands on those quoted words.\n' +
   'A decision without layers is recorded as a violation.';
@@ -24,6 +25,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130_NO_NOVERSE =
   '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
+  'A layer marked NOT LAID has no link.\n' +
   '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
   'A decision without layers is recorded as a violation.';
 
@@ -32,7 +34,7 @@ export const JUDGE_L4_CHECKER_LINE = "A judge's L4 field length MAX is 240 char.
 export const ENFORCER_L2_SPEC_LINE =
   '[L2] the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID';
 
-const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."}';
+const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
 const LY = `"layers":${LY_OBJ}`;
 
 export const READERS_LAYERS_ENDING_RECORD_ONLY =
@@ -289,6 +291,61 @@ function isSubstantiveLayerString(s: string, isLowerLayer = false): boolean {
   return true;
 }
 
+function isSubstantiveLinkValue(s: string): boolean {
+  if (!isSubstantiveLayerString(s, false)) return false;
+  // WALL-17733 item 2: refuse single-letter placeholders (e.g. "a", "x", "1.") on links.
+  return s.replace(/[^a-zA-Z0-9]/g, '').length >= 2;
+}
+
+function extractLabelledLinksFromString(raw: string, out: Record<string, string>): void {
+  const t = String(raw || '').trim();
+  if (!t || /^(?:NONE|NOT\s+LAID|NULL|N\/A|NA)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i.test(t)) return;
+  const labelRe = /(?:^|[\n;|]\s*|\s+)(?:\[\s*(L[123])\s*\]\s*[:=\-]?\s*|\b(L[123])\s*[:=\-]\s*)/gi;
+  const matches: Array<{ key: 'l1' | 'l2' | 'l3'; matchStart: number; valStart: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = labelRe.exec(t)) !== null) {
+    const key = (m[1] || m[2] || '').toLowerCase() as 'l1' | 'l2' | 'l3';
+    if (key === 'l1' || key === 'l2' || key === 'l3') {
+      matches.push({ key, matchStart: m.index, valStart: m.index + m[0].length });
+    }
+  }
+  for (let i = 0; i < matches.length; i++) {
+    const end = i + 1 < matches.length ? matches[i + 1].matchStart : t.length;
+    const val = t.slice(matches[i].valStart, end).replace(/[\s;|]+$/, '').trim();
+    if (val) out[matches[i].key] = val;
+  }
+}
+
+/**
+ * WALL-17733 item 2: coerces `layers.links` from a plain object, a labelled string
+ * (e.g. `"L1: ... L3: ..."` or `"[L1] ...; [L3] ..."`), or a labelled string list
+ * (`["L1: ...", "L3: ..."]`) into `{ l1?, l2?, l3? }`. Returns `null` when no explicit
+ * `L1`/`L2`/`L3` labels are present (e.g. `"NONE"` or unlabelled prose).
+ */
+export function coerceLinksToObject(rawLinks: unknown): Record<string, string> | null {
+  if (!rawLinks) return null;
+  const out: Record<string, string> = {};
+  if (typeof rawLinks === 'string') {
+    extractLabelledLinksFromString(rawLinks, out);
+  } else if (Array.isArray(rawLinks)) {
+    for (const item of rawLinks) {
+      if (typeof item === 'string') {
+        extractLabelledLinksFromString(item, out);
+      }
+    }
+  } else if (typeof rawLinks === 'object') {
+    for (const [lk, lv] of Object.entries(rawLinks as Record<string, unknown>)) {
+      const normKey = lk.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
+      if ((normKey === 'l1' || normKey === 'l2' || normKey === 'l3') && typeof lv === 'string') {
+        out[normKey] = lv.trim();
+      }
+    }
+  } else {
+    return null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /** Single source of truth for checking whether a JSON decision's `layers` satisfies the four-layer rule. */
 export function hasValidDecisionLayers(
   rawLayers: unknown,
@@ -313,21 +370,16 @@ export function hasValidDecisionLayers(
   const lowerOk = isNoVerse ? noVerseAllowed && quoted : shownLowerKeys.length >= 2;
   if (!lowerOk || !shownProse(v('l4'))) return false;
 
-  // WALL-17702 A.2 + 17701 B + #5978 Defect 3b: `links` MUST be a plain object with a substantive
-  // sentence for EVERY shown lower layer (and `l1` whenever `isNoVerse && quoted`, even if `l3` is
-  // also shown). Bare strings, 1-of-2 links, unshown-layer-only links, and placeholder values fail.
-  const rawLinks = l.links;
-  if (!rawLinks || typeof rawLinks !== 'object' || Array.isArray(rawLinks)) return false;
-  const linksMap = new Map<string, string>();
-  for (const [lk, lv] of Object.entries(rawLinks as Record<string, unknown>)) {
-    const normKey = lk.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
-    if (typeof lv === 'string') linksMap.set(normKey, lv.trim());
-  }
+  // WALL-17702 A.2 + WALL-17733 item 2: coerce plain object OR explicitly L1/L2/L3-labelled
+  // string/list into `{ l1, l2, l3 }`, and require a substantive (>=2 alnum, non-placeholder)
+  // sentence for EVERY shown lower layer (and `l1` whenever `isNoVerse && quoted`).
+  const coercedLinks = coerceLinksToObject(l.links);
+  if (!coercedLinks) return false;
   const requiredLinkKeys: Array<'l1' | 'l2' | 'l3'> = isNoVerse
     ? (Array.from(new Set(['l1', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
     : shownLowerKeys;
   if (requiredLinkKeys.length === 0) return false;
-  return requiredLinkKeys.every(k => shownProse(linksMap.get(k) || ''));
+  return requiredLinkKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
 }
 
 /** Validates a flat Mid-Debate Grants `LAYERS: [L1] ... | [L2] ... | [L3] ... | [LINKS] ... | [L4] ...` line. */

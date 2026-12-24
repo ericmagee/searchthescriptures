@@ -3,7 +3,9 @@ import test from 'node:test';
 
 import {
   applyReadersLayersRule,
+  coerceLinksToObject,
   ENFORCERS_LAYERS_ENDING_CONSEQUENCE,
+  hasValidDecisionLayers,
   listGrantsWithoutLayers,
   mergeGrantsLayersSendBackReply,
   parseGrantLayersLine,
@@ -11,6 +13,11 @@ import {
   splitGrantsByValidLayers,
 } from '../core/readers_layers_rule.ts';
 import {
+  PHASE2_BACKUP_P2_PROMPT,
+  PHASE2_P6_AUDIT_PROMPT,
+  PHASE2_READER_P1_PROMPT,
+  PHASE2_RESPONSE_P5_PROMPT,
+  PHASE2_SENDBACK_P3_PROMPT,
   renderBadTestimonyDashboardTranscriptSection,
   type BadTestimonyDashboardState,
 } from '../core/bad_testimony_dashboard.ts';
@@ -1061,5 +1068,148 @@ test('C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing en
       assert.equal(heldMatches.length, 1, 'Held grant line must be printed once with HELD: SEND-BACK CALL FAILED | NOT COMPLETE');
       assert.ok(transcriptFail.includes('I grant that no verse states Mary tribe.'));
     },
+  );
+});
+
+test('C10B-8 (WALL-17733 items 1-3): printed LY_OBJ form parses & passes hasValidDecisionLayers across all 7 JSON places + string/list links coercion & refusal guards', () => {
+  // 1. Extract the literal `"layers":{...}` template printed by applyReadersLayersRule on every JSON place,
+  //    fill its fields directly from the printed JSON structure (without changing types), and verify hasValidDecisionLayers accepts it.
+  const jsonPrompts: Array<[string, string]> = [
+    ['P1', applyReadersLayersRule(PHASE2_READER_P1_PROMPT, 'P1', true)],
+    ['P2', applyReadersLayersRule(PHASE2_BACKUP_P2_PROMPT, 'P2', true)],
+    ['P3', applyReadersLayersRule(PHASE2_SENDBACK_P3_PROMPT, 'P3', true)],
+    ['P5', applyReadersLayersRule(PHASE2_RESPONSE_P5_PROMPT, 'P5', true)],
+    ['P6', applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6', true)],
+    [
+      'OVERSIGHT',
+      withSwitches({ READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true' }, () =>
+        buildFinalOversightMessages({ CR1: 'a' }, [], [], null)[0].content,
+      ),
+    ],
+    [
+      'CENTRAL_ENFORCER',
+      withSwitches({ READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true' }, () =>
+        buildCentralEnforcerMessages(
+          { CR1: 'a' },
+          { defender_links: [], challenger_links: [], answer_checks: [], collisions: [] } as never,
+          null,
+        )[0].content,
+      ),
+    ],
+  ];
+
+  const printedTemplateRe = /"layers":(\{"l1":"\.\.\.","l2":"\.\.\.","l3":"\.\.\.","links":\{"l1":"\.\.\.","l2":"\.\.\.","l3":"\.\.\."\},"l4":"\.\.\."\})/;
+  for (const [place, prompt] of jsonPrompts) {
+    assert.ok(
+      prompt.includes('A layer marked NOT LAID has no link.'),
+      `${place}: prompt must include "A layer marked NOT LAID has no link."`,
+    );
+    const m = prompt.match(printedTemplateRe);
+    assert.ok(m, `${place}: printed prompt must carry object-links LY_OBJ form`);
+    const templateObj = JSON.parse(m![1]) as {
+      l1: string;
+      l2: string;
+      l3: string;
+      links: Record<string, string>;
+      l4: string;
+    };
+    // Raw unedited "..." placeholders must be rejected
+    assert.equal(hasValidDecisionLayers(templateObj, true), false, `${place}: unedited template must fail`);
+    // Populate values strictly matching the printed template types
+    templateObj.l1 = 'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"';
+    templateObj.l2 = 'NOT LAID';
+    templateObj.l3 = 'Acts 2:30 "of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"';
+    delete templateObj.links.l2;
+    templateObj.links.l1 = 'Romans 1:3 states Christ was made of David seed according to the flesh.';
+    templateObj.links.l3 = 'Acts 2:30 confirms fruit of David loins according to the flesh.';
+    templateObj.l4 = 'Both rows establish fleshly Davidic seed.';
+    assert.equal(
+      hasValidDecisionLayers(templateObj, false),
+      true,
+      `${place}: reply built directly from printed LY_OBJ form must pass hasValidDecisionLayers`,
+    );
+  }
+
+  // 2. Coercion from explicitly labelled strings & lists into { l1, l2, l3 }
+  const baseL1L3 = {
+    l1: 'Romans 1:3 "made of the seed of David according to the flesh;"',
+    l2: 'NOT LAID',
+    l3: 'Acts 2:30 "of the fruit of his loins, according to the flesh"',
+    l4: 'Both rows establish fleshly Davidic seed.',
+  };
+  assert.deepEqual(
+    coerceLinksToObject('L1: Romans 1:3 states flesh seed. L3: Acts 2:30 confirms loins.'),
+    { l1: 'Romans 1:3 states flesh seed.', l3: 'Acts 2:30 confirms loins.' },
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      { ...baseL1L3, links: 'L1: Romans 1:3 states flesh seed. L3: Acts 2:30 confirms loins.' },
+      false,
+    ),
+    true,
+    'Colon-labelled string naming every shown layer must coerce and pass',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      { ...baseL1L3, links: '[L1] Romans 1:3 states flesh seed; [L3] Acts 2:30 confirms loins.' },
+      false,
+    ),
+    true,
+    'Bracket-labelled string naming every shown layer must coerce and pass',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      { ...baseL1L3, links: ['L1: Romans 1:3 states flesh seed.', 'L3: Acts 2:30 confirms loins.'] },
+      false,
+    ),
+    true,
+    'Explicitly labelled string array naming every shown layer must coerce and pass',
+  );
+
+  // 3. Refusal cases: "NONE", unlabelled prose/lists, single letters, missing shown layer
+  assert.equal(hasValidDecisionLayers({ ...baseL1L3, links: 'NONE' }, false), false, '"NONE" must be refused');
+  assert.equal(
+    hasValidDecisionLayers({ ...baseL1L3, links: 'Both L1 and L3 carry the decision.' }, false),
+    false,
+    'Unlabelled prose without explicit per-layer links must be refused',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...baseL1L3, links: ['Romans 1:3 carries it.', 'Acts 2:30 carries it.'] }, false),
+    false,
+    'Unlabelled list must be refused',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...baseL1L3, links: 'L1: a; L3: b' }, false),
+    false,
+    'Single-letter string links must be refused',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...baseL1L3, links: { l1: 'a', l3: 'b' } }, false),
+    false,
+    'Single-letter object links must be refused',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...baseL1L3, links: 'L1: Romans 1:3 states flesh seed.' }, false),
+    false,
+    'String missing a shown layer (L3) must be refused',
+  );
+  assert.equal(
+    hasValidDecisionLayers({ ...baseL1L3, links: ['L1: Romans 1:3 states flesh seed.'] }, false),
+    false,
+    'List missing a shown layer (L3) must be refused',
+  );
+  assert.equal(
+    hasValidDecisionLayers(
+      {
+        l1: 'NO VERSE [CR2] "I grant that Romans 1:3 names David."',
+        l2: 'NOT LAID',
+        l3: 'NOT LAID',
+        links: 'L1: The [CR2] quote explicitly grants Romans 1:3.',
+        l4: 'Defender granted Romans 1:3.',
+      },
+      true,
+    ),
+    true,
+    'NO VERSE with labelled L1 string link must pass when noVerseAllowed=true',
   );
 });
