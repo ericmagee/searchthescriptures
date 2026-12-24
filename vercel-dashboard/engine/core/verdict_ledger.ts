@@ -10,6 +10,7 @@
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
 import { extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
+import { leftOutLayersConsequenceEnabled } from './readers_layers_rule.ts';
 
 export type LedgerSide = 'DEFENDER' | 'CHALLENGER';
 export type LinkStatus = 'STANDS' | 'NARROWED_SPARED' | 'CONCEDED' | 'UNFOOTED_L4' | 'UNREADABLE';
@@ -1260,7 +1261,7 @@ export function parseConcedeAnswersArray(
   for (const rawItem of rawArr) {
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
     const it = rawItem as Record<string, unknown>;
-    const id = String(it.id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+    const id = String(it.id || it.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
     const ansRaw = String(it.answer || '').trim().toUpperCase();
     if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
       if (parseDefects) {
@@ -3991,6 +3992,11 @@ export function applyReconsiderationAndOversight(
         if (quoteCount < 1) {
           refused++;
           refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_QUOTES_MISSING`);
+          continue;
+        }
+        if (leftOutLayersConsequenceEnabled() && !hasFourValidLayers(ov.layers)) {
+          refused++;
+          refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_LAYERS_MISSING`);
           continue;
         }
       }

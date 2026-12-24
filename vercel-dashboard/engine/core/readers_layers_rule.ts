@@ -42,9 +42,9 @@ export const READERS_LAYERS_ENDING_RECORD_ONLY =
 export const READERS_LAYERS_ENDING_CONSEQUENCE =
   'A decision without layers is sent back once. After that, an entry without layers is not entered, and an objection or a withdrawal without layers changes nothing.';
 
-/** Exact verbatim ending for Central Enforcer & Final Oversight when Commit 10 switch is ON (`WALL-17550 #4`). */
+/** Exact verbatim ending for Central Enforcer, Final Oversight & Mid-Debate Grants when Commit 10 switch is ON (`WALL-17639 #5`, `WALL-17642 #4`). */
 export const ENFORCERS_LAYERS_ENDING_CONSEQUENCE =
-  'A decision without layers is sent back once. After that it is recorded as a violation; your vote stays your own.';
+  'A decision without layers is sent back once. After that, a decision without layers is not entered.';
 
 /** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). */
 export function buildLayersSendBackPrompt(ids: string[]): string {
@@ -247,9 +247,9 @@ export function applyReadersLayersRule(
     }
     out = out.replace(from, () => to);
   }
-  if (leftOutLayersConsequenceEnabled() && place !== 'READER_POSTURE' && place !== 'GRANTS') {
+  if (leftOutLayersConsequenceEnabled() && place !== 'READER_POSTURE') {
     const ending =
-      place === 'CENTRAL_ENFORCER' || place === 'OVERSIGHT'
+      place === 'CENTRAL_ENFORCER' || place === 'OVERSIGHT' || place === 'GRANTS'
         ? ENFORCERS_LAYERS_ENDING_CONSEQUENCE
         : READERS_LAYERS_ENDING_CONSEQUENCE;
     out = out.replace(READERS_LAYERS_ENDING_RECORD_ONLY, () => ending);
@@ -567,7 +567,76 @@ export function mergeLayersSendBackReply(
   };
 }
 
-/** Record only: names each GRANT-LEDGER line of the grants list that has no whole LAYERS line right under it. */
+/** Parses a Mid-Debate Grants `LAYERS:` line into `{ l1, l2, l3, links, l4 }` or null. */
+export function parseGrantLayersLine(
+  line: string,
+): { l1: string; l2: string; l3: string; links: string; l4: string } | null {
+  const s = String(line || '').trim();
+  const mPrefix = s.match(
+    /^(?:[-*]\s*)?(?:grant\s+line\s+\d+\s*(?:[:|-]|--)\s*)?LAYERS:\s*(.+)$/i,
+  );
+  if (!mPrefix) return null;
+  const body = mPrefix[1].trim();
+  // Match `[L1]`/`[L2]`/`[L3]`/`[LINKS]`/`[L4]` ONLY outside quotes and ONLY at delimiter
+  // boundaries (start of body or immediately after `|`), so debater quotes containing
+  // `[L1]`-`[L4]` tags never truncate `l3` or fabricate a fake `[L4]` (`#5924` Defect 1).
+  const hits: Array<{ key: string; idx: number; end: number }> = [];
+  let inStraightQuote = false;
+  let curlyDepth = 0;
+  let atBoundary = true;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '"') {
+      inStraightQuote = !inStraightQuote;
+      atBoundary = false;
+      continue;
+    }
+    if (ch === '\u201c') {
+      curlyDepth++;
+      atBoundary = false;
+      continue;
+    }
+    if (ch === '\u201d') {
+      if (curlyDepth > 0) curlyDepth--;
+      atBoundary = false;
+      continue;
+    }
+    if (inStraightQuote || curlyDepth > 0) continue;
+    if (ch === '|') {
+      atBoundary = true;
+      continue;
+    }
+    if (/\s/.test(ch)) continue;
+    if (atBoundary && ch === '[') {
+      const m = body.slice(i).match(/^\[(L1|L2|L3|LINKS|L4)\]/i);
+      if (m) {
+        hits.push({ key: m[1].toLowerCase(), idx: i, end: i + m[0].length });
+        i += m[0].length - 1;
+        atBoundary = false;
+        continue;
+      }
+    }
+    atBoundary = false;
+  }
+  if (hits.length < 5) return null;
+  const out: Record<string, string> = {};
+  for (let i = 0; i < hits.length; i++) {
+    const start = hits[i].end;
+    const stop = i + 1 < hits.length ? hits[i + 1].idx : body.length;
+    const rawVal = body.slice(start, stop).trim().replace(/\|\s*$/, '').trim();
+    if (!(hits[i].key in out)) out[hits[i].key] = rawVal;
+  }
+  if (!('l1' in out && 'l2' in out && 'l3' in out && 'links' in out && 'l4' in out)) {
+    return null;
+  }
+  return { l1: out.l1, l2: out.l2, l3: out.l3, links: out.links, l4: out.l4 };
+}
+
+function isGrantLedgerLine(line: string): boolean {
+  return /^(?:[-*]\s*)?GRANT-LEDGER:/i.test(line) && !/GRANT-LEDGER:\s*NONE\b/i.test(line);
+}
+
+/** Names each GRANT-LEDGER line of the grants list that has no valid LAYERS line right under it. */
 export function listGrantsWithoutLayers(replyText: string): string[] {
   const lines = String(replyText || '')
     .split(/\r?\n/)
@@ -576,12 +645,231 @@ export function listGrantsWithoutLayers(replyText: string): string[] {
   const missing: string[] = [];
   let n = 0;
   lines.forEach((line, i) => {
-    if (!/^(?:[-*]\s*)?GRANT-LEDGER:/i.test(line) || /GRANT-LEDGER:\s*NONE\b/i.test(line)) return;
+    if (!isGrantLedgerLine(line)) return;
     n++;
     const next = lines[i + 1] || '';
-    const whole =
-      /^(?:[-*]\s*)?LAYERS:/i.test(next) && ['[L1]', '[L2]', '[L3]', '[LINKS]', '[L4]'].every(t => next.includes(t));
-    if (!whole) missing.push(`grant line ${n}`);
+    const parsed = parseGrantLayersLine(next);
+    if (!parsed || !hasValidDecisionLayers(parsed, true)) missing.push(`grant line ${n}`);
   });
   return missing;
+}
+
+/** Formats a parsed layers object into the canonical Mid-Debate Grants `LAYERS:` line. */
+function formatGrantLayersLine(l: {
+  l1: string;
+  l2: string;
+  l3: string;
+  links: string;
+  l4: string;
+}): string {
+  return `LAYERS: [L1] ${l.l1} | [L2] ${l.l2} | [L3] ${l.l3} | [LINKS] ${l.links} | [L4] ${l.l4}`;
+}
+
+/**
+ * Commit 10 Addition (`WALL-17639 #5`, `WALL-17642 #4`): merges ONLY valid `LAYERS:` lines from a
+ * single Mid-Debate Grants send-back reply onto the requested `missingIds` (`grant line N`).
+ * Never adds, removes, or changes any `GRANT-LEDGER:` line.
+ */
+export function mergeGrantsLayersSendBackReply(
+  originalText: string,
+  sendBackText: string,
+  missingIds: string[],
+): {
+  mergedText: string;
+  filledIds: string[];
+  stillMissingIds: string[];
+} {
+  const origLines = String(originalText || '')
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const blocks: Array<{ num: number; grantLine: string; layersLine: string | null }> = [];
+  const otherLines: string[] = [];
+  let n = 0;
+  for (let i = 0; i < origLines.length; i++) {
+    const line = origLines[i];
+    if (isGrantLedgerLine(line)) {
+      n++;
+      const next = origLines[i + 1] || '';
+      const hasLayersNext = /^(?:[-*]\s*)?LAYERS:/i.test(next);
+      blocks.push({ num: n, grantLine: line, layersLine: hasLayersNext ? next : null });
+      if (hasLayersNext) i++;
+    } else {
+      otherLines.push(line);
+    }
+  }
+  const reconstruct = () => {
+    const out: string[] = [];
+    for (const b of blocks) {
+      out.push(b.grantLine);
+      if (b.layersLine) out.push(b.layersLine);
+    }
+    for (const o of otherLines) out.push(o);
+    return out.join('\n');
+  };
+  if (!String(sendBackText || '').trim() || missingIds.length === 0) {
+    const mergedText = reconstruct();
+    return { mergedText, filledIds: [], stillMissingIds: listGrantsWithoutLayers(mergedText) };
+  }
+
+  const candById = new Map<string, string>();
+  const recordLineCand = (id: string, lineOrObj: unknown) => {
+    const key = id.trim().toLowerCase();
+    if (!key || candById.has(key)) return;
+    if (typeof lineOrObj === 'string') {
+      const t = lineOrObj.trim();
+      if (!t || /^NONE$/i.test(t)) return;
+      const parsed = parseGrantLayersLine(t);
+      if (parsed && hasValidDecisionLayers(parsed, true)) {
+        candById.set(key, formatGrantLayersLine(parsed));
+      }
+      return;
+    }
+    if (lineOrObj && typeof lineOrObj === 'object' && !Array.isArray(lineOrObj)) {
+      const o = lineOrObj as Record<string, unknown>;
+      const target =
+        o.layers && typeof o.layers === 'object' && !Array.isArray(o.layers)
+          ? (o.layers as Record<string, unknown>)
+          : o;
+      if (hasValidDecisionLayers(target, true)) {
+        candById.set(
+          key,
+          formatGrantLayersLine({
+            l1: String(target.l1 || '').trim(),
+            l2: String(target.l2 || '').trim(),
+            l3: String(target.l3 || '').trim(),
+            links:
+              typeof target.links === 'string' ? target.links.trim() : JSON.stringify(target.links || ''),
+            l4: String(target.l4 || '').trim(),
+          }),
+        );
+      }
+    }
+  };
+
+  // Support JSON reply form if the model responds with a JSON object keyed by `grant line N`.
+  const trimmedSb = String(sendBackText || '').trim();
+  const jsonMatch = trimmedSb.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const parsedJson = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      if (parsedJson && typeof parsedJson === 'object' && !Array.isArray(parsedJson)) {
+        for (const [k, v] of Object.entries(parsedJson)) {
+          const km = k.trim().match(/^grant\s+line\s+(\d+)$/i);
+          if (km) recordLineCand(`grant line ${km[1]}`, v);
+        }
+        const byId = parsedJson.layers_by_id || parsedJson.layers;
+        if (byId && typeof byId === 'object' && !Array.isArray(byId)) {
+          for (const [k, v] of Object.entries(byId as Record<string, unknown>)) {
+            const km = k.trim().match(/^grant\s+line\s+(\d+)$/i);
+            if (km) recordLineCand(`grant line ${km[1]}`, v);
+          }
+        }
+      }
+    } catch {
+      // Fall through to line-based parsing.
+    }
+  }
+
+  // Line-based parsing: `grant line N: LAYERS: ...` or `grant line N` followed by `LAYERS: ...`.
+  const sbLines = trimmedSb
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const standaloneValidLayers: string[] = [];
+  let pendingId: string | null = null;
+  for (const line of sbLines) {
+    const inlineMatch = line.match(/^(?:[-*]\s*)?grant\s+line\s+(\d+)\s*(?:[:|-]|--)\s*(.+)$/i);
+    if (inlineMatch) {
+      pendingId = null;
+      const id = `grant line ${inlineMatch[1]}`;
+      const rest = inlineMatch[2].trim();
+      if (!/^NONE$/i.test(rest)) {
+        recordLineCand(id, /^LAYERS:/i.test(rest) ? rest : `LAYERS: ${rest}`);
+      }
+      continue;
+    }
+    const headerOnly = line.match(/^(?:[-*]\s*)?grant\s+line\s+(\d+)\s*:?$/i);
+    if (headerOnly) {
+      pendingId = `grant line ${headerOnly[1]}`;
+      continue;
+    }
+    if (/^(?:[-*]\s*)?NONE$/i.test(line)) {
+      pendingId = null;
+      continue;
+    }
+    if (/^(?:[-*]\s*)?LAYERS:/i.test(line)) {
+      if (pendingId) {
+        recordLineCand(pendingId, line);
+        pendingId = null;
+      } else {
+        const parsed = parseGrantLayersLine(line);
+        if (parsed && hasValidDecisionLayers(parsed, true)) {
+          standaloneValidLayers.push(formatGrantLayersLine(parsed));
+        }
+      }
+      continue;
+    }
+  }
+  if (missingIds.length === 1 && candById.size === 0 && standaloneValidLayers.length === 1) {
+    candById.set(missingIds[0].trim().toLowerCase(), standaloneValidLayers[0]);
+  }
+
+  const filledIds: string[] = [];
+  for (const id of missingIds) {
+    const cand = candById.get(id.trim().toLowerCase());
+    if (!cand) continue;
+    const m = id.match(/^grant\s+line\s+(\d+)$/i);
+    if (!m) continue;
+    const num = Number(m[1]);
+    const blk = blocks.find(b => b.num === num);
+    if (!blk) continue;
+    blk.layersLine = cand;
+    filledIds.push(id);
+  }
+  const mergedText = reconstruct();
+  return {
+    mergedText,
+    filledIds,
+    stillMissingIds: listGrantsWithoutLayers(mergedText),
+  };
+}
+
+/**
+ * Splits a Mid-Debate Grants reply into GRANT-LEDGER lines with valid `LAYERS:` vs those still
+ * missing valid `LAYERS:`.
+ */
+export function splitGrantsByValidLayers(replyText: string): {
+  validText: string;
+  missingText: string;
+  missingIds: string[];
+} {
+  const lines = String(replyText || '')
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const validOut: string[] = [];
+  const missingOut: string[] = [];
+  const missingIds: string[] = [];
+  let n = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!isGrantLedgerLine(line)) continue;
+    n++;
+    const next = lines[i + 1] || '';
+    const parsed = parseGrantLayersLine(next);
+    if (parsed && hasValidDecisionLayers(parsed, true)) {
+      validOut.push(line, next);
+      i++;
+    } else {
+      missingOut.push(line);
+      missingIds.push(`grant line ${n}`);
+      if (/^(?:[-*]\s*)?LAYERS:/i.test(next)) i++;
+    }
+  }
+  return {
+    validText: validOut.join('\n'),
+    missingText: missingOut.join('\n'),
+    missingIds,
+  };
 }

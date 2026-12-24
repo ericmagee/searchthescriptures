@@ -48,6 +48,7 @@ import {
   validateJudgeAcknowledgment,
   type AcknowledgmentDefect,
   type BadTestimonyDashboardState,
+  type Phase2LayerConsequenceRecord,
   type Phase2OversightViolationReview,
   type Phase2P6ReaderAuditRecord,
   type Phase2P6SeatAuditRecord,
@@ -3644,7 +3645,7 @@ async function runWaveBjCentralEnforcer(
                     for (const rawC of obj.concede_answers) {
                       if (!rawC || typeof rawC !== 'object') continue;
                       const rc = rawC as Record<string, unknown>;
-                      const cid = String(rc.id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+                      const cid = String(rc.id || rc.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
                       const pl = parseLayersRecord(rc.layers);
                       if (cid && pl) updatedConById.set(cid, pl);
                     }
@@ -3673,6 +3674,127 @@ async function runWaveBjCentralEnforcer(
               ceLayersSendBackFailed = true;
               filterNotes.push(`layers_sendback=HELD_SEND_BACK_CALL_FAILED(error)`);
             }
+          }
+        }
+      }
+      let ceNotEnteredLabels: string[] = [];
+      const ceDroppedRecords: Phase2LayerConsequenceRecord[] = [];
+      const ceHeldRecords: Phase2LayerConsequenceRecord[] = [];
+      if (readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled() && obj && ceLayersMissingAfter.length > 0) {
+        const missingItemIdxs = new Set<number>();
+        const missingConcedeIdxs = new Set<number>();
+        for (const mid of ceLayersMissingAfter) {
+          const im = mid.match(/^items\[(\d+)\]$/i);
+          if (im) missingItemIdxs.add(Number(im[1]));
+          const cm = mid.match(/^concede_answers\[(\d+)\]$/i);
+          if (cm) missingConcedeIdxs.add(Number(cm[1]));
+        }
+        if (ceLayersSendBackFailed) {
+          if (Array.isArray(obj.items)) {
+            obj.items.forEach((rawIt, idx) => {
+              if (!missingItemIdxs.has(idx) || !rawIt || typeof rawIt !== 'object') return;
+              const it = rawIt as Record<string, unknown>;
+              const itemId = String(it.id || `items[${idx}]`).trim();
+              const side = /^C/i.test(itemId) ? 'CHALLENGER' : /^D/i.test(itemId) ? 'DEFENDER' : 'BOTH';
+              ceHeldRecords.push({
+                phase: 'CENTRAL_ENFORCER',
+                reader: 'CENTRAL_ENFORCER',
+                id: `items[${idx}]`,
+                side,
+                quote: `${itemId} (${String(it.kind || 'item')} -> ${String(it.grade || '')})`,
+                mark: 'HELD: SEND-BACK CALL FAILED',
+                reason: 'Central Enforcer layers send-back failed; decision held as given (NOT COMPLETE).',
+              });
+            });
+          }
+          if (Array.isArray(obj.concede_answers)) {
+            obj.concede_answers.forEach((rawC, idx) => {
+              if (!missingConcedeIdxs.has(idx) || !rawC || typeof rawC !== 'object') return;
+              const rc = rawC as Record<string, unknown>;
+              const cid = String(rc.id || rc.link_id || `concede_answers[${idx}]`).trim();
+              const side = /^C/i.test(cid) ? 'CHALLENGER' : /^D/i.test(cid) ? 'DEFENDER' : 'BOTH';
+              ceHeldRecords.push({
+                phase: 'CENTRAL_ENFORCER',
+                reader: 'CENTRAL_ENFORCER',
+                id: `concede_answers[${idx}]`,
+                side,
+                quote: `${cid} (concede_answer=${String(rc.answer || '')})`,
+                mark: 'HELD: SEND-BACK CALL FAILED',
+                reason: 'Central Enforcer layers send-back failed; decision held as given (NOT COMPLETE).',
+              });
+            });
+          }
+        } else {
+          // Row 10 (`WALL-17639 #5`, `WALL-17642 #4`): after 1 send-back, any Central Enforcer decision
+          // still without valid layers is NOT ENTERED (never sent to E-RECON / judges, never entered in concede answers).
+          if (missingItemIdxs.size > 0 && Array.isArray(obj.items)) {
+            const keptItems: unknown[] = [];
+            obj.items.forEach((rawIt, idx) => {
+              if (missingItemIdxs.has(idx)) {
+                const it = rawIt && typeof rawIt === 'object' ? (rawIt as Record<string, unknown>) : {};
+                const itemId = String(it.id || `items[${idx}]`).trim();
+                const grade = String(it.grade || '').trim().toUpperCase();
+                const kind = String(it.kind || 'item').trim().toLowerCase();
+                const side = /^C/i.test(itemId) ? 'CHALLENGER' : /^D/i.test(itemId) ? 'DEFENDER' : 'BOTH';
+                ceNotEnteredLabels.push(`${itemId}(${kind}=${grade})`);
+                ceDroppedRecords.push({
+                  phase: 'CENTRAL_ENFORCER',
+                  reader: 'CENTRAL_ENFORCER',
+                  id: `items[${idx}]`,
+                  side,
+                  quote: `${itemId} (${kind} -> ${grade})`,
+                  mark: 'NOT ENTERED: NO LAYERS',
+                  reason: 'Central Enforcer decision lacked valid layers after send-back; not entered (not sent to judges).',
+                });
+                return;
+              }
+              keptItems.push(rawIt);
+            });
+            obj.items = keptItems;
+          }
+          if (missingConcedeIdxs.size > 0 && Array.isArray(obj.concede_answers)) {
+            const droppedConcedeIds = new Set<string>();
+            const keptConcedes: unknown[] = [];
+            obj.concede_answers.forEach((rawC, idx) => {
+              if (missingConcedeIdxs.has(idx)) {
+                const rc = rawC && typeof rawC === 'object' ? (rawC as Record<string, unknown>) : {};
+                const rawCid = String(rc.id || rc.link_id || `concede_answers[${idx}]`).trim();
+                const normCid = rawCid.replace(/^LINK\s+/i, '').trim().toUpperCase();
+                const ans = String(rc.answer || '').trim().toUpperCase();
+                const side = /^C/i.test(normCid) ? 'CHALLENGER' : /^D/i.test(normCid) ? 'DEFENDER' : 'BOTH';
+                if (normCid) droppedConcedeIds.add(normCid);
+                ceNotEnteredLabels.push(`concede:${normCid || idx}(${ans})`);
+                ceDroppedRecords.push({
+                  phase: 'CENTRAL_ENFORCER',
+                  reader: 'CENTRAL_ENFORCER',
+                  id: `concede_answers[${idx}]`,
+                  side,
+                  quote: `${normCid || rawCid} (concede_answer=${ans})`,
+                  mark: 'NOT ENTERED: NO LAYERS',
+                  reason: 'Central Enforcer concede answer lacked valid layers after send-back; not entered.',
+                });
+                return;
+              }
+              keptConcedes.push(rawC);
+            });
+            obj.concede_answers = keptConcedes;
+            if (
+              updatedDashboard &&
+              Array.isArray(updatedDashboard.phase2_central_concede_answers) &&
+              droppedConcedeIds.size > 0
+            ) {
+              const filteredCentralConcede = updatedDashboard.phase2_central_concede_answers.filter(ca => {
+                const cid = String(ca.id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+                return !droppedConcedeIds.has(cid);
+              });
+              updatedDashboard = {
+                ...updatedDashboard,
+                phase2_central_concede_answers: filteredCentralConcede,
+              };
+            }
+          }
+          if (ceNotEnteredLabels.length > 0) {
+            filterNotes.push(`not_entered_no_layers=[${ceNotEnteredLabels.join(',')}]`);
           }
         }
       }
@@ -3710,24 +3832,31 @@ async function runWaveBjCentralEnforcer(
       if (readersLayersRuleEnabled() && obj) {
         if (ceLayersSendBackFailed && ceLayersMissingAfter.length > 0) {
           filterNotes.push(`decisions_without_layers=[${ceLayersMissingAfter.join(',')}]`);
+          const warnMsg = `LAYERS RULE (Central Enforcer): HELD: SEND-BACK CALL FAILED (NOT COMPLETE) on ${ceLayersMissingAfter.join(', ')}; decision held as given.`;
+          ceAnchorWarnings.push(warnMsg);
           if (updatedDashboard) {
             updatedDashboard = {
               ...updatedDashboard,
-              warnings: [
-                ...(updatedDashboard.warnings || []),
-                `LAYERS RULE (Central Enforcer): HELD: SEND-BACK CALL FAILED on ${ceLayersMissingAfter.join(', ')}; vote kept as given.`,
-              ],
+              warnings: [...(updatedDashboard.warnings || []), warnMsg],
+              ...(ceHeldRecords.length > 0
+                ? { held_layer_decisions: [...(updatedDashboard.held_layer_decisions || []), ...ceHeldRecords] }
+                : {}),
             };
           }
         } else if (ceLayersMissingAfter.length > 0) {
           filterNotes.push(`decisions_without_layers=[${ceLayersMissingAfter.join(',')}]`);
+          const warnMsg =
+            leftOutLayersConsequenceEnabled() && ceNotEnteredLabels.length > 0
+              ? `LAYERS RULE (Central Enforcer): NOT ENTERED: NO LAYERS on ${ceNotEnteredLabels.join(', ')}.`
+              : `LAYERS RULE VIOLATION (Central Enforcer): no layers on ${ceLayersMissingAfter.join(', ')}.`;
+          if (leftOutLayersConsequenceEnabled()) ceAnchorWarnings.push(warnMsg);
           if (updatedDashboard) {
             updatedDashboard = {
               ...updatedDashboard,
-              warnings: [
-                ...(updatedDashboard.warnings || []),
-                `LAYERS RULE VIOLATION (Central Enforcer): no layers on ${ceLayersMissingAfter.join(', ')}.`,
-              ],
+              warnings: [...(updatedDashboard.warnings || []), warnMsg],
+              ...(ceDroppedRecords.length > 0
+                ? { dropped_layer_decisions: [...(updatedDashboard.dropped_layer_decisions || []), ...ceDroppedRecords] }
+                : {}),
             };
           }
         }
@@ -4797,6 +4926,113 @@ async function runWaveBjOversightPhaseForOutcomes(
           }
         }
       }
+      const ovNotReviewedLabels: string[] = [];
+      const ovDroppedRecords: Phase2LayerConsequenceRecord[] = [];
+      const ovHeldRecords: Phase2LayerConsequenceRecord[] = [];
+      const ovDroppedViolIdxs = new Set<number>();
+      if (readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled() && parsedOvObj && ovLayersMissingAfter.length > 0) {
+        const missingDecIdxs = new Set<number>();
+        const missingViolIdxs = new Set<number>();
+        for (const mid of ovLayersMissingAfter) {
+          const dm = mid.match(/^decisions\[(\d+)\]$/i);
+          if (dm) missingDecIdxs.add(Number(dm[1]));
+          const vm = mid.match(/^violation_reviews\[(\d+)\]$/i);
+          if (vm) missingViolIdxs.add(Number(vm[1]));
+        }
+        if (ovLayersSendBackFailed) {
+          if (Array.isArray(parsedOvObj.decisions)) {
+            parsedOvObj.decisions.forEach((rawD, idx) => {
+              if (!missingDecIdxs.has(idx) || !rawD || typeof rawD !== 'object') return;
+              const rd = rawD as Record<string, unknown>;
+              const dSeat = String(rd.seat || '').trim();
+              const itemId = String(rd.item_id || '').trim();
+              const verdict = String(rd.verdict || '').trim().toUpperCase();
+              const side = /^C/i.test(itemId) ? 'CHALLENGER' : /^D/i.test(itemId) ? 'DEFENDER' : 'BOTH';
+              ovHeldRecords.push({
+                phase: 'FINAL_OVERSIGHT',
+                reader: 'FINAL_OVERSIGHT',
+                id: `decisions[${idx}]`,
+                side,
+                quote: `${dSeat}:${itemId} (${verdict})`,
+                mark: 'HELD: SEND-BACK CALL FAILED',
+                reason: 'Final Oversight layers send-back failed; decision held as given (NOT COMPLETE).',
+              });
+            });
+          }
+          if (Array.isArray(parsedOvObj.violation_reviews)) {
+            parsedOvObj.violation_reviews.forEach((rawV, idx) => {
+              if (!missingViolIdxs.has(idx) || !rawV || typeof rawV !== 'object') return;
+              const rv = rawV as Record<string, unknown>;
+              const vSeat = String(rv.seat || '').trim();
+              const vNum = String(rv.num ?? '').trim();
+              const vVerdict = String(rv.verdict || '').trim().toUpperCase();
+              ovHeldRecords.push({
+                phase: 'FINAL_OVERSIGHT',
+                reader: 'FINAL_OVERSIGHT',
+                id: `violation_reviews[${idx}]`,
+                side: 'BOTH',
+                quote: `${vSeat}#${vNum} (${vVerdict})`,
+                mark: 'HELD: SEND-BACK CALL FAILED',
+                reason: 'Final Oversight violation review layers send-back failed; decision held as given (NOT COMPLETE).',
+              });
+            });
+          }
+        } else {
+          // Row 11 (`WALL-17639 #5`, `WALL-17642 #4`, `WALL-17646 #3`, `WALL-17647 #3`):
+          // After 1 send-back, any Final Oversight decision or violation review still without valid layers
+          // is NOT ENTERED (NOT REVIEWED): VETO vetoes nothing, ENFORCE_CONCEDED concedes nothing,
+          // APPROVE approves nothing, and the item stays as it was before.
+          if (missingDecIdxs.size > 0 && Array.isArray(parsedOvObj.decisions)) {
+            const keptDecs: unknown[] = [];
+            parsedOvObj.decisions.forEach((rawD, idx) => {
+              if (missingDecIdxs.has(idx)) {
+                const rd = rawD && typeof rawD === 'object' ? (rawD as Record<string, unknown>) : {};
+                const dSeat = String(rd.seat || '').trim();
+                const itemId = String(rd.item_id || '').trim();
+                const verdict = String(rd.verdict || '').trim().toUpperCase();
+                const side = /^C/i.test(itemId) ? 'CHALLENGER' : /^D/i.test(itemId) ? 'DEFENDER' : 'BOTH';
+                ovNotReviewedLabels.push(`${dSeat}:${itemId}(${verdict})`);
+                ovDroppedRecords.push({
+                  phase: 'FINAL_OVERSIGHT',
+                  reader: 'FINAL_OVERSIGHT',
+                  id: `decisions[${idx}]`,
+                  side,
+                  quote: `${dSeat}:${itemId} (${verdict})`,
+                  mark: 'NOT ENTERED: NO LAYERS',
+                  reason: 'Final Oversight decision lacked valid layers after send-back; NOT REVIEWED (item stays as before).',
+                });
+                return;
+              }
+              keptDecs.push(rawD);
+            });
+            parsedOvObj.decisions = keptDecs;
+            oversightDecisions = extractOversightDecisionsFromObj(parsedOvObj);
+          }
+          if (missingViolIdxs.size > 0 && Array.isArray(parsedOvObj.violation_reviews)) {
+            parsedOvObj.violation_reviews.forEach((rawV, idx) => {
+              if (!missingViolIdxs.has(idx)) return;
+              ovDroppedViolIdxs.add(idx);
+              const rv = rawV && typeof rawV === 'object' ? (rawV as Record<string, unknown>) : {};
+              const vSeat = String(rv.seat || '').trim();
+              const vNum = String(rv.num ?? '').trim();
+              const vVerdict = String(rv.verdict || '').trim().toUpperCase();
+              ovNotReviewedLabels.push(`violation:${vSeat}#${vNum}(${vVerdict})`);
+              ovDroppedRecords.push({
+                phase: 'FINAL_OVERSIGHT',
+                reader: 'FINAL_OVERSIGHT',
+                id: `violation_reviews[${idx}]`,
+                side: 'BOTH',
+                quote: `${vSeat}#${vNum} (${vVerdict})`,
+                mark: 'NOT ENTERED: NO LAYERS',
+                reason: 'Final Oversight violation review lacked valid layers after send-back; NOT REVIEWED.',
+              });
+            });
+          }
+          if (ovNotReviewedLabels.length > 0) {
+            ovLayersSendBackNote += `; NOT REVIEWED (NOT ENTERED: NO LAYERS)=[${ovNotReviewedLabels.join(',')}]`;
+          }
+        }
+      }
       if (phase2Active) {
         const nextDash: BadTestimonyDashboardState = updatedDashboard
           ? { ...updatedDashboard }
@@ -4970,7 +5206,9 @@ async function runWaveBjOversightPhaseForOutcomes(
         if (dashCfg.violationStatementsEnabled && parsedOvObj && Array.isArray(parsedOvObj.violation_reviews)) {
           // B-8b: require explicit `'UPHELD'` or `'NOT UPHELD'` -- NEVER coerce blank/malformed strings to `'UPHELD'`.
           const reviews: Phase2OversightViolationReview[] = [];
-          for (const x of parsedOvObj.violation_reviews) {
+          for (let vi = 0; vi < parsedOvObj.violation_reviews.length; vi++) {
+            if (ovDroppedViolIdxs.has(vi)) continue;
+            const x = parsedOvObj.violation_reviews[vi];
             if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
             const r = x as Record<string, unknown>;
             const rawV = String(r.verdict || '').trim().toUpperCase().replace(/_/g, ' ');
@@ -5013,14 +5251,22 @@ async function runWaveBjOversightPhaseForOutcomes(
           if (ovLayersSendBackFailed && ovLayersMissingAfter.length > 0) {
             nextDash.warnings = [
               ...(nextDash.warnings || []),
-              `LAYERS RULE (Final Oversight): HELD: SEND-BACK CALL FAILED on ${ovLayersMissingAfter.join(', ')}; vote kept as given.`,
+              `LAYERS RULE (Final Oversight): HELD: SEND-BACK CALL FAILED (NOT COMPLETE) on ${ovLayersMissingAfter.join(', ')}; decision held as given.`,
             ];
+            if (ovHeldRecords.length > 0) {
+              nextDash.held_layer_decisions = [...(nextDash.held_layer_decisions || []), ...ovHeldRecords];
+            }
             dashMutated = true;
           } else if (ovLayersMissingAfter.length > 0) {
             nextDash.warnings = [
               ...(nextDash.warnings || []),
-              `LAYERS RULE VIOLATION (Final Oversight): no layers on ${ovLayersMissingAfter.join(', ')}.`,
+              leftOutLayersConsequenceEnabled() && ovNotReviewedLabels.length > 0
+                ? `LAYERS RULE (Final Oversight): NOT REVIEWED (NOT ENTERED: NO LAYERS) on ${ovNotReviewedLabels.join(', ')}.`
+                : `LAYERS RULE VIOLATION (Final Oversight): no layers on ${ovLayersMissingAfter.join(', ')}.`,
             ];
+            if (ovDroppedRecords.length > 0) {
+              nextDash.dropped_layer_decisions = [...(nextDash.dropped_layer_decisions || []), ...ovDroppedRecords];
+            }
             dashMutated = true;
           }
         }
@@ -5036,6 +5282,7 @@ async function runWaveBjOversightPhaseForOutcomes(
       const isParseFail =
         itemsToReview.length > 0 &&
         oversightDecisions.length === 0 &&
+        ovNotReviewedLabels.length === 0 &&
         String(finalReplyText || '').trim().length > 0;
       addedLogs.push({
         run_token: cp.run_token,

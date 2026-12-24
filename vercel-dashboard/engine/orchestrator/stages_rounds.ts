@@ -1,8 +1,12 @@
 import {
   applyReadersLayersRuleToSystemMessage,
+  buildLayersSendBackPrompt,
   ENFORCER_L2_SPEC_LINE,
+  leftOutLayersConsequenceEnabled,
   listGrantsWithoutLayers,
+  mergeGrantsLayersSendBackReply,
   readersLayersRuleEnabled,
+  splitGrantsByValidLayers,
 } from '../core/readers_layers_rule.ts';
 import {
   applyPhase2DebaterRoundUserPrompt,
@@ -4766,7 +4770,84 @@ export async function stageMidDebateGrants(
         stage_cursor: nextStage,
       };
     }
-    const parsedEntries = parseMidDebateGrantsReply(res.text);
+    let effectiveGrantsText = res.text;
+    let grantsMissingAfter: string[] = readersLayersRuleEnabled() ? listGrantsWithoutLayers(res.text) : [];
+    let grantsSendBackFailed = false;
+    const grantsLayerNotes: string[] = [];
+    const grantsLayerWarnings: string[] = [];
+    if (readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled() && grantsMissingAfter.length > 0) {
+      const sbStageId = `${stageId}_LAYERS_SENDBACK`;
+      const sbT0 = Date.now();
+      let sbTimer: ReturnType<typeof setTimeout> | null = null;
+      try {
+        const sbPromise = transports.llm.call({
+          stage: sbStageId,
+          seat: ergoSeat.seat,
+          fam: ergoSeat.fam,
+          model: ergoSeat.api_model,
+          max_tokens: mdgMaxTokens,
+          temperature: 0,
+          timeout_ms: timeoutMs,
+          stepDeadlineMs: Date.now() + timeoutMs,
+          cache_key: `${cp.run_token}:${sbStageId.toLowerCase()}:${ergoSeat.seat}`,
+          messages: [
+            ...messages,
+            { role: 'assistant', content: res.text },
+            { role: 'user', content: buildLayersSendBackPrompt(grantsMissingAfter) },
+          ],
+        });
+        const sbTimeoutPromise = new Promise<never>((_, reject) => {
+          sbTimer = setTimeout(() => reject(new Error(`${sbStageId} timed out after ${timeoutMs}ms`)), timeoutMs);
+        });
+        const sbRes = await Promise.race([sbPromise, sbTimeoutPromise]);
+        newCosts.push(toCallCostEntry(sbStageId, ergoSeat.seat, ergoSeat.api_model, sbRes));
+        const sbFinish = String(sbRes.normalized_finish_reason || sbRes.finish_reason || '').toLowerCase();
+        const sbTrimmed = String(sbRes.text || '').trim();
+        if (sbFinish === 'max_tokens' || sbFinish === 'length' || sbTrimmed.length === 0) {
+          grantsSendBackFailed = true;
+          const failNote = `LAYERS RULE (${stageId}): HELD: SEND-BACK CALL FAILED (NOT COMPLETE) on ${grantsMissingAfter.join(', ')} (${sbTrimmed.length === 0 ? 'empty' : `truncated:${sbFinish}`}).`;
+          grantsLayerNotes.push(`[AUDIT: ${failNote}]`);
+          grantsLayerWarnings.push(failNote);
+        } else {
+          const merged = mergeGrantsLayersSendBackReply(res.text, sbRes.text, grantsMissingAfter);
+          effectiveGrantsText = merged.mergedText;
+          grantsMissingAfter = merged.stillMissingIds;
+        }
+      } catch (sbErr) {
+        const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
+        const partialSbCost = (sbErr as { call_cost?: CallCostEntry } | null)?.call_cost;
+        if (partialSbCost && typeof partialSbCost === 'object') {
+          newCosts.push(partialSbCost);
+        } else {
+          newCosts.push(toFailedCallCostEntry(sbStageId, ergoSeat.seat, ergoSeat.api_model, Date.now() - sbT0, sbMsg));
+        }
+        grantsSendBackFailed = true;
+        const failNote = `LAYERS RULE (${stageId}): HELD: SEND-BACK CALL FAILED (NOT COMPLETE) on ${grantsMissingAfter.join(', ')} (${sbMsg.slice(0, 180)}).`;
+        grantsLayerNotes.push(`[AUDIT: ${failNote}]`);
+        grantsLayerWarnings.push(failNote);
+      } finally {
+        if (sbTimer) clearTimeout(sbTimer);
+      }
+    }
+
+    let parsedEntries = parseMidDebateGrantsReply(effectiveGrantsText);
+    let notEnteredNoLayers: MidDebateGrantEntry[] = [];
+    let heldNoLayers: MidDebateGrantEntry[] = [];
+    if (readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled() && grantsMissingAfter.length > 0) {
+      const split = splitGrantsByValidLayers(effectiveGrantsText);
+      const missingParsed = parseMidDebateGrantsReply(split.missingText);
+      if (grantsSendBackFailed) {
+        heldNoLayers = missingParsed;
+      } else {
+        parsedEntries = parseMidDebateGrantsReply(split.validText);
+        notEnteredNoLayers = missingParsed;
+        for (const e of notEnteredNoLayers) {
+          const note = `LAYERS RULE (${stageId}): NOT ENTERED: NO LAYERS (${e.side} [${e.round}] ${e.kind}): "${e.quote}"`;
+          grantsLayerNotes.push(`[AUDIT: ${note}]`);
+          grantsLayerWarnings.push(note);
+        }
+      }
+    }
     const hasPriorR2Ledger = Boolean(prevMdg.after_r2 && !prevMdg.after_r2.skipped);
     const entries =
       phase === 'R3' && hasPriorR2Ledger
@@ -4776,26 +4857,31 @@ export async function stageMidDebateGrants(
       seat: ergoSeat.seat,
       model: ergoSeat.api_model,
       entries,
-      raw_text: res.text,
+      raw_text: effectiveGrantsText,
       skipped: false,
       error: null,
-      ...(readersLayersRuleEnabled() ? { decisions_without_layers: listGrantsWithoutLayers(res.text) } : {}),
+      ...(readersLayersRuleEnabled() ? { decisions_without_layers: grantsMissingAfter } : {}),
+      ...(notEnteredNoLayers.length > 0 ? { not_entered_no_layers: notEnteredNoLayers } : {}),
+      ...(heldNoLayers.length > 0 ? { held_no_layers: heldNoLayers } : {}),
+      ...(grantsSendBackFailed ? { layers_sendback_failed: true } : {}),
     };
+    const combinedReviewNotes = [...grantAnchorWarnings, ...grantsLayerNotes];
+    const combinedCpWarnings = [...mergedCpWarnings(), ...grantsLayerWarnings];
     const updatedAfterGrants: DebateCheckpoint = {
       ...cp,
       mid_debate_grants:
         phase === 'R2'
           ? { ...prevMdg, after_r2: stageRes }
           : { ...prevMdg, after_r3: stageRes },
-      ...(grantAnchorWarnings.length > 0
+      ...(combinedReviewNotes.length > 0
         ? {
             enforcer_state: {
               ...prevState,
-              review_notes: [...prevState.review_notes, ...grantAnchorWarnings],
+              review_notes: [...prevState.review_notes, ...combinedReviewNotes],
             },
           }
         : {}),
-      ...(mergedCpWarnings().length > 0 ? { warnings: mergedCpWarnings() } : {}),
+      ...(combinedCpWarnings.length > 0 ? { warnings: combinedCpWarnings } : {}),
       call_costs: newCosts,
       enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       stage_cursor: nextStage,

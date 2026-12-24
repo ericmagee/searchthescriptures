@@ -282,7 +282,7 @@ test('C10-1 & C10-2: Default OFF is 0-byte diff; Switch ON swaps exact verbatim 
   );
   assert.equal(
     ENFORCERS_LAYERS_ENDING_CONSEQUENCE,
-    'A decision without layers is sent back once. After that it is recorded as a violation; your vote stays your own.',
+    'A decision without layers is sent back once. After that, a decision without layers is not entered.',
   );
   assert.equal(
     buildLayersSendBackPrompt(['entries[0]', 'flags[1]']),
@@ -309,12 +309,12 @@ test('C10-1 & C10-2: Default OFF is 0-byte diff; Switch ON swaps exact verbatim 
       assert.ok(ceMsgsOn[0].content.includes(ENFORCERS_LAYERS_ENDING_CONSEQUENCE));
       const ovMsgsOn = buildFinalOversightMessages(SYNTH_ROUNDS, [], [], null);
       assert.ok(ovMsgsOn[0].content.includes(ENFORCERS_LAYERS_ENDING_CONSEQUENCE));
-      // GRANTS stays record-only (not JSON send-back)
+      // GRANTS carries the same consequence ending when Commit 10 switch is ON (WALL-17639 #5, 17642 #4)
       const grantsSample =
         'Reply with ONE line per extracted entry and nothing else, in this exact format:\nIf neither side made any explicit grant';
       const grantsOut = applyReadersLayersRule(grantsSample, 'GRANTS', true);
-      assert.ok(grantsOut.includes(READERS_LAYERS_ENDING_RECORD_ONLY));
-      assert.equal(grantsOut.includes(READERS_LAYERS_ENDING_CONSEQUENCE), false);
+      assert.ok(grantsOut.includes(ENFORCERS_LAYERS_ENDING_CONSEQUENCE));
+      assert.equal(grantsOut.includes(READERS_LAYERS_ENDING_RECORD_ONLY), false);
     },
   );
 });
@@ -700,7 +700,7 @@ test('C10-6: Central Enforcer & Final Oversight one-shot layers send-back fills 
       );
       assert.ok(ovCalls.some(c => c.stage === 'WAVE_BJ_OVERSIGHT_FINAL_LAYERS_SENDBACK'));
       const ovWarns = afterOv.bad_testimony_dashboard?.warnings || [];
-      assert.ok(ovWarns.some(w => w.includes('HELD: SEND-BACK CALL FAILED') && w.includes('vote kept as given')));
+      assert.ok(ovWarns.some(w => w.includes('HELD: SEND-BACK CALL FAILED') && w.includes('NOT COMPLETE')));
       const ovLog = afterOv.enforcer_log.find(e => e.rule === 'E-OVERSIGHT-FINAL');
       assert.ok(String(ovLog?.cure_reason || '').includes('VETOS=[spark:D1]'), 'Oversight VETO vote MUST stay untouched');
 

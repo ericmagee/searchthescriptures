@@ -850,11 +850,19 @@ export interface BadTestimonySignOffRecord {
 }
 
 export interface Phase2LayerConsequenceRecord {
-  after_round: 2 | 3 | 4;
-  phase: 'P1_ADMIN' | 'P1_BACKUP' | 'P2_BACKUP' | 'P3_ADMIN' | 'P5_RESPONSE';
-  reader: 'GLM' | 'LUNA';
+  after_round?: 2 | 3 | 4 | null;
+  phase:
+    | 'P1_ADMIN'
+    | 'P1_BACKUP'
+    | 'P2_BACKUP'
+    | 'P3_ADMIN'
+    | 'P5_RESPONSE'
+    | 'CENTRAL_ENFORCER'
+    | 'FINAL_OVERSIGHT'
+    | 'MID_DEBATE_GRANTS';
+  reader: 'GLM' | 'LUNA' | 'CENTRAL_ENFORCER' | 'FINAL_OVERSIGHT' | 'MID_DEBATE_GRANTS';
   id: string;
-  side: BadTestimonySide;
+  side: BadTestimonySide | 'BOTH';
   round?: BadTestimonyRoundKey | null;
   class?: BadTestimonyClass | null;
   quote: string;

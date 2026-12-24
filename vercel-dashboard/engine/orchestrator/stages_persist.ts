@@ -1115,6 +1115,26 @@ export function formatDebateMarkdown(
   const namedRoundsSec = nameGuards(roundsSec, guardsTitleMap);
   const namedSynthSec = nameGuards(synthSec, guardsTitleMap);
   const { kjvMap: dashKjvMap, lexiconMap: dashLexiconMap } = buildCheckpointKjvAndLexiconMaps(cp);
+  const mdgLayerLines: string[] = [];
+  for (const [label, res] of [
+    ['MID_DEBATE_GRANTS_R2', cp.mid_debate_grants?.after_r2],
+    ['MID_DEBATE_GRANTS_R3', cp.mid_debate_grants?.after_r3],
+  ] as const) {
+    if (!res) continue;
+    for (const e of res.not_entered_no_layers || []) {
+      mdgLayerLines.push(
+        `- **NOT ENTERED: NO LAYERS** (${label}, ${e.side}, [${e.round}], ${e.kind}): "${e.quote}"`,
+      );
+    }
+    for (const e of res.held_no_layers || []) {
+      mdgLayerLines.push(
+        `- **HELD: SEND-BACK CALL FAILED** | **NOT COMPLETE** (${label}, ${e.side}, [${e.round}], ${e.kind}): "${e.quote}"`,
+      );
+    }
+  }
+  const mdgLayerSec = mdgLayerLines.length
+    ? `## Mid-Debate Grants Left-Out Layers\n\n${mdgLayerLines.join('\n')}`
+    : '';
   const dashboardSec = renderBadTestimonyDashboardTranscriptSection(
     cp.bad_testimony_dashboard,
     seated,
@@ -1151,6 +1171,7 @@ export function formatDebateMarkdown(
     namedHowToRead,
     namedRoundsSec,
     namedSynthSec,
+    mdgLayerSec,
     dashboardSec,
     namedJudgesSec,
     exitInterviewNoticeSec,
