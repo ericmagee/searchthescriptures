@@ -1,6 +1,6 @@
 import {
   applyReadersLayersRuleToSystemMessage,
-  buildLayersSendBackPrompt,
+  buildGrantsLayersSendBackPrompt,
   CLOSE_ENFORCER_LINKS_APPENDIX_ADD,
   CLOSE_ENFORCER_LINKS_RETRY_CLAUSE,
   closeEnforcerLinksEnabled,
@@ -4798,7 +4798,7 @@ export async function stageMidDebateGrants(
           messages: [
             ...messages,
             { role: 'assistant', content: res.text },
-            { role: 'user', content: buildLayersSendBackPrompt(grantsMissingAfter) },
+            { role: 'user', content: buildGrantsLayersSendBackPrompt(grantsMissingAfter) },
           ],
         });
         const sbTimeoutPromise = new Promise<never>((_, reject) => {
@@ -9282,7 +9282,7 @@ function getESynRules(): string {
       "[L2] <word (Strong's) when at issue>",
       '[L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID>',
     ) +
-    '\nWhere the decision turns on the words of the record and on no verse, write [L1] NO VERSE and quote the words of the record with their round tag; [L4] then stands on those quoted words.'
+    '\nWhere the decision turns on the words of the record and on no verse, write [L1] NO VERSE, and quote those words with their round tag. [L3] holds other words of the record, quoted with their round tag, or a supporting verse, whole. [L4] stands on both.'
   );
 }
 

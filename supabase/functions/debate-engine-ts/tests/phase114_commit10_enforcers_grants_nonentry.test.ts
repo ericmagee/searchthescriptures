@@ -920,10 +920,10 @@ test('C10b-3 (Row 11 Final Oversight + L3991): Unlayered VETO/ENFORCE_CONCEDED/A
 test('C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing entry excluded from entries while debater quote prints with NOT ENTERED: NO LAYERS; failed send-back holds as NOT COMPLETE', async () => {
   const defLine = 'GRANT-LEDGER: DEFENDER -- [CR2] -- GRANT -- "I grant that Romans 1:3 names David." -- grants David';
   const defLayers =
-    'LAYERS: [L1] NO VERSE | [L2] NOT LAID | [L3] [CR2] "I grant that Romans 1:3 names David." | [LINKS] The [CR2] quote grants it. | [L4] Defender granted Romans 1:3 names David.';
+    'LAYERS: [L1] NO VERSE [CR2] "I grant that Romans 1:3 names David." | [L2] NOT LAID | [L3] [DR1] "Romans 1:3 states the seed of David." | [LINKS] L1: The [CR2] quote grants it. L3: The [DR1] quote states what was pressed. | [L4] Defender granted Romans 1:3 names David.';
   const chalLine = 'GRANT-LEDGER: CHALLENGER -- [DR2] -- GRANT -- "I grant that no verse states Mary tribe." -- grants silence';
   const chalLayers =
-    'LAYERS: [L1] NO VERSE | [L2] NOT LAID | [L3] [DR2] "I grant that no verse states Mary tribe." | [LINKS] The [DR2] quote grants it. | [L4] Challenger granted no verse states Mary tribe.';
+    'LAYERS: [L1] NO VERSE [DR2] "I grant that no verse states Mary tribe." | [L2] NOT LAID | [L3] [CR1] "Mary tribe is never explicitly named." | [LINKS] L1: The [DR2] quote grants it. L3: The [CR1] quote sets the point granted. | [L4] Challenger granted no verse states Mary tribe.';
   const underFootedLine =
     'LAYERS: [L1] Romans 1:3 "seed of David" | [L2] NOT LAID | [L3] NOT LAID | [LINKS] Only L1. | [L4] Too few layers.';
 
@@ -938,7 +938,7 @@ test('C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing en
   assert.deepEqual(listGrantsWithoutLayers(`${chalLine}\n${missingRealL4WithQuotedL4}`), ['grant line 1']);
   // (ii) `[L3]` quoting `"[L4] ..."` WITH a real `| [L4]` MUST preserve full `l3` quote and real `l4`!
   const withRealL4AndQuotedL4 =
-    'LAYERS: [L1] NO VERSE | [L2] NOT LAID | [L3] [CR2] "[L4] I grant that no verse states Mary tribe." | [LINKS] The [CR2] quote grants it. | [L4] Challenger granted no verse states Mary tribe.';
+    'LAYERS: [L1] NO VERSE [DR2] "Challenger concedes the silence on Mary tribe." | [L2] NOT LAID | [L3] [CR2] "[L4] I grant that no verse states Mary tribe." | [LINKS] L1: The [DR2] quote states the concession. L3: The [CR2] quote gives the matching line. | [L4] Challenger granted no verse states Mary tribe.';
   const parsedWithQuotedL4 = parseGrantLayersLine(withRealL4AndQuotedL4);
   assert.ok(parsedWithQuotedL4, 'Valid line with quoted [L4] in [L3] and real | [L4] must parse');
   assert.equal(parsedWithQuotedL4.l3, '[CR2] "[L4] I grant that no verse states Mary tribe."');
@@ -1203,8 +1203,8 @@ test('C10B-8 (WALL-17733 items 1-3): printed LY_OBJ form parses & passes hasVali
       {
         l1: 'NO VERSE [CR2] "I grant that Romans 1:3 names David."',
         l2: 'NOT LAID',
-        l3: 'NOT LAID',
-        links: 'L1: The [CR2] quote explicitly grants Romans 1:3.',
+        l3: '[DR1] "David is named as the forefather in the opening."',
+        links: 'L1: The [CR2] quote explicitly grants Romans 1:3. L3: The [DR1] quote states the point.',
         l4: 'Defender granted Romans 1:3.',
       },
       true,

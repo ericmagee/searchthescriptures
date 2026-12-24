@@ -343,32 +343,27 @@ test('F2-3 (WALL-17884 #3b): opt-in allowNoVerse accepts [L1] NO VERSE ONLY for 
 
   const validDefNoVerse =
     `[L1] NO VERSE -- [CR2] "${defQuote}" | ` +
-    '[L2] NOT LAID | ' +
-    '[L4] The quoted CR2 sentence states agreement on flesh without conceding the paternity claim.';
+    `[L2] NOT LAID | [L3] [DR2] "${dr2Real}" | ` +
+    '[L4] Comparing CR2 and DR2 shows agreement on flesh without conceding the paternity claim.';
   const validDefPrefixed =
     `[L1] NO VERSE -- Defender [CR2] "${defQuote}" | ` +
-    '[L2] NOT LAID | ' +
-    '[L4] The quoted CR2 sentence states agreement on flesh without conceding the paternity claim.';
+    `[L2] NOT LAID | [L3] [DR2] "${dr2Real}" | ` +
+    '[L4] Comparing CR2 and DR2 shows agreement on flesh without conceding the paternity claim.';
   const validChalNoVerse =
     `[L1] NO VERSE -- [DR2] "${dr2Real}" | ` +
-    '[L2] NOT LAID | ' +
-    '[L4] The quoted DR2 sentence addresses the dream announcement without yielding the challenge.';
-  const validWithL3Sentinel =
+    `[L2] NOT LAID | [L3] [CR2] "${defQuote}" | ` +
+    '[L4] Comparing DR2 and CR2 shows the dream reply without yielding the challenge.';
+  const validWithL3Verse =
     `[L1] NO VERSE -- [CR2] "${defQuote}" | ` +
-    '[L2] NOT LAID | [L3] NO VERSE | ' +
-    '[L4] The quoted CR2 sentence states agreement on flesh without conceding the paternity claim.';
-  const validWithL3RoundQuote =
-    `[L1] NO VERSE -- [CR2] "${defQuote}" | ` +
-    `[L2] NOT LAID | [L3] [DR2] "${dr2Real}" | ` +
-    '[L4] Comparing CR2 and DR2 shows no concession of the contested claim was entered.';
+    '[L2] NOT LAID | [L3] Romans 1:3 "made of the seed of David according to the flesh" | ' +
+    '[L4] Both CR2 and Romans 1:3 state Davidic flesh without conceding the paternity claim.';
 
-  // 1. E-SYN (`allowNoVerse: true`) PASSES on both Defender and Challenger real round quotes + tags
+  // 1. E-SYN (`allowNoVerse: true`) PASSES on both Defender and Challenger with two distinct round quotes OR a supporting verse in [L3]
   for (const [label, line] of [
-    ['Defender CR2', validDefNoVerse],
-    ['Defender prefixed CR2', validDefPrefixed],
-    ['Challenger DR2', validChalNoVerse],
-    ['With [L3] NO VERSE sentinel', validWithL3Sentinel],
-    ['With [L3] second round quote', validWithL3RoundQuote],
+    ['Defender CR2 + DR2', validDefNoVerse],
+    ['Defender prefixed CR2 + DR2', validDefPrefixed],
+    ['Challenger DR2 + CR2', validChalNoVerse],
+    ['Defender CR2 + supporting [L3] verse', validWithL3Verse],
   ] as const) {
     const chk = checkEnforcerFourLayerSubstance(line, 'E-SYN', TS76.roundsText, TS76.kjvMap, {
       verdict: 'DISAGREE',
@@ -379,26 +374,41 @@ test('F2-3 (WALL-17884 #3b): opt-in allowNoVerse accepts [L1] NO VERSE ONLY for 
   }
 
   // 2. E-SYN (`allowNoVerse: true`) STILL HOLDS when quote missing, quote fabricated, round tag missing/invalid,
-  //    [L3] quote fabricated, wordAtIssue=true with NOT LAID, or normal [L1] verse lacks [L3]
+  //    [L3] omitted/NO VERSE, [L3] duplicates or overlaps [L1], [L3] quote fabricated, wordAtIssue=true with NOT LAID, or normal [L1] verse lacks [L3]
   const badCases: Array<[string, string, string]> = [
     [
       'missing quote',
-      '[L1] NO VERSE -- [CR2] | [L2] NOT LAID | [L4] The CR2 text states agreement without concession.',
+      `[L1] NO VERSE -- [CR2] | [L2] NOT LAID | [L3] [DR2] "${dr2Real}" | [L4] The CR2 text states agreement without concession.`,
       'Synthesis claim about round 2.',
     ],
     [
       'fabricated quote',
-      '[L1] NO VERSE -- [CR2] "these fabricated words never appeared in any round" | [L2] NOT LAID | [L4] The CR2 text states agreement without concession.',
+      `[L1] NO VERSE -- [CR2] "these fabricated words never appeared in any round" | [L2] NOT LAID | [L3] [DR2] "${dr2Real}" | [L4] The CR2 text states agreement without concession.`,
       'Synthesis claim about round 2.',
     ],
     [
       'missing round tag',
-      `[L1] NO VERSE -- "${defQuote}" | [L2] NOT LAID | [L4] The quoted sentence states agreement without concession.`,
+      `[L1] NO VERSE -- "${defQuote}" | [L2] NOT LAID | [L3] [DR2] "${dr2Real}" | [L4] The quoted sentence states agreement without concession.`,
       'Synthesis claim about round 2.',
     ],
     [
       'invalid round tag [CR9]',
-      `[L1] NO VERSE -- [CR9] "${defQuote}" | [L2] NOT LAID | [L4] The quoted sentence states agreement without concession.`,
+      `[L1] NO VERSE -- [CR9] "${defQuote}" | [L2] NOT LAID | [L3] [DR2] "${dr2Real}" | [L4] The quoted sentence states agreement without concession.`,
+      'Synthesis claim about round 2.',
+    ],
+    [
+      'single quote alone without [L3]',
+      `[L1] NO VERSE -- [CR2] "${defQuote}" | [L2] NOT LAID | [L4] The CR2 text states agreement without concession.`,
+      'Synthesis claim about round 2.',
+    ],
+    [
+      'duplicate quote in [L3]',
+      `[L1] NO VERSE -- [CR2] "${defQuote}" | [L2] NOT LAID | [L3] [CR2] "${defQuote}" | [L4] Comparing CR2 shows no concession.`,
+      'Synthesis claim about round 2.',
+    ],
+    [
+      'substring quote in [L3]',
+      `[L1] NO VERSE -- [CR2] "${defQuote}" | [L2] NOT LAID | [L3] [CR2] "Christ is truly flesh" | [L4] Comparing CR2 shows no concession.`,
       'Synthesis claim about round 2.',
     ],
     [

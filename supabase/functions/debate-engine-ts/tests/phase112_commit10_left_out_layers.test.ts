@@ -122,8 +122,11 @@ const UNDER_FOOTED_LAYERS = {
 const VALID_NO_VERSE_LAYERS = {
   l1: 'NO VERSE. [CR2] "The Defender narrowed this point without saying so."',
   l2: 'NOT LAID',
-  l3: 'NOT LAID',
-  links: { l1: 'Quoted words from [CR2] show the narrowing.' },
+  l3: '[CR1] "The Defender originally held the broader thesis in round one."',
+  links: {
+    l1: 'Quoted words from [CR2] show the narrowing.',
+    l3: 'Quoted words from [CR1] establish the broader opening position.',
+  },
   l4: 'Decision stands on quoted record words.',
 };
 
@@ -1381,9 +1384,12 @@ test('C10-11 (WALL-17702 A.5, A.6 & E / #5950 P5 & P6 hardening): SIDE NOT READA
       {
         l1: 'NO VERSE. [CR2] "I grant that he is of David."',
         l2: 'NOT LAID',
-        l3: 'NOT LAID',
-        links: { l1: 'No verse was cited by Defender; the quoted [CR2] line carries the narrowing.' },
-        l4: 'No verse was laid; [CR2] proves the narrowing.',
+        l3: '[DR1] "Davidic descent is stated in the opening."',
+        links: {
+          l1: 'No verse was cited by Defender; the quoted [CR2] line carries the narrowing.',
+          l3: 'The [DR1] line sets the point being granted.',
+        },
+        l4: 'No verse was laid; [CR2] and [DR1] prove the narrowing.',
       },
       true,
     ),

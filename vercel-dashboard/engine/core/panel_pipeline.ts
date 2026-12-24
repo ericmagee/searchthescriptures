@@ -63,7 +63,7 @@ import {
   type EnforcerItemMeta,
 } from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
-import { coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
+import { areDistinctNoVerseQuotes, coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import {
   bnsRefuse,
   dedupNotAppliedGateItems,
@@ -2227,17 +2227,19 @@ export function checkEnforcerFourLayerSubstance(
 
   // [L1]: a canonical verse in the record + quoted words standing in that named verse & the record
   // (or, ONLY when opt-in `opts.allowNoVerse === true` on `E-SYN`, `[L1] NO VERSE` with a `[CD]R[1-4]`
-  // round tag + quoted words standing in the rounds, `WALL-17884 #3(b)`).
+  // round tag + quoted words standing in the rounds, `WALL-17884 #3(b)`, `WALL-17897 #2`, `WALL-17900 #2`).
   const l1Keys = new Set<string>();
   const isNoVerseL1 =
     Boolean(opts?.allowNoVerse) &&
     layers.l1 !== null &&
     /^NO\s+VERSE\b/i.test(layers.l1.trim());
+  let noVerseL1Quotes: string[] = [];
   if (layers.l1 === null || !layers.l1) {
     missing.push('[L1] absent');
   } else if (isNoVerseL1) {
     const hasRoundTag = /\[?[CD]R[1-4]\]?/i.test(layers.l1);
     const quotes = e4lQuotes(layers.l1);
+    noVerseL1Quotes = quotes;
     if (!hasRoundTag) {
       missing.push('[L1] NO VERSE cites no round tag ([CR1]-[CR4] or [DR1]-[DR4])');
     }
@@ -2305,8 +2307,9 @@ export function checkEnforcerFourLayerSubstance(
 
   // [L3]: REQUIRED distinct second canonical Book Ch:V standing in the record + quoted KJV words
   // standing in that named verse & the record (WALL-15010 G2/G3, WALL-15016 V1/V2).
-  // Under opt-in `allowNoVerse` (`E-SYN` `[L1] NO VERSE`), `[L3]` may be omitted or an explicit
-  // `NO VERSE`/`NOT LAID`/`none`/`n/a` sentinel, or may carry a second round-tagged quote or KJV verse.
+  // Under opt-in `allowNoVerse` (`E-SYN` `[L1] NO VERSE`, `WALL-17897 #2`, `WALL-17900 #2`), `[L3]`
+  // is REQUIRED and must carry EITHER a supporting KJV verse (no round tag needed) OR other quoted
+  // words of the record with their round tag that are distinct from `[L1]` (not identical or substring).
   const E4L_L3_NO_VERSE_NA_RE =
     /^(?:no\s+verse(?:\s*(?:--|-|:|,|\().*)?|not\s+laid(?:\s*(?:--|-|:|,|\().*)?|none|n\/a|na|not\s+applicable)\.?$/i;
   const rawNonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
@@ -2316,13 +2319,16 @@ export function checkEnforcerFourLayerSubstance(
   const matchedL3Keys = new Set<string>();
   const verifiedL3Segs: string[] = [];
   if (nonEmptyL3.length === 0) {
-    if (!isNoVerseL1) {
-      missing.push('[L3] absent (single-verse override prohibited)');
-    }
+    missing.push(
+      isNoVerseL1
+        ? '[L3] absent (NO VERSE requires a distinct second round-tagged quote or supporting verse in [L3])'
+        : '[L3] absent (single-verse override prohibited)',
+    );
   } else {
     let l3Ok = false;
     let l3HasDistinctRef = false;
     let l3HasQuote = false;
+    let l3DuplicateNoVerseQuote = false;
     let l3MismatchNamedVerse = false;
     let l3MissingFromKjvMap = false;
     const allL3DistinctKeys = new Set<string>();
@@ -2333,35 +2339,44 @@ export function checkEnforcerFourLayerSubstance(
       )[0];
       cleanL3CapSegs.push(segForCap);
       const segRefs = e4lRefs(seg);
-      if (isNoVerseL1 && segRefs.length === 0) {
+      let matchedVerseSeg = false;
+      if (segRefs.length > 0) {
+        for (const r of e4lRefs(segForCap)) {
+          if (!l1Keys.has(r.key)) allL3DistinctKeys.add(r.key);
+        }
+        const distinctInRec = segRefs.filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
+        if (distinctInRec.length > 0) {
+          l3HasDistinctRef = true;
+          const qs = e4lQuotes(seg);
+          if (qs.length > 0) {
+            l3HasQuote = true;
+            const qChk = e4lQuotesMatchNamedVerse(qs, distinctInRec, rtFold, kjvMap);
+            if (qChk.ok) {
+              l3Ok = true;
+              matchedVerseSeg = true;
+              verifiedL3Segs.push(seg);
+              for (const r of distinctInRec) matchedL3Keys.add(r.key);
+            } else {
+              if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
+              if (qChk.missingFromKjvMap) l3MissingFromKjvMap = true;
+            }
+          }
+        }
+      }
+      if (!matchedVerseSeg && isNoVerseL1) {
         const hasTag = /\[?[CD]R[1-4]\]?/i.test(seg);
         const qs = e4lQuotes(seg);
         if (hasTag) l3HasDistinctRef = true;
         if (qs.length) l3HasQuote = true;
         if (hasTag && qs.length > 0 && qs.every(q => e4lQuoteInRecord(q, rtFold))) {
-          l3Ok = true;
-          verifiedL3Segs.push(seg);
+          if (areDistinctNoVerseQuotes(noVerseL1Quotes, qs)) {
+            l3Ok = true;
+            verifiedL3Segs.push(seg);
+          } else {
+            l3DuplicateNoVerseQuote = true;
+          }
         }
-        continue;
       }
-      for (const r of e4lRefs(segForCap)) {
-        if (!l1Keys.has(r.key)) allL3DistinctKeys.add(r.key);
-      }
-      const distinctInRec = segRefs.filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
-      if (!distinctInRec.length) continue;
-      l3HasDistinctRef = true;
-      const qs = e4lQuotes(seg);
-      if (!qs.length) continue;
-      l3HasQuote = true;
-      const qChk = e4lQuotesMatchNamedVerse(qs, distinctInRec, rtFold, kjvMap);
-      if (qChk.ok) {
-        l3Ok = true;
-        verifiedL3Segs.push(seg);
-        for (const r of distinctInRec) matchedL3Keys.add(r.key);
-        continue;
-      }
-      if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
-      if (qChk.missingFromKjvMap) l3MissingFromKjvMap = true;
     }
     const l3Cap = checkL3VerseCap(cleanL3CapSegs, l1Keys);
     const totalL3VerseCount = Math.max(l3Cap.count, allL3DistinctKeys.size);
@@ -2369,7 +2384,9 @@ export function checkEnforcerFourLayerSubstance(
       missing.push(`[L3] has ${totalL3VerseCount} verses. ${L3_MAX_VERSES_RULE}`);
     }
     if (!l3Ok) {
-      if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
+      if (l3DuplicateNoVerseQuote) {
+        missing.push('[L3] NO VERSE quote duplicates or overlaps [L1] (must quote different words from the record)');
+      } else if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
       else if (!l3HasQuote) missing.push('[L3] quotes no KJV words');
       else if (l3MissingFromKjvMap && !l3MismatchNamedVerse) missing.push('[L3] named verse not loaded in kjvMap (fail-closed)');
       else if (l3MismatchNamedVerse) missing.push('[L3] quoted words do not stand in the named KJV verse');
