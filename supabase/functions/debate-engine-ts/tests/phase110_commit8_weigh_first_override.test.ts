@@ -2081,3 +2081,83 @@ test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check lai
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
   }
 });
+
+test('C8-D7-ENFORCERS-D3: verbatim 25bab20de Draft 3 placed straight after WEIGH_FIRST_DRAFT7_RULE in Central Enforcer & Final Oversight ONLY when BOTH switches ON (0-byte diff otherwise, Judges untouched)', async () => {
+  const {
+    WEIGH_FIRST_ENFORCERS_FORM_DRAFT3,
+    buildCentralEnforcerMessages,
+    buildFinalOversightMessages,
+    buildVerdictLedgerJudgeMessages,
+  } = await import('../prompts/panel_prompts.ts');
+
+  const EXPECTED_D3 =
+    'Your reply holds no `meanings`, `both_agree`, `rows_answered` or `missed_half`. Show your ruling on the pressed verse in the `layers` of the item that turns on that verse: `l1`, the pressed verse; `l2`, the word, where your ruling rests on it; `l3`, the rows your ruling rests on; `links`, the link from each layer shown to your ruling; `l4`, your ruling. `reason` answers every row laid at that verse by the side whose meaning you rule against or rule "UNFOOTED", each by its reference, and says how your ruling agrees with your grade. Where you are shown no checklist, the rows each side laid at that verse stand in its rounds.';
+
+  assert.equal(WEIGH_FIRST_ENFORCERS_FORM_DRAFT3, EXPECTED_D3);
+
+  const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
+  const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevRl = process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED;
+  const minRounds: Record<string, string> = {
+    cr1: 'DECLARED CHAIN:\nD1: Seed of David.\n[L1] Romans 1:3 "seed of David"',
+    dr1: 'CHALLENGER POSITION:\n[L1] Luke 1:34 "How shall this be"',
+  };
+  const minChecklist = {
+    defender_links: [{ id: 'D1', side: 'DEFENDER' as const, num: 1, is_keystone: true, claim: 'Seed of David.' }],
+    challenger_links: [{ id: 'CK', side: 'CHALLENGER' as const, num: 0, is_keystone: true, claim: 'No biological father.' }],
+    pressed_verses: [],
+    collisions: [],
+  };
+
+  try {
+    const combos: Array<[boolean, boolean, boolean]> = [
+      [false, false, false],
+      [true, false, true],
+      [true, true, false],
+      [false, true, true],
+      [true, true, true],
+    ];
+    for (const [wfOn, jlOn, rlOn] of combos) {
+      process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfOn ? 'true' : 'false';
+      process.env.JUDGES_LAYERS_RULE_ENABLED = jlOn ? 'true' : 'false';
+      process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = rlOn ? 'true' : 'false';
+      const label = `wf=${wfOn},jl=${jlOn},rl=${rlOn}`;
+      const ceWarnings: string[] = [];
+      const foWarnings: string[] = [];
+      const ceSys = buildCentralEnforcerMessages(minRounds, minChecklist, null, undefined, ceWarnings)[0].content;
+      const foSys = buildFinalOversightMessages(minRounds, [], [], null, undefined, foWarnings)[0].content;
+      const jSys = buildVerdictLedgerJudgeMessages(
+        { topic: 'Topic', rounds: minRounds, checklist: minChecklist } as any,
+        minChecklist,
+      )[0].content;
+
+      assert.equal(ceWarnings.length, 0, `${label}: zero Central Enforcer anchor warnings`);
+      assert.equal(foWarnings.length, 0, `${label}: zero Final Oversight anchor warnings`);
+      // Judges' text NEVER carries Enforcers' Draft 3 under ANY switch combination
+      assert.equal(jSys.includes(EXPECTED_D3), false, `${label}: Judges prompt must NEVER include Enforcers Draft 3`);
+
+      if (wfOn && jlOn && rlOn) {
+        assert.ok(
+          ceSys.includes(`${WEIGH_FIRST_DRAFT7_RULE} ${EXPECTED_D3}`),
+          `${label}: Central Enforcer must place exact Draft 3 straight after WEIGH_FIRST_DRAFT7_RULE`,
+        );
+        assert.ok(
+          foSys.includes(`${WEIGH_FIRST_DRAFT7_RULE} ${EXPECTED_D3}`),
+          `${label}: Final Oversight must place exact Draft 3 straight after WEIGH_FIRST_DRAFT7_RULE`,
+        );
+        assert.equal(ceSys.split(EXPECTED_D3).length - 1, 1, `${label}: Central Enforcer Draft 3 appears exactly once`);
+        assert.equal(foSys.split(EXPECTED_D3).length - 1, 1, `${label}: Final Oversight Draft 3 appears exactly once`);
+      } else {
+        assert.equal(ceSys.includes(EXPECTED_D3), false, `${label}: Central Enforcer must omit Draft 3 unless BOTH switches ON`);
+        assert.equal(foSys.includes(EXPECTED_D3), false, `${label}: Final Oversight must omit Draft 3 unless BOTH switches ON`);
+      }
+    }
+  } finally {
+    if (prevWf === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
+    else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
+    if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
+    else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevRl === undefined) delete process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED;
+    else process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = prevRl;
+  }
+});
