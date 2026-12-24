@@ -19,7 +19,17 @@ The Close Enforcer and the synthesis check are given this sentence whole. The re
 
 **When a line is sent back**, the form is printed again with this place in it: "[LINKS] L1: L2: L3: the link from each lower layer shown to the inference, one sentence for each". The reason given is: "[LINKS] does not hold the link from [L2] to the inference", with the name of the layer that lacks it.
 
+Two more reasons can be given (added to this file on 24 December, after W3 found that it did not show them):
+
+> [LINKS] names a Hebrew or Greek word that [L2] does not show
+
+> [LINKS] quoted words do not stand in any cited verse or in the rounds
+
 **When it acts.** It has its own switch, which stays off until one check on Run 78 (at most $0.50) that needs your word.
+
+**One line acts as soon as it is deployed, with the switch off** (added on 24 December for the same reason). When a line is sent back, the place for [L2] now reads "[L2] Hebrew/Greek & Strong's when at issue". It becomes the line the Close Enforcer's rules already give:
+
+> [L2] the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID
 
 ## Set 2. A ruling that turns on the words of the debate and on no verse
 
