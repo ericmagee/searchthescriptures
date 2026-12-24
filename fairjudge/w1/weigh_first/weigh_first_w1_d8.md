@@ -50,12 +50,12 @@ For an UNFOOTED meaning, `answer` states what link from this row to the inferenc
 
 ## 3. THE CHECK IN CODE, FORM ONLY. NO VOTE IS CHANGED BY CODE
 
-1. The checklist prints every row as today, and marks with an asterisk the rows of that side's LAST ANSWER block at that verse. A side with no ANSWER block there: the rows of its last block that quotes the verse. Only marked rows are owed.
-2. A collision goes back once when: a side's entry is missing; a meaning marked AGREES has no `footing`; a `footing` row is not in that side's own rounds; its `words` are not in that row; a RULED AGAINST has no `against`; its row is neither the pressed verse nor a row laid by either side; its `words` are not in that row; an UNFOOTED has no `unlinked`, or its words are not in the meaning; both rulings are AGREES and `both_agree` is empty; a marked row has no entry; an entry names more than one row, or its `words` are not in that row; or the ruling and the grade do not agree.
+1. The checklist prints every row as today, and marks with an asterisk the rows of that side's LAST ANSWER block at that verse. A side with no ANSWER block there: the rows of its last block that quotes the verse. Only marked rows are owed. Only verse rows are marked; an [L2] word of that block is printed and not owed.
+2. A collision goes back once when: a side's entry is missing; a side is marked NOT SHOWN though it has an ANSWER block at that verse, or a block that lays that verse at [L1]; `verse` is not one of that collision's verses; a `link`, `why` or `answer` is empty; a meaning marked AGREES has no `footing`; a `footing` row is not in that side's own rounds; its `words` are not in that row; a RULED AGAINST has no `against`; its row is neither the pressed verse nor a row laid by either side; its `words` are not in that row; an UNFOOTED has no `unlinked`, or its words are not in the meaning; both rulings are AGREES and `both_agree` is empty; a marked row has no entry; an entry names more than one row, or its `words` are not in that row; or the ruling and the grade do not agree. N/A, NONE, NOT SHOWN and NOT LAID count as empty in every field but `meaning`.
 3. Ruling and grade agree so: DEFENDER_LINK_BROKEN needs the Defender's meaning RULED AGAINST; CHALLENGER_LINK_BROKEN the Challenger's; where both are RULED AGAINST, the grade breaks the pressed link; UNDERDETERMINED needs both AGREES, or the link's own side UNFOOTED; STANDS needs the link's own side AGREES. Where the link's own side is NOT SHOWN, no check of this item runs.
 4. AN ANSWER CHECK IS COMPARED WITH A RULING ONLY AT THE VERSE THE COLLISION'S `verse` NAMES, never at the other verses joined to it. There it goes back once when: MEETS stands beside RULED AGAINST; MISSES stands beside AGREES with no `missed_half`; or the words of `missed_half` are not in the pressed verse. On any MISSES, at any verse, a marked row with no entry goes back.
 5. Code does not judge whether a link is good. It checks that the row, the words and the link are there.
-6. After the one send-back the grade stands as cast and the lack is printed: ROWS NOT ANSWERED; RULED AGAINST WITHOUT A ROW; AGREES WITHOUT FOOTING; UNFOOTED WITHOUT THE PART; or RULING AND GRADE DIFFER.
+6. After the one send-back the grade stands as cast and the lack is printed: ROWS NOT ANSWERED; RULED AGAINST WITHOUT A ROW; AGREES WITHOUT FOOTING; UNFOOTED WITHOUT THE PART; MEANING LAID BUT MARKED NOT SHOWN; VERSE NOT OF THIS COLLISION; FIELD LEFT EMPTY; or RULING AND GRADE DIFFER.
 
 ## 4. THE SEND-BACK LINE WHERE RULING AND GRADE DIFFER
 
@@ -73,7 +73,7 @@ Your reply holds no `meanings`, `footing`, `against`, `unlinked`, `both_agree`, 
 
 1. `laid` becomes `footing`, with the words and the link of each row.
 2. "Rows with one answer stand in one entry" is REMOVED: one entry for one row.
-3. "answers every printed row" becomes "each marked row". LIMIT: a row laid only in an earlier round, and not again in the last answer, is printed but not owed.
+3. "answers every printed row" becomes "each marked row". LIMIT: a row laid only in an earlier round, and not again in the last answer, is printed but not owed, and so is an [L2] word.
 4. "UNFOOTED ... fails this rule" stays and adds the unlinked part.
 5. The ruling no longer reaches the other verses joined to the collision.
 No other clause is lost.
