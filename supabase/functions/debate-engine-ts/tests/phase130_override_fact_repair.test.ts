@@ -451,6 +451,13 @@ test('OFR-3 (Pass Mark iv & Two-Facts): Normalization ignores case, straight/cur
   assert.equal(overrideFactMatchesEntryFacts(`  That Mary\u2019s lineage is of the \u201Chouse of David\u201D. `, [f1]), true);
   assert.equal(overrideFactMatchesEntryFacts('that Mary is of the house of David', ['that Mary is of the house of David.']), true);
   assert.equal(overrideFactMatchesEntryFacts('  "THAT MARY IS OF THE HOUSE OF DAVID."  ', ['that Mary is of the house of David']), true);
+  // WALL-18050 F1: outer curly quotes and trailing period outside closing quote must match cleanly
+  assert.equal(overrideFactMatchesEntryFacts('\u201Cthat Mary is of the house of David\u201D', ['that Mary is of the house of David']), true);
+  assert.equal(overrideFactMatchesEntryFacts('\u201Cthat Mary is of the house of David.\u201D', ['that Mary is of the house of David']), true);
+  assert.equal(overrideFactMatchesEntryFacts('"that Mary is of the house of David".', ['that Mary is of the house of David']), true);
+  assert.equal(overrideFactMatchesEntryFacts('\u201Cthat Mary is of the house of David\u201D.', ['that Mary is of the house of David']), true);
+  assert.equal(overrideFactMatchesEntryFacts('\u2018that Mary is of the house of David\u2019.', ['that Mary is of the house of David']), true);
+  assert.equal(overrideFactMatchesEntryFacts('\u201Cthat Mary is of David\u201D', ['that Mary is of the house of David']), false);
 
   // Negated, wrong, or missing facts MUST fail
   assert.equal(overrideFactMatchesEntryFacts(undefined, ['that Mary is of the house of David']), false);

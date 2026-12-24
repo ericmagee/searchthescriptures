@@ -249,12 +249,20 @@ export interface EnteredConcededLinkRef {
 export const OVERRIDE_DOES_NOT_STATE_FACT_LABEL = 'OVERRIDE DOES NOT STATE THE FACT';
 
 function stripMatchingOuterQuotes(s: string): string {
-  let out = s.trim();
-  while (
-    (out.startsWith('"') && out.endsWith('"') && out.length >= 2) ||
-    (out.startsWith("'") && out.endsWith("'") && out.length >= 2)
-  ) {
-    out = out.slice(1, -1).trim();
+  let out = s
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .trim();
+  while (true) {
+    const trimmedDot = out.replace(/\.+$/, '').trim();
+    if (
+      (trimmedDot.startsWith('"') && trimmedDot.endsWith('"') && trimmedDot.length >= 2) ||
+      (trimmedDot.startsWith("'") && trimmedDot.endsWith("'") && trimmedDot.length >= 2)
+    ) {
+      out = trimmedDot.slice(1, -1).trim();
+      continue;
+    }
+    break;
   }
   return out;
 }
