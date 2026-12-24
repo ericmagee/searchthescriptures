@@ -30,6 +30,7 @@ import {
   evaluateOrder7SortAgreement,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
+  extractEnclosingBlock,
   extractUnnumberedL2Candidates,
   formatDeterministicRefusalNote,
   extractOrder7KeystoneRefs,
@@ -1845,6 +1846,37 @@ export async function runClass2LinkQuestionCall(params: {
     return { ledger: params.existingLedger, callRecord: null, decisions: [] };
   }
 
+  // WALL-18120 N2 / WALL-18121 #1: where a step's block is not found, hold immediately
+  // (`block_not_found`, counts 0) without calling the model or entering on NO LINK SHOWN.
+  const itemsWithBlock: BadTestimonyHeldLinkQuestion[] = [];
+  const missingBlockDecisions: Class2LinkQuestionDecision[] = [];
+  for (const h of dedupHeld) {
+    const blockText =
+      String(h.enclosing_block || '').trim() ||
+      extractEnclosingBlock(String(params.cappedRounds[h.entry.round] || ''), h.entry.quote).trim();
+    if (!blockText) {
+      missingBlockDecisions.push({
+        num: missingBlockDecisions.length + 1,
+        after_round: params.afterRound,
+        side: h.entry.side,
+        round: h.entry.round,
+        quote: h.entry.quote,
+        answer: null,
+        unlinked: null,
+        layers: null,
+        outcome: 'HELD',
+        counts: 0,
+        sendback_used: false,
+        reason_held: 'block_not_found',
+      });
+      continue;
+    }
+    itemsWithBlock.push(h);
+  }
+  if (itemsWithBlock.length === 0) {
+    return { ledger: params.existingLedger, callRecord: null, decisions: missingBlockDecisions };
+  }
+
   recordBackupReaderPostureFallbackWarning(
     params.cp.reader_posture_exchanges?.btd_backup,
     params.cfg.backupModel,
@@ -1853,7 +1885,7 @@ export async function runClass2LinkQuestionCall(params: {
 
   const { userPrompt, itemContexts } = buildClass2LinkQuestionUserPrompt({
     topic: params.cp.request.topic,
-    items: dedupHeld,
+    items: itemsWithBlock,
     rounds: params.cappedRounds,
     checklist: params.effectiveChecklist,
     servedMap: params.lex.servedMap,
@@ -1899,7 +1931,11 @@ export async function runClass2LinkQuestionCall(params: {
       sendback_used: false,
       reason_held: 'no_reply',
     }));
-    return { ledger: params.existingLedger, callRecord: callRes.record, decisions: heldDecisions };
+    return {
+      ledger: params.existingLedger,
+      callRecord: callRes.record,
+      decisions: [...missingBlockDecisions, ...heldDecisions],
+    };
   }
 
   const parsedMap = parseClass2LinkQuestionReply(callRes.parsedObj);
@@ -2043,7 +2079,11 @@ export async function runClass2LinkQuestionCall(params: {
     checklist: params.effectiveChecklist,
   });
 
-  return { ledger: nextLedger, callRecord: callRes.record, decisions };
+  return {
+    ledger: nextLedger,
+    callRecord: callRes.record,
+    decisions: [...missingBlockDecisions, ...decisions],
+  };
 }
 
 export async function stagePhase2ReadingsStep1(

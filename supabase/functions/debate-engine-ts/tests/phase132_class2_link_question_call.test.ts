@@ -9,6 +9,7 @@ import {
   checkClass2LinkQuestionItem,
   CLASS2_LINK_QUESTION_LAYERS_ENDING,
   getClass2LinkQuestionSystemPrompt,
+  collectClearedClass2LinkQuestionDisplayItems,
   collectHeldClass2LinkQuestionDisplayItems,
   computeLowerLayersShown,
   computePhase2ConcedeCounts,
@@ -1084,4 +1085,290 @@ test('P132-8 (WALL-18066 #3 & WALL-18071 #1(g)): computeLowerLayersShown rejects
   assert.equal(auditMixed.has_l2, true);
   assert.equal(auditMixed.has_l3, true);
   assert.equal(auditMixed.computed_lower_layers, 3);
+});
+
+test('P132-9 (WALL-18120 F1, F2, N2 & WALL-18121 #1/#3): cleared steps print layers+links beside held; W3 F2 l2 probe fails; empty block -> HELD (never NO LINK SHOWN)', async () => {
+  // 1. W3 WALL-18120 F2 probe (WALL-18121 #3 permanent wrong-answer test):
+  // l2 "the word flesh is used of the body here" must NOT match just because the block holds "flesh"
+  const blockWithFleshOnly = [
+    '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"',
+    '[L4] Therefore Christ descended from David through Mary alone.',
+  ].join('\n');
+  const w3F2Probe = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'the word flesh is used of the body here',
+          l3: 'NOT LAID',
+          links: {
+            l1: 'Romans 1:3 names fleshly descent from David.',
+            l2: 'Flesh refers to bodily descent.',
+          },
+          l4: 'Both layers together establish bodily descent.',
+        },
+      },
+    ],
+  });
+  const f2Res = checkClass2LinkQuestionItem(
+    w3F2Probe.get(1),
+    'Therefore Christ descended from David through Mary alone.',
+    blockWithFleshOnly,
+  );
+  assert.equal(f2Res.valid, false, 'W3 F2 probe: unlaid l2 containing single word "flesh" must FAIL');
+  assert.equal(f2Res.reason, 'leads_fewer_than_two_layers_in_block');
+
+  // Also reject l2 that only cites the L1 verse ref without Strongs/quoted span/whole value
+  const l2VerseRefOnly = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'In Romans 1:3 the word flesh refers to bodily lineage.',
+          l3: 'NOT LAID',
+          links: {
+            l1: 'Romans 1:3 names fleshly descent.',
+            l2: 'Romans 1:3 uses flesh for bodily lineage.',
+          },
+          l4: 'Both layers together establish bodily descent.',
+        },
+      },
+    ],
+  });
+  assert.equal(
+    checkClass2LinkQuestionItem(
+      l2VerseRefOnly.get(1),
+      'Therefore Christ descended from David through Mary alone.',
+      blockWithFleshOnly,
+    ).valid,
+    false,
+    'F2: l2 must not pass on a bare verse ref alone without Strongs, quoted span, or whole value',
+  );
+
+  // Genuine l2 with shared Strongs / quoted span / whole value still PASSES
+  const blockWithL2 = `${blockWithFleshOnly}\n[L2] sarx (G4561) means flesh, body.`;
+  const validL2Strongs = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'sarx (G4561) means flesh, body.',
+          l3: 'NOT LAID',
+          links: {
+            l1: 'Romans 1:3 names fleshly descent.',
+            l2: 'G4561 sarx confirms bodily flesh.',
+          },
+          l4: 'Both layers stand in the block.',
+        },
+      },
+    ],
+  });
+  assert.equal(
+    checkClass2LinkQuestionItem(
+      validL2Strongs.get(1),
+      'Therefore Christ descended from David through Mary alone.',
+      blockWithL2,
+    ).valid,
+    true,
+  );
+
+  // 2. WALL-18120 N2 / WALL-18121 #1: empty/missing block -> HELD (never NO LINK SHOWN, 0 LLM calls)
+  const validNoLinkReply = parseClass2LinkQuestionReply({
+    items: [
+      {
+        num: 1,
+        answer: 'NO LINK SHOWN',
+        unlinked: 'through Mary alone',
+        layers: {
+          l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          l2: 'NOT LAID',
+          l3: 'Acts 2:30 "of the fruit of his loins"',
+          links: {
+            l1: 'Romans 1:3 does not name Mary.',
+            l3: 'Acts 2:30 does not name Mary.',
+          },
+          l4: 'Neither row states Mary alone.',
+        },
+      },
+    ],
+  });
+  const emptyBlockChk = checkClass2LinkQuestionItem(
+    validNoLinkReply.get(1),
+    'Therefore Christ descended from David through Mary alone.',
+    '   ',
+  );
+  assert.equal(emptyBlockChk.valid, false, 'N2: NO LINK SHOWN must NOT pass when block is empty');
+  assert.equal(emptyBlockChk.reason, 'block_not_found');
+
+  await withEnv({ CLASS2_LINK_QUESTION_ENABLED: 'true' }, async () => {
+    let llmCalls = 0;
+    const cp = createInitialCheckpoint(
+      {
+        topic: 'Did Christ have a biological father?',
+        defender_profile: 'plain',
+        challenger_profile: 'plain',
+        panel_size: 3,
+      } as DebateCheckpoint['request'],
+      'p132-n2',
+    );
+    const missingBlockHeld = makeHeldItem({
+      side: 'CHALLENGER',
+      round: 'DR2',
+      quote: 'A step whose quote does not appear in DR2 at all.',
+      block: '',
+    });
+    const res = await runClass2LinkQuestionCall({
+      cp,
+      transports: {
+        llm: {
+          call: async () => {
+            llmCalls++;
+            throw new Error('Must not call LLM when block is missing');
+          },
+        },
+      } as unknown as OrchestratorTransports,
+      cfg: resolveBadTestimonyDashboardConfig({ enabled: true, readingsEnabled: true }),
+      afterRound: 2,
+      adminHeldItems: [missingBlockHeld],
+      existingLedger: [],
+      cappedRounds: { DR2: 'Unrelated round text without the quoted step.' },
+      effectiveChecklist: null,
+      lex: { text: '', servedMap: new Map(), addedMap: new Map(), addedTerms: [] },
+      addedCosts: [],
+      stepDeadlineMs: Date.now() + 60_000,
+      warnings: [],
+    });
+    assert.equal(llmCalls, 0, 'N2: missing block makes 0 LLM calls');
+    assert.equal(res.ledger.length, 0, 'N2: missing block is NEVER entered into ledger');
+    assert.equal(res.decisions.length, 1);
+    assert.equal(res.decisions[0].outcome, 'HELD');
+    assert.equal(res.decisions[0].reason_held, 'block_not_found');
+    assert.equal(res.decisions[0].counts, 0);
+  });
+
+  // 3. WALL-18120 F1: Cleared (LEADS) steps print WITH their layers & links beside held steps on BOTH page and transcript
+  const clearedQuote = 'Therefore the throne promise runs through Davidic lineage.';
+  const heldQuote = 'Therefore Mary alone carried the Davidic flesh.';
+  const stateWithClearedAndHeld = {
+    enabled: true,
+    status: 'OK',
+    prompts_status: 'RESOLVED',
+    config: resolveBadTestimonyDashboardConfig({
+      enabled: true,
+      partAEnabled: true,
+      readingsEnabled: true,
+      concedeByCountEnabled: true,
+    }),
+    missed_class1_candidates: [],
+    backup_audit_flags: [],
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    keystone_grants_entries: [
+      {
+        side: 'DEFENDER',
+        keystone_id: 'D2',
+        keystone_num: 1,
+        keystone_round: 'CR1',
+        keystone_line: 'Joseph is the named Davidic father.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [],
+      },
+      {
+        side: 'CHALLENGER',
+        keystone_id: 'CK',
+        keystone_num: 2,
+        keystone_round: 'DR1',
+        keystone_line: 'Christ had no human biological father.',
+        grants: [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: [],
+        opponent_contradiction_charges: [],
+        other_link_charges: [],
+      },
+    ],
+    final_entries: [],
+    sign_offs: [],
+    warnings: [],
+    class2_held_link_questions: [],
+    class2_link_question_decisions: [
+      {
+        num: 1,
+        after_round: 2,
+        side: 'DEFENDER',
+        round: 'CR2',
+        quote: clearedQuote,
+        answer: 'LEADS',
+        unlinked: null,
+        layers: {
+          l1: 'Luke 1:32 "give unto him the throne of his father David"',
+          l2: 'sperma (G4690) seed, offspring',
+          l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
+          links: {
+            l1: 'Luke 1:32 establishes the Davidic throne promise.',
+            l2: 'G4690 confirms seed descent.',
+            l3: 'Romans 1:3 confirms fleshly Davidic seed.',
+          },
+          l4: 'The laid lower layers carry the lineage step.',
+        },
+        outcome: 'CLEARED_LEADS',
+        counts: 0,
+        sendback_used: false,
+      },
+      {
+        num: 2,
+        after_round: 2,
+        side: 'CHALLENGER',
+        round: 'DR2',
+        quote: heldQuote,
+        answer: null,
+        unlinked: null,
+        layers: null,
+        outcome: 'HELD',
+        counts: 0,
+        sendback_used: false,
+        reason_held: 'block_not_found',
+      },
+    ],
+  } as unknown as BadTestimonyDashboardState;
+
+  await withEnv({ CLASS2_LINK_QUESTION_ENABLED: 'false' }, () => {
+    const pageOff = formatDashboardPartABlock(stateWithClearedAndHeld, 'judge');
+    const txOff = renderBadTestimonyDashboardTranscriptSection(stateWithClearedAndHeld, undefined, SAMPLE_ROUNDS);
+    assert.equal(pageOff.includes('CLEARED LINK QUESTIONS'), false);
+    assert.equal(txOff.includes('Cleared Class 2 Link Questions'), false);
+  });
+
+  await withEnv({ CLASS2_LINK_QUESTION_ENABLED: 'true' }, () => {
+    const cleared = collectClearedClass2LinkQuestionDisplayItems(stateWithClearedAndHeld);
+    assert.equal(cleared.length, 1);
+    assert.equal(cleared[0].layers_text.includes('[object Object]'), false);
+    assert.ok(cleared[0].layers_text.includes('[L1] Luke 1:32'));
+    assert.ok(cleared[0].layers_text.includes('[LINKS] L1: Luke 1:32 establishes the Davidic throne promise.'));
+    assert.ok(cleared[0].layers_text.includes('[L4] The laid lower layers carry the lineage step.'));
+
+    const pageOn = formatDashboardPartABlock(stateWithClearedAndHeld, 'judge');
+    const txOn = renderBadTestimonyDashboardTranscriptSection(stateWithClearedAndHeld, undefined, SAMPLE_ROUNDS);
+    assert.ok(pageOn.includes('HELD LINK QUESTIONS (counts 0):'));
+    assert.ok(pageOn.includes('CLEARED LINK QUESTIONS (counts 0):'));
+    assert.ok(pageOn.includes(clearedQuote));
+    assert.ok(pageOn.includes('[LINKS] L1: Luke 1:32 establishes the Davidic throne promise.'));
+    assert.equal(pageOn.includes('[object Object]'), false);
+    assert.ok(txOn.includes('### Held Class 2 Link Questions (counts=0) (1)'));
+    assert.ok(txOn.includes('### Cleared Class 2 Link Questions (counts=0) (1)'));
+    assert.ok(txOn.includes(clearedQuote));
+    assert.ok(txOn.includes('[LINKS] L1: Luke 1:32 establishes the Davidic throne promise.'));
+    assert.equal(txOn.includes('[object Object]'), false);
+  });
 });
