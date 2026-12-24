@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPressedWitnessLedger } from '../core/panel_artifacts.ts';
+import { buildPressedWitnessLedger, PRESS_MARKS_SENTENCE } from '../core/panel_artifacts.ts';
 import { pressCheckMarksEnabled } from '../core/verdict_ledger.ts';
 
 const ROUNDS = {
@@ -9,12 +9,12 @@ const ROUNDS = {
   DR2: [
     "DEFENDER'S UNSUPPORTED-L4 PREMISES:",
     '1. LINK 1: the taking is the coming together.',
-    'PRESSED WITH: Matthew 1:24 "and took unto him his wife" MEANS: the taking came after the finding.',
+    'PRESSED WITH: Matthew 1:24 "and took unto him his wife" MEANS: the taking came after the finding. | [L3] Matthew 1:25',
   ].join('\n'),
   CR3: [
     "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
     '1. LINK 1: no union is told.',
-    'PRESSED WITH: Ruth 4:13 "he went in unto her" MEANS: the word for the union is another.',
+    'PRESSED WITH: Ruth 4:13 "he went in unto her" MEANS: the word for the union is another. | [L3] Ruth 4:12',
   ].join('\n'),
 };
 const STORED = [
@@ -36,7 +36,9 @@ test('P138-2: OFF prints no mark; ON prints each stored result beside its own ve
   const [def, chal] = on.split('AGAINST THE CHALLENGER');
   assert.match(def, /Matthew 1:24 -- [^\n]*\[E-PRESS: NOT FOOTED\]/);
   assert.match(chal, /Ruth 4:13 -- [^\n]*\[E-PRESS: FOOTED\]/);
-  assert.equal(on.replace(/ \[E-PRESS: [^\]]*\]/g, ''), bare);
+  assert.equal(on.split(PRESS_MARKS_SENTENCE).length, 2, 'the sentence stands once');
+  assert.ok(on.indexOf(PRESS_MARKS_SENTENCE) < on.indexOf('AGAINST THE DEFENDER'));
+  assert.equal(on.replace(`${PRESS_MARKS_SENTENCE}\n\n`, '').replace(/ \[E-PRESS: [^\]]*\]/g, ''), bare);
 });
 
 test('P138-3: a result for another side, link or verse marks nothing', () => {
@@ -48,4 +50,39 @@ test('P138-3: a result for another side, link or verse marks nothing', () => {
     { ...STORED[0], premise_num: null },
   ];
   assert.equal(buildPressedWitnessLedger(ROUNDS, { pressChecks: wrong, readPremiseNum: true }).text, bare);
+});
+
+test('P138-4: a HELD result, and any other word, prints no mark and no sentence, on both sides', () => {
+  const bare = buildPressedWitnessLedger(ROUNDS, {}).text;
+  for (const status of ['HELD', 'NOT CHECKED', '']) {
+    const held = STORED.map(x => ({ ...x, status }));
+    assert.equal(buildPressedWitnessLedger(ROUNDS, { pressChecks: held, readPremiseNum: true }).text, bare);
+  }
+  const one = buildPressedWitnessLedger(ROUNDS, { pressChecks: [{ ...STORED[0], status: 'HELD' }, STORED[1]], readPremiseNum: true }).text;
+  assert.equal([...one.matchAll(/ -- [^\n]*\[E-PRESS: /g)].length, 1);
+});
+
+const pressLines = (one: string, n: number, proof: string) => ({
+  ...ROUNDS,
+  DR2: ROUNDS.DR2.replace(/PRESSED WITH: .*/, `PRESSED WITH: ${Array(n).fill(`${one} MEANS: x. ${proof}`).join('\n')}`),
+  CR3: ROUNDS.CR3.replace(/PRESSED WITH: .*/, `PRESSED WITH: ${Array(n).fill(`${one} MEANS: x. ${proof}`).join('\n')}`),
+});
+
+test('P138-5: OVER CAP and UNPROVEN lines get no mark; a proven witness does, on both sides', () => {
+  const press = 'Matthew 1:24 "and took unto him his wife"';
+  const marks = ['DEFENDER', 'CHALLENGER'].map(side => ({ side, premise_num: 1, ref: 'Matthew 1:24', status: 'FOOTED' }));
+  for (const n of [1, 9]) {
+    for (const proof of ['', '| [L3] Ruth 4:13']) {
+      const r = buildPressedWitnessLedger(pressLines(press, n, proof) as any, { pressChecks: marks, readPremiseNum: true });
+      for (const side of ['DEFENDER', 'CHALLENGER']) {
+        const heading = `AGAINST THE ${side}`;
+        const lines = r.text.slice(r.text.indexOf(heading)).split('\n\n')[0].split('\n').slice(1);
+        for (const l of lines) assert.equal(l.includes('[E-PRESS: FOOTED]'), !l.includes('not a witness'), l);
+      }
+      const proven = r.entries.filter(e => e.status !== 'OVER CAP' && e.status !== 'UNPROVEN').length;
+      assert.equal(r.text.includes(PRESS_MARKS_SENTENCE), proven > 0);
+      if (proof) assert.ok(proven > 0);
+      if (n === 9) assert.ok(r.entries.some(e => e.status === 'OVER CAP'));
+    }
+  }
 });

@@ -304,6 +304,10 @@ function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'
     ).p;
 }
 
+/** Words: W1, sheet in parts draft 5 section 9, git 97ba24680. Printed once, only where a mark is printed. */
+export const PRESS_MARKS_SENTENCE =
+  '[E-PRESS: FOOTED] after a pressed verse: an enforcer found that the verse words quoted in the record state each fact that the press needs. [E-PRESS: NOT FOOTED]: a fact that the press needs is stated by no quoted verse words. One verse or many read together may state it; no count of verses decides it. The mark speaks of the press, not of the answer to it, and decides no grade. You weigh each press by the text.';
+
 /**
  * Builds the `PRESSED-WITNESS LEDGER` block for the neutral panel judge prompt.
  */
@@ -407,11 +411,14 @@ export function buildPressedWitnessLedger(
     const n = Number(pc.premise ?? pc.n ?? (opts?.readPremiseNum ? pc.premise_num : null) ?? 0);
     const r = String(pc.ref || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const v = String(pc.verdict || pc.status || '').toUpperCase();
+    // With the marks ON only the enforcer's two answers are printed: HELD says that its own finding failed its check.
+    if (opts?.readPremiseNum && v !== 'FOOTED' && v !== 'NOT FOOTED') continue;
     if (s && n && r && v) {
       pressCheckMap.set(`${s}:${n}:${r}`, v);
     }
   }
 
+  let marksPrinted = false;
   const formatSide = (side: 'DEFENDER' | 'CHALLENGER', heading: string): string => {
     const list = entries.filter(e => e.side === side);
     if (!list.length) return `${heading}\n(none)`;
@@ -425,7 +432,13 @@ export function buildPressedWitnessLedger(
             : e.status === 'UNPROVEN'
               ? 'UNPROVEN -- not a witness (ruling 398)'
               : 'PROVEN';
-      const pcStatus = pressCheckMap.get(`${e.side}:${e.premise}:${e.ref.toLowerCase()}`);
+      // A line that already says "not a witness" gets no mark.
+      const noWitness = e.status === 'OVER CAP' || e.status === 'UNPROVEN';
+      const pcStatus =
+        opts?.readPremiseNum && noWitness
+          ? undefined
+          : pressCheckMap.get(`${e.side}:${e.premise}:${e.ref.toLowerCase()}`);
+      if (pcStatus) marksPrinted = true;
       const pcSuffix = pcStatus ? ` [E-PRESS: ${pcStatus}]` : '';
       const meansStr = e.means ? ` -- MEANS: "${e.means}"` : '';
       return `- Premise ${e.premise}${linkStr}: ${e.ref} -- ${statusStr}${pcSuffix}${meansStr}`;
@@ -436,10 +449,14 @@ export function buildPressedWitnessLedger(
   const defenderCount = entries.filter(e => e.side === 'DEFENDER').length;
   const challengerCount = entries.filter(e => e.side === 'CHALLENGER').length;
 
-  const text = [
-    'PRESSED-WITNESS LEDGER (computed from [DR2] and [CR3] PRESSED WITH lines; rulings 392, 393, 398, 399):',
+  const sides = [
     formatSide('DEFENDER', 'AGAINST THE DEFENDER (from [DR2]):'),
     formatSide('CHALLENGER', 'AGAINST THE CHALLENGER (from [CR3]):'),
+  ];
+  const text = [
+    'PRESSED-WITNESS LEDGER (computed from [DR2] and [CR3] PRESSED WITH lines; rulings 392, 393, 398, 399):',
+    ...(opts?.readPremiseNum && marksPrinted ? [PRESS_MARKS_SENTENCE] : []),
+    ...sides,
   ].join('\n\n');
 
   return { text, defenderCount, challengerCount, entries };
