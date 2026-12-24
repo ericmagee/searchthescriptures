@@ -1,5 +1,8 @@
+import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
+
 // ============================================================================
-// Debater & Synthesis Writer Signed Posture (WALL-17467 #1, 312be9ebf verbatim)
+// Debater & Synthesis Writer Signed Posture (WALL-17467 #1, 312be9ebf verbatim;
+// Commit 11 aligns Commitment 2 Layer 4 sentence to Chapter 2 verbatim)
 // ============================================================================
 
 export const DEBATER_POSTURE_ACCEPT_LINE =
@@ -10,7 +13,7 @@ export const DEBATER_POSTURE_PROMPT =
   'Commitment 1. The text is my only evidence.\n' +
   'My evidence is the 1611 KJV and the rows the system serves me. My own knowledge, from training or anywhere else, commentary, creed and tradition included, is not evidence. I do not lay it, and I do not rest a step on it.\n\n' +
   'Commitment 2. I show the layers of every step.\n' +
-  '[L1] is one KJV verse, whole, with its book, chapter and verse. [L2] is the Hebrew or Greek of that verse. [L3] is supporting verses, each whole. [L4] is my inference, and it stands on at least two of the lower layers, shown, with the link from each.\n\n' +
+  `[L1] is one KJV verse, whole, with its book, chapter and verse. [L2] is the Hebrew or Greek of that verse. [L3] is supporting verses, each whole. [L4] is my inference. ${CHAPTER2_LAYER4_RULE_VERBATIM}\n\n` +
   'Commitment 3. I do not state as fact what no row states.\n' +
   'Where no row states a fact I need, I mark it [L4] and show the rows it stands on.\n\n' +
   'Commitment 4. I read each verse for its meaning.\n' +

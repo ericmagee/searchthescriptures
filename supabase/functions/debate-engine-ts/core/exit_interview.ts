@@ -1,6 +1,7 @@
 import { PHASE2_N1_APPROVED_NOTICE, dedupServedLexiconSheet } from './bad_testimony_dashboard.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import {
   expandVerseRangesInText,
   parseLayersRecord,
@@ -389,7 +390,7 @@ export function buildExitInterviewPrompt(params: {
     '`l2`, its Hebrew or Greek, as shown here or laid in the record;',
     '`l3`, the supporting verses, each one of the verses shown here, whole;',
     '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your answer;',
-    '`l4`, your answer. It stands on at least two of the lower layers. L4 field length MAX is 240 char.',
+    `\`l4\`, your answer. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 240 char.`,
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
     '{"answers":[{"question":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}},{"question":2,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]}',
@@ -601,7 +602,7 @@ export function buildExitInterviewRetryPrompt(defects: string[]): string {
     ...defects.map(d => `- ${d}`),
     '',
     'Please answer BOTH questions 1 and 2 in full using ONLY the six verses shown above and the debate record.',
-    'Each answer must carry `layers` (`l1` one of the six verses quoted whole, `l2`, `l3` supporting verses from the six shown verses whole, `links`, and `l4` <= 240 char standing on at least two lower layers).',
+    `Each answer must carry \`layers\` (\`l1\` one of the six verses quoted whole, \`l2\`, \`l3\` supporting verses from the six shown verses whole, \`links\`, and \`l4\` <= 240 char). ${CHAPTER2_LAYER4_RULE_VERBATIM}`,
     'RETURN STRICT JSON AND NOTHING ELSE:',
     '{"answers":[{"question":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}},{"question":2,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]}',
   ].join('\n');

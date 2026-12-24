@@ -110,7 +110,7 @@ test('C3-1: Default OFF keeps 100% legacy behavior (no Class 3 single-reader sta
   assert.equal(PHASE2_B1_BAD_TESTIMONY_RULE, PHASE2_B1_TWO_READERS_RULE);
   assert.equal(md5(PHASE2_B1_BAD_TESTIMONY_RULE), '2ba10d93c9fa2ecdb69092c545d60444');
   assert.equal(PHASE2_BACKUP_P2_PROMPT, PHASE2_BACKUP_P2_PROMPT_LEGACY);
-  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
+  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'a37a3930cdeb6381899d8aa2d2862808');
   assert.ok(PHASE2_BACKUP_P2_PROMPT.includes(PHASE2_BACKUP_P2_CHECK_1A_LEGACY));
   assert.ok(!PHASE2_BACKUP_P2_PROMPT.includes(EXACT_SEC2_NEW));
 

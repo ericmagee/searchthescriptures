@@ -172,13 +172,13 @@ test('GP-1: strictly one copy of Draft 6 posture constants and all 6 live P1..P6
   );
   assert.equal((coreSrc.match(/export const READER_POSTURE_D6_PROMPT\b/g) || []).length, 1);
   assert.equal((coreSrc.match(/export const READER_POSTURE_ACCEPT_LINE\b/g) || []).length, 1);
-  assert.equal(md5(READER_POSTURE_D6_PROMPT), '2015730a0f9d452e448b4f4780f0e7e1');
+  assert.equal(md5(READER_POSTURE_D6_PROMPT), '5686fbc72f29fc8da87b5433f923a34e');
   assert.equal((READER_POSTURE_D6_PROMPT.match(/\n/g) || []).length, 59);
 
   // Live 479866c80 shared P1..P6 constants MUST stay 100% character-for-character unchanged (WALL-17368 #2)
-  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'c45395c28e39fef83cf11d7c2bd9bd29');
-  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'ecd9e0c051e9c19289e3d8d485c82abe');
-  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'edcc17fc6d4325f78ad8283d0d641756');
+  assert.equal(md5(PHASE2_READER_P1_PROMPT), 'b726782283b3518c3d4ce00da26c6c5f');
+  assert.equal(md5(PHASE2_BACKUP_P2_PROMPT), 'a37a3930cdeb6381899d8aa2d2862808');
+  assert.equal(md5(PHASE2_SENDBACK_P3_PROMPT), 'bd8fb940a0c18f325bff91db5b38342d');
   assert.equal(md5(PHASE2_KEYSTONE_P4_PROMPT), '65070f7e1084f9f9ef3572d7bb2626e3');
   assert.equal(md5(PHASE2_RESPONSE_P5_PROMPT), '4e6b38e7f3276f16894f4807c48622b6');
   assert.equal(md5(PHASE2_P6_AUDIT_PROMPT), '173740effb11845d810781d8b3e67115');

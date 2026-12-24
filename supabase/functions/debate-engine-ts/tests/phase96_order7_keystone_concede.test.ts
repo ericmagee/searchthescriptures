@@ -228,7 +228,7 @@ function getDefenderCandidateLines() {
 
 test('O7-1: exact prompt MD5s (a1d0dcdf7 posture 59 NL + 5e50e2664 sort & keystone) and default-OFF switch fires 0 calls with 0-byte diff', async () => {
   // Exact MD5 verification against tested git commits a1d0dcdf7 & 5e50e2664
-  assert.equal(md5Utf8(READER_POSTURE_D6_PROMPT), '2015730a0f9d452e448b4f4780f0e7e1');
+  assert.equal(md5Utf8(READER_POSTURE_D6_PROMPT), '5686fbc72f29fc8da87b5433f923a34e');
   assert.equal((READER_POSTURE_D6_PROMPT.match(/\n/g) || []).length, 59);
   assert.equal(md5Utf8(ORDER7_V2_SORT_SYSTEM_PROMPT), 'ee4970c6422d1dc5843fcf88dd873b1d');
   assert.equal(md5Utf8(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT), 'e55c3930fe87f05d55d14173799cc19b');
@@ -368,7 +368,7 @@ test('O7-2 (W4 #2a + 4a/4b/4f): dual terra-C/terra-D posture signing (isolated),
     .update(getEffectiveReaderPosturePrompt(), 'utf8')
     .digest('hex');
   if (!readersLayersRuleEnabled()) {
-    assert.equal(expectedPostureMd5, '2015730a0f9d452e448b4f4780f0e7e1');
+    assert.equal(expectedPostureMd5, '5686fbc72f29fc8da87b5433f923a34e');
   }
   assert.ok(
     seenCalls.filter(c => !c.stage.startsWith('ACCEPT_')).every(c => c.postureMd5 === expectedPostureMd5),

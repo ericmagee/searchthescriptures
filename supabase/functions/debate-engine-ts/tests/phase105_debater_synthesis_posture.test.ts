@@ -165,8 +165,8 @@ function makeMockTransports(
 }
 
 test('DP-1: Exact 312be9ebf verbatim Text A & Text B checksums, one-shot stages, and reply checkers', () => {
-  assert.equal(Buffer.byteLength(DEBATER_POSTURE_PROMPT, 'utf8'), 1857);
-  assert.equal(md5(DEBATER_POSTURE_PROMPT), 'e82402abd571d56131a8326fd87583c5');
+  assert.equal(Buffer.byteLength(DEBATER_POSTURE_PROMPT, 'utf8'), 2019);
+  assert.equal(md5(DEBATER_POSTURE_PROMPT), '97502022aa1a834add3084c06c31138a');
   assert.ok(DEBATER_POSTURE_PROMPT.endsWith(DEBATER_POSTURE_ACCEPT_LINE));
 
   assert.equal(Buffer.byteLength(WRITER_POSTURE_PROMPT, 'utf8'), 904);
