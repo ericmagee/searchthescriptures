@@ -316,6 +316,7 @@ export interface DerivedSeatOutcome {
   defense_standing: StandingLabel;
   challenge_standing: StandingLabel;
   keystone: 'STANDS' | 'BROKEN';
+  chal_keystone?: 'STANDS' | 'BROKEN';
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -422,6 +423,7 @@ export interface ParsedLedgerDetail {
   def_conceded: number;
   def_narrow_cap: number;
   keystone: 'STANDS' | 'BROKEN';
+  chal_keystone?: 'STANDS' | 'BROKEN';
   chal_standing: StandingLabel;
   chal_breaks: number;
   chal_unfooted: number;
@@ -3767,6 +3769,11 @@ export function deriveSeatOutcome(
     chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() || '';
   const chalKeystoneBroken =
     chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId));
+  const chal_keystone: 'STANDS' | 'BROKEN' | undefined = chalKeystoneId
+    ? cfoChal || chalKeystoneBroken
+      ? 'BROKEN'
+      : 'STANDS'
+    : undefined;
 
   // Symmetric Standing Words (`WALL-17665`, `17669 #2`, `17673 #5`, `17675 B`, `17676 A`):
   // - OPEN collisions include `UNDERDETERMINED`, `UNREADABLE`, and `NOT ENTERED` / `NOT_ENTERED`.
@@ -3900,6 +3907,7 @@ export function deriveSeatOutcome(
     defense_standing,
     challenge_standing,
     keystone,
+    ...(chal_keystone ? { chal_keystone } : {}),
     def_breakdown: defCalc.bd,
     chal_breakdown: chalCalc.bd,
     def_links_summary,
@@ -4221,12 +4229,19 @@ export function renderLedgerMarkdown(
       ? [phase2Extras.notCountedMissingLayersLine.trim(), '']
       : [];
 
+  const defKsId = derived.def_links_summary?.keystone_id || '';
+  const chalKsId = derived.chal_links_summary?.keystone_id || '';
+  const defKeystoneLine = defKsId ? `KEYSTONE: ${defKsId} -- ${derived.keystone}` : `KEYSTONE: ${derived.keystone}`;
+  const chalKeystoneLine =
+    chalKsId && derived.chal_keystone ? `CHALLENGER KEYSTONE: ${chalKsId} -- ${derived.chal_keystone}` : null;
+
   return [
     ...notCountedBannerLines,
     'DERIVED SUMMARY',
     `VERDICT: ${derived.verdict_tag}`,
     `RESULT: ${derived.result_word}`,
-    `KEYSTONE: ${derived.keystone}`,
+    defKeystoneLine,
+    ...(chalKeystoneLine ? [chalKeystoneLine] : []),
     formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, d, derived.def_links_summary),
     formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, c, derived.chal_links_summary),
     ...(derived.dual_self_supported_alarm

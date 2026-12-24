@@ -1753,11 +1753,11 @@ export function isHardEvictingGateItem(g: GateItemSpec | null | undefined): bool
     if (/^ANSWER\s+CHECK\s*:/i.test(line0) || /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(line0)) {
       return false;
     }
-    if (layKind === 'KEYSTONE' || /^KEYSTONE\s*:/i.test(line0)) {
-      if (/^KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*STANDS\b/i.test(line0)) {
+    if (layKind === 'KEYSTONE' || /^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:/i.test(line0)) {
+      if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*STANDS\b/i.test(line0)) {
         return false;
       }
-      return /^KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b[^\n]*\b(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(line0);
+      return /^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b[^\n]*\b(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(line0);
     }
     if (layKind === 'RESULT' || /^RESULT\s*:/i.test(line0)) {
       return /^RESULT\s*:\s*(?:\([^)]*\)\s*)?BROKEN\b/i.test(line0);
@@ -2667,7 +2667,7 @@ function inferELayKind(item: { key?: string; lines?: string[]; lay?: { kind?: st
   if (explicit) return explicit;
   const line0 = sckNorm(item?.lines?.[0] || '');
   if (/^RESULT\s*:/i.test(line0)) return 'RESULT';
-  if (/^KEYSTONE\s*:/i.test(line0)) return 'KEYSTONE';
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:/i.test(line0)) return 'KEYSTONE';
   if (/^ANSWER\s+CHECK\s*:/i.test(line0)) return 'ADVERSE-AC';
   if (/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(line0)) return 'ADVERSE-PREM';
   if (/^D\d+\s+vs\.?\s+C\d+[^:\n]*:\s*STANDS\b/i.test(line0)) return 'STANDS-L1';
@@ -2780,7 +2780,7 @@ export function eLayGateCure2024(
   }
 
   // KEYSTONE or RESULT
-  const keyLink = String(item?.lay?.link || (to.match(/^KEYSTONE\s*:\s*(D\d+|C\d+|CK)\b/i) || [])[1] || '').toUpperCase();
+  const keyLink = String(item?.lay?.link || (to.match(/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(D\d+|C\d+|CK)\b/i) || [])[1] || '').toUpperCase();
   const labelRe =
     kind === 'KEYSTONE' && item?.lay?.nocol
       ? /(?:)/
@@ -2795,7 +2795,7 @@ export function eLayGateCure2024(
     kind === 'RESULT'
       ? GATE_LAY_ADV_RK_RE.test((to.match(/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead)
       : /\b(?:BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i.test(
-          (to.match(/^KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead,
+          (to.match(/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead,
         );
 
   if (isAdv) {

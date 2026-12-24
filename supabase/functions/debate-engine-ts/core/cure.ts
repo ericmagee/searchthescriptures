@@ -1916,7 +1916,7 @@ export function isHardEvictingCureRule(item: CureRuleItemLike | null | undefined
     if (
       /^ANSWER\s+CHECK\s*:/i.test(line) ||
       /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(line) ||
-      /^KEYSTONE\s*:?\s*(?:D\d+|CK|C\d+)\b[^\n]*\bSTANDS\b/i.test(line) ||
+      /^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|CK|C\d+)\b[^\n]*\bSTANDS\b/i.test(line) ||
       /^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:HELD|UNDERDETERMINED|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS)\b/i.test(line)
     ) {
       return false;
@@ -1960,7 +1960,7 @@ export function countVoidPremisesForSide(
       ? /^CONCEDED\s+LINKS\s*:/i
       : /^CHALLENGER\s+CONCEDED\s+LINKS\s*:/i;
   const stopRe =
-    /^(?:COLLISION\s+POINTS|ANSWER\s+CHECK|REFERENCE\s*:|RULING\b|OUT-OF-ROUND|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|KEYSTONE\s*:|RESULT\s*:|CLAUSE\s*:|\[AUDIT)/i;
+    /^(?:COLLISION\s+POINTS|ANSWER\s+CHECK|REFERENCE\s*:|RULING\b|OUT-OF-ROUND|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:|RESULT\s*:|CLAUSE\s*:|\[AUDIT)/i;
   const negVoidRe = /\b(?:not|none|no\s+premises?|neither|never)\s+(?:is\s+|are\s+|was\s+|were\s+|ruled\s+|marked\s+)?VOID\b|\bVOID\s*:\s*NONE\b/i;
 
   const headIdx = lines.findIndex(l => headRe.test(l.replace(/[*_`]+/g, '').trim()));
@@ -3694,7 +3694,7 @@ const CURE_BLOCK_BOUNDARY_RE = new RegExp(
 );
 
 const CURE_CONTINUATION_LINE_RE =
-  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|Line\s*:|POINT\s*:|GROUND\s*:|(?:DEFENDER|CHALLENGER)\s*\[|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|(?:DEFENDER|CHALLENGER)\s*\||KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
+  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|Line\s*:|POINT\s*:|GROUND\s*:|(?:DEFENDER|CHALLENGER)\s*\[|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|(?:DEFENDER|CHALLENGER)\s*\||(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
 
 // Wave AN v2 (`AN-4`): unwrap `CURED`, `CHANGE(?: TO)?`, and `RESTATED` prefixes cleanly while
 // intentionally keeping leading `RETRACTED` intact so `RETRACTED K-B (D1 vs C1): [CR2] "..."`

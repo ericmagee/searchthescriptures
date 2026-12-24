@@ -12762,7 +12762,7 @@ export function isElayResultOrKeystoneCandidate(
   const cleanLine = String(flaggedLine || '').replace(/[*_`]+/g, '').trim();
   const note = String(detectorNote || '');
   return (
-    /^(?:RESULT|KEYSTONE)\s*:/i.test(cleanLine) ||
+    /^(?:RESULT|(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE)\s*:/i.test(cleanLine) ||
     /\b(?:LAYERS\s+(?:RESULT|KEYSTONE)|an?\s+(?:adverse\s+)?(?:RESULT|KEYSTONE)\s+line)\b/i.test(note)
   );
 }
@@ -12788,10 +12788,10 @@ export function isBlockedElayRegradeRight(
     const curGrade = curM ? curM[1].replace(/\s+/g, ' ').toUpperCase() : '';
     const rightVerdictM = normRight.match(/^(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)$/);
     if (rightVerdictM && (!curGrade || rightVerdictM[1] !== curGrade)) return true;
-  } else if (/^KEYSTONE\s*:/i.test(cleanLine)) {
-    const curM = cleanLine.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i);
+  } else if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:/i.test(cleanLine)) {
+    const curM = cleanLine.match(/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i);
     const curGrade = curM ? curM[1].replace(/\s+/g, ' ').toUpperCase() : '';
-    const rightKeyM = normRight.match(/^(STANDS|BROKEN|WITHDRAWN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)$/);
+    const rightKeyM = normRight.match(/^(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)$/);
     if (rightKeyM && (!curGrade || rightKeyM[1] !== curGrade)) return true;
   }
   return false;
@@ -12813,9 +12813,9 @@ export function isZeroDeltaSameGradeElayDisagree(
   if (!normRight) return false;
   const cleanLine = String(flaggedLine || '').replace(/[*_`]+/g, '').trim();
   let curGrade = '';
-  if (/^KEYSTONE\s*:/i.test(cleanLine)) {
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:/i.test(cleanLine)) {
     const m = cleanLine.match(
-      /^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i,
+      /^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i,
     );
     curGrade = m ? m[1].replace(/\s+/g, ' ').toUpperCase() : '';
   } else if (/^RESULT\s*:/i.test(cleanLine)) {
@@ -19308,9 +19308,12 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
         ...(cp.enforcer_state?.review_notes || []),
         ...(merged.seated.some(
           j =>
-            j.conceded_links === 0 &&
-            j.defense_standing !== 'SELF-SUPPORTED' &&
-            j.defense_standing !== 'UNPROVEN',
+            (j.conceded_links === 0 &&
+              j.defense_standing !== 'SELF-SUPPORTED' &&
+              j.defense_standing !== 'UNPROVEN') ||
+            (j.challenger_conceded_links === 0 &&
+              j.challenge_standing !== 'SELF-SUPPORTED' &&
+              j.challenge_standing !== 'UNPROVEN'),
         )
           ? [`ASK 517 standing rule check: ${standingRuleNote}`]
           : []),

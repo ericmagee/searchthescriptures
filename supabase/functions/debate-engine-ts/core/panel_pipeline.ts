@@ -1680,7 +1680,7 @@ const E4L_L2_STOPWORDS: ReadonlySet<string> = new Set([
   'greek', 'hebrew', 'aramaic', 'kjv', 'english', 'original', 'language', 'source',
   'verb', 'verbs', 'noun', 'nouns', 'participle', 'infinitive', 'aorist', 'passive', 'active',
   'present', 'future', 'perfect', 'imperfect', 'plural', 'singular', 'neuter', 'masculine', 'feminine',
-  'gloss', 'glosses', 'lexicon', 'strong', 'strongs', 'number', 'entry', 'sheet',
+  'gloss', 'glosses', 'lexicon', 'strong', 'strongs', 'number', 'numbered', 'entry', 'sheet',
   'mean', 'means', 'meaning', 'meant', 'sense', 'senses', 'read', 'reads', 'reading', 'carries',
   'carry', 'denotes', 'refers', 'names', 'states', 'says', 'said', 'uses', 'used', 'using',
   'text', 'verse', 'verses', 'passage', 'record', 'round', 'rounds', 'quoted', 'quote', 'cited',
@@ -2019,7 +2019,11 @@ function e4lExtractLaidTransliterations(rt: string): Set<string> {
   return out;
 }
 
-function e4lClassifyL2Segment(seg: string, rt: string): { namesLexical: boolean; valid: boolean } {
+function e4lClassifyL2Segment(
+  seg: string,
+  rt: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { namesLexical: boolean; valid: boolean } {
   if (!seg) return { namesLexical: false, valid: false };
   const strongs = seg.match(/\b[GH]\d{1,5}\b/gi) || [];
   // DEF-WL-2(a): explicit Strong's citation must stand in roundsText (zero prose fallback on fabricated tags)
@@ -2070,8 +2074,19 @@ function e4lClassifyL2Segment(seg: string, rt: string): { namesLexical: boolean;
     .filter(w => w.length >= 2 && !E4L_L2_STOPWORDS.has(w));
   const candidates = [...new Set([...quotedLex, ...bareTokens])];
   if (candidates.length === 0) return { namesLexical: false, valid: false };
+  // WALL-17928 / WALL-17923 F1: a written form that is also a word of the KJV text (`kjvMap` values)
+  // is NOT taken as a laid Hebrew/Greek word in `[L2]` (e.g. `"house"` when rounds print `"house (H1004)"`);
+  // Strong's numbers and Hebrew/Greek script above remain treated as named regardless of adjacent English words.
+  const kjvWords = new Set<string>();
+  if (kjvMap) {
+    const vals = kjvMap instanceof Map ? kjvMap.values() : Object.values(kjvMap);
+    for (const vt of vals) {
+      const toks = String(vt || '').match(/[A-Za-z]{2,}/g) || [];
+      for (const t of toks) kjvWords.add(t.toLowerCase());
+    }
+  }
   const laidForms = e4lExtractLaidTransliterations(rt);
-  if (candidates.some(tok => laidForms.has(tok))) {
+  if (candidates.some(tok => !kjvWords.has(tok) && laidForms.has(tok))) {
     return { namesLexical: true, valid: true };
   }
   // A word that is NAMED ("the word X", or X alone) and stands nowhere in the rounds is held, as before (`WL-B5b`, `WALL-17920`).
@@ -2260,7 +2275,7 @@ export function checkEnforcerFourLayerSubstance(
   const effectiveL2 = nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
   let l2Valid = false;
   if (effectiveL2.length > 0) {
-    const l2Checks = effectiveL2.map(seg => e4lClassifyL2Segment(seg, rt));
+    const l2Checks = effectiveL2.map(seg => e4lClassifyL2Segment(seg, rt, kjvMap));
     l2Valid = l2Checks.some(c => c.valid);
     const l2NamedAnyLexical = l2Checks.some(c => c.namesLexical);
     if (!l2Valid) {

@@ -1246,7 +1246,7 @@ export function runDeterministicCureAudit(
     } else if (/^(?:CONCEDED\s+LINKS|DEFENSE\s+STANDING)\s*:/i.test(clean)) {
       activeVoidSection = 'DEFENDER';
     } else if (
-      /^(?:COLLISION\s+POINTS|ANSWER\s+CHECK|REFERENCE\s*:|OUT-OF-ROUND|KEYSTONE\s*:|RESULT\s*:|CLAUSE\s*:|RULING\b)/i.test(
+      /^(?:COLLISION\s+POINTS|ANSWER\s+CHECK|REFERENCE\s*:|OUT-OF-ROUND|(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:|RESULT\s*:|CLAUSE\s*:|RULING\b)/i.test(
         clean,
       )
     ) {
@@ -1432,7 +1432,7 @@ export function runDeterministicCureAudit(
         if (pm) label = pm[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ');
         else if (/^ANSWER\s+CHECK\s*:/i.test(clean)) label = 'ANSWER CHECK';
         else if (/^RESULT\s*:/i.test(clean)) label = 'RESULT';
-        else if (/^KEYSTONE\s*:/i.test(clean)) label = 'KEYSTONE';
+        else if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:/i.test(clean)) label = 'KEYSTONE';
       }
       if (!label) continue;
       for (const unit of opts.sentenceUnits) {
@@ -2470,13 +2470,13 @@ export function applyCureReplyEdits(
       if (isKTallyTaggedLine(rl)) continue;
       const bodyRl = rl.replace(RULE_PFX_STRIP_RE, '');
       const cs = bodyRl.match(
-        /^(?:CORRECTED\s+COUNT\s*:[^\n]*?(?:--|\u2014|\u2013|;|\|\|)\s*)?CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i,
+        /^(?:CORRECTED\s+COUNT\s*:[^\n]*?(?:--|\u2014|\u2013|;|\|\|)\s*)?CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN)\b/i,
       );
       if (cs) {
         const sideWord = cs[1].toUpperCase() === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE';
         const newStand = cs[2].toUpperCase();
         const rx = new RegExp(
-          `^(\\s*[*_\`]*${sideWord}\\s+STANDING\\s*:\\s*)(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\\b`,
+          `^(\\s*[*_\`]*${sideWord}\\s+STANDING\\s*:\\s*)(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN)\\b`,
           'im',
         );
         if (rx.test(text)) {
@@ -3919,9 +3919,9 @@ export function isAdverseJudgeRewriteLine(line: string): boolean {
   if (/^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i.test(clean)) return true;
   if (/^ANSWER\s+CHECK\s*:[\s\S]*?(?:--|\u2014)\s*(?:MISSES|FAILS)\b/i.test(clean)) return true;
   if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*(?=\S)(?!0\b|NONE\b)[^\n]*\b(?:UNEXHIBITED|CONCEDED)\b/i.test(clean)) return true;
-  if (/^KEYSTONE\s*:\s*D\d+\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:BROKEN|CONCEDED|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:BROKEN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
   if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:CHALLENGER\s+WINS|UNDERDETERMINED|BROKEN|PARTIAL)\b/i.test(clean)) return true;
-  if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:PROP-DEPENDENT|COLLAPSED)\b/i.test(clean)) return true;
+  if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:PROP-DEPENDENT|COLLAPSED|UNPROVEN)\b/i.test(clean)) return true;
   if (/^WHICH\s+HOLDS\s*:\s*(?:DEFENDER|CHALLENGER)\b/i.test(clean)) return true;
   return false;
 }
@@ -3943,7 +3943,7 @@ export function isSubstantiveJudgeRewriteLine(line: string): boolean {
   if (/^D\d+\s+vs\.?\s+C\d+(?:\s*\([^)]*\))?[^:\n]*:\s*(?:UNDERDETERMINED|SPLIT|STANDS|HOLDS)\b/i.test(clean)) return true;
   if (/^ANSWER\s+CHECK\s*:[\s\S]*?(?:--|\u2014|\u2013)\s*MEETS\b/i.test(clean)) return true;
   if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*(?:0\b|NONE\b|\d+\b)/i.test(clean)) return true;
-  if (/^KEYSTONE\s*:\s*D\d+\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:STANDS|HOLDS)\b/i.test(clean)) return true;
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:STANDS|HOLDS)\b/i.test(clean)) return true;
   if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:DEFENDER\s+WINS|HELD)\b/i.test(clean)) return true;
   if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*SELF-SUPPORTED\b/i.test(clean)) return true;
   if (/^WHICH\s+HOLDS\s*:\s*(?:UNDERDETERMINED|NEITHER|SPLIT)\b/i.test(clean)) return true;
@@ -4036,9 +4036,9 @@ function layIsAdvRK(s: string): boolean {
     );
     return rm ? LAY_ADV_RK_RE.test(rm[1]) : LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
   }
-  if (/^[\s>*_-]*KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\b/i.test(h)) {
+  if (/^[\s>*_-]*(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\b/i.test(h)) {
     const km = h.match(
-      /^[\s>*_-]*KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i,
+      /^[\s>*_-]*(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i,
     );
     return km ? LAY_ADV_RK_RE.test(km[1]) : LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
   }
@@ -4420,10 +4420,10 @@ export function scanPkgLayFourLayerProof(
     }
 
     // 5. KEYSTONE & RESULT (symmetric full 4-layer proof + collision label in BOTH directions, Wave AF B3 / WALL-15572 + WALL-17884 #2)
-    const kM = lc.match(/^KEYSTONE\s*:\s*(D\d+|C\d+|CK)\b/i);
+    const kM = lc.match(/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(D\d+|C\d+|CK)\b/i);
     const isR = /^RESULT\s*:/i.test(lc);
     if (!kM && !isR) continue;
-    if (kM && /^KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\s*(?:--|\u2014|-|:)?\s*(?:WITHDRAWN|CONCEDED)\b/i.test(lc)) continue;
+    if (kM && /^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\s*(?:--|\u2014|-|:)?\s*(?:WITHDRAWN|CONCEDED)\b/i.test(lc)) continue;
     const kId = kM ? kM[1].toUpperCase() : '';
     const kColPat = /^D\d+$/.test(kId)
       ? `${kId}\\s+vs\\.?\\s+C\\d+\\b`
