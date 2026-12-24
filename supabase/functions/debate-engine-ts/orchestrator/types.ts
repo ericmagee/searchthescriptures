@@ -266,6 +266,7 @@ export interface MidDebateGrantsStageResult {
   raw_text: string;
   skipped?: boolean;
   error?: string | null;
+  decisions_without_layers?: string[];
 }
 
 export interface MidDebateGrantsCheckpoint {

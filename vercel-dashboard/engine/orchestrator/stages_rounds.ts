@@ -1,4 +1,10 @@
 import {
+  applyReadersLayersRuleToSystemMessage,
+  ENFORCER_L2_SPEC_LINE,
+  listGrantsWithoutLayers,
+  readersLayersRuleEnabled,
+} from '../core/readers_layers_rule.ts';
+import {
   applyPhase2DebaterRoundUserPrompt,
   applyPhase2DebaterSystemPrompt,
   dedupServedLexiconSheet,
@@ -4631,18 +4637,21 @@ export async function stageMidDebateGrants(
       : undefined;
   const messages = injectEnforcerPostureTurns(
     injectEnforcerFourLayerCoreIntoMessages(
-      buildMidDebateGrantsMessages({
-        phase,
-        topic: cp.request.topic,
-        rounds: {
-          CR1: cp.rounds.CR1,
-          DR1: cp.rounds.DR1,
-          CR2: cp.rounds.CR2,
-          DR2: cp.rounds.DR2,
-          ...(phase === 'R3' ? { CR3: cp.rounds.CR3, DR3: cp.rounds.DR3 } : {}),
-        },
-        priorEntriesText,
-      }),
+      applyReadersLayersRuleToSystemMessage(
+        buildMidDebateGrantsMessages({
+          phase,
+          topic: cp.request.topic,
+          rounds: {
+            CR1: cp.rounds.CR1,
+            DR1: cp.rounds.DR1,
+            CR2: cp.rounds.CR2,
+            DR2: cp.rounds.DR2,
+            ...(phase === 'R3' ? { CR3: cp.rounds.CR3, DR3: cp.rounds.DR3 } : {}),
+          },
+          priorEntriesText,
+        }),
+        'GRANTS',
+      ),
     ),
     cp.enforcer_posture_exchanges?.[ergoSeat.seat],
   );
@@ -4727,6 +4736,7 @@ export async function stageMidDebateGrants(
       raw_text: res.text,
       skipped: false,
       error: null,
+      ...(readersLayersRuleEnabled() ? { decisions_without_layers: listGrantsWithoutLayers(res.text) } : {}),
     };
     const updatedAfterGrants: DebateCheckpoint = {
       ...cp,
@@ -9098,6 +9108,28 @@ const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
   '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. Verify every verse-bound quote stands verbatim in the verse named, explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps).';
 
+function getESynRules(): string {
+  if (!readersLayersRuleEnabled()) return E_SYN_RULES;
+  return (
+    E_SYN_RULES.replace(
+      "[L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue",
+      ENFORCER_L2_SPEC_LINE,
+    ).replace(
+      "[L2] <word (Strong's) when at issue>",
+      '[L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID>',
+    ) +
+    '\nWhere the decision turns on the words of the record and on no verse, write [L1] NO VERSE and quote the words of the record with their round tag; [L4] then stands on those quoted words.'
+  );
+}
+
+function getCloseEnforcerFourLayerAppendix(): string {
+  if (!readersLayersRuleEnabled()) return CLOSE_ENFORCER_FOUR_LAYER_APPENDIX;
+  return CLOSE_ENFORCER_FOUR_LAYER_APPENDIX.replace(
+    "[L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue",
+    ENFORCER_L2_SPEC_LINE,
+  );
+}
+
 async function buildPrePanelKjvMap(
   cp: DebateCheckpoint,
   replyText: string,
@@ -9912,7 +9944,7 @@ export async function stagePrePanelAssumeAndSyn(
       const synBaseMsgs = injectEnforcerPostureTurns(
         [
           { role: 'system', content: synSysPrompt },
-          { role: 'user', content: `${E_SYN_RULES}\n\n${itemsText}` },
+          { role: 'user', content: `${getESynRules()}\n\n${itemsText}` },
         ],
         cp.enforcer_posture_exchanges?.[enfSeat.seat],
       );
@@ -9991,7 +10023,7 @@ export async function stagePrePanelAssumeAndSyn(
           )
           .join('\n\n');
         const synRetryUserContent =
-          `${E_SYN_RULES}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
+          `${getESynRules()}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | [L3] MAX 6 verses. | L4 field length MAX is 130 char.). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
         try {
           const synRetryRes = await transports.llm.call({
             stage: 'SYNTHESIS_ENFORCER_RETRY',
@@ -10232,7 +10264,7 @@ export async function stagePrePanelCloseDef(
     if (lastIdx >= 0 && msgs[lastIdx].role === 'user') {
       msgs[lastIdx] = {
         ...msgs[lastIdx],
-        content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
+        content: `${msgs[lastIdx].content}${getCloseEnforcerFourLayerAppendix()}`,
       };
     }
     return injectEnforcerPostureTurns(
@@ -10406,7 +10438,7 @@ export async function stagePrePanelCloseChal(
       if (lastIdx >= 0 && msgs[lastIdx].role === 'user') {
         msgs[lastIdx] = {
           ...msgs[lastIdx],
-          content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
+          content: `${msgs[lastIdx].content}${getCloseEnforcerFourLayerAppendix()}`,
         };
       }
       return injectEnforcerPostureTurns(
@@ -10622,7 +10654,7 @@ export async function stagePrePanelCloseChal(
     if (lastIdx >= 0 && msgs[lastIdx].role === 'user') {
       msgs[lastIdx] = {
         ...msgs[lastIdx],
-        content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
+        content: `${msgs[lastIdx].content}${getCloseEnforcerFourLayerAppendix()}`,
       };
     }
     return injectEnforcerPostureTurns(

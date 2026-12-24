@@ -41,8 +41,8 @@ import {
   PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
   PART_A_KEYSTONE_NOT_FOUND_LABEL,
   PHASE2_D5_READER_FAIL_TEMPLATE,
+  getEffectiveReaderPosturePrompt,
   READER_POSTURE_ACCEPT_LINE,
-  READER_POSTURE_D6_PROMPT,
   recordAdminReaderPostureFallbackWarning,
   recordBackupReaderPostureFallbackWarning,
   recordDashboardSignOff,
@@ -74,6 +74,13 @@ import {
   type Phase2LedgerEntry,
   type Phase2PendingStepState,
 } from '../core/bad_testimony_dashboard.ts';
+import {
+  applyReadersLayersRule,
+  listDecisionsWithoutLayers,
+  placeForReaderKey,
+  readersLayersRuleEnabled,
+} from '../core/readers_layers_rule.ts';
+import { parseLayersRecord } from '../core/verdict_ledger.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { runEarlyAssumeCheckForPhase2 } from './stages_rounds.ts';
 import type {
@@ -311,6 +318,10 @@ export async function callDashboardModelWithRetry(
       extraBody.stream = true;
       extraBody.stream_options = { include_usage: true };
     }
+    const layersPlace = spec.postureTurns ? null : placeForReaderKey(spec.requiredArrayKey, spec.systemPrompt);
+    const readerSystemPrompt = layersPlace
+      ? applyReadersLayersRule(spec.systemPrompt, layersPlace, undefined, warningsOut)
+      : spec.systemPrompt;
     const messages: LlmCallRequest['messages'] = spec.postureTurns
       ? spec.postureTurns.accepted
         ? [
@@ -326,7 +337,7 @@ export async function callDashboardModelWithRetry(
       : spec.seat === 'btd_backup'
         ? injectReaderPostureMessages(
             [
-              { role: 'system', content: applyBackupReaderSystemAdditions(spec.systemPrompt) },
+              { role: 'system', content: applyBackupReaderSystemAdditions(readerSystemPrompt) },
               { role: 'user', content: spec.userPrompt },
             ],
             cp.reader_posture_exchanges?.btd_backup,
@@ -334,7 +345,7 @@ export async function callDashboardModelWithRetry(
         : spec.seat === 'btd_admin'
           ? injectReaderPostureMessages(
               [
-                { role: 'system', content: spec.systemPrompt },
+                { role: 'system', content: applyBackupReaderSystemAdditions(readerSystemPrompt) },
                 { role: 'user', content: spec.userPrompt },
               ],
               cp.reader_posture_exchanges?.btd_admin,
@@ -373,7 +384,9 @@ export async function callDashboardModelWithRetry(
       const compTok = Number(res.completion_tokens || 0);
 
       if (isTruncatedFinishReason(fr)) {
-        const allowRepair = isBlankTailRepairEligible(spec.role, spec.requiredArrayKey);
+        const allowRepair =
+          isBlankTailRepairEligible(spec.role, spec.requiredArrayKey) &&
+          !(layersPlace === 'P2' && readersLayersRuleEnabled());
         const repaired = tryRepairBlankTailClosingBrace(rawText, spec.requiredArrayKey, allowRepair);
         if (repaired.repaired) {
           parsedObj = repaired.obj;
@@ -404,6 +417,9 @@ export async function callDashboardModelWithRetry(
               parsed_count: (repaired.obj[spec.requiredArrayKey] as unknown[]).length,
               error: null,
               repair_note: BLANK_TAIL_REPAIR_NOTE,
+              ...(layersPlace && readersLayersRuleEnabled()
+                ? { decisions_without_layers: listDecisionsWithoutLayers(repaired.obj) }
+                : {}),
             },
             parsedObj,
           };
@@ -477,6 +493,9 @@ export async function callDashboardModelWithRetry(
           attempts,
           parsed_count: (obj[spec.requiredArrayKey] as unknown[]).length,
           error: null,
+          ...(layersPlace && readersLayersRuleEnabled()
+            ? { decisions_without_layers: listDecisionsWithoutLayers(obj) }
+            : {}),
         },
         parsedObj,
       };
@@ -599,6 +618,7 @@ export function parseBackupAuditFlagsWithMeta(
     }
     const evidenceQuote = String(rec.evidence_quote || '').trim();
     const verified = verifyBackupFlagEvidence(evidenceQuote, rounds, dedupLexText);
+    const parsedFlagLayers = parseLayersRecord(rec.layers);
     out.push({
       step1_idx: idx,
       flag_type: ft,
@@ -610,6 +630,7 @@ export function parseBackupAuditFlagsWithMeta(
           : null,
       explanation: String(rec.explanation || '').trim(),
       evidence_verified: verified,
+      ...(parsedFlagLayers ? { layers: parsedFlagLayers } : {}),
     });
   }
   return {
@@ -640,6 +661,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
     const act = String(rec.action || '').toUpperCase().trim();
     if (!Number.isInteger(idx)) continue;
     if (act !== 'KEEP' && act !== 'REVISE' && act !== 'WITHDRAW') continue;
+    const parsedDecLayers = parseLayersRecord(rec.layers);
     decisions.push({
       step1_idx: idx,
       action: act,
@@ -648,6 +670,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
         rec.updated_entry && typeof rec.updated_entry === 'object' && !Array.isArray(rec.updated_entry)
           ? (rec.updated_entry as Record<string, unknown>)
           : null,
+      ...(parsedDecLayers ? { layers: parsedDecLayers } : {}),
     });
   }
 
@@ -660,6 +683,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
     const act = String(rec.action || '').toUpperCase().trim();
     if (!flagId) continue;
     if (act !== 'ACCEPT' && act !== 'REJECT') continue;
+    const parsedMcLayers = parseLayersRecord(rec.layers);
     missedClass1Decisions.push({
       flag_id: flagId,
       action: act,
@@ -668,6 +692,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
         rec.accepted_entry && typeof rec.accepted_entry === 'object' && !Array.isArray(rec.accepted_entry)
           ? (rec.accepted_entry as Record<string, unknown>)
           : null,
+      ...(parsedMcLayers ? { layers: parsedMcLayers } : {}),
     });
   }
 
@@ -2897,7 +2922,7 @@ async function signSingleOrder7ReaderOnce(params: {
       stepDeadlineMs: stepDeadlineMs - 5_000,
       cache_key: `${cp.run_token}:order7:sign:${seat}`,
       conv_id: `${cp.run_token}:order7:sign:${seat}`,
-      messages: [{ role: 'user', content: READER_POSTURE_D6_PROMPT }],
+      messages: [{ role: 'user', content: getEffectiveReaderPosturePrompt() }],
     });
     addedCosts.push(toDashboardCallCostEntry(stage, seat, cfg.order7Model, res));
     const reply = String(res.text || '').trim();
@@ -3040,7 +3065,7 @@ export async function runOrder7PostureAndSort(params: {
         userPrompt,
         requiredArrayKey: 'items',
         postureTurns: {
-          prompt: READER_POSTURE_D6_PROMPT,
+          prompt: getEffectiveReaderPosturePrompt(),
           reply: order7Posture.terra_c_reply,
           accepted: order7Posture.terra_c_accepted,
         },
@@ -3066,7 +3091,7 @@ export async function runOrder7PostureAndSort(params: {
         userPrompt,
         requiredArrayKey: 'items',
         postureTurns: {
-          prompt: READER_POSTURE_D6_PROMPT,
+          prompt: getEffectiveReaderPosturePrompt(),
           reply: order7Posture.terra_d_reply,
           accepted: order7Posture.terra_d_accepted,
         },
@@ -3296,7 +3321,7 @@ export async function runOrder7AfterRound4(params: {
             userPrompt,
             requiredArrayKey: 'items',
             postureTurns: {
-              prompt: READER_POSTURE_D6_PROMPT,
+              prompt: getEffectiveReaderPosturePrompt(),
               reply: posture.terra_c_reply,
               accepted: posture.terra_c_accepted,
             },
@@ -3322,7 +3347,7 @@ export async function runOrder7AfterRound4(params: {
             userPrompt,
             requiredArrayKey: 'items',
             postureTurns: {
-              prompt: READER_POSTURE_D6_PROMPT,
+              prompt: getEffectiveReaderPosturePrompt(),
               reply: posture.terra_d_reply,
               accepted: posture.terra_d_accepted,
             },
@@ -3381,7 +3406,7 @@ export async function runOrder7AfterRound4(params: {
               systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
               requiredArrayKey: 'items',
               postureTurns: {
-                prompt: READER_POSTURE_D6_PROMPT,
+                prompt: getEffectiveReaderPosturePrompt(),
                 reply: posture.terra_c_reply,
                 accepted: posture.terra_c_accepted,
               },
@@ -3410,7 +3435,7 @@ export async function runOrder7AfterRound4(params: {
               systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
               requiredArrayKey: 'items',
               postureTurns: {
-                prompt: READER_POSTURE_D6_PROMPT,
+                prompt: getEffectiveReaderPosturePrompt(),
                 reply: posture.terra_d_reply,
                 accepted: posture.terra_d_accepted,
               },

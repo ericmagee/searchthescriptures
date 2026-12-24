@@ -7,6 +7,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import {
+  PHASE2_BACKUP_P2_PROMPT,
+  PHASE2_READER_P1_PROMPT,
+  PHASE2_SENDBACK_P3_PROMPT,
+} from '../core/bad_testimony_dashboard.ts';
+import { readersLayersRuleEnabled } from '../core/readers_layers_rule.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import {
   BLANK_TAIL_MIN_CHARS,
@@ -113,7 +119,7 @@ function makeBaseSpec(overrides?: Partial<DashboardModelCallSpec>): DashboardMod
     temperature: 0.2,
     timeoutMs: 480_000,
     stream: true,
-    systemPrompt: 'System prompt',
+    systemPrompt: PHASE2_READER_P1_PROMPT,
     userPrompt: 'User prompt',
     requiredArrayKey: 'entries',
     maxAttempts: 1,
@@ -257,7 +263,8 @@ test('BT-5: callDashboardModelWithRetry repairs both admin and backup with note,
     assert.ok(warnings[0].includes('btd_admin'));
   }
 
-  // (b) Backup reader (btd_backup, P2 flags) repairs and records "closing brace added by code"
+  // (b) Backup reader (btd_backup, P2 flags): OFF repairs with "closing brace added by code";
+  // ON (READERS_ENFORCERS_LAYERS_RULE_ENABLED=true) P2 adds top-level "stands" so blank-tail repair is refused.
   {
     const p2Text = '{"flags":[{"step1_idx":0,"flag_type":"FLAG_FALSE_POSITIVE"}]' + ' '.repeat(1500);
     const costs: CallCostEntry[] = [];
@@ -271,19 +278,27 @@ test('BT-5: callDashboardModelWithRetry repairs both admin and backup with note,
         model: 'gpt-6-luna',
         fam: 'openai',
         stage: 'BAD_TESTIMONY_P2_R4_LUNA',
+        systemPrompt: PHASE2_BACKUP_P2_PROMPT,
         requiredArrayKey: 'flags',
       }),
       costs,
       undefined,
       warnings,
     );
-    assert.equal(res.record.attempt_status, 'OK');
-    assert.equal(res.record.parsed_count, 1);
-    assert.equal(res.record.repair_note, 'closing brace added by code');
-    assert.equal(res.record.attempts[0].repair_note, 'closing brace added by code');
-    assert.equal(warnings.length, 1);
-    assert.ok(warnings[0].includes('closing brace added by code'));
-    assert.ok(warnings[0].includes('btd_backup'));
+    if (readersLayersRuleEnabled()) {
+      assert.equal(res.record.attempt_status, 'NO_RESULT');
+      assert.equal(res.parsedObj, null);
+      assert.equal(res.record.repair_note, undefined);
+      assert.equal(warnings.length, 0);
+    } else {
+      assert.equal(res.record.attempt_status, 'OK');
+      assert.equal(res.record.parsed_count, 1);
+      assert.equal(res.record.repair_note, 'closing brace added by code');
+      assert.equal(res.record.attempts[0].repair_note, 'closing brace added by code');
+      assert.equal(warnings.length, 1);
+      assert.ok(warnings[0].includes('closing brace added by code'));
+      assert.ok(warnings[0].includes('btd_backup'));
+    }
   }
 
   // (c) P3 (ADMIN_SENDBACK_STEP2) is strictly EXCLUDED and refused
@@ -298,6 +313,7 @@ test('BT-5: callDashboardModelWithRetry repairs both admin and backup with note,
         role: 'ADMIN_SENDBACK_STEP2',
         seat: 'btd_admin',
         stage: 'BAD_TESTIMONY_P3_R4_GLM',
+        systemPrompt: PHASE2_SENDBACK_P3_PROMPT,
         requiredArrayKey: 'decisions',
       }),
       costs,

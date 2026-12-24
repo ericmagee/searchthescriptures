@@ -321,8 +321,22 @@ export function vp524Verses(ts: unknown[]): VerseQuote[] {
 }
 
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
+import { ENFORCER_L2_SPEC_LINE, readersLayersRuleEnabled } from '../core/readers_layers_rule.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { ENFORCER_FOUR_LAYER_CORE } from '../prompts/panel_prompts.ts';
+
+function applyEnforcerL2LineIfEnabled(txt: string): string {
+  if (!readersLayersRuleEnabled()) return txt;
+  return txt
+    .replaceAll(
+      "[L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue",
+      ENFORCER_L2_SPEC_LINE,
+    )
+    .replaceAll(
+      "[L2] <word (Strong's) when at issue>",
+      '[L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID>',
+    );
+}
 
 const ASSUME_CHECK_PROMPT =
   'You are the assumption enforcer. A premise below was listed against a side as UNSUPPORTED-L4, with the words ASSUMES: <fact>. Your one task: does the scripture the side itself quoted state each assumed fact? Read the answering block together with every verse that side quoted in Constructive through Link Examination, which is listed once for each side at the end.\nThe rule the judges were given: "UNEXHIBITED also fires, whatever label the side gave the link (SUPPORTED, NARROWED TO or KEPT), when the link ASSUMES as given a fact about a person, house, time or act (for example, that a named person is of a named house) and no quoted row gives that fact." And: "What a link INFERS from its rows is its [L4]: it is graded by the two-layer rule and by the meaning of the verses pressed against it, and never as a missing row (Isaiah 28:10 method); an inferred act, such as a begetting or a knowing, is never an ASSUMES."\nCommitment 3: scripture is read "one verse or many read together, precept upon precept; no count of verses decides it."\nFor each premise: split ASSUMES into its separate facts (a fact joined to another by "and" is its own fact). For each fact answer one of:\nSTATED: the verse words quoted in the answering block or in that side\'s listed verses, one verse or several read together, give the fact. Quote the words, word for word as the block quotes them, with their reference.\nNOT STATED: no verse words quoted in the block or in that side\'s listed verses give the fact; the block reaches it only by its own reasoning ([L4]) or not at all.\nINFERRED ACT: the fact is an inferred act (such as a begetting or a knowing), which the rule says is never an ASSUMES.\nFOUR-LAYER REQUIREMENT: Every STATED, NOT STATED, and INFERRED ACT line MUST ground its reasoning in the four layers from the quoted debate record ONLY (no external scripture or doctrine): [L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ' +
@@ -613,7 +627,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
 
     if (!presses.length) {
       user =
-        ASSUME_CHECK_PROMPT +
+        applyEnforcerL2LineIfEnabled(ASSUME_CHECK_PROMPT) +
         '\n\n' +
         prem.map(formatPrem).join('\n\n') +
         (['DEFENDER', 'CHALLENGER'] as const)
@@ -639,7 +653,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
         'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- FOOTED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
         'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- NOT FOOTED -- FACT "<the fact no quoted verse states>" -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\nReply with the ASSUME-CHECK lines first, then the PRESS-CHECK lines, and nothing else.';
       user =
-        PFT +
+        applyEnforcerL2LineIfEnabled(PFT) +
         '\n\n' +
         (prem.length
           ? prem.map(formatPrem).join('\n\n')

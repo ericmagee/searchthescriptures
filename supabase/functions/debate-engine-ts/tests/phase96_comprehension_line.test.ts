@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  JUDGE_L4_CHECKER_LINE,
+  READERS_ENFORCERS_LAYERS_RULE_130_NO_NOVERSE,
+  readersLayersRuleEnabled,
+} from '../core/readers_layers_rule.ts';
+import {
   buildCentralEnforcerMessages,
   buildFinalOversightMessages,
   buildPhase2JudgeCall1Messages,
@@ -38,8 +43,11 @@ test('judges: two-call form (live) and one-call form', () => {
 });
 
 test('Central Enforcer: switches on and off', () => {
-  once('on', buildCentralEnforcerMessages(ROUNDS, CHECKLIST, null, { noticeEnabled: true, concedeByCountEnabled: true } as any), CE);
-  once('off', buildCentralEnforcerMessages(ROUNDS, CHECKLIST, null), CE);
+  const ceTask = readersLayersRuleEnabled()
+    ? `${READERS_ENFORCERS_LAYERS_RULE_130_NO_NOVERSE}\n${JUDGE_L4_CHECKER_LINE}\n${CE}`
+    : CE;
+  once('on', buildCentralEnforcerMessages(ROUNDS, CHECKLIST, null, { noticeEnabled: true, concedeByCountEnabled: true } as any), ceTask);
+  once('off', buildCentralEnforcerMessages(ROUNDS, CHECKLIST, null), ceTask);
 });
 
 test('Final Oversight: switches on and off; the added sentence of V5 still lands on its own line', () => {
