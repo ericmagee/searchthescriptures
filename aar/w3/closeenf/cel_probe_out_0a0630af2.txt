@@ -1,0 +1,49 @@
+== probe
+wt_cel | close lines 168 | held as stored (no LINKS place) 168 | pass with 3 links 168 | pass with L1 and L3 links only 13 | L2 link needed 155
+reasons with 3 links: {}
+   [LINKS] does not hold the link from [L2] to the inference <= [L1] 1 Chronicles 2:35 "And Sheshan gave his daughter to Jarha his servant to wife; and she bare him Attai." | [L2] yalad (H3205, “to bear; causatively, to bege
+   [LINKS] does not hold the link from [L2] to the inference <= [L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L2] gennao (G1080, “to beget, to bear”; rendered “conceived” here) | [L3] Matthe
+shared check same result with and without the LINKS place: 168 differs: 0
+parse hash of all 303 stored lines: 55004fc2
+== probe2
+49x0h403 no line with a left out [L2]
+hwl2f9bv no line with a left out [L2]
+fx45jw5r no line with a left out [L2]
+lines needing an L2 link whose [L2] names no number and no letters: 0
+plain English link sentences on a line with [L2] left out: 120 trials, 1 held
+   1evc50lz house => [LINKS] names a Hebrew or Greek word that [L2] does not show
+== probe3
+A. every close line x 40 plain English words: 6720 trials. Held for a hidden word: {"1evc50lz":{"house":32}}
+   Run 77 close lines: 32 | with the word house in their own [L4]: 4
+B. side quote used: ", the seat of begetting) and *sarx* (G4561, "
+AS EXPECTED | PASS | plain links, [L2] NOT LAID -- reason, no L2 link 
+AS EXPECTED | PASS | a true verse quote (not in rounds text needed) 
+**NOT AS EXPECTED** | HELD | a true quote of a side from the rounds => [LINKS] names a Hebrew or Greek word that [L2] does not show
+AS EXPECTED | HELD | a quote standing in neither => [LINKS] quoted words do not stand in any cited verse or in the rounds
+AS EXPECTED | PASS | "no Greek word is at issue" in a link 
+AS EXPECTED | HELD | a Strong's number named, [L2] not shown => [LINKS] names a Hebrew or Greek word that [L2] does not show
+AS EXPECTED | HELD | Greek letters named, [L2] not shown => [LINKS] names a Hebrew or Greek word that [L2] does not show
+AS EXPECTED | HELD | one sentence for all => [LINKS] does not hold the link from [L1] to the inference; [LINKS] does not hold the link from [L3] to the inference
+AS EXPECTED | HELD | L1 link only => [LINKS] does not hold the link from [L3] to the inference
+AS EXPECTED | HELD | links written L1=..., L3=... => [LINKS] does not hold the link from [L3] to the inference
+AS EXPECTED | HELD | no LINKS place => [LINKS] does not hold the link from [L1] to the inference; [LINKS] does not hold the link from [L3] to the inference
+AS EXPECTED | PASS | word shown in [L2], named in a link 
+AS EXPECTED | HELD | [L2] shown, its link missing => [LINKS] does not hold the link from [L2] to the inference
+AS EXPECTED | HELD | another number than [L2] shows => [LINKS] names a Hebrew or Greek word that [L2] does not show
+== probe5
+pcaba481 34 anablepo aner apoluo banah bath bo dikaios ek gennao ginomai ginosko gune haima herayon ishshah karpos metecho na'arah nephesh nomizo osphus paraplesios parthenos pater pistis pneuma prin sarx suggenes sullambano sunerchomai theos yalad yarek
+1evc50lz 40 almah anatello aner apoluo bethulah christos dikaios dio echo ek eperchomai episkiazo gar gennao ginomai ginosko harah heurisko house ishshah kata lakach lathra metecho nomizo numbered oikos osphys paradeigmatizo parthenos pater pneuma prin prodelos sperma synerchomai thelo yada yalad yarek
+49x0h403 40 almah aner ani apoluo bethulah christos dikaios dio dynamis ek eperchomai episkiazo gennao ginomai ginosko gyne harah heurisko iesous kil'ayim laqach lathra nomizo opheilo osphys ou paradeigmatizo paralambano parthenos pater pneuma prodelos qarab sperma syllambano synerchomai syngenes yada yalad zera
+hwl2f9bv 59 ab almah aner anistemi apolyo bachar bethulah christos dikaios dio eginosken ek en eperchomai episkiazo gar gegennemenon gennao gennetheis gennethen genomenou ginomai ginosko harah hayah karpos kata klethesetai koilia lathra metecho mishpachah nomizo oikos osphys ou paradeigmatizo paralambano parthenos pater patria peri pimplemi pletho pneuma prodelos qarab sarx sperma suggenes syllambano synerchomai syngenes thelon yada yalad zanunim zanuwn zera
+jsd223cs 37 adunateo adynateo almah andra aner anistemi bethulah chalats chalatsayim chuqqah diegeiro dikaios eimi ek eperchomai episkiazo gennao ginomai ginosko harah horizo huios lathra lego nomizo ouk paradeigmatizo parthenos pneuma prodelos shith sperma synerchomai thelon yada yalad yatsa
+fx45jw5r 51 ab almah anatello aner anthropos apoluo bayith ben bethulah christos dikaios dio ek eperchomai episkiazo erchomai gar gennao ginomai ginosko gyne hagios harah heurisko hos hothen ishshah kaleo katabaino kil'ayim koite lathra nomizo oida oikos osphys paradeigmatizo parthenos pater pletho pneuma prodelos raba sarka sarx sperma syllambano synerchomai thelon yarek zera
+== probe4
+wt_cel | line parser: lines 168 | same fields and note keeps the LINKS place: 168 | differs: 0 | not parsed as one line: 0
+readers rule true, links switch off | retry bracket: ([L1] one KJV verse quoted verbatim | [L2] the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID | [L3] MAX 6 verses. | L4 field length MAX is 130 char.)
+   appendix length 1046, has FORM OF THE LINE: false
+readers rule true, links switch true | retry bracket: ([L1] one KJV verse quoted verbatim | [L2] the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID | [L3] MAX 6 verses. | [LINKS] L1: L2: L3: the link from each lower layer shown to the inference, one sentence for each | L4 field length MAX is 130 char.)
+   appendix length 1536, has FORM OF THE LINE: true
+readers rule off, links switch off | retry bracket: ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.)
+   appendix length 1017, has FORM OF THE LINE: false
+readers rule off, links switch true | retry bracket: ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | [L3] MAX 6 verses. | [LINKS] L1: L2: L3: the link from each lower layer shown to the inference, one sentence for each | L4 field length MAX is 130 char.)
+   appendix length 1507, has FORM OF THE LINE: true
