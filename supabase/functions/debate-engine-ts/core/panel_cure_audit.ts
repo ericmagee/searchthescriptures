@@ -4036,9 +4036,9 @@ function layIsAdvRK(s: string): boolean {
     );
     return rm ? LAY_ADV_RK_RE.test(rm[1]) : LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
   }
-  if (/^[\s>*_-]*KEYSTONE\s*:\s*D\d+\b/i.test(h)) {
+  if (/^[\s>*_-]*KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\b/i.test(h)) {
     const km = h.match(
-      /^[\s>*_-]*KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i,
+      /^[\s>*_-]*KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i,
     );
     return km ? LAY_ADV_RK_RE.test(km[1]) : LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
   }
@@ -4419,16 +4419,27 @@ export function scanPkgLayFourLayerProof(
       continue;
     }
 
-    // 5. KEYSTONE & RESULT (symmetric full 4-layer proof + collision label in BOTH directions, Wave AF B3 / WALL-15572)
-    const kM = lc.match(/^KEYSTONE\s*:\s*(D\d+)\b/i);
+    // 5. KEYSTONE & RESULT (symmetric full 4-layer proof + collision label in BOTH directions, Wave AF B3 / WALL-15572 + WALL-17884 #2)
+    const kM = lc.match(/^KEYSTONE\s*:\s*(D\d+|C\d+|CK)\b/i);
     const isR = /^RESULT\s*:/i.test(lc);
     if (!kM && !isR) continue;
-    if (kM && /^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|-|:)?\s*(?:WITHDRAWN|CONCEDED)\b/i.test(lc)) continue;
+    if (kM && /^KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\s*(?:--|\u2014|-|:)?\s*(?:WITHDRAWN|CONCEDED)\b/i.test(lc)) continue;
+    const kId = kM ? kM[1].toUpperCase() : '';
+    const kColPat = /^D\d+$/.test(kId)
+      ? `${kId}\\s+vs\\.?\\s+C\\d+\\b`
+      : /^C\d+$/.test(kId)
+        ? `D\\d+\\s+vs\\.?\\s+${kId}\\b`
+        : 'D\\d+\\s+vs\\.?\\s+C\\d+\\b';
+    const kColExample = /^D\d+$/.test(kId)
+      ? `${kId} vs C<m>`
+      : /^C\d+$/.test(kId)
+        ? `D<n> vs ${kId}`
+        : 'D<n> vs C<m>';
     const hasNoColForK =
       Boolean(kM) &&
       !allLines.some(x =>
         new RegExp(
-          `^\\s*(?:FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*)?${kM![1]}\\s+vs\\.?\\s+C\\d+\\b`,
+          `^\\s*(?:FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*)?${kColPat}`,
           'i',
         ).test(x.replace(/[*_`]+/g, '')),
       );
@@ -4436,7 +4447,7 @@ export function scanPkgLayFourLayerProof(
       kM && hasNoColForK
         ? /(?:)/
         : kM
-          ? new RegExp(`\\b${kM[1]}\\s+vs\\.?\\s+C\\d+\\b`, 'i')
+          ? new RegExp(`\\b${kColPat}`, 'i')
           : LAY_LBL_RE;
     const isAdv = layIsAdvRK(lc);
     if (isAdv) {
@@ -4445,7 +4456,7 @@ export function scanPkgLayFourLayerProof(
       if (!lb.test(l)) {
         f.push(
           kM
-            ? `names no collision line of ${kM[1].toUpperCase()} by its label (for example "${kM[1].toUpperCase()} vs C<m>")`
+            ? `names no collision line of ${kId} by its label (for example "${kColExample}")`
             : 'names no deciding collision line by its label (for example "D6 vs C6")',
         );
       }
@@ -4457,7 +4468,7 @@ export function scanPkgLayFourLayerProof(
           adv: true,
           nocol: hasNoColForK,
           side: 'JUDGE',
-          link: kM ? kM[1].toUpperCase() : 'RESULT',
+          link: kM ? kId : 'RESULT',
           line: l,
           why: `an adverse ${kM ? 'KEYSTONE' : 'RESULT'} line that ${f.join(' and ')} (Commitment 13, K-LYR)`,
         });
@@ -4465,13 +4476,13 @@ export function scanPkgLayFourLayerProof(
     } else {
       // Wave AF (`WALL-15568` B3 / Run 26 B2): enforce the SAME full four-layer check (`layLyr4`
       // including N1, K1, two-layer footing, and both-readings / "does not compel" / "remains disputed")
-      // symmetrically on non-adverse `KEYSTONE: D<n> -- STANDS` and `RESULT:` judge lines!
+      // symmetrically on non-adverse `KEYSTONE: D<n>|C<n>|CK -- STANDS` and `RESULT:` judge lines!
       const r4 = layLyr4(lc, kjvMap, true, G);
       const f: string[] = [];
       if (!lb.test(l)) {
         f.push(
           kM
-            ? `names no collision line of ${kM[1].toUpperCase()} by its label (for example "${kM[1].toUpperCase()} vs C<m>")`
+            ? `names no collision line of ${kId} by its label (for example "${kColExample}")`
             : 'names no deciding collision line by its label (for example "D6 vs C6")',
         );
       }

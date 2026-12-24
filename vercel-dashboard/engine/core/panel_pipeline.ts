@@ -102,7 +102,7 @@ import {
   type DeterministicCureAuditOptions,
 } from './panel_cure_audit.ts';
 import { isR398UnprovenPrefixLine, scanR398UnprovenPress, type R398PressItem } from './r398.ts';
-import { __RL } from './rl.ts';
+import { __RL, STAND } from './rl.ts';
 import {
   checkEcwQuoteGrounded,
   classifySendBackEvictionTier,
@@ -244,8 +244,8 @@ function syncOutcomeScalarsFromText(
     s.verdict_tag,
     outcome.framework_verdict,
   );
-  const defStanding = lineDefStanding || s.defense_standing || outcome.defense_standing || 'SELF-SUPPORTED';
-  const chalStanding = lineChalStanding || s.challenge_standing || outcome.challenge_standing || 'PROP-DEPENDENT';
+  const defStanding = lineDefStanding || s.defense_standing || outcome.defense_standing || '';
+  const chalStanding = lineChalStanding || s.challenge_standing || outcome.challenge_standing || '';
   const defConceded =
     lineDefConceded !== null
       ? lineDefConceded
@@ -406,8 +406,8 @@ export function runPanelPayloadsForSeat(
     ...outcome,
     verdict_tag: frameworkVerdict,
     framework_verdict: frameworkVerdict,
-    defense_standing: outcome.defense_standing || s.defense_standing || 'SELF-SUPPORTED',
-    challenge_standing: outcome.challenge_standing || s.challenge_standing || 'PROP-DEPENDENT',
+    defense_standing: outcome.defense_standing || s.defense_standing || '',
+    challenge_standing: outcome.challenge_standing || s.challenge_standing || '',
     conceded_links: defConceded,
     challenger_conceded_links: chalConceded,
     conceded_split: outcome.conceded_split ?? {
@@ -4907,14 +4907,14 @@ export function syncPostSendBackJudgmentLines(
       const label = side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
       const standRe =
         side === 'DEFENDER'
-          ? /^\s*[*_`]*DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i
-          : /^\s*[*_`]*CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i;
+          ? new RegExp(`^\\s*[*_\`]*DEFENSE\\s+STANDING\\s*:\\s*(${STAND})\\b`, 'i')
+          : new RegExp(`^\\s*[*_\`]*CHALLENGE\\s+STANDING\\s*:\\s*(${STAND})\\b`, 'i');
       const sIdx = textLines.findIndex(l => standRe.test(l));
       if (sIdx < 0) return;
       const sRaw = textLines[sIdx];
       const sClean = sRaw.replace(/[*_`]+/g, '').trim();
       const sm = sClean.match(
-        /^(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b(.*)$/i,
+        new RegExp(`^(?:DEFENSE|CHALLENGE)\\s+STANDING\\s*:\\s*(${STAND})\\b(.*)$`, 'i'),
       );
       if (!sm) return;
       const oldStand = sm[1].toUpperCase();
@@ -4929,7 +4929,7 @@ export function syncPostSendBackJudgmentLines(
       // Wave BH (`WALL-15966 C1`): allow idempotent re-superseding when standing moves again
       // after an earlier supersede tag, preserving the earliest original standing cleanly.
       const prevSupStandM = rest.match(
-        /\[superseded\s+original\s+((?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)(?:\s*\(c=\d+\))?)\s+[^\]]*\]/i,
+        new RegExp(`\\[superseded\\s+original\\s+((?:${STAND})(?:\\s*\\(c=\\d+\\))?)\\s+[^\\]]*\\]`, 'i'),
       );
       const strippedRest = rest
         .replace(
@@ -4968,8 +4968,10 @@ export function syncPostSendBackJudgmentLines(
   }
   const defStandLine = textLines.find(l => /^\s*[*_`]*DEFENSE\s+STANDING\s*:/i.test(l));
   const defStand =
-    defStandLine?.replace(/[*_`]+/g, '').match(/DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]?.toUpperCase() ||
-    null;
+    defStandLine
+      ?.replace(/[*_`]+/g, '')
+      .match(new RegExp(`DEFENSE\\s+STANDING\\s*:\\s*(${STAND})\\b`, 'i'))?.[1]
+      ?.toUpperCase() || null;
   let keyState = km ? km[2].toUpperCase() : null;
   // Wave AZ (`BUG-R48-3`): when `0` textual `DEFENDER LINK BROKEN` collisions remain and the
   // keystone is not `WITHDRAWN`, reconcile a stale standalone `KEYSTONE: D<n> -- BROKEN` line
@@ -5027,17 +5029,19 @@ export function syncPostSendBackJudgmentLines(
           : 'HELD';
       const chalStandLine = textLines.find(l => /^\s*[*_`]*CHALLENGE\s+STANDING\s*:/i.test(l));
       const chalStand =
-        chalStandLine?.replace(/[*_`]+/g, '').match(/CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]?.toUpperCase() ||
-        'PROP-DEPENDENT';
+        chalStandLine
+          ?.replace(/[*_`]+/g, '')
+          .match(new RegExp(`CHALLENGE\\s+STANDING\\s*:\\s*(${STAND})\\b`, 'i'))?.[1]
+          ?.toUpperCase() || null;
       const resIdx = textLines.findIndex(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
       if (oldTag !== wantTag || oldK !== kVal || oldW !== wVal) {
         textLines[clauseIdx] = `CLAUSE: ${wantTag} -- n=${nVal} w=${wVal} k=${kVal}`;
-        if (resIdx >= 0 && defStand) {
+        if (resIdx >= 0 && defStand && chalStand) {
           textLines[resIdx] = syncResultTrailerLine(textLines[resIdx], wantTag, defStand, chalStand);
         }
         text = textLines.join('\n');
         clauseSynced = true;
-      } else if (resIdx >= 0 && defStand && chalStandLine) {
+      } else if (resIdx >= 0 && defStand && chalStand) {
         const syncedRes = syncResultTrailerLine(textLines[resIdx], wantTag, defStand, chalStand);
         if (syncedRes !== textLines[resIdx]) {
           textLines[resIdx] = syncedRes;
@@ -5983,7 +5987,7 @@ export function syncPostSendBackJudgmentLines(
       const chalStand5b =
         chalStandLine5b
           ?.replace(/[*_`]+/g, '')
-          .match(/CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]
+          .match(new RegExp(`CHALLENGE\\s+STANDING\\s*:\\s*(${STAND})\\b`, 'i'))?.[1]
           ?.toUpperCase() || null;
       const effectiveVerdict5b =
         derivedVerdict ||

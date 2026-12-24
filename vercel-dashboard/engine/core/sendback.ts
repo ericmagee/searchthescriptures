@@ -1,5 +1,5 @@
 import { checkKTally, cureUnwrap, isPureTallyLine } from './cure.ts';
-import { __RL } from './rl.ts';
+import { __RL, STAND } from './rl.ts';
 
 export interface ParsedReplyEntry {
   ans: 'KEEP' | 'CHANGE' | 'DIFFERENT_POINT';
@@ -576,8 +576,10 @@ export function evaluateResultDiffersKeep(
   return { handled: false, cured: false, why: '' };
 }
 
-const RESULT_TRAILER_RE =
-  /(:\s*)(?:BROKEN-\d|PARTIAL-\d|HELD-\d|UNREAD)(,\s*)(DEFENSE STANDING\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED),\s*)?CHALLENGE STANDING\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)(\.?)/i;
+const RESULT_TRAILER_RE = new RegExp(
+  `(:\\s*)(?:BROKEN-\\d|PARTIAL-\\d|HELD-\\d|UNREAD)(,\\s*)(DEFENSE STANDING\\s+(?:${STAND}),\\s*)?CHALLENGE STANDING\\s+(?:${STAND})(\\.?)`,
+  'i',
+);
 
 /**
  * Pure TypeScript port of live Rev 42 `bug45137_2` (`LIB[1496]` `sbApply2024`):
@@ -1166,7 +1168,10 @@ export function classifySendBackEvictionTier(
       return 'SOFT';
     }
     if (layKind === 'KEYSTONE' || /^KEYSTONE\s*:/i.test(line)) {
-      return /^KEYSTONE\s*:?\s*D\d+\b[^\n]*\b(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(line) ? 'HARD' : 'SOFT';
+      if (/^KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*STANDS\b/i.test(line)) {
+        return 'SOFT';
+      }
+      return /^KEYSTONE\s*:?\s*(?:D\d+|C\d+|CK)\b[^\n]*\b(?:BROKEN|WITHDRAWN|CONCEDED)\b/i.test(line) ? 'HARD' : 'SOFT';
     }
     if (layKind === 'RESULT' || /^RESULT\s*:/i.test(line)) {
       return /^RESULT\s*:\s*(?:\([^)]*\)\s*)?BROKEN\b/i.test(line) ? 'HARD' : 'SOFT';
