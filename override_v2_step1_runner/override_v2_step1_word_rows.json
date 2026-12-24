@@ -1,0 +1,4827 @@
+{
+  "lexicon_words": [
+    {
+      "language": "Greek",
+      "anchor_gloss": "middle voice of a primary verb; to \"will,\" i.e. (reflexively) be willing:--be disposed, minded, intend, list, (be, of own) will (-ing). Compare θέλω. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1014",
+      "original_script": "βούλομαι",
+      "transliteration": "boúlomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary particle; properly, assigning a reason (used in argument, explanation or intensification; often with other particles):--and, as, because (that), but, even, for, indeed, no doubt, seeing, then, therefore, verily, what, why, yet. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1063",
+      "original_script": "γάρ",
+      "transliteration": "gár"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain derivation; the stomach; by analogy, the matrix; figuratively, a gourmand:--belly, + with child, womb. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1064",
+      "original_script": "γαστήρ",
+      "transliteration": "gastḗr"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1080",
+      "original_script": "γεννάω",
+      "transliteration": "gennáō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from γεννάω; nativity:--birth. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1083",
+      "original_script": "γέννησις",
+      "transliteration": "génnēsis"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "akin to γέρων; senility:--old age. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1094",
+      "original_script": "γῆρας",
+      "transliteration": "gēras"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a prolongation and middle voice form of a primary verb; to cause to be (\"gen\"-erate), i.e. (reflexively) to become (come into being), used with great latitude (literal, figurative, intensive, etc.):--arise, be assembled, be(-come, -fall, -have self), be brought (to pass), (be) come (to pass), continue, be divided, draw, be ended, fall, be finished, follow, be found, be fulfilled, + God forbid, grow, happen, have, be kept, be made, be married, be ordained to be, partake, pass, be performed, be published, require, seem, be showed, X soon as it was, sound, be taken, be turned, use, wax, will, would, be wrought. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1096",
+      "original_script": "γίνομαι",
+      "transliteration": "gínomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a prolonged form of a primary verb; to \"know\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1097",
+      "original_script": "γινώσκω",
+      "transliteration": "ginṓskō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1135",
+      "original_script": "γυνή",
+      "transliteration": "gynḗ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (דָּוִד); Dabid (i.e. David), the Israelite king:--David. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1138",
+      "original_script": "Δαβίδ",
+      "transliteration": "Dabíd"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary particle (adversative or continuative); but, and, etc.:--also, and, but, moreover, now (often unexpressed in English). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1161",
+      "original_script": "δέ",
+      "transliteration": "dé"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from δίκη; equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1342",
+      "original_script": "δίκαιος",
+      "transliteration": "díkaios"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary pronoun of the first person I (only expressed when emphatic):--I, me. For the other cases and the plural see ἐμέ, ἐμοί, ἐμοῦ, ἡμᾶς, ἡμεῖς, ἡμῖν, ἡμῶν, etc. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1473",
+      "original_script": "ἐγώ",
+      "transliteration": "egṓ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary verb; used only in certain past tenses, the others being borrowed from the equivalent ὀπτάνομαι and ὁράω; properly, to see (literally or figuratively); by implication, (in the perfect tense only) to know:--be aware, behold, X can (+ not tell), consider, (have) know(-ledge), look (on), perceive, see, be sure, tell, understand, wish, wot. Compare ὀπτάνομαι. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1492",
+      "original_script": "εἴδω",
+      "transliteration": "eídō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "the first person singular present indicative; a prolonged form of a primary and defective verb; I exist (used only when emphatic):--am, have been, X it is I, was. See also εἶ, εἴην, εἶναι, εἰσί, ἦν, ἔσομαι, ἐσμέν, ἐστέ, ἐστί, κέρδος, ἴσθι, ὦ. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1510",
+      "original_script": "εἰμί",
+      "transliteration": "eimí"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary preposition; to or into (indicating the point reached or entered), of place, time, or (figuratively) purpose (result, etc.); also in adverbial phrases:--(abundant-)ly, against, among, as, at, (back-)ward, before, by, concerning, + continual, + far more exceeding, for (intent, purpose), fore, + forth, in (among, at, unto, -so much that, -to), to the intent that, + of one mind, + never, of, (up-)on, + perish, + set at one again, (so) that, therefore(-unto), throughout, til, to (be, the end, -ward), (here-)until(-to), …ward, (where-)fore, with. Often used in composition with the same general import, but only with verbs (etc.) expressing motion (literally or figuratively). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1519",
+      "original_script": "εἰς",
+      "transliteration": "eis"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause; literal or figurative; direct or remote):--after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reason) of, off (from), on, out among (from, of), over, since, X thenceforth, through, X unto, X vehemently, with(-out). Often used in composition, with the same general import; often of completion. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1537",
+      "original_script": "ἐκ",
+      "transliteration": "ek"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἐκ and πλήσσω; to strike with astonishment:--amaze, astonish. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1605",
+      "original_script": "ἐκπλήσσω",
+      "transliteration": "ekplḗssō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "ordinal from ἕξ; sixth:--sixth. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1623",
+      "original_script": "ἕκτος",
+      "transliteration": "héktos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (אֱלִישֶׁבַע); Elisabet, an Israelitess:--Elisabeth. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1665",
+      "original_script": "Ἐλισάβετ",
+      "transliteration": "Elisábet"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (עִמָּנוּאֵל); God with us; Emmanuel, a name of Christ:--Emmanuel. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1694",
+      "original_script": "Ἐμμανουήλ",
+      "transliteration": "Emmanouḗl"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary preposition denoting (fixed) position (in place, time or state), and (by implication) instrumentality (medially or constructively), i.e. a relation of rest (intermediate between εἰς and ἐκ); \"in,\" at, (up-)on, by, etc.:--about, after, against, + almost, X altogether, among, X as, at, before, between, (here-)by (+ all means), for (… sake of), + give self wholly to, (here-)in(-to, -wardly), X mightily, (because) of, (up-)on, (open-)ly, X outwardly, one, X quickly, X shortly, (speedi-)ly, X that, X there(-in, -on), through(-out), (un-)to(-ward), under, when, where(-with), while, with(-in). Often used in compounds, with substantially the same import; rarely with verbs of motion, and then not to indicate direction, except (elliptically) by a separate (and different) preposition. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1722",
+      "original_script": "ἐν",
+      "transliteration": "en"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a compound of ἐν and θυμός; to be inspirited, i.e. ponder:--think. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1760",
+      "original_script": "ἐνθυμέομαι",
+      "transliteration": "enthyméomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἐκ and ἀποστέλλω; to send away forth, i.e. (on a mission) to despatch, or (peremptorily) to dismiss:--send (away, forth, out). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1821",
+      "original_script": "ἐξαποστέλλω",
+      "transliteration": "exapostéllō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἐπί and εἰ; thereupon, i.e. since (of time or cause):--because, else, for that (then, -asmuch as), otherwise, seeing that, since, when. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1893",
+      "original_script": "ἐπεί",
+      "transliteration": "epeí"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary preposition; properly, meaning superimposition (of time, place, order, etc.), as a relation of distribution (with the genitive case), i.e. over, upon, etc.; of rest (with the dative case) at, on, etc.; of direction (with the accusative case) towards, upon, etc.:--about (the times), above, after, against, among, as long as (touching), at, beside, X have charge of, (be-, (where-))fore, in (a place, as much as, the time of, -to), (because) of, (up-)on (behalf of), over, (by, for) the space of, through(-out), (un-)to(-ward), with. In compounds it retains essentially the same import, at, upon, etc. (literally or figuratively). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G1909",
+      "original_script": "ἐπί",
+      "transliteration": "epí"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (אַהֲרוֹן); Aaron, the brother of Moses:--Aaron. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2",
+      "original_script": "Ἀαρών",
+      "transliteration": "Aarṓn"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "middle voice of a primary verb  (used only in the present and imperfect tenses, the others being  supplied by a kindred (middle voice)               ,    or (active)        ,        which do not otherwise occur); to come or go (in a great variety of applications, literally and  figuratively):--accompany, appear, bring, come, enter, fall out, go, grow, X light, X next, pass, resort, be set. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2064",
+      "original_script": "ἔρχομαι",
+      "transliteration": "érchomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a primary word; a year:--year. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2094",
+      "original_script": "ἔτος",
+      "transliteration": "étos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a compound of εὖ and λόγος; to speak well of, i.e. (religiously) to bless (thank or invoke a benediction upon, prosper):--bless, praise. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2127",
+      "original_script": "εὐλογέω",
+      "transliteration": "eulogéō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a prolonged form of a primary               ,      which                                 (together with another cognate form)                   is used for it in all the tenses                                except the present and imperfect; to find (literally or figuratively):--find, get, obtain, perceive, see. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2147",
+      "original_script": "εὑρίσκω",
+      "transliteration": "heurískō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἐφήμερος; diurnality, i.e. (specially) the quotidian rotation or class of the Jewish priests' service at the Temple, as distributed by families:--course. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2183",
+      "original_script": "ἐφημερία",
+      "transliteration": "ephēmería"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary verb; to hold (used in very various applications, literally or figuratively, direct or remote; such as possession; ability, contiuity, relation, or condition):--be (able, X hold, possessed with), accompany, + begin to amend, can(+ -not), X conceive, count, diseased, do + eat, + enjoy, + fear, following, have, hold, keep, + lack, + go to law, lie, + must needs, + of necessity, + need, next, + recover, + reign, + rest, + return, X sick, take for, + tremble, + uncircumcised, use. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2192",
+      "original_script": "ἔχω",
+      "transliteration": "échō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2193",
+      "original_script": "ἕως",
+      "transliteration": "héōs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (זְכַרְיָה); Zacharias (i.e. Zechariah), the name of two Israelites:--Zacharias. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2197",
+      "original_script": "Ζαχαρίας",
+      "transliteration": "Zacharías"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain affinity; to seek (literally or figuratively); specially, (by Hebraism) to worship (God), or (in a bad sense) to plot (against life):--be (go) about, desire, endeavour, enquire (for), require, (X will) seek (after, for, means). Compare πυνθάνομαι. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2212",
+      "original_script": "ζητέω",
+      "transliteration": "zētéō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary particle of distinction between two connected terms; disjunctive, or; comparative, than:--and, but (either), (n-)either, except it be, (n-)or (else), rather, save, than, that, what, yea. Often used in connection with other particles. Compare especially ἤδη, ἤπερ, ἤτοι. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2228",
+      "original_script": "ἤ",
+      "transliteration": "ḗ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (עֵלִי); Heli (i.e. Eli), an Israelite:--Heli. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2242",
+      "original_script": "Ἡλί",
+      "transliteration": "Hēlí"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "feminine (with ὥρα implied) of a derivative of  (to sit; akin to the base of ἑδραῖος) meaning tame, i.e. gentle; day, i.e. (literally) the time space between dawn and dark, or the whole 24 hours (but several days were usually reckoned by the Jews as inclusive of the parts of both extremes); figuratively, a period (always defined more or less clearly by the context):--age, + alway, (mid-)day (by day, (-ly)), + for ever, judgment, (day) time, while, years. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2250",
+      "original_script": "ἡμέρα",
+      "transliteration": "hēméra"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "compound of  (a \"hero\") and εἶδος; heroic; Herod, the name of four Jewish kings:--Herod. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2264",
+      "original_script": "Ἡρώδης",
+      "transliteration": "Hērṓdēs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently strengthened from the alternate form of αἱρέομαι; to determine (as an active option from subjective impulse; whereas βούλομαι properly denotes rather a passive acquiescence in objective considerations), i.e. choose or prefer (literally or figuratively); by implication, to wish, i.e. be inclined to (sometimes adverbially, gladly); impersonally for the future tense, to be about to; by Hebraism, to delight in:--desire, be disposed (forward), intend, list, love, mean, please, have rather, (be) will (have, -ling, - ling(-ly)). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2309",
+      "original_script": "θέλω",
+      "transliteration": "thélō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain affinity; a deity, especially (with ὁ) the supreme Divinity; figuratively, a magistrate; by Hebraism, very:--X exceeding, God, god(-ly, -ward). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2316",
+      "original_script": "θεός",
+      "transliteration": "theós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from  (to sit); a stately seat (\"throne\"); by implication, power or (concretely) a potentate:--seat, throne. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2362",
+      "original_script": "θρόνος",
+      "transliteration": "thrónos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a primary word (compare \"daughter\"); a female child, or (by Hebraism) descendant (or inhabitant):--daughter. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2364",
+      "original_script": "θυγάτηρ",
+      "transliteration": "thygátēr"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἱερός; a priest (literally or figuratively):--(high) priest. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2409",
+      "original_script": "ἱερεύς",
+      "transliteration": "hiereús"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (יְהוֹשׁוּעַ); Jesus (i.e. Jehoshua), the name of our Lord and two (three) other Israelites:--Jesus. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2424",
+      "original_script": "Ἰησοῦς",
+      "transliteration": "Iēsoûs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (יְהוּדָה or perhaps יֻטָּה); Judah (i.e. Jehudah or Juttah), a part of (or place in) Palestine:--Judah. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2448",
+      "original_script": "Ἰουδά",
+      "transliteration": "Ioudá"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "feminine of Ἰουδαῖος (with γῆ implied); the Judæan land (i.e. Judæa), a region of Palestine:--Judæa. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2449",
+      "original_script": "Ἰουδαία",
+      "transliteration": "Ioudaía"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (יוֹסֵף); Joseph, the name of seven Israelites:--Joseph. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2501",
+      "original_script": "Ἰωσήφ",
+      "transliteration": "Iōsḗph"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from καί and ἐγώ;   so also the dative case          ,  and accusative case                and (or also, even, etc.) I, (to) me:--(and, even, even so, so) I  (also, in like wise), both me, me also. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2504",
+      "original_script": "κἀγώ",
+      "transliteration": "kagṓ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "another (active) form for καθέζομαι; to seat down, i.e. set (figuratively, appoint); intransitively, to sit (down); figuratively, to settle (hover, dwell):--continue, set, sit (down), tarry. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2523",
+      "original_script": "καθίζω",
+      "transliteration": "kathízō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently, a primary particle, having a copulative and sometimes also a cumulative force; and, also, even, so then, too, etc.; often used in connection (or composition) with other particles or small words:--and, also, both, but, even, for, if, or, so, that, then, therefore, when, yet. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2532",
+      "original_script": "καί",
+      "transliteration": "kaí"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "akin to the base of κελεύω; to \"call\" (properly, aloud, but used in a variety of applications, directly or otherwise):--bid, call (forth), (whose, whose sur-)name (was (called)). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2564",
+      "original_script": "καλέω",
+      "transliteration": "kaléō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably from the base of ἁρπάζω; fruit (as plucked), literally or figuratively:--fruit. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2590",
+      "original_script": "καρπός",
+      "transliteration": "karpós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary particle; (prepositionally) down (in place or time), in varied relations (according to the case (genitive, dative or accusative) with which it is joined):--about, according as (to), after, against, (when they were) X alone, among, and, X apart, (even, like) as (concerning, pertaining to touching), X aside, at, before, beyond, by, to the charge of, (charita-)bly, concerning, + covered, (dai-)ly, down, every, (+ far more) exceeding, X more excellent, for, from … to, godly, in(-asmuch, divers, every, -to, respect of), … by, after the manner of, + by any means, beyond (out of) measure, X mightily, more, X natural, of (up-)on (X part), out (of every), over against, (+ your) X own, + particularly, so, through(-oughout, -oughout every), thus, (un-)to(-gether, -ward), X uttermost, where(-by), with. In composition it retains many of these applications, and frequently denotes opposition, distribution, or intensity. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2596",
+      "original_script": "κατά",
+      "transliteration": "katá"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from κατά and the base of βάσις; to descend (literally or figuratively):--come (get, go, step) down, fall (down). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2597",
+      "original_script": "καταβαίνω",
+      "transliteration": "katabaínō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from  (\"hollow\"); a cavity, i.e. (especially) the abdomen; by implication, the matrix; figuratively, the heart:--belly, womb. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2836",
+      "original_script": "κοιλία",
+      "transliteration": "koilía"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from  (supremacy); supreme in authority, i.e. (as noun) controller; by implication, Master (as a respectful title):-- God, Lord, master, Sir. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2962",
+      "original_script": "κύριος",
+      "transliteration": "kýrios"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "adverb from λανθάνω; privately:--privily, secretly. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G2977",
+      "original_script": "λάθρα",
+      "transliteration": "láthra"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary verb; properly, to \"lay\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3004",
+      "original_script": "λέγω",
+      "transliteration": "légō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (מִרְיָם); Maria or Mariam (i.e. Mirjam), the name of six Christian females:-- Mary. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3137",
+      "original_script": "Μαρία",
+      "transliteration": "María"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "(including the prolonged forms, feminine , plural , etc.; compare also μέγιστος, μείζων); big (literally or figuratively, in a very wide application):--(+ fear) exceedingly, great(-est), high, large, loud, mighty, + (be) sore (afraid), strong, X to years. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3173",
+      "original_script": "μέγας",
+      "transliteration": "mégas"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from μετά and ἑρμηνεύω; to explain over, i.e. translate:--(by) interpret(-ation). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3177",
+      "original_script": "μεθερμηνεύω",
+      "transliteration": "methermēneúō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from  (probably derived from ἄγω; compare ἀγέλη) (to bring tidings); a messenger; especially an \"angel\"; by implication, a pastor:--angel, messenger. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G32",
+      "original_script": "ἄγγελος",
+      "transliteration": "ángelos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary preposition (often used adverbially); properly, denoting accompaniment; \"amid\" (local or causal); modified variously according to the case (genitive association, or accusative succession) with which it is joined; occupying an intermediate position between ἀπό or ἐκ and εἰς or πρός; less intimate than ἐν and less close than σύν):--after(-ward), X that he again, against, among, X and, + follow, hence, hereafter, in, of, (up-)on, + our, X and setting, since, (un-)to, + together, when, with (+ -out). Often used in composition, in substantially the same relations of participation or proximity, and transfer or sequence. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3326",
+      "original_script": "μετά",
+      "transliteration": "metá"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary particle of qualified negation (whereas οὐ expresses an absolute denial); (adverb) not, (conjunction) lest; also (as an interrogative implying a negative answer (whereas οὐ expects an affirmative one)) whether:--any but (that), X forbear, + God forbid, + lack, lest, neither, never, no (X wise in), none, nor, (can-)not, nothing, that not, un(-taken), without. Often used in compounds in substantially the same relations. See also ἐὰν μή, ἵνα μή, οὐ μή, μῆκος, μηκύνω, μήν, μὴ οὐκ. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3361",
+      "original_script": "μή",
+      "transliteration": "mḗ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary word; a month:--month. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3376",
+      "original_script": "μήν",
+      "transliteration": "mḗn"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a primary word; a \"mother\" (literally or figuratively, immediate or remote):--mother. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3384",
+      "original_script": "μήτηρ",
+      "transliteration": "mḗtēr"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a derivative of μνάομαι; to give a souvenir (engagement present), i.e. betroth:--espouse. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3423",
+      "original_script": "μνηστεύω",
+      "transliteration": "mnēsteúō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3543",
+      "original_script": "νομίζω",
+      "transliteration": "nomízō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a primary  (to parcel out, especially food or grazing to animals); law (through the idea of prescriptive usage), genitive case (regulation), specially, (of Moses (including the volume); also of the Gospel), or figuratively (a principle):--law. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3551",
+      "original_script": "νόμος",
+      "transliteration": "nómos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "the definite article; the (sometimes to be supplied, at others omitted, in English idiom):--the, this, that, one, he, she, it, etc. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3588",
+      "original_script": "ὁ",
+      "transliteration": "ho"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ὀδύνη; to grieve:--sorrow, torment. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3600",
+      "original_script": "ὀδυνάω",
+      "transliteration": "odynáō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain affinity; a dwelling (more or less extensive, literal or figurative); by implication, a family (more or less related, literally or figuratively):--home, house(-hold), temple. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3624",
+      "original_script": "οἶκος",
+      "transliteration": "oîkos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a prolonged form of a primary,                         but obsolete , for which                         another prolonged form            is used in certain tenses; to swear, i.e. take (or declare on) oath:--swear. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3660",
+      "original_script": "ὀμνύω",
+      "transliteration": "omnýō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain derivation; a dream:--dream. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3677",
+      "original_script": "ὄναρ",
+      "transliteration": "ónar"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a presumed derivative of the base of γινώσκω (compare ὀνίνημι); a \"name\" (literally or figuratively) (authority, character):--called, (+ sur-)name(-d). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3686",
+      "original_script": "ὄνομα",
+      "transliteration": "ónoma"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "properly, to stare at (compare ὀπτάνομαι), i.e. (by implication) to discern clearly (physically or mentally); by extension, to attend to; by Hebraism, to experience; passively, to appear:--behold, perceive, see, take heed. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3708",
+      "original_script": "ὁράω",
+      "transliteration": "horáō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ὄρος; mountainous, i.e. (feminine by implication, of χώρα) the Highlands (of Judæa):--hill country. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3714",
+      "original_script": "ὀρεινός",
+      "transliteration": "oreinós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from  (a fence; perhaps akin to ὅριον); a limit, i.e. (sacred) restraint (specially, an oath):--oath. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3727",
+      "original_script": "ὅρκος",
+      "transliteration": "hórkos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably a primary word (or perhaps a form of the article ὁ); the relatively (sometimes demonstrative) pronoun, who, which, what, that:--one, (an-, the) other, some, that, what, which, who(-m, -se), etc. See also οὗ. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3739",
+      "original_script": "ὅς",
+      "transliteration": "hós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3751",
+      "original_script": "ὀσφῦς",
+      "transliteration": "osphŷs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ὅς and τέ; at which (thing) too, i.e. when:--after (that), as soon as, that, when, while. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3753",
+      "original_script": "ὅτε",
+      "transliteration": "hóte"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "neuter of ὅστις as conjunction; demonstrative, that (sometimes redundant); causative, because:--as concerning that, as though, because (that), for (that), how (that), (in) that, though, why. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3754",
+      "original_script": "ὅτι",
+      "transliteration": "hóti"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary word; the absolute negative (compare μή) adverb; no or not:--+ long, nay, neither, never, no (X man), none, (can-)not, + nothing, + special, un(-worthy), when, + without, + yet but. See also οὐ μή, μῆκος. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3756",
+      "original_script": "οὐ",
+      "transliteration": "ou"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a primary word; (adverbially) certainly, or (conjunctionally) accordingly:--and (so, truly), but, now (then), so (likewise then), then, therefore, verily, wherefore. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3767",
+      "original_script": "οὖν",
+      "transliteration": "oûn"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "perhaps from the same as ὄρος (through the idea of elevation); the sky; by extension, heaven (as the abode of God); by implication, happiness, power, eternity; specially, the Gospel (Christianity):--air, heaven(-ly), sky. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3772",
+      "original_script": "οὐρανός",
+      "transliteration": "ouranós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from the article ὁ and αὐτός; the he (she or it), i.e. this or that (often with article repeated):--he (it was that), hereof, it, she, such as, the same, these, they, this (man, same, woman), which, who. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3778",
+      "original_script": "οὗτος",
+      "transliteration": "hoûtos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "adverb from οὗτος; in this way (referring to what precedes or follows):--after that, after (in) this manner, as, even (so), for all that, like(-wise), no more, on this fashion(-wise), so (in like manner), thus, what. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3779",
+      "original_script": "οὕτω",
+      "transliteration": "hoútō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from παρά and δειγματίζω; to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3856",
+      "original_script": "παραδειγματίζω",
+      "transliteration": "paradeigmatízō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from παρά and λαμβάνω; to receive near, i.e. associate with oneself (in any familiar or intimate act or relation); by analogy, to assume an office; figuratively, to learn:--receive, take (unto, with). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3880",
+      "original_script": "παραλαμβάνω",
+      "transliteration": "paralambánō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3933",
+      "original_script": "παρθένος",
+      "transliteration": "parthénos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a primary word; a \"father\" (literally or figuratively, near or more remote):--father, parent. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G3962",
+      "original_script": "πατήρ",
+      "transliteration": "patḗr"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from  (an awful thing) (compare ἁγνός, θάλπω); sacred (physically, pure, morally blameless or religious, ceremonially, consecrated):--(most) holy (one, thing), saint. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G40",
+      "original_script": "ἅγιος",
+      "transliteration": "hágios"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἀνά and φωνέω; to exclaim:--speak out. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G400",
+      "original_script": "ἀναφωνέω",
+      "transliteration": "anaphōnéō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from πληρόω; repletion or completion, i.e. (subjectively) what fills (as contents, supplement, copiousness, multitude), or (objectively) what is filled (as container, performance, period):--which is put in to fill up, piece that filled up, fulfilling, full, fulness. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4138",
+      "original_script": "πλήρωμα",
+      "transliteration": "plḗrōma"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from πνέω; a current of air, i.e. breath (blast) or a breeze; by analogy or figuratively, a spirit, i.e. (human) the rational soul, (by implication) vital principle, mental disposition, etc., or (superhuman) an angel, demon, or (divine) God, Christ's spirit, the Holy Spirit:--ghost, life, spirit(-ual, -ually), mind. Compare ψυχή. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4151",
+      "original_script": "πνεῦμα",
+      "transliteration": "pneûma"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a prolonged form of an obsolete primary; to make or do (in a very wide application, more or less direct):--abide, + agree, appoint, X avenge, + band together, be, bear, + bewray, bring (forth), cast out, cause, commit, + content, continue, deal, + without any delay, (would) do(-ing), execute, exercise, fulfil, gain, give, have, hold, X journeying, keep, + lay wait, + lighten the ship, make, X mean, + none of these things move me, observe, ordain, perform, provide, + have purged, purpose, put, + raising up, X secure, shew, X shoot out, spend, take, tarry, + transgress the law, work, yield. Compare πράσσω. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4160",
+      "original_script": "ποιέω",
+      "transliteration": "poiéō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably from the same as πόλεμος, or perhaps from πολύς; a town (properly, with walls, of greater or less size):--city. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4172",
+      "original_script": "πόλις",
+      "transliteration": "pólis"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "middle voice from a derivative of the same as πεῖρα; to traverse, i.e. travel (literally or figuratively; especially to remove (figuratively, die), live, etc.); --depart, go (away, forth, one's way, up), (make a, take a) journey, walk. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4198",
+      "original_script": "πορεύομαι",
+      "transliteration": "poreúomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "adverb from πρό; prior, sooner:--before (that), ere. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4250",
+      "original_script": "πρίν",
+      "transliteration": "prín"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a strengthened form of πρό; a preposition of direction; forward to, i.e. toward (with the genitive case, the side of, i.e. pertaining to; with the dative case, by the side of, i.e. near to; usually with the accusative case, the place, time, occasion, or respect, which is the destination of the relation, i.e. whither or for which it is predicated):--about, according to , against, among, at, because of, before, between, (where-)by, for, X at thy house, in, for intent, nigh unto, of, which pertain to, that, to (the end that), X together, to (you) -ward, unto, with(-in). In the comparative case, it denotes essentially the same applications, namely, motion towards, accession to, or nearness at. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4314",
+      "original_script": "πρός",
+      "transliteration": "prós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G435",
+      "original_script": "ἀνήρ",
+      "transliteration": "anḗr"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from a compound of πρό and φημί; a foreteller (\"prophet\"); by analogy, an inspired speaker; by extension, a poet:--prophet. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4396",
+      "original_script": "προφήτης",
+      "transliteration": "prophḗtēs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from πρῶτος and the alternate of τίκτω; first-born (usually as noun, literally or figuratively):--firstbegotten(-born). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4416",
+      "original_script": "πρωτότοκος",
+      "transliteration": "prōtótokos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "adverb from the base of ποῦ; an interrogative particle of manner; in what way? (sometimes the question is indirect, how?); also as exclamation, how much!:--how, after (by) what manner (means), that. (Occasionally unexpressed in English). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4459",
+      "original_script": "πῶς",
+      "transliteration": "pōs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἀνά and ἵστημι; to stand up (literal or figurative, transitive or intransitive):--arise, lift up, raise up (again), rise (again), stand up(-right). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G450",
+      "original_script": "ἀνίστημι",
+      "transliteration": "anístēmi"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4561",
+      "original_script": "σάρξ",
+      "transliteration": "sárx"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from σπεύδω; \"speed\", i.e. (by implication) despatch, eagerness, earnestness:--business, (earnest) care(-fulness), diligence, forwardness, haste. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4710",
+      "original_script": "σπουδή",
+      "transliteration": "spoudḗ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a contraction from στερεός (as stiff and unnatural); \"sterile\":--barren. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4723",
+      "original_script": "στείρος",
+      "transliteration": "steíros"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "the personal pronoun of the second person singular; thou:-- thou. See also σέ, σοί, σοῦ; and for the plural ὑμᾶς, ὑμεῖς, ὑμῖν, ὑμῶν. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4771",
+      "original_script": "σύ",
+      "transliteration": "sý"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from σύν and γένος; a relative (by blood); by extension, a fellow countryman:--cousin, kin(-sfolk, -sman). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4773",
+      "original_script": "συγγενής",
+      "transliteration": "syngenḗs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from σύν and λαμβάνω; to clasp, i.e. seize (arrest, capture); specially, to conceive (literally or figuratively); by implication, to aid:--catch, conceive, help, take. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4815",
+      "original_script": "συλλαμβάνω",
+      "transliteration": "syllambánō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from σύν and ἔρχομαι; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G4905",
+      "original_script": "συνέρχομαι",
+      "transliteration": "synérchomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from the base of τίκτω; a child (as produced):--child, daughter, son. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5043",
+      "original_script": "τέκνον",
+      "transliteration": "téknon"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a strengthened form of a primary   (which is used only as alternate in certain tenses); to produce (from seed, as a mother, a plant, the earth, etc.), literally or figuratively:--bear, be born, bring forth, be delivered, be in travail. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5088",
+      "original_script": "τίκτω",
+      "transliteration": "tíktō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "an enclitic indefinite pronoun; some or any person or object:--a (kind of), any (man, thing, thing at all), certain (thing), divers, he (every) man, one (X thing), ought, + partly, some (man, -body, - thing, -what), (+ that no-)thing, what(-soever), X wherewith, whom(-soever), whose(-soever). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5100",
+      "original_script": "τὶς",
+      "transliteration": "tìs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably emphatic of τὶς; an interrogative pronoun, who, which or what (in direct or indirect questions):--every man, how (much), + no(-ne, thing), what (manner, thing), where (-by, -fore, -of, -unto, - with, -withal), whether, which, who(-m, -se), why. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5101",
+      "original_script": "τίς",
+      "transliteration": "tís"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "the decade of τρεῖς; thirty:--thirty. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5144",
+      "original_script": "τριάκοντα",
+      "transliteration": "triákonta"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "apparently a primary word; a \"son\" (sometimes of animals), used very widely of immediate, remote or figuratively, kinship:--child, foal, son. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5207",
+      "original_script": "υἱός",
+      "transliteration": "huiós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ὑπό and ἄρχομαι; to begin under (quietly), i.e. come into existence (be present or at hand); expletively, to exist (as copula or subordinate to an adjective, participle, adverb or preposition, or as an auxiliary to a principal (verb):--after, behave, live. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5225",
+      "original_script": "ὑπάρχω",
+      "transliteration": "hypárchō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "a primary preposition; under, i.e. (with the genitive case) of place (beneath), or with verbs (the agency or means, through); (with the accusative case) of place (whither (underneath) or where (below) or time (when (at)):--among, by, from, in, of, under, with. In the comparative, it retains the same general applications, especially of inferior position or condition, and specially, covertly or moderately. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5259",
+      "original_script": "ὑπό",
+      "transliteration": "hypó"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "prolongation for the base of φῶς; to lighten (shine), i.e. show (transitive or intransitive, literal or figurative):-- appear, seem, be seen, shine, X think. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5316",
+      "original_script": "φαίνω",
+      "transliteration": "phaínō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from φόβος; to frighten, i.e. (passively) to be alarmed; by analogy, to be in awe of, i.e. revere:--be (+ sore) afraid, fear (exceedingly), reverence. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5399",
+      "original_script": "φοβέω",
+      "transliteration": "phobéō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably akin to φαίνω through the idea of disclosure; a tone (articulate, bestial or artificial); by implication, an address (for any purpose), saying or language:--noise, sound, voice. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5456",
+      "original_script": "φωνή",
+      "transliteration": "phōnḗ"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from χρίω; anointed, i.e. the Messiah, an epithet of Jesus:--Christ. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5547",
+      "original_script": "Χριστός",
+      "transliteration": "Christós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of uncertain derivation; a space of time (in general, and thus properly distinguished from καιρός, which designates a fixed or special occasion; and from αἰών, which denotes a particular period) or interval; by extension, an individual opportunity; by implication, delay:--+ years old, season, space, (X often-)time(-s), (a) while. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5550",
+      "original_script": "χρόνος",
+      "transliteration": "chrónos"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably adverb of comparative from ὅς; which how, i.e. in that manner (very variously used, as follows):--about, after (that), (according) as (it had been, it were), as soon (as), even as (like), for, how (greatly), like (as, unto), since, so (that), that, to wit, unto, when(-soever), while, X with all speed. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5613",
+      "original_script": "ὡς",
+      "transliteration": "hōs"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ὡς and εἰ; as if:--about, as (it had been, it were), like (as). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G5616",
+      "original_script": "ὡσεί",
+      "transliteration": "hōseí"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from ἀπό and λύω; to free fully, i.e. (literally) relieve, release, dismiss (reflexively, depart), or (figuratively) let die, pardon or (specially) divorce:--(let) depart, dismiss, divorce, forgive, let go, loose, put (send) away, release, set at liberty. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G630",
+      "original_script": "ἀπολύω",
+      "transliteration": "apolýō"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "of Hebrew origin (אֲבִיָּה); Abijah, the name of two Israelites:--Abia. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G7",
+      "original_script": "Ἀβιά",
+      "transliteration": "Abiá"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "middle voice of ἄρχω (through the implication, of precedence); to commence (in order of time):--(rehearse from the) begin(-ning). [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G756",
+      "original_script": "ἄρχομαι",
+      "transliteration": "árchomai"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "from the particle  (perhaps akin to the base of ἀήρ through the idea of a baffling wind) (backward); the reflexive pronoun self, used (alone or in the comparative ἑαυτοῦ) of the third person , and (with the proper personal pronoun) of the other persons:--her, it(-self), one, the other, (mine) own, said, (self-), the) same, ((him-, my-, thy- )self, (your-)selves, she, that, their(-s), them(-selves), there(-at, - by, -in, -into, -of, -on, -with), they, (these) things, this (man), those, together, very, which. Compare αὑτοῦ. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G846",
+      "original_script": "αὐτός",
+      "transliteration": "autós"
+    },
+    {
+      "language": "Greek",
+      "anchor_gloss": "probably from βάσις (through the notion of a foundation of power); a sovereign (abstractly, relatively, or figuratively):--king. [source: MetaV Strongs.csv <- openscriptures/strongs CC BY-SA]",
+      "strongs_number": "G935",
+      "original_script": "βασιλεύς",
+      "transliteration": "basileús"
+    }
+  ],
+  "original_words": [
+    {
+      "book": "Acts",
+      "morph": "N-NSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G4396",
+      "original_script": null,
+      "transliteration": "profhthv"
+    },
+    {
+      "book": "Acts",
+      "morph": "CONJ",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3767",
+      "original_script": null,
+      "transliteration": "oun"
+    },
+    {
+      "book": "Acts",
+      "morph": "V-PAP-NSM tvm=5723",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G5225",
+      "original_script": null,
+      "transliteration": "uparcwn"
+    },
+    {
+      "book": "Acts",
+      "morph": "CONJ",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Acts",
+      "morph": "V-RAP-NSM tvm=5761",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G1492",
+      "original_script": null,
+      "transliteration": "eidwv"
+    },
+    {
+      "book": "Acts",
+      "morph": "CONJ",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G3754",
+      "original_script": null,
+      "transliteration": "oti"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-DSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G3727",
+      "original_script": null,
+      "transliteration": "orkw"
+    },
+    {
+      "book": "Acts",
+      "morph": "V-AAI-3S tvm=5656",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G3660",
+      "original_script": null,
+      "transliteration": "wmosen"
+    },
+    {
+      "book": "Acts",
+      "morph": "P-DSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autw"
+    },
+    {
+      "book": "Acts",
+      "morph": "T-NSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-NSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G2316",
+      "original_script": null,
+      "transliteration": "qeov"
+    },
+    {
+      "book": "Acts",
+      "morph": "PREP",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ek"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-GSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G2590",
+      "original_script": null,
+      "transliteration": "karpou"
+    },
+    {
+      "book": "Acts",
+      "morph": "T-GSF",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thv"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-GSF",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3751",
+      "original_script": null,
+      "transliteration": "osfuov"
+    },
+    {
+      "book": "Acts",
+      "morph": "P-GSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Acts",
+      "morph": "T-ASN",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Acts",
+      "morph": "PREP",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G2596",
+      "original_script": null,
+      "transliteration": "kata"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-ASF",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G4561",
+      "original_script": null,
+      "transliteration": "sarka"
+    },
+    {
+      "book": "Acts",
+      "morph": "V-FAN tvm=5693",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G450",
+      "original_script": null,
+      "transliteration": "anasthsein"
+    },
+    {
+      "book": "Acts",
+      "morph": "T-ASM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "ton"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-ASM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G5547",
+      "original_script": null,
+      "transliteration": "criston"
+    },
+    {
+      "book": "Acts",
+      "morph": "V-AAN tvm=5658",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 23,
+      "strongs_number": "G2523",
+      "original_script": null,
+      "transliteration": "kaqisai"
+    },
+    {
+      "book": "Acts",
+      "morph": "PREP",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 24,
+      "strongs_number": "G1909",
+      "original_script": null,
+      "transliteration": "epi"
+    },
+    {
+      "book": "Acts",
+      "morph": "T-GSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 25,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tou"
+    },
+    {
+      "book": "Acts",
+      "morph": "N-GSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 26,
+      "strongs_number": "G2362",
+      "original_script": null,
+      "transliteration": "qronou"
+    },
+    {
+      "book": "Acts",
+      "morph": "P-GSM",
+      "verse": 30,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 27,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Galatians",
+      "morph": "ADV",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G3753",
+      "original_script": null,
+      "transliteration": "ote"
+    },
+    {
+      "book": "Galatians",
+      "morph": "CONJ",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1161",
+      "original_script": null,
+      "transliteration": "de"
+    },
+    {
+      "book": "Galatians",
+      "morph": "V-2AAI-3S tvm=5627",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G2064",
+      "original_script": null,
+      "transliteration": "hlqen"
+    },
+    {
+      "book": "Galatians",
+      "morph": "T-NSN",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Galatians",
+      "morph": "N-NSN",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G4138",
+      "original_script": null,
+      "transliteration": "plhrwma"
+    },
+    {
+      "book": "Galatians",
+      "morph": "T-GSM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tou"
+    },
+    {
+      "book": "Galatians",
+      "morph": "N-GSM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G5550",
+      "original_script": null,
+      "transliteration": "cronou"
+    },
+    {
+      "book": "Galatians",
+      "morph": "V-AAI-3S tvm=5656",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G1821",
+      "original_script": null,
+      "transliteration": "exapesteilen"
+    },
+    {
+      "book": "Galatians",
+      "morph": "T-NSM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Galatians",
+      "morph": "N-NSM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G2316",
+      "original_script": null,
+      "transliteration": "qeov"
+    },
+    {
+      "book": "Galatians",
+      "morph": "T-ASM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "ton"
+    },
+    {
+      "book": "Galatians",
+      "morph": "N-ASM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uion"
+    },
+    {
+      "book": "Galatians",
+      "morph": "P-GSM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Galatians",
+      "morph": "V-2ADP-ASM tvm=5637",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G1096",
+      "original_script": null,
+      "transliteration": "genomenon"
+    },
+    {
+      "book": "Galatians",
+      "morph": "PREP",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ek"
+    },
+    {
+      "book": "Galatians",
+      "morph": "N-GSF",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G1135",
+      "original_script": null,
+      "transliteration": "gunaikov"
+    },
+    {
+      "book": "Galatians",
+      "morph": "V-2ADP-ASM tvm=5637",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G1096",
+      "original_script": null,
+      "transliteration": "genomenon"
+    },
+    {
+      "book": "Galatians",
+      "morph": "PREP",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G5259",
+      "original_script": null,
+      "transliteration": "upo"
+    },
+    {
+      "book": "Galatians",
+      "morph": "N-ASM",
+      "verse": 4,
+      "chapter": 4,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G3551",
+      "original_script": null,
+      "transliteration": "nomon"
+    },
+    {
+      "book": "John",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "John",
+      "morph": "V-IAI-3P tvm=5707",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3004",
+      "original_script": null,
+      "transliteration": "elegon"
+    },
+    {
+      "book": "John",
+      "morph": "PRT-N",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3756",
+      "original_script": null,
+      "transliteration": "ouc"
+    },
+    {
+      "book": "John",
+      "morph": "D-NSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G3778",
+      "original_script": null,
+      "transliteration": "outov"
+    },
+    {
+      "book": "John",
+      "morph": "V-PAI-3S tvm=5719",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "estin"
+    },
+    {
+      "book": "John",
+      "morph": "N-NSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G2424",
+      "original_script": null,
+      "transliteration": "ihsouv"
+    },
+    {
+      "book": "John",
+      "morph": "T-NSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "John",
+      "morph": "N-NSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uiov"
+    },
+    {
+      "book": "John",
+      "morph": "N-PRI",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G2501",
+      "original_script": null,
+      "transliteration": "iwshf"
+    },
+    {
+      "book": "John",
+      "morph": "R-GSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G3739",
+      "original_script": null,
+      "transliteration": "ou"
+    },
+    {
+      "book": "John",
+      "morph": "P-1NP",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G1473",
+      "original_script": null,
+      "transliteration": "hmeiv"
+    },
+    {
+      "book": "John",
+      "morph": "V-RAI-1P tvm=5758",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G1492",
+      "original_script": null,
+      "transliteration": "oidamen"
+    },
+    {
+      "book": "John",
+      "morph": "T-ASM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "ton"
+    },
+    {
+      "book": "John",
+      "morph": "N-ASM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G3962",
+      "original_script": null,
+      "transliteration": "patera"
+    },
+    {
+      "book": "John",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "John",
+      "morph": "T-ASF",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thn"
+    },
+    {
+      "book": "John",
+      "morph": "N-ASF",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G3384",
+      "original_script": null,
+      "transliteration": "mhtera"
+    },
+    {
+      "book": "John",
+      "morph": "ADV-I",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G4459",
+      "original_script": null,
+      "transliteration": "pwv"
+    },
+    {
+      "book": "John",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G3767",
+      "original_script": null,
+      "transliteration": "oun"
+    },
+    {
+      "book": "John",
+      "morph": "V-PAI-3S tvm=5719",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G3004",
+      "original_script": null,
+      "transliteration": "legei"
+    },
+    {
+      "book": "John",
+      "morph": "D-NSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G3778",
+      "original_script": null,
+      "transliteration": "outov"
+    },
+    {
+      "book": "John",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G3754",
+      "original_script": null,
+      "transliteration": "oti"
+    },
+    {
+      "book": "John",
+      "morph": "PREP",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 23,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ek"
+    },
+    {
+      "book": "John",
+      "morph": "T-GSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 24,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tou"
+    },
+    {
+      "book": "John",
+      "morph": "N-GSM",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 25,
+      "strongs_number": "G3772",
+      "original_script": null,
+      "transliteration": "ouranou"
+    },
+    {
+      "book": "John",
+      "morph": "V-RAI-1S tvm=5758",
+      "verse": 42,
+      "chapter": 6,
+      "language": "Greek",
+      "word_position": 26,
+      "strongs_number": "G2597",
+      "original_script": null,
+      "transliteration": "katabebhka"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2ADI-3S tvm=5633",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G1096",
+      "original_script": null,
+      "transliteration": "egeneto"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-DPF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "taiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DPF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G2250",
+      "original_script": null,
+      "transliteration": "hmeraiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G2264",
+      "original_script": null,
+      "transliteration": "hrwdou"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-GSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tou"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G935",
+      "original_script": null,
+      "transliteration": "basilewv"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-GSF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G2449",
+      "original_script": null,
+      "transliteration": "ioudaiav"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G2409",
+      "original_script": null,
+      "transliteration": "iereuv"
+    },
+    {
+      "book": "Luke",
+      "morph": "X-NSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G5100",
+      "original_script": null,
+      "transliteration": "tiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DSN",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onomati"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G2197",
+      "original_script": null,
+      "transliteration": "zacariav"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ex"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G2183",
+      "original_script": null,
+      "transliteration": "efhmeriav"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G7",
+      "original_script": null,
+      "transliteration": "abia"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "h"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G1135",
+      "original_script": null,
+      "transliteration": "gunh"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-GSM",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ek"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-GPF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "twn"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GPF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 23,
+      "strongs_number": "G2364",
+      "original_script": null,
+      "transliteration": "qugaterwn"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 24,
+      "strongs_number": "G2",
+      "original_script": null,
+      "transliteration": "aarwn"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 25,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSN",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 26,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSN",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 27,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onoma"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-GSF",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 28,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 5,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 29,
+      "strongs_number": "G1665",
+      "original_script": null,
+      "transliteration": "elisabet"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G4314",
+      "original_script": null,
+      "transliteration": "prov"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASF",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3933",
+      "original_script": null,
+      "transliteration": "parqenon"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-RPP-ASF tvm=5772",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3423",
+      "original_script": null,
+      "transliteration": "memnhsteumenhn"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DSM",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G435",
+      "original_script": null,
+      "transliteration": "andri"
+    },
+    {
+      "book": "Luke",
+      "morph": "R-DSM",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G3739",
+      "original_script": null,
+      "transliteration": "w"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSN",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onoma"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G2501",
+      "original_script": null,
+      "transliteration": "iwshf"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ex"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSM",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3624",
+      "original_script": null,
+      "transliteration": "oikou"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G1138",
+      "original_script": null,
+      "transliteration": "dabid"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSN",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSN",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onoma"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-GSF",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSF",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3933",
+      "original_script": null,
+      "transliteration": "parqenou"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 27,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3137",
+      "original_script": null,
+      "transliteration": "mariam"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AMM-2S tvm=5640",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3708",
+      "original_script": null,
+      "transliteration": "idou"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-FDI-2S tvm=5695",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G4815",
+      "original_script": null,
+      "transliteration": "sullhyh"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DSF",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G1064",
+      "original_script": null,
+      "transliteration": "gastri"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-FDI-2S tvm=5695",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G5088",
+      "original_script": null,
+      "transliteration": "texh"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASM",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uion"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-FAI-2S tvm=5692",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G2564",
+      "original_script": null,
+      "transliteration": "kaleseiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-ASN",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASN",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onoma"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-GSM",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASM",
+      "verse": 31,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G2424",
+      "original_script": null,
+      "transliteration": "ihsoun"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AAI-3S tvm=5627",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G3004",
+      "original_script": null,
+      "transliteration": "eipen"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1161",
+      "original_script": null,
+      "transliteration": "de"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3137",
+      "original_script": null,
+      "transliteration": "mariam"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G4314",
+      "original_script": null,
+      "transliteration": "prov"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-ASM",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "ton"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASM",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G32",
+      "original_script": null,
+      "transliteration": "aggelon"
+    },
+    {
+      "book": "Luke",
+      "morph": "ADV-I",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G4459",
+      "original_script": null,
+      "transliteration": "pwv"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-FDI-3S tvm=5695",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "estai"
+    },
+    {
+      "book": "Luke",
+      "morph": "D-NSN",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3778",
+      "original_script": null,
+      "transliteration": "touto"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G1893",
+      "original_script": null,
+      "transliteration": "epei"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASM",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G435",
+      "original_script": null,
+      "transliteration": "andra"
+    },
+    {
+      "book": "Luke",
+      "morph": "PRT-N",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3756",
+      "original_script": null,
+      "transliteration": "ou"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-PAI-1S tvm=5719",
+      "verse": 34,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G1097",
+      "original_script": null,
+      "transliteration": "ginwskw"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AMM-2S tvm=5640",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3708",
+      "original_script": null,
+      "transliteration": "idou"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G1665",
+      "original_script": null,
+      "transliteration": "elisabet"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "h"
+    },
+    {
+      "book": "Luke",
+      "morph": "A-NSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G4773",
+      "original_script": null,
+      "transliteration": "suggenhv"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-2GS",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G4771",
+      "original_script": null,
+      "transliteration": "sou"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-NSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "auth"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2RAP-NSF tvm=5756",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G4815",
+      "original_script": null,
+      "transliteration": "suneilhfuia"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASM",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uion"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DSN",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G1094",
+      "original_script": null,
+      "transliteration": "ghra"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-GSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authv"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "D-NSM",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3778",
+      "original_script": null,
+      "transliteration": "outov"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3376",
+      "original_script": null,
+      "transliteration": "mhn"
+    },
+    {
+      "book": "Luke",
+      "morph": "A-NSM",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G1623",
+      "original_script": null,
+      "transliteration": "ektov"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-PAI-3S tvm=5719",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "estin"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-DSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "auth"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-DSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "th"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-PPP-DSF tvm=5746",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G2564",
+      "original_script": null,
+      "transliteration": "kaloumenh"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DSF",
+      "verse": 36,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G4723",
+      "original_script": null,
+      "transliteration": "steira"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AAP-NSF tvm=5631",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G450",
+      "original_script": null,
+      "transliteration": "anastasa"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1161",
+      "original_script": null,
+      "transliteration": "de"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3137",
+      "original_script": null,
+      "transliteration": "mariam"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-DPF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "taiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DPF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G2250",
+      "original_script": null,
+      "transliteration": "hmeraiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "D-DPF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G3778",
+      "original_script": null,
+      "transliteration": "tautaiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-AOI-3S tvm=5675",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G4198",
+      "original_script": null,
+      "transliteration": "eporeuqh"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G1519",
+      "original_script": null,
+      "transliteration": "eiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-ASF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thn"
+    },
+    {
+      "book": "Luke",
+      "morph": "A-ASF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G3714",
+      "original_script": null,
+      "transliteration": "oreinhn"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3326",
+      "original_script": null,
+      "transliteration": "meta"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G4710",
+      "original_script": null,
+      "transliteration": "spoudhv"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G1519",
+      "original_script": null,
+      "transliteration": "eiv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-ASF",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G4172",
+      "original_script": null,
+      "transliteration": "polin"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSM",
+      "verse": 39,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G2448",
+      "original_script": null,
+      "transliteration": "iouda"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-AAI-3S tvm=5656",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G400",
+      "original_script": null,
+      "transliteration": "anefwnhsen"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DSF",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G5456",
+      "original_script": null,
+      "transliteration": "fwnh"
+    },
+    {
+      "book": "Luke",
+      "morph": "A-DSF",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G3173",
+      "original_script": null,
+      "transliteration": "megalh"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AAI-3S tvm=5627",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G3004",
+      "original_script": null,
+      "transliteration": "eipen"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-RPP-NSF tvm=5772",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G2127",
+      "original_script": null,
+      "transliteration": "euloghmenh"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-2NS",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G4771",
+      "original_script": null,
+      "transliteration": "su"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-DPF",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G1135",
+      "original_script": null,
+      "transliteration": "gunaixin"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-RPP-NSM tvm=5772",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G2127",
+      "original_script": null,
+      "transliteration": "euloghmenov"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSM",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G2590",
+      "original_script": null,
+      "transliteration": "karpov"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-GSF",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thv"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GSF",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G2836",
+      "original_script": null,
+      "transliteration": "koiliav"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-2GS",
+      "verse": 42,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G4771",
+      "original_script": null,
+      "transliteration": "sou"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AAP-NPM tvm=5631",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3708",
+      "original_script": null,
+      "transliteration": "idontev"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-ASM",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "auton"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2API-3P tvm=5648",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G1605",
+      "original_script": null,
+      "transliteration": "exeplaghsan"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "PREP",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G4314",
+      "original_script": null,
+      "transliteration": "prov"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-ASM",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "auton"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSF",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "h"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSF",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3384",
+      "original_script": null,
+      "transliteration": "mhthr"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-GSM",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AAI-3S tvm=5627",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G3004",
+      "original_script": null,
+      "transliteration": "eipen"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-VSN",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G5043",
+      "original_script": null,
+      "transliteration": "teknon"
+    },
+    {
+      "book": "Luke",
+      "morph": "I-ASN",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G5101",
+      "original_script": null,
+      "transliteration": "ti"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-AAI-2S tvm=5656",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G4160",
+      "original_script": null,
+      "transliteration": "epoihsav"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-1DP",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G1473",
+      "original_script": null,
+      "transliteration": "hmin"
+    },
+    {
+      "book": "Luke",
+      "morph": "ADV",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3779",
+      "original_script": null,
+      "transliteration": "outwv"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-2AMM-2S tvm=5640",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G3708",
+      "original_script": null,
+      "transliteration": "idou"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSM",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G3962",
+      "original_script": null,
+      "transliteration": "pathr"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-2GS",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G4771",
+      "original_script": null,
+      "transliteration": "sou"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-1NS-K",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G2504",
+      "original_script": null,
+      "transliteration": "kagw"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-PPP-NPM tvm=5746",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G3600",
+      "original_script": null,
+      "transliteration": "odunwmenoi"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-IAI-1P tvm=5707",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 23,
+      "strongs_number": "G2212",
+      "original_script": null,
+      "transliteration": "ezhtoumen"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-2AS",
+      "verse": 48,
+      "chapter": 2,
+      "language": "Greek",
+      "word_position": 24,
+      "strongs_number": "G4771",
+      "original_script": null,
+      "transliteration": "se"
+    },
+    {
+      "book": "Luke",
+      "morph": "CONJ",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Luke",
+      "morph": "P-NSM",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autov"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-IAI-3S tvm=5707",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "hn"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-NSM",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G2424",
+      "original_script": null,
+      "transliteration": "ihsouv"
+    },
+    {
+      "book": "Luke",
+      "morph": "ADV",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G5616",
+      "original_script": null,
+      "transliteration": "wsei"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-GPN",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G2094",
+      "original_script": null,
+      "transliteration": "etwn"
+    },
+    {
+      "book": "Luke",
+      "morph": "A-NUI",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G5144",
+      "original_script": null,
+      "transliteration": "triakonta"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-PMP-NSM tvm=5734",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G756",
+      "original_script": null,
+      "transliteration": "arcomenov"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-PAP-NSM tvm=5723",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "wn"
+    },
+    {
+      "book": "Luke",
+      "morph": "ADV",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G5613",
+      "original_script": null,
+      "transliteration": "wv"
+    },
+    {
+      "book": "Luke",
+      "morph": "V-IPI-3S tvm=5712",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3543",
+      "original_script": null,
+      "transliteration": "enomizeto"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-NSM",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uiov"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G2501",
+      "original_script": null,
+      "transliteration": "iwshf"
+    },
+    {
+      "book": "Luke",
+      "morph": "T-GSM",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tou"
+    },
+    {
+      "book": "Luke",
+      "morph": "N-PRI",
+      "verse": 23,
+      "chapter": 3,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G2242",
+      "original_script": null,
+      "transliteration": "hli"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-GSM",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1161",
+      "original_script": null,
+      "transliteration": "de"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSM",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G2424",
+      "original_script": null,
+      "transliteration": "ihsou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSM",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G5547",
+      "original_script": null,
+      "transliteration": "cristou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-NSF",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "h"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-NSF",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G1083",
+      "original_script": null,
+      "transliteration": "gennhsiv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "ADV",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G3779",
+      "original_script": null,
+      "transliteration": "outwv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-IAI-3S tvm=5707",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "hn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-APP-GSF tvm=5685",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3423",
+      "original_script": null,
+      "transliteration": "mnhsteuqeishv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G1063",
+      "original_script": null,
+      "transliteration": "gar"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-GSF",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSF",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3384",
+      "original_script": null,
+      "transliteration": "mhtrov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-GSM",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSF",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G3137",
+      "original_script": null,
+      "transliteration": "mariav"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-DSM",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "tw"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-PRI",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G2501",
+      "original_script": null,
+      "transliteration": "iwshf"
+    },
+    {
+      "book": "Matthew",
+      "morph": "ADV",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G4250",
+      "original_script": null,
+      "transliteration": "prin"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PRT",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G2228",
+      "original_script": null,
+      "transliteration": "h"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-2AAN tvm=5629",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G4905",
+      "original_script": null,
+      "transliteration": "sunelqein"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-APM",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autouv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-API-3S tvm=5681",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G2147",
+      "original_script": null,
+      "transliteration": "eureqh"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-DSF",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 23,
+      "strongs_number": "G1064",
+      "original_script": null,
+      "transliteration": "gastri"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PAP-NSF tvm=5723",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 24,
+      "strongs_number": "G2192",
+      "original_script": null,
+      "transliteration": "ecousa"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 25,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ek"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSN",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 26,
+      "strongs_number": "G4151",
+      "original_script": null,
+      "transliteration": "pneumatov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "A-GSN",
+      "verse": 18,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 27,
+      "strongs_number": "G40",
+      "original_script": null,
+      "transliteration": "agiou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-PRI",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2501",
+      "original_script": null,
+      "transliteration": "iwshf"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1161",
+      "original_script": null,
+      "transliteration": "de"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-NSM",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-NSM",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G435",
+      "original_script": null,
+      "transliteration": "anhr"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-GSF",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "A-NSM",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G1342",
+      "original_script": null,
+      "transliteration": "dikaiov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PAP-NSM tvm=5723",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "wn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PRT-N",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3361",
+      "original_script": null,
+      "transliteration": "mh"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PAP-NSM tvm=5723",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G2309",
+      "original_script": null,
+      "transliteration": "qelwn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-ASF",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-AAN tvm=5658",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3856",
+      "original_script": null,
+      "transliteration": "paradeigmatisai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-AOI-3S tvm=5675",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G1014",
+      "original_script": null,
+      "transliteration": "eboulhqh"
+    },
+    {
+      "book": "Matthew",
+      "morph": "ADV",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G2977",
+      "original_script": null,
+      "transliteration": "laqra"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-AAN tvm=5658",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G630",
+      "original_script": null,
+      "transliteration": "apolusai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-ASF",
+      "verse": 19,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "D-APN",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G3778",
+      "original_script": null,
+      "transliteration": "tauta"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G1161",
+      "original_script": null,
+      "transliteration": "de"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-GSM",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-AOP-GSM tvm=5679",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G1760",
+      "original_script": null,
+      "transliteration": "enqumhqentov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-2AMM-2S tvm=5640",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G3708",
+      "original_script": null,
+      "transliteration": "idou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-NSM",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G32",
+      "original_script": null,
+      "transliteration": "aggelov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSM",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G2962",
+      "original_script": null,
+      "transliteration": "kuriou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G2596",
+      "original_script": null,
+      "transliteration": "kat"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-OI",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G3677",
+      "original_script": null,
+      "transliteration": "onar"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-2API-3S tvm=5648",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G5316",
+      "original_script": null,
+      "transliteration": "efanh"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-DSM",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autw"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PAP-NSM tvm=5723",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3004",
+      "original_script": null,
+      "transliteration": "legwn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-PRI",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G2501",
+      "original_script": null,
+      "transliteration": "iwshf"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-NSM",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uiov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-PRI",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G1138",
+      "original_script": null,
+      "transliteration": "dabid"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PRT-N",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3361",
+      "original_script": null,
+      "transliteration": "mh"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-AOS-2S tvm=5680",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G5399",
+      "original_script": null,
+      "transliteration": "fobhqhv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-2AAN tvm=5629",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G3880",
+      "original_script": null,
+      "transliteration": "paralabein"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-PRI",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G3137",
+      "original_script": null,
+      "transliteration": "mariam"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-ASF",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "thn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-ASF",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G1135",
+      "original_script": null,
+      "transliteration": "gunaika"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-2GS",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G4771",
+      "original_script": null,
+      "transliteration": "sou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-NSN",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 23,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 24,
+      "strongs_number": "G1063",
+      "original_script": null,
+      "transliteration": "gar"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 25,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-DSF",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 26,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "auth"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-APP-NSN tvm=5685",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 27,
+      "strongs_number": "G1080",
+      "original_script": null,
+      "transliteration": "gennhqen"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 28,
+      "strongs_number": "G1537",
+      "original_script": null,
+      "transliteration": "ek"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-GSN",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 29,
+      "strongs_number": "G4151",
+      "original_script": null,
+      "transliteration": "pneumatov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PAI-3S tvm=5719",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 30,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "estin"
+    },
+    {
+      "book": "Matthew",
+      "morph": "A-GSN",
+      "verse": 20,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 31,
+      "strongs_number": "G40",
+      "original_script": null,
+      "transliteration": "agiou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-2AMM-2S tvm=5640",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G3708",
+      "original_script": null,
+      "transliteration": "idou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-NSF",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "h"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-NSF",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G3933",
+      "original_script": null,
+      "transliteration": "parqenov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G1722",
+      "original_script": null,
+      "transliteration": "en"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-DSF",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G1064",
+      "original_script": null,
+      "transliteration": "gastri"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-FAI-3S tvm=5692",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G2192",
+      "original_script": null,
+      "transliteration": "exei"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-FDI-3S tvm=5695",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G5088",
+      "original_script": null,
+      "transliteration": "texetai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-ASM",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uion"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-FAI-3P tvm=5692",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G2564",
+      "original_script": null,
+      "transliteration": "kalesousin"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-ASN",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-ASN",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onoma"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-GSM",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-PRI",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G1694",
+      "original_script": null,
+      "transliteration": "emmanouhl"
+    },
+    {
+      "book": "Matthew",
+      "morph": "R-NSN",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3739",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PAI-3S tvm=5719",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G1510",
+      "original_script": null,
+      "transliteration": "estin"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-PPP-NSN tvm=5746",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G3177",
+      "original_script": null,
+      "transliteration": "meqermhneuomenon"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PREP",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 19,
+      "strongs_number": "G3326",
+      "original_script": null,
+      "transliteration": "meq"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-1GP",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 20,
+      "strongs_number": "G1473",
+      "original_script": null,
+      "transliteration": "hmwn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-NSM",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 21,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "o"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-NSM",
+      "verse": 23,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 22,
+      "strongs_number": "G2316",
+      "original_script": null,
+      "transliteration": "qeov"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 1,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "PRT-N",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 2,
+      "strongs_number": "G3756",
+      "original_script": null,
+      "transliteration": "ouk"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-IAI-3S tvm=5707",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 3,
+      "strongs_number": "G1097",
+      "original_script": null,
+      "transliteration": "eginwsken"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-ASF",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 4,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authn"
+    },
+    {
+      "book": "Matthew",
+      "morph": "ADV",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 5,
+      "strongs_number": "G2193",
+      "original_script": null,
+      "transliteration": "ewv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "R-GSM",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 6,
+      "strongs_number": "G3739",
+      "original_script": null,
+      "transliteration": "ou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-2AAI-3S tvm=5627",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 7,
+      "strongs_number": "G5088",
+      "original_script": null,
+      "transliteration": "eteken"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-ASM",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 8,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "ton"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-ASM",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 9,
+      "strongs_number": "G5207",
+      "original_script": null,
+      "transliteration": "uion"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-GSF",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 10,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "authv"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-ASM",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 11,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "ton"
+    },
+    {
+      "book": "Matthew",
+      "morph": "A-ASM-S",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 12,
+      "strongs_number": "G4416",
+      "original_script": null,
+      "transliteration": "prwtotokon"
+    },
+    {
+      "book": "Matthew",
+      "morph": "CONJ",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 13,
+      "strongs_number": "G2532",
+      "original_script": null,
+      "transliteration": "kai"
+    },
+    {
+      "book": "Matthew",
+      "morph": "V-AAI-3S tvm=5656",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 14,
+      "strongs_number": "G2564",
+      "original_script": null,
+      "transliteration": "ekalesen"
+    },
+    {
+      "book": "Matthew",
+      "morph": "T-ASN",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 15,
+      "strongs_number": "G3588",
+      "original_script": null,
+      "transliteration": "to"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-ASN",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 16,
+      "strongs_number": "G3686",
+      "original_script": null,
+      "transliteration": "onoma"
+    },
+    {
+      "book": "Matthew",
+      "morph": "P-GSM",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 17,
+      "strongs_number": "G846",
+      "original_script": null,
+      "transliteration": "autou"
+    },
+    {
+      "book": "Matthew",
+      "morph": "N-ASM",
+      "verse": 25,
+      "chapter": 1,
+      "language": "Greek",
+      "word_position": 18,
+      "strongs_number": "G2424",
+      "original_script": null,
+      "transliteration": "ihsoun"
+    }
+  ]
+}
