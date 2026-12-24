@@ -9,7 +9,13 @@
 
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
-import { extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
+import {
+  extractAllCanonicalKjvRefs,
+  extractCanonicalKjvRefSpans,
+  normalizeCanonicalKjvRef,
+  type CanonicalKjvRefSpan,
+} from './panel_pipeline.ts';
+import { coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 
 export type LedgerSide = 'DEFENDER' | 'CHALLENGER';
 export type LinkStatus = 'STANDS' | 'NARROWED_SPARED' | 'CONCEDED' | 'UNFOOTED_L4' | 'UNREADABLE';
@@ -73,6 +79,8 @@ export interface LedgerLinkEntry {
   is_keystone?: boolean;
   reason?: string;
   layers?: FourLayers;
+  not_entered_no_layers?: boolean;
+  not_entered_reason?: string;
 }
 
 export interface LedgerAnswerCheck {
@@ -82,6 +90,8 @@ export interface LedgerAnswerCheck {
   grade: AnswerGrade;
   quoted_answer?: string;
   layers?: FourLayers;
+  not_entered_no_layers?: boolean;
+  not_entered_reason?: string;
 }
 
 export interface LedgerCollisionEntry {
@@ -96,6 +106,8 @@ export interface LedgerCollisionEntry {
   why_not_fit?: string;
   reason?: string;
   layers?: FourLayers;
+  not_entered_no_layers?: boolean;
+  not_entered_reason?: string;
 }
 
 export type StatementPoint = 'STRONGEST' | 'WEAKEST';
@@ -148,6 +160,8 @@ export interface JudgeOversightAnswer {
   why_not_fit?: string | null;
   words: string;
   layers?: FourLayers | null;
+  not_applied?: boolean;
+  not_applied_reason?: string;
 }
 
 export interface JudgeViolationAnswer {
@@ -165,6 +179,7 @@ export interface OversightPendingFinding {
   verdict: 'VETO' | 'ENFORCE_CONCEDED';
   reason: string;
   layers?: FourLayers;
+  unanswered_reason?: string;
 }
 
 export interface JudgeConcedeAnswer {
@@ -172,6 +187,8 @@ export interface JudgeConcedeAnswer {
   answer: 'AGREE' | 'OVERRIDE';
   lines?: string[];
   layers?: FourLayers;
+  not_entered_no_layers?: boolean;
+  not_entered_reason?: string;
 }
 
 export interface EnteredConcededLinkRef {
@@ -276,6 +293,7 @@ export interface PanelSeatSummary {
   seat: string;
   derived: DerivedSeatOutcome;
   removed: boolean;
+  not_counted_missing_layers?: boolean;
 }
 
 export interface PanelVerdictResult {
@@ -405,18 +423,17 @@ function extractVerseRefs(s: unknown): string[] {
   return out;
 }
 
-function countLowerLayers(layers?: FourLayers | null): number {
-  if (!layers) return 0;
-  let n = 0;
-  if (String(layers.l1 || '').trim()) n++;
-  if (String(layers.l2 || '').trim()) n++;
-  if (String(layers.l3 || '').trim()) n++;
-  return n;
-}
-
-function hasFourValidLayers(layers?: FourLayers | null): boolean {
+export function hasFourValidLayers(
+  layers?: FourLayers | null,
+  opts?: { requireLinks?: boolean },
+): boolean {
   if (!layers) return false;
-  return countLowerLayers(layers) >= 2 && Boolean(String(layers.l4 || '').trim());
+  if (countSubstantiveLowerLayers(layers) < 2) return false;
+  if (!isSubstantiveLayerValue(layers.l4, false)) return false;
+  const needLinks =
+    opts?.requireLinks !== undefined ? opts.requireLinks : judgesLeftOutLayersConsequenceEnabled();
+  if (needLinks && !hasValidLayerLinks(layers, true)) return false;
+  return true;
 }
 
 /**
@@ -1117,7 +1134,7 @@ function parseLayerLinksField(raw: unknown): string | Record<string, string> | u
     const joined = raw
       .map(x => (typeof x === 'string' ? x.trim() : ''))
       .filter(Boolean)
-      .join(' ');
+      .join('\n');
     return joined ? joined : undefined;
   }
   if (raw && typeof raw === 'object') {
@@ -1130,11 +1147,12 @@ function parseLayerLinksField(raw: unknown): string | Record<string, string> | u
         .trim()
         .replace(/^\[|\]$/g, '')
         .trim()
-        .toLowerCase();
+        .toLowerCase()
+        .replace(/^layer[\s_-]*([123])$/, 'l$1');
       if (nk === 'l1' || nk === 'l2' || nk === 'l3') {
         out[nk] = t;
-      } else if (nk) {
-        out[nk] = t;
+      } else {
+        out[k.trim()] = t;
       }
     }
     return Object.keys(out).length > 0 ? out : undefined;
@@ -2980,6 +2998,7 @@ export function deriveSeatOutcome(
   const brokenDef = new Set<string>();
   const brokenChal = new Set<string>();
   for (const c of ledger.collisions || []) {
+    if (c.not_entered_no_layers) continue;
     if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) {
       brokenDef.add(c.def_link.trim().toUpperCase());
     } else if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) {
@@ -2987,12 +3006,13 @@ export function deriveSeatOutcome(
     }
   }
 
-  // Draft 11 Part Three #8: links headed ENTERED CONCEDED stand CONCEDED on this judge's
-  // sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`).
+  // Draft 11 Part Three #8 + WALL-17676 B.1: links headed ENTERED CONCEDED stand CONCEDED on this judge's
+  // sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`);
+  // an OVERRIDE marked `not_entered_no_layers` overrides nothing, so the concede stands.
   const overriddenLinkIds = new Set<string>();
   const allConcedeAnswers = opts?.concede_answers ?? ledger.concede_answers ?? [];
   for (const ca of allConcedeAnswers) {
-    if (ca && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers) && ca.id) {
+    if (ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers) && ca.id) {
       overriddenLinkIds.add(String(ca.id).trim().toUpperCase());
     }
   }
@@ -3029,6 +3049,7 @@ export function deriveSeatOutcome(
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
         continue;
       }
+      if (l.not_entered_no_layers) continue;
       if (l.status === 'UNFOOTED_L4') {
         if (!brokenSet.has(id)) unfootedSet.add(id);
       } else if (l.status === 'CONCEDED') {
@@ -3287,6 +3308,27 @@ export function aggregatePanelOutcomes(seats: PanelSeatSummary[]): PanelVerdictR
     if (s.derived.dual_self_supported_alarm) dualAlarmSeats.push(s.seat);
   }
 
+  const uncountedMissingLayersSeats = (seats || []).filter(
+    s => s && s.removed === true && s.not_counted_missing_layers === true,
+  ).length;
+
+  // WALL-17748 S1: when a seat was left out for missing layers and the remaining 2 seats differ
+  // on Step 1 result word (Defender vs Challenger, Defender vs Underdetermined, or Challenger vs
+  // Underdetermined), panel outcome and verdict MUST be NO VERDICT.
+  if (uncountedMissingLayersSeats > 0 && n === 2 && dw < 2 && cw < 2 && uw < 2) {
+    return {
+      outcome: 'NO VERDICT',
+      panel_verdict: 'NO VERDICT',
+      panel_split: uw > 0 ? `${dw}-${cw}-${uw}` : '1-1',
+      seated_count: n,
+      defender_wins: dw,
+      challenger_wins: cw,
+      undetermined: uw,
+      dual_alarm_seats: dualAlarmSeats,
+      dual_self_supported_alarm: dualAlarmSeats.length > 0,
+    };
+  }
+
   // N3: align 2-seat HELD+BROKEN split with live governing SQL `public.derive_debate_outcome` (stages_persist.ts:1903-1959).
   if (n === 2 && heldCount === 1 && brokenCount === 1) {
     return {
@@ -3387,6 +3429,7 @@ export function renderLedgerMarkdown(
     oversightAnswers?: JudgeOversightAnswer[];
     tempLayerStatements?: TempLayerStatementSeatReport | null;
     layersSendBack?: JudgeLayersSendBackReport | null;
+    notCountedMissingLayersLine?: string | null;
   },
 ): string {
   const fmtLayers = (l?: FourLayers): string => {
@@ -3412,14 +3455,16 @@ export function renderLedgerMarkdown(
 
   const linkLines = (ledger.links || []).map(l => {
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
+    const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const tail = [l.reason, fmtLayers(l.layers)].filter(Boolean).join(' -- ');
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${tail ? ` -- ${tail}` : ''}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${tail ? ` -- ${tail}` : ''}`;
   });
 
   const ansLines = (ledger.answer_checks || []).map(a => {
+    const ne = a.not_entered_no_layers ? ` [${a.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const q = a.quoted_answer ? ` -- ANSWER: "${a.quoted_answer}"` : '';
     const lay = fmtLayers(a.layers);
-    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${q}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const colLines = (ledger.collisions || []).map(c => {
@@ -3429,11 +3474,12 @@ export function renderLedgerMarkdown(
         : c.def_link
           ? `${c.def_link} (DEFENDER)`
           : `${c.chal_link || '?'} (CHALLENGER)`;
+    const ne = c.not_entered_no_layers ? ` [${c.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const q = c.quoted_answer ? ` -- ANSWER: "${c.quoted_answer}"` : '';
     const why = c.why_not_fit ? ` -- WHY: ${c.why_not_fit}` : '';
     const rsn = c.reason ? ` -- REASON: ${c.reason}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${q}${why}${rsn}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${q}${why}${rsn}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const d = derived.def_breakdown;
@@ -3472,7 +3518,10 @@ export function renderLedgerMarkdown(
           'OVERSIGHT ANSWERS (V5)',
           ...phase2Extras.oversightAnswers.map(a => {
             const lay = fmtLayers(a.layers || undefined);
-            return `- ${a.item_id}: ${a.answer}${a.grade ? ` -> ${a.grade}` : ''}${a.words ? ` -- "${a.words}"` : ''}${lay ? ` | ${lay}` : ''}`;
+            const notAppliedTag = a.not_applied
+              ? ` [NOT APPLIED${a.not_applied_reason ? `: ${a.not_applied_reason}` : ''}]`
+              : '';
+            return `- ${a.item_id}: ${a.answer}${a.grade ? ` -> ${a.grade}` : ''}${notAppliedTag}${a.words ? ` -- "${a.words}"` : ''}${lay ? ` | ${lay}` : ''}`;
           }),
         ]
       : [];
@@ -3485,7 +3534,13 @@ export function renderLedgerMarkdown(
       ? ['', phase2Extras.judgeRecordBlock.trim()]
       : [];
 
+  const notCountedBannerLines =
+    phase2Extras?.notCountedMissingLayersLine && phase2Extras.notCountedMissingLayersLine.trim()
+      ? [phase2Extras.notCountedMissingLayersLine.trim(), '']
+      : [];
+
   return [
+    ...notCountedBannerLines,
     'DERIVED SUMMARY',
     `VERDICT: ${derived.verdict_tag}`,
     `RESULT: ${derived.result_word}`,
@@ -4155,6 +4210,11 @@ export function applyReconsiderationAndOversight(
           refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_QUOTES_MISSING`);
           continue;
         }
+        if (judgesLeftOutLayersConsequenceEnabled() && !hasFourValidLayers(ov.layers, { requireLinks: true })) {
+          refused++;
+          refusedReasons.push(`${idKey}:ENFORCE_CONCEDED_LAYERS_MISSING`);
+          continue;
+        }
       }
       if (lnk.status !== 'CONCEDED') {
         if (findingsToJudgeOnly) {
@@ -4253,11 +4313,20 @@ export function applyReconsiderationAndOversight(
   };
 }
 
+export type OversightFormInvalidKind = 'LEFT_OUT' | 'SHEET_CHECK';
+
+export interface OversightFormInvalidItem {
+  item_id: string;
+  reason: string;
+  kind: OversightFormInvalidKind;
+  code?: string;
+}
+
 export interface ApplyJudgeOversightAnswersResult {
   ledger: VerdictLedger;
   corrected_ids: string[];
   kept_ids: string[];
-  form_invalid_items: Array<{ item_id: string; reason: string }>;
+  form_invalid_items: OversightFormInvalidItem[];
   unanswered_findings: OversightPendingFinding[];
 }
 
@@ -4306,7 +4375,7 @@ export function applyJudgeOversightAnswers(
     if (k && !answerById.has(k)) answerById.set(k, a);
   }
 
-  const formInvalid: Array<{ item_id: string; reason: string }> = [];
+  const formInvalid: OversightFormInvalidItem[] = [];
   const keptIds: string[] = [];
   const unansweredFindings: OversightPendingFinding[] = [];
 
@@ -4325,9 +4394,14 @@ export function applyJudgeOversightAnswers(
       continue;
     }
     if (!hasFourValidLayers(ans.layers || undefined)) {
+      const conseqLinksMsg = judgesLeftOutLayersConsequenceEnabled()
+        ? ' and `links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision'
+        : '';
       formInvalid.push({
         item_id: finding.item_id,
-        reason: `${finding.item_id} must include valid four-layer grounding (Layers 1 to 4 with at least two lower layers).`,
+        kind: 'LEFT_OUT',
+        code: 'NO LAYERS',
+        reason: `${finding.item_id} must include valid four-layer grounding (Layers 1 to 4 with at least two lower layers${conseqLinksMsg}).`,
       });
       continue;
     }
@@ -4335,6 +4409,8 @@ export function applyJudgeOversightAnswers(
       if (!ans.words.trim()) {
         formInvalid.push({
           item_id: finding.item_id,
+          kind: 'LEFT_OUT',
+          code: 'NO WORDS',
           reason: `${finding.item_id} KEPT answer must state words answering the finding from the debate record.`,
         });
         continue;
@@ -4347,6 +4423,8 @@ export function applyJudgeOversightAnswers(
     if (!normGrade) {
       formInvalid.push({
         item_id: finding.item_id,
+        kind: 'LEFT_OUT',
+        code: 'INVALID GRADE',
         reason: `${finding.item_id} CORRECTED grade "${String(ans.grade ?? '')}" is not in the closed grade set for ${finding.kind}.`,
       });
       continue;
@@ -4354,6 +4432,8 @@ export function applyJudgeOversightAnswers(
     if (idKey === 'CK' && normGrade !== 'STANDS' && normGrade !== 'CONCEDED') {
       formInvalid.push({
         item_id: finding.item_id,
+        kind: 'LEFT_OUT',
+        code: 'INVALID KEYSTONE GRADE',
         reason: `Challenger keystone CK allows only STANDS or CONCEDED (got ${normGrade}).`,
       });
       continue;
@@ -4365,6 +4445,8 @@ export function applyJudgeOversightAnswers(
       if (!ans.pressed_verse || !ans.quoted_answer || !ans.why_not_fit) {
         formInvalid.push({
           item_id: finding.item_id,
+          kind: 'LEFT_OUT',
+          code: 'MISSING BREAK FIELDS',
           reason: `${finding.item_id} (${normGrade}) requires the pressed verse, the quoted answer, and why the answer does not fit.`,
         });
         continue;
@@ -4372,6 +4454,8 @@ export function applyJudgeOversightAnswers(
       if (hasBareMeetsWithoutRefutation(ans.why_not_fit)) {
         formInvalid.push({
           item_id: finding.item_id,
+          kind: 'LEFT_OUT',
+          code: 'UNREFUTED MEETS',
           reason: `${finding.item_id} explanation of why the answer does not fit lists MEETS: without refutation.`,
         });
         continue;
@@ -4479,7 +4563,7 @@ export function applyJudgeOversightAnswers(
         .filter(d => d.item_id.toUpperCase() === item.idKey)
         .map(d => `${d.code}: ${d.reason}`)
         .join('; ');
-      formInvalid.push({ item_id: item.finding.item_id, reason: reasons });
+      formInvalid.push({ item_id: item.finding.item_id, kind: 'SHEET_CHECK', reason: reasons });
     } else {
       keptBatch.push(item);
     }
@@ -4507,6 +4591,7 @@ export function applyJudgeOversightAnswers(
     for (const item of keptBatch) {
       formInvalid.push({
         item_id: item.finding.item_id,
+        kind: 'SHEET_CHECK',
         reason: reIntro.map(d => `${d.item_id}:${d.code}`).join('; '),
       });
     }
@@ -4675,18 +4760,23 @@ export function resolveTempLayerStatementsConfig(
   };
 }
 
-function isSubstantiveLayerValue(val: unknown): boolean {
+export function isSubstantiveLayerValue(val: unknown, isLowerLayer = true): boolean {
   const s = String(val ?? '').trim();
   if (!s) return false;
-  return !/^(?:NOT\s+LAID|NONE|N\/A|NULL|OMITTED|NO\s+VERSE)$/i.test(s);
+  if (/^[\s\-\u2013\u2014.,:;()[\]{}]+$/.test(s)) return false;
+  if (/^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED|NO\s+VERSE)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i.test(s)) {
+    return false;
+  }
+  if (isLowerLayer && /^(?:NOT\s+LAID|NO\s+VERSE)\b/i.test(s)) return false;
+  return true;
 }
 
 export function countSubstantiveLowerLayers(layers?: FourLayers | null): number {
   if (!layers) return 0;
   let n = 0;
-  if (isSubstantiveLayerValue(layers.l1)) n++;
-  if (isSubstantiveLayerValue(layers.l2)) n++;
-  if (isSubstantiveLayerValue(layers.l3)) n++;
+  if (isSubstantiveLayerValue(layers.l1, true)) n++;
+  if (isSubstantiveLayerValue(layers.l2, true)) n++;
+  if (isSubstantiveLayerValue(layers.l3, true)) n++;
   return n;
 }
 
@@ -4730,8 +4820,7 @@ export function findTempLayerStatementTargets(
   }
   if (targetKeys.size === 0) return [];
 
-  const hasValidLayers = (ly?: FourLayers | null): boolean =>
-    countSubstantiveLowerLayers(ly) >= 2 && Boolean(String(ly?.l4 || '').trim());
+  const hasValidLayers = (ly?: FourLayers | null): boolean => hasFourValidLayers(ly || undefined);
 
   const targets: TempLayerStatementTarget[] = [];
   for (const ac of ledger.answer_checks || []) {
@@ -5745,10 +5834,19 @@ export function formatTempLayerStatementsSection(
 
 export interface JudgesLayersRuleConfig {
   enabled: boolean;
+  consequence_enabled: boolean;
 }
 
 export interface JudgesLayersRuleRequestOptions {
   enabled?: boolean;
+  consequence_enabled?: boolean;
+}
+
+export function judgesLeftOutLayersConsequenceEnabled(
+  envOverride?: Record<string, string | undefined>,
+): boolean {
+  const envRaw = readTempStatementEnv('JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', envOverride);
+  return envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
 }
 
 export function resolveJudgesLayersRuleConfig(
@@ -5758,7 +5856,11 @@ export function resolveJudgesLayersRuleConfig(
   const envRaw = readTempStatementEnv('JUDGES_LAYERS_RULE_ENABLED', envOverride);
   const envEnabled = envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
   const enabled = typeof override?.enabled === 'boolean' ? override.enabled : envEnabled;
-  return { enabled };
+  const consequenceEnabled =
+    typeof override?.consequence_enabled === 'boolean'
+      ? override.consequence_enabled
+      : judgesLeftOutLayersConsequenceEnabled(envOverride);
+  return { enabled, consequence_enabled: consequenceEnabled };
 }
 
 export type JudgeLayersDefectCode =
@@ -5769,11 +5871,14 @@ export type JudgeLayersDefectCode =
   | 'L4_TOO_LONG'
   | 'MISSING_LINKS'
   | 'KJV_MISMATCH'
+  | 'KJV_EXCERPT_PARTIAL'
   | 'VERSE_NOT_IN_ROUNDS';
+
+export type JudgeLayersDecisionKind = 'link' | 'answer_check' | 'collision' | 'concede_answer';
 
 export interface JudgeLayersMissingItem {
   id: string;
-  kind: 'link' | 'answer_check' | 'collision';
+  kind: JudgeLayersDecisionKind;
   side?: LedgerSide;
   verse?: string;
   grade: string;
@@ -5783,7 +5888,8 @@ export interface JudgeLayersMissingItem {
 
 export interface JudgeLayersSendBackViolation {
   id: string;
-  kind: 'link' | 'answer_check' | 'collision';
+  kind: JudgeLayersDecisionKind;
+  side?: LedgerSide;
   grade: string;
   codes: JudgeLayersDefectCode[];
   reason: string;
@@ -5831,47 +5937,143 @@ function buildRoundVerseKeySet(rounds?: Record<string, string | null | undefined
   return keys;
 }
 
-/**
- * Checks whether `layers.links` is present and substantive.
- * Supports BOTH real model shapes observed in `layers_10call_raw_replies.json` and `sol_2call_raw_replies.json`:
- * - string shape (`Spark Run 75`): any non-empty string
- * - object shape (`Terra Run 75/77`, `Sol Run 75/77`): non-empty string for every shown substantive lower layer (`l1`/`l2`/`l3`),
- *   skipping `NOT LAID` / `NONE` / `N/A` / `NULL` / `OMITTED` / `NO VERSE`.
- */
-export function hasValidLayerLinks(layers?: FourLayers | null): boolean {
-  if (!layers || layers.links === undefined || layers.links === null) return false;
-  if (typeof layers.links === 'string') {
-    return layers.links.trim().length > 0;
-  }
-  if (typeof layers.links === 'object' && !Array.isArray(layers.links)) {
-    const lkObj = layers.links as Record<string, string>;
-    const shownKeys: Array<'l1' | 'l2' | 'l3'> = [];
-    if (isSubstantiveLayerValue(layers.l1)) shownKeys.push('l1');
-    if (isSubstantiveLayerValue(layers.l2)) shownKeys.push('l2');
-    if (isSubstantiveLayerValue(layers.l3)) shownKeys.push('l3');
-    if (shownKeys.length === 0) {
-      return Object.values(lkObj).some(v => typeof v === 'string' && v.trim().length > 0);
+function buildChecklistVerseKeySet(checklist?: CanonicalChecklist | null): Set<string> | null {
+  if (!checklist) return null;
+  const keys = new Set<string>();
+  const addText = (txt?: string | null) => {
+    if (!txt) return;
+    for (const r of extractAllCanonicalKjvRefs(expandVerseRangesInText(txt))) {
+      if (r.key) keys.add(r.key);
     }
-    return shownKeys.every(k => typeof lkObj[k] === 'string' && lkObj[k].trim().length > 0);
+  };
+  for (const pv of checklist.pressed_verses || []) addText(pv.verse);
+  for (const col of checklist.collisions || []) {
+    addText(col.verse);
+    for (const v of col.verses || []) addText(v);
+  }
+  return keys.size > 0 ? keys : null;
+}
+
+/**
+ * Checks whether `layers.links` is present and substantive (`WALL-17700 B`, `WALL-17702 A.2`,
+ * `WALL-17748 F1/F2`, `WALL-17749 #5`, `WALL-17753 #1b`).
+ * - Always rejects placeholder link values (`NOT LAID`, `NONE`, `N/A`, `NULL`, `OMITTED`) and
+ *   always returns `false` when zero substantive lower layers are shown.
+ * - Uses shared `coerceLinksToObject` (plain object, labelled string opening at head of
+ *   string/list item/sentence or anywhere with `:`, or labelled list) and requires a substantive
+ *   sentence (`>= 2` alnum chars, non-placeholder) for EVERY shown lower layer (`l1`/`l2`/`l3`).
+ * - When `strict` is false (switch OFF), unlabelled non-placeholder string links remain accepted
+ *   for backward compatibility; when `strict` is true, unlabelled prose / `"NONE"` is refused.
+ */
+export function hasValidLayerLinks(layers?: FourLayers | null, strict?: boolean): boolean {
+  if (!layers || layers.links === undefined || layers.links === null) return false;
+  const useStrict = strict !== undefined ? strict : judgesLeftOutLayersConsequenceEnabled();
+  if (!useStrict && typeof layers.links === 'string') {
+    return isSubstantiveLayerValue(layers.links, false);
+  }
+  const shownKeys: Array<'l1' | 'l2' | 'l3'> = [];
+  if (isSubstantiveLayerValue(layers.l1, true)) shownKeys.push('l1');
+  if (isSubstantiveLayerValue(layers.l2, true)) shownKeys.push('l2');
+  if (isSubstantiveLayerValue(layers.l3, true)) shownKeys.push('l3');
+  if (shownKeys.length === 0) return false;
+
+  const coerced = coerceLinksToObject(layers.links);
+  if (coerced) {
+    return shownKeys.every(k => isSubstantiveLinkValue(coerced[k] || ''));
   }
   return false;
 }
 
 export interface FindJudgeDecisionsMissingLayersOptions {
   rounds?: Record<string, string | null | undefined> | null;
+  checklist?: CanonicalChecklist | null;
   kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
   engineFaults?: string[];
   targetIds?: ReadonlySet<string> | null;
+  consequenceEnabled?: boolean;
+  includeConcedeAnswers?: boolean;
+}
+
+/**
+ * Extracts the quoted KJV text directly adjacent to a matched source citation span (e.g.
+ * `Romans 1:3-4 "<Rom 1:3> <Rom 1:4>"`, `Matt 1:20 "<Matt 1:20>"; Rom 1:3 "<Rom 1:3>"`, or
+ * `"<Matt 1:20>" (Matt 1:20)`), bounded strictly by neighboring citation spans so abbreviated
+ * book names and verse ranges never fall through to false `KJV_MISMATCH`.
+ */
+function extractAdjacentQuoteForSpan(
+  src: string,
+  span: CanonicalKjvRefSpan,
+  allSpans: CanonicalKjvRefSpan[],
+  idx: number,
+): string | null {
+  if (!src) return null;
+  const nextStart = idx + 1 < allSpans.length ? allSpans[idx + 1].start : src.length;
+  const prevEnd = idx > 0 ? allSpans[idx - 1].end : 0;
+
+  // 1) Quote immediately following the citation span (bounded by next span and newline).
+  let tail = src.slice(span.end, Math.min(nextStart, span.end + 2400));
+  const nlIdx = tail.indexOf('\n');
+  if (nlIdx >= 0) tail = tail.slice(0, nlIdx);
+  const prefixLimit = Math.min(40, tail.length);
+  let prefixStop = prefixLimit;
+  const semiBefore = tail.slice(0, prefixLimit).indexOf(';');
+  if (semiBefore >= 0) prefixStop = Math.min(prefixStop, semiBefore);
+  let qOpen = -1;
+  for (let i = 0; i < prefixStop; i++) {
+    if (tail[i] === '"' || tail[i] === '\u201C') {
+      qOpen = i;
+      break;
+    }
+  }
+  if (qOpen >= 0) {
+    const closeCh = tail[qOpen] === '\u201C' ? '\u201D' : '"';
+    let qClose = -1;
+    for (let i = qOpen + 1; i < tail.length; i++) {
+      if (tail[i] === closeCh || (closeCh === '\u201D' && tail[i] === '"')) {
+        qClose = i;
+        break;
+      }
+    }
+    if (qClose > qOpen + 4) {
+      const firstQ = tail.slice(qOpen + 1, qClose);
+      // For multi-verse ranges like `Romans 1:3-4 "<v3>" "<v4>"`, also gather any immediately
+      // following quoted verses inside the same span segment (before the next ref or `;`).
+      if (span.refs.length > 1) {
+        const chunks: string[] = [firstQ];
+        let cursor = qClose + 1;
+        while (cursor < tail.length) {
+          const rest = tail.slice(cursor);
+          const nextQM = rest.match(/^[\s,:;.\u2014\u2013-]{0,20}["\u201C]([^"\u201D\n]{4,})["\u201D]/);
+          if (!nextQM) break;
+          chunks.push(nextQM[1]);
+          cursor += nextQM[0].length;
+        }
+        return chunks.join(' ');
+      }
+      return firstQ;
+    }
+  }
+
+  // 2) Parenthetical ref immediately after quote: `"exact KJV" (Matt 1:20)`
+  const beforeStart = Math.max(prevEnd, span.start - 2400);
+  let before = src.slice(beforeStart, span.start);
+  const lastNl = before.lastIndexOf('\n');
+  if (lastNl >= 0) before = before.slice(lastNl + 1);
+  const beforeQ = before.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]\s*[\(\[]?\s*$/);
+  if (beforeQ && beforeQ[1]) return beforeQ[1];
+  return null;
 }
 
 function inspectSingleDecisionLayers(
   id: string,
-  kind: 'link' | 'answer_check' | 'collision',
+  kind: JudgeLayersDecisionKind,
   layers: FourLayers | undefined,
   opts: {
     roundVerseKeys: Set<string> | null;
+    checklistVerseKeys: Set<string> | null;
     kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
     engineFaults?: string[];
+    consequenceEnabled: boolean;
   },
 ): { codes: JudgeLayersDefectCode[]; reason: string } {
   if (!layers || typeof layers !== 'object') {
@@ -5880,6 +6082,7 @@ function inspectSingleDecisionLayers(
   const codes: JudgeLayersDefectCode[] = [];
   const reasons: string[] = [];
   const l1Raw = String(layers.l1 || '').trim();
+  const l3Raw = String(layers.l3 || '').trim();
   const l4Raw = String(layers.l4 || '').trim();
 
   if (/^NO\s+VERSE\b/i.test(l1Raw)) {
@@ -5893,18 +6096,29 @@ function inspectSingleDecisionLayers(
     reasons.push(`fewer than 2 substantive lower layers (found ${lowerCount})`);
   }
 
-  if (!l4Raw) {
+  // WALL-17700 B Bug 2: reject placeholder l4 ("NOT LAID", "NONE", "N/A", "OMITTED", etc.)
+  if (!isSubstantiveLayerValue(l4Raw, false)) {
     codes.push('MISSING_L4');
-    reasons.push('missing `l4` decision');
+    reasons.push('missing substantive `l4` decision');
   } else if (l4Raw.length > JUDGE_L4_MAX_CHARS) {
     codes.push('L4_TOO_LONG');
     reasons.push(`\`l4\` is ${l4Raw.length} chars (max ${JUDGE_L4_MAX_CHARS})`);
   }
 
-  if (!hasValidLayerLinks(layers)) {
+  if (!hasValidLayerLinks(layers, opts.consequenceEnabled)) {
     codes.push('MISSING_LINKS');
     reasons.push('missing `layers.links` sentence(s) for shown lower layers');
   }
+
+  const isVerseAllowedInRecord = (key: string): boolean => {
+    if (opts.roundVerseKeys && opts.roundVerseKeys.has(key)) return true;
+    if (opts.checklistVerseKeys && opts.checklistVerseKeys.has(key)) return true;
+    return false;
+  };
+  const hasRecordVerseSet = Boolean(
+    (opts.roundVerseKeys && opts.roundVerseKeys.size > 0) ||
+      (opts.checklistVerseKeys && opts.checklistVerseKeys.size > 0),
+  );
 
   if (l1Raw && !/^NO\s+VERSE\b/i.test(l1Raw)) {
     const l1Refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(l1Raw));
@@ -5912,40 +6126,89 @@ function inspectSingleDecisionLayers(
       codes.push('NO_VERSE_DISALLOWED');
       reasons.push('`l1` names no KJV verse');
     }
-    if (opts.roundVerseKeys && opts.roundVerseKeys.size > 0 && l1Refs.length > 0) {
-      const anyInRounds = l1Refs.some(r => opts.roundVerseKeys!.has(r.key));
-      if (!anyInRounds) {
+    // WALL-17700 B Bug 2 + WALL-17653 #2(b): check ALL verse refs in l1 (not .some()) against laid rounds or served checklist!
+    if (hasRecordVerseSet && l1Refs.length > 0) {
+      const unlaidL1 = l1Refs.filter(r => !isVerseAllowedInRecord(r.key));
+      if (unlaidL1.length > 0) {
         codes.push('VERSE_NOT_IN_ROUNDS');
-        reasons.push(`\`l1\` verse (${l1Refs[0].book} ${l1Refs[0].chapter}:${l1Refs[0].verse}) was not laid in the debate rounds`);
+        reasons.push(
+          `\`l1\` verse(s) (${unlaidL1.map(r => `${r.book} ${r.chapter}:${r.verse}`).join(', ')}) not laid in the debate rounds or checklist`,
+        );
       }
     }
+    // WALL-17700 B Bug 2: check ALL verse refs/spans in l1 against KJV (supporting verse ranges like
+    // `Romans 1:3-4 "<v3> <v4>"` and abbreviated multi-ref books like `Matt 1:20 "..."; Rom 1:3 "..."`).
     if (opts.kjvCheckFn && l1Refs.length > 0) {
-      const allRefStrings = l1Refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
-      const refStr = allRefStrings[0];
+      const refSpans = extractCanonicalKjvRefSpans(l1Raw);
       const hasQuotes = /["\u201C][^"\u201D]{4,}["\u201D]/.test(l1Raw);
-      let quote = hasQuotes ? extractAdjacentQuoteForRef(l1Raw, refStr, allRefStrings) : null;
-      // Commit 6 (WALL-17511 #3(b), #5778 BUG 3, WALL-17520 #3(a)):
-      // (1) When prose or "NOT LAID" / "Quoted excerpt:" sits >40 chars between refStr and the quoted
-      //     excerpt (Terra's Run 78 form), still read the quote so partial excerpts cannot bypass the
-      //     whole-verse KJV check.
-      // (2) When l1 names a verse and NO quotation can be read at all (bare ref, paraphrase, or
-      //     unquoted disclaimer), ALWAYS record KJV_MISMATCH.
-      if (!quote && hasQuotes) {
-        quote = l1Raw.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]/)?.[1] || null;
-      }
-      if (quote) {
-        const chk = opts.kjvCheckFn(refStr, `"${quote}"`, true);
-        if (chk === 'ENGINE_FAULT') {
+      let anyMismatch = false;
+      let anyPartialExcerpt = false;
+      const checkRefQuote = (refExpr: string, quote: string | null): void => {
+        if (!quote) {
+          anyMismatch = true;
+          reasons.push(`\`l1\` must quote the verse as the KJV gives it: ${refExpr}`);
+          return;
+        }
+        const chkWhole = opts.kjvCheckFn!(refExpr, `"${quote}"`, true);
+        if (chkWhole === 'ENGINE_FAULT') {
           opts.engineFaults?.push(
-            `[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- LAYERS_SENDBACK ${kind} ${id} (${refStr}) skipped KJV penalty due to engine/DB fault]`,
+            `[AUDIT: KJV_HYDRATE_ENGINE_FAULT -- LAYERS_SENDBACK ${kind} ${id} (${refExpr}) skipped KJV penalty due to engine/DB fault]`,
           );
-        } else if (chk === false || chk === 'MISMATCH') {
-          codes.push('KJV_MISMATCH');
-          reasons.push(`\`l1\` must be the whole verse as the KJV gives it: ${refStr}`);
+        } else if (chkWhole === false || chkWhole === 'MISMATCH') {
+          // WALL-17653 #2(b): distinguish an exact partial excerpt (which passes wholeVerse=false
+          // and is completed by code when consequenceEnabled) from an altered/fabricated quote.
+          const chkExcerpt = opts.kjvCheckFn!(refExpr, `"${quote}"`, false);
+          if (chkExcerpt === 'OK' || chkExcerpt === true) {
+            if (opts.consequenceEnabled) {
+              anyPartialExcerpt = true;
+            } else {
+              anyMismatch = true;
+              reasons.push(`\`l1\` must be the whole verse as the KJV gives it: ${refExpr}`);
+            }
+          } else {
+            anyMismatch = true;
+            reasons.push(`\`l1\` quote does not match exact 1611 KJV for ${refExpr}`);
+          }
+        }
+      };
+
+      if (refSpans.length > 0) {
+        for (let si = 0; si < refSpans.length; si++) {
+          const sp = refSpans[si];
+          let quote = hasQuotes ? extractAdjacentQuoteForSpan(l1Raw, sp, refSpans, si) : null;
+          if (!quote && hasQuotes && refSpans.length === 1) {
+            quote = l1Raw.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]/)?.[1] || null;
+          }
+          checkRefQuote(sp.canonicalExpr, quote);
         }
       } else {
-        codes.push('KJV_MISMATCH');
-        reasons.push(`\`l1\` must be the whole verse as the KJV gives it: ${refStr}`);
+        const allRefStrings = l1Refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
+        for (const refStr of allRefStrings) {
+          let quote = hasQuotes ? extractAdjacentQuoteForRef(l1Raw, refStr, allRefStrings) : null;
+          if (!quote && hasQuotes && allRefStrings.length === 1) {
+            quote = l1Raw.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]/)?.[1] || null;
+          }
+          checkRefQuote(refStr, quote);
+        }
+      }
+      if (anyMismatch) codes.push('KJV_MISMATCH');
+      else if (anyPartialExcerpt) {
+        codes.push('KJV_EXCERPT_PARTIAL');
+        reasons.push('`l1` gave an exact partial excerpt (not whole verse)');
+      }
+    }
+  }
+
+  // WALL-17700 B Bug 2 + WALL-17653 #2(b): check ALL verse refs in substantive l3 against laid rounds/checklist!
+  if (hasRecordVerseSet && isSubstantiveLayerValue(l3Raw, true)) {
+    const l3Refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(l3Raw));
+    if (l3Refs.length > 0) {
+      const unlaidL3 = l3Refs.filter(r => !isVerseAllowedInRecord(r.key));
+      if (unlaidL3.length > 0) {
+        if (!codes.includes('VERSE_NOT_IN_ROUNDS')) codes.push('VERSE_NOT_IN_ROUNDS');
+        reasons.push(
+          `\`l3\` verse(s) (${unlaidL3.map(r => `${r.book} ${r.chapter}:${r.verse}`).join(', ')}) not laid in the debate rounds or checklist`,
+        );
       }
     }
   }
@@ -5954,29 +6217,44 @@ function inspectSingleDecisionLayers(
 }
 
 /**
- * Inspects EVERY judge decision across `links[]`, `answer_checks[]`, and `collisions[]` and returns
- * each decision missing required layers (`l1..l4`, >=2 lower layers, `l4 <= 240`, no `NO VERSE` on
- * judge grades, KJV/round check) OR missing `layers.links` sentences.
+ * Inspects EVERY judge decision across `links[]`, `answer_checks[]`, `collisions[]`, and (when
+ * `includeConcedeAnswers` / `consequenceEnabled` is true) `concede_answers[]` (named `"CONCEDE <id>"`
+ * per `WALL-17676 B.2/B.3`). NO exemption for `UNANSWERED` (`WALL-17697 #4`, `WALL-17700 A.2`).
  */
 export function findJudgeDecisionsMissingLayers(
   ledger: VerdictLedger | null | undefined,
   opts?: FindJudgeDecisionsMissingLayersOptions,
 ): JudgeLayersMissingItem[] {
   if (!ledger) return [];
+  const consequenceEnabled =
+    opts?.consequenceEnabled !== undefined ? opts.consequenceEnabled : judgesLeftOutLayersConsequenceEnabled();
+  const includeConcedeAnswers =
+    opts?.includeConcedeAnswers !== undefined ? opts.includeConcedeAnswers : consequenceEnabled;
   const roundVerseKeys = buildRoundVerseKeySet(opts?.rounds);
+  const checklistVerseKeys = buildChecklistVerseKeySet(opts?.checklist);
   const targetFilter = opts?.targetIds ?? null;
   const checkCtx = {
     roundVerseKeys,
+    checklistVerseKeys,
     kjvCheckFn: opts?.kjvCheckFn,
     engineFaults: opts?.engineFaults,
+    consequenceEnabled,
   };
   const missing: JudgeLayersMissingItem[] = [];
+
+  // WALL-17748 S3: `L4_TOO_LONG` alone IS sent back once, while `applyJudgesLeftOutLayersConsequence`
+  // filters strictly to `BLOCKING_JUDGE_LAYER_DEFECT_CODES` so `L4_TOO_LONG` alone is NEVER `NOT ENTERED`.
+  // `KJV_EXCERPT_PARTIAL` alone stays auto-completed by code without a send-back.
+  const hasActionableCodes = (codes: JudgeLayersMissingItem['codes']): boolean =>
+    consequenceEnabled
+      ? codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c) || c === 'L4_TOO_LONG')
+      : codes.length > 0;
 
   for (const l of ledger.links || []) {
     const idUp = String(l.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
     const res = inspectSingleDecisionLayers(l.id, 'link', l.layers, checkCtx);
-    if (res.codes.length > 0) {
+    if (hasActionableCodes(res.codes)) {
       missing.push({
         id: l.id,
         kind: 'link',
@@ -5992,7 +6270,7 @@ export function findJudgeDecisionsMissingLayers(
     const idUp = String(ac.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
     const res = inspectSingleDecisionLayers(ac.id, 'answer_check', ac.layers, checkCtx);
-    if (res.codes.length > 0) {
+    if (hasActionableCodes(res.codes)) {
       missing.push({
         id: ac.id,
         kind: 'answer_check',
@@ -6009,7 +6287,7 @@ export function findJudgeDecisionsMissingLayers(
     const idUp = String(col.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
     const res = inspectSingleDecisionLayers(col.id, 'collision', col.layers, checkCtx);
-    if (res.codes.length > 0) {
+    if (hasActionableCodes(res.codes)) {
       missing.push({
         id: col.id,
         kind: 'collision',
@@ -6022,13 +6300,35 @@ export function findJudgeDecisionsMissingLayers(
     }
   }
 
+  if (includeConcedeAnswers) {
+    for (const ca of ledger.concede_answers || []) {
+      const rawId = String(ca.id || '').trim().toUpperCase();
+      if (!rawId) continue;
+      const sendBackId = `CONCEDE ${rawId}`;
+      if (targetFilter && !targetFilter.has(sendBackId)) continue;
+      const side: LedgerSide = /^C/i.test(rawId) ? 'CHALLENGER' : 'DEFENDER';
+      const res = inspectSingleDecisionLayers(sendBackId, 'concede_answer', ca.layers, checkCtx);
+      if (hasActionableCodes(res.codes)) {
+        missing.push({
+          id: sendBackId,
+          kind: 'concede_answer',
+          side,
+          grade: ca.answer,
+          codes: res.codes,
+          reason: res.reason,
+        });
+      }
+    }
+  }
+
   return missing;
 }
 
 /**
  * Parses a judge's per-ID layers send-back reply, extracting ONLY `layers` keyed by uppercased ID.
- * Accepts either `{"items":[{"id":"V1","layers":{...}}]}` or full-ledger arrays (`links`, `answer_checks`,
- * `collisions`). Strictly ignores any `status`/`grade` fields so a judge's vote is NEVER altered.
+ * Accepts either `{"items":[{"id":"V1","layers":{...}},{"id":"CONCEDE D2","layers":{...}}]}` or
+ * full-ledger arrays (`links`, `answer_checks`, `collisions`, `concede_answers`).
+ * Strictly ignores any `status`/`grade`/`answer` fields so a judge's vote is NEVER altered.
  */
 export function parseJudgeLayersSendBackReply(raw: string | null | undefined): Map<string, FourLayers> {
   const out = new Map<string, FourLayers>();
@@ -6049,13 +6349,16 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
     return out;
   }
 
-  const collectArray = (arr: unknown) => {
+  const collectArray = (arr: unknown, prefixConcede = false) => {
     if (!Array.isArray(arr)) return;
     for (const rawItem of arr) {
       if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
       const it = rawItem as Record<string, unknown>;
-      const idUp = String(it.id || '').trim().toUpperCase();
+      let idUp = String(it.id || '').trim().toUpperCase().replace(/\s+/g, ' ');
       if (!idUp) continue;
+      if (prefixConcede && !idUp.startsWith('CONCEDE ')) {
+        idUp = `CONCEDE ${idUp}`;
+      }
       const lyObj =
         it.layers && typeof it.layers === 'object' && !Array.isArray(it.layers)
           ? (it.layers as Record<string, unknown>)
@@ -6070,18 +6373,17 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
     }
   };
 
-  collectArray(obj.items);
-  collectArray(obj.links);
-  collectArray(obj.answer_checks);
-  collectArray(obj.collisions);
+  collectArray(obj.items, false);
+  collectArray(obj.links, false);
+  collectArray(obj.answer_checks, false);
+  collectArray(obj.collisions, false);
+  collectArray(obj.concede_answers, true);
   return out;
 }
 
 /**
  * Merges returned per-ID `layers` from the single send-back onto the judge's ledger WITHOUT EVER
- * altering, flipping, or overriding ANY `status`, `grade`, or derived vote field (`WALL-17360 #5(b)`).
- * Any target ID still missing valid layers/`links` after the single send-back stays as the judge's
- * vote and is recorded in `report.violations`.
+ * altering, flipping, or overriding ANY `status`, `grade`, `answer`, or derived vote field (`WALL-17360 #5(b)`).
  */
 export function applyJudgeLayersSendBackReply(params: {
   seat: string;
@@ -6089,27 +6391,28 @@ export function applyJudgeLayersSendBackReply(params: {
   missingItems: JudgeLayersMissingItem[];
   rawReply: string;
   rounds?: Record<string, string | null | undefined> | null;
+  checklist?: CanonicalChecklist | null;
   kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
   engineFaults?: string[];
   error?: string | null;
+  consequenceEnabled?: boolean;
+  isSecondJudging?: boolean;
 }): { ledger: VerdictLedger; report: JudgeLayersSendBackReport } {
   const working = JSON.parse(JSON.stringify(params.ledger)) as VerdictLedger;
   const targetIds = params.missingItems.map(m => m.id);
-  const targetIdSet = new Set(targetIds.map(id => id.trim().toUpperCase()));
+  const targetIdSet = new Set(targetIds.map(id => id.trim().toUpperCase().replace(/\s+/g, ' ')));
   const returned = params.error ? new Map<string, FourLayers>() : parseJudgeLayersSendBackReply(params.rawReply);
+  const consequenceEnabled =
+    params.consequenceEnabled !== undefined ? params.consequenceEnabled : judgesLeftOutLayersConsequenceEnabled();
 
-  const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers): FourLayers => {
-    // Preserve any existing valid fields only if the incoming object omitted them; incoming wins where provided.
-    const merged: FourLayers = {
-      ...(existing || {}),
-      ...(incoming.l1 !== undefined ? { l1: incoming.l1 } : {}),
-      ...(incoming.l2 !== undefined ? { l2: incoming.l2 } : {}),
-      ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
-      ...(incoming.links !== undefined ? { links: incoming.links } : {}),
-      ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
-    };
-    return merged;
-  };
+  const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers): FourLayers => ({
+    ...(existing || {}),
+    ...(incoming.l1 !== undefined ? { l1: incoming.l1 } : {}),
+    ...(incoming.l2 !== undefined ? { l2: incoming.l2 } : {}),
+    ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
+    ...(incoming.links !== undefined ? { links: incoming.links } : {}),
+    ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
+  });
 
   for (const l of working.links || []) {
     const idUp = l.id.trim().toUpperCase();
@@ -6129,19 +6432,29 @@ export function applyJudgeLayersSendBackReply(params: {
     const inc = returned.get(idUp);
     if (inc) col.layers = mergeEntryLayers(col.layers, inc);
   }
+  for (const ca of working.concede_answers || []) {
+    const sendBackId = `CONCEDE ${String(ca.id || '').trim().toUpperCase()}`;
+    if (!targetIdSet.has(sendBackId)) continue;
+    const inc = returned.get(sendBackId);
+    if (inc) ca.layers = mergeEntryLayers(ca.layers, inc);
+  }
 
   const remaining = findJudgeDecisionsMissingLayers(working, {
     rounds: params.rounds,
+    checklist: params.checklist,
     kjvCheckFn: params.kjvCheckFn,
     engineFaults: params.engineFaults,
     targetIds: targetIdSet,
+    consequenceEnabled,
+    includeConcedeAnswers: consequenceEnabled || targetIds.some(id => /^CONCEDE\s+/i.test(id)),
   });
-  const remainingSet = new Set(remaining.map(r => r.id.trim().toUpperCase()));
-  const filledIds = targetIds.filter(id => !remainingSet.has(id.trim().toUpperCase()));
+  const remainingSet = new Set(remaining.map(r => r.id.trim().toUpperCase().replace(/\s+/g, ' ')));
+  const filledIds = targetIds.filter(id => !remainingSet.has(id.trim().toUpperCase().replace(/\s+/g, ' ')));
   const stillMissingIds = remaining.map(r => r.id);
   const violations: JudgeLayersSendBackViolation[] = remaining.map(r => ({
     id: r.id,
     kind: r.kind,
+    ...(r.side ? { side: r.side } : {}),
     grade: r.grade,
     codes: r.codes,
     reason: r.reason,
@@ -6158,7 +6471,184 @@ export function applyJudgeLayersSendBackReply(params: {
       violations,
       raw_reply: params.rawReply || '',
       ...(params.error ? { error: params.error } : {}),
+      ...(params.isSecondJudging ? { is_second_judging: true } : {}),
     },
+  };
+}
+
+/**
+ * Blocking defect codes that make a judge ruling `NOT ENTERED: NO LAYERS` under `WALL-17653 #2(b)`.
+ * Explicitly excludes `L4_TOO_LONG` alone and `KJV_EXCERPT_PARTIAL` (exact excerpt completed by code).
+ */
+export const BLOCKING_JUDGE_LAYER_DEFECT_CODES = new Set<JudgeLayersDefectCode>([
+  'MISSING_LAYERS',
+  'NO_VERSE_DISALLOWED',
+  'MISSING_TWO_LOWER_LAYERS',
+  'MISSING_L4',
+  'MISSING_LINKS',
+  'VERSE_NOT_IN_ROUNDS',
+  'KJV_MISMATCH',
+]);
+
+/**
+ * `WALL-17653 #2(b)`: completes exact partial KJV excerpts in `layers.l1` from `kjvMap` while
+ * NEVER altering a misquoted/fabricated verse (only completes when `kjvCheckFn(ref, quote, false) === 'OK'`).
+ */
+export function completeExactKjvExcerptsInLedger(
+  ledger: VerdictLedger,
+  kjvMap?: Map<string, string> | null,
+  kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome,
+): VerdictLedger {
+  if (!kjvMap || kjvMap.size === 0 || !kjvCheckFn) return ledger;
+  const kjvLower = new Map<string, string>();
+  for (const [k, v] of kjvMap.entries()) {
+    kjvLower.set(String(k).trim().toLowerCase(), String(v || '').trim());
+  }
+  const completeLayers = (ly?: FourLayers): FourLayers | undefined => {
+    if (!ly || !ly.l1) return ly;
+    const l1Raw = String(ly.l1).trim();
+    const refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(l1Raw));
+    if (refs.length !== 1) return ly;
+    const r = refs[0];
+    const refStr = `${r.book} ${r.chapter}:${r.verse}`;
+    const pipeKey = `${r.book}|${r.chapter}|${r.verse}`.toLowerCase();
+    const fullVerse = kjvLower.get(r.key) || kjvLower.get(pipeKey);
+    if (!fullVerse) return ly;
+    const quoteM = l1Raw.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]/);
+    if (!quoteM) return ly;
+    const q = quoteM[1];
+    if (kjvCheckFn(refStr, `"${q}"`, true) === 'OK') return ly;
+    if (kjvCheckFn(refStr, `"${q}"`, false) !== 'OK') return ly; // NEVER alter a misquoted verse!
+    return { ...ly, l1: `${refStr} "${fullVerse}"` };
+  };
+  const next = JSON.parse(JSON.stringify(ledger)) as VerdictLedger;
+  for (const l of next.links || []) if (l.layers) l.layers = completeLayers(l.layers);
+  for (const ac of next.answer_checks || []) if (ac.layers) ac.layers = completeLayers(ac.layers);
+  for (const col of next.collisions || []) if (col.layers) col.layers = completeLayers(col.layers);
+  for (const ca of next.concede_answers || []) if (ca.layers) ca.layers = completeLayers(ca.layers);
+  return next;
+}
+
+export interface JudgesLeftOutLayersConsequenceResult {
+  ledger: VerdictLedger;
+  derived: DerivedSeatOutcome;
+  notEnteredItems: JudgeLayersMissingItem[];
+  defNotEnteredIds: string[];
+  chalNotEnteredIds: string[];
+  notCountedLine: string | null;
+}
+
+/**
+ * `WALL-17653 #2(b),(d),(f)` + `WALL-17676 B.1`:
+ * After a seat's single layers send-back, completes any exact partial KJV excerpts, marks every
+ * decision still having blocking missing/invalid layers as `NOT ENTERED: NO LAYERS` (counting for
+ * neither side; an unentered `OVERRIDE` overrides nothing so the concede stands; an unentered
+ * `AGREE` changes nothing), and computes ONE fresh `deriveSeatOutcome` from the entered rulings.
+ */
+export function applyJudgesLeftOutLayersConsequence(params: {
+  ledger: VerdictLedger;
+  rounds?: Record<string, string | null | undefined> | null;
+  checklist?: CanonicalChecklist | null;
+  kjvMap?: Map<string, string> | null;
+  kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome;
+  engineFaults?: string[];
+  deriveOpts?: DeriveSeatOptions;
+}): JudgesLeftOutLayersConsequenceResult {
+  const completed = completeExactKjvExcerptsInLedger(params.ledger, params.kjvMap, params.kjvCheckFn);
+  const working = JSON.parse(JSON.stringify(completed)) as VerdictLedger;
+
+  // Clear any prior flags before computing the authoritative single-pass state.
+  for (const l of working.links || []) {
+    delete l.not_entered_no_layers;
+    delete l.not_entered_reason;
+  }
+  for (const ac of working.answer_checks || []) {
+    delete ac.not_entered_no_layers;
+    delete ac.not_entered_reason;
+  }
+  for (const col of working.collisions || []) {
+    delete col.not_entered_no_layers;
+    delete col.not_entered_reason;
+  }
+  for (const ca of working.concede_answers || []) {
+    delete ca.not_entered_no_layers;
+    delete ca.not_entered_reason;
+  }
+
+  const allDefects = findJudgeDecisionsMissingLayers(working, {
+    rounds: params.rounds,
+    checklist: params.checklist,
+    kjvCheckFn: params.kjvCheckFn,
+    engineFaults: params.engineFaults,
+    consequenceEnabled: true,
+    includeConcedeAnswers: true,
+  });
+  const blocking = allDefects.filter(m => m.codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c)));
+  const blockingByKey = new Map<string, JudgeLayersMissingItem>();
+  for (const m of blocking) {
+    blockingByKey.set(`${m.kind}:${m.id.trim().toUpperCase()}`, m);
+  }
+
+  working.links = (working.links || []).map(l =>
+    blockingByKey.has(`link:${l.id.trim().toUpperCase()}`)
+      ? { ...l, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      : l,
+  );
+  working.answer_checks = (working.answer_checks || []).map(ac =>
+    blockingByKey.has(`answer_check:${ac.id.trim().toUpperCase()}`)
+      ? { ...ac, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      : ac,
+  );
+  working.collisions = (working.collisions || []).map(col =>
+    blockingByKey.has(`collision:${col.id.trim().toUpperCase()}`)
+      ? { ...col, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      : col,
+  );
+  if (Array.isArray(working.concede_answers)) {
+    working.concede_answers = working.concede_answers.map(ca => {
+      const key = `concede_answer:CONCEDE ${String(ca.id || '').trim().toUpperCase()}`;
+      return blockingByKey.has(key)
+        ? { ...ca, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+        : ca;
+    });
+  }
+
+  const defNotEnteredIds: string[] = [];
+  const chalNotEnteredIds: string[] = [];
+  const otherNotEnteredIds: string[] = [];
+  for (const m of blocking) {
+    let side = m.side;
+    if (!side && m.kind === 'collision') {
+      const idUp = m.id.trim().toUpperCase();
+      const col = (working.collisions || []).find(c => c.id.trim().toUpperCase() === idUp);
+      const chkCol = (params.checklist?.collisions || []).find(c => String(c.id || '').trim().toUpperCase() === idUp);
+      if (col?.target_side) side = col.target_side;
+      else if (chkCol?.target_side) side = chkCol.target_side;
+      else if (col?.def_link && !col?.chal_link) side = 'DEFENDER';
+      else if (col?.chal_link && !col?.def_link) side = 'CHALLENGER';
+    }
+    if (side === 'DEFENDER') defNotEnteredIds.push(m.id);
+    else if (side === 'CHALLENGER') chalNotEnteredIds.push(m.id);
+    else otherNotEnteredIds.push(m.id);
+  }
+
+  let notCountedLine: string | null = null;
+  if (blocking.length > 0) {
+    const sideParts: string[] = [];
+    if (defNotEnteredIds.length > 0) sideParts.push(`DEFENDER: ${defNotEnteredIds.join(', ')}`);
+    if (chalNotEnteredIds.length > 0) sideParts.push(`CHALLENGER: ${chalNotEnteredIds.join(', ')}`);
+    if (otherNotEnteredIds.length > 0) sideParts.push(`OTHER: ${otherNotEnteredIds.join(', ')}`);
+    notCountedLine = `NOT COUNTED: ${blocking.length} RULINGS WITHOUT LAYERS: ${sideParts.join(' | ')}`;
+  }
+
+  const derived = deriveSeatOutcome(working, params.deriveOpts);
+  return {
+    ledger: working,
+    derived,
+    notEnteredItems: blocking,
+    defNotEnteredIds,
+    chalNotEnteredIds,
+    notCountedLine,
   };
 }
 
@@ -6178,8 +6668,22 @@ function resolveFinalGradeForLayersViolation(
   } else if (v.kind === 'collision') {
     const hit = (finalLedger.collisions || []).find(c => String(c.id || '').trim().toUpperCase() === idUp);
     if (hit?.grade) return hit.grade;
+  } else if (v.kind === 'concede_answer') {
+    const bare = idUp.replace(/^CONCEDE\s+/i, '');
+    const hit = (finalLedger.concede_answers || []).find(ca => String(ca.id || '').trim().toUpperCase() === bare);
+    if (hit?.answer) return hit.answer;
   }
   return v.grade;
+}
+
+export function countNotEnteredNoLayers(ledger: VerdictLedger | null | undefined): number {
+  if (!ledger) return 0;
+  let n = 0;
+  for (const l of ledger.links || []) if (l.not_entered_no_layers === true) n++;
+  for (const ac of ledger.answer_checks || []) if (ac.not_entered_no_layers === true) n++;
+  for (const c of ledger.collisions || []) if (c.not_entered_no_layers === true) n++;
+  for (const ca of ledger.concede_answers || []) if (ca.not_entered_no_layers === true) n++;
+  return n;
 }
 
 export function formatJudgeLayersSendBackSection(

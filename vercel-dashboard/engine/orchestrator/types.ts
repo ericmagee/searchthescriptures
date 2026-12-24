@@ -83,6 +83,7 @@ export type StageId =
   | 'PANEL_STATEMENT_RETRY'
   | 'PANEL_DASHBOARD_SIGNOFF_RETRY'
   | 'PANEL_LAYERS_SENDBACK'
+  | 'PANEL_LAYERS_SECOND_JUDGING'
   | 'PANEL_TEMP_LAYER_STATEMENTS'
   | 'ENFORCERS'
   | 'SENDBACK_REREAD_GATE'
@@ -427,6 +428,12 @@ export interface JudgeSeatOutcome {
   temp_layer_statements?: TempLayerStatementSeatReport | null;
   /** Single per-ID missing-layers/`links` send-back report (`layers_rule_w1_d4.md`, strictly vote-preserving). */
   layers_sendback?: JudgeLayersSendBackReport | null;
+  /** Judges' left-out-layers consequence (`WALL-17653`, default OFF): whole-debate second judging & non-count fields. */
+  second_judging_used?: boolean;
+  first_judging_sheet?: string | null;
+  not_counted_missing_layers?: boolean;
+  not_counted_missing_layers_line?: string | null;
+  layers_sendback_held?: boolean;
   /** Commit 7 (`exit_interview_w1_d3.md`): post-verdict judge exit interview record (never alters votes/grades). */
   exit_interview?: JudgeExitInterviewRecord | null;
 }
@@ -575,6 +582,7 @@ export interface ActiveAlternatePassState {
     | 'STEP2_DONE'
     | 'ALT_P6_DONE'
     | 'ALT_V2'
+    | 'ALT_LAYERS_SENDBACK_DONE'
     | 'ALT_LAYERS_DONE'
     | 'STMT_DONE'
     | 'RECON_DONE'

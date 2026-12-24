@@ -17,6 +17,8 @@ export interface PanelSeatScoreInput {
   /** Optional raw judgment text carrying `[AUDIT v61: ENGINE RESULT ... BROKEN LINES ...]` & `KEYSTONE:`. */
   raw_text?: string | null;
   removed?: boolean;
+  /** True when the seat was removed specifically for unlayered rulings after second judging (`WALL-17653 #2(f)`). */
+  not_counted_missing_layers?: boolean;
 }
 
 export interface ScorePanelInput {
@@ -24,6 +26,8 @@ export interface ScorePanelInput {
   judgments: PanelSeatScoreInput[];
   /** Optional expected number of panel seats (default: `Math.min(3, judgments.length)`). */
   expected_panel_size?: number;
+  /** Optional explicit count of seats not counted due to missing layers (`WALL-17653 #2(f)`). */
+  uncounted_missing_layers_seats?: number;
   /** Optional confirmed closing contradiction / conceded-ground forfeit sides (`pkgCFO`: `'DEFENDER' | 'CHALLENGER'`). */
   cfo_sides?: string[] | null;
   /** Optional KJV citation check payload (`{ unavailable?: boolean, items?: Array<{ side?, load_bearing?, status? }> }`). */
@@ -271,6 +275,12 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
       : Math.min(3, input.judgments.length);
   const uncountedPanelSeats =
     removedCount > 0 ? Math.max(0, expectedPanelSize - seated.length) : 0;
+  const uncountedMissingLayersSeats = Math.max(
+    typeof input.uncounted_missing_layers_seats === 'number' && Number.isFinite(input.uncounted_missing_layers_seats)
+      ? Math.max(0, Math.floor(input.uncounted_missing_layers_seats))
+      : 0,
+    input.judgments.filter(j => j && j.removed === true && j.not_counted_missing_layers === true).length,
+  );
   const counts: Record<string, number> = { HELD: 0, PARTIAL: 0, BROKEN: 0, OTHER: 0 };
   const flags: SeatConsistencyFlag[] = [];
   let defConceded = 0;
@@ -354,7 +364,15 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     }
     const uw = nc - dw - cw;
 
-    if (counts.HELD >= maj) {
+    // WALL-17748 S1: when a seat was left out for missing layers and the remaining 2 seated judges
+    // differ on their Step 1 result word (Defender vs Challenger, Defender vs Underdetermined, or
+    // Challenger vs Underdetermined), panel outcome and verdict MUST be NO VERDICT.
+    if (uncountedMissingLayersSeats > 0 && nc === 2 && dw < 2 && cw < 2 && uw < 2) {
+      isTwoSeatContested = true;
+      panel_verdict = 'NO VERDICT';
+      outcome = 'NO VERDICT';
+      panel_split = uw > 0 ? `${dw}-${cw}-${uw}${removedSuffix}` : `1-1${removedSuffix}`;
+    } else if (counts.HELD >= maj) {
       panel_verdict = 'HELD';
     } else if (counts.BROKEN >= maj) {
       panel_verdict = 'BROKEN';
@@ -426,8 +444,9 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     }
   } else if (seated.length === 1) {
     // Live derive_debate_outcome parity: 1 seated judge is below 2-seat quorum -> UNGRADED / UNGRADED -- REVIEW
-    panel_verdict = 'UNGRADED';
-    outcome = 'UNGRADED \u2014 REVIEW';
+    // When a seat was not counted for left-out layers (`WALL-17653 #2(f)`), <2 seated is NO VERDICT.
+    panel_verdict = uncountedMissingLayersSeats > 0 ? 'NO VERDICT' : 'UNGRADED';
+    outcome = uncountedMissingLayersSeats > 0 ? 'NO VERDICT' : 'UNGRADED \u2014 REVIEW';
     panel_split = `1-0${removedSuffix}`;
   }
 

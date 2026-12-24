@@ -34,6 +34,7 @@ import {
   stagePanelExitInterview,
   stagePanelJudging,
   stagePanelJudgingCall2,
+  stagePanelLayersSecondJudging,
   stagePanelLayersSendBack,
   stagePanelOversightAnswers,
   stagePanelP6Audit,
@@ -119,6 +120,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PANEL_STATEMENT_RETRY',
   'PANEL_DASHBOARD_SIGNOFF_RETRY',
   'PANEL_LAYERS_SENDBACK',
+  'PANEL_LAYERS_SECOND_JUDGING',
   'PANEL_TEMP_LAYER_STATEMENTS',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
@@ -429,6 +431,9 @@ export async function stepDebate(
           break;
         case 'PANEL_LAYERS_SENDBACK':
           next = await stagePanelLayersSendBack(cp, transports);
+          break;
+        case 'PANEL_LAYERS_SECOND_JUDGING':
+          next = await stagePanelLayersSecondJudging(cp, transports);
           break;
         case 'PANEL_TEMP_LAYER_STATEMENTS':
           next = await stagePanelTempLayerStatements(cp, transports);

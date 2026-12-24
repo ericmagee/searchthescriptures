@@ -1735,6 +1735,70 @@ export function e4lCanonDbBook(raw: string): string | null {
   return E4L_CANON_DB_BOOKS[canon] || null;
 }
 
+export interface CanonicalKjvRefSpan {
+  raw: string;
+  start: number;
+  end: number;
+  book: string;
+  chapter: number;
+  canonicalExpr: string;
+  refs: Array<{ book: string; chapter: number; verse: number; key: string }>;
+}
+
+/**
+ * Extracts source-ordered canonical KJV reference spans (preserving raw source offsets,
+ * abbreviated book names like `Matt 1:20` / `Rom 1:3`, and ranges like `Romans 1:3-4`)
+ * so callers can match each citation span to its adjacent quotation accurately.
+ */
+export function extractCanonicalKjvRefSpans(text: string): CanonicalKjvRefSpan[] {
+  const out: CanonicalKjvRefSpan[] = [];
+  const src = String(text || '');
+  if (!src) return out;
+  E4L_VERSE_REF_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = E4L_VERSE_REF_RE.exec(src)) !== null) {
+    const dbBook = e4lCanonDbBook(m[1]);
+    if (!dbBook) continue;
+    const ch = Number(m[2]);
+    const vStart = Number(m[3]);
+    const vEnd = m[4] ? Number(m[4]) : vStart;
+    if (!Number.isInteger(ch) || ch < 1 || !Number.isInteger(vStart) || vStart < 1) continue;
+    const refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+    const seen = new Set<string>();
+    const addVerse = (v: number): void => {
+      if (!Number.isInteger(v) || v < 1) return;
+      const key = `${dbBook.toLowerCase()} ${ch}:${v}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      refs.push({ book: dbBook, chapter: ch, verse: v, key });
+    };
+    const hi = Math.min(vEnd, vStart + 30);
+    for (let v = vStart; v <= hi; v++) addVerse(v);
+    if (m[5]) {
+      for (const tok of m[5].split(',')) {
+        const rm = tok.trim().match(/^(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?$/);
+        if (!rm) continue;
+        const a = Number(rm[1]);
+        const b = rm[2] ? Math.min(Number(rm[2]), a + 30) : a;
+        for (let v = a; v <= b; v++) addVerse(v);
+      }
+    }
+    if (refs.length === 0) continue;
+    const tailMatch = m[0].match(/(\d{1,3}:\d{1,3}[\s\d,\-\u2013]*)$/);
+    const tailSpec = tailMatch ? tailMatch[1].trim() : `${ch}:${vStart}`;
+    out.push({
+      raw: m[0],
+      start: m.index,
+      end: m.index + m[0].length,
+      book: dbBook,
+      chapter: ch,
+      canonicalExpr: `${dbBook} ${tailSpec}`,
+      refs,
+    });
+  }
+  return out;
+}
+
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`, `WALL-16031 3c`): extracts ALL canonical 80-book 1611 KJV +
  * Apocrypha `Book Ch:V` refs directly from arbitrary text (including untagged JSON strings,
@@ -7755,6 +7819,44 @@ export interface AlternateMergeResult {
   deduped_enforcer_log: EnforcerLogEntry[];
 }
 
+export interface PrimaryAlternatePairing {
+  primarySeated: JudgeSeatOutcome[];
+  primaryRemoved: JudgeSeatOutcome[];
+  altsReplacing: JudgeSeatOutcome[];
+  replacedPrimary: JudgeSeatOutcome[];
+  unreplacedPrimary: JudgeSeatOutcome[];
+  seated: JudgeSeatOutcome[];
+}
+
+/**
+ * Pair seated alternates strictly 1:1 with removed PRIMARY panel seats eligible for
+ * alternate replacement (`not_counted_missing_layers !== true`, `WALL-17791 R2`).
+ * Seats left out for missing layers are NEVER replaced by alternates and always stay
+ * in `unreplacedPrimary` regardless of primary seat order.
+ */
+export function pairPrimaryRemovedWithAlternates(
+  primaryJudgments: JudgeSeatOutcome[],
+  altSeated: JudgeSeatOutcome[],
+): PrimaryAlternatePairing {
+  const primarySeated = (primaryJudgments || []).filter(j => !j.removed);
+  const primaryRemoved = (primaryJudgments || []).filter(j => j.removed);
+  const replaceableRemoved = primaryRemoved.filter(j => j.not_counted_missing_layers !== true);
+  const leftOutRemoved = primaryRemoved.filter(j => j.not_counted_missing_layers === true);
+  const replacedCount = Math.min((altSeated || []).length, replaceableRemoved.length, 2);
+  const altsReplacing = (altSeated || []).slice(0, replacedCount);
+  const replacedPrimary = replaceableRemoved.slice(0, replacedCount);
+  const unreplacedPrimary = [...leftOutRemoved, ...replaceableRemoved.slice(replacedCount)];
+  const seated = [...primarySeated, ...altsReplacing].slice(0, 3);
+  return {
+    primarySeated,
+    primaryRemoved,
+    altsReplacing,
+    replacedPrimary,
+    unreplacedPrimary,
+    seated,
+  };
+}
+
 /**
  * Exact Rev 50 Alternate Merge + enforcer_log >=2000-char prompt/reply deduplication
  * (matches scratch/ts_phase6_panel_spec.md §3.3 & §3.5).
@@ -7766,15 +7868,10 @@ export function runAlternateMerge(
   allLogs: EnforcerLogEntry[],
   alt3Judgments: JudgeSeatOutcome[] = [],
 ): AlternateMergeResult {
-  const primarySeated = panelJudgments.filter(j => !j.removed);
-  const primaryRemoved = panelJudgments.filter(j => j.removed);
   const allAlts = [...alt1Judgments, ...alt2Judgments, ...alt3Judgments];
   const altsSeated = allAlts.filter(j => !j.removed);
-  const replacedCount = Math.min(altsSeated.length, primaryRemoved.length, 2);
-  const altsReplacing = altsSeated.slice(0, replacedCount);
-  const replacedPrimary = primaryRemoved.slice(0, replacedCount);
-  const unreplacedPrimary = primaryRemoved.slice(replacedCount);
-  const seated = [...primarySeated, ...altsReplacing].slice(0, 3);
+  const { altsReplacing, replacedPrimary, unreplacedPrimary, seated } =
+    pairPrimaryRemovedWithAlternates(panelJudgments, altsSeated);
   const removed = [...panelJudgments, ...allAlts].filter(j => j.removed);
 
   const alternatesPayload: AlternateMergeResult['alternates_payload'] = [];

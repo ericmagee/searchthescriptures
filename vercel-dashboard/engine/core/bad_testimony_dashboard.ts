@@ -12,6 +12,8 @@ import {
 import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
+  hasFourValidLayers,
+  judgesLeftOutLayersConsequenceEnabled,
   parseLayersRecord,
   validateJudgeStatement,
   type CanonicalChecklist,
@@ -8028,11 +8030,17 @@ export function validateConcedeAnswersVsAcknowledgment(
       (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
       (ly?.l3?.trim() ? 1 : 0);
     const concedeMaxL4 = role === 'judge' ? JUDGE_L4_MAX_CHARS : L4_MAX_CHARS;
-    if (!ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > concedeMaxL4) {
+    const conseqRequireLinks = role === 'judge' && judgesLeftOutLayersConsequenceEnabled();
+    const layersOk = conseqRequireLinks
+      ? hasFourValidLayers(ly, { requireLinks: true }) && Boolean(ly?.l4?.trim()) && ly!.l4.trim().length <= concedeMaxL4
+      : Boolean(ly?.l1?.trim() && ly?.l4?.trim() && lowerCount >= 2 && ly.l4.trim().length <= concedeMaxL4);
+    if (!layersOk) {
       defects.push({
         link_id: idUp,
         code: 'MISSING_CONCEDE_LAYERS',
-        reason: `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most ${concedeMaxL4} characters).`,
+        reason: conseqRequireLinks
+          ? `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers, \`links\`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision, and Layer 4 at most ${concedeMaxL4} characters).`
+          : `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most ${concedeMaxL4} characters).`,
       });
     }
 
@@ -8697,6 +8705,7 @@ export function checkJudgeCodeViolations(params: {
 
   // 6) Unanswered Final Oversight V5 findings (Commitment 9)
   for (const uf of params.unansweredOversightFindings || []) {
+    const reasonSuffix = uf.unanswered_reason ? ` (${uf.unanswered_reason})` : '';
     out.push({
       num: nextNum++,
       seat: params.seat,
@@ -8704,9 +8713,13 @@ export function checkJudgeCodeViolations(params: {
       kind: 'unanswered_oversight_finding',
       commitment: 9,
       commitment_sentence: COMMITMENT_9_SENTENCE,
-      own_words: `(no answer to Final Oversight finding on ${uf.item_id})`,
-      what_it_did: `left Final Oversight finding on ${uf.item_id} unanswered`,
-      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => uf.item_id),
+      own_words: uf.unanswered_reason
+        ? `(refused answer to Final Oversight finding on ${uf.item_id}: ${uf.unanswered_reason})`
+        : `(no answer to Final Oversight finding on ${uf.item_id})`,
+      what_it_did: `left Final Oversight finding on ${uf.item_id} unanswered${reasonSuffix}`,
+      why_breaks_rule:
+        V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => uf.item_id) +
+        (uf.unanswered_reason ? ` Reason: ${uf.unanswered_reason}.` : ''),
       layers: uf.layers || null,
       item_id: uf.item_id,
       judge_action: 'DID NOT ANSWER',
@@ -9166,6 +9179,8 @@ export interface StudentBadTestimonyReportPayload {
   unnumbered_l2_added?: UnnumberedL2AddedWord[];
   exit_interviews?: Record<string, string>;
   exit_interview_notice?: string;
+  /** WALL-17748 F4: display-only 1st judging sheet (NEVER stored inside `verdict_raw` / `raw_text`). */
+  first_judging_sheets?: Record<string, string>;
 }
 
 function formatStudentClassPhrase(cls: BadTestimonyClass): string {
@@ -9584,11 +9599,23 @@ export function buildStudentBadTestimonyReportJson(
 
   const exitInterviewsBySeat: Record<string, string> = {};
   for (const j of activeSeats) {
-    if (!j.seat || !j.exit_interview) continue;
-    const formatted = formatJudgeExitInterviewSection(j.exit_interview);
-    if (formatted) exitInterviewsBySeat[j.seat] = formatted;
+    if (!j.seat) continue;
+    if (j.exit_interview) {
+      const formatted = formatJudgeExitInterviewSection(j.exit_interview);
+      if (formatted) exitInterviewsBySeat[j.seat] = formatted;
+    }
+  }
+  const firstJudgingSheetsBySeat: Record<string, string> = {};
+  for (const j of seatOutcomes || []) {
+    if (!j || !j.seat) continue;
+    const rawFirstSheet = (j as { first_judging_sheet?: string | null }).first_judging_sheet;
+    if (typeof rawFirstSheet === 'string' && rawFirstSheet.trim()) {
+      firstJudgingSheetsBySeat[j.seat] =
+        'FIRST JUDGING SHEET, NOT COUNTED\n\n' + rawFirstSheet.trim();
+    }
   }
   const hasExitInterviews = Object.keys(exitInterviewsBySeat).length > 0;
+  const hasFirstJudgingSheets = Object.keys(firstJudgingSheetsBySeat).length > 0;
   const exitNotice = String(exitInterviewSummary?.notice || '').trim();
 
   return {
@@ -9598,6 +9625,7 @@ export function buildStudentBadTestimonyReportJson(
     reading_notes: readingNotes,
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     ...(hasExitInterviews ? { exit_interviews: exitInterviewsBySeat } : {}),
+    ...(hasFirstJudgingSheets ? { first_judging_sheets: firstJudgingSheetsBySeat } : {}),
     ...(exitNotice ? { exit_interview_notice: exitNotice } : {}),
   };
 }
