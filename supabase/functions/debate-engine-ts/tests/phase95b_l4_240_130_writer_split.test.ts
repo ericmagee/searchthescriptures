@@ -30,6 +30,7 @@ import {
   runDeterministicCureAudit,
 } from '../core/panel_cure_audit.ts';
 import { checkEnforcerFourLayerSubstance } from '../core/panel_pipeline.ts';
+import { JUDGE_L4_CHECKER_LINE, readersLayersRuleEnabled } from '../core/readers_layers_rule.ts';
 import {
   toPlainEnglishV3Fault,
   validateConcedeAnswersVsAcknowledgment,
@@ -350,11 +351,26 @@ test('P95b-3 (W4 Test b + C2 + C4): Central Enforcer, Final Oversight, and Enfor
       text.includes(L4_MAX_CHARS_RULE),
       `${name} must include "${L4_MAX_CHARS_RULE}"`,
     );
-    assert.equal(
-      /\b240\b/.test(text),
-      false,
-      `${name} must NOT contain "240" as its own L4 limit`,
-    );
+    const checkerLineAllowed =
+      readersLayersRuleEnabled() &&
+      (name === 'buildCentralEnforcerMessages' || name === 'buildFinalOversightMessages');
+    if (checkerLineAllowed) {
+      assert.ok(
+        text.includes(JUDGE_L4_CHECKER_LINE),
+        `${name} must include "${JUDGE_L4_CHECKER_LINE}" when layers switch is ON`,
+      );
+      assert.equal(
+        /\b240\b/.test(text.split(JUDGE_L4_CHECKER_LINE).join('')),
+        false,
+        `${name} must NOT contain "240" anywhere outside JUDGE_L4_CHECKER_LINE`,
+      );
+    } else {
+      assert.equal(
+        /\b240\b/.test(text),
+        false,
+        `${name} must NOT contain "240" as its own L4 limit`,
+      );
+    }
   }
 
   // W4 C2: Central Enforcer explicit JSON cap line stays 130

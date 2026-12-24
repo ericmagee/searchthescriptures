@@ -15,6 +15,11 @@ import {
 } from '../core/cure.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import {
+  applyReadersLayersRule,
+  ENFORCER_L2_SPEC_LINE,
+  readersLayersRuleEnabled,
+} from '../core/readers_layers_rule.ts';
+import {
   buildCloseRoundInlineNotes,
   buildCountListNote,
   buildLinkRoundFormNote,
@@ -93,16 +98,23 @@ export const JUDGE_FOUR_LAYER_CORE =
   '[L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
   JUDGE_L4_MAX_CHARS_RULE;
 
-const normalizeCloseEnforcerFourLayerPrompt = (txt: string): string =>
-  txt
+const normalizeCloseEnforcerFourLayerPrompt = (txt: string): string => {
+  const l2Part = readersLayersRuleEnabled()
+    ? ENFORCER_L2_SPEC_LINE
+    : "[L2] Hebrew/Greek & Strong's when at issue";
+  const l2Form = readersLayersRuleEnabled()
+    ? '[L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID>'
+    : "[L2] <word (Strong's) when at issue>";
+  return txt
     .replace(
       'plus a grounded one-sentence statement explaining why both cannot be true or why they can',
-      'plus a grounded four-layer proof from the quoted debate record ONLY ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] distinct supporting KJV verses, at most 6 verses MAX | [L4] L4 field length MAX is 130 char.; Layers 1 to 3 are there only to justify Layer 4; Layer 4 does not justify Layer 1.)',
+      `plus a grounded four-layer proof from the quoted debate record ONLY ([L1] one KJV verse quoted verbatim | ${l2Part} | [L3] distinct supporting KJV verses, at most 6 verses MAX | [L4] L4 field length MAX is 130 char.; Layers 1 to 3 are there only to justify Layer 4; Layer 4 does not justify Layer 1.)`,
     )
     .replace(
       '-- <one sentence: why both cannot be true, or why they can>',
-      '-- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>',
+      `-- [L1] <one Book Ch:V> "<exact KJV words>" | ${l2Form} | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>`,
     );
+};
 
 /**
  * Idempotently injects `ENFORCER_FOUR_LAYER_CORE` into the leading `system` message of any
@@ -1833,37 +1845,40 @@ export function buildCentralEnforcerMessages(
   const schemaLine = p2Concede
     ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
-  const sysText = [
-    ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
-    JUDGE_ENFORCER_OPERATOR_MANTRA,
-    '',
-    ENFORCER_FOUR_LAYER_CORE,
-    '',
-    COMPREHENSION_LINE,
-    'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
-    '1. Test substantive 4-layer soundness (`[L1]` primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses, `[L4]` inference from >=2 lower layers). The `[L4] <= 130` char cap and `[L3] <= 6 MAX` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check `UNFOOTED_L4` or `MISSES` for combatant `[L4]` character length or `[L3]` count. Never mark a link `NARROWED_SPARED` while breaking that same link in a collision.',
-    '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
-    '2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link. A `MISSES` grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and never valid; NEVER grade `MISSES` or a collision break by treating the opposing side\'s contested `[L4]` reading as bare `[L1]` text, and apply the identical scrutiny to Defender and Challenger alike.',
-    '3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare Commitment 15 flip or count-only label without a textual break is NOT a break).',
-    '4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.',
-    '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.',
-    '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
-    '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
-    ...(p2Concede
-      ? [
-          '5d. ' + PHASE2_B1_BAD_TESTIMONY_RULE + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
-          '5e. ' + buildPhase2B3RuleText('central_enforcer'),
-        ]
-      : []),
-    '6. STRICT ALLOWED GRADES BY `kind` (never mix enums across kinds):',
-    '   - `kind: "link"`: `STANDS | NARROWED_SPARED | CONCEDED | UNFOOTED_L4`',
-    '   - `kind: "answer_check"`: `MEETS | MISSES | UNANSWERED` (NEVER emit `UNDERDETERMINED` on an `answer_check`)',
-    '   - `kind: "collision"`: `STANDS | DEFENDER_LINK_BROKEN | CHALLENGER_LINK_BROKEN | UNDERDETERMINED`',
-    '',
-    'RETURN STRICT JSON AND NOTHING ELSE:',
-    schemaLine,
-    ...(grantsListsBlock && grantsListsBlock.trim() ? ['', 'NEUTRAL RECORD REPORTS:', grantsListsBlock.trim()] : []),
-  ].join('\n');
+  const sysText = applyReadersLayersRule(
+    [
+      ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
+      JUDGE_ENFORCER_OPERATOR_MANTRA,
+      '',
+      ENFORCER_FOUR_LAYER_CORE,
+      '',
+      COMPREHENSION_LINE,
+      'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
+      '1. Test substantive 4-layer soundness (`[L1]` primary KJV verse, `[L2]` Hebrew/Greek when at issue, `[L3]` distinct supporting KJV verses, `[L4]` inference from >=2 lower layers). The `[L4] <= 130` char cap and `[L3] <= 6 MAX` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check `UNFOOTED_L4` or `MISSES` for combatant `[L4]` character length or `[L3]` count. Never mark a link `NARROWED_SPARED` while breaking that same link in a collision.',
+      '   - ' + WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+      '2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link. A `MISSES` grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and never valid; NEVER grade `MISSES` or a collision break by treating the opposing side\'s contested `[L4]` reading as bare `[L1]` text, and apply the identical scrutiny to Defender and Challenger alike.',
+      '3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare Commitment 15 flip or count-only label without a textual break is NOT a break).',
+      '4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.',
+      '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.',
+      '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
+      '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
+      ...(p2Concede
+        ? [
+            '5d. ' + PHASE2_B1_BAD_TESTIMONY_RULE + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
+            '5e. ' + buildPhase2B3RuleText('central_enforcer'),
+          ]
+        : []),
+      '6. STRICT ALLOWED GRADES BY `kind` (never mix enums across kinds):',
+      '   - `kind: "link"`: `STANDS | NARROWED_SPARED | CONCEDED | UNFOOTED_L4`',
+      '   - `kind: "answer_check"`: `MEETS | MISSES | UNANSWERED` (NEVER emit `UNDERDETERMINED` on an `answer_check`)',
+      '   - `kind: "collision"`: `STANDS | DEFENDER_LINK_BROKEN | CHALLENGER_LINK_BROKEN | UNDERDETERMINED`',
+      '',
+      'RETURN STRICT JSON AND NOTHING ELSE:',
+      schemaLine,
+      ...(grantsListsBlock && grantsListsBlock.trim() ? ['', 'NEUTRAL RECORD REPORTS:', grantsListsBlock.trim()] : []),
+    ].join('\n'),
+    'CENTRAL_ENFORCER',
+  );
 
   const userText = [
     'SHARED CANONICAL CHECKLIST:',
@@ -2056,7 +2071,7 @@ export function buildFinalOversightMessages(
   ];
 
   const finalSysLines = p2Viol ? applyPhase2V5OversightEdits(baseSysLines) : baseSysLines;
-  const sysText = finalSysLines.join('\n');
+  const sysText = applyReadersLayersRule(finalSysLines.join('\n'), 'OVERSIGHT');
 
   const userLines: string[] = [
     `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,

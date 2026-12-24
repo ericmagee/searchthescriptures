@@ -1131,7 +1131,7 @@ function parseLayerLinksField(raw: unknown): string | Record<string, string> | u
   return undefined;
 }
 
-function parseLayersRecord(raw: unknown): FourLayers | undefined {
+export function parseLayersRecord(raw: unknown): FourLayers | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
   const l1 = readStatementLayerField(r, '1');

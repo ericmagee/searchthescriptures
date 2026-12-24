@@ -13,6 +13,7 @@ import {
   extractOrder7KeystoneRefs,
   formatDashboardPartABlock,
   formatOrder7ReaderLayersLine,
+  getEffectiveReaderPosturePrompt,
   ORDER7_KEYSTONE_ROW_NOT_FOUND,
   ORDER7_KEYSTONE_ROWS_HEADING,
   ORDER7_L1_VERSE_CODE_PREFIX,
@@ -37,6 +38,7 @@ import {
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from '../orchestrator/stages_dashboard.ts';
+import { readersLayersRuleEnabled } from '../core/readers_layers_rule.ts';
 import type { CanonicalChecklist, JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
 import type {
   DebateCheckpoint,
@@ -361,9 +363,16 @@ test('O7-2 (W4 #2a + 4a/4b/4f): dual terra-C/terra-D posture signing (isolated),
   assert.equal(seenCalls.filter(c => c.seat === 'terra-C').length, 3);
   assert.equal(seenCalls.filter(c => c.seat === 'terra-D').length, 3);
   assert.ok(seenCalls.every(c => c.model === 'gpt-6.1-terra'));
+  const expectedPostureMd5 = crypto
+    .createHash('md5')
+    .update(getEffectiveReaderPosturePrompt(), 'utf8')
+    .digest('hex');
+  if (!readersLayersRuleEnabled()) {
+    assert.equal(expectedPostureMd5, '2015730a0f9d452e448b4f4780f0e7e1');
+  }
   assert.ok(
-    seenCalls.filter(c => !c.stage.startsWith('ACCEPT_')).every(c => c.postureMd5 === '2015730a0f9d452e448b4f4780f0e7e1'),
-    'Every SORT/KEYSTONE call must send exact 59-NL posture Draft 6 verbatim',
+    seenCalls.filter(c => !c.stage.startsWith('ACCEPT_')).every(c => c.postureMd5 === expectedPostureMd5),
+    'Every SORT/KEYSTONE call must send exact effective reader posture verbatim',
   );
 
   // Sort layers persisted in stored record

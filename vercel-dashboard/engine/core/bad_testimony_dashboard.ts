@@ -3,9 +3,11 @@ import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import { applyReadersLayersRule, readersLayersRuleEnabled } from './readers_layers_rule.ts';
 import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
+  parseLayersRecord,
   validateJudgeStatement,
   type CanonicalChecklist,
   type EnteredConcededLinkRef,
@@ -317,7 +319,7 @@ export function checkReaderPostureReply(rawText: string): {
 /**
  * Prepends the training-ban line (WALL-17113 2(a)) and comprehension line
  * for both Dashboard readers (`btd_backup` / Luna 6.0 and `btd_admin` / GLM)
- * across P1-P6, leaving shared prompt constants untouched (WALL-17475 A).
+ * across P1-P6, leaving shared prompt constants untouched (WALL-17342 #2, WALL-17470, WALL-17475 A).
  */
 export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): string {
   const base = String(baseSystemPrompt || '');
@@ -328,8 +330,17 @@ export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): stri
 }
 
 /**
+ * Returns the active Reader Posture prompt (`WALL-17493 #3`):
+ * - Switch OFF (`READERS_ENFORCERS_LAYERS_RULE_ENABLED` unset/false): byte-identical `READER_POSTURE_D6_PROMPT`.
+ * - Switch ON: appends `, and give the layers of your decision.` to the end of line 2.
+ */
+export function getEffectiveReaderPosturePrompt(enabled = readersLayersRuleEnabled()): string {
+  return applyReadersLayersRule(READER_POSTURE_D6_PROMPT, 'READER_POSTURE', enabled);
+}
+
+/**
  * Injects signed Reader Posture Draft 6 turns (`[user, assistant]`) after `messages[0]`
- * when accepted, or prepends the full `READER_POSTURE_D6_PROMPT` at the head of the
+ * when accepted, or prepends the full effective reader posture at the head of the
  * reader's system prompt when signing failed, was refused, or is absent (6c111f5af s3(3)).
  */
 export function injectReaderPostureMessages(
@@ -352,14 +363,15 @@ export function injectReaderPostureMessages(
       return [...turns, ...messages];
     }
   }
+  const posturePrompt = getEffectiveReaderPosturePrompt();
   if (messages.length > 0 && messages[0].role === 'system') {
     const sys = String(messages[0].content || '');
-    const withHead = sys.includes(READER_POSTURE_D6_PROMPT)
+    const withHead = sys.includes(posturePrompt)
       ? sys
-      : `${READER_POSTURE_D6_PROMPT}\n\n${sys}`;
+      : `${posturePrompt}\n\n${sys}`;
     return [{ ...messages[0], content: withHead }, ...messages.slice(1)];
   }
-  return [{ role: 'system', content: READER_POSTURE_D6_PROMPT }, ...messages];
+  return [{ role: 'system', content: posturePrompt }, ...messages];
 }
 
 export function recordReaderPostureFallbackWarning(
@@ -481,6 +493,7 @@ export interface BadTestimonyEntry {
   curing_quote: string | null;
   card: BadTestimonyClaimCard;
   reason: string;
+  layers?: FourLayers | null;
   step1_idx?: number;
   orig_step1_idx?: number | null;
   from_missed_class1_flag_id?: string | null;
@@ -622,6 +635,7 @@ export interface BadTestimonyBackupAuditFlag {
   suggested_curing_quote: string | null;
   explanation: string;
   evidence_verified: boolean;
+  layers?: FourLayers | null;
 }
 
 export interface BadTestimonySendBackDecision {
@@ -629,6 +643,7 @@ export interface BadTestimonySendBackDecision {
   action: 'KEEP' | 'REVISE' | 'WITHDRAW';
   rationale: string;
   updated_entry: Record<string, unknown> | null;
+  layers?: FourLayers | null;
 }
 
 export interface BadTestimonyMissedClass1Decision {
@@ -636,6 +651,7 @@ export interface BadTestimonyMissedClass1Decision {
   action: 'ACCEPT' | 'REJECT';
   rationale: string;
   accepted_entry: Record<string, unknown> | null;
+  layers?: FourLayers | null;
 }
 
 export interface BadTestimonyAttemptRecord {
@@ -667,6 +683,8 @@ export interface BadTestimonyCallRecord {
   parsed_count: number | null;
   error: string | null;
   repair_note?: string | null;
+  /** Record only (WALL-17470): decisions of this reply that did not carry their layers. */
+  decisions_without_layers?: string[];
 }
 
 export interface Order7FourLayers {
@@ -2988,6 +3006,7 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       response_quote: typeof r.response_quote === 'string' && r.response_quote.trim() ? r.response_quote.trim() : null,
       carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
       why: typeof r.why === 'string' ? r.why.trim() : '',
+      ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
     });
   }
   return out;
@@ -3629,6 +3648,7 @@ export function validateCardsDeterministic(
         establishment: String(c.establishment),
       },
       reason: effectiveReason,
+      ...(parseLayersRecord(e.layers) ? { layers: parseLayersRecord(e.layers) } : {}),
       step1_idx: idx,
       orig_step1_idx: origStep1Idx,
       ...(typeof e.from_missed_class1_flag_id === 'string'
@@ -5473,6 +5493,7 @@ export interface Phase2P5ResponseItem {
   response_quote: string | null;
   carries: string | null;
   why: string;
+  layers?: FourLayers | null;
 }
 
 export interface Phase2KeystoneConcedeDecision {
@@ -7289,6 +7310,7 @@ export interface Phase2ViolationStatement {
   call1_settled?: boolean;
   oversight_verdict?: 'UPHELD' | 'NOT UPHELD' | null;
   oversight_reason?: string | null;
+  oversight_layers?: FourLayers | null;
 }
 
 export interface Phase2OversightViolationReview {
@@ -7296,6 +7318,7 @@ export interface Phase2OversightViolationReview {
   num: number;
   verdict: 'UPHELD' | 'NOT UPHELD';
   reason: string;
+  layers?: FourLayers | null;
 }
 
 export interface Phase2P6AuditItem {
@@ -7307,6 +7330,7 @@ export interface Phase2P6AuditItem {
   taken_back: 'YES' | 'NO' | null;
   passed_over: 'YES' | 'NO' | null;
   unanswered: 'YES' | 'NO' | null;
+  layers?: FourLayers | null;
 }
 
 export interface Phase2P6ViolationDraft {
@@ -7331,10 +7355,13 @@ export interface Phase2P6ViolationDraft {
 export interface Phase2P6AuditReply {
   items: Phase2P6AuditItem[];
   unequal: 'YES' | 'NO';
+  unequal_layers?: FourLayers | null;
   nearer_line: string | null;
   outside: 'YES' | 'NO';
+  outside_layers?: FourLayers | null;
   outside_quote: string | null;
   taken_as_given: 'YES' | 'NO';
+  taken_as_given_layers?: FourLayers | null;
   taken_quote: string | null;
   violations: Phase2P6ViolationDraft[];
 }
@@ -8630,6 +8657,30 @@ export function formatViolationStatementV1(v: Phase2ViolationStatement): string 
   if (v.oversight_verdict === 'NOT UPHELD') {
     lines.push(`FINAL OVERSIGHT: NOT UPHELD -- ${v.oversight_reason || ''}`);
   }
+  if (
+    v.oversight_layers &&
+    (v.oversight_layers.l1 ||
+      v.oversight_layers.l2 ||
+      v.oversight_layers.l3 ||
+      v.oversight_layers.links ||
+      v.oversight_layers.l4)
+  ) {
+    const lk = v.oversight_layers.links;
+    const linksStr =
+      typeof lk === 'string'
+        ? lk.trim()
+        : lk && typeof lk === 'object'
+          ? Object.entries(lk)
+              .filter(([, val]) => typeof val === 'string' && val.trim().length > 0)
+              .map(([k, val]) => `${k}: ${val.trim()}`)
+              .join('; ')
+          : '';
+    lines.push(
+      `FINAL OVERSIGHT LAYERS: [L1] ${v.oversight_layers.l1 || 'NOT LAID'} [L2] ${v.oversight_layers.l2 || 'NOT LAID'} [L3] ${v.oversight_layers.l3 || 'NOT LAID'}` +
+        (linksStr ? ` [LINKS] ${linksStr}` : '') +
+        ` [L4] ${v.oversight_layers.l4 || 'NOT LAID'}`,
+    );
+  }
   return lines.join('\n');
 }
 
@@ -8753,6 +8804,7 @@ export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase
           const point: 'STRONGEST' | 'WEAKEST' = String(r.point || '').toUpperCase().startsWith('STRONG')
             ? 'STRONGEST'
             : 'WEAKEST';
+          const itemLayers = parseLayersRecord(r.layers);
           return {
             side,
             point,
@@ -8762,6 +8814,7 @@ export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase
             taken_back: ynNull(r.taken_back),
             passed_over: ynNull(r.passed_over),
             unanswered: ynNull(r.unanswered),
+            ...(itemLayers ? { layers: itemLayers } : {}),
           };
         })
     : [];
@@ -8783,17 +8836,7 @@ export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase
         .map(x => {
           const r = x as Record<string, unknown>;
           const kind = String(r.kind || '').trim().toLowerCase() as Phase2P6ViolationDraft['kind'];
-          const lyRaw = r.layers && typeof r.layers === 'object' && !Array.isArray(r.layers)
-            ? (r.layers as Record<string, unknown>)
-            : null;
-          const layers: FourLayers | null = lyRaw
-            ? {
-                ...(typeof lyRaw.l1 === 'string' && lyRaw.l1.trim() ? { l1: lyRaw.l1.trim() } : {}),
-                ...(typeof lyRaw.l2 === 'string' && lyRaw.l2.trim() ? { l2: lyRaw.l2.trim() } : {}),
-                ...(typeof lyRaw.l3 === 'string' && lyRaw.l3.trim() ? { l3: lyRaw.l3.trim() } : {}),
-                ...(typeof lyRaw.l4 === 'string' && lyRaw.l4.trim() ? { l4: lyRaw.l4.trim() } : {}),
-              }
-            : null;
+          const layers: FourLayers | null = parseLayersRecord(r.layers) ?? null;
           return {
             kind,
             id: String(r.id || '').trim(),
@@ -8807,13 +8850,19 @@ export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase
         .filter(v => validKinds.has(v.kind) && Boolean(v.sentence) && Boolean(v.why))
     : [];
 
+  const unequalLayers = parseLayersRecord(rawObj.unequal_layers);
+  const outsideLayers = parseLayersRecord(rawObj.outside_layers);
+  const takenAsGivenLayers = parseLayersRecord(rawObj.taken_as_given_layers);
   return {
     items,
     unequal: yn(rawObj.unequal),
+    ...(unequalLayers ? { unequal_layers: unequalLayers } : {}),
     nearer_line: strOrNull(rawObj.nearer_line),
     outside: yn(rawObj.outside),
+    ...(outsideLayers ? { outside_layers: outsideLayers } : {}),
     outside_quote: strOrNull(rawObj.outside_quote),
     taken_as_given: yn(rawObj.taken_as_given),
+    ...(takenAsGivenLayers ? { taken_as_given_layers: takenAsGivenLayers } : {}),
     taken_quote: strOrNull(rawObj.taken_quote),
     violations,
   };

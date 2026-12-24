@@ -9,6 +9,7 @@ import test from 'node:test';
 
 import {
   applyBackupReaderSystemAdditions,
+  getEffectiveReaderPosturePrompt,
   PHASE2_BACKUP_P2_PROMPT,
   PHASE2_KEYSTONE_P4_PROMPT,
   PHASE2_P6_AUDIT_PROMPT,
@@ -20,6 +21,10 @@ import {
   READER_POSTURE_D6_PROMPT,
   READER_TRAINING_BAN_LINE,
 } from '../core/bad_testimony_dashboard.ts';
+import {
+  applyReadersLayersRule,
+  placeForReaderKey,
+} from '../core/readers_layers_rule.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import {
   callDashboardModelWithRetry,
@@ -151,9 +156,12 @@ test('GLC-2: callDashboardModelWithRetry sends exact training-ban + comprehensio
     }
 
     assert.equal(captured.length, specs.length);
+    const effectivePosture = getEffectiveReaderPosturePrompt();
     for (let i = 0; i < specs.length; i++) {
-      const expectedBody = applyBackupReaderSystemAdditions(specs[i].systemPrompt);
-      const expectedSys = withSignedPosture ? expectedBody : `${READER_POSTURE_D6_PROMPT}\n\n${expectedBody}`;
+      const place = placeForReaderKey(specs[i].requiredArrayKey, specs[i].systemPrompt);
+      const effectiveBase = place ? applyReadersLayersRule(specs[i].systemPrompt, place) : specs[i].systemPrompt;
+      const expectedBody = applyBackupReaderSystemAdditions(effectiveBase);
+      const expectedSys = withSignedPosture ? expectedBody : `${effectivePosture}\n\n${expectedBody}`;
       assert.equal(captured[i].messages[0].content, expectedSys, `${specs[i].stage} (signed=${withSignedPosture})`);
     }
   }
@@ -200,7 +208,7 @@ test('GLC-3: stagePanelP6Audit sends exact training-ban + comprehension head lin
   const glmCall = captured.find(c => c.stage === 'PANEL_P6_AUDIT_GLM');
   const lunaCall = captured.find(c => c.stage === 'PANEL_P6_AUDIT_LUNA');
   assert.ok(glmCall && lunaCall);
-  const expectedP6 = applyBackupReaderSystemAdditions(PHASE2_P6_AUDIT_PROMPT);
+  const expectedP6 = applyBackupReaderSystemAdditions(applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6'));
   assert.equal(glmCall.messages[0].content, expectedP6);
   assert.equal(lunaCall.messages[0].content, expectedP6);
 });

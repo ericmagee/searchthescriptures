@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import {
   applyBackupReaderSystemAdditions,
+  getEffectiveReaderPosturePrompt,
   injectReaderPostureMessages,
   PHASE2_BACKUP_P2_PROMPT,
   PHASE2_KEYSTONE_P4_PROMPT,
@@ -20,6 +21,11 @@ import {
   resolveBadTestimonyDashboardConfig,
   type BadTestimonyDashboardState,
 } from '../core/bad_testimony_dashboard.ts';
+import {
+  applyReadersLayersRule,
+  readersLayersRuleEnabled,
+  type ReadersLayersPlace,
+} from '../core/readers_layers_rule.ts';
 import {
   acceptReaderPostureForSeat,
   DEFAULT_REV45_FLAGS,
@@ -206,7 +212,11 @@ test('GP-2: stageAcceptPosture signs BOTH btd_admin (GLM) and btd_backup (Luna) 
   assert.equal(adminSign.fam, 'zai');
   assert.equal(adminSign.timeout_ms, 120_000);
   assert.equal(adminSign.messages.length, 1);
-  assert.equal(adminSign.messages[0].content, READER_POSTURE_D6_PROMPT);
+  const expectedPosture = getEffectiveReaderPosturePrompt();
+  if (!readersLayersRuleEnabled()) {
+    assert.equal(expectedPosture, READER_POSTURE_D6_PROMPT);
+  }
+  assert.equal(adminSign.messages[0].content, expectedPosture);
   assert.equal(backupSign.model, 'gpt-6-luna');
   assert.equal(backupSign.fam, 'openai');
   assert.equal(backupSign.timeout_ms, 120_000);
@@ -475,25 +485,23 @@ test('GP-3: btd_admin (GLM) receives signed posture turns across P1, P3, P4, P5,
   // Zero re-signing calls across all stages
   assert.equal(stageCalls.some(c => c.stage.startsWith('ACCEPT_READER_POSTURE')), false);
 
-  const glmExpect: Array<[string, string]> = [
-    ['BAD_TESTIMONY_P1_R2_GLM', PHASE2_READER_P1_PROMPT],
-    ['BAD_TESTIMONY_P3_R2_GLM', PHASE2_SENDBACK_P3_PROMPT],
-    ['BAD_TESTIMONY_P5_R3_GLM', PHASE2_RESPONSE_P5_PROMPT],
-    ['BAD_TESTIMONY_P5_R3_GLM_MISSING', PHASE2_RESPONSE_P5_PROMPT],
-    ['BAD_TESTIMONY_DASHBOARD_ADMIN_STEP1', PHASE2_READER_P1_PROMPT],
-    ['BAD_TESTIMONY_DASHBOARD_ADMIN_SENDBACK', PHASE2_SENDBACK_P3_PROMPT],
-    ['PANEL_P6_AUDIT_GLM', PHASE2_P6_AUDIT_PROMPT],
+  const effectivePosture = getEffectiveReaderPosturePrompt();
+  const glmExpect: Array<[string, string, ReadersLayersPlace]> = [
+    ['BAD_TESTIMONY_P1_R2_GLM', PHASE2_READER_P1_PROMPT, 'P1'],
+    ['BAD_TESTIMONY_P3_R2_GLM', PHASE2_SENDBACK_P3_PROMPT, 'P3'],
+    ['BAD_TESTIMONY_P5_R3_GLM', PHASE2_RESPONSE_P5_PROMPT, 'P5'],
+    ['BAD_TESTIMONY_P5_R3_GLM_MISSING', PHASE2_RESPONSE_P5_PROMPT, 'P5'],
+    ['BAD_TESTIMONY_DASHBOARD_ADMIN_STEP1', PHASE2_READER_P1_PROMPT, 'P1'],
+    ['BAD_TESTIMONY_DASHBOARD_ADMIN_SENDBACK', PHASE2_SENDBACK_P3_PROMPT, 'P3'],
+    ['PANEL_P6_AUDIT_GLM', PHASE2_P6_AUDIT_PROMPT, 'P6'],
   ];
-  for (const [stageName, expectedSys] of glmExpect) {
+  for (const [stageName, expectedSys, place] of glmExpect) {
     const req = stageCalls.find(c => c.stage === stageName);
+    const expectedEffectiveSys = applyReadersLayersRule(expectedSys, place);
     assert.ok(req, `expected GLM stage ${stageName} to run`);
     assert.equal(req!.messages.length, 4, `${stageName}: [system, user(posture), assistant(GLM reply), user(task)]`);
-    assert.equal(
-      req!.messages[0].content,
-      applyBackupReaderSystemAdditions(expectedSys),
-      `${stageName}: GLM system prompt MUST carry training-ban + comprehension head lines (WALL-17475 A)`,
-    );
-    assert.equal(req!.messages[1].content, READER_POSTURE_D6_PROMPT);
+    assert.equal(req!.messages[0].content, `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${expectedEffectiveSys}`, `${stageName}: comprehension line, then the effective prompt`);
+    assert.equal(req!.messages[1].content, effectivePosture);
     assert.equal(req!.messages[2].content, VALID_GLM_ACCEPT_REPLY);
     assert.equal(JSON.stringify(req!.messages).includes('LUNA-SIGNED-MARKER'), false, `${stageName}: strict reader isolation`);
   }
@@ -504,15 +512,18 @@ test('GP-3: btd_admin (GLM) receives signed posture turns across P1, P3, P4, P5,
   assert.ok(glmP4 && glmP4Miss, 'P4 GLM and P4 GLM_MISSING both ran');
   for (const req of [glmP4!, glmP4Miss!]) {
     assert.equal(req.messages.length, 4);
-    assert.equal(req.messages[0].content, applyBackupReaderSystemAdditions(PHASE2_KEYSTONE_P4_PROMPT));
-    assert.equal(req.messages[1].content, READER_POSTURE_D6_PROMPT);
+    assert.equal(req.messages[0].content, `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_KEYSTONE_P4_PROMPT}`);
+    assert.equal(req.messages[1].content, effectivePosture);
     assert.equal(req.messages[2].content, VALID_GLM_ACCEPT_REPLY);
   }
 
   // Verify Luna backup remains 100% intact with its additions + own signed reply
   const lunaP1 = stageCalls.find(c => c.stage === 'BAD_TESTIMONY_P1_R2_LUNA')!;
   assert.equal(lunaP1.messages.length, 4);
-  assert.equal(lunaP1.messages[0].content, applyBackupReaderSystemAdditions(PHASE2_READER_P1_PROMPT));
+  assert.equal(
+    lunaP1.messages[0].content,
+    applyBackupReaderSystemAdditions(applyReadersLayersRule(PHASE2_READER_P1_PROMPT, 'P1')),
+  );
   assert.equal(lunaP1.messages[2].content, VALID_LUNA_ACCEPT_REPLY);
   assert.equal(JSON.stringify(lunaP1.messages).includes('GLM-SIGNED-MARKER'), false);
 });
@@ -552,13 +563,19 @@ test('GP-4: btd_admin refusal or error falls back cleanly (s3(3)) to system-head
     [],
   );
 
+  const effectivePosture = getEffectiveReaderPosturePrompt();
+  const expectedP1 = applyReadersLayersRule(PHASE2_READER_P1_PROMPT, 'P1');
   const glmP1 = calls.find(c => c.seat === 'btd_admin')!;
   const lunaP1 = calls.find(c => c.seat === 'btd_backup')!;
-  assert.equal(glmP1.messages.length, 2, 'refused GLM falls back to [system(posture + live P1), user]');
+  assert.equal(glmP1.messages.length, 2, 'refused GLM falls back to [system(posture + effective P1), user]');
   assert.equal(
     glmP1.messages[0].content,
-    `${READER_POSTURE_D6_PROMPT}\n\n${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_READER_P1_PROMPT}`,
-    'GLM fallback prepends exact 59-NL posture before training-ban + comprehension + P1 (WALL-17475 A)',
+    `${effectivePosture}\n\n${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${expectedP1}`,
+    'GLM fallback: posture, then the comprehension line, then effective P1',
+  );
+  assert.equal(
+    glmP1.messages[0].content.includes(`${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}`),
+    true,
   );
   assert.equal(lunaP1.messages.length, 4, 'Luna stays on signed 4-turn exchange during GLM refusal');
   assert.equal(lunaP1.messages[2].content, VALID_LUNA_ACCEPT_REPLY);
@@ -624,17 +641,15 @@ test('GP-4: btd_admin refusal or error falls back cleanly (s3(3)) to system-head
       };
     }),
   );
+  const expectedP6 = applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6');
   const glmP6 = p6Calls.find(c => c.stage === 'PANEL_P6_AUDIT_GLM')!;
   const lunaP6 = p6Calls.find(c => c.stage === 'PANEL_P6_AUDIT_LUNA')!;
   assert.equal(glmP6.messages.length, 2);
-  assert.equal(
-    glmP6.messages[0].content,
-    `${READER_POSTURE_D6_PROMPT}\n\n${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_P6_AUDIT_PROMPT}`,
-  );
+  assert.equal(glmP6.messages[0].content, `${effectivePosture}\n\n${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${expectedP6}`);
   assert.equal(lunaP6.messages.length, 4);
   assert.equal(
     lunaP6.messages[0].content,
-    `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${PHASE2_P6_AUDIT_PROMPT}`,
+    `${READER_TRAINING_BAN_LINE}\n${READER_COMPREHENSION_LINE}\n${expectedP6}`,
   );
   assert.ok(
     (afterP6.bad_testimony_dashboard?.warnings || []).some(w =>
@@ -664,7 +679,7 @@ test('GP-4: btd_admin refusal or error falls back cleanly (s3(3)) to system-head
     errRes.exchange,
   );
   assert.equal(fbMsgs.length, 2);
-  assert.equal(fbMsgs[0].content, `${READER_POSTURE_D6_PROMPT}\n\n${PHASE2_READER_P1_PROMPT}`);
+  assert.equal(fbMsgs[0].content, `${effectivePosture}\n\n${PHASE2_READER_P1_PROMPT}`);
 
   // Default admin config check
   const defaultCfg = resolveBadTestimonyDashboardConfig(undefined, {});

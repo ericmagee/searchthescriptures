@@ -1,8 +1,14 @@
 import {
+  applyReadersLayersRule,
+  ENFORCER_L2_SPEC_LINE,
+  listDecisionsWithoutLayers,
+  readersLayersRuleEnabled,
+} from '../core/readers_layers_rule.ts';
+import {
   appendDashboardBlockToUserMessages,
-  applyBackupReaderSystemAdditions,
   appendDashboardPartAToUserMessages,
   appendDashboardPartBToUserMessages,
+  applyBackupReaderSystemAdditions,
   buildCheckpointKjvAndLexiconMaps,
   buildStatementPageMeta,
   buildUserPromptP6Audit,
@@ -155,6 +161,7 @@ import {
   parseJudgeLedgerJson,
   parseJudgeOversightAnswersJson,
   parseJudgeViolationAnswersJson,
+  parseLayersRecord,
   parseLedgerDetailLine,
   parseStatementAnswersArray,
   parseStatementOnlyJson,
@@ -1106,7 +1113,7 @@ function extractOversightDecisionsFromObj(obj: Record<string, unknown> | null): 
     .filter(x => x && typeof x === 'object')
     .map(x => {
       const o = x as Record<string, unknown>;
-      const lay = (o.layers && typeof o.layers === 'object' ? o.layers : undefined) as Record<string, unknown> | undefined;
+      const parsedLayers = parseLayersRecord(o.layers);
       const rawVerdict = String(o.verdict || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
       const verdict: OversightFinalDecision['verdict'] =
         rawVerdict === 'VETO'
@@ -1118,14 +1125,7 @@ function extractOversightDecisionsFromObj(obj: Record<string, unknown> | null): 
         seat: String(o.seat || '').trim(),
         item_id: String(o.item_id || '').trim(),
         verdict,
-        layers: lay
-          ? {
-              l1: String(lay.l1 || '').trim(),
-              l2: String(lay.l2 || '').trim(),
-              l3: String(lay.l3 || '').trim(),
-              l4: String(lay.l4 || '').trim(),
-            }
-          : undefined,
+        layers: parsedLayers,
         reason: o.reason ? String(o.reason).trim() : undefined,
       };
     })
@@ -3424,17 +3424,20 @@ async function runWaveBjCentralEnforcer(
         .filter(x => x && typeof x === 'object')
         .map(x => {
           const o = x as Record<string, unknown>;
-          const lay = (o.layers && typeof o.layers === 'object' ? o.layers : {}) as Record<string, unknown>;
+          const parsedLayers = parseLayersRecord(o.layers);
           return {
             id: String(o.id || '').trim(),
             kind: (String(o.kind || 'collision').trim().toLowerCase() as EnforcerReferenceItem['kind']),
             grade: String(o.grade || '').trim().toUpperCase(),
-            layers: {
-              l1: String(lay.l1 || '').trim(),
-              l2: String(lay.l2 || '').trim(),
-              l3: String(lay.l3 || '').trim(),
-              l4: String(lay.l4 || '').trim(),
-            },
+            layers: parsedLayers
+              ? {
+                  l1: parsedLayers.l1 || '',
+                  l2: parsedLayers.l2 || '',
+                  l3: parsedLayers.l3 || '',
+                  ...(parsedLayers.links !== undefined ? { links: parsedLayers.links } : {}),
+                  l4: parsedLayers.l4 || '',
+                }
+              : { l1: '', l2: '', l3: '', l4: '' },
             reason: String(o.reason || '').trim(),
           };
         })
@@ -3447,6 +3450,24 @@ async function runWaveBjCentralEnforcer(
       }
       if (filteredRef.droppedContradictions.length > 0) {
         filterNotes.push(`dropped_contradictions=[${filteredRef.droppedContradictions.join(',')}]`);
+      }
+      if (readersLayersRuleEnabled() && obj) {
+        const ceNoLayers = listDecisionsWithoutLayers(
+          { items: obj.items, concede_answers: obj.concede_answers },
+          { disallowNoVerseKeys: ['items', 'concede_answers'] },
+        );
+        if (ceNoLayers.length > 0) {
+          filterNotes.push(`decisions_without_layers=[${ceNoLayers.join(',')}]`);
+          if (updatedDashboard) {
+            updatedDashboard = {
+              ...updatedDashboard,
+              warnings: [
+                ...(updatedDashboard.warnings || []),
+                `LAYERS RULE VIOLATION (Central Enforcer): no layers on ${ceNoLayers.join(', ')}.`,
+              ],
+            };
+          }
+        }
       }
       newLogs.push({
         run_token: cp.run_token,
@@ -4584,11 +4605,13 @@ async function runWaveBjOversightPhaseForOutcomes(
             const seat = String(r.seat || '').trim();
             const num = Number(r.num);
             if (!seat || !Number.isInteger(num) || num <= 0) continue;
+            const revLayers = parseLayersRecord(r.layers);
             reviews.push({
               seat,
               num,
               verdict: rawV,
               reason: String(r.reason || '').trim(),
+              ...(revLayers ? { layers: revLayers } : {}),
             });
           }
           nextDash.phase2_oversight_violation_reviews = reviews;
@@ -4601,12 +4624,30 @@ async function runWaveBjOversightPhaseForOutcomes(
             if (!Array.isArray(seatList)) continue;
             violMap[rev.seat] = seatList.map(v =>
               v.num === rev.num && v.source === 'P6_DUAL_READER'
-                ? { ...v, oversight_verdict: rev.verdict, oversight_reason: rev.reason }
+                ? {
+                    ...v,
+                    oversight_verdict: rev.verdict,
+                    oversight_reason: rev.reason,
+                    ...(rev.layers ? { oversight_layers: rev.layers } : {}),
+                  }
                 : v,
             );
           }
           nextDash.phase2_judge_violations = violMap;
           dashMutated = true;
+        }
+        if (readersLayersRuleEnabled() && parsedOvObj) {
+          const noLayers = listDecisionsWithoutLayers({
+            decisions: parsedOvObj.decisions,
+            violation_reviews: parsedOvObj.violation_reviews,
+          });
+          if (noLayers.length > 0) {
+            nextDash.warnings = [
+              ...(nextDash.warnings || []),
+              `LAYERS RULE VIOLATION (Final Oversight): no layers on ${noLayers.join(', ')}.`,
+            ];
+            dashMutated = true;
+          }
         }
         if (dashMutated) updatedDashboard = nextDash;
       }
@@ -8562,7 +8603,12 @@ export async function stagePanelP6Audit(
           const rT0 = Date.now();
           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
           const baseP6Messages: Array<{ role: string; content: string }> = [
-            { role: 'system', content: applyBackupReaderSystemAdditions(PHASE2_P6_AUDIT_PROMPT) },
+            {
+              role: 'system',
+              content: applyBackupReaderSystemAdditions(
+                applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6', undefined, warnings),
+              ),
+            },
             { role: 'user', content: userPrompt },
           ];
           const readerExchange =
@@ -8589,14 +8635,21 @@ export async function stagePanelP6Audit(
               seat: `p6_${readerTag.toLowerCase()}_${j.seat}`,
               fam,
               model,
-              max_tokens: 8000,
+              max_tokens: readersLayersRuleEnabled() ? 24000 : 8000,
               timeout_ms: PANEL_CALL_TIMEOUT_MS,
               stepDeadlineMs,
               ...(fam === 'zai' ? { stream: true } : {}),
               messages: p6Messages,
             });
             addedCosts.push(toCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, res));
-            return parseP6AuditReply(extractDashboardJsonObject(res.text));
+            const p6Obj = extractDashboardJsonObject(res.text);
+            if (p6Obj && readersLayersRuleEnabled()) {
+              const noLayers = listDecisionsWithoutLayers(p6Obj);
+              if (noLayers.length > 0) {
+                warnings.push(`LAYERS RULE VIOLATION (${stageName}, ${j.seat}): no layers on ${noLayers.join(', ')}.`);
+              }
+            }
+            return parseP6AuditReply(p6Obj);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             addedCosts.push(
@@ -16873,7 +16926,7 @@ export async function stageJudgeContradiction(
           role: 'user' as const,
           content:
             `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ` +
-            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}; never NO ANSWER):\n\n` +
+            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}; never NO ANSWER):\n\n` +
             retryItems.map(it => `- ${it.id}: ${it.reason}`).join('\n'),
         },
       ];

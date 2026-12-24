@@ -1,7 +1,7 @@
 import {
   checkReaderPostureReply,
+  getEffectiveReaderPosturePrompt,
   READER_POSTURE_ACCEPT_LINE,
-  READER_POSTURE_D6_PROMPT,
   resolveBadTestimonyDashboardConfig,
 } from '../core/bad_testimony_dashboard.ts';
 import { filterActiveGuards } from '../core/round_audit.ts';
@@ -523,7 +523,7 @@ export async function acceptReaderPostureForSeat(
   const temp =
     fam === 'grok' || fam === 'gemini' || fam === 'zai' || /^(?:x-ai|google)\//i.test(apiModel) ? 0 : undefined;
   const maxTok = Math.min(Math.max(Number(maxTokens || 0) || 16_384, 8192), 16_384);
-  const firstUserMsg = { role: 'user', content: READER_POSTURE_D6_PROMPT };
+  const firstUserMsg = { role: 'user', content: getEffectiveReaderPosturePrompt() };
   const acceptSessionId = `${cp.run_token}:reader_accept:${seat}`.slice(0, 128);
   const acceptConvId = `odv1-${cp.run_token}`;
 
