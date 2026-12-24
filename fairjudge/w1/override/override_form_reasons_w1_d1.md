@@ -10,10 +10,11 @@ LINK {id}: your OVERRIDE is not complete. {reasons} Give your answer again, AGRE
 
 ## THE REASONS
 
-{n} counts the entries of `shown` from 1. Only the reasons that apply are printed.
+{n} counts the entries of `shown` from 1. Only the reasons that apply are printed. The second reason stands in place of the first where the entry names two facts (W3, 18177).
 
 ```
 `fact` is not the fact the entry names. Copy it exactly: "{fact}".
+`fact` does not hold both facts the entry names. Copy them exactly: "{fact 1}" and "{fact 2}".
 `ground` is not ROW, ROWS or LINE.
 `shown` has no entry.
 Entry {n} of `shown` has no `link`.
