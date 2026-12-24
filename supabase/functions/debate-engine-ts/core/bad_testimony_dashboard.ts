@@ -4732,8 +4732,9 @@ export function formatDashboardPartABlock(
       }
     }
   }
-  // WALL-18060 limit b): when CLASS2_LINK_QUESTION_ENABLED is ON, print any unresolved/held Class 2
-  // link questions apart on THE POSITIONS page (unnumbered, counts 0; 0-byte diff when switch OFF).
+  // WALL-18060 limit b) + WALL-18120 F1: when CLASS2_LINK_QUESTION_ENABLED is ON, print any
+  // unresolved/held Class 2 link questions AND any cleared (LEADS) steps with their layers & links
+  // apart on THE POSITIONS page (unnumbered, counts 0; 0-byte diff when switch OFF).
   if (phase2Extras.active && class2LinkQuestionEnabled()) {
     const heldLinkItems = collectHeldClass2LinkQuestionDisplayItems(state);
     if (heldLinkItems.length > 0) {
@@ -4741,6 +4742,15 @@ export function formatDashboardPartABlock(
       lines.push('HELD LINK QUESTIONS (counts 0):');
       for (const h of heldLinkItems) {
         lines.push(`- ${h.side} [${h.round}] (${h.status}): "${h.quote}"${h.reason ? ` -- ${h.reason}` : ''}`);
+      }
+    }
+    const clearedLinkItems = collectClearedClass2LinkQuestionDisplayItems(state);
+    if (clearedLinkItems.length > 0) {
+      lines.push('');
+      lines.push('CLEARED LINK QUESTIONS (counts 0):');
+      for (const c of clearedLinkItems) {
+        lines.push(`- ${c.side} [${c.round}] (${c.status}): "${c.quote}"`);
+        if (c.layers_text) lines.push(`  ${c.layers_text}`);
       }
     }
   }
@@ -5871,6 +5881,15 @@ export function renderBadTestimonyDashboardTranscriptSection(
       lines.push(`### Held Class 2 Link Questions (counts=0) (${heldLinkItems.length})`);
       for (const h of heldLinkItems) {
         lines.push(`- **${h.status}** (${h.side}, [${h.round}], counts=0): "${h.quote}"${h.reason ? ` -- ${h.reason}` : ''}`);
+      }
+    }
+    const clearedLinkItems = collectClearedClass2LinkQuestionDisplayItems(state);
+    if (clearedLinkItems.length > 0) {
+      lines.push('');
+      lines.push(`### Cleared Class 2 Link Questions (counts=0) (${clearedLinkItems.length})`);
+      for (const c of clearedLinkItems) {
+        lines.push(`- **${c.status}** (${c.side}, [${c.round}], counts=0): "${c.quote}"`);
+        if (c.layers_text) lines.push(`  ${c.layers_text}`);
       }
     }
   }
@@ -12221,10 +12240,14 @@ function isLowerLayerFoundInBlock(
   if (!val || !block.trim()) return false;
   if (/^(?:NONE|NOT\s+LAID|NO\s+VERSE|NULL|N\/A)\b/i.test(val)) return false;
 
-  const blockRefs = new Set(extractNormalizedVerseRefs(block));
-  const valRefs = extractNormalizedVerseRefs(val);
-  if (valRefs.length > 0 && valRefs.some(r => blockRefs.has(r))) {
-    return true;
+  // WALL-18120 F2: for l2, match ONLY on a shared Strong's number, a quoted span, or the whole value
+  // (never on a bare verse ref or single English word).
+  if (layerKey !== 'l2') {
+    const blockRefs = new Set(extractNormalizedVerseRefs(block));
+    const valRefs = extractNormalizedVerseRefs(val);
+    if (valRefs.length > 0 && valRefs.some(r => blockRefs.has(r))) {
+      return true;
+    }
   }
 
   const blockStrongs = new Set(
@@ -12252,24 +12275,13 @@ function isLowerLayerFoundInBlock(
     return true;
   }
 
-  if (layerKey === 'l2') {
-    const normBlockAlpha = block.normalize('NFD').toLowerCase();
-    const tokens = val
-      .normalize('NFD')
-      .toLowerCase()
-      .replace(/[^a-z\s]/g, ' ')
-      .split(/\s+/)
-      .filter(t => t.length >= 4 && !MATCH_STOPWORDS.has(t));
-    if (tokens.some(t => new RegExp(`\\b${t}\\b`).test(normBlockAlpha))) {
-      return true;
-    }
-  }
-
   return false;
 }
 
 /**
  * §3 (`2fb8771a2`) deterministic check on a single backup Link Question item:
+ * - WALL-18120 N2 / WALL-18121 #1: if the block is missing/empty, neither LEADS nor NO LINK SHOWN
+ *   may pass -- the step is HELD (`block_not_found`) and never entered.
  * - (a) LEADS: requires valid layers (no NO VERSE escape), >= 2 lower layers found in the block
  *       or a link it names, AND a substantive link sentence for each shown lower layer.
  * - (b) NO LINK SHOWN: requires `unlinked` found verbatim in the step AND valid layers of decision.
@@ -12279,6 +12291,9 @@ export function checkClass2LinkQuestionItem(
   stepQuote: string,
   blockAndNamedLinksText: string,
 ): { valid: boolean; reason?: string } {
+  if (!String(blockAndNamedLinksText || '').trim()) {
+    return { valid: false, reason: 'block_not_found' };
+  }
   if (!parsed || !parsed.answer) {
     return { valid: false, reason: 'missing_or_invalid_answer' };
   }
@@ -12437,6 +12452,72 @@ export function applyClass2LinkQuestionDecisionsToLedger(params: {
   return ledger;
 }
 
+function formatClass2DecisionLayersWithLinks(ly: FourLayers | null | undefined): string {
+  if (!ly) return '';
+  const parts = [
+    `[L1] ${ly.l1 || 'NOT LAID'}`,
+    `[L2] ${ly.l2 || 'NOT LAID'}`,
+    `[L3] ${ly.l3 || 'NOT LAID'}`,
+  ];
+  if (typeof ly.links === 'string' && ly.links.trim()) {
+    parts.push(`[LINKS] ${ly.links.trim()}`);
+  } else if (ly.links && typeof ly.links === 'object') {
+    const linkParts: string[] = [];
+    for (const k of ['l1', 'l2', 'l3'] as const) {
+      const v = String((ly.links as Record<string, string>)[k] || '').trim();
+      if (v) linkParts.push(`${k.toUpperCase()}: ${v}`);
+    }
+    if (linkParts.length > 0) parts.push(`[LINKS] ${linkParts.join('; ')}`);
+  }
+  parts.push(`[L4] ${ly.l4 || 'NOT LAID'}`);
+  return parts.join(' | ');
+}
+
+/**
+ * WALL-18120 F1 (Wall 17985 item 7(c)): collects Class 2 link questions cleared on `LEADS`
+ * together with their layers and links for printing beside held steps on THE POSITIONS page
+ * and transcript (counts 0).
+ */
+export function collectClearedClass2LinkQuestionDisplayItems(
+  state: BadTestimonyDashboardState | null | undefined,
+): Array<{
+  side: BadTestimonySide;
+  round: BadTestimonyRoundKey;
+  quote: string;
+  status: string;
+  layers: FourLayers | null;
+  layers_text: string;
+}> {
+  if (!state) return [];
+  const out: Array<{
+    side: BadTestimonySide;
+    round: BadTestimonyRoundKey;
+    quote: string;
+    status: string;
+    layers: FourLayers | null;
+    layers_text: string;
+  }> = [];
+  const seenKeys = new Set<string>();
+  const keyOf = (side: string, round: string, quote: string) =>
+    `${side.toUpperCase()}|${round.toUpperCase()}|${normalizeOverlapText(quote)}`;
+
+  for (const d of state.class2_link_question_decisions || []) {
+    if (!d || !d.quote || d.outcome !== 'CLEARED_LEADS') continue;
+    const k = keyOf(d.side, d.round, d.quote);
+    if (seenKeys.has(k)) continue;
+    seenKeys.add(k);
+    out.push({
+      side: d.side,
+      round: d.round,
+      quote: d.quote,
+      status: 'CLEARED (LEADS)',
+      layers: d.layers ?? null,
+      layers_text: formatClass2DecisionLayersWithLinks(d.layers),
+    });
+  }
+  return out;
+}
+
 /**
  * WALL-18060 limit b): collects unresolved or `HELD` Class 2 link questions for transparent
  * page & transcript printing (counts 0; never emits items resolved as LEADS or entered as NO_LINK_SHOWN).
@@ -12467,6 +12548,7 @@ export function collectHeldClass2LinkQuestionDisplayItems(
   for (const h of state.class2_held_link_questions || []) {
     const e = h?.entry;
     if (!e || !e.quote) continue;
+    if (!isOpenCloseState(e.status_at_close)) continue;
     const k = keyOf(e.side, e.round, e.quote);
     if (decidedKeys.has(k)) continue;
     decidedKeys.add(k);
