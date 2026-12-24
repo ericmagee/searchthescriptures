@@ -159,6 +159,31 @@ export const PHASE2_P6_AUDIT_PROMPT = "Here are the four points one judge signed
 // ============================================================================
 
 /**
+ * Commit 8 (`WALL-17542 #1`, `86a1fa4f3`): operator-approved verbatim judge texts
+ * (`WEIGH FIRST, THEN GRADE` draft 2 and `OVERRIDE of a concede of the keystone` draft 2).
+ * Strictly gated behind default-OFF `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED` (OFF = 0-byte diff).
+ */
+export const WEIGH_FIRST_DRAFT2_RULE =
+  'WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse\'s own layers support, and quote those layers. A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse. That a point is disputed or contested is never a reason to leave it open. Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against does not meet the verse.';
+
+export const OVERRIDE_KEYSTONE_DRAFT2_RULE =
+  'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
+
+export const PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE =
+  "OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone.";
+
+export function judgesWeighFirstOverrideEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    return /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED ?? '').trim());
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The operator's entry rule of 07:42 CST 2026-12-23: the admin's open entry stands unless the backup objects.
  * OFF until a backup check passes. While off, an entry needs both readers and the debaters and judges are
  * served the sentence that says so.
@@ -7931,8 +7956,63 @@ export interface ConcedeAnswerDefect {
     | 'MISSING_CONCEDE_ANSWER'
     | 'MISSING_CONCEDE_LAYERS'
     | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
+    | 'OVERRIDE_QUOTES_NONE_OF_THREE'
     | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
   reason: string;
+}
+
+/**
+ * Commit 8 (`WALL-17542 #1`, `86a1fa4f3`): checks whether an `OVERRIDE` of a `KEYSTONE_SELF_CONCEDE`
+ * quotes in its `layers` at least one of the three allowed grounds:
+ *  (1) a KJV scripture row (canonical `Book Ch:V` with quoted words in `l1` or `l3`);
+ *  (2) two or more KJV scripture rows with quoted words; or
+ *  (3) words from that side's entered line (verbatim 3-word / >=12-char phrase or full short line).
+ * Returns `false` when NONE of the three is quoted -> triggers the single send-back once.
+ */
+export function keystoneOverrideQuotesAnyOfThree(
+  layers: FourLayers | null | undefined,
+  enteredLines: string[],
+): boolean {
+  if (!layers) return false;
+  const l1 = String(layers.l1 || '').trim();
+  const l2 = String(layers.l2 || '').trim();
+  const l3 = String(layers.l3 || '').trim();
+  const l4 = String(layers.l4 || '').trim();
+
+  // (1) & (2): Canonical KJV verse reference in l1/l3 accompanied by actual quoted verse words
+  const verseText = [l1, l3].filter(Boolean).join('\n');
+  const kjvRefs = extractAllCanonicalKjvRefs(verseText);
+  if (kjvRefs.length > 0) {
+    const quotedMatches = verseText.matchAll(/["\u201C]([^"\u201D\n]{10,})["\u201D]/g);
+    for (const m of quotedMatches) {
+      const inner = String(m[1] || '').trim();
+      const words = inner.split(/\s+/).filter(Boolean);
+      if (words.length >= 3) return true;
+    }
+  }
+
+  // (3): Words from that side's entered line appearing in layers
+  const norm = (s: string): string =>
+    String(s || '')
+      .replace(/\[(?:CR|DR)[1-4]\]/gi, ' ')
+      .replace(/[^a-z0-9]+/gi, ' ')
+      .trim()
+      .toLowerCase();
+  const normLayers = norm([l1, l2, l3, l4].join(' '));
+  if (normLayers) {
+    for (const rawLine of enteredLines) {
+      const normLine = norm(rawLine);
+      if (!normLine) continue;
+      if (normLine.length >= 8 && normLayers.includes(normLine)) return true;
+      const tokens = normLine.split(' ').filter(Boolean);
+      for (let i = 0; i <= tokens.length - 3; i++) {
+        const phrase = `${tokens[i]} ${tokens[i + 1]} ${tokens[i + 2]}`;
+        if (phrase.length >= 12 && normLayers.includes(phrase)) return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -7991,6 +8071,32 @@ export function validateConcedeAnswersVsAcknowledgment(
         code: 'MISSING_CONCEDE_LAYERS',
         reason: `The AGREE or OVERRIDE answer for LINK ${idUp} must carry all four layers (Layers 1 to 4 with at least two lower layers and Layer 4 at most ${concedeMaxL4} characters).`,
       });
+    }
+
+    if (
+      judgesWeighFirstOverrideEnabled() &&
+      ec.source === 'KEYSTONE_SELF_CONCEDE' &&
+      ans.answer === 'OVERRIDE'
+    ) {
+      const ksPageNums =
+        ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums || [];
+      const enteredLines: string[] = [];
+      for (const pn of ksPageNums) {
+        const pi = pageItems.find(it => it.num === pn);
+        if (pi?.text) enteredLines.push(pi.text);
+      }
+      if (enteredLines.length === 0 && !state && Array.isArray(ans.lines)) {
+        for (const ln of ans.lines) {
+          if (typeof ln === 'string' && ln.trim()) enteredLines.push(ln.trim());
+        }
+      }
+      if (!keystoneOverrideQuotesAnyOfThree(ly, enteredLines)) {
+        defects.push({
+          link_id: idUp,
+          code: 'OVERRIDE_QUOTES_NONE_OF_THREE',
+          reason: `OVERRIDE of keystone LINK ${idUp} quotes none of the three required grounds in its layers (the stating KJV row, two or more rows showing the fact with that side's answer set aside, or words of that side's line showing it does not affirm the row).`,
+        });
+      }
     }
 
     // Part Three #16: Central Enforcer has no YES/NO acknowledgment, so skip comparison for it.
@@ -8374,6 +8480,8 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
   switch (String(code || '').trim().toUpperCase()) {
     case 'MISSING_CONCEDE_ANSWER':
       return 'missing an AGREE or OVERRIDE answer';
+    case 'OVERRIDE_QUOTES_NONE_OF_THREE':
+      return 'an OVERRIDE of a keystone concede that quotes none of the three required grounds in its layers';
     case 'MISSING_CONCEDE_LAYERS':
       return 'missing four layers in its AGREE or OVERRIDE answer';
     case 'MISSING_LAYERS':
