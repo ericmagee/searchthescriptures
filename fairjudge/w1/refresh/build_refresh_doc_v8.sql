@@ -1,4 +1,4 @@
--- Builds refresh_doc version 7 from operational_doc version 153. Every operational doc sentence is cut from the table by the query, never typed.
+-- Builds refresh_doc version 8 from operational_doc version 153. Every operational doc sentence is cut from the table by the query, never typed.
 WITH od AS (SELECT content c FROM operational_doc WHERE version=153),
 v AS (SELECT content c FROM refresh_doc WHERE version=6),
 s AS (SELECT n, '### OPERATIONAL DOC, section '||n||'. '||rtrim(split_part(split_part(od.c, chr(10)||'## '||n||'. ', 2), chr(10)||'## ', 1), E' \r\n') t FROM od, generate_series(0,32) n),
@@ -15,7 +15,7 @@ b AS (SELECT
  (SELECT '## D. THE WALL'||split_part(split_part(c,'## D. THE WALL',2),chr(10)||'## E. ',1) FROM v) d,
  (SELECT '## A. WHAT IS READ'||split_part(split_part(c,'## A. WHAT IS READ',2),chr(10)||'At a compaction this text is read',1) FROM v) a),
 doc AS (SELECT concat_ws(E'\n\n',
-$t$# REFRESH DOC FOR THESE DAYS: A CUT-DOWN COPY OF THE OPERATIONAL DOC (version 7)
+$t$# REFRESH DOC FOR THESE DAYS: A CUT-DOWN COPY OF THE OPERATIONAL DOC (version 8)
 
 Operator, 13:49 CST 12-24: "we can make a modified version of the operation doc to be used for the next two days.  .. We will have to live without the wall manual for the next two  days." 14:00 CST: "we will restore after AG usage resets". 14:27 CST: "i didn't say drop the operational doc ...I said create a new temporary refresh doc and point to that ..."
 
