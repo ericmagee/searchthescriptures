@@ -160,6 +160,8 @@ export interface JudgeOversightAnswer {
   why_not_fit?: string | null;
   words: string;
   layers?: FourLayers | null;
+  not_applied?: boolean;
+  not_applied_reason?: string;
 }
 
 export interface JudgeViolationAnswer {
@@ -177,6 +179,7 @@ export interface OversightPendingFinding {
   verdict: 'VETO' | 'ENFORCE_CONCEDED';
   reason: string;
   layers?: FourLayers;
+  unanswered_reason?: string;
 }
 
 export interface JudgeConcedeAnswer {
@@ -3515,7 +3518,10 @@ export function renderLedgerMarkdown(
           'OVERSIGHT ANSWERS (V5)',
           ...phase2Extras.oversightAnswers.map(a => {
             const lay = fmtLayers(a.layers || undefined);
-            return `- ${a.item_id}: ${a.answer}${a.grade ? ` -> ${a.grade}` : ''}${a.words ? ` -- "${a.words}"` : ''}${lay ? ` | ${lay}` : ''}`;
+            const notAppliedTag = a.not_applied
+              ? ` [NOT APPLIED${a.not_applied_reason ? `: ${a.not_applied_reason}` : ''}]`
+              : '';
+            return `- ${a.item_id}: ${a.answer}${a.grade ? ` -> ${a.grade}` : ''}${notAppliedTag}${a.words ? ` -- "${a.words}"` : ''}${lay ? ` | ${lay}` : ''}`;
           }),
         ]
       : [];
@@ -4307,11 +4313,20 @@ export function applyReconsiderationAndOversight(
   };
 }
 
+export type OversightFormInvalidKind = 'LEFT_OUT' | 'SHEET_CHECK';
+
+export interface OversightFormInvalidItem {
+  item_id: string;
+  reason: string;
+  kind: OversightFormInvalidKind;
+  code?: string;
+}
+
 export interface ApplyJudgeOversightAnswersResult {
   ledger: VerdictLedger;
   corrected_ids: string[];
   kept_ids: string[];
-  form_invalid_items: Array<{ item_id: string; reason: string }>;
+  form_invalid_items: OversightFormInvalidItem[];
   unanswered_findings: OversightPendingFinding[];
 }
 
@@ -4360,7 +4375,7 @@ export function applyJudgeOversightAnswers(
     if (k && !answerById.has(k)) answerById.set(k, a);
   }
 
-  const formInvalid: Array<{ item_id: string; reason: string }> = [];
+  const formInvalid: OversightFormInvalidItem[] = [];
   const keptIds: string[] = [];
   const unansweredFindings: OversightPendingFinding[] = [];
 
@@ -4384,6 +4399,8 @@ export function applyJudgeOversightAnswers(
         : '';
       formInvalid.push({
         item_id: finding.item_id,
+        kind: 'LEFT_OUT',
+        code: 'NO LAYERS',
         reason: `${finding.item_id} must include valid four-layer grounding (Layers 1 to 4 with at least two lower layers${conseqLinksMsg}).`,
       });
       continue;
@@ -4392,6 +4409,8 @@ export function applyJudgeOversightAnswers(
       if (!ans.words.trim()) {
         formInvalid.push({
           item_id: finding.item_id,
+          kind: 'LEFT_OUT',
+          code: 'NO WORDS',
           reason: `${finding.item_id} KEPT answer must state words answering the finding from the debate record.`,
         });
         continue;
@@ -4404,6 +4423,8 @@ export function applyJudgeOversightAnswers(
     if (!normGrade) {
       formInvalid.push({
         item_id: finding.item_id,
+        kind: 'LEFT_OUT',
+        code: 'INVALID GRADE',
         reason: `${finding.item_id} CORRECTED grade "${String(ans.grade ?? '')}" is not in the closed grade set for ${finding.kind}.`,
       });
       continue;
@@ -4411,6 +4432,8 @@ export function applyJudgeOversightAnswers(
     if (idKey === 'CK' && normGrade !== 'STANDS' && normGrade !== 'CONCEDED') {
       formInvalid.push({
         item_id: finding.item_id,
+        kind: 'LEFT_OUT',
+        code: 'INVALID KEYSTONE GRADE',
         reason: `Challenger keystone CK allows only STANDS or CONCEDED (got ${normGrade}).`,
       });
       continue;
@@ -4422,6 +4445,8 @@ export function applyJudgeOversightAnswers(
       if (!ans.pressed_verse || !ans.quoted_answer || !ans.why_not_fit) {
         formInvalid.push({
           item_id: finding.item_id,
+          kind: 'LEFT_OUT',
+          code: 'MISSING BREAK FIELDS',
           reason: `${finding.item_id} (${normGrade}) requires the pressed verse, the quoted answer, and why the answer does not fit.`,
         });
         continue;
@@ -4429,6 +4454,8 @@ export function applyJudgeOversightAnswers(
       if (hasBareMeetsWithoutRefutation(ans.why_not_fit)) {
         formInvalid.push({
           item_id: finding.item_id,
+          kind: 'LEFT_OUT',
+          code: 'UNREFUTED MEETS',
           reason: `${finding.item_id} explanation of why the answer does not fit lists MEETS: without refutation.`,
         });
         continue;
@@ -4536,7 +4563,7 @@ export function applyJudgeOversightAnswers(
         .filter(d => d.item_id.toUpperCase() === item.idKey)
         .map(d => `${d.code}: ${d.reason}`)
         .join('; ');
-      formInvalid.push({ item_id: item.finding.item_id, reason: reasons });
+      formInvalid.push({ item_id: item.finding.item_id, kind: 'SHEET_CHECK', reason: reasons });
     } else {
       keptBatch.push(item);
     }
@@ -4564,6 +4591,7 @@ export function applyJudgeOversightAnswers(
     for (const item of keptBatch) {
       formInvalid.push({
         item_id: item.finding.item_id,
+        kind: 'SHEET_CHECK',
         reason: reIntro.map(d => `${d.item_id}:${d.code}`).join('; '),
       });
     }
@@ -4792,8 +4820,7 @@ export function findTempLayerStatementTargets(
   }
   if (targetKeys.size === 0) return [];
 
-  const hasValidLayers = (ly?: FourLayers | null): boolean =>
-    countSubstantiveLowerLayers(ly) >= 2 && Boolean(String(ly?.l4 || '').trim());
+  const hasValidLayers = (ly?: FourLayers | null): boolean => hasFourValidLayers(ly || undefined);
 
   const targets: TempLayerStatementTarget[] = [];
   for (const ac of ledger.answer_checks || []) {

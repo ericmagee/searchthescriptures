@@ -8705,6 +8705,7 @@ export function checkJudgeCodeViolations(params: {
 
   // 6) Unanswered Final Oversight V5 findings (Commitment 9)
   for (const uf of params.unansweredOversightFindings || []) {
+    const reasonSuffix = uf.unanswered_reason ? ` (${uf.unanswered_reason})` : '';
     out.push({
       num: nextNum++,
       seat: params.seat,
@@ -8712,9 +8713,13 @@ export function checkJudgeCodeViolations(params: {
       kind: 'unanswered_oversight_finding',
       commitment: 9,
       commitment_sentence: COMMITMENT_9_SENTENCE,
-      own_words: `(no answer to Final Oversight finding on ${uf.item_id})`,
-      what_it_did: `left Final Oversight finding on ${uf.item_id} unanswered`,
-      why_breaks_rule: V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => uf.item_id),
+      own_words: uf.unanswered_reason
+        ? `(refused answer to Final Oversight finding on ${uf.item_id}: ${uf.unanswered_reason})`
+        : `(no answer to Final Oversight finding on ${uf.item_id})`,
+      what_it_did: `left Final Oversight finding on ${uf.item_id} unanswered${reasonSuffix}`,
+      why_breaks_rule:
+        V1_FIXED_NO_ANSWER.replace('<line, point or link>', () => uf.item_id) +
+        (uf.unanswered_reason ? ` Reason: ${uf.unanswered_reason}.` : ''),
       layers: uf.layers || null,
       item_id: uf.item_id,
       judge_action: 'DID NOT ANSWER',

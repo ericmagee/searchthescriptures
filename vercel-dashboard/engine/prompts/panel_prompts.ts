@@ -1853,15 +1853,30 @@ export function buildPhase2ViolationSendBackPrompt(
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
 }
 
+function formatLayerLinksInline(links?: FourLayers['links']): string {
+  if (!links) return '';
+  if (typeof links === 'string') return links.trim();
+  const parts: string[] = [];
+  for (const k of ['l1', 'l2', 'l3'] as const) {
+    const v = (links as Record<string, unknown>)[k];
+    if (typeof v === 'string' && v.trim()) {
+      parts.push(`${k}: ${v.trim()}`);
+    }
+  }
+  return parts.join(' ; ');
+}
+
 /**
  * Draft 11 V5: sends Final Oversight's qualified VETO / ENFORCE_CONCEDED findings once to the
  * judge that wrote the grade using verbatim `PHASE2_V5_FINDING_PROMPT` (`$`-safe replacement).
  */
 export function buildPhase2OversightFindingPrompt(findings: OversightPendingFinding[], n5Active = true): string {
+  const conseqOn = judgesLeftOutLayersConsequenceEnabled();
   const formatted = findings
     .map(f => {
+      const linksStr = conseqOn ? formatLayerLinksInline(f.layers?.links) : '';
       const ly = f.layers
-        ? `[L1] ${f.layers.l1 || ''} | [L2] ${f.layers.l2 || ''} | [L3] ${f.layers.l3 || ''} | [L4] ${f.layers.l4 || ''}`
+        ? `[L1] ${f.layers.l1 || ''} | [L2] ${f.layers.l2 || ''} | [L3] ${f.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${f.layers.l4 || ''}`
         : '(no layers)';
       return `ITEM ${f.item_id} (${f.kind}) | YOUR GRADE: ${f.current_grade} | OVERSIGHT VERDICT: ${f.verdict}\nREASON: ${f.reason}\nLAYERS: ${ly}`;
     })
@@ -1870,7 +1885,7 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
     '<each finding, whole: the item, your grade, Oversight\'s verdict, reason and layers>',
     () => formatted,
   );
-  if (judgesLeftOutLayersConsequenceEnabled()) {
+  if (conseqOn) {
     body = body
       .replace(
         '\nWrite ONLY what is owed above',
@@ -2018,15 +2033,17 @@ export function buildReconsiderationUserPrompt(
   n5Active?: boolean,
   alarmStandings?: { defense?: string | null; challenge?: string | null } | null,
 ): string {
+  const conseqOn = judgesLeftOutLayersConsequenceEnabled();
   const diffLines = diffs
     .map((d, i) => {
       const scopeTag =
         d.kind === 'answer_check' && (d.side || d.verse)
           ? ` -- ${[d.side, d.verse].filter(Boolean).join(' ')}`
           : '';
+      const linksStr = conseqOn ? formatLayerLinksInline(d.ref.layers.links) : '';
       return (
         `${i + 1}. ITEM ${d.item_id} (${d.kind}${scopeTag}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
-        `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
+        `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
         `   ENFORCER REASON: ${d.ref.reason}`
       );
     })
@@ -2039,7 +2056,6 @@ export function buildReconsiderationUserPrompt(
     : '';
 
   const useN5 = n5Active !== undefined ? n5Active : phase2Notice;
-  const conseqOn = judgesLeftOutLayersConsequenceEnabled();
   const reconLayers = judgeLayersFormJson(conseqOn, false);
   return [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),

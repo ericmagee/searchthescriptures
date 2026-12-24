@@ -6182,63 +6182,96 @@ export async function stagePanelOversightAnswers(
 
       // Max-1 form retry on form-invalid V5 answers (Draft 11 V5 / Part Three #21 + B-8c N2 notice + Rev 2 #17 A4 tail).
       let formRetryFailed = false;
-      if (applied.form_invalid_items.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
-        const retryLines = applied.form_invalid_items.map(fi => `${fi.item_id}: ${fi.reason}`).join('\n');
-        const ovRetryConseqOn = judgesLeftOutLayersConsequenceEnabled();
-        const ovRetryLayersJson = ovRetryConseqOn
-          ? '"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
-          : '"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}';
-        const retryPrompt =
-          `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
-          `${retryLines}\n\n` +
-          (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
-          `${PHASE2_A4_SEND_BACK_TAIL}\n` +
-          `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]}`;
-        const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
-        const rT0 = Date.now();
-        try {
-          const retryRes = await transports.llm.call({
-            stage: 'PANEL_OVERSIGHT_ANSWERS_FORM_RETRY',
-            seat: j.seat,
-            fam: j.fam,
-            model: j.api_model,
-            max_tokens: seatMaxTokens(seatCfg),
-            timeout_ms: PANEL_CALL_TIMEOUT_MS,
-            stepDeadlineMs,
-            cache_key: `${cp.run_token}:judge:${j.seat}`,
-            conv_id: `${cp.run_token}:judge:${j.seat}`,
-            messages: retryMsgs,
-          });
-          addedCosts.push(toCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, retryRes));
-          threadAfter = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
-          const retryParsed = parseJudgeOversightAnswersJson(retryRes.text) || [];
-          if (retryParsed.length > 0) {
-            const mergedById = new Map(parsedAnswers.map(a => [a.item_id.toUpperCase(), a]));
-            for (const ra of retryParsed) mergedById.set(ra.item_id.toUpperCase(), ra);
-            parsedAnswers = Array.from(mergedById.values());
-            kjvCheckFn = await hydrateCandidateForAnswers(parsedAnswers);
-            applied = applyJudgeOversightAnswers(
-              j.verdict_ledger,
-              findings,
-              parsedAnswers,
-              { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn },
-              { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
+      let formRetrySkippedBudget = false;
+      if (applied.form_invalid_items.length > 0) {
+        if (Date.now() < stepDeadlineMs - 15_000) {
+          const retryLines = applied.form_invalid_items.map(fi => `${fi.item_id}: ${fi.reason}`).join('\n');
+          const ovRetryConseqOn = judgesLeftOutLayersConsequenceEnabled();
+          const ovRetryLayersJson = ovRetryConseqOn
+            ? '"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
+            : '"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}';
+          const retryPrompt =
+            `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
+            `${retryLines}\n\n` +
+            (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
+            `${PHASE2_A4_SEND_BACK_TAIL}\n` +
+            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]}`;
+          const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
+          const rT0 = Date.now();
+          try {
+            const retryRes = await transports.llm.call({
+              stage: 'PANEL_OVERSIGHT_ANSWERS_FORM_RETRY',
+              seat: j.seat,
+              fam: j.fam,
+              model: j.api_model,
+              max_tokens: seatMaxTokens(seatCfg),
+              timeout_ms: PANEL_CALL_TIMEOUT_MS,
+              stepDeadlineMs,
+              cache_key: `${cp.run_token}:judge:${j.seat}`,
+              conv_id: `${cp.run_token}:judge:${j.seat}`,
+              messages: retryMsgs,
+            });
+            addedCosts.push(toCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, retryRes));
+            threadAfter = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
+            const retryParsed = parseJudgeOversightAnswersJson(retryRes.text) || [];
+            if (retryParsed.length > 0) {
+              const mergedById = new Map(parsedAnswers.map(a => [a.item_id.toUpperCase(), a]));
+              for (const ra of retryParsed) mergedById.set(ra.item_id.toUpperCase(), ra);
+              parsedAnswers = Array.from(mergedById.values());
+              kjvCheckFn = await hydrateCandidateForAnswers(parsedAnswers);
+              applied = applyJudgeOversightAnswers(
+                j.verdict_ledger,
+                findings,
+                parsedAnswers,
+                { rounds: cp.rounds, checklist: cp.canonical_checklist, kjvCheckFn },
+                { checkStandsKjv: phase2Active, requireAllChecklistItems: dashCfg.violationStatementsEnabled },
+              );
+            }
+          } catch (retryErr) {
+            formRetryFailed = true;
+            const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+            addedCosts.push(
+              toFailedCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, Date.now() - rT0, retryMsg),
             );
           }
-        } catch (retryErr) {
-          formRetryFailed = true;
-          const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-          addedCosts.push(
-            toFailedCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, Date.now() - rT0, retryMsg),
-          );
+        } else {
+          formRetrySkippedBudget = true;
         }
       }
 
-      answersMap[j.seat] = parsedAnswers;
+      // Item 4 (`WALL-17806 #4` / `17807 #1` / `17809 #5` / `17813` / `17816 #1`):
+      // - `SHEET_CHECK` refusals are NEVER charged; annotate them so `NOT APPLIED: <reason>` prints beside the vote.
+      // - `LEFT_OUT` own-form omissions (NO LAYERS, NO WORDS, INVALID GRADE, etc.) remaining after a served send-back
+      //   are charged as unanswered findings with their own reason printed; the judge's vote stands.
+      // - If the send-back call failed OR was skipped with <15s remaining (never served), charge NO violation.
+      const sheetCheckReasonById = new Map<string, string>();
+      for (const fi of applied.form_invalid_items) {
+        if (fi.kind === 'SHEET_CHECK') {
+          sheetCheckReasonById.set(fi.item_id.toUpperCase(), fi.reason);
+        }
+      }
+      const displayAnswers: JudgeOversightAnswer[] = parsedAnswers.map(a => {
+        const scReason = sheetCheckReasonById.get(a.item_id.toUpperCase());
+        return scReason ? { ...a, not_applied: true, not_applied_reason: scReason } : a;
+      });
+      answersMap[j.seat] = displayAnswers;
+
       const formInvalidIdSet = new Set(applied.form_invalid_items.map(fi => fi.item_id.toUpperCase()));
-      const chargeableUnanswered = formRetryFailed
+      const retryNotServed = formRetryFailed || formRetrySkippedBudget;
+      const baseUnanswered = retryNotServed
         ? applied.unanswered_findings.filter(uf => !formInvalidIdSet.has(uf.item_id.toUpperCase()))
         : applied.unanswered_findings;
+      const findingById = new Map(findings.map(f => [f.item_id.toUpperCase(), f]));
+      const leftOutAsUnanswered: OversightPendingFinding[] = retryNotServed
+        ? []
+        : applied.form_invalid_items
+            .filter(fi => fi.kind === 'LEFT_OUT')
+            .map(fi => {
+              const f = findingById.get(fi.item_id.toUpperCase());
+              return f ? { ...f, unanswered_reason: fi.code || fi.reason } : null;
+            })
+            .filter((x): x is OversightPendingFinding => x !== null);
+      const chargeableUnanswered = [...baseUnanswered, ...leftOutAsUnanswered];
       const newUnansweredViols =
         chargeableUnanswered.length > 0
           ? checkJudgeCodeViolations({
@@ -6267,7 +6300,7 @@ export async function stagePanelOversightAnswers(
         applied.ledger,
         derived,
         seatRecord,
-        parsedAnswers,
+        displayAnswers,
         j.phase2_call1_sendback_pass,
       );
       recordMap[j.seat] = seatRecord;
