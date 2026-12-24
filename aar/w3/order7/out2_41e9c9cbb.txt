@@ -1,0 +1,56 @@
+LINK "L1: The verse names Joseph, as [L3] shows."          | {"l1":"The verse names Joseph, as [L3] shows."} valid=false
+LINK "L1: The verse names Joseph; L3 - same."              | {"l1":"The verse names Joseph","l3":"same."} valid=true
+LINK "L1: It names Joseph. L3 agrees."                     | {"l1":"It names Joseph.","l3":"agrees."} valid=true
+LINK "L1: It names Joseph. L3: It names the seed."         | {"l1":"It names Joseph.","l3":"It names the seed."} valid=true
+LINK "The verse names Joseph as L1 and L3 show."           | null valid=false
+LINK "[L1] It names Joseph.\n[L3] It names the seed."      | {"l1":"It names Joseph.","l3":"It names the seed."} valid=true
+LINK "- L1 It names Joseph\n- L3 It names the seed"        | {"l1":"It names Joseph\n-","l3":"It names the seed"} valid=true
+LINK "It names Joseph (L1: plainly) and the seed (L3: plainly)." | {"l1":"plainly) and the seed (","l3":"plainly)."} valid=true
+LINK "L1: x. L3: It names the seed."                       | {"l1":"x.","l3":"It names the seed."} valid=false
+LINK "L1: It names Joseph. L3: NONE"                       | {"l1":"It names Joseph.","l3":"NONE"} valid=false
+CLASS note only [no row]                                   | NO_ROW_LAID
+CLASS two layers, links, l4 [no row]                       | VALID_L4
+CLASS two layers, links, l4, and a note [no row]           | VALID_L4
+CLASS prose in l4, no note [no row]                        | NOT_ENTERED_NO_LAYERS
+CLASS prose in l4 and a note [no row]                      | NO_ROW_LAID
+CLASS note NONE [no row]                                   | NOT_ENTERED_NO_LAYERS
+CLASS note empty [no row]                                  | NOT_ENTERED_NO_LAYERS
+CLASS note a dash [no row]                                 | NOT_ENTERED_NO_LAYERS
+CLASS note null [no row]                                   | NOT_ENTERED_NO_LAYERS
+CLASS note a number [no row]                               | NO_ROW_LAID
+CLASS layers null, note [no row]                           | NO_ROW_LAID
+CLASS one lower layer with link, l4, note [no row]         | NO_ROW_LAID
+CLASS note only [rows laid]                                | NOT_ENTERED_NO_LAYERS
+CLASS two layers, links, l4 [rows laid]                    | VALID_L4
+CLASS two layers, links, l4, and a note [rows laid]        | VALID_L4
+CLASS prose in l4, no note [rows laid]                     | NOT_ENTERED_NO_LAYERS
+CLASS prose in l4 and a note [rows laid]                   | NOT_ENTERED_NO_LAYERS
+CLASS note NONE [rows laid]                                | NOT_ENTERED_NO_LAYERS
+CLASS note empty [rows laid]                               | NOT_ENTERED_NO_LAYERS
+CLASS note a dash [rows laid]                              | NOT_ENTERED_NO_LAYERS
+CLASS note null [rows laid]                                | NOT_ENTERED_NO_LAYERS
+CLASS note a number [rows laid]                            | NOT_ENTERED_NO_LAYERS
+CLASS layers null, note [rows laid]                        | NOT_ENTERED_NO_LAYERS
+CLASS one lower layer with link, l4, note [rows laid]      | NOT_ENTERED_NO_LAYERS
+CLASS item null [no row]                                   | NOT_ENTERED_NO_LAYERS
+PARSE note at item level / inside layers / absent          | ["a","b",null]
+SORT D no row: note only, both readers                     | {"agreed":1,"c":"NO ROW LAID","d":"NO ROW LAID","l4c":"NOT LAID","warn":0}
+SORT D rows: note only, on a fact WITH rows                | {"agreed":0,"c":"NOT ENTERED: NO LAYERS","d":"NOT ENTERED: NO LAYERS","l4c":"NOT LAID","warn":2}
+SORT D no row: two layers+links+l4, both                   | {"agreed":1,"c":"L4","d":"L4","l4c":"L1 names Joseph, L3 ","warn":0}
+SORT D rows: l4 and note both filled, fact WITH rows, l4 unfooted | {"agreed":0,"c":"NOT ENTERED: NO LAYERS","d":"NOT ENTERED: NO LAYERS","l4c":"Mary is of David.","warn":2}
+SORT D no row: prose in l4, no note                        | {"agreed":0,"c":"NOT ENTERED: NO LAYERS","d":"NOT ENTERED: NO LAYERS","l4c":"NOT LAID","warn":2}
+SORT D no row: one reader note, other valid L4             | {"agreed":1,"c":"NO ROW LAID","d":"L4","l4c":"NOT LAID","warn":0}
+SORT D no row: one reader note, other nothing              | {"agreed":0,"c":"NO ROW LAID","d":"NOT ENTERED: NO LAYERS","l4c":"NOT LAID","warn":1}
+SORT C no row: note only, both readers                     | {"agreed":1,"c":"NO ROW LAID","d":"NO ROW LAID","l4c":"NOT LAID","warn":0}
+SORT C rows: note only, on a fact WITH rows                | {"agreed":0,"c":"NOT ENTERED: NO LAYERS","d":"NOT ENTERED: NO LAYERS","l4c":"NOT LAID","warn":2}
+SORT C no row: two layers+links+l4, both                   | {"agreed":1,"c":"L4","d":"L4","l4c":"L1 names Joseph, L3 ","warn":0}
+SORT C rows: l4 and note both filled, fact WITH rows, l4 unfooted | {"agreed":0,"c":"NOT ENTERED: NO LAYERS","d":"NOT ENTERED: NO LAYERS","l4c":"Mary is of David.","warn":2}
+SORT C no row: prose in l4, no note                        | {"agreed":0,"c":"NOT ENTERED: NO LAYERS","d":"NOT ENTERED: NO LAYERS","l4c":"NOT LAID","warn":2}
+SORT C no row: one reader note, other valid L4             | {"agreed":1,"c":"NO ROW LAID","d":"L4","l4c":"NOT LAID","warn":0}
+SORT C no row: one reader note, other nothing              | {"agreed":0,"c":"NO ROW LAID","d":"NOT ENTERED: NO LAYERS","l4c":"NOT LAID","warn":1}
+PRINT no row                                               | First reading: NO ROW LAID: The fact names Mary; no row is laid under it.
+PRINT not entered                                          | Second reading: NOT ENTERED: NO LAYERS
+PRINT valid                                                | First reading: [L1] Luke 1:27 "of the house of David" [L2] NOT LAID [L3] Romans 1:3 "seed of David" [L4] L1 names Joseph, L3 the seed.
+PROMPT OFF equal stored                                    | true
+PROMPT ON holds old clause                                 | false
+PROMPT ON added sentence                                   | `links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision; Where no row is laid and fewer than two lower layers are shown, `l4` reads NOT LAID and `note` holds the reason, with no links. L4 field length MAX is 130 char. Return strict JSON and nothing else: {"items":[{"num":<n>,"so
