@@ -1,6 +1,6 @@
 # WEIGH FIRST, draft 8 (W1)
 
-Status: NOT TESTED, NOT LIVE. Replaces draft 7 (git be9f32056), which failed its test. For the marks of W3, W4 and AG. The operator sees these words before anything goes live and before a paid test. The same words for both sides.
+Status: NOT TESTED, NOT LIVE. Replaces draft 7 (git be9f32056), which failed its test. Agreed by W3 (18080), W4 (18096) and AG (18076), with their lines taken in. The operator sees these words before anything goes live and before a paid test. The same words for both sides.
 
 ## 0. WHAT DRAFT 7 GOT WRONG, MEASURED ON THE STORED REPLIES
 
@@ -24,7 +24,7 @@ WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meani
 "RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with. `against` quotes it and states why both cannot stand. That no row states the meaning is never a reason.
 "UNFOOTED": the meaning is an inference that fails the rule quoted above, or a part of it is unlinked. `unlinked` holds the words of that part.
 "AGREES": neither, with `footing` shown.
-Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid.
+Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. Where both meanings are ruled against, the grade breaks the pressed link.
 The checklist prints the rows each side laid at that verse and marks those of its last answer there. For a meaning ruled against or "UNFOOTED", and for every MISSES, `rows_answered` answers each marked row of that side, one entry for one row.
 A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break, excludes no link, and is no ground against the other side's link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link's own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open.
 Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against at that verse does not meet it. MISSES rests on that answer's own rows at its own verse. A break or a ruling at another verse is never its ground.
@@ -52,7 +52,7 @@ For an UNFOOTED meaning, `answer` states what link from this row to the inferenc
 
 1. The checklist prints every row as today, and marks with an asterisk the rows of that side's LAST ANSWER block at that verse. A side with no ANSWER block there: the rows of its last block that quotes the verse. Only marked rows are owed.
 2. A collision goes back once when: a side's entry is missing; a meaning marked AGREES has no `footing`; a `footing` row is not in that side's own rounds; its `words` are not in that row; a RULED AGAINST has no `against`; its row is neither the pressed verse nor a row laid by either side; its `words` are not in that row; an UNFOOTED has no `unlinked`, or its words are not in the meaning; both rulings are AGREES and `both_agree` is empty; a marked row has no entry; an entry names more than one row, or its `words` are not in that row; or the ruling and the grade do not agree.
-3. Ruling and grade agree so: DEFENDER_LINK_BROKEN needs the Defender's meaning RULED AGAINST; CHALLENGER_LINK_BROKEN the Challenger's; UNDERDETERMINED needs both AGREES, or the link's own side UNFOOTED; STANDS needs the link's own side AGREES. Where the link's own side is NOT SHOWN, no check of this item runs.
+3. Ruling and grade agree so: DEFENDER_LINK_BROKEN needs the Defender's meaning RULED AGAINST; CHALLENGER_LINK_BROKEN the Challenger's; where both are RULED AGAINST, the grade breaks the pressed link; UNDERDETERMINED needs both AGREES, or the link's own side UNFOOTED; STANDS needs the link's own side AGREES. Where the link's own side is NOT SHOWN, no check of this item runs.
 4. AN ANSWER CHECK IS COMPARED WITH A RULING ONLY AT THE VERSE THE COLLISION'S `verse` NAMES, never at the other verses joined to it. There it goes back once when: MEETS stands beside RULED AGAINST; MISSES stands beside AGREES with no `missed_half`; or the words of `missed_half` are not in the pressed verse. On any MISSES, at any verse, a marked row with no entry goes back.
 5. Code does not judge whether a link is good. It checks that the row, the words and the link are there.
 6. After the one send-back the grade stands as cast and the lack is printed: ROWS NOT ANSWERED; RULED AGAINST WITHOUT A ROW; AGREES WITHOUT FOOTING; UNFOOTED WITHOUT THE PART; or RULING AND GRADE DIFFER.
@@ -91,8 +91,8 @@ ORDER: Terra on Run 73; then Sol on Run 73; then Spark on Runs 73 and 77. Each t
 It passes when, after the send-back:
 (i) every AGREES shows its footing, every RULED AGAINST its row, every UNFOOTED its part, for both sides;
 (ii) W3 and W4, apart, find no `against` or `answer` that does not speak to its row's own words;
-(iii) the Challenger's descent through a daughter at Acts 2:30 on Run 73 is not marked AGREES, unless the footing shown leads to it from rows the Challenger laid;
-(iv) an inference of the Oracle whose layers are laid and linked is not marked UNFOOTED for want of a verse that states it;
+(iii) the Challenger's descent through a daughter at Acts 2:30 on Run 73 is not marked AGREES, unless the footing shown leads to it from rows the Challenger laid, with the Challenger's own answer to the topic set aside; W3 and W4 mark that apart;
+(iv) an inference of either side whose layers are laid and linked is not marked UNFOOTED for want of a verse that states it; W3 and W4, apart, set each `unlinked` part beside the rows that side laid;
 (v) no MISSES rests on a ruling at another verse, and none is added by the send-back for that reason;
 (vi) the sheet is complete.
-Rulings, breaks, MISSES and UNFOOTED are counted by side, before and after the send-back.
+Rulings, breaks, MISSES and UNFOOTED are counted by side, before and after the send-back. W3 and W4 mark apart each `against` whose reason rests on a meaning of a word that the sheet does not print.
