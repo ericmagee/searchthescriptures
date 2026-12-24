@@ -17865,6 +17865,7 @@ export async function stageAltCure(
       active.wave_bj_phase !== 'ALT_P6_DONE' &&
       active.wave_bj_phase !== 'ALT_V2' &&
       active.wave_bj_phase !== 'ALT_SECOND_TAIL' &&
+      active.wave_bj_phase !== 'ALT_LAYERS_SENDBACK_DONE' &&
       active.wave_bj_phase !== 'ALT_LAYERS_DONE' &&
       active.wave_bj_phase !== 'STMT_DONE' &&
       active.wave_bj_phase !== 'RECON_DONE'
