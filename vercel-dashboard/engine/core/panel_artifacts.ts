@@ -309,7 +309,11 @@ function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'
  */
 export function buildPressedWitnessLedger(
   rounds: Record<string, string | null | undefined>,
-  opts?: { pressChecks?: Array<Record<string, unknown>> | null },
+  opts?: {
+    pressChecks?: Array<Record<string, unknown>> | null;
+    /** WALL-18229 A1: the stored E-PRESS results carry the link number under `premise_num`. */
+    readPremiseNum?: boolean;
+  },
 ): PressedWitnessLedgerResult {
   const entries: PressedWitnessLedgerEntry[] = [];
   const sourceRounds: Record<'DEFENDER' | 'CHALLENGER', { key: string; text: string }> = {
@@ -400,7 +404,7 @@ export function buildPressedWitnessLedger(
   const pressCheckMap = new Map<string, string>();
   for (const pc of opts?.pressChecks || []) {
     const s = String(pc.side || '').toUpperCase();
-    const n = Number(pc.premise ?? pc.n ?? 0);
+    const n = Number(pc.premise ?? pc.n ?? (opts?.readPremiseNum ? pc.premise_num : null) ?? 0);
     const r = String(pc.ref || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const v = String(pc.verdict || pc.status || '').toUpperCase();
     if (s && n && r && v) {

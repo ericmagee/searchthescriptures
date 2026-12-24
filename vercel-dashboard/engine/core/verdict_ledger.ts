@@ -6735,6 +6735,15 @@ export function unfinishedSheetNotCountedEnabled(
   return envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
 }
 
+/**
+ * WALL-18229 A1: print the E-PRESS result beside its pressed verse in the judges' ledger.
+ * Own switch `PRESS_CHECK_MARKS_ENABLED`, default OFF.
+ */
+export function pressCheckMarksEnabled(envOverride?: Record<string, string | undefined>): boolean {
+  const envRaw = readTempStatementEnv('PRESS_CHECK_MARKS_ENABLED', envOverride);
+  return envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
+}
+
 /** The ONE shared test for a seat whose sheet is printed and not counted (missing layers or unfinished sheet). */
 export function isSeatNotCounted(
   j:

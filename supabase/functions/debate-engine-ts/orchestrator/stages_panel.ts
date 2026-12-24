@@ -177,6 +177,7 @@ import {
   dropConflictingDuplicateGrades,
   isSeatNotCounted,
   unfinishedSheetNotCountedEnabled,
+  pressCheckMarksEnabled,
   applyJudgeLayersSendBackReply,
   applyJudgeOversightAnswers,
   applyJudgesLeftOutLayersConsequence,
@@ -1023,6 +1024,7 @@ function buildSeatJudgeMessages(
   const pressedWitnessLedger = hasRounds
     ? buildPressedWitnessLedger(cp.rounds, {
         pressChecks: cp.assume_check?.press_checks || cp.enforcer_state?.press_checks || [],
+        readPremiseNum: pressCheckMarksEnabled(),
       }).text
     : null;
   const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
