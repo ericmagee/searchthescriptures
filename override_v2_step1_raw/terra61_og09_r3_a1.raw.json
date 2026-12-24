@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og09_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "11ca9875274d6bd0",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A basis for Joseph's fatherhood, which is the side's own answer, and a basis for placing the knowing before Mary's departure.\",\"part\":\"Joseph knew Mary between the angel's word and her going to Elisabeth\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Luke 1:34 G1097: verb, present, active, indicative, first person, singular (V-PAI-1S) [γινώσκω ginwskw]\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\" Luke 1:39: \\\"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\\\"\",\"links\":{\"l1\":\"Mary says she does not know a man; the verse does not show that Joseph later knew her.\",\"l2\":\"The word's range and form do not identify Joseph or establish a later knowing.\",\"l3\":\"The verses give a future conception and Mary's departure, but do not place a knowing by Joseph between them.\"},\"l4\":\"NOT SHOWN: the rows do not establish Joseph's knowing Mary or place it before her departure.\"}}",
+  "usage": {
+    "prompt_tokens": 7379,
+    "completion_tokens": 747,
+    "cached_tokens": 7376,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004107,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:00:49.255Z"
+}

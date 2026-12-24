@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "75b64c5fbf753cb2",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A link showing that the person addressed as “thy” in Luke 1:36 is Mary.\",\"part\":\"Mary's cousin Elisabeth\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"Luke 1:27 G3137: proper noun, indeclinable (N-PRI) [Μαρία mariam]; G3137 Μαρία María: of Hebrew origin (מִרְיָם); Maria or Mariam (i.e. Mirjam), the name of six Christian females:-- Mary.\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\" Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"Names Mary but does not identify her as the person addressed in Luke 1:36.\",\"l2\":\"G3137 identifies the name Mary but does not link her to the addressee of Luke 1:36.\",\"l3\":\"Luke 1:36 calls Elisabeth the addressee's cousin; Luke 1:5 names Elisabeth as a daughter of Aaron. Neither identifies the addressee as Mary.\"},\"l4\":\"NOT SHOWN: The rows do not establish that Mary is the person addressed in Luke 1:36.\"}}",
+  "usage": {
+    "prompt_tokens": 8322,
+    "completion_tokens": 1156,
+    "cached_tokens": 8319,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006199,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:57:26.014Z"
+}

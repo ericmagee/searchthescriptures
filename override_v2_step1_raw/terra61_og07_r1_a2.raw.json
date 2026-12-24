@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og07_r1_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1dc9e99327c79191",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Christ's flesh came from Mary and he had no biological father, together with a link showing that his Davidic descent must therefore pass through Mary.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"DR1 grants Acts 2:30 as written; its dispute concerns the further step to Joseph's begetting.\",\"l2\":\"The decision on the LINE ground does not rest on a word from the sheet.\",\"l3\":\"No other supporting verse is quoted in SHOWN.\"},\"l4\":\"NOT SHOWN: The line affirms Acts 2:30 and disputes the separate step to Joseph's begetting.\"}}",
+  "usage": {
+    "prompt_tokens": 5764,
+    "completion_tokens": 630,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008914,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:59:16.193Z"
+}

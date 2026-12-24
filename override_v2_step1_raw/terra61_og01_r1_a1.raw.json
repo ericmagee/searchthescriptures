@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og01_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "137a05f46582381b",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G3543 νομίζω nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont. Luke 3:23: verb, imperfect, passive, indicative, third person, singular (V-IPI-3S) [νομίζω enomizeto]\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"links\":{\"l1\":\"Luke states that Jesus was supposed to be Joseph's son, without naming those who supposed it.\",\"l2\":\"The word's range includes suppose and think; it does not itself identify who supposed.\",\"l3\":\"The speakers call Jesus Joseph's son and say they know his father and mother.\"},\"l4\":\"SHOWN: John 6:42 states that people spoke of Jesus as Joseph's son.\"}}",
+  "usage": {
+    "prompt_tokens": 6371,
+    "completion_tokens": 478,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008761,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:54:52.200Z"
+}

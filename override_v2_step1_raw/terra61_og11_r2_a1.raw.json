@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og11_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d7113751ac595c2e",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A basis for limiting Mary's use of 'father' to a household relationship.\",\"part\":\"only the household\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Luke 2:48 G3962: noun, nominative, singular, masculine (N-NSM) [πατήρ pathr]\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The line disputes using the verse for Joseph's begetting; it does not dispute Mary's words in the verse.\",\"l2\":\"The supplied range includes literal and figurative uses; it does not establish that Mary's words name only the household.\",\"l3\":\"No other supporting verse is laid in SHOWN.\"},\"l4\":\"NOT SHOWN: The line rejects the proposed link to begetting, not the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 5215,
+    "completion_tokens": 712,
+    "cached_tokens": 5212,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003824,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:01:54.601Z"
+}

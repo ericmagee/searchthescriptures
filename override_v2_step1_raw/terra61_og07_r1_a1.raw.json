@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og07_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1dc9e99327c79191",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"DR1 grants Acts 2:30 as written and disputes the separate step to Joseph's begetting.\",\"l2\":\"No original-language word is needed to decide whether the line affirms the verse.\",\"l3\":\"No other whole supporting verse is supplied in SHOWN.\"},\"l4\":\"NOT SHOWN: The line affirms the verse and disputes a separate step.\"}}",
+  "usage": {
+    "prompt_tokens": 5764,
+    "completion_tokens": 348,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007504,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:59:05.920Z"
+}

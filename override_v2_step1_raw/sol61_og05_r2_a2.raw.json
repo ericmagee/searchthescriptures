@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og05_r2_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "8db21efc4bfb04f9",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The whole line expressly affirms this verse: \\\"I grant Matthew 1:25 as written\\\". Its following sentence disputes what came before the taking, not whether the verse is affirmed.\",\"l2\":\"No original-word inference is needed to test the stated LINE ground.\",\"l3\":\"No distinct supporting verse is supplied. The quoted sentence, \\\"The dispute is over what came before the taking.\\\", does not withdraw the express affirmation.\"},\"l4\":\"NOT SHOWN: the line expressly grants the verse and disputes what came before the taking, not the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 4246,
+    "completion_tokens": 419,
+    "cached_tokens": 4243,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00462,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:12:11.992Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og03_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "511a419785b89dcf",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Identification of the man in Acts 2:30 as David, and a basis for tracing the descent promised there through Mary rather than merely identifying her as Christ's mother.\",\n  \"part\": \"of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Acts 2:30: noun, genitive, singular, feminine (N-GSF) [ὀσφῦς osfuov].\",\n    \"l3\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\\nGalatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"links\": {\n      \"l1\": \"The oath gives Christ fleshly descent from the man addressed, but the verse does not name him or identify the line through which that descent comes.\",\n      \"l2\": \"The procreative sense of 'loins' supports fleshly descent in the context of the oath, but does not identify the ancestor or the intervening line.\",\n      \"l3\": \"Matthew names Mary as Christ's mother and describes the source and timing of the pregnancy. Galatians supports maternal origin. Neither connects Mary's ancestry to the man in the oath.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows support Christ's fleshly descent and Mary's motherhood but do not trace that descent through Mary to David.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10397,
+    "completion_tokens": 658,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.027374,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:04:22.941Z"
+}

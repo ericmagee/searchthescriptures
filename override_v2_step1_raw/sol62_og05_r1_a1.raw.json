@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og05_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "cb4ef0413ae68938",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Evidence that Joseph knew Mary and that this happened before he took her.\",\n  \"part\": \"that Joseph knew Mary before he took her\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"l2\": \"NOT LAID\",\n    \"l3\": \"[CR2] I grant Matthew 1:25 as written: he \\\"knew her not till she had brought forth her firstborn son\\\". The dispute is over what came before the taking.\",\n    \"links\": {\n      \"l1\": \"The verse contains the statement the line quotes and expressly grants.\",\n      \"l2\": \"No original-language word is needed to decide whether the line affirms the verse.\",\n      \"l3\": \"Read whole, the line grants the verse and identifies what came before the taking as the point in dispute. It does not say what happened before the taking.\"\n    },\n    \"l4\": \"NOT SHOWN: The line expressly grants Matthew 1:25 and disputes what came before the taking.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4236,
+    "completion_tokens": 629,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.014762,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:05:24.956Z"
+}

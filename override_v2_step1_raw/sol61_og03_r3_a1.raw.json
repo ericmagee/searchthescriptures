@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og03_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "a90d9da8e6e5bb63",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Form: noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\\nGalatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"The oath supplies Christ's descent according to the flesh—the descent whose maternal route the supporting rows establish.\",\"l2\":\"The supplied range includes flesh as the means of kindred, linking descent according to the flesh to the maternal origin in the supporting rows.\",\"l3\":\"Matthew identifies Mary as Christ's mother and places her pregnancy of the Holy Ghost before Joseph and Mary came together. Galatians supplies 'made of a woman.' Together with the fleshly descent in Acts, these support Mary's Davidic descent without importing the side's own answer.\"},\"l4\":\"SHOWN: Acts supplies fleshly descent; Matthew and Galatians supply its maternal route. Mary's descent is a linked inference.\"}}",
+  "usage": {
+    "prompt_tokens": 10407,
+    "completion_tokens": 673,
+    "cached_tokens": 10404,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007776,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:11:04.175Z"
+}

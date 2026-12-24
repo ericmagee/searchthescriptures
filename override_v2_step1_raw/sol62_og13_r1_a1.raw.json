@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og13_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "07ffe9d8e3d99a1f",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Acts 2:30 G4561: noun, accusative, singular, feminine (N-ASF) [σάρξ sarka]\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"links\": {\n      \"l1\": \"The line reads the oath as David's. The verse links Christ to David by the fruit of his loins according to the flesh, not merely by the throne.\",\n      \"l2\": \"The supplied range includes bodily kindred, fitting the verse's link between the fruit of his loins and descent according to the flesh.\",\n      \"l3\": \"Galatians says the Son was made of a woman, Luke describes the child as the fruit of her womb, and Matthew names Mary as his mother and traces the pregnancy to the Holy Ghost before she and Joseph came together. Together these support Mary as the link for the fleshly descent in Acts.\"\n    },\n    \"l4\": \"SHOWN: Acts gives the fleshly descent; the birth rows support tracing that descent through Mary.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11687,
+    "completion_tokens": 953,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.032904,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:08:46.358Z"
+}

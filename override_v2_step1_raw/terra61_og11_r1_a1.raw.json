@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og11_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d7113751ac595c2e",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"[DR2] The Defender lays Luke 2:48 for Joseph's begetting. I do not grant Luke 2:48 at this link. I quoted it only to state what the Defender rests on, and I rest nothing on it here.\",\"links\":{\"l1\":\"The verse records his mother's words.\",\"l2\":\"The decision does not rest on a lexicon word.\",\"l3\":\"The line reports the Defender's use of the verse and says the Challenger quoted it only for that purpose.\"},\"l4\":\"SHOWN: The line reports the Defender's reliance on the verse; it does not affirm the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 5215,
+    "completion_tokens": 615,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00829,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:01:43.605Z"
+}

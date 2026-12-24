@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og02_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "4f214bc1dc68c4b4",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The assumption that calling Mary Joseph’s wife establishes that he had known her intimately before taking her.\",\"part\":\"Joseph knew Mary\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The verse calls Mary Joseph’s wife before the taking, but does not state that he knew her intimately.\",\"l2\":\"The word’s supplied range includes wife and woman; it does not state that Joseph knew her intimately.\",\"l3\":\"No distinct supporting verse is laid.\"},\"l4\":\"NOT SHOWN: The cited row calls Mary his wife but does not state that Joseph knew her before taking her.\"}}",
+  "usage": {
+    "prompt_tokens": 6477,
+    "completion_tokens": 582,
+    "cached_tokens": 6474,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003237,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:55:40.065Z"
+}

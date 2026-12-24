@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og12_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d2edc9226f4af91f",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"[CR2] The Challenger lays Galatians 4:4, \\\"made of a woman\\\", for a birth with no man. That is the Challenger's sentence and not mine. I do not grant Galatians 4:4 at this link, and I rest nothing on it here.\",\"links\":{\"l1\":\"The verse is the passage attributed to the Challenger in the line.\",\"l2\":\"No original-language word is needed for the LINE ground.\",\"l3\":\"The line reports the Challenger's use of the verse and does not itself affirm the verse.\"},\"l4\":\"SHOWN: The line reports and declines to grant the Challenger's use; it does not affirm the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 4726,
+    "completion_tokens": 799,
+    "cached_tokens": 4723,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004234,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:02:27.626Z"
+}

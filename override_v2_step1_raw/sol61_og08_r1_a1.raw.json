@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og08_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "9769e72e081772b5",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"links\":{\"l1\":\"Names Mary and Joseph, identifying the woman to whom the following row's 'her husband' refers.\",\"l2\":\"No original-word inference is needed for this ROW ground.\",\"l3\":\"'Then Joseph her husband' directly states the fact that Joseph was Mary's husband.\"},\"l4\":\"SHOWN: Matthew 1:19 directly states the fact in context; no inference or answer to the topic is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 7058,
+    "completion_tokens": 295,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.017066,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:13:55.611Z"
+}

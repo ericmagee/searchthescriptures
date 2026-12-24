@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og06_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "65bf66322ea03558",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Matthew 1:25: verb, imperfect, active, indicative, third person, singular (V-IAI-3S) [γινώσκω eginwsken]. Luke 1:34: verb, present, active, indicative, first person, singular (V-PAI-1S) [γινώσκω ginwskw].\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\" Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"The affirmed verse says he knew her not, but does not itself state the fact about Mary's espousal or her words.\",\"l2\":\"The same verb is given for 'knew' in Matthew and 'know' in Luke; its range does not by itself establish the espousal or Mary's statement.\",\"l3\":\"Luke 1:27 names Mary as the virgin espoused to Joseph; Luke 1:34 gives her statement that she knows not a man.\"},\"l4\":\"SHOWN: The two rows state the two parts of the fact without relying on the side's answer to the topic.\"}}",
+  "usage": {
+    "prompt_tokens": 6694,
+    "completion_tokens": 968,
+    "cached_tokens": 6691,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005178,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:58:43.715Z"
+}

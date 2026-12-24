@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og05_r1_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "2e9b0aa269d2ed7e",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The line grants the verse as written and identifies a separate dispute over what came before the taking.\",\"l2\":\"No word-sheet entry is needed to assess the LINE ground.\",\"l3\":\"No other supporting verse is shown.\"},\"l4\":\"NOT SHOWN: The line affirms the verse and disputes what came before the taking.\"}}",
+  "usage": {
+    "prompt_tokens": 4156,
+    "completion_tokens": 361,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005961,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:57:40.510Z"
+}

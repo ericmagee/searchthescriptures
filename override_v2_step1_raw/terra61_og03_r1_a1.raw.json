@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og03_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "10f47ba289c351a8",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Identification of the person in Acts 2:30 as David, and a basis for attributing Christ's descent from him to Mary rather than another line. The latter cannot be supplied by the side's own answer.\",\n  \"part\": \"Mary is of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Acts 2:30: noun, accusative, singular, feminine (N-ASF).\",\n    \"l3\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"links\": {\n      \"l1\": \"The oath concerns Christ according to the flesh, but the quoted verse does not name David or Mary.\",\n      \"l2\": \"The range of flesh includes kindred, but the word does not identify the line through which that kindred comes.\",\n      \"l3\": \"Matthew names Mary as mother and describes her condition before she and Joseph came together; Galatians says the Son was made of a woman. Neither establishes Mary's Davidic descent.\"\n    },\n    \"l4\": \"NOT SHOWN: the rows do not establish that Mary's line supplies the descent described in the oath.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10317,
+    "completion_tokens": 969,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.015162,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:55:55.619Z"
+}

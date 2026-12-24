@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og01_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "137a05f46582381b",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"links\":{\"l1\":\"The affirmed verse says Jesus was supposed to be Joseph’s son.\",\"l2\":\"No word is needed for the ROW ground.\",\"l3\":\"The speakers identify Jesus as Joseph’s son and say they know his father and mother.\"},\"l4\":\"SHOWN: John 6:42 states that people took Jesus for Joseph’s son.\"}}",
+  "usage": {
+    "prompt_tokens": 6371,
+    "completion_tokens": 420,
+    "cached_tokens": 6368,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002421,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:55:05.177Z"
+}

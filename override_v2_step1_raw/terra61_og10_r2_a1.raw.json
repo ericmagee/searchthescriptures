@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og10_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "4e5cdfabf099b81d",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Identification of the prophet as David, and a basis for concluding that Christ's descent from David must run through Mary rather than another route, including the side's answer that Christ had no biological father.\",\"part\":\"of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Acts 2:30 G4561: noun, accusative, singular, feminine (N-ASF) [σάρξ sarka]\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\\\"\",\"links\":{\"l1\":\"The oath concerns Christ and the prophet's fruit according to the flesh, but the verse does not name the prophet or identify Mary as the route of descent.\",\"l2\":\"The word's range includes flesh as a means of kindred, but it does not identify the route of Christ's descent.\",\"l3\":\"The rows identify Mary as Christ's mother and describe a virgin with child, but do not establish that the descent in Acts must come through Mary.\"},\"l4\":\"NOT SHOWN: The rows need the side's answer to establish the route through Mary.\"}}",
+  "usage": {
+    "prompt_tokens": 12125,
+    "completion_tokens": 986,
+    "cached_tokens": 12122,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005539,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:01:21.600Z"
+}

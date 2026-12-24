@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og07_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "37c1355903401ec3",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A supplied basis connecting Christ's Davidic descent specifically to Mary, independent of the side's own answer; the referenced Links 1 to 3 are not supplied.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"DR1 expressly says, \\\"I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written.\\\" It affirms this verse rather than denying its statement.\",\"l2\":\"No original-language word establishes that the entered line does not affirm the verse.\",\"l3\":\"No other supporting verse is supplied whole. DR3 labels Mary's descent an inference, but that does not retract DR1's affirmation of Acts 2:30.\"},\"l4\":\"NOT SHOWN: the line affirms Acts 2:30 and disputes the step to Joseph's begetting, not the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 5854,
+    "completion_tokens": 543,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.017138,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:13:14.766Z"
+}

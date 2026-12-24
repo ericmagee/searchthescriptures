@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "1f2b2dd9352c7856",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The whole line identifies this verse as the Defender's support, then expressly declines to adopt it: \\\"I quoted it only to state what the Defender rests on, and I rest nothing on it here.\\\" This is attribution, not affirmation.\",\"l2\":\"No original-language word is needed to determine whether the line adopts the quoted verse.\",\"l3\":\"No distinct supporting verse is laid; the LINE ground is shown by the entered line itself.\"},\"l4\":\"SHOWN: The line expressly quotes the verse only as the Defender's support and rests nothing on it here.\"}}",
+  "usage": {
+    "prompt_tokens": 5305,
+    "completion_tokens": 357,
+    "cached_tokens": 5302,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004106,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:15:54.261Z"
+}

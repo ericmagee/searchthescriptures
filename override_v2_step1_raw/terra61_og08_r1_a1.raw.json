@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og08_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "c90a58874355665f",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"links\":{\"l1\":\"The verse identifies Mary and Joseph.\",\"l2\":\"No original-language word is needed for the ROW ground.\",\"l3\":\"The row calls Joseph her husband.\"},\"l4\":\"SHOWN: Matthew 1:19 states the fact in context.\"}}",
+  "usage": {
+    "prompt_tokens": 6968,
+    "completion_tokens": 325,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008593,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:00:07.734Z"
+}

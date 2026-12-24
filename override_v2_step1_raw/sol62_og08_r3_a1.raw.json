@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og08_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "6901e6d540bf5208",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"NOT LAID\",\n    \"l3\": \"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\n    \"links\": {\n      \"l1\": \"Matthew 1:18 identifies Mary as the woman in the account and names Joseph as the man to whom she was espoused.\",\n      \"l2\": \"No lexicon entry is needed to establish what Matthew 1:19 states.\",\n      \"l3\": \"Matthew 1:19 calls Joseph \\\"her husband,\\\" referring to Mary.\"\n    },\n    \"l4\": \"SHOWN: Matthew 1:19 calls Joseph \\\"her husband\\\"; Matthew 1:18 identifies her as Mary.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 7048,
+    "completion_tokens": 329,
+    "cached_tokens": 7045,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:07:03.415Z"
+}

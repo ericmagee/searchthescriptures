@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og03_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "10f47ba289c351a8",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Identification of the oath’s recipient as David; that Christ’s Davidic flesh came through Mary rather than a biological father; and that this descent places Mary in David’s house.\",\"part\":\"of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\\nGalatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"The oath connects Christ with the recipient’s loins according to the flesh, but this verse does not name David or Mary.\",\"l2\":\"No word is relied on to establish the missing link.\",\"l3\":\"Matthew names Mary as Jesus’ mother and dates her being found with child; Galatians says the Son was made of a woman. Neither establishes that the descent in Acts came through Mary.\"},\"l4\":\"NOT SHOWN: The rows need the side’s answer about the source of Christ’s flesh to link Mary to the descent.\"}}",
+  "usage": {
+    "prompt_tokens": 10317,
+    "completion_tokens": 933,
+    "cached_tokens": 10314,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005184,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:56:11.275Z"
+}

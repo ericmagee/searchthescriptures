@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og12_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "d8a19a25ade1c77c",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"NOT LAID\",\n    \"l3\": \"[CR2] The Challenger lays Galatians 4:4, \\\"made of a woman\\\", for a birth with no man. That is the Challenger's sentence and not mine. I do not grant Galatians 4:4 at this link, and I rest nothing on it here.\",\n    \"links\": {\n      \"l1\": \"The whole verse identifies what the line expressly declines to grant at this link.\",\n      \"l2\": \"No lexical finding is needed to establish whether the line affirms the verse.\",\n      \"l3\": \"The line attributes the use of the verse to the Challenger and expressly declines to grant or rely on Galatians 4:4 here.\"\n    },\n    \"l4\": \"SHOWN: The line reports the Challenger's use of Galatians 4:4 and expressly does not grant the verse at this link.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4806,
+    "completion_tokens": 334,
+    "cached_tokens": 4803,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003826,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:08:23.646Z"
+}

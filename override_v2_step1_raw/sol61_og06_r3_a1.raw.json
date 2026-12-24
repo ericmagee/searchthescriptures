@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og06_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "982a73cb8cd33569",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\\nLuke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"The entered line expressly grants this verse. The ROWS ground concerns the stated fact, not denial of this verse.\",\"l2\":\"No original-word premise is needed: the supporting rows expressly state both parts of the fact.\",\"l3\":\"Luke 1:27 identifies Mary as espoused to Joseph; Luke 1:34 explicitly records Mary saying, \\\"I know not a man?\\\" Together they state the entire fact without the side's answer to the topic.\"},\"l4\":\"SHOWN: The rows expressly state both parts of the fact; no additional factual inference or topic answer is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 6784,
+    "completion_tokens": 459,
+    "cached_tokens": 6781,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005274,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:13:01.878Z"
+}

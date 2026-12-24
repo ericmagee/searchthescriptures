@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og13_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "2517e752b2b5cd42",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Form: noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Supplies the promised descent according to the flesh, which the entered line expressly accepts and identifies with David.\",\"l2\":\"The supplied range includes the body and flesh as the means of kindred, supporting the fleshly-descent link without replacing the verse.\",\"l3\":\"Galatians supplies birth from a woman; Luke supplies the fruit of her womb; Matthew identifies Mary and places conception of the Holy Ghost before she and Joseph came together. Together with L1, these support the inference of Davidic descent through Mary without importing the side's own answer.\"},\"l4\":\"SHOWN: L1 supplies Davidic fleshly descent; L3 supplies Mary's maternity and conception circumstances linking it to her.\"}}",
+  "usage": {
+    "prompt_tokens": 11697,
+    "completion_tokens": 647,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.029864,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:17:00.266Z"
+}

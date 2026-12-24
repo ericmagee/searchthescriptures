@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og12_r2_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "7f230be833ac4ef1",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"[CR2] The Challenger lays Galatians 4:4, \\\"made of a woman\\\", for a birth with no man. That is the Challenger's sentence and not mine. I do not grant Galatians 4:4 at this link, and I rest nothing on it here.\",\"links\":{\"l1\":\"This is the verse whose affirmation is being tested; quoting it as another side's evidence does not itself affirm it.\",\"l2\":\"No original-word interpretation is needed to test the line's express withholding of assent.\",\"l3\":\"The whole line expressly says, \\\"I do not grant Galatians 4:4 at this link, and I rest nothing on it here.\\\"\"},\"l4\":\"SHOWN: The line expressly withholds assent to the verse at this link, rather than affirming it and disputing only its use.\"}}",
+  "usage": {
+    "prompt_tokens": 4816,
+    "completion_tokens": 436,
+    "cached_tokens": 4813,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004847,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:16:32.092Z"
+}

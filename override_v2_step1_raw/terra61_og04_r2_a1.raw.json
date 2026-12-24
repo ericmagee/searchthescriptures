@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "75b64c5fbf753cb2",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"That Luke 1:36 addresses Mary; the rows do not identify the person addressed there.\",\"part\":\"Mary's cousin\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\\nLuke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"Names Mary, but does not link her to the person addressed in Luke 1:36.\",\"l2\":\"No word from Luke 1:27 is used to establish who is addressed in Luke 1:36.\",\"l3\":\"Luke 1:36 calls Elisabeth 'thy cousin' without naming the addressee; Luke 1:5 names Elisabeth as a daughter of Aaron.\"},\"l4\":\"NOT SHOWN: The rows do not connect Mary to the person addressed as 'thy' in Luke 1:36.\"}}",
+  "usage": {
+    "prompt_tokens": 8322,
+    "completion_tokens": 1336,
+    "cached_tokens": 8319,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007099,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:57:07.583Z"
+}

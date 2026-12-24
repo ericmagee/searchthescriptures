@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og02_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "4f214bc1dc68c4b4",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"That calling Mary his wife before the taking establishes that Joseph had known her as his wife before then.\",\"part\":\"that Joseph knew Mary before he took her\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The verse calls Mary his wife before the taking, but does not state that Joseph had known her as his wife.\",\"l2\":\"No word is laid as the ground.\",\"l3\":\"No other row is laid.\"},\"l4\":\"NOT SHOWN: The row does not state that Joseph knew Mary before he took her.\"}}",
+  "usage": {
+    "prompt_tokens": 6477,
+    "completion_tokens": 431,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008632,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:55:12.878Z"
+}

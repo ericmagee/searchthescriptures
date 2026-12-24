@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og12_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d2edc9226f4af91f",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"NOT LAID\",\n    \"l3\": \"NOT LAID\",\n    \"links\": {\n      \"l1\": \"The line reports the Challenger's use of the verse; it does not affirm the verse.\",\n      \"l2\": \"No original-language word is needed for the LINE ground.\",\n      \"l3\": \"No other supporting verse is needed for the LINE ground.\"\n    },\n    \"l4\": \"SHOWN: The line attributes the use to the Challenger and does not grant the verse at that link.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4726,
+    "completion_tokens": 492,
+    "cached_tokens": 4723,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002699,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:02:34.779Z"
+}

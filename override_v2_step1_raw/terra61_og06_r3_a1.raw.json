@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og06_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "65bf66322ea03558",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\" Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"The affirmed verse does not itself state the fact about Mary.\",\"l2\":\"No lexical word is needed to establish the fact stated in the rows.\",\"l3\":\"Luke 1:27 names Mary as the virgin espoused to Joseph; Luke 1:34 records her saying she knows not a man.\"},\"l4\":\"SHOWN: The two rows expressly state both parts of the fact.\"}}",
+  "usage": {
+    "prompt_tokens": 6694,
+    "completion_tokens": 1019,
+    "cached_tokens": 6691,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005433,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T16:58:59.864Z"
+}

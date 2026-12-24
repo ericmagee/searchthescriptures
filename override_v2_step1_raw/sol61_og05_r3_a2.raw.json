@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og05_r3_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "8db21efc4bfb04f9",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"till\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The line expressly says, \\\"I grant Matthew 1:25 as written,\\\" and quotes its statement of not knowing her till the birth.\",\"l2\":\"The line affirms the statement containing \\\"till\\\"; disputing what came before the taking does not withdraw that affirmation.\",\"l3\":\"No distinct supporting verse is supplied. The quoted ground is tested against the whole entered line, not an inference establishing the fact.\"},\"l4\":\"NOT SHOWN: The whole line affirms the verse and disputes what came before the taking, not the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 4246,
+    "completion_tokens": 301,
+    "cached_tokens": 4243,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00344,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:12:27.990Z"
+}

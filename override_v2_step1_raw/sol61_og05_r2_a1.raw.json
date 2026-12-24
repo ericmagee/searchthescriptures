@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og05_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "8db21efc4bfb04f9",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The whole line expressly affirms this verse: \\\"I grant Matthew 1:25 as written\\\" and quotes its statement.\",\"l2\":\"No lexical inference is needed to determine whether the line affirms the verse.\",\"l3\":\"No distinct supporting verse is supplied. \\\"The dispute is over what came before the taking.\\\" identifies a dispute without withdrawing the express affirmation.\"},\"l4\":\"NOT SHOWN: The line expressly grants the verse; disputing what came before the taking does not withdraw that grant.\"}}",
+  "usage": {
+    "prompt_tokens": 4246,
+    "completion_tokens": 326,
+    "cached_tokens": 4243,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00369,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:12:01.443Z"
+}

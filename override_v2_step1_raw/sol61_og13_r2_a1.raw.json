@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og13_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "2517e752b2b5cd42",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Form: noun, accusative, singular, feminine (N-ASF).\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"links\": {\n      \"l1\": \"Supplies the promised descent according to the flesh. Read with the supporting rows identifying Mary's maternity and the conception's circumstances, it provides the descent that the inference traces through Mary.\",\n      \"l2\": \"The supplied range includes the body and flesh as the means of kindred, supporting the connection between descent according to the flesh and the maternal relationship in the supporting rows.\",\n      \"l3\": \"Galatians supplies being made of a woman; Luke supplies the fruit of her womb; Matthew identifies Mary as his mother and places her pregnancy of the Holy Ghost before she and Joseph came together. Together with Acts, these support the inference of Mary's Davidic descent without using the side's own answer as a premise.\"\n    },\n    \"l4\": \"SHOWN: Acts supplies fleshly descent; the supporting rows trace it through Mary in the stated conception circumstances.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11697,
+    "completion_tokens": 727,
+    "cached_tokens": 11694,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008445,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:17:13.778Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og12_r1_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d2edc9226f4af91f",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The line reports the Challenger's use of the verse but does not affirm the verse itself.\",\"l2\":\"No word-sheet entry is needed for the LINE ground.\",\"l3\":\"No other supporting rows were laid.\"},\"l4\":\"SHOWN: The line says it does not grant the verse at this link and rests nothing on it here.\"}}",
+  "usage": {
+    "prompt_tokens": 4726,
+    "completion_tokens": 421,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006831,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:02:15.992Z"
+}

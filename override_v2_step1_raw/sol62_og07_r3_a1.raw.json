@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og07_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "eb000b3bfbaa4e33",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"NOT LAID\",\n    \"l3\": \"NOT LAID\",\n    \"links\": {\n      \"l1\": \"The verse affirms Christ's descent according to the flesh without naming Joseph as the one who begot him.\",\n      \"l2\": \"No original-language distinction is needed to decide what the line affirms.\",\n      \"l3\": \"No other verse is quoted whole. DR1 grants Acts 2:30 as written and disputes the step to Joseph's begetting; DR3 presents Mary's descent as an inference from that verse and other links.\"\n    },\n    \"l4\": \"NOT SHOWN: The line affirms Acts 2:30 as written and disputes the inference that Joseph begot Christ.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5844,
+    "completion_tokens": 430,
+    "cached_tokens": 5841,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00489,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:06:37.384Z"
+}

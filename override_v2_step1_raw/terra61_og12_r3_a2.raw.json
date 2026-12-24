@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og12_r3_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d2edc9226f4af91f",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{\"l1\":\"The line quotes \\\"made of a woman\\\" and disputes its use for \\\"a birth with no man,\\\" rather than denying the verse.\",\"l2\":\"The LINE ground does not rely on a word-sheet entry.\",\"l3\":\"No other supporting verse is given for the LINE ground.\"},\"l4\":\"NOT SHOWN: The line rejects the Challenger's application of the verse, not the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 4726,
+    "completion_tokens": 402,
+    "cached_tokens": 4723,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002249,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:02:40.996Z"
+}

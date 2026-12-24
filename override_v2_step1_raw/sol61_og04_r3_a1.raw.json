@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og04_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "1d6ce7ec36c1fc7a",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"l2\": \"NOT LAID\",\n    \"l3\": \"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\\nLuke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\n    \"links\": {\n      \"l1\": \"Identifies Mary, whose cousin is identified by the supplied Luke 1:36 row and its link.\",\n      \"l2\": \"No original-word premise is needed; the inference rests on the supplied English verses and links.\",\n      \"l3\": \"Luke 1:36 identifies Elisabeth as Mary's cousin; Luke 1:5 identifies Elisabeth as of the daughters of Aaron. Together they establish every part of the fact without the side's answer to the topic.\"\n    },\n    \"l4\": \"SHOWN: L1 identifies Mary; L3 joins her cousin Elisabeth to Aaron's daughters, independently of the topic answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8412,
+    "completion_tokens": 570,
+    "cached_tokens": 8409,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006547,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:11:39.144Z"
+}

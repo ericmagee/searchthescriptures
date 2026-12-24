@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og13_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "24e9f047863178f8",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Identification of the prophet in Acts 2:30 as David, and a link showing that Christ's Davidic flesh came through Mary rather than another source. The latter is part of the side's own answer.\",\"part\":\"of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Christ is said to be of the prophet's loins according to the flesh; the verse does not name the prophet or Mary.\",\"l2\":\"No original-word reading is needed for this decision.\",\"l3\":\"The rows speak of a woman, the fruit of a womb, and Mary as Jesus Christ's mother, but do not connect Mary's ancestry to David's house.\"},\"l4\":\"NOT SHOWN: the rows do not establish that Christ's Davidic descent came through Mary.\"}}",
+  "usage": {
+    "prompt_tokens": 11607,
+    "completion_tokens": 1012,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.016667,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:02:57.091Z"
+}

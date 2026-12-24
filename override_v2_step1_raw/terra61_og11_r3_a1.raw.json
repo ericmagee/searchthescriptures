@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d7113751ac595c2e",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"[DR2] The Defender lays Luke 2:48 for Joseph's begetting. I do not grant Luke 2:48 at this link. I quoted it only to state what the Defender rests on, and I rest nothing on it here.\",\"links\":{\"l1\":\"The verse records his mother's words.\",\"l2\":\"No original-language word is needed for the LINE ground.\",\"l3\":\"The line presents the verse as the Defender's support and says the Challenger rests nothing on it here.\"},\"l4\":\"SHOWN: The line does not affirm the verse at this link; it identifies the verse as the Defender's support.\"}}",
+  "usage": {
+    "prompt_tokens": 5215,
+    "completion_tokens": 504,
+    "cached_tokens": 5212,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002784,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:02:01.678Z"
+}

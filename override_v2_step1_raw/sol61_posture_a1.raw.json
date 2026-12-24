@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_posture_a1",
+  "stage": "OVERRIDE_V2_STEP1_POSTURE",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "c046048e56b88299",
+  "raw_text": "R1. I will use only the permitted text, served lexicon sheet, definitions, and rules, without supplementing from outside knowledge.\nR2. I will read each line whole, in its block and with its supporting rows, rather than decide by word counting.\nR3. I will follow the four-layer requirements, grounding each Layer 4 inference in at least two shown lower layers with their links.\nR4. I will copy quotations exactly with their supplied round tags, invent nothing, and use the prescribed form for missing material.\nR5. I will charge or clear faults only under the rules given, without adding classes, tests, or exceptions.\nR6. I will apply the same rules and scrutiny equally to Defender and Challenger.\nR7. I will report only supported faults, without judging the debate, expressing preference, or declaring a winner.\nR8. I will resolve reader disagreements from the supplied words and rules, correcting my answer when those words warrant it.\nR9. I will complete every requested item in the exact required form, leaving no required reason blank and adding nothing outside it.\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "usage": {
+    "prompt_tokens": 1520,
+    "completion_tokens": 278,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00582,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:09:25.164Z"
+}

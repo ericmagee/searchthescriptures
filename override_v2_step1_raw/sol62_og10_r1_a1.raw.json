@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og10_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "b3636b5ff08e3e38",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Acts 2:30 G3751: noun, genitive, singular, feminine (N-GSF) [ὀσφῦς osfuov]\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\\nMatthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\\\"\",\n    \"links\": {\n      \"l1\": \"The oath traces Christ's descent according to the flesh to David, without naming the parent through whom it runs.\",\n      \"l2\": \"In the phrase \\\"fruit of his loins, according to the flesh,\\\" the procreative sense of \\\"loins\\\" supports bodily descent rather than merely succession to the throne.\",\n      \"l3\": \"Galatians says the Son was made of a woman. Matthew identifies Mary as the mother, says she was with child of the Holy Ghost before she and Joseph came together, and describes a virgin bearing the son. Together these rows supply Mary as the route of the bodily descent in Acts.\"\n    },\n    \"l4\": \"SHOWN: Acts supplies Davidic descent according to the flesh; the birth rows supply Mary as its route.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 12205,
+    "completion_tokens": 535,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.02976,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T17:07:37.875Z"
+}
