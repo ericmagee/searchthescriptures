@@ -4,18 +4,26 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  EXIT_INTERVIEW_KEEP_STRONGS,
   EXIT_INTERVIEW_VERSE_REFS,
   NO_INTERVIEW_NO_TRADITIONAL_NOTICE,
   NO_INTERVIEW_TOPIC_NOT_SET_NOTICE,
+  NO_INTERVIEW_VERSES_UNREADABLE_NOTICE,
+  buildExitInterviewPrompt,
+  buildExitInterviewRetryPrompt,
+  findVerseQuotedRounds,
+  formatFallbackVerseWordLines,
   isBioFatherExitInterviewTopic,
   parseAndValidateExitInterviewReply,
   parseOpeningPositionYesNo,
+  verseRefLabel,
 } from '../core/exit_interview.ts';
 import {
   PHASE2_N1_APPROVED_NOTICE,
   getEffectiveReaderPosturePrompt,
   injectReaderPostureMessages,
   parseP6AuditReply,
+  renderBadTestimonyDashboardTranscriptSection,
 } from '../core/bad_testimony_dashboard.ts';
 import {
   applyReadersLayersRule,
@@ -32,7 +40,11 @@ import {
   stagePanelP6Audit,
   stageScorePanel,
 } from '../orchestrator/stages_panel.ts';
-import { formatDebateMarkdown, stagePersistAndDrive } from '../orchestrator/stages_persist.ts';
+import {
+  buildStudentBadTestimonyReportForCheckpoint,
+  formatDebateMarkdown,
+  stagePersistAndDrive,
+} from '../orchestrator/stages_persist.ts';
 import type {
   DebateCheckpoint,
   JudgeSeatOutcome,
@@ -151,8 +163,12 @@ function makeMockTransports(
   extra?: {
     recordedJudgments?: Array<Record<string, unknown>>;
     originalWordsQueried?: VerseRef[];
+    failVerses?: boolean;
+    omitVerseKeys?: string[];
+    failWordTable?: boolean;
   },
 ): OrchestratorTransports {
+  const omitSet = new Set((extra?.omitVerseKeys || []).map(k => k.toLowerCase()));
   return {
     llm: {
       async call(req: LlmCallRequest): Promise<LlmCallResponse> {
@@ -165,30 +181,80 @@ function makeMockTransports(
       checkTopicGate: async () => ({ ok: true }),
       readGuardedArsenal: async () => ({ guards: [], conclusions: [], tensions: [] }),
       readVersesForTopic: async () => [],
-      readVersesByRefs: async (refs: VerseRef[]) =>
-        refs
+      readVersesByRefs: async (refs: VerseRef[]) => {
+        if (extra?.failVerses) throw new Error('kjv_verses read timeout');
+        return refs
           .map(r => {
-            const text = LIVE_SIX_VERSES[`${r.book.toLowerCase()} ${r.chapter}:${r.verse}`];
+            const k = `${r.book.toLowerCase()} ${r.chapter}:${r.verse}`;
+            if (omitSet.has(k)) return null;
+            const text = LIVE_SIX_VERSES[k];
             return text ? { book: r.book, chapter: r.chapter, verse: r.verse, text } : null;
           })
-          .filter((x): x is { book: string; chapter: number; verse: number; text: string } => x !== null),
+          .filter((x): x is { book: string; chapter: number; verse: number; text: string } => x !== null);
+      },
       readOriginalWords: async (refs: VerseRef[]) => {
         if (extra?.originalWordsQueried) extra.originalWordsQueried.push(...refs);
+        if (extra?.failWordTable) throw new Error('original_words read error');
         const rows: Array<Record<string, unknown>> = [];
         for (const r of refs) {
           const k = `${r.book.toLowerCase()} ${r.chapter}:${r.verse}`;
           if (k === 'hebrews 7:14') {
-            rows.push({ book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G4271', transliteration: 'prodelos', morph: 'A-NSN' });
+            rows.push(
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G4271', transliteration: 'prodelos', morph: 'A-NSN' },
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G1063', transliteration: 'gar', morph: 'CONJ' },
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G1537', transliteration: 'ek', morph: 'PREP' },
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G2455', transliteration: 'Ioudas', morph: 'N-GSM' },
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G393', transliteration: 'anatello', morph: 'V-RAI-3S' },
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G3588', transliteration: 'ho', morph: 'T-NSM' },
+              { book: 'Hebrews', chapter: 7, verse: 14, strongs_number: 'G2962', transliteration: 'kurios', morph: 'N-NSM' },
+            );
           } else if (k === 'numbers 1:2') {
-            rows.push({ book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H1', transliteration: 'ab', morph: 'N-MPC' });
+            rows.push(
+              { book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H5375', transliteration: 'nasa', morph: 'HVqv2mp' },
+              { book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H853', transliteration: 'eth', morph: 'HTo' },
+              { book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H7218', transliteration: 'rosh', morph: 'HNcmsc' },
+              { book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H1004', transliteration: 'bayith', morph: 'HNcmsc' },
+              { book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H1', transliteration: 'ab', morph: 'HNcmpc' },
+              { book: 'Numbers', chapter: 1, verse: 2, strongs_number: 'H4940', transliteration: 'mishpachah', morph: 'HNcfpc' },
+            );
           } else if (k === 'numbers 1:18') {
-            rows.push({ book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H1004', transliteration: 'bayith', morph: 'N-MSC' });
+            rows.push(
+              { book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H6950', transliteration: 'qahal', morph: 'HVhp3cp' },
+              { book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H3205', transliteration: 'yalad', morph: 'HVtp3cp' },
+              { book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H5921', transliteration: 'al', morph: 'HR' },
+              { book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H1004', transliteration: 'bayith', morph: 'HNcmsc' },
+              { book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H1', transliteration: 'ab', morph: 'HNcmpc' },
+              { book: 'Numbers', chapter: 1, verse: 18, strongs_number: 'H1538', transliteration: 'gulgoleth', morph: 'HNcfpc' },
+            );
           } else if (k === 'john 3:6') {
-            rows.push({ book: 'John', chapter: 3, verse: 6, strongs_number: 'G4561', transliteration: 'sarx', morph: 'N-GSF' });
+            rows.push(
+              { book: 'John', chapter: 3, verse: 6, strongs_number: 'G3588', transliteration: 'ho', morph: 'T-NSN' },
+              { book: 'John', chapter: 3, verse: 6, strongs_number: 'G1080', transliteration: 'gennao', morph: 'V-RPP-NSN' },
+              { book: 'John', chapter: 3, verse: 6, strongs_number: 'G1537', transliteration: 'ek', morph: 'PREP' },
+              { book: 'John', chapter: 3, verse: 6, strongs_number: 'G4561', transliteration: 'sarx', morph: 'N-GSF' },
+              { book: 'John', chapter: 3, verse: 6, strongs_number: 'G2532', transliteration: 'kai', morph: 'CONJ' },
+              { book: 'John', chapter: 3, verse: 6, strongs_number: 'G4151', transliteration: 'pneuma', morph: 'N-GSN' },
+            );
           } else if (k === 'hebrews 2:16') {
-            rows.push({ book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G4690', transliteration: 'sperma', morph: 'N-GSN' });
+            rows.push(
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G3756', transliteration: 'ou', morph: 'PRT-N' },
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G1063', transliteration: 'gar', morph: 'CONJ' },
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G32', transliteration: 'aggelos', morph: 'N-GPM' },
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G1949', transliteration: 'epilambanomai', morph: 'V-PNI-3S' },
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G235', transliteration: 'alla', morph: 'CONJ' },
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G4690', transliteration: 'sperma', morph: 'N-GSN' },
+              { book: 'Hebrews', chapter: 2, verse: 16, strongs_number: 'G11', transliteration: 'Abraam', morph: 'N-PRI' },
+            );
           } else if (k === 'hebrews 2:17') {
-            rows.push({ book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G3784', transliteration: 'opheilo', morph: 'V-IAI-3S' });
+            rows.push(
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G3606', transliteration: 'hothen', morph: 'ADV' },
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G3784', transliteration: 'opheilo', morph: 'V-IAI-3S' },
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G2596', transliteration: 'kata', morph: 'PREP' },
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G3956', transliteration: 'pas', morph: 'A-APN' },
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G3588', transliteration: 'ho', morph: 'T-DPM' },
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G80', transliteration: 'adelphos', morph: 'N-DPM' },
+              { book: 'Hebrews', chapter: 2, verse: 17, strongs_number: 'G3666', transliteration: 'homoioo', morph: 'V-APN' },
+            );
           }
         }
         return rows;
@@ -196,11 +262,31 @@ function makeMockTransports(
       readLexiconWords: async (strongs: string[]) => {
         const map: Record<string, { transliteration: string; anchor_gloss: string }> = {
           G4271: { transliteration: 'pródēlos', anchor_gloss: 'plain before all men, i.e. obvious:--evident.' },
+          G1537: { transliteration: 'ek', anchor_gloss: 'a primary preposition denoting origin (the point whence action or motion proceeds), from, out of.' },
+          G2455: { transliteration: 'Ioudas', anchor_gloss: 'Judah, the tribe of Judah.' },
+          G393: { transliteration: 'anatéllō', anchor_gloss: 'to cause to arise, spring up.' },
+          G2962: { transliteration: 'kýrios', anchor_gloss: 'supreme in authority, Lord.' },
+          H5375: { transliteration: 'nâsâ', anchor_gloss: 'to lift, take the sum.' },
+          H7218: { transliteration: 'rôsh', anchor_gloss: 'the head, sum.' },
           H1: { transliteration: 'ab', anchor_gloss: 'father, in a literal and immediate, or figurative and remote application.' },
           H1004: { transliteration: 'bayith', anchor_gloss: 'a house, family.' },
+          H4940: { transliteration: 'mishpâchâh', anchor_gloss: 'a family, circle of relatives.' },
+          H6950: { transliteration: 'qâhal', anchor_gloss: 'to convoke, assemble.' },
+          H3205: { transliteration: 'yâlad', anchor_gloss: 'to bear young, declare pedigrees.' },
+          H1538: { transliteration: 'gulgôleth', anchor_gloss: 'a skull, by implication a head (in enumerating persons):--poll.' },
+          G1080: { transliteration: 'gennáō', anchor_gloss: 'to procreate (properly, of the father, by extension of the mother); be born, beget.' },
           G4561: { transliteration: 'sárx', anchor_gloss: 'flesh, human nature.' },
+          G4151: { transliteration: 'pneûma', anchor_gloss: 'a current of air, breath, spirit.' },
+          G3756: { transliteration: 'ou', anchor_gloss: 'the absolute negative adverb:--no, not.' },
+          G32: { transliteration: 'ággelos', anchor_gloss: 'a messenger, angel.' },
+          G1949: { transliteration: 'epilambánomai', anchor_gloss: 'to seize, take hold of.' },
           G4690: { transliteration: 'spérma', anchor_gloss: 'seed, offspring.' },
+          G11: { transliteration: 'Abraám', anchor_gloss: 'Abraham, the Hebrew patriarch.' },
+          G3606: { transliteration: 'hóthen', anchor_gloss: 'from which place or source, wherefore.' },
           G3784: { transliteration: 'opheílō', anchor_gloss: 'to owe, ought, behove.' },
+          G3956: { transliteration: 'pâs', anchor_gloss: 'all, any, every, the whole.' },
+          G80: { transliteration: 'adelphós', anchor_gloss: 'a brother (literally or figuratively).' },
+          G3666: { transliteration: 'homoióō', anchor_gloss: 'to assimilate, make like.' },
         };
         return strongs
           .filter(sn => Boolean(map[sn]))
@@ -521,12 +607,46 @@ test('EI-6: Cut reply retries once; missing layers retries once -> INCOMPLETE; p
   assert.equal(afterEi.panel_judgments[2].framework_verdict, 'HELD');
 });
 
-test('EI-7: Transcript and Dashboard persisted verdict_raw both print EXIT INTERVIEW whole under judge sheet (and NO INTERVIEW notice when none ran)', async () => {
+test('EI-7 (F-5 & F-6): Transcript, Dashboard report, and student_report/odv1.js print EXIT INTERVIEW whole under judge sheet while verdict_raw stays untouched', async () => {
   const cp0 = makeBaseCp({
     defenderProfile: 'plain',
     challengerProfile: 'oracle',
     judges: [makeJudge('spark', 'meta/muse-spark-1.3', 'meta', 'DEFENDER WINS')],
   });
+  cp0.panel_judgments[0].judge_statement = [
+    { side: 'DEFENDER', point: 'STRONGEST', round: 'CR1', line: 'Traditional reading line.' },
+  ];
+  cp0.bad_testimony_dashboard = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'COMPLETED',
+    config: {
+      enabled: true,
+      statementEnabled: true,
+      studentViewEnabled: true,
+      adminModel: 'z-ai/glm-5.3-flashx-legal',
+      backupModel: 'moonshotai/luna-v2',
+    },
+    keystone_grants_entries: [],
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    warnings: [],
+    final_entries: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    completed_at: null,
+  } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
   const recordedJudgments: Array<Record<string, unknown>> = [];
   const transport = makeMockTransports(
     () => ({ text: VALID_EXIT_REPLY, finish_reason: 'stop' }),
@@ -540,15 +660,34 @@ test('EI-7: Transcript and Dashboard persisted verdict_raw both print EXIT INTER
   assert.ok(md.includes('Question 2: Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?'));
   assert.ok(md.includes('[L4] In the record I weighed legal house reckoning alongside Matthew 1:18-25.'));
 
+  // F-6: Dashboard report (`renderBadTestimonyDashboardTranscriptSection`) prints EXIT INTERVIEW after judge statement
+  const dashReport = renderBadTestimonyDashboardTranscriptSection(
+    afterEi.bad_testimony_dashboard,
+    afterEi.panel_judgments,
+    afterEi.rounds,
+    undefined,
+    undefined,
+    afterEi.exit_interview,
+  );
+  const stmtPos = dashReport.indexOf('**spark THE STATEMENT:**');
+  const eiPos = dashReport.indexOf('**spark EXIT INTERVIEW:**');
+  assert.ok(stmtPos >= 0 && eiPos > stmtPos, 'F-6: Dashboard report must print EXIT INTERVIEW after judge statement');
+  assert.ok(dashReport.includes('Question 1: Can you explain'));
+  assert.ok(dashReport.includes('Question 2: Also, how does your answer'));
+
+  // F-5: verdict_raw stays untouched (NO EXIT INTERVIEW in verdict_raw -> debate_judgments_write_guard never trips!)
   const persisted = await stagePersistAndDrive(afterEi, transport);
   assert.equal(persisted.done, true);
   assert.equal(recordedJudgments.length, 1);
   const storedVerdictRaw = String(recordedJudgments[0].verdict_raw || '');
-  assert.ok(storedVerdictRaw.includes('EXIT INTERVIEW'), 'Dashboard verdict_raw must include EXIT INTERVIEW');
-  assert.ok(storedVerdictRaw.includes('Question 1: Can you explain'));
-  assert.ok(storedVerdictRaw.includes('Question 2: Also, how does your answer'));
+  assert.equal(storedVerdictRaw.includes('EXIT INTERVIEW'), false, 'F-5: verdict_raw MUST NOT hold EXIT INTERVIEW');
 
-  // Also verify NO INTERVIEW notice prints in transcript when no judge interviewed
+  // F-5 page path: student_report carries exit_interviews for odv1.js to render under judge sheet
+  const sr = persisted.bad_testimony_dashboard?.student_report;
+  assert.ok(sr?.exit_interviews?.spark?.includes('EXIT INTERVIEW'), 'F-5: student_report.exit_interviews[seat] carries formatted interview');
+  assert.ok(sr?.exit_interviews?.spark?.includes('Question 1: Can you explain'));
+
+  // Also verify NO INTERVIEW notice prints in transcript AND Dashboard report when none ran
   const cpNo = makeBaseCp({
     topic: 'Are Gentiles in Paul scattered Israel?',
     defenderProfile: 'oracle',
@@ -647,8 +786,8 @@ test('EI-8: normForVerseMatch preserves 1611 KJV italic words inside [...] while
   const resTrunc = parseAndValidateExitInterviewReply(truncatedReply, 'stop', allowedMap);
   assert.equal(resTrunc.ok, false);
   assert.equal(resTrunc.status, 'INCOMPLETE');
-  assert.ok(resTrunc.defects.some(d => d.includes('question 1: l1 quote does not match whole KJV text')));
-  assert.ok(resTrunc.defects.some(d => d.includes('question 2: l1 quote does not match whole KJV text')));
+  assert.ok(resTrunc.defects.some(d => d.includes('Question 1, l1: Hebrews 7:14 is not quoted whole')));
+  assert.ok(resTrunc.defects.some(d => d.includes('Question 2, l1: Hebrews 2:16 is not quoted whole')));
 });
 
 test('EI-9: Exit interview uses judge cache_key & PANEL_PRIMARY_CALL_TIMEOUT_MS and logs toFailedCallCostEntry on initial & retry errors', async () => {
@@ -698,10 +837,16 @@ test('EI-9: Exit interview uses judge cache_key & PANEL_PRIMARY_CALL_TIMEOUT_MS 
   assert.ok(String(solRetryErrCost?.error || '').includes('504 retry timeout'));
 });
 
-test('EI-10 (WALL-17540 F2): P6 reply without items array (such as {}) fails parsed_ok and marks NOT_CHECKED instead of VIOLATIONS: 0', async () => {
+test('EI-10 (WALL-17540 F2 + W3 WALL-17569 #1): P6 reply without items OR with empty items:[] fails parsed_ok and marks NOT_CHECKED instead of VIOLATIONS: 0', async () => {
   assert.equal(parseP6AuditReply({}), null);
   assert.equal(parseP6AuditReply({ violations: [] }), null);
-  assert.ok(parseP6AuditReply({ items: [], violations: [] }));
+  assert.equal(parseP6AuditReply({ items: [], violations: [] }), null, 'W3 WALL-17569 #1: empty items:[] MUST be NOT CHECKED');
+  assert.ok(
+    parseP6AuditReply({
+      items: [{ side: 'DEFENDER', point: 'STRONGEST', named: 'YES', void_ground: 'NO', none_unanswered: 'YES', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }],
+      violations: [],
+    }),
+  );
 
   const cp0 = makeBaseCp({
     defenderProfile: 'plain',
@@ -761,7 +906,7 @@ test('EI-10 (WALL-17540 F2): P6 reply without items array (such as {}) fails par
     cp0,
     makeMockTransports(req => {
       if (req.stage === 'PANEL_P6_AUDIT_GLM') {
-        return { text: '{}', finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 2 };
+        return { text: '{"items":[],"violations":[]}', finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 8 };
       }
       return {
         text: JSON.stringify({
@@ -784,8 +929,8 @@ test('EI-10 (WALL-17540 F2): P6 reply without items array (such as {}) fails par
   assert.equal(p6Log?.item, 'P6_NOT_CHECKED');
   assert.equal(p6Log?.cure_status, 'NOT_CHECKED');
   assert.ok(
-    (afterP6.bad_testimony_dashboard?.warnings || []).some(w => w.includes('missing items list in P6 JSON')),
-    'Must record missing items list warning',
+    (afterP6.bad_testimony_dashboard?.warnings || []).some(w => w.includes('missing or empty items list in P6 JSON')),
+    'Must record missing or empty items list warning',
   );
 });
 
@@ -831,4 +976,417 @@ test('EI-11 (WALL-17539 #3): Missing-anchor warnings are collected across all fo
   applyReadersLayersRule('FINAL OVERSIGHT WITHOUT ANCHOR', 'OVERSIGHT', true, ovMissing);
   assert.equal(ovMissing.length, 1);
   assert.ok(ovMissing[0].includes('LAYERS RULE ANCHOR MISSING (OVERSIGHT)'));
+});
+
+test('EI-12 (F-1 + W3 WALL-17569 P1/P2 + W3 WALL-17573 #1 print): All 6 verses print from word table with G1537 kept, fallback only on table failure with named warning', async () => {
+  const cp0 = makeBaseCp({
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    judges: [makeJudge('spark', 'meta/muse-spark-1.3', 'meta', 'DEFENDER WINS')],
+  });
+  cp0.bad_testimony_dashboard = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'COMPLETED',
+    config: { enabled: true, studentViewEnabled: true, adminModel: 'glm', backupModel: 'luna' },
+    keystone_grants_entries: [],
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    warnings: [],
+    final_entries: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    completed_at: null,
+  } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
+
+  const owQueried: VerseRef[] = [];
+  const calls: LlmCallRequest[] = [];
+  const trOk = makeMockTransports(
+    req => {
+      calls.push(req);
+      return { text: VALID_EXIT_REPLY, finish_reason: 'stop' };
+    },
+    { originalWordsQueried: owQueried },
+  );
+
+  // (a) Normal path: ALL 6 verses read from word table first, G1537 kept at Hebrews 7:14 & John 3:6 only
+  const resOk = await stagePanelExitInterview(cp0, trOk);
+  assert.equal(owQueried.length, 6, 'F-1: all 6 verses must be read from original_words table');
+  const promptText = calls[0].messages[calls[0].messages.length - 1].content;
+  assert.ok(promptText.includes('Hebrews 7:14 -- G1537 ek:'), 'W3 P1: G1537 kept at Hebrews 7:14');
+  assert.ok(promptText.includes('John 3:6 -- G1537 ek:'), 'W3 P1: G1537 kept at John 3:6');
+  assert.equal(promptText.includes('Numbers 1:2 -- G1537'), false, 'G1537 must NOT leak onto Numbers 1:2');
+  assert.equal(promptText.includes('Hebrews 2:16 -- G1537'), false, 'G1537 must NOT leak onto Hebrews 2:16');
+  assert.equal(promptText.includes('stored sheet gloss'), false, 'F-1: stored sheet NOT used when word table succeeds');
+  assert.equal((resOk.exit_interview?.warnings || []).length, 0);
+
+  // W3 WALL-17573 #1 required test print: all 6 verses from word table + omitted function words per verse
+  const owAll = await trOk.db.readOriginalWords!([...EXIT_INTERVIEW_VERSE_REFS]);
+  const allSns = [...new Set(owAll.map(w => String(w.strongs_number || '')).filter(Boolean))];
+  const lxAll = await trOk.db.readLexiconWords!(allSns);
+  const printLines: string[] = ['--- W3 WALL-17573 #1 SIX-VERSE WORD-TABLE OUTPUT (G1537 KEPT) ---'];
+  for (const ref of EXIT_INTERVIEW_VERSE_REFS) {
+    const lbl = verseRefLabel(ref);
+    const printed = formatFallbackVerseWordLines(ref, owAll, lxAll, EXIT_INTERVIEW_KEEP_STRONGS);
+    const printedSns = new Set(printed.map(l => l.match(/\b([GH]\d+)\b/)?.[1] || '').filter(Boolean));
+    const verseOw = owAll.filter(
+      w =>
+        String(w.book || '').toLowerCase() === ref.book.toLowerCase() &&
+        Number(w.chapter) === ref.chapter &&
+        Number(w.verse) === ref.verse,
+    );
+    const omitted = verseOw
+      .filter(w => !printedSns.has(String(w.strongs_number || '')))
+      .map(w => `${w.strongs_number} ${w.transliteration} (${w.morph})`);
+    printLines.push(`${lbl} "${LIVE_SIX_VERSES[lbl.toLowerCase()]}"`);
+    for (const ln of printed) printLines.push(`  ${ln}`);
+    printLines.push(`  Omitted function words: ${omitted.length > 0 ? omitted.join(', ') : '(none)'}`);
+  }
+  console.log(printLines.join('\n'));
+
+  // (b) Word-table read failure: falls back to stored sheet AND stores warning naming the verse (W3 P2)
+  const callsFail: LlmCallRequest[] = [];
+  const resFallback = await stagePanelExitInterview(
+    cp0,
+    makeMockTransports(
+      req => {
+        callsFail.push(req);
+        return { text: VALID_EXIT_REPLY, finish_reason: 'stop' };
+      },
+      { failWordTable: true },
+    ),
+  );
+  const fbPrompt = callsFail[0].messages[callsFail[0].messages.length - 1].content;
+  assert.ok(fbPrompt.includes('stored sheet gloss'), 'F-1: stored sheet used as fallback when word table fails');
+  const fbWarnings = resFallback.exit_interview?.warnings || [];
+  assert.equal(fbWarnings.length, 6, 'W3 P2: stored warning recorded for each verse when word-table read fails');
+  assert.ok(fbWarnings.some(w => w.includes('Hebrews 7:14')));
+  assert.ok(fbWarnings.some(w => w.includes('John 3:6')));
+  assert.ok(
+    (resFallback.bad_testimony_dashboard?.warnings || []).some(w => w.includes('EXIT INTERVIEW WORD TABLE FALLBACK (Hebrews 7:14)')),
+    'W3 P2: warning also stored on dashboard warnings',
+  );
+});
+
+test('EI-13 (F-2): Whole-stage catch prevents any unexpected fault in Exit Interview from failing a finished debate', async () => {
+  const cpBroken = makeBaseCp({
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    judges: [makeJudge('spark', 'meta/muse-spark-1.3', 'meta', 'DEFENDER WINS')],
+  });
+  cpBroken.bad_testimony_dashboard = {
+    enabled: true,
+    warnings: [],
+  } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
+  // Force unexpected synchronous throw inside stagePanelExitInterview before LLM calls
+  cpBroken.request = null as unknown as DebateCheckpoint['request'];
+
+  const out = await stagePanelExitInterview(
+    cpBroken,
+    makeMockTransports(() => ({ text: VALID_EXIT_REPLY, finish_reason: 'stop' })),
+  );
+  assert.equal(out.stage_cursor, 'PERSIST_AND_DRIVE', 'F-2: must advance to PERSIST_AND_DRIVE without throwing');
+  assert.equal(out.exit_interview?.status, 'FAILED');
+  assert.ok(String(out.exit_interview?.notice || '').includes('NO INTERVIEW: EXIT INTERVIEW ERROR'));
+  assert.ok((out.bad_testimony_dashboard?.warnings || []).some(w => w.includes('EXIT INTERVIEW STAGE ERROR (F-2)')));
+});
+
+test('EI-14 (F-3 + Draft 4 Section 3a + W3 WALL-17575 #3 print): Cut l3 verse and incomplete links rejected; exact Draft 4 send-back & UNDERDETERMINED vote line verified', () => {
+  const allowedMap = new Map<string, string>(Object.entries(LIVE_SIX_VERSES));
+
+  // Reply with 2 exact F-3 lacks: (1) Q1 l3 verse cut short; (2) Q2 links has l1 only while l1, l2, l3 are shown
+  const twoLacksReply = JSON.stringify({
+    answers: [
+      {
+        question: 1,
+        layers: {
+          l1: `Hebrews 7:14 "${LIVE_SIX_VERSES['hebrews 7:14']}"`,
+          l2: 'G4271 prodelos: plain before all men; G1537 ek: out of.',
+          l3: 'Numbers 1:2 "Take ye the sum of all the congregation"',
+          links: {
+            l1: 'Hebrews 7:14 states it is evident our Lord sprang out of Juda.',
+            l2: 'G4271 and G1537 name open descent out of Judah.',
+            l3: 'Numbers 1:2 addresses congregational reckoning.',
+          },
+          l4: 'Cut l3 quote must trigger send-back.',
+        },
+      },
+      {
+        question: 2,
+        layers: {
+          l1: `John 3:6 "${LIVE_SIX_VERSES['john 3:6']}"`,
+          l2: 'G4561 sarx: flesh; G4151 pneuma: spirit.',
+          l3: `Hebrews 2:16 "${LIVE_SIX_VERSES['hebrews 2:16']}"`,
+          links: {
+            l1: 'John 3:6 separates flesh from spirit.',
+          },
+          l4: 'Links covering l1 only while l2 and l3 are shown must trigger send-back.',
+        },
+      },
+    ],
+  });
+
+  const val = parseAndValidateExitInterviewReply(twoLacksReply, 'stop', allowedMap);
+  assert.equal(val.ok, false, 'F-3: reply with cut l3 and incomplete links MUST fail validation');
+  assert.ok(val.defects.some(d => d.includes('Question 1, l3: Numbers 1:2 is not quoted whole')));
+  assert.ok(val.defects.some(d => d.includes('Question 2, links.l2')));
+  assert.ok(val.defects.some(d => d.includes('Question 2, links.l3')));
+
+  const sendBack = buildExitInterviewRetryPrompt(val.defects);
+  assert.ok(sendBack.startsWith('Your exit interview reply is not in the form asked:\n'));
+  assert.ok(sendBack.endsWith('\nGive both answers again, in the same form. L4 field length MAX is 240 char.'));
+
+  // W3 WALL-17575 #3 required print: one complete real send-back message with 2 lacks
+  console.log('--- W3 WALL-17575 #3 COMPLETE SEND-BACK MESSAGE (2 LACKS) ---\n' + sendBack + '\n--- END SEND-BACK ---');
+
+  // Verify Draft 4 UNDERDETERMINED vote line
+  const undetPrompt = buildExitInterviewPrompt({ voteSide: 'UNDERDETERMINED', verses: [] });
+  assert.ok(undetPrompt.includes('\nYour vote was UNDERDETERMINED.\n'));
+
+  // Defect 1 fix (`#5850`): "Numbers 1:2 and 1:18" shorthand in l3 and rounds expands to BOTH verses (never Numbers 1:1)
+  assert.equal(
+    findVerseQuotedRounds({ book: 'Numbers', chapter: 1, verse: 18 }, { CR1: 'See Numbers 1:2 and 1:18.', DR1: 'Also Numbers 1:2; 1:18.' }),
+    'Quoted in: [CR1], [DR1]',
+  );
+  const shorthandOkReply = JSON.stringify({
+    answers: [
+      {
+        question: 1,
+        layers: {
+          l1: `Hebrews 7:14 "${LIVE_SIX_VERSES['hebrews 7:14']}"`,
+          l2: 'G4271 prodelos: evident; G1537 ek: out of.',
+          l3: `Numbers 1:2 and 1:18: "${LIVE_SIX_VERSES['numbers 1:2']}" "${LIVE_SIX_VERSES['numbers 1:18']}"`,
+          links: {
+            l1: 'Hebrews 7:14 states Juda.',
+            l2: 'G4271 and G1537 name manifest origin.',
+            l3: 'Numbers 1:2 and 1:18 state reckoning by fathers house.',
+          },
+          l4: 'Shorthand Numbers 1:2 and 1:18 with both whole verses must pass.',
+        },
+      },
+      {
+        question: 2,
+        layers: {
+          l1: `John 3:6 "${LIVE_SIX_VERSES['john 3:6']}"`,
+          l2: 'G4561 sarx: flesh; G4151 pneuma: spirit.',
+          l3: `Hebrews 2:16 "${LIVE_SIX_VERSES['hebrews 2:16']}"`,
+          links: {
+            l1: 'John 3:6 separates flesh and spirit.',
+            l2: 'G4561 and G4151 mark distinct kinds.',
+            l3: 'Hebrews 2:16 states seed of Abraham.',
+          },
+          l4: 'Both verses stand together.',
+        },
+      },
+    ],
+  });
+  const resShort = parseAndValidateExitInterviewReply(shorthandOkReply, 'stop', allowedMap);
+  assert.equal(resShort.ok, true, `Numbers 1:2 and 1:18 shorthand must pass, got: ${resShort.defects.join('; ')}`);
+
+  // Defect 2 fix (`#5850`): links with NOT LAID / N/A / NONE rejected in both object and string forms
+  const placeholderLinksObj = JSON.stringify({
+    answers: [
+      {
+        question: 1,
+        layers: {
+          l1: `Hebrews 7:14 "${LIVE_SIX_VERSES['hebrews 7:14']}"`,
+          l2: 'G4271 prodelos: evident.',
+          l3: `Numbers 1:2 "${LIVE_SIX_VERSES['numbers 1:2']}"`,
+          links: { l1: 'Hebrews 7:14 states Juda.', l2: 'NOT LAID', l3: 'N/A' },
+          l4: 'Placeholder link values must fail.',
+        },
+      },
+      {
+        question: 2,
+        layers: {
+          l1: `John 3:6 "${LIVE_SIX_VERSES['john 3:6']}"`,
+          l2: 'G4561 sarx: flesh.',
+          l3: `Hebrews 2:16 "${LIVE_SIX_VERSES['hebrews 2:16']}"`,
+          links: 'l1: John 3:6 separates flesh from spirit. | l2: NONE | l3: NOT LAID',
+          l4: 'String placeholder link values must fail.',
+        },
+      },
+    ],
+  });
+  const resPlaceholder = parseAndValidateExitInterviewReply(placeholderLinksObj, 'stop', allowedMap);
+  assert.equal(resPlaceholder.ok, false);
+  assert.ok(resPlaceholder.defects.some(d => d.includes('Question 1, links.l2')));
+  assert.ok(resPlaceholder.defects.some(d => d.includes('Question 1, links.l3')));
+  assert.ok(resPlaceholder.defects.some(d => d.includes('Question 2, links.l2')));
+  assert.ok(resPlaceholder.defects.some(d => d.includes('Question 2, links.l3')));
+});
+
+test('EI-15 (F-4): Missing or unreadable KJV verse asks 0 judges, prints NO INTERVIEW: THE VERSES COULD NOT BE READ, and stores a warning', async () => {
+  const cp0 = makeBaseCp({
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    judges: [makeJudge('spark', 'meta/muse-spark-1.3', 'meta', 'DEFENDER WINS')],
+  });
+  cp0.bad_testimony_dashboard = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'COMPLETED',
+    config: { enabled: true, studentViewEnabled: true, adminModel: 'glm', backupModel: 'luna' },
+    keystone_grants_entries: [],
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    warnings: [],
+    final_entries: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    completed_at: null,
+  } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
+
+  let llmCalls = 0;
+  const out = await stagePanelExitInterview(
+    cp0,
+    makeMockTransports(
+      () => {
+        llmCalls++;
+        return { text: VALID_EXIT_REPLY, finish_reason: 'stop' };
+      },
+      { omitVerseKeys: ['numbers 1:18'] },
+    ),
+  );
+
+  assert.equal(llmCalls, 0, 'F-4: zero judges asked when any of the 6 verses cannot be read');
+  assert.equal(out.stage_cursor, 'PERSIST_AND_DRIVE');
+  assert.equal(out.exit_interview?.status, 'NO_INTERVIEW_VERSES_UNREADABLE');
+  assert.equal(out.exit_interview?.notice, NO_INTERVIEW_VERSES_UNREADABLE_NOTICE);
+  assert.ok((out.exit_interview?.warnings || []).some(w => w.includes('Numbers 1:18')));
+  assert.ok((out.warnings || []).some(w => w.includes('Numbers 1:18')), 'Defect 2: warnings also stored on cp.warnings');
+  assert.ok((out.bad_testimony_dashboard?.warnings || []).some(w => w.includes('Numbers 1:18')));
+
+  // Also verify cp.warnings persists when bad_testimony_dashboard is null
+  const cpNoDash = makeBaseCp({
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    judges: [makeJudge('spark', 'meta/muse-spark-1.3', 'meta', 'DEFENDER WINS')],
+  });
+  cpNoDash.bad_testimony_dashboard = null;
+  const outNoDash = await stagePanelExitInterview(
+    cpNoDash,
+    makeMockTransports(() => ({ text: VALID_EXIT_REPLY, finish_reason: 'stop' }), { omitVerseKeys: ['numbers 1:18'] }),
+  );
+  assert.ok((outNoDash.warnings || []).some(w => w.includes('Numbers 1:18')), 'cp.warnings must persist when dashboard is null');
+
+  const md = formatDebateMarkdown(out);
+  assert.ok(md.includes(NO_INTERVIEW_VERSES_UNREADABLE_NOTICE));
+  const dashMd = renderBadTestimonyDashboardTranscriptSection(
+    out.bad_testimony_dashboard,
+    out.panel_judgments,
+    out.rounds,
+    undefined,
+    undefined,
+    out.exit_interview,
+  );
+  assert.ok(dashMd.includes(NO_INTERVIEW_VERSES_UNREADABLE_NOTICE));
+});
+
+test('EI-16 (F-5): Judge writing uppercase TRUNCATED in exit interview never enters verdict_raw (debate_judgments_write_guard safe) and still renders on odv1.js via student_report', async () => {
+  const replyWithTruncatedWord = JSON.stringify({
+    answers: [
+      {
+        question: 1,
+        layers: {
+          l1: `Hebrews 7:14 "${LIVE_SIX_VERSES['hebrews 7:14']}"`,
+          l2: 'G4271 prodelos: plain before all men; G1537 ek: out of.',
+          l3: `Numbers 1:2 "${LIVE_SIX_VERSES['numbers 1:2']}" Numbers 1:18 "${LIVE_SIX_VERSES['numbers 1:18']}"`,
+          links: {
+            l1: 'Hebrews 7:14 names Judah.',
+            l2: 'G4271 and G1537 show manifest origin.',
+            l3: 'Numbers 1:2 and 1:18 name fathers houses.',
+          },
+          l4: 'Even if a record looked TRUNCATED in style, my vote stayed on the record.',
+        },
+      },
+      {
+        question: 2,
+        layers: {
+          l1: `John 3:6 "${LIVE_SIX_VERSES['john 3:6']}"`,
+          l2: 'G4561 sarx: flesh; G4151 pneuma: spirit.',
+          l3: `Hebrews 2:16 "${LIVE_SIX_VERSES['hebrews 2:16']}" Hebrews 2:17 "${LIVE_SIX_VERSES['hebrews 2:17']}"`,
+          links: {
+            l1: 'John 3:6 separates flesh from spirit.',
+            l2: 'G4561 and G4151 keep both distinct.',
+            l3: 'Hebrews 2:16-17 speak of Abraham seed.',
+          },
+          l4: 'Both rows co-exist without altering my stored verdict.',
+        },
+      },
+    ],
+  });
+
+  const cp0 = makeBaseCp({
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    judges: [makeJudge('spark', 'meta/muse-spark-1.3', 'meta', 'DEFENDER WINS')],
+  });
+  cp0.bad_testimony_dashboard = {
+    enabled: true,
+    zero_verdict_authority: true,
+    prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
+    status: 'COMPLETED',
+    config: { enabled: true, studentViewEnabled: true, adminModel: 'glm', backupModel: 'luna' },
+    keystone_grants_entries: [],
+    admin_step1: null,
+    backup_step1: null,
+    admin_step1_validation: null,
+    backup_step1_validation: null,
+    missed_class1_candidates: [],
+    step2_skipped_reason: null,
+    backup_audit_step2: null,
+    backup_audit_flags: [],
+    admin_sendback_step2: null,
+    admin_sendback_decisions: [],
+    admin_sendback_missed_class1_decisions: [],
+    admin_step2_validation: null,
+    warnings: [],
+    final_entries: [],
+    sign_offs: [],
+    phase2_ledger: [],
+    completed_at: null,
+  } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
+
+  const recordedJudgments: Array<Record<string, unknown>> = [];
+  const tr = makeMockTransports(() => ({ text: replyWithTruncatedWord, finish_reason: 'stop' }), { recordedJudgments });
+  const afterEi = await stagePanelExitInterview(stageScorePanel(cp0), tr);
+  const persisted = await stagePersistAndDrive(afterEi, tr);
+
+  const verdictRaw = String(recordedJudgments[0].verdict_raw || '');
+  assert.equal(verdictRaw.includes('TRUNCAT'), false, 'F-5: verdict_raw must NEVER contain TRUNCAT from exit interview');
+  assert.equal(verdictRaw.includes('EXIT INTERVIEW'), false);
+
+  const sr = buildStudentBadTestimonyReportForCheckpoint(persisted, persisted.panel_judgments);
+  assert.ok(sr?.exit_interviews?.spark?.includes('TRUNCATED'), 'Judge words preserved verbatim without alteration');
+
+  // Verify odv1.js wires `exit_interviews` and `exit_interview_notice` under Panel judge rendering
+  const odv1Js = fs.readFileSync(
+    path.resolve(import.meta.dirname, '../../../../vercel-dashboard/public/odv1.js'),
+    'utf8',
+  );
+  assert.ok(odv1Js.includes('bad_testimony_student_report.exit_interviews'));
+  assert.ok(odv1Js.includes('bad_testimony_student_report.exit_interview_notice'));
 });

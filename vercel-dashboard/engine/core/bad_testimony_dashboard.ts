@@ -5,6 +5,11 @@ import { buildGrantsLists } from './panel_artifacts.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { applyReadersLayersRule, readersLayersRuleEnabled } from './readers_layers_rule.ts';
 import {
+  formatJudgeExitInterviewSection,
+  type DebateExitInterviewSummary,
+  type JudgeExitInterviewRecord,
+} from './exit_interview.ts';
+import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
   parseLayersRecord,
@@ -4872,6 +4877,7 @@ export interface Phase1StatementSeatInput {
   removed?: boolean;
   judge_statement?: JudgeStatementEntry[] | null;
   statement_defects?: StatementDefect[] | null;
+  exit_interview?: JudgeExitInterviewRecord | null;
   verdict_ledger?: {
     statement?: JudgeStatementEntry[] | null;
     links?: Array<{
@@ -5064,6 +5070,13 @@ function renderWholeStatementsMarkdownLines(
         out.push(`    ${parts.join(' | ')}`);
       }
     }
+    const eiBlock = formatJudgeExitInterviewSection(j.exit_interview);
+    if (eiBlock) {
+      out.push(`  - **${j.seat} EXIT INTERVIEW:**`);
+      for (const eiLine of eiBlock.split(/\r?\n/)) {
+        out.push(eiLine ? `    ${eiLine}` : '');
+      }
+    }
   }
   return out;
 }
@@ -5079,6 +5092,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
   rounds?: Record<string, string | null | undefined> | null,
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
+  exitInterviewSummary?: DebateExitInterviewSummary | null,
 ): string {
   if (!state || !state.enabled) {
     const hasStandaloneStatementData = Boolean(
@@ -5451,6 +5465,35 @@ export function renderBadTestimonyDashboardTranscriptSection(
       if (ovConcedeLines.length > 0) {
         lines.push(...ovConcedeLines);
       }
+    }
+  }
+
+  // F-6 (WALL-17572 / Draft 4 Section 4 item 2): print each judge's Exit Interview (and any
+  // NO INTERVIEW notice) in the Dashboard report even when Phase I statements are absent.
+  const seatsAlreadyPrintedWithStatement = new Set<string>();
+  for (const j of seatOutcomes || []) {
+    if (!j || j.removed) continue;
+    const stmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
+    if (Array.isArray(stmt) && stmt.length > 0) seatsAlreadyPrintedWithStatement.add(j.seat);
+  }
+  const extraInterviewSeats = (seatOutcomes || []).filter(
+    j => j && !j.removed && j.exit_interview && !seatsAlreadyPrintedWithStatement.has(j.seat),
+  );
+  const eiNotice = String(exitInterviewSummary?.notice || '').trim();
+  if (extraInterviewSeats.length > 0 || eiNotice) {
+    lines.push('');
+    lines.push('### Exit Interview');
+    for (const j of extraInterviewSeats) {
+      const eiBlock = formatJudgeExitInterviewSection(j.exit_interview);
+      if (eiBlock) {
+        lines.push(`- **${j.seat}:**`);
+        for (const eiLine of eiBlock.split(/\r?\n/)) {
+          lines.push(eiLine ? `  ${eiLine}` : '');
+        }
+      }
+    }
+    if (eiNotice) {
+      lines.push(`- ${eiNotice}`);
     }
   }
 
@@ -8831,7 +8874,7 @@ export function buildUserPromptP6Audit(params: {
 }
 
 export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase2P6AuditReply | null {
-  if (!rawObj || !Array.isArray(rawObj.items)) return null;
+  if (!rawObj || !Array.isArray(rawObj.items) || rawObj.items.length === 0) return null;
   const yn = (v: unknown): 'YES' | 'NO' =>
     String(v ?? '').trim().toUpperCase() === 'YES' ? 'YES' : 'NO';
   const ynNull = (v: unknown): 'YES' | 'NO' | null => {
@@ -9121,6 +9164,8 @@ export interface StudentBadTestimonyReportPayload {
   items: StudentBadTestimonyReportItem[];
   reading_notes: string[];
   unnumbered_l2_added?: UnnumberedL2AddedWord[];
+  exit_interviews?: Record<string, string>;
+  exit_interview_notice?: string;
 }
 
 function formatStudentClassPhrase(cls: BadTestimonyClass): string {
@@ -9380,6 +9425,7 @@ export function buildStudentBadTestimonyReportJson(
   rounds?: Record<string, string | null | undefined> | null,
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
+  exitInterviewSummary?: DebateExitInterviewSummary | null,
 ): StudentBadTestimonyReportPayload | null {
   if (!state || !state.enabled || !state.config?.studentViewEnabled) {
     return null;
@@ -9536,12 +9582,23 @@ export function buildStudentBadTestimonyReportJson(
     ? state.unnumbered_l2_added.filter(x => x && String(x.strongs_number || '').trim())
     : [];
 
+  const exitInterviewsBySeat: Record<string, string> = {};
+  for (const j of activeSeats) {
+    if (!j.seat || !j.exit_interview) continue;
+    const formatted = formatJudgeExitInterviewSection(j.exit_interview);
+    if (formatted) exitInterviewsBySeat[j.seat] = formatted;
+  }
+  const hasExitInterviews = Object.keys(exitInterviewsBySeat).length > 0;
+  const exitNotice = String(exitInterviewSummary?.notice || '').trim();
+
   return {
     enabled: true,
     heading: 'BAD TESTIMONY REPORT',
     items,
     reading_notes: readingNotes,
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
+    ...(hasExitInterviews ? { exit_interviews: exitInterviewsBySeat } : {}),
+    ...(exitNotice ? { exit_interview_notice: exitNotice } : {}),
   };
 }
 

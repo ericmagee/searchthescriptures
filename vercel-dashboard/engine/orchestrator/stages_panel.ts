@@ -96,10 +96,12 @@ import {
 import {
   buildExitInterviewPrompt,
   buildExitInterviewRetryPrompt,
+  EXIT_INTERVIEW_KEEP_STRONGS,
   EXIT_INTERVIEW_VERSE_REFS,
   extractStoredVerseWordLines,
   findVerseQuotedRounds,
   formatFallbackVerseWordLines,
+  NO_INTERVIEW_VERSES_UNREADABLE_NOTICE,
   parseAndValidateExitInterviewReply,
   selectExitInterviewJudges,
   verseRefKey,
@@ -8835,8 +8837,8 @@ export async function stagePanelP6Audit(
             if (!parsedOk) {
               const reason = truncated
                 ? `truncated (finish_reason=${String(fr)})`
-                : p6Obj && !Array.isArray(p6Obj.items)
-                  ? `missing items list in P6 JSON (finish_reason=${String(fr ?? 'none')})`
+                : p6Obj && (!Array.isArray(p6Obj.items) || p6Obj.items.length === 0)
+                  ? `missing or empty items list in P6 JSON (finish_reason=${String(fr ?? 'none')})`
                   : `unparseable JSON (finish_reason=${String(fr ?? 'none')})`;
               warnings.push(`P6 ${readerTag} audit incomplete for ${j.seat}: ${reason}`);
               readingNotes.push(`P6 AUDIT (${j.seat}, ${readerTag}): NOT COMPLETE (${reason}).`);
@@ -8853,8 +8855,8 @@ export async function stagePanelP6Audit(
                   ? null
                   : truncated
                     ? `Truncated output (finish_reason=${String(fr)})`
-                    : p6Obj && !Array.isArray(p6Obj.items)
-                      ? 'Missing items list in P6 JSON'
+                    : p6Obj && (!Array.isArray(p6Obj.items) || p6Obj.items.length === 0)
+                      ? 'Missing or empty items list in P6 JSON'
                       : 'Unparseable P6 JSON',
                 elapsed_ms: elapsedMs,
               },
@@ -17642,291 +17644,368 @@ export async function stagePanelExitInterview(
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   const nowIso = new Date().toISOString();
-  const merged = runAlternateMerge(
-    cp.panel_judgments || [],
-    cp.alt1_judgments || [],
-    cp.alt2_judgments || [],
-    cp.enforcer_log || [],
-    cp.alt3_judgments || [],
-  );
+  const stageWarnings: string[] = [];
+  const withStageWarnings = (
+    baseCp: DebateCheckpoint,
+    extraWarnings: string[],
+  ): DebateCheckpoint => {
+    if (extraWarnings.length === 0) return baseCp;
+    return {
+      ...baseCp,
+      warnings: [...(baseCp.warnings || []), ...extraWarnings],
+      ...(baseCp.bad_testimony_dashboard
+        ? {
+            bad_testimony_dashboard: {
+              ...baseCp.bad_testimony_dashboard,
+              warnings: [...(baseCp.bad_testimony_dashboard.warnings || []), ...extraWarnings],
+            },
+          }
+        : {}),
+    };
+  };
 
-  const selection = selectExitInterviewJudges({
-    topic: cp.request.topic,
-    defenderProfile: cp.request.defender.profile,
-    challengerProfile: cp.request.challenger.profile,
-    rounds: (cp.rounds || {}) as Record<string, string | undefined>,
-    seatedOutcomes: merged.seated,
-  });
+  try {
+    const merged = runAlternateMerge(
+      cp.panel_judgments || [],
+      cp.alt1_judgments || [],
+      cp.alt2_judgments || [],
+      cp.enforcer_log || [],
+      cp.alt3_judgments || [],
+    );
 
-  if (!selection.shouldRun || !transports?.llm) {
+    const selection = selectExitInterviewJudges({
+      topic: cp.request.topic,
+      defenderProfile: cp.request.defender.profile,
+      challengerProfile: cp.request.challenger.profile,
+      rounds: (cp.rounds || {}) as Record<string, string | undefined>,
+      seatedOutcomes: merged.seated,
+    });
+
+    if (!selection.shouldRun || !transports?.llm) {
+      const summary: DebateExitInterviewSummary = {
+        status: selection.summaryStatus,
+        notice: selection.notice,
+        target_side: selection.targetSide,
+        ...(selection.positionReadReason ? { position_read_reason: selection.positionReadReason } : {}),
+        asked_seats: [],
+        at: nowIso,
+      };
+      return {
+        ...cp,
+        exit_interview: summary,
+        stage_cursor: 'PERSIST_AND_DRIVE',
+      };
+    }
+
+    // 1. Hydrate the 6 verses live from `kjv_verses` (NEVER hardcoded into runtime code).
+    // F-4 (`WALL-17572`): if ANY of the 6 verses cannot be read, ask NO judge, print
+    // `NO INTERVIEW: THE VERSES COULD NOT BE READ`, and store a warning.
+    const kjvMap = new Map<string, string>();
+    for (const sheetRows of Object.values(cp.verse_sheets || {})) {
+      if (!Array.isArray(sheetRows)) continue;
+      for (const row of sheetRows) {
+        if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+          const k = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+          if (!kjvMap.has(k)) kjvMap.set(k, String(row.text).trim());
+        }
+      }
+    }
+    if (transports.db?.readVersesByRefs) {
+      try {
+        const liveRows = await transports.db.readVersesByRefs([...EXIT_INTERVIEW_VERSE_REFS]);
+        for (const row of liveRows || []) {
+          if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+            const k = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+            kjvMap.set(k, String(row.text).trim());
+          }
+        }
+      } catch (vErr) {
+        const vMsg = vErr instanceof Error ? vErr.message : String(vErr);
+        stageWarnings.push(`EXIT INTERVIEW VERSE READ FAILED: ${vMsg.slice(0, 200)}`);
+      }
+    }
+    const missingKjvRefs = EXIT_INTERVIEW_VERSE_REFS.filter(
+      ref => !String(kjvMap.get(verseRefKey(ref)) || '').trim(),
+    );
+    if (missingKjvRefs.length > 0) {
+      stageWarnings.push(
+        `EXIT INTERVIEW SKIPPED (F-4): could not read KJV text for ${missingKjvRefs.map(verseRefLabel).join(', ')}.`,
+      );
+      const summary: DebateExitInterviewSummary = {
+        status: 'NO_INTERVIEW_VERSES_UNREADABLE',
+        notice: NO_INTERVIEW_VERSES_UNREADABLE_NOTICE,
+        target_side: selection.targetSide,
+        ...(selection.positionReadReason ? { position_read_reason: selection.positionReadReason } : {}),
+        asked_seats: [],
+        warnings: stageWarnings,
+        at: nowIso,
+      };
+      return {
+        ...withStageWarnings(cp, stageWarnings),
+        exit_interview: summary,
+        stage_cursor: 'PERSIST_AND_DRIVE',
+      };
+    }
+
+    // 2. F-1 + W3 `WALL-17569 #2` (Draft 4 Section 3): ALWAYS print `{words}` from the word
+    //    table (`original_words` + `lexicon_words`, G1537 kept). Fall back to the stored sheet
+    //    ONLY when the word-table read fails, with a stored warning naming the verse.
+    const wordsByKey = new Map<string, string[]>();
+    let owRows: Array<Record<string, unknown>> = [];
+    let lxRows: Array<Record<string, unknown>> = [];
+    let wordTableError: string | null = null;
+    if (transports.db?.readOriginalWords) {
+      try {
+        owRows = (await transports.db.readOriginalWords([...EXIT_INTERVIEW_VERSE_REFS])) || [];
+        const strongsSet = new Set<string>(EXIT_INTERVIEW_KEEP_STRONGS);
+        for (const w of owRows) {
+          const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+          if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
+        }
+        if (strongsSet.size > 0 && transports.db.readLexiconWords) {
+          lxRows = (await transports.db.readLexiconWords([...strongsSet])) || [];
+        }
+      } catch (wErr) {
+        wordTableError = wErr instanceof Error ? wErr.message : String(wErr);
+      }
+    } else {
+      wordTableError = 'readOriginalWords transport unavailable';
+    }
+
+    for (const ref of EXIT_INTERVIEW_VERSE_REFS) {
+      const k = verseRefKey(ref);
+      const fromTable = wordTableError
+        ? []
+        : formatFallbackVerseWordLines(ref, owRows, lxRows, EXIT_INTERVIEW_KEEP_STRONGS);
+      if (fromTable.length > 0) {
+        wordsByKey.set(k, fromTable);
+      } else {
+        const storedLines = extractStoredVerseWordLines(ref, cp.l2_sheets);
+        wordsByKey.set(k, storedLines);
+        stageWarnings.push(
+          `EXIT INTERVIEW WORD TABLE FALLBACK (${verseRefLabel(ref)}): ${
+            wordTableError ? wordTableError.slice(0, 160) : 'word table returned 0 rows'
+          }; ${storedLines.length > 0 ? 'used stored sheet' : 'no stored sheet rows available'}.`,
+        );
+      }
+    }
+
+    const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
+    const verseBlocks: ExitInterviewVerseBlock[] = EXIT_INTERVIEW_VERSE_REFS.map(ref => {
+      const k = verseRefKey(ref);
+      const kjvText = String(kjvMap.get(k) || '').trim();
+      const wordLines = wordsByKey.get(k) || [];
+      const wordsText =
+        wordLines.length > 0 ? wordLines.join('\n') : `${verseRefLabel(ref)} -- (no Hebrew/Greek rows loaded)`;
+      const roundsText = findVerseQuotedRounds(ref, roundsRec);
+      return {
+        ref,
+        refLabel: verseRefLabel(ref),
+        kjvText,
+        wordsText,
+        roundsText,
+      };
+    });
+    const allowedVerseKjvMap = new Map<string, string>(
+      verseBlocks.map(v => [verseRefKey(v.ref), v.kjvText]),
+    );
+
+    const stepDeadlineMs = Date.now() + 700_000;
+    const addedCosts: CallCostEntry[] = [];
+    const resultsBySeat = new Map<
+      string,
+      { record: JudgeExitInterviewRecord; threadAfter: Array<{ role: string; content: string }> }
+    >();
+
+    await Promise.all(
+      selection.targets.map(async ({ outcome: j, voteSide }) => {
+        const prompt = buildExitInterviewPrompt({ voteSide, verses: verseBlocks });
+        const baseThread: Array<{ role: string; content: string }> =
+          Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
+            ? [...j.conversation_messages]
+            : [
+                { role: 'user', content: `Debate topic: ${cp.request.topic}` },
+                { role: 'assistant', content: String(j.raw_text || '') },
+              ];
+        const firstMessages: Array<{ role: string; content: string }> = [
+          ...baseThread,
+          { role: 'user', content: prompt },
+        ];
+        const seatCfg = findSeatConfig(cp, j.seat);
+        const maxTokens = seatMaxTokens(seatCfg);
+        const timeoutMs = PANEL_PRIMARY_CALL_TIMEOUT_MS;
+        const judgeCacheKey = `${cp.run_token}:judge:${j.seat}`;
+
+        const t0 = Date.now();
+        let firstRaw = '';
+        let retryRaw: string | null = null;
+        let finishReason: string | null = null;
+        let promptTok = 0;
+        let compTok = 0;
+        let retried = false;
+        let threadAfter = firstMessages;
+        let finalRecord: JudgeExitInterviewRecord;
+
+        const t1 = Date.now();
+        try {
+          const res1 = await transports.llm.call({
+            stage: 'PANEL_EXIT_INTERVIEW',
+            seat: j.seat,
+            fam: j.fam,
+            model: j.api_model,
+            max_tokens: maxTokens,
+            timeout_ms: timeoutMs,
+            stepDeadlineMs: stepDeadlineMs - 5_000,
+            cache_key: judgeCacheKey,
+            conv_id: judgeCacheKey,
+            messages: firstMessages,
+          });
+          addedCosts.push(toCallCostEntry('PANEL_EXIT_INTERVIEW', j.seat, j.api_model, res1));
+          firstRaw = String(res1.text || '');
+          finishReason = res1.finish_reason ?? res1.normalized_finish_reason ?? null;
+          promptTok += Number(res1.prompt_tokens || 0);
+          compTok += Number(res1.completion_tokens || 0);
+          threadAfter = [...firstMessages, { role: 'assistant', content: firstRaw }];
+
+          let val = parseAndValidateExitInterviewReply(firstRaw, finishReason, allowedVerseKjvMap);
+
+          // Retry ONCE if cut, unparseable, or missing required layers/questions (Section 2.3 & 3a).
+          if (!val.ok && stepDeadlineMs - Date.now() >= 25_000) {
+            retried = true;
+            const retryPrompt = buildExitInterviewRetryPrompt(val.defects);
+            const retryMessages: Array<{ role: string; content: string }> = [
+              ...threadAfter,
+              { role: 'user', content: retryPrompt },
+            ];
+            const t2 = Date.now();
+            try {
+              const res2 = await transports.llm.call({
+                stage: 'PANEL_EXIT_INTERVIEW_RETRY',
+                seat: j.seat,
+                fam: j.fam,
+                model: j.api_model,
+                max_tokens: maxTokens,
+                timeout_ms: timeoutMs,
+                stepDeadlineMs: stepDeadlineMs - 5_000,
+                cache_key: judgeCacheKey,
+                conv_id: judgeCacheKey,
+                messages: retryMessages,
+              });
+              addedCosts.push(toCallCostEntry('PANEL_EXIT_INTERVIEW_RETRY', j.seat, j.api_model, res2));
+              retryRaw = String(res2.text || '');
+              const fr2 = res2.finish_reason ?? res2.normalized_finish_reason ?? null;
+              finishReason = fr2;
+              promptTok += Number(res2.prompt_tokens || 0);
+              compTok += Number(res2.completion_tokens || 0);
+              threadAfter = [...retryMessages, { role: 'assistant', content: retryRaw }];
+
+              const val2 = parseAndValidateExitInterviewReply(retryRaw, fr2, allowedVerseKjvMap);
+              if (val2.ok || val2.answers.length >= val.answers.length) {
+                val = val2;
+              }
+            } catch (retryErr) {
+              const rMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+              addedCosts.push(
+                toFailedCallCostEntry('PANEL_EXIT_INTERVIEW_RETRY', j.seat, j.api_model, Date.now() - t2, rMsg),
+              );
+              val = {
+                ...val,
+                reason: `${val.reason || 'incomplete'}; retry failed: ${rMsg.slice(0, 200)}`,
+              };
+            }
+          }
+
+          finalRecord = {
+            seat: j.seat,
+            api_model: j.api_model,
+            vote_side: voteSide,
+            status: val.status,
+            reason: val.reason,
+            prompt_sent: prompt,
+            raw_reply: firstRaw,
+            ...(retryRaw !== null ? { retry_raw_reply: retryRaw } : {}),
+            answers: val.answers,
+            finish_reason: finishReason,
+            prompt_tokens: promptTok,
+            completion_tokens: compTok,
+            elapsed_ms: Date.now() - t0,
+            retried,
+            at: new Date().toISOString(),
+          };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          addedCosts.push(toFailedCallCostEntry('PANEL_EXIT_INTERVIEW', j.seat, j.api_model, Date.now() - t1, msg));
+          finalRecord = {
+            seat: j.seat,
+            api_model: j.api_model,
+            vote_side: voteSide,
+            status: 'NO_ANSWER',
+            reason: `Provider error: ${msg.slice(0, 300)}`,
+            prompt_sent: prompt,
+            raw_reply: '',
+            answers: [],
+            finish_reason: null,
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            elapsed_ms: Date.now() - t0,
+            retried: false,
+            at: new Date().toISOString(),
+          };
+        }
+
+        resultsBySeat.set(j.seat, { record: finalRecord, threadAfter });
+      }),
+    );
+
+    const attachInterview = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
+      (list || []).map(j => {
+        if (j.removed) return j;
+        const hit = resultsBySeat.get(j.seat);
+        if (!hit) return j;
+        return {
+          ...j,
+          exit_interview: hit.record,
+          conversation_messages: hit.threadAfter,
+        };
+      });
+
     const summary: DebateExitInterviewSummary = {
-      status: selection.summaryStatus,
+      status: 'COMPLETED',
       notice: selection.notice,
       target_side: selection.targetSide,
       ...(selection.positionReadReason ? { position_read_reason: selection.positionReadReason } : {}),
+      asked_seats: selection.targets.map(t => t.outcome.seat),
+      ...(stageWarnings.length > 0 ? { warnings: stageWarnings } : {}),
+      at: new Date().toISOString(),
+    };
+
+    return {
+      ...withStageWarnings(cp, stageWarnings),
+      panel_judgments: attachInterview(cp.panel_judgments || []),
+      alt1_judgments: attachInterview(cp.alt1_judgments || []),
+      alt2_judgments: attachInterview(cp.alt2_judgments || []),
+      alt3_judgments: attachInterview(cp.alt3_judgments || []),
+      call_costs: [...cp.call_costs, ...addedCosts],
+      exit_interview: summary,
+      stage_cursor: 'PERSIST_AND_DRIVE',
+    };
+  } catch (stageErr) {
+    // F-2 (`WALL-17572`): a fault anywhere in exit interview NEVER stops the report or fails a finished debate.
+    const msg = stageErr instanceof Error ? stageErr.message : String(stageErr);
+    const errWarn = `EXIT INTERVIEW STAGE ERROR (F-2): ${msg.slice(0, 240)}`;
+    const allWarnings = [...stageWarnings, errWarn];
+    const summary: DebateExitInterviewSummary = {
+      status: 'FAILED',
+      notice: `NO INTERVIEW: EXIT INTERVIEW ERROR (${msg.slice(0, 200)})`,
+      target_side: null,
       asked_seats: [],
+      warnings: allWarnings,
       at: nowIso,
     };
     return {
-      ...cp,
+      ...withStageWarnings(cp, allWarnings),
       exit_interview: summary,
       stage_cursor: 'PERSIST_AND_DRIVE',
     };
   }
-
-  // 1. Hydrate the 6 verses live from `kjv_verses` (NEVER hardcoded into runtime code).
-  const kjvMap = new Map<string, string>();
-  for (const sheetRows of Object.values(cp.verse_sheets || {})) {
-    if (!Array.isArray(sheetRows)) continue;
-    for (const row of sheetRows) {
-      if (row && row.book && row.chapter != null && row.verse != null && row.text) {
-        const k = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
-        if (!kjvMap.has(k)) kjvMap.set(k, String(row.text).trim());
-      }
-    }
-  }
-  if (transports.db?.readVersesByRefs) {
-    try {
-      const liveRows = await transports.db.readVersesByRefs([...EXIT_INTERVIEW_VERSE_REFS]);
-      for (const row of liveRows || []) {
-        if (row && row.book && row.chapter != null && row.verse != null && row.text) {
-          const k = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
-          kjvMap.set(k, String(row.text).trim());
-        }
-      }
-    } catch {
-      // keep any sheet-populated rows; never fail report
-    }
-  }
-
-  // 2. Hydrate `{words}` per verse from stored sheets, with W4 WALL-17520 #4 fallback to
-  //    `original_words` + `lexicon_words` whenever a verse is on no stored sheet.
-  const storedWordsByKey = new Map<string, string[]>();
-  const missingWordRefs: VerseRef[] = [];
-  for (const ref of EXIT_INTERVIEW_VERSE_REFS) {
-    const storedLines = extractStoredVerseWordLines(ref, cp.l2_sheets);
-    storedWordsByKey.set(verseRefKey(ref), storedLines);
-    if (storedLines.length === 0) {
-      missingWordRefs.push(ref);
-    }
-  }
-  if (missingWordRefs.length > 0 && transports.db?.readOriginalWords) {
-    try {
-      const owRows = (await transports.db.readOriginalWords(missingWordRefs)) || [];
-      const strongsSet = new Set<string>();
-      for (const w of owRows) {
-        const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-        if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
-      }
-      const lxRows =
-        strongsSet.size > 0 && transports.db.readLexiconWords
-          ? (await transports.db.readLexiconWords([...strongsSet]).catch(() => [])) || []
-          : [];
-      for (const ref of missingWordRefs) {
-        const built = formatFallbackVerseWordLines(ref, owRows, lxRows);
-        if (built.length > 0) {
-          storedWordsByKey.set(verseRefKey(ref), built);
-        }
-      }
-    } catch {
-      // never fail report on word-table lookup error
-    }
-  }
-
-  const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
-  const verseBlocks: ExitInterviewVerseBlock[] = EXIT_INTERVIEW_VERSE_REFS.map(ref => {
-    const k = verseRefKey(ref);
-    const kjvText = kjvMap.get(k) || '[KJV TEXT UNAVAILABLE]';
-    const wordLines = storedWordsByKey.get(k) || [];
-    const wordsText =
-      wordLines.length > 0 ? wordLines.join('\n') : `${verseRefLabel(ref)} -- (no Hebrew/Greek rows loaded)`;
-    const roundsText = findVerseQuotedRounds(ref, roundsRec);
-    return {
-      ref,
-      refLabel: verseRefLabel(ref),
-      kjvText,
-      wordsText,
-      roundsText,
-    };
-  });
-  const allowedVerseKjvMap = new Map<string, string>(
-    verseBlocks.map(v => [verseRefKey(v.ref), v.kjvText === '[KJV TEXT UNAVAILABLE]' ? '' : v.kjvText]),
-  );
-
-  const stepDeadlineMs = Date.now() + 700_000;
-  const addedCosts: CallCostEntry[] = [];
-  const resultsBySeat = new Map<
-    string,
-    { record: JudgeExitInterviewRecord; threadAfter: Array<{ role: string; content: string }> }
-  >();
-
-  await Promise.all(
-    selection.targets.map(async ({ outcome: j, voteSide }) => {
-      const prompt = buildExitInterviewPrompt({ voteSide, verses: verseBlocks });
-      const baseThread: Array<{ role: string; content: string }> =
-        Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
-          ? [...j.conversation_messages]
-          : [
-              { role: 'user', content: `Debate topic: ${cp.request.topic}` },
-              { role: 'assistant', content: String(j.raw_text || '') },
-            ];
-      const firstMessages: Array<{ role: string; content: string }> = [
-        ...baseThread,
-        { role: 'user', content: prompt },
-      ];
-      const seatCfg = findSeatConfig(cp, j.seat);
-      const maxTokens = seatMaxTokens(seatCfg);
-      const timeoutMs = PANEL_PRIMARY_CALL_TIMEOUT_MS;
-      const judgeCacheKey = `${cp.run_token}:judge:${j.seat}`;
-
-      const t0 = Date.now();
-      let firstRaw = '';
-      let retryRaw: string | null = null;
-      let finishReason: string | null = null;
-      let promptTok = 0;
-      let compTok = 0;
-      let retried = false;
-      let threadAfter = firstMessages;
-      let finalRecord: JudgeExitInterviewRecord;
-
-      const t1 = Date.now();
-      try {
-        const res1 = await transports.llm.call({
-          stage: 'PANEL_EXIT_INTERVIEW',
-          seat: j.seat,
-          fam: j.fam,
-          model: j.api_model,
-          max_tokens: maxTokens,
-          timeout_ms: timeoutMs,
-          stepDeadlineMs: stepDeadlineMs - 5_000,
-          cache_key: judgeCacheKey,
-          conv_id: judgeCacheKey,
-          messages: firstMessages,
-        });
-        addedCosts.push(toCallCostEntry('PANEL_EXIT_INTERVIEW', j.seat, j.api_model, res1));
-        firstRaw = String(res1.text || '');
-        finishReason = res1.finish_reason ?? res1.normalized_finish_reason ?? null;
-        promptTok += Number(res1.prompt_tokens || 0);
-        compTok += Number(res1.completion_tokens || 0);
-        threadAfter = [...firstMessages, { role: 'assistant', content: firstRaw }];
-
-        let val = parseAndValidateExitInterviewReply(firstRaw, finishReason, allowedVerseKjvMap);
-
-        // Retry ONCE if cut, unparseable, or missing required layers/questions (Section 2.3).
-        if (!val.ok && stepDeadlineMs - Date.now() >= 25_000) {
-          retried = true;
-          const retryPrompt = buildExitInterviewRetryPrompt(val.defects);
-          const retryMessages: Array<{ role: string; content: string }> = [
-            ...threadAfter,
-            { role: 'user', content: retryPrompt },
-          ];
-          const t2 = Date.now();
-          try {
-            const res2 = await transports.llm.call({
-              stage: 'PANEL_EXIT_INTERVIEW_RETRY',
-              seat: j.seat,
-              fam: j.fam,
-              model: j.api_model,
-              max_tokens: maxTokens,
-              timeout_ms: timeoutMs,
-              stepDeadlineMs: stepDeadlineMs - 5_000,
-              cache_key: judgeCacheKey,
-              conv_id: judgeCacheKey,
-              messages: retryMessages,
-            });
-            addedCosts.push(toCallCostEntry('PANEL_EXIT_INTERVIEW_RETRY', j.seat, j.api_model, res2));
-            retryRaw = String(res2.text || '');
-            const fr2 = res2.finish_reason ?? res2.normalized_finish_reason ?? null;
-            finishReason = fr2;
-            promptTok += Number(res2.prompt_tokens || 0);
-            compTok += Number(res2.completion_tokens || 0);
-            threadAfter = [...retryMessages, { role: 'assistant', content: retryRaw }];
-
-            const val2 = parseAndValidateExitInterviewReply(retryRaw, fr2, allowedVerseKjvMap);
-            if (val2.ok || val2.answers.length >= val.answers.length) {
-              val = val2;
-            }
-          } catch (retryErr) {
-            const rMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-            addedCosts.push(toFailedCallCostEntry('PANEL_EXIT_INTERVIEW_RETRY', j.seat, j.api_model, Date.now() - t2, rMsg));
-            val = {
-              ...val,
-              reason: `${val.reason || 'incomplete'}; retry failed: ${rMsg.slice(0, 200)}`,
-            };
-          }
-        }
-
-        finalRecord = {
-          seat: j.seat,
-          api_model: j.api_model,
-          vote_side: voteSide,
-          status: val.status,
-          reason: val.reason,
-          prompt_sent: prompt,
-          raw_reply: firstRaw,
-          ...(retryRaw !== null ? { retry_raw_reply: retryRaw } : {}),
-          answers: val.answers,
-          finish_reason: finishReason,
-          prompt_tokens: promptTok,
-          completion_tokens: compTok,
-          elapsed_ms: Date.now() - t0,
-          retried,
-          at: new Date().toISOString(),
-        };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        addedCosts.push(toFailedCallCostEntry('PANEL_EXIT_INTERVIEW', j.seat, j.api_model, Date.now() - t1, msg));
-        finalRecord = {
-          seat: j.seat,
-          api_model: j.api_model,
-          vote_side: voteSide,
-          status: 'NO_ANSWER',
-          reason: `Provider error: ${msg.slice(0, 300)}`,
-          prompt_sent: prompt,
-          raw_reply: '',
-          answers: [],
-          finish_reason: null,
-          prompt_tokens: 0,
-          completion_tokens: 0,
-          elapsed_ms: Date.now() - t0,
-          retried: false,
-          at: new Date().toISOString(),
-        };
-      }
-
-      resultsBySeat.set(j.seat, { record: finalRecord, threadAfter });
-    }),
-  );
-
-  const attachInterview = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
-    (list || []).map(j => {
-      if (j.removed) return j;
-      const hit = resultsBySeat.get(j.seat);
-      if (!hit) return j;
-      return {
-        ...j,
-        exit_interview: hit.record,
-        conversation_messages: hit.threadAfter,
-      };
-    });
-
-  const summary: DebateExitInterviewSummary = {
-    status: 'COMPLETED',
-    notice: selection.notice,
-    target_side: selection.targetSide,
-    ...(selection.positionReadReason ? { position_read_reason: selection.positionReadReason } : {}),
-    asked_seats: selection.targets.map(t => t.outcome.seat),
-    at: new Date().toISOString(),
-  };
-
-  return {
-    ...cp,
-    panel_judgments: attachInterview(cp.panel_judgments || []),
-    alt1_judgments: attachInterview(cp.alt1_judgments || []),
-    alt2_judgments: attachInterview(cp.alt2_judgments || []),
-    alt3_judgments: attachInterview(cp.alt3_judgments || []),
-    call_costs: [...cp.call_costs, ...addedCosts],
-    exit_interview: summary,
-    stage_cursor: 'PERSIST_AND_DRIVE',
-  };
 }

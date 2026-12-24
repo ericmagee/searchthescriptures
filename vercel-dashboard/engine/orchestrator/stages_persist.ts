@@ -1121,6 +1121,7 @@ export function formatDebateMarkdown(
     cp.rounds,
     dashKjvMap,
     dashLexiconMap,
+    cp.exit_interview,
   );
   const studentReportSec = renderStudentBadTestimonyReportSection(
     cp.bad_testimony_dashboard,
@@ -1192,6 +1193,7 @@ export function buildStudentBadTestimonyReportForCheckpoint(
     cp.rounds,
     kjvMap,
     lexiconMap,
+    cp.exit_interview,
   );
 }
 
@@ -1997,15 +1999,15 @@ export async function stagePersistAndDrive(
     })),
   ];
   for (const j of judgmentsToWrite) {
-    const baseVerdictRaw = unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true });
-    const exitBlock = formatJudgeExitInterviewSection(j.exit_interview);
-    const verdictRawWithExit = exitBlock ? `${baseVerdictRaw}\n\n${exitBlock}` : baseVerdictRaw;
+    // F-5 (`WALL-17572` / W1 `WALL-17574 #3` first repair): keep Exit Interview OUT of `verdict_raw`
+    // so `debate_judgments_write_guard` never trips on `TRUNCAT` in judge interview prose and no
+    // judge word is altered; the Dashboard page renders each judge's interview from `student_report`.
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
         debate_id: debateId,
         judge_seat: j.seat,
         judge_api_model: j.api_model,
-        verdict_raw: verdictRawWithExit,
+        verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
         verdict_tag: j.derived_outcome ? j.derived_outcome.verdict_tag : j.framework_verdict,
         defense_standing: j.defense_standing,
         challenge_standing: j.challenge_standing,

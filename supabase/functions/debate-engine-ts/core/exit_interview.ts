@@ -10,19 +10,23 @@ import { formatL2Sheet } from '../prompts/intake_prompts.ts';
 import type { JudgeSeatOutcome, VerseRef } from '../orchestrator/types.ts';
 
 // ============================================================================
-// Commit 7: Post-Verdict Judge Exit Interview (`exit_interview_w1_d3.md`
-// git `a58c6ab09` + W4 `WALL-17520 #4` word-table fallback).
+// Commit 7: Post-Verdict Judge Exit Interview (`exit_interview_w1_d4.md`
+// git `15aa90046`, W4 `WALL-17572` F-1..F-6, W3 `WALL-17569`).
 //
 // Invariants:
 // - The 6 verses are NEVER typed into code; they are hydrated live from
-//   `kjv_verses` (`transports.db.readVersesByRefs`).
-// - `{words}` prints stored sheet entries AND builds words from the word table
-//   (`original_words` + `lexicon_words` via `formatL2Sheet`) whenever a verse
-//   is absent from all stored sheets so no verse prints without Hebrew/Greek.
+//   `kjv_verses` (`transports.db.readVersesByRefs`). If any of the 6 cannot be
+//   read, no judge is asked (`NO INTERVIEW: THE VERSES COULD NOT BE READ`).
+// - `{words}` prints from the word table (`original_words` + `lexicon_words`
+//   via `formatL2Sheet`), keeping `G1537`. The stored sheet is used ONLY when
+//   the word-table read fails, with a stored warning naming the verse.
 // - On by default (no switch). Runs after final votes/violations are stored
 //   and before report printing. Never alters any vote, grade, count, or result.
-// - Never stops report persistence on model/provider failure.
+// - One catch around the whole stage: never stops report persistence or fails
+//   a finished debate.
 // ============================================================================
+
+export const EXIT_INTERVIEW_KEEP_STRONGS: readonly string[] = ['G1537'];
 
 export const EXIT_INTERVIEW_VERSE_REFS: readonly VerseRef[] = [
   { book: 'Hebrews', chapter: 7, verse: 14 },
@@ -37,6 +41,8 @@ export const NO_INTERVIEW_NO_TRADITIONAL_NOTICE =
   'NO INTERVIEW: NO JUDGE VOTED FOR THE TRADITIONAL SIDE';
 export const NO_INTERVIEW_TOPIC_NOT_SET_NOTICE =
   'NO INTERVIEW: NO QUESTIONS SET FOR THIS TOPIC';
+export const NO_INTERVIEW_VERSES_UNREADABLE_NOTICE =
+  'NO INTERVIEW: THE VERSES COULD NOT BE READ';
 
 export const EXIT_INTERVIEW_QUESTIONS: readonly { num: 1 | 2; text: string }[] = [
   {
@@ -75,11 +81,17 @@ export interface JudgeExitInterviewRecord {
 }
 
 export interface DebateExitInterviewSummary {
-  status: 'COMPLETED' | 'NO_INTERVIEW_NO_TRADITIONAL_VOTE' | 'NO_INTERVIEW_TOPIC_NOT_SET';
+  status:
+    | 'COMPLETED'
+    | 'NO_INTERVIEW_NO_TRADITIONAL_VOTE'
+    | 'NO_INTERVIEW_TOPIC_NOT_SET'
+    | 'NO_INTERVIEW_VERSES_UNREADABLE'
+    | 'FAILED';
   notice: string | null;
   target_side: 'DEFENDER' | 'CHALLENGER' | 'ALL_SEATED' | null;
   position_read_reason?: string | null;
   asked_seats: string[];
+  warnings?: string[];
   at: string;
 }
 
@@ -253,7 +265,27 @@ export function selectExitInterviewJudges(params: {
 }
 
 /**
- * Formats `{rounds}` for a verse across `[CR1]..[DR4]`, expanding ranges like `Hebrews 2:16-17`.
+ * Expands same-book chapter:verse shorthand (e.g. `Numbers 1:2 and 1:18`, `Numbers 1:2; 1:18`)
+ * before `expandVerseRangesInText` so `1:2 and 1:18` is never mangled into `1:1:18`.
+ */
+function expandExitInterviewRefs(text: string): string {
+  let out = String(text || '');
+  const re =
+    /\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\s*(?:,|\s+and\s+|\s*&\s*|;\s*)\s*(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\b/g;
+  for (let pass = 0; pass < 4; pass++) {
+    const next = out.replace(
+      re,
+      (_m, book: string, first: string, second: string) => `${book} ${first}; ${book} ${second}`,
+    );
+    if (next === out) break;
+    out = next;
+  }
+  return expandVerseRangesInText(out);
+}
+
+/**
+ * Formats `{rounds}` for a verse across `[CR1]..[DR4]`, expanding ranges like `Hebrews 2:16-17`
+ * and same-book shorthand like `Numbers 1:2 and 1:18`.
  */
 export function findVerseQuotedRounds(
   ref: VerseRef,
@@ -264,7 +296,7 @@ export function findVerseQuotedRounds(
   for (const rk of EXIT_INTERVIEW_ROUND_KEYS) {
     const txt = String(rounds?.[rk] || '');
     if (!txt.trim()) continue;
-    const refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(txt));
+    const refs = extractAllCanonicalKjvRefs(expandExitInterviewRefs(txt));
     if (refs.some(r => r.key === targetKey)) {
       found.push(`[${rk}]`);
     }
@@ -325,14 +357,18 @@ export function extractStoredVerseWordLines(
 }
 
 /**
- * W4 `WALL-17520 #4`: builds `{words}` directly from `original_words` + `lexicon_words`
- * using the engine's exact `formatL2Sheet` formatter when a verse is on no stored sheet.
+ * F-1 + W3 `WALL-17569 #2` (Draft 4 Section 3): builds `{words}` directly from
+ * `original_words` + `lexicon_words` via `formatL2Sheet`, keeping `G1537` (filtered to
+ * Strong's tags actually occurring in this verse so no foreign tag leaks onto another verse).
  */
 export function formatFallbackVerseWordLines(
   ref: VerseRef,
   owRows: Array<Record<string, unknown>>,
   lxRows: Array<Record<string, unknown>>,
+  keepStrongs: readonly string[] = EXIT_INTERVIEW_KEEP_STRONGS,
 ): string[] {
+  const normSn = (raw: unknown) =>
+    String(raw || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
   const targetBook = ref.book.trim().toLowerCase();
   const verseOw = (owRows || []).filter(
     w =>
@@ -341,12 +377,17 @@ export function formatFallbackVerseWordLines(
       Number(w?.verse) === ref.verse,
   );
   if (verseOw.length === 0) return [];
-  const rawSheet = formatL2Sheet(verseOw, lxRows || [], [], 8_000);
+  const verseStrongs = new Set(verseOw.map(w => normSn(w?.strongs_number)).filter(Boolean));
+  const verseKeep = (keepStrongs || []).map(normSn).filter(sn => sn && verseStrongs.has(sn));
+  const rawSheet = formatL2Sheet(verseOw, lxRows || [], verseKeep, 12_000);
   if (!rawSheet.trim()) return [];
+  const label = verseRefLabel(ref);
+  const labelPrefixRe = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+--\\s+`, 'i');
   return rawSheet
     .split(/\r?\n/)
     .map(l => l.trim())
-    .filter(l => l && !l.startsWith('[L2] LEXICAL LIST') && !l.startsWith('('));
+    .filter(l => l && !l.startsWith('[L2] LEXICAL LIST') && !l.startsWith('('))
+    .map(l => (labelPrefixRe.test(l) ? l : `${label} -- ${l}`));
 }
 
 /**
@@ -440,15 +481,31 @@ function isSubstantiveLayer(val: string | null | undefined): boolean {
   return Boolean(s && !/^(?:NOT\s+LAID|NONE|N\/A|-+)$/i.test(s));
 }
 
-function hasValidLinks(layers: FourLayers): boolean {
+function findMissingLinkLayers(
+  layers: FourLayers,
+  shownLowerLayers: Array<'l1' | 'l2' | 'l3'>,
+): Array<'l1' | 'l2' | 'l3'> {
+  if (shownLowerLayers.length === 0) return [];
   const links = layers.links;
-  if (!links) return false;
-  if (typeof links === 'string') return links.trim().length > 0;
+  if (!links) return [...shownLowerLayers];
   if (typeof links === 'object') {
     const rec = links as Record<string, unknown>;
-    return Object.values(rec).some(v => typeof v === 'string' && v.trim().length > 0);
+    return shownLowerLayers.filter(k => {
+      const v = rec[k];
+      return typeof v !== 'string' || !isSubstantiveLayer(v);
+    });
   }
-  return false;
+  if (typeof links === 'string') {
+    const txt = links.trim();
+    if (!txt) return [...shownLowerLayers];
+    return shownLowerLayers.filter(k => {
+      const re = new RegExp(`\\[?${k}\\]?\\s*[:\\-]\\s*([^|\\n]+)`, 'i');
+      const m = txt.match(re);
+      const seg = m ? m[1].trim() : '';
+      return !(seg.length >= 4 && isSubstantiveLayer(seg));
+    });
+  }
+  return [...shownLowerLayers];
 }
 
 export interface ExitInterviewValidation {
@@ -524,18 +581,19 @@ export function parseAndValidateExitInterviewReply(
     const l2 = String(lay.l2 || '').trim();
     const l3 = String(lay.l3 || '').trim();
     const l4 = String(lay.l4 || '').trim();
-    const lowerCount =
-      (isSubstantiveLayer(l1) ? 1 : 0) +
-      (isSubstantiveLayer(l2) ? 1 : 0) +
-      (isSubstantiveLayer(l3) ? 1 : 0);
+    const shownLowerLayers: Array<'l1' | 'l2' | 'l3'> = [];
+    if (isSubstantiveLayer(l1)) shownLowerLayers.push('l1');
+    if (isSubstantiveLayer(l2)) shownLowerLayers.push('l2');
+    if (isSubstantiveLayer(l3)) shownLowerLayers.push('l3');
+    const lowerCount = shownLowerLayers.length;
 
     if (!l1) {
-      defects.push(`question ${qNum}: missing l1`);
+      defects.push(`Question ${qNum}, l1: missing`);
     } else {
-      const refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(l1));
+      const refs = extractAllCanonicalKjvRefs(expandExitInterviewRefs(l1));
       const matchedRefs = refs.filter(r => allowedVerseKjvMap.has(r.key));
       if (matchedRefs.length === 0) {
-        defects.push(`question ${qNum}: l1 must name one of the six shown verses`);
+        defects.push(`Question ${qNum}, l1: must name one of the six shown verses, whole`);
       } else {
         const normL1 = normForVerseMatch(l1);
         const hasWholeVerse = matchedRefs.some(r => {
@@ -547,30 +605,50 @@ export function parseAndValidateExitInterviewReply(
         if (!hasWholeVerse) {
           const primaryRef = matchedRefs[0];
           defects.push(
-            `question ${qNum}: l1 quote does not match whole KJV text of ${primaryRef.book} ${primaryRef.chapter}:${primaryRef.verse}`,
+            `Question ${qNum}, l1: ${primaryRef.book} ${primaryRef.chapter}:${primaryRef.verse} is not quoted whole`,
           );
         }
       }
     }
 
     if (isSubstantiveLayer(l3)) {
-      const l3Refs = extractAllCanonicalKjvRefs(expandVerseRangesInText(l3));
+      const l3Refs = extractAllCanonicalKjvRefs(expandExitInterviewRefs(l3));
       const outside = l3Refs.filter(r => !allowedVerseKjvMap.has(r.key));
       if (outside.length > 0) {
-        defects.push(`question ${qNum}: l3 cites verse outside shown set (${outside[0].book} ${outside[0].chapter}:${outside[0].verse})`);
+        defects.push(
+          `Question ${qNum}, l3: cites verse outside the six shown verses (${outside[0].book} ${outside[0].chapter}:${outside[0].verse})`,
+        );
+      } else if (l3Refs.length === 0) {
+        defects.push(`Question ${qNum}, l3: must quote supporting verse(s) from the six shown verses, whole`);
+      } else {
+        const normL3 = normForVerseMatch(l3);
+        const seenL3Keys = new Set<string>();
+        for (const r of l3Refs) {
+          if (seenL3Keys.has(r.key)) continue;
+          seenL3Keys.add(r.key);
+          const expectedKjv = allowedVerseKjvMap.get(r.key) || '';
+          if (!expectedKjv) continue;
+          const normExp = normForVerseMatch(expectedKjv);
+          if (normExp && !normL3.includes(normExp)) {
+            defects.push(
+              `Question ${qNum}, l3: ${r.book} ${r.chapter}:${r.verse} is not quoted whole`,
+            );
+          }
+        }
       }
     }
 
     if (lowerCount < 2) {
-      defects.push(`question ${qNum}: fewer than 2 lower layers`);
+      defects.push(`Question ${qNum}, layers: fewer than two lower layers shown`);
     }
-    if (!hasValidLinks(lay)) {
-      defects.push(`question ${qNum}: missing layers.links`);
+    const missingLinkLayers = findMissingLinkLayers(lay, shownLowerLayers);
+    for (const mk of missingLinkLayers) {
+      defects.push(`Question ${qNum}, links.${mk}: missing one-sentence link for shown layer ${mk}`);
     }
     if (!l4) {
-      defects.push(`question ${qNum}: missing l4`);
+      defects.push(`Question ${qNum}, l4: missing`);
     } else if (l4.length > JUDGE_L4_MAX_CHARS) {
-      defects.push(`question ${qNum}: l4 exceeds ${JUDGE_L4_MAX_CHARS} chars (${l4.length})`);
+      defects.push(`Question ${qNum}, l4: exceeds ${JUDGE_L4_MAX_CHARS} chars (${l4.length})`);
     }
   }
 
@@ -595,15 +673,12 @@ export function parseAndValidateExitInterviewReply(
   };
 }
 
+/** Exact verbatim Draft 4 Section 3a send-back prompt (`15aa90046`, `WALL-17572/17574/17575`). */
 export function buildExitInterviewRetryPrompt(defects: string[]): string {
   return [
-    'Your exit interview reply was incomplete or left out required layers:',
+    'Your exit interview reply is not in the form asked:',
     ...defects.map(d => `- ${d}`),
-    '',
-    'Please answer BOTH questions 1 and 2 in full using ONLY the six verses shown above and the debate record.',
-    'Each answer must carry `layers` (`l1` one of the six verses quoted whole, `l2`, `l3` supporting verses from the six shown verses whole, `links`, and `l4` <= 240 char standing on at least two lower layers).',
-    'RETURN STRICT JSON AND NOTHING ELSE:',
-    '{"answers":[{"question":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}},{"question":2,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]}',
+    `Give both answers again, in the same form. L4 field length MAX is ${JUDGE_L4_MAX_CHARS} char.`,
   ].join('\n');
 }
 

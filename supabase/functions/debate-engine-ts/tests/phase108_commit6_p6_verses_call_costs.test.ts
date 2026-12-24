@@ -460,7 +460,7 @@ test('C6-3: P6 sets max_tokens=64000, stores per-reader audit records, flags tru
       }
       return {
         text: JSON.stringify({
-          items: [],
+          items: [{ side: 'DEFENDER', point: 'STRONGEST', named: 'YES', void_ground: 'NO', none_unanswered: 'YES', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }],
           unequal: 'NO',
           nearer_line: null,
           outside: 'NO',
@@ -522,7 +522,7 @@ test('C6-3: P6 sets max_tokens=64000, stores per-reader audit records, flags tru
     cpForP6,
     makeMockTransports(() => ({
       text: JSON.stringify({
-        items: [],
+        items: [{ side: 'DEFENDER', point: 'STRONGEST', named: 'YES', void_ground: 'NO', none_unanswered: 'YES', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }],
         unequal: 'NO',
         nearer_line: null,
         outside: 'NO',

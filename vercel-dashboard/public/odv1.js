@@ -265,7 +265,9 @@ function odOpen(id){
   h+=turn('Challenger &mdash; '+esc(C)+' &middot; Link Examination [DR3]','who-cha',odSAN(d.cha_r3));
   if(d.def_r4) h+=turn('Defender &mdash; '+esc(D)+' &middot; Closing Statement [CR4]','who-def',odSAN(d.def_r4));
   if(d.cha_r4) h+=turn('Challenger &mdash; '+esc(C)+' &middot; Closing Statement [DR4]','who-cha',odSAN(d.cha_r4));
-  J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j,d)),'who-syn',odSAN(j.verdict_raw));});
+  var eiMap=(d.bad_testimony_student_report&&d.bad_testimony_student_report.exit_interviews)||null;
+  J.forEach(function(j,i){var eiTxt=(eiMap&&j&&j.seat&&eiMap[j.seat])?('\n\n'+eiMap[j.seat]):'';h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j,d)),'who-syn',odSAN(String(j.verdict_raw||'')+eiTxt));});
+  if(d.bad_testimony_student_report&&d.bad_testimony_student_report.exit_interview_notice){h+=turn('Exit interview','who-syn',odSAN(d.bad_testimony_student_report.exit_interview_notice));}
   if(d.bad_testimony_student_report&&d.bad_testimony_student_report.enabled===true){h+=renderBadTestimonyStudentReportCard(d.bad_testimony_student_report);}
   sh.innerHTML=h;
  }).catch(sheetFail);
