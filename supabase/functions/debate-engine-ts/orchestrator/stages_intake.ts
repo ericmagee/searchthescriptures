@@ -518,12 +518,13 @@ export async function acceptReaderPostureForSeat(
   timeoutMs: number | undefined,
   transports: OrchestratorTransports,
   stepDeadlineMs?: number,
+  warningsOut?: string[],
 ): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
   const costs: CallCostEntry[] = [];
   const temp =
     fam === 'grok' || fam === 'gemini' || fam === 'zai' || /^(?:x-ai|google)\//i.test(apiModel) ? 0 : undefined;
   const maxTok = Math.min(Math.max(Number(maxTokens || 0) || 16_384, 8192), 16_384);
-  const firstUserMsg = { role: 'user', content: getEffectiveReaderPosturePrompt() };
+  const firstUserMsg = { role: 'user', content: getEffectiveReaderPosturePrompt(undefined, warningsOut) };
   const acceptSessionId = `${cp.run_token}:reader_accept:${seat}`.slice(0, 128);
   const acceptConvId = `odv1-${cp.run_token}`;
 
@@ -973,6 +974,7 @@ export async function stageAcceptPosture(
   const shouldSignChallenger = Boolean(chalSignSeat && !cp.debater_posture_exchanges?.challenger);
   const shouldSignWriter = Boolean(synthSignSeat && !cp.synthesis_posture_exchange);
 
+  const readerAnchorWarnings: string[] = [];
   const [
     results,
     enforcerResults,
@@ -993,6 +995,8 @@ export async function stageAcceptPosture(
           btdCfg.backupMaxCompletionTokens,
           120_000,
           transports,
+          undefined,
+          readerAnchorWarnings,
         )
       : Promise.resolve(null),
     shouldSignAdminReader
@@ -1004,6 +1008,8 @@ export async function stageAcceptPosture(
           btdCfg.adminMaxTokens,
           120_000,
           transports,
+          undefined,
+          readerAnchorWarnings,
         )
       : Promise.resolve(null),
     shouldSignDefender
@@ -1025,7 +1031,8 @@ export async function stageAcceptPosture(
     ...(cp.debater_posture_exchanges || {}),
   };
   let synthesisExchange: PostureExchange | null | undefined = cp.synthesis_posture_exchange;
-  const postureWarnings: string[] = [...(cp.posture_warnings || [])];
+  const postureWarnings: string[] = [...(cp.posture_warnings || []), ...readerAnchorWarnings];
+  const mergedCpWarnings: string[] = [...(cp.warnings || []), ...readerAnchorWarnings];
   const newCosts = [...cp.call_costs];
   const newLogs = [...(cp.enforcer_log || [])];
   for (const r of results) {
@@ -1162,6 +1169,7 @@ export async function stageAcceptPosture(
       : {}),
     ...(synthesisExchange ? { synthesis_posture_exchange: synthesisExchange } : {}),
     ...(postureWarnings.length > 0 ? { posture_warnings: postureWarnings } : {}),
+    ...(mergedCpWarnings.length > 0 ? { warnings: mergedCpWarnings } : {}),
     call_costs: newCosts,
     enforcer_log: newLogs,
     stage_cursor: 'RESOLVE_SEATS',

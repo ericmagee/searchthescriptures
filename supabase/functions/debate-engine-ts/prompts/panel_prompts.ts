@@ -1842,6 +1842,7 @@ export function buildCentralEnforcerMessages(
   checklist: CanonicalChecklist,
   grantsListsBlock?: string | null,
   phase2Opts?: CentralEnforcerPhase2Options,
+  warningsOut?: string[],
 ): Array<{ role: string; content: string }> {
   const p2Notice = phase2Opts?.noticeEnabled === true;
   const p2Concede = phase2Opts?.concedeByCountEnabled === true;
@@ -1881,6 +1882,8 @@ export function buildCentralEnforcerMessages(
       ...(grantsListsBlock && grantsListsBlock.trim() ? ['', 'NEUTRAL RECORD REPORTS:', grantsListsBlock.trim()] : []),
     ].join('\n'),
     'CENTRAL_ENFORCER',
+    undefined,
+    warningsOut,
   );
 
   const userText = [
@@ -2028,6 +2031,7 @@ export function buildFinalOversightMessages(
   dualAlarmSeats: string[],
   grantsListsBlock?: string | null,
   phase2Opts?: FinalOversightPhase2Options,
+  warningsOut?: string[],
 ): Array<{ role: string; content: string }> {
   const p2Notice = phase2Opts?.noticeEnabled === true;
   const p2Ack = phase2Opts?.acknowledgmentEnabled === true;
@@ -2074,7 +2078,7 @@ export function buildFinalOversightMessages(
   ];
 
   const finalSysLines = p2Viol ? applyPhase2V5OversightEdits(baseSysLines) : baseSysLines;
-  const sysText = applyReadersLayersRule(finalSysLines.join('\n'), 'OVERSIGHT');
+  const sysText = applyReadersLayersRule(finalSysLines.join('\n'), 'OVERSIGHT', undefined, warningsOut);
 
   const userLines: string[] = [
     `DUAL SELF-SUPPORTED ALARM SEATS (0 vs 0): ${dualAlarmSeats.length ? dualAlarmSeats.join(', ') : '(none)'}`,

@@ -4673,6 +4673,8 @@ export async function stageMidDebateGrants(
     phase === 'R3' && prevMdg.after_r2?.entries?.length
       ? formatMidDebateGrantsBlock(prevMdg.after_r2.entries, 'R2')
       : undefined;
+  const grantAnchorWarnings: string[] = [];
+  const mergedCpWarnings = (): string[] => [...(cp.warnings || []), ...grantAnchorWarnings];
   const messages = injectEnforcerPostureTurns(
     injectEnforcerFourLayerCoreIntoMessages(
       applyReadersLayersRuleToSystemMessage(
@@ -4689,6 +4691,8 @@ export async function stageMidDebateGrants(
           priorEntriesText,
         }),
         'GRANTS',
+        undefined,
+        grantAnchorWarnings,
       ),
     ),
     cp.enforcer_posture_exchanges?.[ergoSeat.seat],
@@ -4754,8 +4758,9 @@ export async function stageMidDebateGrants(
             : { ...prevMdg, after_r3: skippedRes },
         enforcer_state: {
           ...prevState,
-          review_notes: [...prevState.review_notes, note],
+          review_notes: [...prevState.review_notes, ...grantAnchorWarnings, note],
         },
+        ...(mergedCpWarnings().length > 0 ? { warnings: mergedCpWarnings() } : {}),
         call_costs: newCosts,
         enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
         stage_cursor: nextStage,
@@ -4782,6 +4787,15 @@ export async function stageMidDebateGrants(
         phase === 'R2'
           ? { ...prevMdg, after_r2: stageRes }
           : { ...prevMdg, after_r3: stageRes },
+      ...(grantAnchorWarnings.length > 0
+        ? {
+            enforcer_state: {
+              ...prevState,
+              review_notes: [...prevState.review_notes, ...grantAnchorWarnings],
+            },
+          }
+        : {}),
+      ...(mergedCpWarnings().length > 0 ? { warnings: mergedCpWarnings() } : {}),
       call_costs: newCosts,
       enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       stage_cursor: nextStage,
@@ -4801,6 +4815,7 @@ export async function stageMidDebateGrants(
           ...prevState,
           review_notes: [
             ...prevState.review_notes,
+            ...grantAnchorWarnings,
             `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${forfeitCheck.forfeit.stage}) -- ${forfeitCheck.forfeit.offending_sides.join('+')} -> ${forfeitCheck.forfeit.framework_verdict} / ${forfeitCheck.forfeit.outcome}]`,
           ],
         },
@@ -4841,8 +4856,9 @@ export async function stageMidDebateGrants(
           : { ...prevMdg, after_r3: skippedRes },
       enforcer_state: {
         ...prevState,
-        review_notes: [...prevState.review_notes, note],
+        review_notes: [...prevState.review_notes, ...grantAnchorWarnings, note],
       },
+      ...(mergedCpWarnings().length > 0 ? { warnings: mergedCpWarnings() } : {}),
       call_costs: newCosts,
       enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       stage_cursor: nextStage,

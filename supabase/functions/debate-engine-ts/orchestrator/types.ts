@@ -21,6 +21,7 @@ import type {
   VerdictLedger,
 } from '../core/verdict_ledger.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
+import type { DebateExitInterviewSummary, JudgeExitInterviewRecord } from '../core/exit_interview.ts';
 import type { GuardRowLike } from '../core/round_audit.ts';
 import type { SendBackItemSpec } from '../core/sendback.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
@@ -103,6 +104,7 @@ export type StageId =
   | 'ALT_FINALIZE'
   | 'FACTUAL_APPEAL'
   | 'SCORE_PANEL'
+  | 'PANEL_EXIT_INTERVIEW'
   | 'PERSIST_AND_DRIVE'
   | 'DONE'
   | 'FAILED';
@@ -425,6 +427,8 @@ export interface JudgeSeatOutcome {
   temp_layer_statements?: TempLayerStatementSeatReport | null;
   /** Single per-ID missing-layers/`links` send-back report (`layers_rule_w1_d4.md`, strictly vote-preserving). */
   layers_sendback?: JudgeLayersSendBackReport | null;
+  /** Commit 7 (`exit_interview_w1_d3.md`): post-verdict judge exit interview record (never alters votes/grades). */
+  exit_interview?: JudgeExitInterviewRecord | null;
 }
 
 export interface CallCostEntry {
@@ -607,6 +611,8 @@ export interface DebateCheckpoint {
   synthesis_posture_exchange?: PostureExchange | null;
   /** Stored warnings when Defender, Challenger, or Synthesis Writer did not sign posture (`WALL-17467 #1`). */
   posture_warnings?: string[];
+  /** Stored stage-level warnings (e.g. missing four-layer rule anchor warnings per `WALL-17539 #3`). */
+  warnings?: string[];
   seats: ResolvedSeats | null;
   arsenal: GuardedArsenalPayload | null;
   arsenal_raw?: ArsenalRawData | null;
@@ -706,6 +712,8 @@ export interface DebateCheckpoint {
   contradiction_checked: boolean;
   factual_appeal_results: JudgeFactualAppealResult[];
   score_result: ScorePanelResult | null;
+  /** Commit 7 (`exit_interview_w1_d3.md`): post-verdict judge exit interview summary/notice. */
+  exit_interview?: DebateExitInterviewSummary | null;
   call_costs: CallCostEntry[];
   /** Wave D (`WALL-14745 P4`): per-stage wall-clock timing map keyed by StageId. */
   stage_times?: Record<string, { started_at: string; finished_at: string; elapsed_ms: number }>;

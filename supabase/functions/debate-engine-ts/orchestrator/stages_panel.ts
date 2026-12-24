@@ -94,6 +94,21 @@ import {
   buildServedLabelsCitationHeader,
 } from '../core/panel_artifacts.ts';
 import {
+  buildExitInterviewPrompt,
+  buildExitInterviewRetryPrompt,
+  EXIT_INTERVIEW_VERSE_REFS,
+  extractStoredVerseWordLines,
+  findVerseQuotedRounds,
+  formatFallbackVerseWordLines,
+  parseAndValidateExitInterviewReply,
+  selectExitInterviewJudges,
+  verseRefKey,
+  verseRefLabel,
+  type DebateExitInterviewSummary,
+  type ExitInterviewVerseBlock,
+  type JudgeExitInterviewRecord,
+} from '../core/exit_interview.ts';
+import {
   BARRED_L4_PHRASES_TEXT,
   L4_BAR_RESTATEMENT_RES,
   type CloseConConfirmedMeta,
@@ -3373,6 +3388,7 @@ async function runWaveBjCentralEnforcer(
   const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   let refTable: EnforcerReferenceTable = { items: [] };
   let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  const ceAnchorWarnings: string[] = [];
 
   if (transports && enfSeat) {
     const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -3386,7 +3402,14 @@ async function runWaveBjCentralEnforcer(
       phase2Active
         ? { noticeEnabled: true, concedeByCountEnabled: dashCfg.concedeByCountEnabled }
         : undefined,
+      ceAnchorWarnings,
     );
+    if (ceAnchorWarnings.length > 0 && updatedDashboard) {
+      updatedDashboard = {
+        ...updatedDashboard,
+        warnings: [...(updatedDashboard.warnings || []), ...ceAnchorWarnings],
+      };
+    }
     const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
     // N9 & Draft 11 A1/A2/B3: Central Enforcer stays blind to judges (no acknowledgment; keeps live B question).
     const { kjvMap: ceKjvMap, lexiconMap: ceLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
@@ -3620,6 +3643,7 @@ async function runWaveBjCentralEnforcer(
     }
   }
 
+  const mergedCeWarnings = [...(cp.warnings || []), ...ceAnchorWarnings];
   return {
     ...cp,
     canonical_checklist: checklist,
@@ -3627,6 +3651,7 @@ async function runWaveBjCentralEnforcer(
     ...(updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
       ? { bad_testimony_dashboard: updatedDashboard }
       : {}),
+    ...(mergedCeWarnings.length > 0 ? { warnings: mergedCeWarnings } : {}),
     wave_bj_phase: null,
     wave_bj_recon_replies: undefined,
     wave_bj_blind_majority_disagreed: undefined,
@@ -4436,6 +4461,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           dashCfg.concedeByCountEnabled &&
           (updatedDashboard?.phase2_entered_conceded?.length || 0) > 0)),
   );
+  const ovAnchorWarnings: string[] = [];
   if (shouldCallOversight && transports && oversightSeat) {
     const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
     const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
@@ -4456,7 +4482,14 @@ async function runWaveBjOversightPhaseForOutcomes(
             readingViolationsToReview,
           }
         : undefined,
+      ovAnchorWarnings,
     );
+    if (ovAnchorWarnings.length > 0 && updatedDashboard) {
+      updatedDashboard = {
+        ...updatedDashboard,
+        warnings: [...(updatedDashboard.warnings || []), ...ovAnchorWarnings],
+      };
+    }
     const postureOvMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
     const { kjvMap: ovKjvMap, lexiconMap: ovLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
     const ovMsgs = phase2Active
@@ -4975,6 +5008,7 @@ async function runWaveBjOversightPhaseForOutcomes(
     costs: addedCosts,
     logs: addedLogs,
     badTestimonyDashboard: updatedDashboard,
+    anchorWarnings: ovAnchorWarnings,
     ...(hasPendingV5 ? { pendingOversightFindingsBySeat } : {}),
   };
 }
@@ -5027,11 +5061,13 @@ async function runWaveBjReconsiderationAndOversight(
     const hasPendingV5 = Boolean(
       ov.pendingOversightFindingsBySeat && Object.keys(ov.pendingOversightFindingsBySeat).length > 0,
     );
+    const mergedOvWarnings1 = [...(cpAfterRecon.warnings || []), ...(ov.anchorWarnings || [])];
     return {
       ...cpAfterRecon,
       ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
         ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
         : {}),
+      ...(mergedOvWarnings1.length > 0 ? { warnings: mergedOvWarnings1 } : {}),
       panel_judgments: ov.updatedOutcomes,
       call_costs: allCosts,
       enforcer_log: [...mergedLogs, ...ov.logs],
@@ -5065,11 +5101,13 @@ async function runWaveBjReconsiderationAndOversight(
   const hasPendingV5 = Boolean(
     ov.pendingOversightFindingsBySeat && Object.keys(ov.pendingOversightFindingsBySeat).length > 0,
   );
+  const mergedOvWarnings2 = [...(cp.warnings || []), ...(ov.anchorWarnings || [])];
   return {
     ...cp,
     ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
       ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
       : {}),
+    ...(mergedOvWarnings2.length > 0 ? { warnings: mergedOvWarnings2 } : {}),
     panel_judgments: ov.updatedOutcomes,
     call_costs: allCosts,
     enforcer_log: [...cp.enforcer_log, ...ov.logs],
@@ -8754,7 +8792,7 @@ export async function stagePanelP6Audit(
             readerTag === 'LUNA'
               ? cp.reader_posture_exchanges?.btd_backup
               : cp.reader_posture_exchanges?.btd_admin;
-          const p6Messages = injectReaderPostureMessages(baseP6Messages, readerExchange);
+          const p6Messages = injectReaderPostureMessages(baseP6Messages, readerExchange, warnings);
           if (readerTag === 'LUNA') {
             recordBackupReaderPostureFallbackWarning(
               readerExchange,
@@ -8797,7 +8835,9 @@ export async function stagePanelP6Audit(
             if (!parsedOk) {
               const reason = truncated
                 ? `truncated (finish_reason=${String(fr)})`
-                : `unparseable JSON (finish_reason=${String(fr ?? 'none')})`;
+                : p6Obj && !Array.isArray(p6Obj.items)
+                  ? `missing items list in P6 JSON (finish_reason=${String(fr ?? 'none')})`
+                  : `unparseable JSON (finish_reason=${String(fr ?? 'none')})`;
               warnings.push(`P6 ${readerTag} audit incomplete for ${j.seat}: ${reason}`);
               readingNotes.push(`P6 AUDIT (${j.seat}, ${readerTag}): NOT COMPLETE (${reason}).`);
             }
@@ -8809,7 +8849,13 @@ export async function stagePanelP6Audit(
                 parsed_ok: parsedOk,
                 truncated,
                 raw_text: rawText,
-                error: parsedOk ? null : truncated ? `Truncated output (finish_reason=${String(fr)})` : 'Unparseable P6 JSON',
+                error: parsedOk
+                  ? null
+                  : truncated
+                    ? `Truncated output (finish_reason=${String(fr)})`
+                    : p6Obj && !Array.isArray(p6Obj.items)
+                      ? 'Missing items list in P6 JSON'
+                      : 'Unparseable P6 JSON',
                 elapsed_ms: elapsedMs,
               },
             };
@@ -16125,11 +16171,13 @@ export async function stageAltCure(
         transports,
       );
       const allCosts = [...mergedCosts, ...ov.costs];
+      const mergedAltOvWarnings1 = [...(cpAfterRecon.warnings || []), ...(ov.anchorWarnings || [])];
       return {
         ...cpAfterRecon,
         ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
           ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
           : {}),
+        ...(mergedAltOvWarnings1.length > 0 ? { warnings: mergedAltOvWarnings1 } : {}),
         call_costs: allCosts,
         enforcer_log: [...mergedLogs, ...ov.logs],
         enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
@@ -16152,11 +16200,13 @@ export async function stageAltCure(
       transports,
     );
     const allCosts = [...cp.call_costs, ...ov.costs];
+    const mergedAltOvWarnings2 = [...(cp.warnings || []), ...(ov.anchorWarnings || [])];
     return {
       ...cp,
       ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
         ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
         : {}),
+      ...(mergedAltOvWarnings2.length > 0 ? { warnings: mergedAltOvWarnings2 } : {}),
       call_costs: allCosts,
       enforcer_log: [...cp.enforcer_log, ...ov.logs],
       enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, allCosts),
@@ -17575,6 +17625,308 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       panel_effective: merged.panel_effective,
     },
     score_result: score,
+    stage_cursor: 'PANEL_EXIT_INTERVIEW',
+  };
+}
+
+/**
+ * Commit 7 (`exit_interview_w1_d3.md` git `a58c6ab09` + W4 `WALL-17520 #4`):
+ * Post-verdict Exit Interview running after final votes/violations are stored (`SCORE_PANEL`)
+ * and before report persistence (`PERSIST_AND_DRIVE`).
+ * - On by default (no switch).
+ * - Never alters any vote, grade, standing, count, or result.
+ * - Never throws or blocks report persistence on model/provider failure.
+ */
+export async function stagePanelExitInterview(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const nowIso = new Date().toISOString();
+  const merged = runAlternateMerge(
+    cp.panel_judgments || [],
+    cp.alt1_judgments || [],
+    cp.alt2_judgments || [],
+    cp.enforcer_log || [],
+    cp.alt3_judgments || [],
+  );
+
+  const selection = selectExitInterviewJudges({
+    topic: cp.request.topic,
+    defenderProfile: cp.request.defender.profile,
+    challengerProfile: cp.request.challenger.profile,
+    rounds: (cp.rounds || {}) as Record<string, string | undefined>,
+    seatedOutcomes: merged.seated,
+  });
+
+  if (!selection.shouldRun || !transports?.llm) {
+    const summary: DebateExitInterviewSummary = {
+      status: selection.summaryStatus,
+      notice: selection.notice,
+      target_side: selection.targetSide,
+      ...(selection.positionReadReason ? { position_read_reason: selection.positionReadReason } : {}),
+      asked_seats: [],
+      at: nowIso,
+    };
+    return {
+      ...cp,
+      exit_interview: summary,
+      stage_cursor: 'PERSIST_AND_DRIVE',
+    };
+  }
+
+  // 1. Hydrate the 6 verses live from `kjv_verses` (NEVER hardcoded into runtime code).
+  const kjvMap = new Map<string, string>();
+  for (const sheetRows of Object.values(cp.verse_sheets || {})) {
+    if (!Array.isArray(sheetRows)) continue;
+    for (const row of sheetRows) {
+      if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+        const k = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+        if (!kjvMap.has(k)) kjvMap.set(k, String(row.text).trim());
+      }
+    }
+  }
+  if (transports.db?.readVersesByRefs) {
+    try {
+      const liveRows = await transports.db.readVersesByRefs([...EXIT_INTERVIEW_VERSE_REFS]);
+      for (const row of liveRows || []) {
+        if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+          const k = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+          kjvMap.set(k, String(row.text).trim());
+        }
+      }
+    } catch {
+      // keep any sheet-populated rows; never fail report
+    }
+  }
+
+  // 2. Hydrate `{words}` per verse from stored sheets, with W4 WALL-17520 #4 fallback to
+  //    `original_words` + `lexicon_words` whenever a verse is on no stored sheet.
+  const storedWordsByKey = new Map<string, string[]>();
+  const missingWordRefs: VerseRef[] = [];
+  for (const ref of EXIT_INTERVIEW_VERSE_REFS) {
+    const storedLines = extractStoredVerseWordLines(ref, cp.l2_sheets);
+    storedWordsByKey.set(verseRefKey(ref), storedLines);
+    if (storedLines.length === 0) {
+      missingWordRefs.push(ref);
+    }
+  }
+  if (missingWordRefs.length > 0 && transports.db?.readOriginalWords) {
+    try {
+      const owRows = (await transports.db.readOriginalWords(missingWordRefs)) || [];
+      const strongsSet = new Set<string>();
+      for (const w of owRows) {
+        const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+        if (/^[GH]\d{1,5}$/.test(sn)) strongsSet.add(sn);
+      }
+      const lxRows =
+        strongsSet.size > 0 && transports.db.readLexiconWords
+          ? (await transports.db.readLexiconWords([...strongsSet]).catch(() => [])) || []
+          : [];
+      for (const ref of missingWordRefs) {
+        const built = formatFallbackVerseWordLines(ref, owRows, lxRows);
+        if (built.length > 0) {
+          storedWordsByKey.set(verseRefKey(ref), built);
+        }
+      }
+    } catch {
+      // never fail report on word-table lookup error
+    }
+  }
+
+  const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
+  const verseBlocks: ExitInterviewVerseBlock[] = EXIT_INTERVIEW_VERSE_REFS.map(ref => {
+    const k = verseRefKey(ref);
+    const kjvText = kjvMap.get(k) || '[KJV TEXT UNAVAILABLE]';
+    const wordLines = storedWordsByKey.get(k) || [];
+    const wordsText =
+      wordLines.length > 0 ? wordLines.join('\n') : `${verseRefLabel(ref)} -- (no Hebrew/Greek rows loaded)`;
+    const roundsText = findVerseQuotedRounds(ref, roundsRec);
+    return {
+      ref,
+      refLabel: verseRefLabel(ref),
+      kjvText,
+      wordsText,
+      roundsText,
+    };
+  });
+  const allowedVerseKjvMap = new Map<string, string>(
+    verseBlocks.map(v => [verseRefKey(v.ref), v.kjvText === '[KJV TEXT UNAVAILABLE]' ? '' : v.kjvText]),
+  );
+
+  const stepDeadlineMs = Date.now() + 700_000;
+  const addedCosts: CallCostEntry[] = [];
+  const resultsBySeat = new Map<
+    string,
+    { record: JudgeExitInterviewRecord; threadAfter: Array<{ role: string; content: string }> }
+  >();
+
+  await Promise.all(
+    selection.targets.map(async ({ outcome: j, voteSide }) => {
+      const prompt = buildExitInterviewPrompt({ voteSide, verses: verseBlocks });
+      const baseThread: Array<{ role: string; content: string }> =
+        Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
+          ? [...j.conversation_messages]
+          : [
+              { role: 'user', content: `Debate topic: ${cp.request.topic}` },
+              { role: 'assistant', content: String(j.raw_text || '') },
+            ];
+      const firstMessages: Array<{ role: string; content: string }> = [
+        ...baseThread,
+        { role: 'user', content: prompt },
+      ];
+      const seatCfg = findSeatConfig(cp, j.seat);
+      const maxTokens = seatMaxTokens(seatCfg);
+      const timeoutMs = PANEL_PRIMARY_CALL_TIMEOUT_MS;
+      const judgeCacheKey = `${cp.run_token}:judge:${j.seat}`;
+
+      const t0 = Date.now();
+      let firstRaw = '';
+      let retryRaw: string | null = null;
+      let finishReason: string | null = null;
+      let promptTok = 0;
+      let compTok = 0;
+      let retried = false;
+      let threadAfter = firstMessages;
+      let finalRecord: JudgeExitInterviewRecord;
+
+      const t1 = Date.now();
+      try {
+        const res1 = await transports.llm.call({
+          stage: 'PANEL_EXIT_INTERVIEW',
+          seat: j.seat,
+          fam: j.fam,
+          model: j.api_model,
+          max_tokens: maxTokens,
+          timeout_ms: timeoutMs,
+          stepDeadlineMs: stepDeadlineMs - 5_000,
+          cache_key: judgeCacheKey,
+          conv_id: judgeCacheKey,
+          messages: firstMessages,
+        });
+        addedCosts.push(toCallCostEntry('PANEL_EXIT_INTERVIEW', j.seat, j.api_model, res1));
+        firstRaw = String(res1.text || '');
+        finishReason = res1.finish_reason ?? res1.normalized_finish_reason ?? null;
+        promptTok += Number(res1.prompt_tokens || 0);
+        compTok += Number(res1.completion_tokens || 0);
+        threadAfter = [...firstMessages, { role: 'assistant', content: firstRaw }];
+
+        let val = parseAndValidateExitInterviewReply(firstRaw, finishReason, allowedVerseKjvMap);
+
+        // Retry ONCE if cut, unparseable, or missing required layers/questions (Section 2.3).
+        if (!val.ok && stepDeadlineMs - Date.now() >= 25_000) {
+          retried = true;
+          const retryPrompt = buildExitInterviewRetryPrompt(val.defects);
+          const retryMessages: Array<{ role: string; content: string }> = [
+            ...threadAfter,
+            { role: 'user', content: retryPrompt },
+          ];
+          const t2 = Date.now();
+          try {
+            const res2 = await transports.llm.call({
+              stage: 'PANEL_EXIT_INTERVIEW_RETRY',
+              seat: j.seat,
+              fam: j.fam,
+              model: j.api_model,
+              max_tokens: maxTokens,
+              timeout_ms: timeoutMs,
+              stepDeadlineMs: stepDeadlineMs - 5_000,
+              cache_key: judgeCacheKey,
+              conv_id: judgeCacheKey,
+              messages: retryMessages,
+            });
+            addedCosts.push(toCallCostEntry('PANEL_EXIT_INTERVIEW_RETRY', j.seat, j.api_model, res2));
+            retryRaw = String(res2.text || '');
+            const fr2 = res2.finish_reason ?? res2.normalized_finish_reason ?? null;
+            finishReason = fr2;
+            promptTok += Number(res2.prompt_tokens || 0);
+            compTok += Number(res2.completion_tokens || 0);
+            threadAfter = [...retryMessages, { role: 'assistant', content: retryRaw }];
+
+            const val2 = parseAndValidateExitInterviewReply(retryRaw, fr2, allowedVerseKjvMap);
+            if (val2.ok || val2.answers.length >= val.answers.length) {
+              val = val2;
+            }
+          } catch (retryErr) {
+            const rMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+            addedCosts.push(toFailedCallCostEntry('PANEL_EXIT_INTERVIEW_RETRY', j.seat, j.api_model, Date.now() - t2, rMsg));
+            val = {
+              ...val,
+              reason: `${val.reason || 'incomplete'}; retry failed: ${rMsg.slice(0, 200)}`,
+            };
+          }
+        }
+
+        finalRecord = {
+          seat: j.seat,
+          api_model: j.api_model,
+          vote_side: voteSide,
+          status: val.status,
+          reason: val.reason,
+          prompt_sent: prompt,
+          raw_reply: firstRaw,
+          ...(retryRaw !== null ? { retry_raw_reply: retryRaw } : {}),
+          answers: val.answers,
+          finish_reason: finishReason,
+          prompt_tokens: promptTok,
+          completion_tokens: compTok,
+          elapsed_ms: Date.now() - t0,
+          retried,
+          at: new Date().toISOString(),
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        addedCosts.push(toFailedCallCostEntry('PANEL_EXIT_INTERVIEW', j.seat, j.api_model, Date.now() - t1, msg));
+        finalRecord = {
+          seat: j.seat,
+          api_model: j.api_model,
+          vote_side: voteSide,
+          status: 'NO_ANSWER',
+          reason: `Provider error: ${msg.slice(0, 300)}`,
+          prompt_sent: prompt,
+          raw_reply: '',
+          answers: [],
+          finish_reason: null,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          elapsed_ms: Date.now() - t0,
+          retried: false,
+          at: new Date().toISOString(),
+        };
+      }
+
+      resultsBySeat.set(j.seat, { record: finalRecord, threadAfter });
+    }),
+  );
+
+  const attachInterview = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
+    (list || []).map(j => {
+      if (j.removed) return j;
+      const hit = resultsBySeat.get(j.seat);
+      if (!hit) return j;
+      return {
+        ...j,
+        exit_interview: hit.record,
+        conversation_messages: hit.threadAfter,
+      };
+    });
+
+  const summary: DebateExitInterviewSummary = {
+    status: 'COMPLETED',
+    notice: selection.notice,
+    target_side: selection.targetSide,
+    ...(selection.positionReadReason ? { position_read_reason: selection.positionReadReason } : {}),
+    asked_seats: selection.targets.map(t => t.outcome.seat),
+    at: new Date().toISOString(),
+  };
+
+  return {
+    ...cp,
+    panel_judgments: attachInterview(cp.panel_judgments || []),
+    alt1_judgments: attachInterview(cp.alt1_judgments || []),
+    alt2_judgments: attachInterview(cp.alt2_judgments || []),
+    alt3_judgments: attachInterview(cp.alt3_judgments || []),
+    call_costs: [...cp.call_costs, ...addedCosts],
+    exit_interview: summary,
     stage_cursor: 'PERSIST_AND_DRIVE',
   };
 }

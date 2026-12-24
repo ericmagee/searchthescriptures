@@ -221,9 +221,10 @@ export function applyReadersLayersRuleToSystemMessage<T extends { role: string; 
   messages: T[],
   place: ReadersLayersPlace,
   enabled = readersLayersRuleEnabled(),
+  warningsOut?: string[],
 ): T[] {
   if (!enabled || !messages.length || messages[0].role !== 'system') return messages;
-  const updated = applyReadersLayersRule(String(messages[0].content || ''), place, enabled);
+  const updated = applyReadersLayersRule(String(messages[0].content || ''), place, enabled, warningsOut);
   if (updated === messages[0].content) return messages;
   return messages.map((m, i) => (i === 0 ? { ...m, content: updated } : m));
 }

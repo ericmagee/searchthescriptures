@@ -9,6 +9,7 @@ import {
 } from '../core/bad_testimony_dashboard.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
+import { formatJudgeExitInterviewSection } from '../core/exit_interview.ts';
 import { buildRuling176SeatTrail, hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
@@ -910,10 +911,12 @@ export function formatDebateMarkdown(
       Number(j.challenger_conceded_links || 0) === 0
         ? '\n\n*Unbroken-chain survival rule (Rulings 110 & 112 / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and 0 DEFENDER LINK BROKEN collisions resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
         : '';
+    const exitInterviewBlock = formatJudgeExitInterviewSection(j.exit_interview);
     return (
       cleaned +
       (cureNotes.length ? '\n\n' + cureNotes.join('\n') : '') +
-      tieNotice
+      tieNotice +
+      (exitInterviewBlock ? '\n\n' + exitInterviewBlock : '')
     );
   };
   const judgesSec = seated
@@ -1126,6 +1129,10 @@ export function formatDebateMarkdown(
     dashKjvMap,
     dashLexiconMap,
   );
+  const exitInterviewNoticeSec =
+    cp.exit_interview?.notice && String(cp.exit_interview.notice).trim()
+      ? `## Exit interview\n\n${String(cp.exit_interview.notice).trim()}`
+      : '';
   const namedJudgesSec = nameGuards(judgesSec, guardsTitleMap);
 
   // P0-21: Place ## Result at the top immediately under # TRUTH App Debate
@@ -1146,6 +1153,7 @@ export function formatDebateMarkdown(
     namedSynthSec,
     dashboardSec,
     namedJudgesSec,
+    exitInterviewNoticeSec,
     removedSec,
     completeStamp,
   ]
@@ -1989,12 +1997,15 @@ export async function stagePersistAndDrive(
     })),
   ];
   for (const j of judgmentsToWrite) {
+    const baseVerdictRaw = unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true });
+    const exitBlock = formatJudgeExitInterviewSection(j.exit_interview);
+    const verdictRawWithExit = exitBlock ? `${baseVerdictRaw}\n\n${exitBlock}` : baseVerdictRaw;
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
         debate_id: debateId,
         judge_seat: j.seat,
         judge_api_model: j.api_model,
-        verdict_raw: unwrapJudgeTextForDisplay(j.raw_text, { preserveAuditTail: true }),
+        verdict_raw: verdictRawWithExit,
         verdict_tag: j.derived_outcome ? j.derived_outcome.verdict_tag : j.framework_verdict,
         defense_standing: j.defense_standing,
         challenge_standing: j.challenge_standing,

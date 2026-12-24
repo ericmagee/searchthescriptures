@@ -334,8 +334,11 @@ export function applyBackupReaderSystemAdditions(baseSystemPrompt: string): stri
  * - Switch OFF (`READERS_ENFORCERS_LAYERS_RULE_ENABLED` unset/false): byte-identical `READER_POSTURE_D6_PROMPT`.
  * - Switch ON: appends `, and give the layers of your decision.` to the end of line 2.
  */
-export function getEffectiveReaderPosturePrompt(enabled = readersLayersRuleEnabled()): string {
-  return applyReadersLayersRule(READER_POSTURE_D6_PROMPT, 'READER_POSTURE', enabled);
+export function getEffectiveReaderPosturePrompt(
+  enabled = readersLayersRuleEnabled(),
+  warningsOut?: string[],
+): string {
+  return applyReadersLayersRule(READER_POSTURE_D6_PROMPT, 'READER_POSTURE', enabled, warningsOut);
 }
 
 /**
@@ -346,6 +349,7 @@ export function getEffectiveReaderPosturePrompt(enabled = readersLayersRuleEnabl
 export function injectReaderPostureMessages(
   messages: Array<{ role: string; content: string }>,
   exchange: { placed?: boolean; exchange?: Array<{ role: string; content: string }> } | null | undefined,
+  warningsOut?: string[],
 ): Array<{ role: string; content: string }> {
   if (
     exchange &&
@@ -363,7 +367,7 @@ export function injectReaderPostureMessages(
       return [...turns, ...messages];
     }
   }
-  const posturePrompt = getEffectiveReaderPosturePrompt();
+  const posturePrompt = getEffectiveReaderPosturePrompt(undefined, warningsOut);
   if (messages.length > 0 && messages[0].role === 'system') {
     const sys = String(messages[0].content || '');
     const withHead = sys.includes(posturePrompt)
@@ -8827,7 +8831,7 @@ export function buildUserPromptP6Audit(params: {
 }
 
 export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase2P6AuditReply | null {
-  if (!rawObj) return null;
+  if (!rawObj || !Array.isArray(rawObj.items)) return null;
   const yn = (v: unknown): 'YES' | 'NO' =>
     String(v ?? '').trim().toUpperCase() === 'YES' ? 'YES' : 'NO';
   const ynNull = (v: unknown): 'YES' | 'NO' | null => {

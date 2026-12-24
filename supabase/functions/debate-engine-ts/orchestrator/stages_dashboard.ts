@@ -446,6 +446,7 @@ export async function callDashboardModelWithRetry(
               { role: 'user', content: spec.userPrompt },
             ],
             cp.reader_posture_exchanges?.btd_backup,
+            warningsOut,
           )
         : spec.seat === 'btd_admin'
           ? injectReaderPostureMessages(
@@ -454,6 +455,7 @@ export async function callDashboardModelWithRetry(
                 { role: 'user', content: spec.userPrompt },
               ],
               cp.reader_posture_exchanges?.btd_admin,
+              warningsOut,
             )
           : [
               { role: 'system', content: spec.systemPrompt },
@@ -3164,8 +3166,9 @@ async function signSingleOrder7ReaderOnce(params: {
   seat: 'terra-C' | 'terra-D';
   addedCosts: CallCostEntry[];
   stepDeadlineMs: number;
+  warnings?: string[];
 }): Promise<{ accepted: boolean; reply: string }> {
-  const { cp, transports, cfg, seat, addedCosts, stepDeadlineMs } = params;
+  const { cp, transports, cfg, seat, addedCosts, stepDeadlineMs, warnings } = params;
   const stage = seat === 'terra-C' ? 'ACCEPT_READER_POSTURE_ORDER7_TERRA_C' : 'ACCEPT_READER_POSTURE_ORDER7_TERRA_D';
   const { timeoutMs } = computeBoundedAttemptTimeoutMs(120_000, stepDeadlineMs, Date.now());
   const t0 = Date.now();
@@ -3180,7 +3183,7 @@ async function signSingleOrder7ReaderOnce(params: {
       stepDeadlineMs: stepDeadlineMs - 5_000,
       cache_key: `${cp.run_token}:order7:sign:${seat}`,
       conv_id: `${cp.run_token}:order7:sign:${seat}`,
-      messages: [{ role: 'user', content: getEffectiveReaderPosturePrompt() }],
+      messages: [{ role: 'user', content: getEffectiveReaderPosturePrompt(undefined, warnings) }],
     });
     addedCosts.push(toDashboardCallCostEntry(stage, seat, cfg.order7Model, res));
     const reply = String(res.text || '').trim();
@@ -3212,6 +3215,7 @@ export async function ensureOrder7PostureSigned(params: {
   prevDash?: BadTestimonyDashboardState | null;
   addedCosts: CallCostEntry[];
   stepDeadlineMs?: number;
+  warnings?: string[];
 }): Promise<Order7PostureSignState> {
   const stored = params.prevDash?.order7_posture;
   if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
@@ -3226,6 +3230,7 @@ export async function ensureOrder7PostureSigned(params: {
       seat: 'terra-C',
       addedCosts: params.addedCosts,
       stepDeadlineMs: effectiveDeadlineMs,
+      warnings: params.warnings,
     }),
     stored?.terra_d_accepted ? { accepted: true, reply: stored.terra_d_reply } : signSingleOrder7Reader({
       cp: params.cp,
@@ -3234,6 +3239,7 @@ export async function ensureOrder7PostureSigned(params: {
       seat: 'terra-D',
       addedCosts: params.addedCosts,
       stepDeadlineMs: effectiveDeadlineMs,
+      warnings: params.warnings,
     }),
   ]);
   return {
@@ -3303,6 +3309,7 @@ export async function runOrder7PostureAndSort(params: {
     prevDash,
     addedCosts,
     stepDeadlineMs: effectiveDeadlineMs,
+    warnings,
   });
 
   const [cRes, dRes] = await Promise.all([
@@ -3323,7 +3330,7 @@ export async function runOrder7PostureAndSort(params: {
         userPrompt,
         requiredArrayKey: 'items',
         postureTurns: {
-          prompt: getEffectiveReaderPosturePrompt(),
+          prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
           reply: order7Posture.terra_c_reply,
           accepted: order7Posture.terra_c_accepted,
         },
@@ -3349,7 +3356,7 @@ export async function runOrder7PostureAndSort(params: {
         userPrompt,
         requiredArrayKey: 'items',
         postureTurns: {
-          prompt: getEffectiveReaderPosturePrompt(),
+          prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
           reply: order7Posture.terra_d_reply,
           accepted: order7Posture.terra_d_accepted,
         },
@@ -3467,6 +3474,7 @@ export async function runOrder7AfterRound4(params: {
         : prevDash,
       addedCosts,
       stepDeadlineMs: effectiveDeadlineMs,
+      warnings,
     });
   }
 
@@ -3579,7 +3587,7 @@ export async function runOrder7AfterRound4(params: {
             userPrompt,
             requiredArrayKey: 'items',
             postureTurns: {
-              prompt: getEffectiveReaderPosturePrompt(),
+              prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
               reply: posture.terra_c_reply,
               accepted: posture.terra_c_accepted,
             },
@@ -3605,7 +3613,7 @@ export async function runOrder7AfterRound4(params: {
             userPrompt,
             requiredArrayKey: 'items',
             postureTurns: {
-              prompt: getEffectiveReaderPosturePrompt(),
+              prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
               reply: posture.terra_d_reply,
               accepted: posture.terra_d_accepted,
             },
@@ -3664,7 +3672,7 @@ export async function runOrder7AfterRound4(params: {
               systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
               requiredArrayKey: 'items',
               postureTurns: {
-                prompt: getEffectiveReaderPosturePrompt(),
+                prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
                 reply: posture.terra_c_reply,
                 accepted: posture.terra_c_accepted,
               },
@@ -3693,7 +3701,7 @@ export async function runOrder7AfterRound4(params: {
               systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
               requiredArrayKey: 'items',
               postureTurns: {
-                prompt: getEffectiveReaderPosturePrompt(),
+                prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
                 reply: posture.terra_d_reply,
                 accepted: posture.terra_d_accepted,
               },

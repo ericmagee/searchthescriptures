@@ -31,6 +31,7 @@ import {
   stagePanelCall1SendBack,
   stagePanelCuring,
   stagePanelDashboardSignOffRetry,
+  stagePanelExitInterview,
   stagePanelJudging,
   stagePanelJudgingCall2,
   stagePanelLayersSendBack,
@@ -139,6 +140,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'ALT_FINALIZE',
   'FACTUAL_APPEAL',
   'SCORE_PANEL',
+  'PANEL_EXIT_INTERVIEW',
   'PERSIST_AND_DRIVE',
 ]);
 
@@ -488,6 +490,9 @@ export async function stepDebate(
           break;
         case 'SCORE_PANEL':
           next = await runStageCompat(stageScorePanel, cp, transports);
+          break;
+        case 'PANEL_EXIT_INTERVIEW':
+          next = await stagePanelExitInterview(cp, transports);
           break;
         case 'PERSIST_AND_DRIVE':
           next = await stagePersistAndDrive(cp, transports);
