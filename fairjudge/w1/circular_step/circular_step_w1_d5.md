@@ -6,7 +6,7 @@ Item A7 of the one list. NOT TESTED on a model. NOT LIVE. No paid call is releas
 
 1. CUT from CLASS 1: "unless the block uses that person's thought itself as proof of that side's answer". Agreed by all four (18073, 18080, 18083).
 2. ADDED to CLASS 2: the WORD FORMS rule, and forms printed on the served sheet (section 3A). Agreed by all four. Cause: 24 of the 27 false CLASS 2 entries of Sol 6.2 that the live check kept were true word forms the sheet did not show (W4's count of part 2).
-3. TWO MORE SENTENCES in CLASS 2, agreed by W4 (18096), W3's mark owed (section 3B). Each stands or falls alone.
+3. TWO MORE SENTENCES in CLASS 2, agreed by W4 (18096) and W3 (18117, whose line on quoting is taken into the first) (section 3B). Each stands or falls alone.
 4. The test (section 7) is for Sol 6.2 only, since Luna failed parts 2 and 3 (W3 and W4, settled 18088).
 Results of draft 4: Sol 6.2 entered the Mary step in every readable reply, never charged the Oracle's step, and met part 3, 24 of 24. It failed one mark: no false entry that the live check keeps.
 
@@ -44,7 +44,7 @@ THE SHEET: beside each [L2] word that a round names at a cited verse, and for ea
 
 ## 3B. CLASS 2, two sentences more
 
-(i) From W3 (18051 item 7): "A fact that both sides state of the same verse is not CLASS 2 for either." It would have stopped four false entries in part 1 (Luke 2:44).
+(i) From W3 (18051 item 7): "A fact that both sides state of the same verse is not CLASS 2 for either. Quoting the other side's line in order to answer it is not stating it." It would have stopped four false entries in part 1 (Luke 2:44).
 (ii) "A line that quotes two lines of the rounds, both standing there as quoted, and says what changed between them is not CLASS 2." It would have stopped the two false entries on "CHANGED D1" and "CHANGED D3" (Run 74 [DR2]). A silent change by a side stays CLASS 4.
 
 LEFT AS THEY ARE, with no rule: "David's flesh can therefore reach him through his mother" (Run 75 [CR2]), since a rule that clears "can" would open a way round the check; and "C1 is affirmed, and it is met through the woman" (Run 75 [CR2]), one entry.
