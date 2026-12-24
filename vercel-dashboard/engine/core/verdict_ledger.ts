@@ -225,10 +225,13 @@ export interface OversightPendingFinding {
 export interface JudgeConcedeAnswer {
   id: string;
   answer: 'AGREE' | 'OVERRIDE';
+  fact?: string | string[];
   lines?: string[];
   layers?: FourLayers;
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
+  override_missing_fact?: boolean;
+  override_missing_fact_notice?: string;
 }
 
 export interface EnteredConcededLinkRef {
@@ -239,6 +242,100 @@ export interface EnteredConcededLinkRef {
   line_nums?: number[];
   /** Part A page line numbers (for KEYSTONE_SELF_CONCEDE concedes). Kept strictly separate from ledger entry numbers. */
   page_line_nums?: number[];
+  /** Named unstated fact(s) carried by a KEYSTONE_SELF_CONCEDE entry (WALL-17972 #1 / WALL-17978). */
+  facts?: string[];
+}
+
+export const OVERRIDE_DOES_NOT_STATE_FACT_LABEL = 'OVERRIDE DOES NOT STATE THE FACT';
+
+function stripMatchingOuterQuotes(s: string): string {
+  let out = s.trim();
+  while (
+    (out.startsWith('"') && out.endsWith('"') && out.length >= 2) ||
+    (out.startsWith("'") && out.endsWith("'") && out.length >= 2)
+  ) {
+    out = out.slice(1, -1).trim();
+  }
+  return out;
+}
+
+/**
+ * Normalizes a keystone-concede `fact` string for exact-copy comparison (`WALL-17973`, `WALL-17979 A #1`):
+ * trims ends, normalizes curly/straight quotes, collapses internal whitespace, strips trailing period(s),
+ * and lowercases.
+ */
+export function normalizeOverrideFact(raw: string | null | undefined): string {
+  return String(raw ?? '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\.+$/, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Checks whether a reply's `fact` field matches the expected fact(s) named on a keystone-concede entry
+ * (`WALL-17972 #1`, `WALL-17973`, `WALL-17978`, `WALL-17979 A #1`).
+ */
+export function overrideFactMatchesEntryFacts(
+  givenFact: string | string[] | null | undefined,
+  expectedFacts: string[] | null | undefined,
+): boolean {
+  const expected: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of expectedFacts || []) {
+    const n = normalizeOverrideFact(stripMatchingOuterQuotes(String(raw ?? '')));
+    if (n && !seen.has(n)) {
+      seen.add(n);
+      expected.push(n);
+    }
+  }
+  if (expected.length === 0) return true;
+  if (givenFact === null || givenFact === undefined) return false;
+
+  if (Array.isArray(givenFact)) {
+    const parts = givenFact
+      .map(x => normalizeOverrideFact(stripMatchingOuterQuotes(String(x ?? ''))))
+      .filter(Boolean);
+    if (expected.length === 1) {
+      return parts.length === 1 && parts[0] === expected[0];
+    }
+    return expected.every(ef => parts.includes(ef));
+  }
+
+  const normSingle = normalizeOverrideFact(stripMatchingOuterQuotes(String(givenFact)));
+  if (!normSingle) return false;
+  if (expected.length === 1) {
+    return normSingle === expected[0];
+  }
+
+  const normRaw = normalizeOverrideFact(String(givenFact));
+  const candidateSegments = new Set<string>();
+  const addSplit = (re: RegExp) => {
+    for (const part of normRaw.split(re)) {
+      const cleaned = normalizeOverrideFact(stripMatchingOuterQuotes(part));
+      if (cleaned) candidateSegments.add(cleaned);
+    }
+  };
+  addSplit(/[\n;|]+/);
+  addSplit(/\s*"\s+and\s+"\s*/i);
+  addSplit(/\s+and\s+/i);
+  addSplit(/\.\s+/);
+  if (expected.every(ef => candidateSegments.has(ef))) return true;
+
+  let remainder = normRaw;
+  for (const ef of expected) {
+    const idx = remainder.indexOf(ef);
+    if (idx < 0) return false;
+    remainder = `${remainder.slice(0, idx)} ${remainder.slice(idx + ef.length)}`;
+  }
+  const leftover = remainder
+    .replace(/["'.,;:|()[\]\-]+/g, ' ')
+    .replace(/\b(?:and|both)\b/gi, ' ')
+    .trim();
+  return leftover.length === 0;
 }
 
 export interface StatementDefect {
@@ -359,6 +456,7 @@ export interface LedgerDefect {
     | 'MISSING_FOUR_PARTS'
     | 'WEIGH_FIRST_ROWS_NOT_ANSWERED'
     | 'WEIGH_FIRST_RULING_GRADE_DIFFER'
+    | 'OVERRIDE_MISSING_FACT'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -1384,10 +1482,18 @@ export function parseConcedeAnswersArray(
     const linesArr = Array.isArray(it.lines)
       ? it.lines.map(l => String(l ?? '').trim()).filter(Boolean)
       : undefined;
+    let factVal: string | string[] | undefined;
+    if (typeof it.fact === 'string' && it.fact.trim()) {
+      factVal = it.fact.trim();
+    } else if (Array.isArray(it.fact)) {
+      const fArr = it.fact.map(x => String(x ?? '').trim()).filter(Boolean);
+      if (fArr.length > 0) factVal = fArr;
+    }
     const ly = parseLayersRecord(it.layers);
     out.push({
       id,
       answer: ansRaw,
+      ...(factVal !== undefined ? { fact: factVal } : {}),
       ...(linesArr && linesArr.length > 0 ? { lines: linesArr } : {}),
       ...(ly ? { layers: ly } : {}),
     });
@@ -2487,7 +2593,11 @@ export interface ValidateLedgerOptions {
 
 export function isWeighFirstFormDefect(d: { code?: string } | null | undefined): boolean {
   const c = d?.code;
-  return c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' || c === 'WEIGH_FIRST_RULING_GRADE_DIFFER';
+  return (
+    c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' ||
+    c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' ||
+    c === 'OVERRIDE_MISSING_FACT'
+  );
 }
 
 export function parseMeaningsField(raw: unknown): LedgerMeaningEntry[] | undefined {
@@ -3645,21 +3755,37 @@ export function deriveSeatOutcome(
     }
   }
 
-  // Draft 11 Part Three #8 + WALL-17676 B.1: links headed ENTERED CONCEDED stand CONCEDED on this judge's
-  // sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`);
-  // an OVERRIDE marked `not_entered_no_layers` overrides nothing, so the concede stands.
-  const overriddenLinkIds = new Set<string>();
+  // Draft 11 Part Three #8 + WALL-17676 B.1 + WALL-17984 B #5 Option 1: links headed ENTERED CONCEDED stand
+  // CONCEDED on this judge's sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`);
+  // an OVERRIDE marked `not_entered_no_layers` overrides nothing, and when JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED is ON
+  // a keystone OVERRIDE lacking the named `fact` does not undo the concede on this judge's sheet (switch OFF = unchanged).
+  const wfOverrideOn = judgesWeighFirstOverrideEnabled();
+  const concedeAnsById = new Map<string, JudgeConcedeAnswer>();
   const allConcedeAnswers = opts?.concede_answers ?? ledger.concede_answers ?? [];
   for (const ca of allConcedeAnswers) {
-    if (ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers) && ca.id) {
-      overriddenLinkIds.add(String(ca.id).trim().toUpperCase());
+    if (ca?.id) {
+      concedeAnsById.set(String(ca.id).trim().toUpperCase(), ca);
     }
   }
   const enteredConcededDef = new Set<string>();
   const enteredConcededChal = new Set<string>();
   for (const ec of opts?.entered_conceded_links || []) {
     const id = String(ec.id || '').trim().toUpperCase();
-    if (!id || overriddenLinkIds.has(id)) continue;
+    if (!id) continue;
+    const ca = concedeAnsById.get(id);
+    const hasValidOverride =
+      Boolean(ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers));
+    const blockedMissingFact =
+      wfOverrideOn &&
+      hasValidOverride &&
+      Boolean(
+        ca?.override_missing_fact ||
+          (ec.source === 'KEYSTONE_SELF_CONCEDE' &&
+            Array.isArray(ec.facts) &&
+            ec.facts.length > 0 &&
+            !overrideFactMatchesEntryFacts(ca?.fact, ec.facts)),
+      );
+    if (hasValidOverride && !blockedMissingFact) continue;
     if (ec.side === 'DEFENDER') enteredConcededDef.add(id);
     else if (ec.side === 'CHALLENGER') enteredConcededChal.add(id);
   }
@@ -4197,6 +4323,34 @@ export function renderLedgerMarkdown(
         ]
       : [];
 
+  const concedeAnsLines =
+    Array.isArray(ledger.concede_answers) &&
+    ledger.concede_answers.length > 0 &&
+    (judgesWeighFirstOverrideEnabled() || ledger.concede_answers.some(ca => ca.override_missing_fact))
+      ? [
+          '',
+          'CONCEDE ANSWERS',
+          ...ledger.concede_answers.flatMap(ca => {
+            const ne = ca.not_entered_no_layers ? ` [${ca.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
+            const factDisplay = Array.isArray(ca.fact)
+              ? ca.fact.map(f => `"${f}"`).join(' and ')
+              : ca.fact
+                ? `"${ca.fact}"`
+                : '';
+            const factSeg = factDisplay ? ` -- FACT: ${factDisplay}` : '';
+            const lay = fmtLayers(ca.layers);
+            const mainLine = `- LINK ${ca.id}: ${ca.answer}${ne}${factSeg}${lay ? ` -- ${lay}` : ''}`;
+            if (ca.override_missing_fact) {
+              const notice =
+                ca.override_missing_fact_notice ||
+                `${OVERRIDE_DOES_NOT_STATE_FACT_LABEL} (${seat}): this OVERRIDE does not state the fact the entry names and does not undo the concede on ${seat}'s sheet.`;
+              return [mainLine, `  ${notice}`];
+            }
+            return [mainLine];
+          }),
+        ]
+      : [];
+
   const phase2AckLines =
     phase2Extras?.acknowledgmentBlock && phase2Extras.acknowledgmentBlock.trim()
       ? ['', 'THE ACKNOWLEDGMENT', phase2Extras.acknowledgmentBlock.trim()]
@@ -4258,6 +4412,7 @@ export function renderLedgerMarkdown(
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
+    ...concedeAnsLines,
     ...layersSendBackLines,
     ...tempLayerStmtLines,
     ...phase2OversightAnsLines,

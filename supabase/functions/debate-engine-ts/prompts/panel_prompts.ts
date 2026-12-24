@@ -31,6 +31,8 @@ import {
   formatViolationStatementV1,
   judgesWeighFirstOverrideEnabled,
   OVERRIDE_KEYSTONE_DRAFT2_RULE,
+  OVERRIDE_KEYSTONE_FACT_FIRST_ASK,
+  OVERRIDE_KEYSTONE_TWO_FACTS_RULE,
   PHASE2_A1_ACKNOWLEDGMENT_RULE,
   PHASE2_A2_REASON_NEW,
   PHASE2_A3_COMPACTNESS_NEW,
@@ -1573,7 +1575,7 @@ export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'fina
   const effectiveRule = judgesWeighFirstOverrideEnabled()
     ? PHASE2_B3_CONCEDE_ANSWERS_RULE.replace(
         PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
-        () => OVERRIDE_KEYSTONE_DRAFT2_RULE,
+        () => `${OVERRIDE_KEYSTONE_DRAFT2_RULE} ${OVERRIDE_KEYSTONE_FACT_FIRST_ASK} ${OVERRIDE_KEYSTONE_TWO_FACTS_RULE}`,
       )
     : PHASE2_B3_CONCEDE_ANSWERS_RULE;
   const [para1, para2] = effectiveRule.split('\n\n');
@@ -1603,10 +1605,38 @@ const B3_COUNT_PART =
   'OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer.';
 const B3_KEYSTONE_OVERRIDE_PART = OVERRIDE_KEYSTONE_DRAFT2_RULE;
 
+/**
+ * Verbatim WALL-17972 #3 + WALL-17978 + WALL-18027 #1 (Draft 3) send-back sentence for a keystone
+ * OVERRIDE that does not state the named `fact`.
+ */
+export function buildKeystoneOverrideMissingFactSendBackLine(
+  linkId: string,
+  expectedFacts: string[] | undefined,
+  role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
+): string {
+  const cleanFacts = (expectedFacts || []).map(f => String(f || '').trim()).filter(Boolean);
+  const factQuoted = cleanFacts.length > 1 ? cleanFacts.join('" and "') : (cleanFacts[0] || '');
+  const twoFactsPart = cleanFacts.length > 1 ? ` ${OVERRIDE_KEYSTONE_TWO_FACTS_RULE}` : '';
+  const tail =
+    role === 'judge'
+      ? 'Your vote stays your own. If your answer to this message is an OVERRIDE that still does not state the fact, it does not undo the concede on your sheet.'
+      : 'If your answer to this message is an OVERRIDE that still does not state the fact, it is not entered, and the concede stands.';
+  return (
+    `LINK ${linkId}: the entry names this fact: "${factQuoted}". Your OVERRIDE does not state it. ` +
+    `Give your answer again, AGREE or OVERRIDE. An OVERRIDE has \`fact\`, the fact copied exactly, ` +
+    `and quotes in its layers one of these: the row that states the fact the entry names; ` +
+    `two or more rows that together show that fact with that side's own answer to the topic set aside; ` +
+    `or the words of that side's line that show it does not affirm the row.${twoFactsPart} ${tail}`
+  );
+}
+
 export function formatPhase2ConcedeDefectLine(
   d: ConcedeAnswerDefect,
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
 ): string {
+  if (d.code === 'OVERRIDE_MISSING_FACT') {
+    return buildKeystoneOverrideMissingFactSendBackLine(d.link_id, d.expected_facts, role);
+  }
   const maxRule = role === 'judge' ? JUDGE_L4_MAX_CHARS_RULE : L4_MAX_CHARS_RULE;
   const effectiveB3Layers = judgesLeftOutLayersConsequenceEnabled()
     ? `${B3_LAYERS_PART} ${VERBATIM_LINKS_RULE_LINE}`
@@ -1800,8 +1830,9 @@ export function buildPhase2JudgeCall2UserPrompt(
   const c2Layers = judgeLayersFormJson(conseqOn, true);
   const call2JsonParts: string[] = [];
   if (cfg.concedeByCountEnabled) {
+    const factField = judgesWeighFirstOverrideEnabled() ? '"fact":"...",' : '';
     call2JsonParts.push(
-      `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],${c2Layers}}]`,
+      `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${factField}"lines":["[CR2] ..."],${c2Layers}}]`,
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
@@ -2053,8 +2084,9 @@ export function buildCentralEnforcerMessages(
 ): Array<{ role: string; content: string }> {
   const p2Notice = phase2Opts?.noticeEnabled === true;
   const p2Concede = phase2Opts?.concedeByCountEnabled === true;
+  const ceFactField = judgesWeighFirstOverrideEnabled() ? '"fact":"...",' : '';
   const schemaLine = p2Concede
-    ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
+    ? `{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${ceFactField}"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}`
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
   const sysText = applyReadersLayersRule(
     [
@@ -2297,8 +2329,12 @@ export function buildFinalOversightMessages(
         (p2Ack ? '"dashboard_acknowledgment":[...],' : '') +
         (p2Concede
           ? judgesLeftOutLayersConsequenceEnabled()
-            ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
-            : '"concede_answers":[...],'
+            ? judgesWeighFirstOverrideEnabled()
+              ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","fact":"...","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
+              : '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
+            : judgesWeighFirstOverrideEnabled()
+              ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","fact":"...","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],'
+              : '"concede_answers":[...],'
           : '') +
         (p2Viol ? '"violation_reviews":[{"seat":"...","num":1,"verdict":"UPHELD|NOT UPHELD","reason":"..."}],' : '') +
         '"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
