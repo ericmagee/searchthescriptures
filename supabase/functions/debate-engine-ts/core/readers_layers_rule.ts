@@ -234,6 +234,81 @@ export function placeForReaderKey(key: string, prompt = ''): ReadersLayersPlace 
   return key === 'entries' ? 'P1' : key === 'flags' ? 'P2' : key === 'decisions' ? 'P3' : null;
 }
 
+const LINK_PLACEHOLDER_RE =
+  /^(?:NONE|NOT\s+LAID|NULL|N\/A|NA|OMITTED|MISSING|UNSTATED|UNKNOWN)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/i;
+
+/**
+ * Checks whether a single `links.<layer>` value is substantive (non-empty, non-placeholder,
+ * and at least 2 alphanumeric characters per `WALL-17733 item 2`).
+ */
+export function isSubstantiveLinkValue(s: string): boolean {
+  const t = String(s || '').trim();
+  if (!t || LINK_PLACEHOLDER_RE.test(t)) return false;
+  return t.replace(/[^a-zA-Z0-9]/g, '').length >= 2;
+}
+
+function extractLabelledLinksFromString(raw: string, out: Record<string, string>): void {
+  const t = String(raw || '').trim();
+  if (!t || LINK_PLACEHOLDER_RE.test(t)) return;
+  // WALL-17749 #5 + WALL-17753 #1a/#1b:
+  // A layer's name (`L1`/`L2`/`L3`, optional brackets `[L1]`) opens a link ONLY:
+  //   (a) at the head of the string, of a list item (newline / `;` / `|`, optional bullet),
+  //       or of a sentence (after `.` `!` `?` + whitespace), OR
+  //   (b) anywhere when a colon follows it (`L1:`, `[L2]:`).
+  // A layer name inside a sentence without a colon (e.g. "as [L3] shows here") is a mention
+  // and does NOT open a link. Known limit (`WALL-17753 #1a`): a sentence-opening mention
+  // ("L3 agrees.") still counts as a link.
+  const headBoundary = '(?:(?:^|[\\n;|])\\s*(?:[-*\\u2022]\\s*|\\d+[.)]\\s*)?|(?:[.!?]["\'\\)\\]]*\\s+))';
+  const headLayer = `${headBoundary}(?:\\[\\s*(L[123])\\s*\\]\\s*[:=\\-]?\\s*|\\b(L[123])\\b(?:\\s*[:=\\-]\\s*|\\s+))`;
+  const colonLayer = '(?:^|[\\s;|(\\-\\u2013\\u2014,.])(?:\\[\\s*(L[123])\\s*\\]|\\b(L[123])\\b)\\s*:\\s*';
+  const labelRe = new RegExp(`${headLayer}|${colonLayer}`, 'gi');
+  const matches: Array<{ key: 'l1' | 'l2' | 'l3'; matchStart: number; valStart: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = labelRe.exec(t)) !== null) {
+    const key = (m[1] || m[2] || m[3] || m[4] || '').toLowerCase() as 'l1' | 'l2' | 'l3';
+    if (key === 'l1' || key === 'l2' || key === 'l3') {
+      const prefixTrim = m[0].match(/^(?:[.!?]["'\)\]]*|[\n;|,\s(\-\u2013\u2014])*(?:(?:[-*\u2022]|\d+[.)])\s*)?/);
+      const splitAt = m.index + (prefixTrim ? prefixTrim[0].length : 0);
+      matches.push({ key, matchStart: splitAt, valStart: m.index + m[0].length });
+    }
+  }
+  for (let i = 0; i < matches.length; i++) {
+    const end = i + 1 < matches.length ? matches[i + 1].matchStart : t.length;
+    const val = t.slice(matches[i].valStart, end).replace(/[\s;|]+$/, '').trim();
+    if (val) out[matches[i].key] = val;
+  }
+}
+
+/**
+ * Shared `WALL-17733 item 2` + `WALL-17749 #5` + `WALL-17753 #1b` `links` reader used across
+ * Readers, Enforcers, Final Oversight, Judges, and Order 7. Coerces a plain object, a labelled string
+ * (opening at head of string/list item/sentence or anywhere with a colon), or a labelled string
+ * list into `{ l1?, l2?, l3? }`. Returns `null` when no explicit `L1`/`L2`/`L3` link opens.
+ */
+export function coerceLinksToObject(rawLinks: unknown): Record<string, string> | null {
+  if (!rawLinks) return null;
+  const out: Record<string, string> = {};
+  if (typeof rawLinks === 'string') {
+    extractLabelledLinksFromString(rawLinks, out);
+  } else if (Array.isArray(rawLinks)) {
+    for (const item of rawLinks) {
+      if (typeof item === 'string') {
+        extractLabelledLinksFromString(item, out);
+      }
+    }
+  } else if (typeof rawLinks === 'object') {
+    for (const [lk, lv] of Object.entries(rawLinks as Record<string, unknown>)) {
+      const normKey = lk.trim().toLowerCase().replace(/^\[?(l[123])\]?$/, '$1');
+      if ((normKey === 'l1' || normKey === 'l2' || normKey === 'l3') && typeof lv === 'string') {
+        out[normKey] = lv.trim();
+      }
+    }
+  } else {
+    return null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(
   obj: Record<string, unknown>,

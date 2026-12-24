@@ -14,6 +14,7 @@ import {
   buildUserPromptP4Keystone,
   buildUserPromptP5Response,
   buildUserPromptStep1,
+  classifyOrder7SortItemLayers,
   computePhase2ConcedeCounts,
   diffMissedClass1Candidates,
   entriesOverlapSameLine,
@@ -3407,15 +3408,16 @@ export async function runOrder7PostureAndSort(params: {
       const missingNums = items
         .filter(it => {
           const f = factByNum.get(it.num);
-          const allowNoRow = !String(f?.rows_laid || '').trim();
-          return it.sort === 'LINE' && !hasValidOrder7Layers(it.layers, { allowNoRow });
+          const hasRowLaid = Boolean(String(f?.rows_laid || '').trim());
+          return it.sort === 'LINE' && classifyOrder7SortItemLayers(it, hasRowLaid) === 'NOT_ENTERED_NO_LAYERS';
         })
         .map(it => it.num);
       if (missingNums.length === 0) return { ok: true, items };
       const sbPrompt = [
-        `The following numbered fact(s) are missing required \`layers\` or \`links\`: ${missingNums.join(', ')}.`,
+        `The following numbered fact(s) are missing required \`layers\`, \`links\`, or \`note\`: ${missingNums.join(', ')}.`,
         ORDER7_LINKS_RULE_LINE,
-        'Return complete `layers` (`l1`, `l2`, `l3`, `links`, `l4`) for those exact fact number(s) without changing your sort.',
+        'Where no row is laid and fewer than two lower layers are shown, `l4` reads NOT LAID and `note` holds the reason, with no links.',
+        'Return complete `layers` (`l1`, `l2`, `l3`, `links`, `l4`) and `note` for those exact fact number(s) without changing your sort.',
         '',
         userPrompt,
       ].join('\n');
@@ -3454,7 +3456,9 @@ export async function runOrder7PostureAndSort(params: {
       const merged = items.map(it => {
         if (!missingNumSet.has(it.num)) return it;
         const p = patchByNum.get(it.num);
-        return p ? { ...it, layers: p.layers } : it;
+        return p
+          ? { ...it, layers: p.layers, ...(p.note !== undefined ? { note: p.note } : {}) }
+          : it;
       });
       return { ok: true, items: merged };
     };
