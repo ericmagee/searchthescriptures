@@ -37,6 +37,7 @@ import {
   matchDualReaderEntries,
   matchUnnumberedL2Candidates,
   mergeDashboardSignOffRetry,
+  mergeHeldLinkQuestions,
   mergeStep2Decisions,
   normalizeOverlapText,
   normText,
@@ -71,6 +72,7 @@ import {
   type BadTestimonyCallRecord,
   type BadTestimonyDashboardConfig,
   type BadTestimonyDashboardState,
+  type BadTestimonyHeldLinkQuestion,
   type BadTestimonyKeystoneGrantsEntry,
   type BadTestimonyMissedClass1Decision,
   type BadTestimonyRoundKey,
@@ -1468,6 +1470,10 @@ export async function stageBadTestimonyDashboard(
         `Admin Step 1 failed; showing Backup Step 1 (${cfg.backupModel}) validated entries marked "backup only" (N5).`,
       );
     }
+    const backupOnlyHeldLinkQuestions = mergeHeldLinkQuestions(
+      undefined,
+      (backupStep1Validation?.held_link_questions || []).map(h => ({ ...h, reader: 'LUNA' as const })),
+    );
     const fallbackState: BadTestimonyDashboardState = {
       enabled: true,
       zero_verdict_authority: true,
@@ -1492,6 +1498,7 @@ export async function stageBadTestimonyDashboard(
       final_entries: backupOnlyEntries,
       warnings,
       sign_offs: [],
+      ...(backupOnlyHeldLinkQuestions.length > 0 ? { class2_held_link_questions: backupOnlyHeldLinkQuestions } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       completed_at: new Date().toISOString(),
     };
@@ -1517,6 +1524,10 @@ export async function stageBadTestimonyDashboard(
   // immediately and hand off to dedicated `BAD_TESTIMONY_DASHBOARD_STEP2` step so Step 1
   // (Admin 720s + Backup 480s) and Step 2 (Backup Audit 480s + Admin Send-Back 720s) never
   // stack in a single 800s Fluid Compute invocation.
+  const step1HeldLinkQuestions = mergeHeldLinkQuestions(undefined, [
+    ...adminStep1Validation.held_link_questions.map(h => ({ ...h, reader: 'GLM' as const })),
+    ...(backupStep1Validation?.held_link_questions || []).map(h => ({ ...h, reader: 'LUNA' as const })),
+  ]);
   const step1State: BadTestimonyDashboardState = {
     enabled: true,
     zero_verdict_authority: true,
@@ -1539,6 +1550,7 @@ export async function stageBadTestimonyDashboard(
     final_entries: [],
     warnings,
     sign_offs: [],
+    ...(step1HeldLinkQuestions.length > 0 ? { class2_held_link_questions: step1HeldLinkQuestions } : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     completed_at: null,
   };
@@ -1711,6 +1723,10 @@ export async function stageBadTestimonyDashboardStep2(
     warnings.push(`[${diag.code}] step1_idx=${diag.step1_idx}: ${JSON.stringify(diag.detail)}`);
   }
 
+  const mergedLegacyStep2Held = mergeHeldLinkQuestions(
+    prev.class2_held_link_questions,
+    (adminStep2Validation?.held_link_questions || []).map(h => ({ ...h, reader: 'ADMIN_STEP2' as const })),
+  );
   const state: BadTestimonyDashboardState = {
     ...prev,
     status: 'COMPLETED',
@@ -1718,6 +1734,7 @@ export async function stageBadTestimonyDashboardStep2(
     backup_audit_flags: backupAuditFlags,
     admin_sendback_step2: adminSendBackStep2,
     admin_sendback_decisions: adminSendBackDecisions,
+    ...(mergedLegacyStep2Held.length > 0 ? { class2_held_link_questions: mergedLegacyStep2Held } : {}),
     admin_sendback_missed_class1_decisions: adminSendBackMissedC1Decisions,
     admin_step2_validation: adminStep2Validation,
     final_entries: finalEntries,
@@ -1902,6 +1919,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
+      ...(prevDash?.class2_held_link_questions?.length
+        ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
@@ -2006,6 +2026,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
+      ...(prevDash?.class2_held_link_questions?.length
+        ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
       ...(mergedRoundReadings ? { phase2_readings_by_round: mergedRoundReadings } : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
@@ -2504,6 +2527,9 @@ export async function stagePhase2ReadingsStep1(
       phase2_readings_by_round: retryRoundReadings,
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
+      ...(prevDash?.class2_held_link_questions?.length
+        ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(prevDash?.backup_objected_lines?.length
         ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2557,6 +2583,22 @@ export async function stagePhase2ReadingsStep1(
     status: 'IN_PROGRESS',
   });
 
+  const step1HeldLinkQuestions: BadTestimonyHeldLinkQuestion[] = mergeHeldLinkQuestions(
+    prevDash?.class2_held_link_questions,
+    [
+      ...(adminStep1Validation?.held_link_questions || []).map(h => ({
+        ...h,
+        after_round: afterRound,
+        reader: 'GLM' as const,
+      })),
+      ...(backupStep1Validation?.held_link_questions || []).map(h => ({
+        ...h,
+        after_round: afterRound,
+        reader: 'LUNA' as const,
+      })),
+    ],
+  );
+
   const step1State: BadTestimonyDashboardState = {
     enabled: true,
     zero_verdict_authority: true,
@@ -2586,6 +2628,7 @@ export async function stagePhase2ReadingsStep1(
     phase2_readings_by_round: step1RoundReadings,
     ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
     ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
+    ...(step1HeldLinkQuestions.length > 0 ? { class2_held_link_questions: step1HeldLinkQuestions } : {}),
     ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
     ...(prevDash?.backup_objected_lines?.length
       ? { backup_objected_lines: prevDash.backup_objected_lines }
@@ -2748,6 +2791,9 @@ export async function stagePhase2ReadingsStep2(
       phase2_refusal_notes: refusalNotes,
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
+      ...(prevDash?.class2_held_link_questions?.length
+        ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: null,
@@ -2792,6 +2838,9 @@ export async function stagePhase2ReadingsStep2(
       phase2_refusal_notes: refusalNotes,
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
       ...(heldLayerDecisions.length > 0 ? { held_layer_decisions: heldLayerDecisions } : {}),
+      ...(prevDash?.class2_held_link_questions?.length
+        ? { class2_held_link_questions: prevDash.class2_held_link_questions }
+        : {}),
       ...(unnumberedAdded.length > 0 ? { unnumbered_l2_added: unnumberedAdded } : {}),
       ...(persistedFactsNotStated !== undefined ? { facts_marked_not_stated: persistedFactsNotStated } : {}),
       phase2_pending_step: nextPending,
@@ -3207,6 +3256,14 @@ export async function stagePhase2ReadingsStep2(
       );
     }
 
+    const p3HeldLinkQuestions = mergeHeldLinkQuestions(
+      prevDash.class2_held_link_questions,
+      adminStep2Validation.held_link_questions.map(h => ({
+        ...h,
+        after_round: afterRound,
+        reader: 'ADMIN_STEP2' as const,
+      })),
+    );
     const p3Overrides: Partial<BadTestimonyDashboardState> = {
       admin_step1_validation: adminStep1Validation,
       backup_step1_validation: backupStep1Validation,
@@ -3217,6 +3274,7 @@ export async function stagePhase2ReadingsStep2(
       admin_sendback_decisions: adminSendBackDecisions,
       admin_sendback_missed_class1_decisions: adminSendBackMissedC1Decisions,
       admin_step2_validation: adminStep2Validation,
+      ...(p3HeldLinkQuestions.length > 0 ? { class2_held_link_questions: p3HeldLinkQuestions } : {}),
       phase2_readings_by_round: mergePhase2RoundReading(prevDash.phase2_readings_by_round, afterRound, {
         p3_admin_sendback: adminSendBackStep2,
         p3_admin_decisions: adminSendBackDecisions,

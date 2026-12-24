@@ -719,12 +719,26 @@ export interface BadTestimonyDiagnostic {
   detail: Record<string, unknown>;
 }
 
+export interface BadTestimonyHeldLinkQuestion {
+  step1_idx: number;
+  orig_step1_idx: number | null;
+  entry: BadTestimonyValidatedEntry;
+  enclosing_block: string;
+  hold_code: 'CLASS2_HELD_LINK_QUESTION';
+  /** WALL-17985 7(a): held link questions count 0 against either side until answered. */
+  counts: 0;
+  after_round?: 2 | 3 | 4;
+  reader?: 'GLM' | 'LUNA' | 'ADMIN_STEP2';
+}
+
 export interface BadTestimonyValidationResult {
   raised_count: number;
   kept_count: number;
   rejected_count: number;
+  held_link_question_count: number;
   kept: BadTestimonyValidatedEntry[];
   rejected: BadTestimonyRejectedEntry[];
+  held_link_questions: BadTestimonyHeldLinkQuestion[];
   diagnostics: BadTestimonyDiagnostic[];
   reject_counts_by_code_side_class: Record<string, Record<string, Record<string, number>>>;
   kept_counts_by_side_and_class: Record<BadTestimonySide, Record<string, number>>;
@@ -1061,6 +1075,8 @@ export interface BadTestimonyDashboardState {
   dropped_layer_decisions?: Phase2LayerConsequenceRecord[];
   /** Commit 10 (WALL-17559 #1 / WALL-17561 #1): decisions held when layers send-back failed or lacked step time. */
   held_layer_decisions?: Phase2LayerConsequenceRecord[];
+  /** WALL-17985 7(a): Class 2 two-layer [L4] blocks held as link questions (counts 0; gated behind CLASS2_LINK_QUESTION_ENABLED). */
+  class2_held_link_questions?: BadTestimonyHeldLinkQuestion[];
   phase2_oversight_ack?: JudgeAcknowledgmentItem[];
   phase2_oversight_ack_missing?: number[];
   phase2_oversight_concede_answers?: JudgeConcedeAnswer[];
@@ -1160,6 +1176,38 @@ function readDashboardEnv(
     }
   }
   return g.process?.env?.[key];
+}
+
+/**
+ * Default-OFF switch for WALL-17985 7(a): when true, Class 2 quotes inside a
+ * marked [L4] block with >= 2 lower layers are marked as held link questions
+ * (counts 0) instead of silently rejected under CLASS2_MARKED_L4_INF_GE2_LAYERS.
+ */
+export function class2LinkQuestionEnabled(
+  envOverride?: Record<string, string | undefined>,
+): boolean {
+  const raw = readDashboardEnv('CLASS2_LINK_QUESTION_ENABLED', envOverride);
+  return raw != null && /^(?:1|true|yes|on)$/i.test(raw.trim());
+}
+
+export function mergeHeldLinkQuestions(
+  existing: BadTestimonyHeldLinkQuestion[] | undefined,
+  additions: BadTestimonyHeldLinkQuestion[],
+): BadTestimonyHeldLinkQuestion[] {
+  const out: BadTestimonyHeldLinkQuestion[] = [...(existing || [])];
+  const seen = new Set(
+    out.map(
+      h =>
+        `${h.after_round ?? ''}|${h.reader ?? ''}|${h.entry.side}|${h.entry.round}|${normText(h.entry.quote)}`,
+    ),
+  );
+  for (const h of additions) {
+    const key = `${h.after_round ?? ''}|${h.reader ?? ''}|${h.entry.side}|${h.entry.round}|${normText(h.entry.quote)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(h);
+  }
+  return out;
 }
 
 export function resolveBadTestimonyDashboardConfig(
@@ -3310,6 +3358,7 @@ const LAYER_LINE_RX = /^\s*(?:[-*>]|\d+[.)])?\s*(?:\*\*|__)?\[?L([1-4])\b(?:\*\*
 const CLAIM_HEADER_RX =
   /^\s*(?:#{1,4}\s+|(?:\*\*|__)?(?:LINK|CLAIM|STRIKE|CHALLENGE|ANSWER|POINT|DEFENSE)\s+[A-Z0-9]+|\d+[.)]\s+(?:\*\*|__)?(?:LINK|CLAIM|STRIKE))/i;
 const BOLD_HEADING_RX = /^\s*(\*\*|__)(?!\s*\[?L[1-4]\b).+\1\s*$/;
+const HORIZONTAL_RULE_RX = /^\s*[-*_]{3,}\s*$/;
 const CANON_COUNT_QUOTE_RX = /\b\d+\s+(?:of|out\s+of|in)\s+\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)\b/i;
 const CANON_COUNT_REASON_RX =
   /(?:all\s+)?\d+\s+(?:canon\s+)?(?:rows?|verses?|times?|occurrences?)|\b(?:count|counts|total|distribution|not\s+quoted\s+in\s+full|not\s+enumerated)\b/i;
@@ -3395,6 +3444,18 @@ export function computeLowerLayersShown(
   const rawBuckets4: string[] = [];
   let active = 0;
   for (const physLine of blockText.split(/\r?\n/)) {
+    // WALL-17985 7(e): stop [L4] at the end of the [L4] block so plain lines
+    // written below a block are not read as [L4].
+    if (active === 4) {
+      if (!physLine.trim()) {
+        if (buckets[4].length > 0) active = 0;
+        continue;
+      }
+      if (HORIZONTAL_RULE_RX.test(physLine) || isClaimHeader(physLine)) {
+        active = 0;
+        continue;
+      }
+    }
     const segments = physLine.split(/(?=\[L[1-4]\])/i);
     for (let sIdx = 0; sIdx < segments.length; sIdx++) {
       const ln = segments[sIdx];
@@ -3587,7 +3648,9 @@ export function validateCardsDeterministic(
   };
   const kept: BadTestimonyValidatedEntry[] = [];
   const rejected: BadTestimonyRejectedEntry[] = [];
+  const heldLinkQuestions: BadTestimonyHeldLinkQuestion[] = [];
   const diagnostics: BadTestimonyDiagnostic[] = [];
+  const holdClass2L4 = class2LinkQuestionEnabled();
   const list = Array.isArray(entries) ? entries : [];
 
   list.forEach((rawItem, idx) => {
@@ -3790,29 +3853,7 @@ export function validateCardsDeterministic(
       });
     }
 
-    if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
-      reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', layerAudit);
-      return;
-    }
-
-    if (cls === 'CLASS 2' && layerAudit.block_has_l4 && !layerAudit.quote_in_l4_text) {
-      diagnostics.push({
-        step1_idx: idx,
-        code: 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4',
-        detail: { side, round: rk, computed_lower_layers: layerAudit.computed_lower_layers },
-      });
-    }
-
-    if (
-      cls === 'CLASS 2' &&
-      CANON_COUNT_QUOTE_RX.test(effectiveQuote) &&
-      CANON_COUNT_REASON_RX.test(`${effectiveReason} ${String(c.establishment || '')}`)
-    ) {
-      reject('CLASS2_CANON_COUNT_TO_CODE');
-      return;
-    }
-
-    kept.push({
+    const buildValidatedEntry = (): BadTestimonyValidatedEntry => ({
       run: String(e.run || ''),
       side: side as BadTestimonySide,
       round: rk,
@@ -3847,6 +3888,41 @@ export function validateCardsDeterministic(
       ...(quoteSetByCodeNote ? { quote_set_by_code_note: quoteSetByCodeNote } : {}),
       layer_audit: layerAudit,
     });
+
+    if (
+      cls === 'CLASS 2' &&
+      CANON_COUNT_QUOTE_RX.test(effectiveQuote) &&
+      CANON_COUNT_REASON_RX.test(`${effectiveReason} ${String(c.establishment || '')}`)
+    ) {
+      reject('CLASS2_CANON_COUNT_TO_CODE');
+      return;
+    }
+
+    if (cls === 'CLASS 2' && layerAudit.quote_in_l4_text && layerAudit.computed_lower_layers >= 2) {
+      if (holdClass2L4) {
+        heldLinkQuestions.push({
+          step1_idx: idx,
+          orig_step1_idx: origStep1Idx,
+          entry: buildValidatedEntry(),
+          enclosing_block: extractEnclosingBlock(targetRound, effectiveQuote),
+          hold_code: 'CLASS2_HELD_LINK_QUESTION',
+          counts: 0,
+        });
+        return;
+      }
+      reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', layerAudit);
+      return;
+    }
+
+    if (cls === 'CLASS 2' && layerAudit.block_has_l4 && !layerAudit.quote_in_l4_text) {
+      diagnostics.push({
+        step1_idx: idx,
+        code: 'CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4',
+        detail: { side, round: rk, computed_lower_layers: layerAudit.computed_lower_layers },
+      });
+    }
+
+    kept.push(buildValidatedEntry());
   });
 
   const keptIdx = new Set(kept.map(k => k.step1_idx));
@@ -3874,8 +3950,10 @@ export function validateCardsDeterministic(
     raised_count: list.length,
     kept_count: kept.length,
     rejected_count: rejected.length,
+    held_link_question_count: heldLinkQuestions.length,
     kept,
     rejected,
+    held_link_questions: heldLinkQuestions,
     diagnostics: filteredDiagnostics,
     reject_counts_by_code_side_class: rejectCountsByCodeSideClass,
     kept_counts_by_side_and_class: keptCountsBySideAndClass,
