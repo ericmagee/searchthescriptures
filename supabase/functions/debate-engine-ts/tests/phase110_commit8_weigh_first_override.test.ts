@@ -78,13 +78,21 @@ const EXPECTED_ROWS_ANSWERED_SPEC =
 const EXPECTED_OVERRIDE_VERBATIM =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
 
-function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, fn: () => T): T {
+function withSwitches<T>(
+  wfVal: string | undefined,
+  jlVal: string | undefined,
+  fn: () => T,
+  okfVal: string | undefined = wfVal,
+): T {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevOkf = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
   if (wfVal === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfVal;
   if (jlVal === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
   else process.env.JUDGES_LAYERS_RULE_ENABLED = jlVal;
+  if (okfVal === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = okfVal;
   try {
     return fn();
   } finally {
@@ -92,6 +100,8 @@ function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, f
     else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
     if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevOkf === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+    else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = prevOkf;
   }
 }
 
@@ -99,13 +109,17 @@ async function withSwitchesAsync<T>(
   wfVal: string | undefined,
   jlVal: string | undefined,
   fn: () => Promise<T>,
+  okfVal: string | undefined = wfVal,
 ): Promise<T> {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
+  const prevOkf = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
   if (wfVal === undefined) delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = wfVal;
   if (jlVal === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
   else process.env.JUDGES_LAYERS_RULE_ENABLED = jlVal;
+  if (okfVal === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = okfVal;
   try {
     return await fn();
   } finally {
@@ -113,6 +127,8 @@ async function withSwitchesAsync<T>(
     else process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = prevWf;
     if (prevJl === undefined) delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     else process.env.JUDGES_LAYERS_RULE_ENABLED = prevJl;
+    if (prevOkf === undefined) delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+    else process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = prevOkf;
   }
 }
 

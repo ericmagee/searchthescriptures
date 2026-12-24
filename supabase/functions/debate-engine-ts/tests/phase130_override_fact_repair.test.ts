@@ -5,16 +5,20 @@ import {
   applyEnforcerOverrideFactConsequence,
   computePhase2ConcedeCounts,
   extractExpectedKeystoneFacts,
+  judgesWeighFirstOverrideEnabled,
   normalizeOverrideFact,
   OVERRIDE_DOES_NOT_STATE_FACT_LABEL,
   OVERRIDE_KEYSTONE_DRAFT2_RULE,
   OVERRIDE_KEYSTONE_FACT_FIRST_ASK,
   OVERRIDE_KEYSTONE_TWO_FACTS_RULE,
+  OVERRIDE_SENDBACK_FAILED_LABEL,
   overrideFactMatchesEntryFacts,
+  overrideKeystoneFactEnabled,
   PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
   renderBadTestimonyDashboardTranscriptSection,
   stampJudgeOverrideMissingFactNotices,
   validateConcedeAnswersVsAcknowledgment,
+  WEIGH_FIRST_DRAFT7_RULE,
   type BadTestimonyDashboardState,
 } from '../core/bad_testimony_dashboard.ts';
 import {
@@ -33,6 +37,7 @@ import {
   buildKeystoneOverrideMissingFactSendBackLine,
   buildPhase2B3RuleText,
   buildPhase2JudgeCall2UserPrompt,
+  buildVerdictLedgerJudgeMessages,
   formatPhase2ConcedeDefectLine,
 } from '../prompts/panel_prompts.ts';
 import {
@@ -260,9 +265,10 @@ function makeMockTransports(handler: (req: LlmCallRequest) => string): Orchestra
   } as unknown as OrchestratorTransports;
 }
 
-test('OFR-1 (WALL-17979 A #3): Switch OFF is 100% invariant (no fact prompt, no fact send-back, no enforcer drop, no Option 1 block)', () => {
+test('OFR-1 (WALL-17979 A #3, WALL-18053 #1): Switch OFF is 100% invariant (no fact prompt, no fact send-back, no enforcer drop, no Option 1 block)', () => {
   withEnv(
     {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
       JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
       JUDGES_LAYERS_RULE_ENABLED: 'true',
       READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true',
@@ -362,7 +368,8 @@ test('OFR-2 (WALL-17972 #3, WALL-17978, WALL-18027 #1 Draft 3): Switch ON places
     for (const conseqOn of ['false', 'true'] as const) {
       withEnv(
         {
-          JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+          OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+          JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
           JUDGES_LAYERS_RULE_ENABLED: 'true',
           READERS_ENFORCERS_LAYERS_RULE_ENABLED: layersRuleOn,
           JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: conseqOn,
@@ -436,7 +443,12 @@ test('OFR-2 (WALL-17972 #3, WALL-17978, WALL-18027 #1 Draft 3): Switch ON places
     },
     'judge',
   );
-  assert.ok(judge2.includes('"that Mary is of the house of David" and "that Luke 3 is Mary\'s line"'));
+  assert.ok(
+    judge2.startsWith(
+      'LINK D2: the entry names these facts: "that Mary is of the house of David" and "that Luke 3 is Mary\'s line". Your OVERRIDE does not state both. ',
+    ),
+    `Expected WALL-18053 #2 N2 two-facts wording, got: ${judge2}`,
+  );
   assert.ok(judge2.includes(OVERRIDE_KEYSTONE_TWO_FACTS_RULE));
   assert.ok(
     judge2.endsWith(
@@ -512,7 +524,8 @@ test('OFR-3 (Pass Mark iv & Two-Facts): Normalization ignores case, straight/cur
 test('OFR-4 (Pass Marks i, iii, vii): Central Enforcer & Final Oversight send back max 1x, NEVER on AGREE, and drop unresolved OVERRIDE as NOT ENTERED', async () => {
   await withEnv(
     {
-      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
       JUDGES_LAYERS_RULE_ENABLED: 'true',
       READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false',
       LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
@@ -676,7 +689,8 @@ test('OFR-4 (Pass Marks i, iii, vii): Central Enforcer & Final Oversight send ba
 test('OFR-5 (Pass Marks iii, vi, vii, viii -- Judge Option 1): Judge OVERRIDE without fact sends back 1x, stays printed with notice, and does NOT undo concede; valid fact undoes concede', async () => {
   await withEnv(
     {
-      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
       JUDGES_LAYERS_RULE_ENABLED: 'true',
       JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
     },
@@ -841,7 +855,8 @@ test('OFR-5 (Pass Marks iii, vi, vii, viii -- Judge Option 1): Judge OVERRIDE wi
 test('OFR-6 (Pass Mark v -- Defender & Challenger Symmetry + Two-Facts): Same code gives identical result on DEFENDER keystone D2 and CHALLENGER keystone CK', () => {
   withEnv(
     {
-      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
       JUDGES_LAYERS_RULE_ENABLED: 'true',
     },
     () => {
@@ -879,8 +894,14 @@ test('OFR-6 (Pass Mark v -- Defender & Challenger Symmetry + Two-Facts): Same co
           assert.ok(def, `Expected OVERRIDE_MISSING_FACT for ${sc.side} ${sc.id} (${sc.facts.length} facts) role=${role}`);
           assert.deepEqual(def!.expected_facts, sc.facts);
           const sbLine = formatPhase2ConcedeDefectLine(def!, role);
-          assert.ok(sbLine.startsWith(`LINK ${sc.id}: the entry names this fact:`));
-          if (sc.facts.length > 1) assert.ok(sbLine.includes(OVERRIDE_KEYSTONE_TWO_FACTS_RULE));
+          if (sc.facts.length > 1) {
+            assert.ok(sbLine.startsWith(`LINK ${sc.id}: the entry names these facts:`));
+            assert.ok(sbLine.includes('. Your OVERRIDE does not state both. '));
+            assert.ok(sbLine.includes(OVERRIDE_KEYSTONE_TWO_FACTS_RULE));
+          } else {
+            assert.ok(sbLine.startsWith(`LINK ${sc.id}: the entry names this fact:`));
+            assert.ok(sbLine.includes('. Your OVERRIDE does not state it. '));
+          }
         }
 
         // 2. Enforcer post-send-back -> NOT ENTERED
@@ -943,7 +964,8 @@ test('OFR-6 (Pass Mark v -- Defender & Challenger Symmetry + Two-Facts): Same co
 test('OFR-7: Stored Run 78 checkpoint shape (ec.facts absent) extracts expected fact from state.order7_keystone and computePhase2ConcedeCounts propagates facts', () => {
   withEnv(
     {
-      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
       JUDGES_LAYERS_RULE_ENABLED: 'true',
     },
     () => {
@@ -985,6 +1007,429 @@ test('OFR-7: Stored Run 78 checkpoint shape (ec.facts absent) extracts expected 
         { concedeByCountEnabled: true, order7KeystoneConcedeEnabled: true },
       );
       assert.deepEqual(entered_conceded_links[0].facts, [fact]);
+    },
+  );
+});
+
+test('OFR-8 (WALL-18053 #1 Switch Split): OVERRIDE_KEYSTONE_FACT_ENABLED and JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED are strictly independent and both require JUDGES_LAYERS_RULE_ENABLED', () => {
+  const fact = 'that Mary is of the house of David';
+  const state = makeOrder7State('CHALLENGER', 'CK', [fact]);
+  const ansNoFact: JudgeConcedeAnswer = {
+    id: 'CK',
+    answer: 'OVERRIDE',
+    lines: ['[DR2] We affirm Acts 2:30'],
+    layers: { l1: 'Luke 1:34', l2: 'NOT LAID', l3: 'Matthew 1:18', l4: 'No quoted row or line words.' },
+  };
+
+  // (a) OVERRIDE_KEYSTONE_FACT_ENABLED=true + JUDGES_LAYERS_RULE_ENABLED=false -> OFF
+  withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'false',
+    },
+    () => {
+      assert.equal(overrideKeystoneFactEnabled(), false);
+      assert.equal(judgesWeighFirstOverrideEnabled(), false);
+      assert.ok(buildPhase2B3RuleText('judge').includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE));
+      assert.equal(buildPhase2B3RuleText('judge').includes(OVERRIDE_KEYSTONE_DRAFT2_RULE), false);
+    },
+  );
+
+  // (b) OVERRIDE_KEYSTONE_FACT_ENABLED=true + JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED=false + JL=true:
+  //     override rule + 3-grounds + fact + Option 1 + NOT ENTERED ON, with ZERO Weigh First rule/fields!
+  withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+    },
+    () => {
+      assert.equal(overrideKeystoneFactEnabled(), true);
+      assert.equal(judgesWeighFirstOverrideEnabled(), false);
+
+      const jSys = buildVerdictLedgerJudgeMessages(
+        { topic: 'Did Christ have a biological father?', rounds: { CR1: 'r1', DR1: 'd1' }, judgesLayersRuleEnabled: true } as never,
+        makeChecklist(),
+      )[0].content;
+      assert.equal(jSys.includes(WEIGH_FIRST_DRAFT7_RULE), false, 'Weigh First rule must be ABSENT when WF=false');
+      assert.equal(jSys.includes('"meanings"'), false, 'Weigh First meanings field must be ABSENT when WF=false');
+      assert.equal(jSys.includes('"rows_answered"'), false, 'Weigh First rows_answered field must be ABSENT when WF=false');
+
+      const p2Call2 = buildPhase2JudgeCall2UserPrompt([], {
+        concedeByCountEnabled: true,
+        acknowledgmentEnabled: true,
+        judgesLayersRuleEnabled: true,
+      });
+      assert.ok(p2Call2.includes(OVERRIDE_KEYSTONE_DRAFT2_RULE));
+      assert.ok(p2Call2.includes(OVERRIDE_KEYSTONE_FACT_FIRST_ASK));
+      assert.ok(p2Call2.includes('"fact":"..."'));
+      assert.equal(p2Call2.includes(WEIGH_FIRST_DRAFT7_RULE), false);
+      assert.equal(p2Call2.includes('"rows_answered"'), false);
+
+      const chk = validateConcedeAnswersVsAcknowledgment([ansNoFact], [], state.phase2_entered_conceded!, [], state, 'judge');
+      assert.equal(chk.defects.some(d => d.code === 'OVERRIDE_MISSING_FACT'), true);
+      const chk3 = validateConcedeAnswersVsAcknowledgment(
+        [{ ...ansNoFact, fact }],
+        [],
+        state.phase2_entered_conceded!,
+        [],
+        state,
+        'judge',
+      );
+      assert.equal(chk3.defects.some(d => d.code === 'OVERRIDE_QUOTES_NONE_OF_THREE'), true);
+    },
+  );
+
+  // (c) JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED=true + OVERRIDE_KEYSTONE_FACT_ENABLED=false + JL=true:
+  //     Weigh First ON, with ZERO override rule / 3-grounds / fact / Option 1 / NOT ENTERED!
+  withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+    },
+    () => {
+      assert.equal(overrideKeystoneFactEnabled(), false);
+      assert.equal(judgesWeighFirstOverrideEnabled(), true);
+
+      const jSys = buildVerdictLedgerJudgeMessages(
+        { topic: 'Did Christ have a biological father?', rounds: { CR1: 'r1', DR1: 'd1' }, judgesLayersRuleEnabled: true } as never,
+        makeChecklist(),
+      )[0].content;
+      assert.ok(jSys.includes(WEIGH_FIRST_DRAFT7_RULE), 'Weigh First rule must be PRESENT when WF=true');
+      assert.ok(jSys.includes('"meanings"'));
+      assert.ok(jSys.includes('"rows_answered"'));
+
+      for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
+        const b3 = buildPhase2B3RuleText(role);
+        assert.ok(b3.includes(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE));
+        assert.equal(b3.includes(OVERRIDE_KEYSTONE_DRAFT2_RULE), false);
+        assert.equal(b3.includes(OVERRIDE_KEYSTONE_FACT_FIRST_ASK), false);
+      }
+
+      const p2Call2 = buildPhase2JudgeCall2UserPrompt([], {
+        concedeByCountEnabled: true,
+        acknowledgmentEnabled: true,
+        judgesLayersRuleEnabled: true,
+      });
+      assert.equal(p2Call2.includes('"fact":"..."'), false);
+
+      const chk = validateConcedeAnswersVsAcknowledgment([ansNoFact], [], state.phase2_entered_conceded!, [], state, 'judge');
+      assert.equal(chk.defects.some(d => d.code === 'OVERRIDE_MISSING_FACT'), false);
+      assert.equal(chk.defects.some(d => d.code === 'OVERRIDE_QUOTES_NONE_OF_THREE'), false);
+
+      const enf = applyEnforcerOverrideFactConsequence(
+        [ansNoFact],
+        [{ link_id: 'CK', code: 'OVERRIDE_MISSING_FACT', reason: 'missing', expected_facts: [fact] }],
+        'central_enforcer',
+        true,
+      );
+      assert.equal(enf.entered.length, 1);
+      assert.equal(enf.not_entered.length, 0);
+
+      const ledger = makeCleanLedger([{ ...ansNoFact, layers: VALID_LAYERS, override_missing_fact: true }]);
+      const derived = deriveSeatOutcome(ledger, {
+        entered_conceded_links: state.phase2_entered_conceded,
+        concede_answers: ledger.concede_answers,
+      });
+      assert.equal(derived.challenge_standing, 'SELF-SUPPORTED', 'WF=true with OKF=false must not block judge override');
+    },
+  );
+});
+
+test('OFR-9 (WALL-18053 #2 N1): Failed/timed-out Enforcer send-back call omits unverified OVERRIDE and prints HELD: SEND-BACK CALL FAILED apart', async () => {
+  await withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+      READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false',
+      LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
+    },
+    async () => {
+      const fact = 'that Mary is of the house of David';
+      const baseState = makeOrder7State('CHALLENGER', 'CK', [fact]);
+      const makeEnfCp = (): DebateCheckpoint => {
+        const cp = createInitialCheckpoint(
+          {
+            topic: 'Did Christ have a biological father?',
+            defender_profile: 'plain',
+            challenger_profile: 'plain',
+            panel_size: 3,
+            bad_testimony_dashboard: {
+              enabled: true,
+              partAEnabled: true,
+              partBEnabled: true,
+              acknowledgmentEnabled: true,
+              concedeByCountEnabled: true,
+              violationStatementsEnabled: false,
+              order7KeystoneConcedeEnabled: true,
+            },
+          } as DebateCheckpoint['request'],
+          'test-ofr-9',
+        );
+        cp.rounds = {
+          CR1: 'DECLARED CHAIN:\nD1: Seed of David.\nD2: Joseph is the named Davidic father.',
+          DR1: 'DECLARED CHAIN:\nC1: Conceived of Holy Ghost.\nCK: Christ had no human biological father.',
+          DR2: '[DR2] We affirm Acts 2:30 that Christ is of the fruit of David\'s loins according to the flesh.',
+        };
+        cp.seats = {
+          defender: { seat: 'defender', api_model: 'anthropic/claude-sonnet-5.6', fam: 'anthropic', max_tokens: 16384 },
+          challenger: { seat: 'challenger', api_model: 'anthropic/claude-opus-5.6', fam: 'anthropic', max_tokens: 16384 },
+          synthesis: { seat: 'synthesis', api_model: 'anthropic/claude-sonnet-5.6', fam: 'anthropic', max_tokens: 16384 },
+          enforcer: { seat: 'enforcer', api_model: 'openai/gpt-6.2-sol', fam: 'openai', max_tokens: 32768 },
+          enforcer2: { seat: 'enforcer2', api_model: 'meta/muse-ember-1.1', fam: 'meta', max_tokens: 32768 },
+          panel: [],
+          alternates: [],
+        } as DebateCheckpoint['seats'];
+        cp.canonical_checklist = makeChecklist();
+        cp.bad_testimony_dashboard = JSON.parse(JSON.stringify(baseState));
+        cp.panel_judgments = [
+          {
+            seat: 'sol',
+            fam: 'openai',
+            api_model: 'gpt-6.1-sol',
+            role: 'panel',
+            raw_text: '',
+            verdict_tag: 'HELD',
+            framework_verdict: 'HELD',
+            defense_standing: 'SELF-SUPPORTED',
+            challenge_standing: 'COLLAPSED',
+            conceded_links: 0,
+            challenger_conceded_links: 1,
+            engine_result_word: 'DEFENDER WINS',
+            verdict_ledger: makeCleanLedger([{ id: 'CK', answer: 'AGREE', layers: VALID_LAYERS }]),
+            removed: false,
+            drv_items: [],
+            drv_uncured: 0,
+            cure_skipped_trial_only: true,
+            cure_llm_called: false,
+            fum_called: false,
+          } as unknown as DebateCheckpoint['panel_judgments'][number],
+        ];
+        return cp;
+      };
+
+      // Central Enforcer send-back throws timeout -> omitted from entered, recorded apart as HELD: SEND-BACK CALL FAILED
+      const cpCe = await stageEnforcers(
+        makeEnfCp(),
+        makeMockTransports(req => {
+          if (req.stage === 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK') {
+            throw new Error('HTTP 504 timeout during send-back');
+          }
+          return JSON.stringify({
+            concede_answers: [{ id: 'CK', answer: 'OVERRIDE', lines: ['[DR2] We affirm Acts 2:30'], layers: VALID_LAYERS }],
+            items: [],
+          });
+        }),
+      );
+      assert.equal(cpCe.bad_testimony_dashboard?.phase2_central_concede_answers?.length ?? 0, 0);
+      assert.equal(cpCe.bad_testimony_dashboard?.phase2_central_concede_not_entered?.length, 1);
+      assert.equal(cpCe.bad_testimony_dashboard?.phase2_central_concede_not_entered?.[0].status, 'HELD_SENDBACK_FAILED');
+      assert.equal(cpCe.bad_testimony_dashboard?.phase2_central_concede_not_entered?.[0].reason, OVERRIDE_SENDBACK_FAILED_LABEL);
+      const ceMd = renderBadTestimonyDashboardTranscriptSection(cpCe.bad_testimony_dashboard!);
+      assert.ok(ceMd.includes(`- LINK CK: OVERRIDE [${OVERRIDE_SENDBACK_FAILED_LABEL}`));
+      assert.equal(ceMd.includes('NOT ENTERED: OVERRIDE DOES NOT STATE THE FACT'), false);
+
+      // Final Oversight send-back throws timeout -> omitted from entered, recorded apart as HELD: SEND-BACK CALL FAILED
+      const ovCp = makeEnfCp();
+      ovCp.stage_cursor = 'SENDBACK_REREAD_GATE';
+      ovCp.central_enforcer_ref = {
+        items: [],
+        model: 'gpt-6.2-sol',
+        at: '2026-12-24T00:00:00.000Z',
+      } as DebateCheckpoint['central_enforcer_ref'];
+      const cpOv = await stageSendbackRereadGate(
+        ovCp,
+        makeMockTransports(req => {
+          if (req.stage.includes('POSTURE')) return 'I ACCEPT.';
+          if (req.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK') {
+            throw new Error('HTTP 504 timeout during oversight send-back');
+          }
+          return JSON.stringify({
+            concede_answers: [{ id: 'CK', answer: 'OVERRIDE', lines: ['[DR2] We affirm Acts 2:30'], layers: VALID_LAYERS }],
+            decisions: [],
+          });
+        }),
+      );
+      assert.equal(cpOv.bad_testimony_dashboard?.phase2_oversight_concede_answers?.length ?? 0, 0);
+      assert.equal(cpOv.bad_testimony_dashboard?.phase2_oversight_concede_not_entered?.length, 1);
+      assert.equal(cpOv.bad_testimony_dashboard?.phase2_oversight_concede_not_entered?.[0].status, 'HELD_SENDBACK_FAILED');
+      assert.equal(cpOv.bad_testimony_dashboard?.phase2_oversight_concede_not_entered?.[0].reason, OVERRIDE_SENDBACK_FAILED_LABEL);
+      const ovMd = renderBadTestimonyDashboardTranscriptSection(cpOv.bad_testimony_dashboard!);
+      assert.ok(ovMd.includes(`- LINK CK: OVERRIDE [${OVERRIDE_SENDBACK_FAILED_LABEL}`));
+    },
+  );
+});
+
+test('OFR-10 (WALL-18055 #2a & #2b): Multi-answer-per-link Set semantics preserved (OFF & ON) AND failed Judge send-back records HELD: SEND-BACK CALL FAILED without dropping override', async () => {
+  const fact = 'that Mary is of the house of David';
+  const state = makeOrder7State('CHALLENGER', 'CK', [fact]);
+  const ec = state.phase2_entered_conceded![0];
+  const validOverrideNoFact: JudgeConcedeAnswer = {
+    id: 'CK',
+    answer: 'OVERRIDE',
+    lines: ['[DR2] We affirm Acts 2:30'],
+    layers: VALID_LAYERS,
+  };
+  const validOverrideWithFact: JudgeConcedeAnswer = {
+    id: 'CK',
+    answer: 'OVERRIDE',
+    fact,
+    lines: ['[DR2] We affirm Acts 2:30'],
+    layers: VALID_LAYERS,
+  };
+  const secondAnswerAgree: JudgeConcedeAnswer = {
+    id: 'CK',
+    answer: 'AGREE',
+    lines: ['[DR2] We affirm Acts 2:30'],
+    layers: VALID_LAYERS,
+  };
+
+  // #2(a) Switch OFF: valid OVERRIDE followed by a second answer on the same link STILL keeps the OVERRIDE (exact live Set)
+  withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+    },
+    () => {
+      const ledger = makeCleanLedger([validOverrideNoFact, secondAnswerAgree]);
+      const d = deriveSeatOutcome(ledger, { entered_conceded_links: [ec], concede_answers: ledger.concede_answers });
+      assert.equal(d.challenger_conceded_links, 0, 'Switch OFF must preserve live Set semantics across multiple entries per link');
+      assert.equal(d.challenge_standing, 'SELF-SUPPORTED');
+    },
+  );
+
+  // #2(a) Switch ON: valid OVERRIDE with fact followed by a second entry STILL keeps the OVERRIDE;
+  //       whereas an OVERRIDE without fact stamped after completed send-back is excluded
+  withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+    },
+    () => {
+      const ledgerGood = makeCleanLedger([validOverrideWithFact, secondAnswerAgree]);
+      const dGood = deriveSeatOutcome(ledgerGood, { entered_conceded_links: [ec], concede_answers: ledgerGood.concede_answers });
+      assert.equal(dGood.challenger_conceded_links, 0);
+      assert.equal(dGood.challenge_standing, 'SELF-SUPPORTED');
+
+      // Direct pre-send-back call (no completed send-back stamp) must NOT drop override before send-back
+      const ledgerPreSb = makeCleanLedger([validOverrideNoFact]);
+      const dPreSb = deriveSeatOutcome(ledgerPreSb, { entered_conceded_links: [ec], concede_answers: ledgerPreSb.concede_answers });
+      assert.equal(dPreSb.challenger_conceded_links, 0, 'deriveSeatOutcome must NOT drop override before a completed send-back');
+      assert.equal(dPreSb.challenge_standing, 'SELF-SUPPORTED');
+
+      // After completed send-back: stamped override_missing_fact blocks bad OVERRIDE
+      const ledgerPostSb = makeCleanLedger([{ ...validOverrideNoFact }]);
+      stampJudgeOverrideMissingFactNotices(
+        ledgerPostSb,
+        'sol',
+        [{ link_id: 'CK', code: 'OVERRIDE_MISSING_FACT', reason: 'missing', expected_facts: [fact] }],
+        true,
+      );
+      const dPostSb = deriveSeatOutcome(ledgerPostSb, { entered_conceded_links: [ec], concede_answers: ledgerPostSb.concede_answers });
+      assert.equal(dPostSb.challenger_conceded_links, 1);
+      assert.equal(dPostSb.challenge_standing, 'COLLAPSED');
+    },
+  );
+
+  // #2(b) Failed/timed-out Judge Step-2 send-back call (BOTH violationStatementsEnabled=false and =true):
+  //       records HELD: SEND-BACK CALL FAILED apart on the judge's sheet AND does NOT drop the judge's override!
+  await withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+      JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
+    },
+    async () => {
+      for (const violEnabled of [false, true]) {
+        const initialLedger = makeCleanLedger([validOverrideNoFact]);
+        const sendLine = buildKeystoneOverrideMissingFactSendBackLine('CK', [fact], 'judge');
+        const cp: DebateCheckpoint = {
+          run_token: `test-ofr-10-${violEnabled}`,
+          topic: 'Did Christ have a biological father?',
+          request: {
+            bad_testimony_dashboard: {
+              enabled: true,
+              partAEnabled: true,
+              partBEnabled: true,
+              acknowledgmentEnabled: true,
+              concedeByCountEnabled: true,
+              violationStatementsEnabled: violEnabled,
+              order7KeystoneConcedeEnabled: true,
+            },
+          } as DebateCheckpoint['request'],
+          rounds: {
+            CR1: 'D1: Seed of David. D2: Joseph is the named Davidic father.',
+            DR1: 'C1: Conceived of Holy Ghost. CK: Christ had no human biological father.',
+            DR2: '[DR2] We affirm Acts 2:30 that Christ is of the fruit of David\'s loins according to the flesh.',
+          },
+          canonical_checklist: makeChecklist(),
+          bad_testimony_dashboard: JSON.parse(JSON.stringify(state)),
+          panel_judgments: [
+            {
+              seat: 'sol',
+              fam: 'openai',
+              api_model: 'gpt-6.1-sol',
+              role: 'panel',
+              raw_text: '',
+              verdict_tag: 'HELD',
+              framework_verdict: 'HELD',
+              defense_standing: 'SELF-SUPPORTED',
+              challenge_standing: 'SELF-SUPPORTED',
+              conceded_links: 0,
+              challenger_conceded_links: 0,
+              engine_result_word: 'UNDERDETERMINED',
+              verdict_ledger: initialLedger,
+              step2_pending_defects: [
+                {
+                  item_id: 'CK',
+                  code: 'OVERRIDE_MISSING_FACT',
+                  phase2_part: 'B3',
+                  reason: 'missing fact',
+                  send_line: sendLine,
+                },
+              ],
+              conversation_messages: [{ role: 'user', content: 'judge call 2' }],
+              removed: false,
+              drv_items: [],
+              drv_uncured: 0,
+              cure_skipped_trial_only: true,
+              cure_llm_called: false,
+              fum_called: false,
+            } as unknown as DebateCheckpoint['panel_judgments'][number],
+          ],
+          enforcer_log: [],
+          call_costs: [],
+          stage_cursor: 'PANEL_STEP2_RETRY',
+        } as unknown as DebateCheckpoint;
+
+        const res = await runWaveBjStep2RetryInFreshStep(
+          cp,
+          cp.panel_judgments,
+          makeMockTransports(() => {
+            throw new Error('HTTP 504 timeout on judge Step-2 send-back');
+          }),
+          'PANEL_JUDGING',
+        );
+        const seat = res.updatedOutcomes[0];
+        assert.equal(seat.removed, false, `violEnabled=${violEnabled}: judge must not be disqualified on failed send-back`);
+        const ca = seat.verdict_ledger?.concede_answers?.[0];
+        assert.equal(ca?.override_sendback_status, 'HELD_SENDBACK_FAILED');
+        assert.equal(ca?.override_missing_fact, undefined, 'Failed send-back must NOT stamp override_missing_fact');
+        assert.ok(ca?.override_missing_fact_notice?.includes(`${OVERRIDE_SENDBACK_FAILED_LABEL} (sol)`));
+        // Override NOT dropped on failed send-back -> challenger keystone STANDS on sol's sheet!
+        assert.equal(seat.challenger_conceded_links, 0, `violEnabled=${violEnabled}: failed send-back must NOT drop judge override`);
+        assert.equal(seat.challenge_standing, 'SELF-SUPPORTED');
+        assert.equal(seat.derived_outcome?.chal_keystone, 'STANDS');
+        assert.ok(seat.raw_text.includes('CONCEDE ANSWERS'));
+        assert.ok(seat.raw_text.includes(`${OVERRIDE_SENDBACK_FAILED_LABEL} (sol)`));
+        assert.equal(seat.raw_text.includes(OVERRIDE_DOES_NOT_STATE_FACT_LABEL), false);
+      }
     },
   );
 });

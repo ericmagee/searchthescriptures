@@ -9827,6 +9827,24 @@ export function judgesWeighFirstOverrideEnabled(
   }
 }
 
+/**
+ * WALL-18053 #1: independent default-OFF switch for the keystone override repair
+ * (concede-text override rule, 3-grounds check, `fact` field, send-backs, Option 1 for judges,
+ * and NOT ENTERED / HELD for enforcers); requires `JUDGES_LAYERS_RULE_ENABLED=true`.
+ */
+export function overrideKeystoneFactEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    const okf = /^(?:1|true|yes|on)$/i.test(String(e?.OVERRIDE_KEYSTONE_FACT_ENABLED ?? '').trim());
+    const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
+    return okf && jl;
+  } catch {
+    return false;
+  }
+}
+
 export interface LaidRowsAtVerseResult {
   pressed_refs: string[];
   laid: string[];

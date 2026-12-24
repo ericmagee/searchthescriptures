@@ -30,6 +30,7 @@ import {
 import {
   formatViolationStatementV1,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   OVERRIDE_KEYSTONE_DRAFT2_RULE,
   OVERRIDE_KEYSTONE_FACT_FIRST_ASK,
   OVERRIDE_KEYSTONE_TWO_FACTS_RULE,
@@ -1572,7 +1573,7 @@ export function buildPhase2A1RuleText(role: 'judge' | 'final_oversight'): string
 }
 
 export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
-  const effectiveRule = judgesWeighFirstOverrideEnabled()
+  const effectiveRule = overrideKeystoneFactEnabled()
     ? PHASE2_B3_CONCEDE_ANSWERS_RULE.replace(
         PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
         () => `${OVERRIDE_KEYSTONE_DRAFT2_RULE} ${OVERRIDE_KEYSTONE_FACT_FIRST_ASK} ${OVERRIDE_KEYSTONE_TWO_FACTS_RULE}`,
@@ -1615,14 +1616,18 @@ export function buildKeystoneOverrideMissingFactSendBackLine(
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
 ): string {
   const cleanFacts = (expectedFacts || []).map(f => String(f || '').trim()).filter(Boolean);
-  const factQuoted = cleanFacts.length > 1 ? cleanFacts.join('" and "') : (cleanFacts[0] || '');
-  const twoFactsPart = cleanFacts.length > 1 ? ` ${OVERRIDE_KEYSTONE_TWO_FACTS_RULE}` : '';
+  const isMulti = cleanFacts.length > 1;
+  const factQuoted = isMulti ? cleanFacts.join('" and "') : (cleanFacts[0] || '');
+  const head = isMulti
+    ? `LINK ${linkId}: the entry names these facts: "${factQuoted}". Your OVERRIDE does not state both.`
+    : `LINK ${linkId}: the entry names this fact: "${factQuoted}". Your OVERRIDE does not state it.`;
+  const twoFactsPart = isMulti ? ` ${OVERRIDE_KEYSTONE_TWO_FACTS_RULE}` : '';
   const tail =
     role === 'judge'
       ? 'Your vote stays your own. If your answer to this message is an OVERRIDE that still does not state the fact, it does not undo the concede on your sheet.'
       : 'If your answer to this message is an OVERRIDE that still does not state the fact, it is not entered, and the concede stands.';
   return (
-    `LINK ${linkId}: the entry names this fact: "${factQuoted}". Your OVERRIDE does not state it. ` +
+    `${head} ` +
     `Give your answer again, AGREE or OVERRIDE. An OVERRIDE has \`fact\`, the fact copied exactly, ` +
     `and quotes in its layers one of these: the row that states the fact the entry names; ` +
     `two or more rows that together show that fact with that side's own answer to the topic set aside; ` +
@@ -1830,7 +1835,7 @@ export function buildPhase2JudgeCall2UserPrompt(
   const c2Layers = judgeLayersFormJson(conseqOn, true);
   const call2JsonParts: string[] = [];
   if (cfg.concedeByCountEnabled) {
-    const factField = judgesWeighFirstOverrideEnabled() ? '"fact":"...",' : '';
+    const factField = overrideKeystoneFactEnabled() ? '"fact":"...",' : '';
     call2JsonParts.push(
       `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${factField}"lines":["[CR2] ..."],${c2Layers}}]`,
     );
@@ -2084,7 +2089,7 @@ export function buildCentralEnforcerMessages(
 ): Array<{ role: string; content: string }> {
   const p2Notice = phase2Opts?.noticeEnabled === true;
   const p2Concede = phase2Opts?.concedeByCountEnabled === true;
-  const ceFactField = judgesWeighFirstOverrideEnabled() ? '"fact":"...",' : '';
+  const ceFactField = overrideKeystoneFactEnabled() ? '"fact":"...",' : '';
   const schemaLine = p2Concede
     ? `{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${ceFactField}"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}`
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
@@ -2329,10 +2334,10 @@ export function buildFinalOversightMessages(
         (p2Ack ? '"dashboard_acknowledgment":[...],' : '') +
         (p2Concede
           ? judgesLeftOutLayersConsequenceEnabled()
-            ? judgesWeighFirstOverrideEnabled()
+            ? overrideKeystoneFactEnabled()
               ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","fact":"...","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
               : '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
-            : judgesWeighFirstOverrideEnabled()
+            : overrideKeystoneFactEnabled()
               ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","fact":"...","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],'
               : '"concede_answers":[...],'
           : '') +

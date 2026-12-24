@@ -7,12 +7,14 @@ import {
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
 } from './panel_pipeline.ts';
 export {
   ANSWER_ROWS_NOT_SHOWN_LABEL,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
 };
@@ -37,6 +39,7 @@ import {
   judgesLeftOutLayersConsequenceEnabled,
   normalizeOverrideFact,
   OVERRIDE_DOES_NOT_STATE_FACT_LABEL,
+  OVERRIDE_SENDBACK_FAILED_LABEL,
   overrideFactMatchesEntryFacts,
   parseLayersRecord,
   validateJudgeStatement,
@@ -58,6 +61,7 @@ import {
 export {
   normalizeOverrideFact,
   OVERRIDE_DOES_NOT_STATE_FACT_LABEL,
+  OVERRIDE_SENDBACK_FAILED_LABEL,
   overrideFactMatchesEntryFacts,
 };
 
@@ -267,11 +271,11 @@ export const WEIGH_FIRST_ROWS_ANSWERED_SPEC =
 export const OVERRIDE_KEYSTONE_DRAFT2_RULE =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
 
-/** WALL-17972 #3 verbatim first-ask sentence (gated behind JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED). */
+/** WALL-17972 #3 verbatim first-ask sentence (gated behind OVERRIDE_KEYSTONE_FACT_ENABLED). */
 export const OVERRIDE_KEYSTONE_FACT_FIRST_ASK =
   'An OVERRIDE of a concede of the keystone has one field more, `fact`: the fact the entry names, copied exactly.';
 
-/** WALL-17978 verbatim two-facts sentence (gated behind JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED). */
+/** WALL-17978 verbatim two-facts sentence (gated behind OVERRIDE_KEYSTONE_FACT_ENABLED). */
 export const OVERRIDE_KEYSTONE_TWO_FACTS_RULE =
   'Where the entry names two facts, `fact` holds both, and your layers answer each.';
 
@@ -953,6 +957,7 @@ export interface ConcedeOverrideNotEnteredRecord {
   answer: 'OVERRIDE';
   fact?: string | string[];
   expected_facts: string[];
+  status?: 'NOT_ENTERED' | 'HELD_SENDBACK_FAILED';
   reason: string;
 }
 
@@ -5718,9 +5723,15 @@ export function renderBadTestimonyDashboardTranscriptSection(
       }
       for (const ne of notEntered || []) {
         const expText = ne.expected_facts.map(f => `"${f}"`).join(' and ');
-        outLines.push(
-          `- LINK ${ne.id}: OVERRIDE [NOT ENTERED: ${OVERRIDE_DOES_NOT_STATE_FACT_LABEL}${expText ? ` (${expText})` : ''} -- concede stands]`,
-        );
+        if (ne.status === 'HELD_SENDBACK_FAILED' || ne.reason === OVERRIDE_SENDBACK_FAILED_LABEL) {
+          outLines.push(
+            `- LINK ${ne.id}: OVERRIDE [${OVERRIDE_SENDBACK_FAILED_LABEL}${expText ? ` (${expText})` : ''}]`,
+          );
+        } else {
+          outLines.push(
+            `- LINK ${ne.id}: OVERRIDE [NOT ENTERED: ${OVERRIDE_DOES_NOT_STATE_FACT_LABEL}${expText ? ` (${expText})` : ''} -- concede stands]`,
+          );
+        }
       }
       for (const ca of answers || []) {
         const factVal = Array.isArray(ca.fact)
@@ -9296,9 +9307,12 @@ export function extractExpectedKeystoneFacts(
 }
 
 /**
- * Pass Mark (iii) Enforcers (`WALL-17972 #2` / `WALL-17978 (iii)`): after 1 send-back (when
- * `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED` is ON), any Central Enforcer or Final Oversight OVERRIDE
- * still missing the named `fact` is NOT ENTERED (omitted from entered answers; concede stands).
+ * Pass Mark (iii) Enforcers (`WALL-17972 #2` / `WALL-17978 (iii)` / `WALL-18053 #2 N1`):
+ * when `OVERRIDE_KEYSTONE_FACT_ENABLED` is ON:
+ * - after 1 completed send-back (`sendbackReached === true`), any Central Enforcer or Final Oversight
+ *   OVERRIDE still missing the named `fact` is NOT ENTERED (omitted from entered answers; concede stands);
+ * - when the send-back call failed / timed out / was skipped (`sendbackReached === false`), the
+ *   unverified OVERRIDE is omitted from entered answers and recorded apart as `HELD: SEND-BACK CALL FAILED`.
  * Switch OFF -> 100% no-op.
  */
 export function applyEnforcerOverrideFactConsequence(
@@ -9307,7 +9321,7 @@ export function applyEnforcerOverrideFactConsequence(
   role: 'central_enforcer' | 'final_oversight',
   sendbackReached: boolean,
 ): { entered: JudgeConcedeAnswer[]; not_entered: ConcedeOverrideNotEnteredRecord[] } {
-  if (!judgesWeighFirstOverrideEnabled() || !sendbackReached) {
+  if (!overrideKeystoneFactEnabled()) {
     return { entered: answers, not_entered: [] };
   }
   const missingFactById = new Map<string, string[]>();
@@ -9324,13 +9338,21 @@ export function applyEnforcerOverrideFactConsequence(
   for (const ca of answers || []) {
     const idUp = String(ca.id || '').trim().toUpperCase();
     if (ca.answer === 'OVERRIDE' && missingFactById.has(idUp)) {
+      const exp = missingFactById.get(idUp) || [];
+      if (exp.length > 0 && overrideFactMatchesEntryFacts(ca.fact, exp)) {
+        entered.push(ca);
+        continue;
+      }
       not_entered.push({
         id: idUp,
         role,
         answer: 'OVERRIDE',
         ...(ca.fact !== undefined ? { fact: ca.fact } : {}),
-        expected_facts: missingFactById.get(idUp) || [],
-        reason: `NOT ENTERED: ${OVERRIDE_DOES_NOT_STATE_FACT_LABEL}`,
+        expected_facts: exp,
+        status: sendbackReached ? 'NOT_ENTERED' : 'HELD_SENDBACK_FAILED',
+        reason: sendbackReached
+          ? `NOT ENTERED: ${OVERRIDE_DOES_NOT_STATE_FACT_LABEL}`
+          : OVERRIDE_SENDBACK_FAILED_LABEL,
       });
       continue;
     }
@@ -9340,18 +9362,23 @@ export function applyEnforcerOverrideFactConsequence(
 }
 
 /**
- * Pass Mark (iii) Judges Option 1 (`WALL-17972 #2` / `WALL-17984 B #5` / `WALL-18022 #4`):
- * after 1 send-back (when `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED` is ON), any judge OVERRIDE still
- * missing the named `fact` stays printed on the judge's ledger with `OVERRIDE DOES NOT STATE THE FACT`
- * naming the judge and why it does not undo the concede on that judge's sheet.
+ * Pass Mark (iii) Judges Option 1 (`WALL-17972 #2` / `WALL-17984 B #5` / `WALL-18022 #4` / `WALL-18055 #2(b)`):
+ * when `OVERRIDE_KEYSTONE_FACT_ENABLED` is ON:
+ * - after 1 completed send-back (`sendbackCompleted === true`), any judge OVERRIDE still missing the named
+ *   `fact` stays printed on the judge's ledger with `OVERRIDE DOES NOT STATE THE FACT` and `override_missing_fact: true`
+ *   (so it does not undo the concede on that judge's sheet);
+ * - when the send-back call failed / timed out (`sendbackCompleted === false`), stamps
+ *   `override_sendback_status: 'HELD_SENDBACK_FAILED'` and `HELD: SEND-BACK CALL FAILED` apart on the sheet
+ *   WITHOUT setting `override_missing_fact: true` (so a failed send-back NEVER drops the judge's override).
  * Clears stale flags on entries that now pass. Switch OFF -> 100% no-op.
  */
 export function stampJudgeOverrideMissingFactNotices(
   ledger: VerdictLedger | null | undefined,
   seat: string,
   defects: ConcedeAnswerDefect[] | null | undefined,
+  sendbackCompleted = true,
 ): void {
-  if (!ledger || !Array.isArray(ledger.concede_answers) || !judgesWeighFirstOverrideEnabled()) return;
+  if (!ledger || !Array.isArray(ledger.concede_answers) || !overrideKeystoneFactEnabled()) return;
   const missingById = new Map<string, string[]>();
   for (const d of defects || []) {
     if (d.code === 'OVERRIDE_MISSING_FACT' && d.link_id) {
@@ -9362,14 +9389,37 @@ export function stampJudgeOverrideMissingFactNotices(
     const idUp = String(ca.id || '').trim().toUpperCase();
     if (ca.answer === 'OVERRIDE' && missingById.has(idUp)) {
       const exp = missingById.get(idUp) || [];
+      if (exp.length > 0 && overrideFactMatchesEntryFacts(ca.fact, exp)) {
+        const {
+          override_missing_fact: _omf,
+          override_missing_fact_notice: _omfn,
+          override_sendback_status: _oss,
+          ...rest
+        } = ca;
+        return rest;
+      }
       const factList = exp.length > 0 ? ` (${exp.map(f => `"${f}"`).join(' and ')})` : '';
+      if (!sendbackCompleted) {
+        const { override_missing_fact: _omf, ...base } = ca;
+        return {
+          ...base,
+          override_sendback_status: 'HELD_SENDBACK_FAILED' as const,
+          override_missing_fact_notice: `${OVERRIDE_SENDBACK_FAILED_LABEL} (${seat}): send-back call did not complete for this OVERRIDE${factList}; override was not dropped on ${seat}'s sheet.`,
+        };
+      }
+      const { override_sendback_status: _oss, ...base } = ca;
       return {
-        ...ca,
+        ...base,
         override_missing_fact: true,
         override_missing_fact_notice: `${OVERRIDE_DOES_NOT_STATE_FACT_LABEL} (${seat}): this OVERRIDE does not state the fact the entry names${factList} and does not undo the concede on ${seat}'s sheet.`,
       };
     }
-    const { override_missing_fact: _omf, override_missing_fact_notice: _omfn, ...rest } = ca;
+    const {
+      override_missing_fact: _omf,
+      override_missing_fact_notice: _omfn,
+      override_sendback_status: _oss,
+      ...rest
+    } = ca;
     return rest;
   });
 }
@@ -9493,7 +9543,7 @@ export function validateConcedeAnswersVsAcknowledgment(
     }
 
     if (
-      judgesWeighFirstOverrideEnabled() &&
+      overrideKeystoneFactEnabled() &&
       ec.source === 'KEYSTONE_SELF_CONCEDE' &&
       ans.answer === 'OVERRIDE'
     ) {

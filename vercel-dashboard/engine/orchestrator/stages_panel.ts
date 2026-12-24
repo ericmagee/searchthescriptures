@@ -2409,7 +2409,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d));
       const weighFirstDefects = defects.filter(d => isWeighFirstFormDefect(d));
       if (ledger && nonWeighFirstDefects.length === 0) {
-        stampJudgeOverrideMissingFactNotices(ledger, seatCfg.seat, retryConcedeDefects);
+        stampJudgeOverrideMissingFactNotices(ledger, seatCfg.seat, retryConcedeDefects, true);
         if (weighFirstDefects.length > 0) {
           stampUnresolvedWeighFirstLacks(ledger, weighFirstDefects);
           logs.push({
@@ -2543,7 +2543,26 @@ export async function runWaveBjStep2RetryInFreshStep(
         : null;
       if (dashCfg.violationStatementsEnabled && readableLedger) {
         stampUnresolvedWeighFirstLacks(readableLedger, effectiveWeighFirstDefects);
-        stampJudgeOverrideMissingFactNotices(readableLedger, seatCfg.seat, retryConcedeDefects);
+        const sbCompleted = !retryCallFailed && Boolean(ledger);
+        let effectiveConcedeDefects = retryConcedeDefects;
+        if (
+          !sbCompleted &&
+          dashCfg.concedeByCountEnabled &&
+          (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0
+        ) {
+          const priorConcedeVal = validateConcedeAnswersVsAcknowledgment(
+            readableLedger.concede_answers,
+            cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
+              readableLedger.dashboard_acknowledgment ||
+              [],
+            cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
+            cp.bad_testimony_dashboard?.phase2_ledger,
+            cp.bad_testimony_dashboard,
+            'judge',
+          );
+          effectiveConcedeDefects = priorConcedeVal.defects;
+        }
+        stampJudgeOverrideMissingFactNotices(readableLedger, seatCfg.seat, effectiveConcedeDefects, sbCompleted);
         const reason = retryTruncatedReason
           ? `STEP2_UNRESOLVED_RECORDED: ${retryTruncatedReason}`
           : `STEP2_UNRESOLVED_RECORDED: ${defects.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
@@ -2613,7 +2632,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             cp.bad_testimony_dashboard,
             'judge',
           );
-          stampJudgeOverrideMissingFactNotices(preservedLedger, seatCfg.seat, priorConcedeVal.defects);
+          stampJudgeOverrideMissingFactNotices(preservedLedger, seatCfg.seat, priorConcedeVal.defects, false);
         }
         logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'weigh_first_lacks');
         logs.push({
@@ -4546,23 +4565,6 @@ async function runWaveBjCentralEnforcer(
               ceConcedeMissing = ceChk.defects
                 .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
                 .map(d => d.link_id);
-              const ceFactConseq = applyEnforcerOverrideFactConsequence(
-                centralConcede,
-                ceChk.defects,
-                'central_enforcer',
-                ceSendbackReached,
-              );
-              centralConcede = ceFactConseq.entered;
-              ceConcedeNotEntered = ceFactConseq.not_entered;
-              if (ceConcedeNotEntered.length > 0 && obj && Array.isArray(obj.concede_answers)) {
-                const droppedIds = new Set(ceConcedeNotEntered.map(x => x.id.trim().toUpperCase()));
-                obj.concede_answers = obj.concede_answers.filter(rawItem => {
-                  if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) return true;
-                  const r = rawItem as Record<string, unknown>;
-                  const cid = String(r.id || r.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
-                  return !droppedIds.has(cid);
-                });
-              }
             } catch (sbErr) {
               const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
               newCosts.push(
@@ -4574,6 +4576,25 @@ async function runWaveBjCentralEnforcer(
                   sbMsg,
                 ),
               );
+            }
+          }
+          if (!ceChk.valid) {
+            const ceFactConseq = applyEnforcerOverrideFactConsequence(
+              centralConcede,
+              ceChk.defects,
+              'central_enforcer',
+              ceSendbackReached,
+            );
+            centralConcede = ceFactConseq.entered;
+            ceConcedeNotEntered = ceFactConseq.not_entered;
+            if (ceConcedeNotEntered.length > 0 && obj && Array.isArray(obj.concede_answers)) {
+              const droppedIds = new Set(ceConcedeNotEntered.map(x => x.id.trim().toUpperCase()));
+              obj.concede_answers = obj.concede_answers.filter(rawItem => {
+                if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) return true;
+                const r = rawItem as Record<string, unknown>;
+                const cid = String(r.id || r.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+                return !droppedIds.has(cid);
+              });
             }
           }
         }
@@ -6200,14 +6221,6 @@ async function runWaveBjOversightPhaseForOutcomes(
               ovConcedeMissing = ovConcedeChk.defects
                 .filter(d => d.code === 'MISSING_CONCEDE_ANSWER')
                 .map(d => d.link_id);
-              const ovFactConseq = applyEnforcerOverrideFactConsequence(
-                ovConcede,
-                ovConcedeChk.defects,
-                'final_oversight',
-                ovSendbackReached,
-              );
-              ovConcede = ovFactConseq.entered;
-              ovConcedeNotEntered = ovFactConseq.not_entered;
             } catch (ovSbErr) {
               const ovSbMsg = ovSbErr instanceof Error ? ovSbErr.message : String(ovSbErr);
               addedCosts.push(
@@ -6220,6 +6233,16 @@ async function runWaveBjOversightPhaseForOutcomes(
                 ),
               );
             }
+          }
+          if (needOvConcedeCheck && !ovConcedeChk.valid) {
+            const ovFactConseq = applyEnforcerOverrideFactConsequence(
+              ovConcede,
+              ovConcedeChk.defects,
+              'final_oversight',
+              ovSendbackReached,
+            );
+            ovConcede = ovFactConseq.entered;
+            ovConcedeNotEntered = ovFactConseq.not_entered;
           }
         }
 
@@ -10304,7 +10327,11 @@ export async function stagePanelP6Audit(
       const unsettledMissingAckNums = missingAckNums.filter(n => !settledAckNums.has(n));
       const stampedMissingFactIds = new Set(
         (j.verdict_ledger.concede_answers || [])
-          .filter(ca => ca.override_missing_fact === true && ca.id)
+          .filter(
+            ca =>
+              (ca.override_missing_fact === true || ca.override_sendback_status === 'HELD_SENDBACK_FAILED') &&
+              ca.id,
+          )
           .map(ca => ca.id.trim().toUpperCase()),
       );
       const filteredConcedeDefects = concedeVal.defects.filter(
@@ -17617,7 +17644,11 @@ export async function stageAltCure(
         const unsettledMissingAckNums = missingAckNums.filter(n => !settledAckNums.has(n));
         const stampedMissingFactIdsAlt = new Set(
           (j.verdict_ledger.concede_answers || [])
-            .filter(ca => ca.override_missing_fact === true && ca.id)
+            .filter(
+              ca =>
+                (ca.override_missing_fact === true || ca.override_sendback_status === 'HELD_SENDBACK_FAILED') &&
+                ca.id,
+            )
             .map(ca => ca.id.trim().toUpperCase()),
         );
         const filteredConcedeDefectsAlt = concedeVal.defects.filter(

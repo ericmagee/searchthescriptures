@@ -16,6 +16,7 @@ import {
   extractLaidRowsAtVerse,
   judgesWeighFirstOverrideEnabled,
   normalizeCanonicalKjvRef,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
   type CanonicalKjvRefSpan,
@@ -232,6 +233,7 @@ export interface JudgeConcedeAnswer {
   not_entered_reason?: string;
   override_missing_fact?: boolean;
   override_missing_fact_notice?: string;
+  override_sendback_status?: 'HELD_SENDBACK_FAILED';
 }
 
 export interface EnteredConcededLinkRef {
@@ -247,6 +249,7 @@ export interface EnteredConcededLinkRef {
 }
 
 export const OVERRIDE_DOES_NOT_STATE_FACT_LABEL = 'OVERRIDE DOES NOT STATE THE FACT';
+export const OVERRIDE_SENDBACK_FAILED_LABEL = 'HELD: SEND-BACK CALL FAILED';
 
 function stripMatchingOuterQuotes(s: string): string {
   let out = s
@@ -3763,37 +3766,29 @@ export function deriveSeatOutcome(
     }
   }
 
-  // Draft 11 Part Three #8 + WALL-17676 B.1 + WALL-17984 B #5 Option 1: links headed ENTERED CONCEDED stand
-  // CONCEDED on this judge's sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`);
-  // an OVERRIDE marked `not_entered_no_layers` overrides nothing, and when JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED is ON
-  // a keystone OVERRIDE lacking the named `fact` does not undo the concede on this judge's sheet (switch OFF = unchanged).
-  const wfOverrideOn = judgesWeighFirstOverrideEnabled();
-  const concedeAnsById = new Map<string, JudgeConcedeAnswer>();
-  const allConcedeAnswers = opts?.concede_answers ?? ledger.concede_answers ?? [];
-  for (const ca of allConcedeAnswers) {
-    if (ca?.id) {
-      concedeAnsById.set(String(ca.id).trim().toUpperCase(), ca);
+  // Draft 11 Part Three #8 + WALL-17676 B.1 + WALL-17984 B #5 Option 1 + WALL-18055 #2(a),(b):
+  // links headed ENTERED CONCEDED stand CONCEDED on this judge's sheet unless the judge wrote a valid
+  // OVERRIDE backed by valid four layers (`hasFourValidLayers`); an OVERRIDE marked `not_entered_no_layers`
+  // overrides nothing. Preserves exact live `Set` collection across all `concede_answers` (multi-answer-per-link
+  // invariant). When `OVERRIDE_KEYSTONE_FACT_ENABLED` is ON, excludes ONLY an OVERRIDE stamped
+  // `override_missing_fact: true` AFTER a completed send-back (never blocks when send-back was not reached or
+  // failed: `override_sendback_status === 'HELD_SENDBACK_FAILED'`). Switch OFF -> 100% invariant with live code.
+  const overrideFactOn = overrideKeystoneFactEnabled();
+  const overriddenConcedeIds = new Set<string>();
+  for (const ca of opts?.concede_answers ?? ledger.concede_answers ?? []) {
+    if (!ca || ca.not_entered_no_layers || ca.answer !== 'OVERRIDE' || !hasFourValidLayers(ca.layers) || !ca.id) {
+      continue;
     }
+    if (overrideFactOn && ca.override_missing_fact === true) {
+      continue;
+    }
+    overriddenConcedeIds.add(String(ca.id).trim().toUpperCase());
   }
   const enteredConcededDef = new Set<string>();
   const enteredConcededChal = new Set<string>();
   for (const ec of opts?.entered_conceded_links || []) {
     const id = String(ec.id || '').trim().toUpperCase();
-    if (!id) continue;
-    const ca = concedeAnsById.get(id);
-    const hasValidOverride =
-      Boolean(ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers));
-    const blockedMissingFact =
-      wfOverrideOn &&
-      hasValidOverride &&
-      Boolean(
-        ca?.override_missing_fact ||
-          (ec.source === 'KEYSTONE_SELF_CONCEDE' &&
-            Array.isArray(ec.facts) &&
-            ec.facts.length > 0 &&
-            !overrideFactMatchesEntryFacts(ca?.fact, ec.facts)),
-      );
-    if (hasValidOverride && !blockedMissingFact) continue;
+    if (!id || overriddenConcedeIds.has(id)) continue;
     if (ec.side === 'DEFENDER') enteredConcededDef.add(id);
     else if (ec.side === 'CHALLENGER') enteredConcededChal.add(id);
   }
@@ -4334,7 +4329,10 @@ export function renderLedgerMarkdown(
   const concedeAnsLines =
     Array.isArray(ledger.concede_answers) &&
     ledger.concede_answers.length > 0 &&
-    (judgesWeighFirstOverrideEnabled() || ledger.concede_answers.some(ca => ca.override_missing_fact))
+    (overrideKeystoneFactEnabled() ||
+      ledger.concede_answers.some(
+        ca => ca.override_missing_fact || ca.override_sendback_status === 'HELD_SENDBACK_FAILED',
+      ))
       ? [
           '',
           'CONCEDE ANSWERS',
@@ -4348,6 +4346,12 @@ export function renderLedgerMarkdown(
             const factSeg = factDisplay ? ` -- FACT: ${factDisplay}` : '';
             const lay = fmtLayers(ca.layers);
             const mainLine = `- LINK ${ca.id}: ${ca.answer}${ne}${factSeg}${lay ? ` -- ${lay}` : ''}`;
+            if (ca.override_sendback_status === 'HELD_SENDBACK_FAILED') {
+              const notice =
+                ca.override_missing_fact_notice ||
+                `${OVERRIDE_SENDBACK_FAILED_LABEL} (${seat}): send-back call did not complete; this OVERRIDE was not checked after send-back.`;
+              return [mainLine, `  ${notice}`];
+            }
             if (ca.override_missing_fact) {
               const notice =
                 ca.override_missing_fact_notice ||
