@@ -6,6 +6,15 @@ import {
 } from '../core/bad_testimony_dashboard.ts';
 import { filterActiveGuards } from '../core/round_audit.ts';
 import {
+  checkDebaterPostureReply,
+  checkWriterPostureReply,
+  DEBATER_POSTURE_ACCEPT_LINE,
+  DEBATER_POSTURE_PROMPT,
+  recordRolePostureFallbackWarning,
+  WRITER_POSTURE_ACCEPT_LINE,
+  WRITER_POSTURE_PROMPT,
+} from '../core/debater_posture.ts';
+import {
   buildPostureReturnPrompt,
   checkPostureReply,
   formatArsenalBlocks,
@@ -615,6 +624,187 @@ export async function acceptReaderPostureForSeat(
   }
 }
 
+async function acceptRolePostureForSeat(
+  cp: DebateCheckpoint,
+  spec: {
+    role: 'debater' | 'writer';
+    seatKey: string;
+    modelSeat: ModelSeatConfig;
+    stage: 'ACCEPT_DEBATER_POSTURE' | 'ACCEPT_WRITER_POSTURE';
+    returnStage: 'ACCEPT_DEBATER_POSTURE_RETURN' | 'ACCEPT_WRITER_POSTURE_RETURN';
+    promptText: string;
+    acceptLine: string;
+    checkFn: typeof checkDebaterPostureReply;
+    sessionTag: string;
+  },
+  transports: OrchestratorTransports,
+  timeoutMs?: number,
+  stepDeadlineMs?: number,
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+  const costs: CallCostEntry[] = [];
+  const m = spec.modelSeat;
+  const temp = postureTemperature(m);
+  const maxTok = Math.min(postureMaxTokens(m), 16_384);
+  const firstUserMsg = { role: 'user', content: spec.promptText };
+  const acceptSessionId = `${cp.run_token}:${spec.sessionTag}:${m.seat}`.slice(0, 128);
+  const acceptConvId = `odv1-${cp.run_token}`;
+
+  try {
+    const r1 = await transports.llm.call({
+      stage: spec.stage,
+      seat: m.seat,
+      fam: m.fam,
+      model: m.api_model,
+      max_tokens: maxTok,
+      ...(temp !== undefined ? { temperature: temp } : {}),
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      messages: [firstUserMsg],
+    });
+    costs.push(r1.call_cost || toCallCostEntry(spec.stage, m.seat, m.api_model, r1));
+
+    const c1 = spec.checkFn(r1.text);
+    const msgs: Array<{ role: string; content: string }> = [
+      firstUserMsg,
+      { role: 'assistant', content: r1.text },
+    ];
+
+    if (c1.status !== 'FAULT') {
+      return {
+        exchange: {
+          seat: spec.seatKey,
+          status: c1.status,
+          placed: c1.placed,
+          first_reply: r1.text,
+          return_reply: null,
+          faults: c1.faults,
+          lines: c1.lines,
+          exchange: msgs,
+        },
+        costs,
+      };
+    }
+
+    const retUserMsg = {
+      role: 'user',
+      content:
+        `${spec.role === 'debater' ? 'DEBATER' : 'WRITER'} POSTURE RETURN: Your reply had format fault(s): ${c1.faults.join('; ')}. ` +
+        `Confirm the posture and end with this exact line:\n${spec.acceptLine}`,
+    };
+    const r2 = await transports.llm.call({
+      stage: spec.returnStage,
+      seat: m.seat,
+      fam: m.fam,
+      model: m.api_model,
+      max_tokens: maxTok,
+      ...(temp !== undefined ? { temperature: temp } : {}),
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      messages: [...msgs, retUserMsg],
+    });
+    costs.push(r2.call_cost || toCallCostEntry(spec.returnStage, m.seat, m.api_model, r2));
+
+    const c2 = spec.checkFn(r2.text);
+    const finalStatus: PostureExchange['status'] =
+      c2.status === 'ACCEPT' ? 'ACCEPT_ON_RETURN' : c2.status;
+    return {
+      exchange: {
+        seat: spec.seatKey,
+        status: finalStatus,
+        placed: c2.placed,
+        first_reply: r1.text,
+        return_reply: r2.text,
+        faults: c1.faults,
+        lines: c2.lines,
+        exchange: [...msgs, retUserMsg, { role: 'assistant', content: r2.text }],
+      },
+      costs,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      exchange: {
+        seat: spec.seatKey,
+        status: 'ERROR',
+        placed: false,
+        first_reply: '',
+        return_reply: null,
+        faults: [`call failed: ${msg}`],
+        lines: {},
+        exchange: [firstUserMsg],
+      },
+      costs,
+    };
+  }
+}
+
+/**
+ * Debater Signed Posture (`WALL-17467 #1`, `312be9ebf` Text A): both Defender and Challenger
+ * sign the exact same bytes once at `ACCEPT_POSTURE` before Round 1, with zero corpus or guard text.
+ */
+export async function acceptDebaterPostureForSeat(
+  cp: DebateCheckpoint,
+  side: 'defender' | 'challenger',
+  m: ModelSeatConfig,
+  transports: OrchestratorTransports,
+  timeoutMs = 120_000,
+  stepDeadlineMs?: number,
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+  return acceptRolePostureForSeat(
+    cp,
+    {
+      role: 'debater',
+      seatKey: side,
+      modelSeat: m,
+      stage: 'ACCEPT_DEBATER_POSTURE',
+      returnStage: 'ACCEPT_DEBATER_POSTURE_RETURN',
+      promptText: DEBATER_POSTURE_PROMPT,
+      acceptLine: DEBATER_POSTURE_ACCEPT_LINE,
+      checkFn: checkDebaterPostureReply,
+      sessionTag: `debater_accept_${side}`,
+    },
+    transports,
+    timeoutMs,
+    stepDeadlineMs,
+  );
+}
+
+/**
+ * Synthesis Writer Signed Posture (`WALL-17467 #1`, `312be9ebf` Text B): Synthesis Writer
+ * signs once at `ACCEPT_POSTURE` before Round 1, isolated from `posture_accepted`.
+ */
+export async function acceptWriterPostureForSeat(
+  cp: DebateCheckpoint,
+  m: ModelSeatConfig,
+  transports: OrchestratorTransports,
+  timeoutMs = 120_000,
+  stepDeadlineMs?: number,
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+  return acceptRolePostureForSeat(
+    cp,
+    {
+      role: 'writer',
+      seatKey: 'synthesis',
+      modelSeat: m,
+      stage: 'ACCEPT_WRITER_POSTURE',
+      returnStage: 'ACCEPT_WRITER_POSTURE_RETURN',
+      promptText: WRITER_POSTURE_PROMPT,
+      acceptLine: WRITER_POSTURE_ACCEPT_LINE,
+      checkFn: checkWriterPostureReply,
+      sessionTag: 'writer_accept',
+    },
+    transports,
+    timeoutMs,
+    stepDeadlineMs,
+  );
+}
+
 /**
  * Stage 3 (`ACCEPT_POSTURE` -- exact n8n `Accept Build` `ASK 637` + `lazy_accept` parity
  * + Wave AJ `W-AJ-7` parallel Enforcer Posture acceptance for BOTH `enforcer` & `enforcer2`):
@@ -754,7 +944,44 @@ export async function stageAcceptPosture(
     dashboardReadersActive && !cp.reader_posture_exchanges?.btd_admin,
   );
 
-  const [results, enforcerResults, backupReaderResult, adminReaderResult] = await Promise.all([
+  // Debater & Synthesis Writer posture signing (`WALL-17467 #1`, `312be9ebf`): run once at intake
+  // in parallel with judges/enforcers/readers (skip on regrade runs where rounds/synthesis do not run).
+  const findDebaterCatalogRow = (engine: string | undefined): ModelSeatConfig | null => {
+    const rawEng = String(engine || '').trim();
+    if (!rawEng) return null;
+    const normEng = rawEng.toLowerCase();
+    const mapped = DEBATER_SEAT_ALIAS[normEng] || normEng;
+    return (
+      cp.model_catalog.find(
+        m =>
+          m.active !== false &&
+          Boolean(m.api_model) &&
+          (m.seat.toLowerCase() === normEng ||
+            m.seat.toLowerCase() === mapped ||
+            m.api_model.toLowerCase() === normEng),
+      ) || null
+    );
+  };
+  const defSignSeat = !cp.flags.regrade ? findDebaterCatalogRow(cp.request?.defender?.engine) : null;
+  const chalSignSeat = !cp.flags.regrade ? findDebaterCatalogRow(cp.request?.challenger?.engine) : null;
+  const synthRow = !cp.flags.regrade
+    ? bySeat.get(SYNTHESIS_SEAT_NAME) || bySeat.get('deepseek_debate') || null
+    : null;
+  const synthSignSeat =
+    synthRow && synthRow.active !== false && synthRow.api_model ? synthRow : null;
+  const shouldSignDefender = Boolean(defSignSeat && !cp.debater_posture_exchanges?.defender);
+  const shouldSignChallenger = Boolean(chalSignSeat && !cp.debater_posture_exchanges?.challenger);
+  const shouldSignWriter = Boolean(synthSignSeat && !cp.synthesis_posture_exchange);
+
+  const [
+    results,
+    enforcerResults,
+    backupReaderResult,
+    adminReaderResult,
+    defenderPostureResult,
+    challengerPostureResult,
+    writerPostureResult,
+  ] = await Promise.all([
     Promise.all(seatsToAsk.map(m => acceptPostureForSeat(cp, m, transports))),
     Promise.all(enforcerSeatsToAsk.map(m => acceptEnforcerPostureForSeat(cp, m, transports))),
     shouldSignBackupReader
@@ -779,12 +1006,26 @@ export async function stageAcceptPosture(
           transports,
         )
       : Promise.resolve(null),
+    shouldSignDefender
+      ? acceptDebaterPostureForSeat(cp, 'defender', defSignSeat!, transports, 120_000)
+      : Promise.resolve(null),
+    shouldSignChallenger
+      ? acceptDebaterPostureForSeat(cp, 'challenger', chalSignSeat!, transports, 120_000)
+      : Promise.resolve(null),
+    shouldSignWriter
+      ? acceptWriterPostureForSeat(cp, synthSignSeat!, transports, 120_000)
+      : Promise.resolve(null),
   ]);
 
   const accepted: Record<string, boolean> = { ...(cp.posture_accepted || {}) };
   const exchanges: Record<string, PostureExchange> = { ...(cp.posture_exchanges || {}) };
   const enforcerExchanges: Record<string, PostureExchange> = { ...(cp.enforcer_posture_exchanges || {}) };
   const readerExchanges: Record<string, PostureExchange> = { ...(cp.reader_posture_exchanges || {}) };
+  const debaterExchanges: { defender?: PostureExchange; challenger?: PostureExchange } = {
+    ...(cp.debater_posture_exchanges || {}),
+  };
+  let synthesisExchange: PostureExchange | null | undefined = cp.synthesis_posture_exchange;
+  const postureWarnings: string[] = [...(cp.posture_warnings || [])];
   const newCosts = [...cp.call_costs];
   const newLogs = [...(cp.enforcer_log || [])];
   for (const r of results) {
@@ -845,12 +1086,82 @@ export async function stageAcceptPosture(
     });
   }
 
+  for (const [side, res, seatCfg, roleLabel] of [
+    ['defender', defenderPostureResult, defSignSeat, 'Defender'],
+    ['challenger', challengerPostureResult, chalSignSeat, 'Challenger'],
+  ] as const) {
+    if (!res || !seatCfg) continue;
+    debaterExchanges[side] = res.exchange;
+    newCosts.push(...res.costs);
+    if (!res.exchange.placed) {
+      recordRolePostureFallbackWarning(roleLabel, res.exchange, seatCfg.api_model, postureWarnings);
+    }
+    const rawReply = String(res.exchange.return_reply || res.exchange.first_reply || '');
+    newLogs.push({
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: side,
+      judge_model: seatCfg.api_model,
+      kind: 'enforcer_check',
+      rule: 'D-POSTURE',
+      item: `DEBATER_POSTURE:${side}`,
+      flagged_line: null,
+      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      reply_error:
+        res.exchange.status === 'ERROR'
+          ? res.exchange.faults?.join('; ') || 'debater posture call error'
+          : null,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `DEBATER POSTURE (${side}, seat=${seatCfg.seat}, model=${seatCfg.api_model}): status=${res.exchange.status}, placed=${String(res.exchange.placed)}${res.exchange.faults?.length ? `, faults=${res.exchange.faults.join('; ')}` : ''}`,
+      at: new Date().toISOString(),
+    });
+  }
+
+  if (writerPostureResult && synthSignSeat) {
+    synthesisExchange = writerPostureResult.exchange;
+    newCosts.push(...writerPostureResult.costs);
+    if (!writerPostureResult.exchange.placed) {
+      recordRolePostureFallbackWarning(
+        'Synthesis Writer',
+        writerPostureResult.exchange,
+        synthSignSeat.api_model,
+        postureWarnings,
+      );
+    }
+    const rawReply = String(
+      writerPostureResult.exchange.return_reply || writerPostureResult.exchange.first_reply || '',
+    );
+    newLogs.push({
+      run_token: cp.run_token,
+      seat: synthSignSeat.seat,
+      seat_role: 'synthesis',
+      judge_model: synthSignSeat.api_model,
+      kind: 'enforcer_check',
+      rule: 'W-POSTURE',
+      item: `WRITER_POSTURE:${synthSignSeat.seat}`,
+      flagged_line: null,
+      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      reply_error:
+        writerPostureResult.exchange.status === 'ERROR'
+          ? writerPostureResult.exchange.faults?.join('; ') || 'writer posture call error'
+          : null,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `WRITER POSTURE (seat=${synthSignSeat.seat}, model=${synthSignSeat.api_model}): status=${writerPostureResult.exchange.status}, placed=${String(writerPostureResult.exchange.placed)}${writerPostureResult.exchange.faults?.length ? `, faults=${writerPostureResult.exchange.faults.join('; ')}` : ''}`,
+      at: new Date().toISOString(),
+    });
+  }
+
   return {
     ...cp,
     posture_accepted: accepted,
     posture_exchanges: exchanges,
     enforcer_posture_exchanges: enforcerExchanges,
     ...(Object.keys(readerExchanges).length > 0 ? { reader_posture_exchanges: readerExchanges } : {}),
+    ...(debaterExchanges.defender || debaterExchanges.challenger
+      ? { debater_posture_exchanges: debaterExchanges }
+      : {}),
+    ...(synthesisExchange ? { synthesis_posture_exchange: synthesisExchange } : {}),
+    ...(postureWarnings.length > 0 ? { posture_warnings: postureWarnings } : {}),
     call_costs: newCosts,
     enforcer_log: newLogs,
     stage_cursor: 'RESOLVE_SEATS',
