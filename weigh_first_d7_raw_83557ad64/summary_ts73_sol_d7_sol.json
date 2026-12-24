@@ -1,0 +1,66 @@
+{
+  "commit8_sha": "83557ad6421010be85f7f6e415c3dcf72390e90e",
+  "prior_spent_usd": 1.54779,
+  "run_spent_usd": 0.953599,
+  "cumulative_usd": 2.501389,
+  "remaining_budget_usd": 0,
+  "budget_hard_stop_usd": 2.45,
+  "total_calls": 2,
+  "aborted_reason": null,
+  "limits_w1_17567": [
+    "Runs 73 and 77 are judged in one call, while live judging uses two; only Run 78 tests the live form.",
+    "Runs with zero entered_conceded items are marked NOT EXERCISED for OVERRIDE, never PASS.",
+    "Option A has no fresh old arm; each difference from a stored baseline is one sample (WALL-17562 #2)."
+  ],
+  "runs": [
+    {
+      "key": "ts73",
+      "rep": 1,
+      "run_tag": "ts73_sol_d7_sol",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "sol",
+          "model": "openai/gpt-6.1-sol"
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "tag": "ts73_sol_d7_sol_01_PANEL_JUDGING_sol",
+      "stage": "PANEL_JUDGING",
+      "seat": "sol",
+      "model": "openai/gpt-6.1-sol",
+      "cost_usd": 0.542482,
+      "cumulative_usd": 2.090272,
+      "finish_reason": "stop",
+      "prompt_tokens": 105251,
+      "cache_read_tokens": 0,
+      "output_tokens": 33198,
+      "reasoning_tokens": 2048,
+      "elapsed_ms": 507551
+    },
+    {
+      "tag": "ts73_sol_d7_sol_02_PANEL_CURING_STEP2_RETRY_sol",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "sol",
+      "model": "openai/gpt-6.1-sol",
+      "cost_usd": 0.411117,
+      "cumulative_usd": 2.501389,
+      "finish_reason": "stop",
+      "prompt_tokens": 137519,
+      "cache_read_tokens": 105248,
+      "output_tokens": 33605,
+      "reasoning_tokens": 673,
+      "elapsed_ms": 512921
+    }
+  ]
+}

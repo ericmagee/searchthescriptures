@@ -1,0 +1,273 @@
+{
+  "commit8_sha": "83557ad6421010be85f7f6e415c3dcf72390e90e",
+  "prior_spent_usd": 0,
+  "run_spent_usd": 1.54779,
+  "cumulative_usd": 1.54779,
+  "remaining_budget_usd": 0.90221,
+  "budget_hard_stop_usd": 2.45,
+  "total_calls": 10,
+  "aborted_reason": null,
+  "limits_w1_17567": [
+    "Runs 73 and 77 are judged in one call, while live judging uses two; only Run 78 tests the live form.",
+    "Runs with zero entered_conceded items are marked NOT EXERCISED for OVERRIDE, never PASS.",
+    "Option A has no fresh old arm; each difference from a stored baseline is one sample (WALL-17562 #2)."
+  ],
+  "runs": [
+    {
+      "key": "ts73",
+      "rep": 1,
+      "run_tag": "ts73_spark_rep1_d7_spark",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "spark",
+          "model": "meta/muse-spark-1.3"
+        }
+      ]
+    },
+    {
+      "key": "ts73",
+      "rep": 2,
+      "run_tag": "ts73_spark_rep2_d7_spark",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "spark",
+          "model": "meta/muse-spark-1.3"
+        }
+      ]
+    },
+    {
+      "key": "ts73",
+      "rep": 3,
+      "run_tag": "ts73_spark_rep3_d7_spark",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "spark",
+          "model": "meta/muse-spark-1.3"
+        }
+      ]
+    },
+    {
+      "key": "ts77",
+      "rep": 1,
+      "run_tag": "ts77_spark_rep1_d7_spark",
+      "run_token": "ODV1-mxzhlofw-1evc50lz",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "spark",
+          "model": "meta/muse-spark-1.3"
+        }
+      ]
+    },
+    {
+      "key": "ts77",
+      "rep": 2,
+      "run_tag": "ts77_spark_rep2_d7_spark",
+      "run_token": "ODV1-mxzhlofw-1evc50lz",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "spark",
+          "model": "meta/muse-spark-1.3"
+        }
+      ]
+    },
+    {
+      "key": "ts77",
+      "rep": 3,
+      "run_tag": "ts77_spark_rep3_d7_spark",
+      "run_token": "ODV1-mxzhlofw-1evc50lz",
+      "two_call_live_form": false,
+      "run_error": null,
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CURING"
+      ],
+      "seats": [
+        {
+          "seat": "spark",
+          "model": "meta/muse-spark-1.3"
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "tag": "ts73_spark_rep1_d7_spark_01_PANEL_JUDGING_spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.22648,
+      "cumulative_usd": 0.22648,
+      "finish_reason": "stop",
+      "prompt_tokens": 105612,
+      "cache_read_tokens": 0,
+      "output_tokens": 22227,
+      "reasoning_tokens": 7592,
+      "elapsed_ms": 181743
+    },
+    {
+      "tag": "ts73_spark_rep1_d7_spark_02_PANEL_CURING_STEP2_RETRY_spark",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.102175,
+      "cumulative_usd": 0.328655,
+      "finish_reason": "stop",
+      "prompt_tokens": 121091,
+      "cache_read_tokens": 105585,
+      "output_tokens": 15754,
+      "reasoning_tokens": 1194,
+      "elapsed_ms": 90760
+    },
+    {
+      "tag": "ts73_spark_rep2_d7_spark_03_PANEL_JUDGING_spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.205833,
+      "cumulative_usd": 0.534488,
+      "finish_reason": "stop",
+      "prompt_tokens": 105612,
+      "cache_read_tokens": 32625,
+      "output_tokens": 25813,
+      "reasoning_tokens": 8237,
+      "elapsed_ms": 216928
+    },
+    {
+      "tag": "ts73_spark_rep2_d7_spark_04_PANEL_CURING_STEP2_RETRY_spark",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.12463,
+      "cumulative_usd": 0.659118,
+      "finish_reason": "stop",
+      "prompt_tokens": 124275,
+      "cache_read_tokens": 105585,
+      "output_tokens": 20101,
+      "reasoning_tokens": 2319,
+      "elapsed_ms": 109230
+    },
+    {
+      "tag": "ts73_spark_rep3_d7_spark_05_PANEL_JUDGING_spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.12471,
+      "cumulative_usd": 0.783828,
+      "finish_reason": "stop",
+      "prompt_tokens": 105612,
+      "cache_read_tokens": 105585,
+      "output_tokens": 25609,
+      "reasoning_tokens": 9354,
+      "elapsed_ms": 223941
+    },
+    {
+      "tag": "ts73_spark_rep3_d7_spark_06_PANEL_CURING_STEP2_RETRY_spark",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.145481,
+      "cumulative_usd": 0.929309,
+      "finish_reason": "stop",
+      "prompt_tokens": 125350,
+      "cache_read_tokens": 105585,
+      "output_tokens": 24691,
+      "reasoning_tokens": 6989,
+      "elapsed_ms": 152304
+    },
+    {
+      "tag": "ts77_spark_rep1_d7_spark_07_PANEL_JUDGING_spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.242165,
+      "cumulative_usd": 1.171474,
+      "finish_reason": "stop",
+      "prompt_tokens": 97583,
+      "cache_read_tokens": 0,
+      "output_tokens": 28279,
+      "reasoning_tokens": 13625,
+      "elapsed_ms": 221202
+    },
+    {
+      "tag": "ts77_spark_rep2_d7_spark_08_PANEL_JUDGING_spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.122112,
+      "cumulative_usd": 1.293586,
+      "finish_reason": "stop",
+      "prompt_tokens": 97583,
+      "cache_read_tokens": 97521,
+      "output_tokens": 25272,
+      "reasoning_tokens": 6846,
+      "elapsed_ms": 189537
+    },
+    {
+      "tag": "ts77_spark_rep3_d7_spark_09_PANEL_JUDGING_spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.126009,
+      "cumulative_usd": 1.419595,
+      "finish_reason": "stop",
+      "prompt_tokens": 97583,
+      "cache_read_tokens": 97521,
+      "output_tokens": 26189,
+      "reasoning_tokens": 6357,
+      "elapsed_ms": 185560
+    },
+    {
+      "tag": "ts77_spark_rep3_d7_spark_10_PANEL_CURING_STEP2_RETRY_spark",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "cost_usd": 0.128195,
+      "cumulative_usd": 1.54779,
+      "finish_reason": "stop",
+      "prompt_tokens": 123700,
+      "cache_read_tokens": 97521,
+      "output_tokens": 19022,
+      "reasoning_tokens": 2836,
+      "elapsed_ms": 114019
+    }
+  ]
+}
