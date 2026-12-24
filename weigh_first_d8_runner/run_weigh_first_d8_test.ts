@@ -36,14 +36,21 @@ process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = 'true';
 process.env.JUDGES_LAYERS_RULE_ENABLED = 'true';
 process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = 'false';
 
-const WORKSPACE = process.cwd();
+const DEFAULT_WORKSPACE = 'c:/Users/ericm/My Drive/Claude.ai/Debate_Engine';
 const DEFAULT_WT =
-  'C:/Users/ericm/.gemini/antigravity/brain/70379d65-e2ed-441e-b406-b3a1b825617b/scratch/wt_joined_class2_checklist';
+  'C:/Users/ericm/.gemini/antigravity/brain/70379d65-e2ed-441e-b406-b3a1b825617b/scratch/wt_weigh_first_d8';
 
 function getArgValue(argv: string[], flag: string): string | null {
   const idx = argv.indexOf(flag);
   return idx >= 0 && idx + 1 < argv.length ? String(argv[idx + 1]).trim() : null;
 }
+
+const WORKSPACE = path.resolve(
+  getArgValue(process.argv, '--workspace') ||
+    (fs.existsSync(path.join(process.cwd(), 'inputs/ts77/checkpoint.json'))
+      ? process.cwd()
+      : DEFAULT_WORKSPACE),
+);
 
 const WT_ROOT = path.resolve(getArgValue(process.argv, '--wt') || DEFAULT_WT);
 const EXPECTED_SHA = getArgValue(process.argv, '--expected-sha');
@@ -258,6 +265,7 @@ function prepareSlotCheckpoint(spec: SlotSpec) {
       ...srcCp.seats,
       judges: [judgeCfg],
     },
+    canonical_checklist: undefined,
     call_costs: [],
     enforcer_log: [],
     panel_judgments: [],
@@ -274,6 +282,22 @@ function prepareSlotCheckpoint(spec: SlotSpec) {
   const built = stagePanelBuild(baseCp);
   assert.equal(built.stage_cursor, 'PANEL_JUDGING', `${spec.slot}: expected PANEL_JUDGING after PANEL_BUILD`);
   assert.equal(built.panel_prompts?.length, 1, `${spec.slot}: expected exactly 1 judge prompt`);
+  const builtMsgsText = (built.panel_prompts?.[0]?.messages || [])
+    .map((m: { content?: unknown }) => String(m?.content || ''))
+    .join('\n');
+  const laidRowsByVerseCount = (builtMsgsText.match(/"laid_rows_by_verse"/g) || []).length;
+  const defenderLaidRowsCount = (builtMsgsText.match(/"defender_laid_rows"/g) || []).length;
+  const expectedDefenderLaidRows = spec.cpKey === 'ts73' ? 51 : 47;
+  assert.equal(
+    laidRowsByVerseCount,
+    12,
+    `${spec.slot}: expected "laid_rows_by_verse" 12 times in built messages, got ${laidRowsByVerseCount}`,
+  );
+  assert.equal(
+    defenderLaidRowsCount,
+    expectedDefenderLaidRows,
+    `${spec.slot}: expected "defender_laid_rows" ${expectedDefenderLaidRows} times in built messages, got ${defenderLaidRowsCount}`,
+  );
   return built;
 }
 
@@ -396,6 +420,7 @@ async function main() {
     const cp = prepareSlotCheckpoint(spec);
     const msgs = cp.panel_prompts?.[0]?.messages || [];
     const sys = String(msgs.find((m: { role: string }) => m.role === 'system')?.content || '');
+    const msgsText = msgs.map((m: { content?: unknown }) => String(m?.content || '')).join('\n');
     const maxTokens = Number(cp.seats?.judges?.[0]?.max_tokens || 64_000);
     const s1Max1st = estimateMaxCallUsd(spec.model, msgs, maxTokens);
     const hasWeighFirst = sys.includes('WEIGH FIRST');
@@ -409,6 +434,8 @@ async function main() {
       sys_bytes: Buffer.byteLength(sys, 'utf8'),
       max_tokens: maxTokens,
       has_weigh_first_text: hasWeighFirst,
+      laid_rows_by_verse_count: (msgsText.match(/"laid_rows_by_verse"/g) || []).length,
+      defender_laid_rows_count: (msgsText.match(/"defender_laid_rows"/g) || []).length,
       s1_max_1st_usd: s1Max1st,
       s1_max_2call_usd: Number((s1Max1st * 2).toFixed(4)),
     };
