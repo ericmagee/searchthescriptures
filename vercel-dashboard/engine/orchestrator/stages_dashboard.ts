@@ -2870,6 +2870,7 @@ export async function stagePhase2ReadingsStep2(
         flaggedStep1Idxs: new Set(p2FlagsThisRound.map(f => f.step1_idx)),
       },
       prevDash.backup_objected_lines,
+      adminStep1Validation.kept,
     );
 
     const p3Overrides: Partial<BadTestimonyDashboardState> = {
