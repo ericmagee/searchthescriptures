@@ -27,7 +27,7 @@ Reply form, beside the fields served today:
 
 ## 2. THE FORM, CHECKED BY CODE
 
-An OVERRIDE goes back once when: `fact` is not the fact of the entry; `ground` is not one of the three; ROW has no entry in `shown`, or ROWS fewer than two; a verse in `shown` is not laid in the debate; its `words` are not in that verse; under LINE the `words` are not in the entered line; or a `link` is empty. Case, quotation marks of either shape and spaces at the ends never send an answer back.
+An OVERRIDE goes back once when: `fact` is not the fact of the entry; `ground` is not one of the three; `shown` has no entry, under any of the three grounds; ROWS names fewer than two different verses; a verse in `shown` is not laid in the debate; its `words` are not in that verse; under LINE the `words` are not in the entered line; or a `link` is empty. Case, quotation marks of either shape and spaces at the ends never send an answer back.
 An answer that is missing goes back once with section 1.
 The entry prints each verse it names whole, from kjv_verses.
 
