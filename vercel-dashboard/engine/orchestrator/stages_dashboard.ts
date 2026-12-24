@@ -18,6 +18,7 @@ import {
   buildUserPromptP5Response,
   buildUserPromptStep1,
   buildWordFormLinesFromOriginalWords,
+  compareWordFormLines,
   circularStepDraft5Enabled,
   classifyOrder7SortItemLayers,
   computePhase2ConcedeCounts,
@@ -263,7 +264,7 @@ export async function resolveDashboardLexiconSheet(
         wordFormLines.push(clean);
       }
     }
-    wordFormLines.sort((a, b) => a.localeCompare(b));
+    wordFormLines.sort(compareWordFormLines);
   }
 
   const cpWithAdded = attachUnnumberedAddedToCp(cp, unnumberedAdded, wordFormLines);

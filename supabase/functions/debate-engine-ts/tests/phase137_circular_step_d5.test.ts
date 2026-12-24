@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildDashboardLexiconSheet,
   buildWordFormLinesFromOriginalWords,
+  compareWordFormLines,
   CIRCULAR_STEP_D5_CLASS1_RULE,
   CIRCULAR_STEP_D5_CLASS2_3B_I,
   CIRCULAR_STEP_D5_CLASS2_3B_II,
@@ -363,4 +364,63 @@ test('P137-5: Real Run 73 checkpoint (import.meta.url) extracts symmetric [L2] w
   assert.ok(keys.has('1 Corinthians 14:26|G4905'), 'Run 73 Defender inherited-book 1 Corinthians 14:26 G4905');
   assert.ok(keys.has('Luke 1:34|G1097'), 'Run 73 Challenger Luke 1:34 G1097');
   assert.ok(keys.has('Matthew 1:20|G1080'), 'Run 73 Challenger Matthew 1:20 G1080');
+});
+
+test('P137-W2: WALL-18242 a word that stands more than once in a verse prints each place, in verse order', async () => {
+  const pair = (book: string, chapter: number, verse: number, sn: string) => ({
+    ref: { book, chapter, verse, key: `${book} ${chapter}:${verse}` },
+    strongs_number: sn,
+  });
+  // Rows copied from original_words on 2026-12-24.
+  const mt = [
+    { book: 'Matthew', chapter: 1, verse: 16, word_position: 11, transliteration: 'egennhqh', strongs_number: 'G1080', morph: 'V-API-3S tvm=5681' },
+    { book: 'Matthew', chapter: 1, verse: 16, word_position: 3, transliteration: 'egennhsen', strongs_number: 'G1080', morph: 'V-AAI-3S tvm=5656' },
+  ];
+  const w3 = 'Matthew 1:16 G1080, word 3 (egennhsen): verb, aorist, active, indicative, third person, singular (V-AAI-3S)';
+  const w11 = 'Matthew 1:16 G1080, word 11 (egennhqh): verb, aorist, passive, indicative, third person, singular (V-API-3S)';
+  assert.deepEqual(buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 16, 'G1080')], mt), [w3, w11]);
+  assert.deepEqual([w11, w3].sort(compareWordFormLines), [w3, w11]);
+
+  // Hebrew, same form at two places: two lines each, in verse order.
+  const is = [2, 3, 4, 5].map(n => ({
+    book: 'Isaiah', chapter: 28, verse: 10, word_position: n,
+    transliteration: n % 2 ? 'la./Tzav' : 'tzav', strongs_number: 'H6673',
+    morph: n % 2 ? `HR/Ncmsa dstrong=H9005/{H6673} hw=#0${n}` : `HNcmsa dstrong={H6673} hw=#0${n}`,
+  }));
+  const isLines = buildWordFormLinesFromOriginalWords([pair('Isaiah', 28, 10, 'H6673')], is);
+  assert.deepEqual(
+    isLines.map(l => l.split(': ')[0]),
+    [
+      'Isaiah 28:10 H6673, word 2 (tzav)',
+      'Isaiah 28:10 H6673, word 3 (la./Tzav)',
+      'Isaiah 28:10 H6673, word 4 (tzav)',
+      'Isaiah 28:10 H6673, word 5 (la./Tzav)',
+    ],
+  );
+
+  // One place only: the line stays as it was, with or without word_position in the row.
+  const single = { book: 'Matthew', chapter: 1, verse: 18, strongs_number: 'G4905', morph: 'V-2AAN tvm=1' };
+  const plain = ['Matthew 1:18 G4905: verb, second aorist, active, infinitive (V-2AAN)'];
+  assert.deepEqual(buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 18, 'G4905')], [single]), plain);
+  assert.deepEqual(
+    buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 18, 'G4905')], [{ ...single, word_position: 13, transliteration: 'sunelqein' }]),
+    plain,
+  );
+  // The same row served twice is one place, not two.
+  const twice = { ...single, word_position: 13, transliteration: 'sunelqein' };
+  assert.deepEqual(buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 18, 'G4905')], [twice, twice]), plain);
+
+  // The stage keeps the same order and both sides read the same lines.
+  for (const round of ['CR1', 'DR1']) {
+    await withEnvAsync({ CIRCULAR_STEP_DRAFT5_ENABLED: 'true' }, async () => {
+      const rounds = { [round]: '[L1] Matthew 1:16 "And Jacob begat Joseph"\n[L2] Matthew 1:16 gennao (G1080): "begat".' };
+      const resolved = await resolveDashboardLexiconSheet(
+        makeMinimalCheckpoint(rounds),
+        { db: { readOriginalWords: async () => mt, readKjvWordMap: async () => [], readLexiconWords: async () => [] } } as unknown as OrchestratorTransports,
+        2,
+      );
+      assert.deepEqual(resolved.wordFormLines, [w3, w11]);
+      assert.ok(resolved.lex.text.includes(`${w3}\n${w11}`));
+    });
+  }
 });

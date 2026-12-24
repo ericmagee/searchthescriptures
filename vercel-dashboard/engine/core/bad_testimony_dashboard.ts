@@ -3211,10 +3211,26 @@ export function extractWordFormTargets(
   return { refs: [...refsByKey.values()], pairs: [...pairsByKey.values()] };
 }
 
+/** WALL-18242: `<ref> <number>, word <n>` head of a line for a word that stands more than once in its verse. */
+const REPEATED_WORD_FORM_HEAD_RE = /^(.+ [GH]\d+), word (\d+)(?= \(|:)/;
+
+/** Orders word-form lines as text, and repeated words of one verse by their place in the verse (3 before 11). */
+export function compareWordFormLines(a: string, b: string): number {
+  const ma = REPEATED_WORD_FORM_HEAD_RE.exec(a);
+  const mb = REPEATED_WORD_FORM_HEAD_RE.exec(b);
+  const byHead = (ma ? ma[1] : a).localeCompare(mb ? mb[1] : b);
+  if (byHead !== 0) return byHead;
+  const byPlace = (ma ? Number(ma[2]) : 0) - (mb ? Number(mb[2]) : 0);
+  return byPlace !== 0 ? byPlace : a.localeCompare(b);
+}
+
 /**
  * Circular Step Draft 5 (`97926f155` s3A): formats decoded word-form lines from `original_words`
  * rows using `formatWordFormLine` (`core/morph_decoder.ts`), e.g.:
  *   "Matthew 1:18 G4905: verb, second aorist, active, infinitive (V-2AAN)"
+ * WALL-18242: where the same number stands more than once in the verse, each place prints its own
+ * line with `word_position` and `transliteration` copied from the row, e.g.:
+ *   "Matthew 1:16 G1080, word 3 (egennhsen): verb, aorist, active, indicative, third person, singular (V-AAI-3S)"
  */
 export function buildWordFormLinesFromOriginalWords(
   pairs: WordFormTargetPair[],
@@ -3222,33 +3238,47 @@ export function buildWordFormLinesFromOriginalWords(
 ): string[] {
   if (!pairs.length || !owRows.length) return [];
   const morphsByKey = new Map<string, string[]>();
+  const placesByKey = new Map<string, Map<number, { translit: string; morph: string }>>();
   for (const row of owRows) {
     const book = e4lCanonDbBook(String(row?.book || '')) || String(row?.book || '').trim();
     const ch = Number(row?.chapter);
     const vs = Number(row?.verse);
     const sn = normUnnumberedStrong(row?.strongs_number);
     const morph = String(row?.morph || '').trim();
-    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !sn || !morph) continue;
+    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !sn) continue;
     const key = `${book} ${ch}:${vs}|${sn}`;
+    const place = Number(row?.word_position);
+    if (Number.isInteger(place) && place > 0) {
+      const places = placesByKey.get(key) || new Map<number, { translit: string; morph: string }>();
+      if (!places.has(place)) places.set(place, { translit: String(row?.transliteration || '').trim(), morph });
+      placesByKey.set(key, places);
+    }
+    if (!morph) continue;
     const arr = morphsByKey.get(key) || [];
     if (!arr.includes(morph)) arr.push(morph);
     morphsByKey.set(key, arr);
   }
   const outSet = new Set<string>();
   const out: string[] = [];
+  const push = (line: string | null) => {
+    if (line && !outSet.has(line)) {
+      outSet.add(line);
+      out.push(line);
+    }
+  };
   for (const p of pairs) {
     const key = `${p.ref.key}|${p.strongs_number}`;
-    const morphs = morphsByKey.get(key);
-    if (!morphs || morphs.length === 0) continue;
-    for (const m of morphs) {
-      const line = formatWordFormLine(p.ref.key, p.strongs_number, m);
-      if (line && !outSet.has(line)) {
-        outSet.add(line);
-        out.push(line);
+    const places = placesByKey.get(key);
+    if (places && places.size > 1) {
+      for (const [place, w] of places) {
+        const head = `${p.strongs_number}, word ${place}${w.translit ? ` (${w.translit})` : ''}`;
+        push(formatWordFormLine(p.ref.key, head, w.morph));
       }
+      continue;
     }
+    for (const m of morphsByKey.get(key) || []) push(formatWordFormLine(p.ref.key, p.strongs_number, m));
   }
-  return out.sort((a, b) => a.localeCompare(b));
+  return out.sort(compareWordFormLines);
 }
 
 /**
