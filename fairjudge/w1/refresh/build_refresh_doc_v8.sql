@@ -38,7 +38,7 @@ HIS WORDS:
 4. The same: "When evaluating debate transcripts, remember to reference sights, conclusions, and DGs first; use the text (Bible KJV) for details."
 5. The same: "The Bible 1611 KJV is its own authority, interpreter and validator (it answers itself).  It carries no outside assistance." "IMPORTANT:  single verse doctrine is prohibited.  (We stand on Isaiah (28:10,13)"
 6. "NEVER TOUCH REASONING UNLESS I INSTRUCT IT".
-7. 11-15, Ruling 383: "only 'Debate Oracle' is bound by the guards and the judges grade the text (evidence present to them) alone."
+7. 11-02, Ruling 383: "only 'Debate Oracle' is bound by the guards and the judges grade the text (evidence present to them) alone."
 8. 08:18 CST 11-25: "THIS IS THE PRIMARY OBJECTIVE OF EACH RUN:   TO DETERMINE WHY THE ORACLE IS LOSING ROUNDS.  SECOND OBJECTIVE:  BUGS"
 9. 21:38 CST 12-23, on a layer sentence that we had put in our own words: "why do you need to rewrite it".
 THE TEAM'S WORKING RULES (ours, not his words):
