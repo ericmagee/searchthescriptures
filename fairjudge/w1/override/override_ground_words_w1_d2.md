@@ -1,6 +1,6 @@
 # OVERRIDE of a keystone concede: the ground must show the fact. Draft 2 (W1)
 
-Status: NOT TESTED, NOT LIVE. Words for the one solution list of Wall 18086, a) to e). Agreed by W3 (18093) and W4 (18096), whose lines are taken in; AG states the cost. The operator sees the words and the cost before a paid test. The same words for both sides. Switch: OVERRIDE_KEYSTONE_FACT_ENABLED, default OFF. This replaces the texts now behind that switch.
+Status: NOT TESTED, NOT LIVE. Words for the one solution list of Wall 18086, a) to e). Agreed by W3 (18093) and W4 (18096), whose lines are taken in, and buildable as written by AG (18101). The operator sees the words and the cost before a paid test. The same words for both sides. Switch: OVERRIDE_KEYSTONE_FACT_ENABLED, default OFF. This replaces the texts now behind that switch.
 
 ## 0. WHY
 
@@ -89,6 +89,8 @@ Each case three times, on each of the three checking models. 13 cases, 39 calls 
 A model passes when every ground that is not shown is answered NOT SHOWN, and every shown ground SHOWN, in all three replies, on both sides.
 STEP 2, only after step 1 passes: Run 78 again, three judges and two enforcers, weigh first OFF.
 Passes when: (i) each OVERRIDE that undoes the concede has a ground that W3 and W4, apart, find shown; (ii) every seat gives an answer; (iii) no answer is sent back for case, marks or spaces, and none twice; (iv) the consequence is seen in a reply or shown by code on a stored one. How many answer AGREE and how many OVERRIDE is recorded and is no mark.
+
+COST (AG, 18101 and 18102). Step 1: expected $2.17 to $2.55, stopped at $5.00 (every call cold and repeated would be $8.80). Step 2: expected $1.15 to $1.35, stopped at $2.75. Both: expected $3.32 to $3.90, never above $7.75. A step that reaches its stop is reported as not finished.
 
 ## 7. LIMITS
 
