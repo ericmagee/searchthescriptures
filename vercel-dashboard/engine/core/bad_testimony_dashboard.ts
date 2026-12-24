@@ -113,7 +113,7 @@ export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
   return ORDER7_V2_SORT_SYSTEM_PROMPT
     .replace(
       'L4 field length MAX is 130 char.',
-      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. L4 field length MAX is 130 char.`,
+      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
     )
     .replace(
       '"l3":"...","l4":"<why, resting on at least two of the lower layers shown, or on the words of the fact where no row is laid>"}}]}',
@@ -126,7 +126,7 @@ export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean): strin
   return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT
     .replace(
       'L4 field length MAX is 130 char.',
-      `${ORDER7_LINKS_RULE_LINE} L4 field length MAX is 130 char.`,
+      `${ORDER7_LINKS_RULE_LINE} ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
     )
     .replace(
       '"l3":"...","l4":"<why',

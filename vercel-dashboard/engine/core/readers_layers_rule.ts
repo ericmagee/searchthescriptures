@@ -1,4 +1,5 @@
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
+import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 
 /**
  * Layers on every decision: readers' and enforcers' half (WALL-17360, WALL-17470, WALL-17475 C/D/E;
@@ -13,7 +14,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130 =
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
   'A layer marked NOT LAID has no link.\n' +
-  '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
+  `\`l4\`, your decision. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.\n` +
   'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote those words with their round tag. `l3` holds other words of the record, quoted with their round tag, or a supporting verse, whole. `links` holds one sentence for each. `l4` stands on both.\n' +
   'A decision without layers is recorded as a violation.';
 
@@ -28,7 +29,7 @@ export const READERS_ENFORCERS_LAYERS_RULE_130_NO_NOVERSE =
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
   'A layer marked NOT LAID has no link.\n' +
-  '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 130 char.\n' +
+  `\`l4\`, your decision. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.\n` +
   'A decision without layers is recorded as a violation.';
 
 export const JUDGE_L4_CHECKER_LINE = "A judge's L4 field length MAX is 240 char.";
@@ -67,7 +68,7 @@ export const GRANTS_LAYERS_FORM_LINE =
 /** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). */
 export function buildLayersSendBackPrompt(ids: string[]): string {
   return (
-    `These decisions came without their layers, or with an [L4] that stands on fewer than two lower layers: ${ids.join(', ')}. ` +
+    `These decisions came without their layers, or their layers do not meet this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}" The decisions are: ${ids.join(', ')}. ` +
     'Give `layers` for each, by its ID, in the same form, and nothing else. ' +
     'Do not add, change or take back a decision. Quote only what the record or the served sheet holds. ' +
     'Where you cannot give them, write NONE for that ID.'

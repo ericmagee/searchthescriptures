@@ -419,8 +419,8 @@ test('P100-1: exact Place 1 JUDGES_LAYERS_RULE_240 MD5, default-OFF invariance, 
   const md5 = crypto.createHash('md5').update(JUDGES_LAYERS_RULE_240, 'utf8').digest('hex');
   assert.equal(
     md5,
-    'ab7bd982d596b1acd162936d97c22268',
-    'JUDGES_LAYERS_RULE_240 must match verbatim layers_rule_w1_d4.md + WALL-17404 #2 l3 each-whole + WALL-17432 #3(a) NO VERSE removal',
+    '74c40a37d0c7bb1599bc130aaec136c2',
+    'JUDGES_LAYERS_RULE_240 must match verbatim layers_rule_w1_d4.md + WALL-17404 #2 + WALL-17432 #3(a) + 5e95ec08c Chapter 2 Lines Draft 2 Part A',
   );
   assert.ok(JUDGES_LAYERS_RULE_240.includes('`l3`, the supporting verses laid in the record, each whole;'));
   assert.ok(!JUDGES_LAYERS_RULE_240.includes('NO VERSE'), 'NO VERSE sentence must be absent from JUDGES_LAYERS_RULE_240');

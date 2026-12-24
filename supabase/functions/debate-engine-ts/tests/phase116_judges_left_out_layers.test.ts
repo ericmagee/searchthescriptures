@@ -350,7 +350,7 @@ test('JLL-1: default-OFF 0-byte diff + exact verbatim Place 1/Place 2 Draft 2 + 
     () => {
       assert.equal(judgesLeftOutLayersConsequenceEnabled(), false);
       const md5 = createHash('md5').update(JUDGES_LAYERS_RULE_240, 'utf8').digest('hex');
-      assert.equal(md5, 'ab7bd982d596b1acd162936d97c22268');
+      assert.equal(md5, '74c40a37d0c7bb1599bc130aaec136c2');
       assert.equal(getEffectiveJudgesLayersRule240(), JUDGES_LAYERS_RULE_240);
 
       const sbOff = buildJudgeLayersSendBackPrompt(

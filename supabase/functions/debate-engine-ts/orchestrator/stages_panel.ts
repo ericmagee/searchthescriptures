@@ -2969,7 +2969,7 @@ export function buildTempLayerStatementPrompt(
     '`l2`, the Hebrew or Greek of that verse as laid in the record, or NOT LAID;\n' +
     '`l3`, the supporting verses laid in the record on that verse, those the other side pressed it with included;\n' +
     '`links`, for each lower layer shown, one sentence: for MEETS, how the quoted answer agrees with that layer; for UNDERDETERMINED, what in that layer leaves the link open;\n' +
-    `\`l4\`, your decision. It stands on at least two of the lower layers. L4 field length MAX is ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} char.\n` +
+    `\`l4\`, your decision. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is ${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} char.\n` +
     'Your signed Commitment 8 governs: "An answer asserting an unfooted factual claim not given by the quoted rows read together grades MISSES (name the fact)." and "A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact."\n' +
     '`grade`: the grade is yours. Keep it or change it. A changed grade carries every field its own rule orders. A collision or link grade of yours that rests on a changed line may be changed in the same reply.\n\n' +
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no prose before or after):\n' +

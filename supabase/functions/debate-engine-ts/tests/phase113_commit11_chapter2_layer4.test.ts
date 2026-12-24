@@ -239,8 +239,8 @@ test('C11-3: Joined Commit 11+12 Ground (a) Draft 5 default-OFF switch, short sc
     else process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED = prevC12;
   }
 
-  // Short schema line JUDGES_LAYERS_RULE_240 stays MD5-locked (phase100 verbatim)
-  assert.equal(md5(JUDGES_LAYERS_RULE_240), 'ab7bd982d596b1acd162936d97c22268');
+  // JUDGES_LAYERS_RULE_240 stays MD5-locked (5e95ec08c Chapter 2 Lines Draft 2 Part A)
+  assert.equal(md5(JUDGES_LAYERS_RULE_240), '74c40a37d0c7bb1599bc130aaec136c2');
 
   // Plain Debater prompts & locked prompts/intake_prompts.ts stay 0-byte locked (Rulings 382/383)
   const plainBuilt = buildInitSystemPrompts({

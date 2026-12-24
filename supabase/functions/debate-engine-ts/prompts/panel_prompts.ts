@@ -1175,7 +1175,7 @@ export const JUDGES_LAYERS_RULE_240 =
   '`l2`, the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID;\n' +
   '`l3`, the supporting verses laid in the record, each whole;\n' +
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;\n' +
-  '`l4`, your decision. It stands on at least two of the lower layers. L4 field length MAX is 240 char.\n' +
+  `\`l4\`, your decision. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 240 char.\n` +
   'A decision without layers is sent back.';
 
 /** Verbatim line 5 of `JUDGES_LAYERS_RULE_240` (`WALL-17705 #4`, zero invented wording). */

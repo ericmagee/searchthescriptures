@@ -296,7 +296,7 @@ test('C10-1 & C10-2: Default OFF is 0-byte diff; Switch ON swaps exact verbatim 
   );
   assert.equal(
     buildLayersSendBackPrompt(['entries[0]', 'flags[1]']),
-    'These decisions came without their layers, or with an [L4] that stands on fewer than two lower layers: entries[0], flags[1]. Give `layers` for each, by its ID, in the same form, and nothing else. Do not add, change or take back a decision. Quote only what the record or the served sheet holds. Where you cannot give them, write NONE for that ID.',
+    'These decisions came without their layers, or their layers do not meet this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." The decisions are: entries[0], flags[1]. Give `layers` for each, by its ID, in the same form, and nothing else. Do not add, change or take back a decision. Quote only what the record or the served sheet holds. Where you cannot give them, write NONE for that ID.',
   );
 
   withSwitches(
