@@ -6,6 +6,7 @@ import {
   OVERRIDE_GROUND_NOT_CHECKED_LABEL,
   OVERRIDE_GROUND_NOT_SHOWN_LABEL,
   OVERRIDE_GROUND_SHOWN_LABEL,
+  OVERRIDE_SENDBACK_FAILED_LABEL,
   OVERRIDE_V2_CHECKING_MODEL_ORDER,
   OVERRIDE_V2_DRAFT2_RULE,
   OVERRIDE_V2_REPLY_FORM_FIELDS,
@@ -22,6 +23,7 @@ import {
   parseAndValidateOverrideGroundCheckReply,
   runOverrideGroundCheck,
   selectCheckingModelsForSeat,
+  toPlainEnglishV3Fault,
   validateConcedeAnswersVsAcknowledgment,
   validateKeystoneOverrideFormV2,
   type BadTestimonyDashboardState,
@@ -1014,6 +1016,276 @@ test('P136-5: End-to-end Section 4 & Section 5 across Judge, Central Enforcer, a
         ovAfter.bad_testimony_dashboard?.phase2_oversight_concede_not_entered?.[0].ground_status,
         OVERRIDE_GROUND_NOT_SHOWN_LABEL,
       );
+    },
+  );
+});
+
+test('P136-6 (#6318 regressions): FA08 fails without kjvTextByRef (rounds fallback) and on CE/Oversight; failed judge send-back on GROUND NOT SHOWN stamps HELD without dropping override; plain-English V3 labels', async () => {
+  await withEnv(
+    {
+      OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
+      JUDGES_LAYERS_RULE_ENABLED: 'true',
+      READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false',
+      LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
+      JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
+    },
+    async () => {
+      // 1. FA08 (Luke 1:32 words quoted under Acts 2:30) fails Section 2 even when kjvTextByRef is omitted (rounds fallback)
+      const fa08 = W3_FORM_FIXTURES.find(f => f.id === 'FA08')!;
+      const roundsOnly = {
+        CR1: `DECLARED CHAIN:\nD1: Seed.\nD2: Joseph is father.\n[L1] Matthew 1:18 "${W3_MATT_1_18}"\n[L3] Acts 2:30 "${W3_ACTS_2_30}"`,
+        DR1: `DECLARED CHAIN:\nC1: Holy Ghost.\nCK: No human father.\n${W3_ENTRY_ENTERED_LINE}`,
+      };
+      const offlineFa08 = validateKeystoneOverrideFormV2({
+        fact: fa08.fact,
+        ground: fa08.ground,
+        shown: fa08.shown,
+        expectedFacts: [W3_ENTRY_FACT],
+        enteredLines: [W3_ENTRY_ENTERED_LINE],
+        rounds: roundsOnly,
+      });
+      assert.equal(offlineFa08.valid, false, 'FA08 must fail Section 2 via rounds fallback when kjvTextByRef is omitted');
+      assert.ok(offlineFa08.defects.some(d => d.code === 'OVERRIDE_WORDS_NOT_IN_VERSE'));
+
+      // 2. FA08 fails Section 2 end-to-end on Central Enforcer & Final Oversight (sends back once, 0 Section 3 calls)
+      const state = makeOrder7State([W3_ENTRY_FACT]);
+      const checklist = makeChecklist();
+      const fa08Override: JudgeConcedeAnswer = {
+        id: 'CK',
+        answer: 'OVERRIDE',
+        fact: fa08.fact,
+        ground: 'ROW',
+        shown: fa08.shown,
+        lines: [W3_ENTRY_ENTERED_LINE],
+        layers: VALID_LAYERS,
+      };
+      const makeDbTransports = (handler: (req: LlmCallRequest) => string): OrchestratorTransports =>
+        ({
+          llm: {
+            call: async (req: LlmCallRequest): Promise<LlmCallResponse> => ({
+              text: handler(req),
+              prompt_tokens: 100,
+              completion_tokens: 50,
+              finish_reason: 'stop',
+            }),
+          },
+          db: {
+            readVersesByRefs: async () => [
+              { book: 'Acts', chapter: 2, verse: 30, text: W3_ACTS_2_30 },
+              { book: 'Matthew', chapter: 1, verse: 18, text: W3_MATT_1_18 },
+            ],
+            readOriginalWords: async () => [],
+            readLexiconWords: async () => [],
+          } as unknown as OrchestratorTransports['db'],
+        }) as unknown as OrchestratorTransports;
+
+      const ceCp = createInitialCheckpoint(
+        {
+          topic: 'Did Christ have a biological father?',
+          defender_profile: 'plain',
+          challenger_profile: 'plain',
+          panel_size: 3,
+          bad_testimony_dashboard: {
+            enabled: true,
+            partAEnabled: true,
+            partBEnabled: true,
+            acknowledgmentEnabled: true,
+            concedeByCountEnabled: true,
+            violationStatementsEnabled: false,
+            order7KeystoneConcedeEnabled: true,
+          },
+        } as DebateCheckpoint['request'],
+        'p136-fa08-ce',
+      );
+      ceCp.rounds = roundsOnly;
+      ceCp.canonical_checklist = checklist;
+      ceCp.bad_testimony_dashboard = JSON.parse(JSON.stringify(state));
+      ceCp.seats = {
+        defender: { seat: 'defender', api_model: 'anthropic/claude-sonnet-5.6', fam: 'anthropic', max_tokens: 16384 },
+        challenger: { seat: 'challenger', api_model: 'anthropic/claude-opus-5.6', fam: 'anthropic', max_tokens: 16384 },
+        synthesis: { seat: 'synthesis', api_model: 'anthropic/claude-sonnet-5.6', fam: 'anthropic', max_tokens: 16384 },
+        enforcer: { seat: 'enforcer', api_model: 'openai/gpt-6.2-sol', fam: 'openai', max_tokens: 32768 },
+        enforcer2: { seat: 'enforcer2', api_model: 'meta/muse-ember-1.1', fam: 'meta', max_tokens: 32768 },
+        panel: [],
+        alternates: [],
+      } as DebateCheckpoint['seats'];
+      ceCp.panel_judgments = [
+        {
+          seat: 'spark',
+          fam: 'meta',
+          api_model: 'meta/muse-spark-1.3',
+          role: 'panel',
+          raw_text: '',
+          verdict_tag: 'HELD',
+          framework_verdict: 'HELD',
+          defense_standing: 'SELF-SUPPORTED',
+          challenge_standing: 'SELF-SUPPORTED',
+          conceded_links: 0,
+          challenger_conceded_links: 0,
+          verdict_ledger: makeCleanLedger([]),
+          removed: false,
+          drv_items: [],
+          drv_uncured: 0,
+          cure_skipped_trial_only: true,
+          cure_llm_called: false,
+          fum_called: false,
+        },
+      ] as unknown as DebateCheckpoint['panel_judgments'];
+
+      const ceReqs: LlmCallRequest[] = [];
+      const ceAfter = await stageEnforcers(
+        ceCp,
+        makeDbTransports(req => {
+          ceReqs.push(req);
+          return JSON.stringify({ concede_answers: [fa08Override], items: [] });
+        }),
+      );
+      assert.equal(ceReqs.filter(r => r.stage.includes('OVERRIDE_CHECK')).length, 0, 'FA08 must fail Section 2 before Section 3 on CE');
+      assert.equal(ceReqs.filter(r => r.stage === 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK').length, 1);
+      assert.equal(ceAfter.bad_testimony_dashboard?.phase2_central_concede_answers?.length ?? 0, 0);
+      assert.equal(ceAfter.bad_testimony_dashboard?.phase2_central_concede_not_entered?.length, 1);
+
+      const ovCp = JSON.parse(JSON.stringify(ceCp)) as DebateCheckpoint;
+      ovCp.stage_cursor = 'SENDBACK_REREAD_GATE';
+      ovCp.central_enforcer_ref = {
+        items: [],
+        model: 'gpt-6.2-sol',
+        at: '2026-12-24T00:00:00.000Z',
+      } as DebateCheckpoint['central_enforcer_ref'];
+      const ovReqs: LlmCallRequest[] = [];
+      const ovAfter = await stageSendbackRereadGate(
+        ovCp,
+        makeDbTransports(req => {
+          ovReqs.push(req);
+          return JSON.stringify({ concede_answers: [fa08Override], decisions: [] });
+        }),
+      );
+      assert.equal(ovReqs.filter(r => r.stage.includes('OVERRIDE_CHECK')).length, 0, 'FA08 must fail Section 2 before Section 3 on Oversight');
+      assert.equal(ovReqs.filter(r => r.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK').length, 1);
+      assert.equal(ovAfter.bad_testimony_dashboard?.phase2_oversight_concede_answers?.length ?? 0, 0);
+      assert.equal(ovAfter.bad_testimony_dashboard?.phase2_oversight_concede_not_entered?.length, 1);
+
+      // 3. Failed Judge Step 2 send-back on Pass 1 GROUND NOT SHOWN -> clears override_ground_status, stamps HELD: SEND-BACK CALL FAILED, does NOT drop override (both violationStatementsEnabled=false and true)
+      for (const violEnabled of [false, true]) {
+        const groundNotShownOverride: JudgeConcedeAnswer = {
+          id: 'CK',
+          answer: 'OVERRIDE',
+          fact: W3_ENTRY_FACT,
+          ground: 'ROW',
+          shown: [
+            {
+              row: 'Matthew 1:18',
+              words: 'before they came together, she was found with child of the Holy Ghost.',
+              link: 'Shows virgin conception.',
+            },
+          ],
+          lines: [W3_ENTRY_ENTERED_LINE],
+          layers: VALID_LAYERS,
+          override_ground_status: OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+          override_ground_check: {
+            answer: 'NOT SHOWN',
+            needs: 'that Christ had no human father',
+            part: W3_ENTRY_FACT,
+            layers: {
+              l1: `Acts 2:30 "${W3_ACTS_2_30}"`,
+              l2: 'NOT LAID',
+              l3: `Matthew 1:18 "${W3_MATT_1_18}"`,
+              l4: 'Matthew 1:18 does not state Mary is of David.',
+            },
+            checker_seat: 'terra61',
+            checker_model: 'gpt-6.1-terra',
+            attempts: 1,
+          },
+        };
+        const failedSbCp = {
+          run_token: `p136-fail-sb-${violEnabled ? 'v3' : 'wf'}`,
+          topic: 'Did Christ have a biological father?',
+          request: {
+            bad_testimony_dashboard: {
+              enabled: true,
+              partAEnabled: true,
+              partBEnabled: true,
+              acknowledgmentEnabled: true,
+              concedeByCountEnabled: true,
+              violationStatementsEnabled: violEnabled,
+              order7KeystoneConcedeEnabled: true,
+            },
+          },
+          rounds: roundsOnly,
+          canonical_checklist: checklist,
+          bad_testimony_dashboard: JSON.parse(JSON.stringify(state)),
+          panel_judgments: [
+            {
+              seat: 'spark',
+              fam: 'meta',
+              api_model: 'meta/muse-spark-1.3',
+              role: 'panel',
+              raw_text: '',
+              verdict_tag: 'HELD',
+              framework_verdict: 'HELD',
+              defense_standing: 'SELF-SUPPORTED',
+              challenge_standing: 'SELF-SUPPORTED',
+              conceded_links: 0,
+              challenger_conceded_links: 0,
+              verdict_ledger: makeCleanLedger([groundNotShownOverride]),
+              step2_pending_defects: [
+                {
+                  item_id: 'CK',
+                  code: 'OVERRIDE_GROUND_NOT_SHOWN',
+                  phase2_part: 'B3',
+                  reason: 'Not shown',
+                },
+              ],
+              conversation_messages: [{ role: 'user', content: 'judge call 2' }],
+              removed: false,
+              drv_items: [],
+              drv_uncured: 0,
+              cure_skipped_trial_only: true,
+              cure_llm_called: false,
+              fum_called: false,
+            },
+          ],
+          enforcer_log: [],
+          call_costs: [],
+          stage_cursor: 'PANEL_STEP2_RETRY',
+        } as unknown as DebateCheckpoint;
+
+        const throwingTransports = {
+          llm: {
+            call: async (): Promise<LlmCallResponse> => {
+              throw new Error('simulated transport timeout');
+            },
+          },
+          db: {
+            readVersesByRefs: async () => [
+              { book: 'Acts', chapter: 2, verse: 30, text: W3_ACTS_2_30 },
+              { book: 'Matthew', chapter: 1, verse: 18, text: W3_MATT_1_18 },
+            ],
+            readOriginalWords: async () => [],
+            readLexiconWords: async () => [],
+          } as unknown as OrchestratorTransports['db'],
+        } as unknown as OrchestratorTransports;
+
+        const res = await runWaveBjStep2RetryInFreshStep(
+          failedSbCp,
+          failedSbCp.panel_judgments,
+          throwingTransports,
+          'PANEL_JUDGING',
+        );
+        const outSeat = res.updatedOutcomes[0];
+        const caOut = outSeat.verdict_ledger?.concede_answers?.[0];
+        assert.equal(outSeat.removed, false, `viol=${violEnabled}: judge vote stays as cast`);
+        assert.equal(caOut?.override_sendback_status, 'HELD_SENDBACK_FAILED', `viol=${violEnabled}: HELD_SENDBACK_FAILED stamped`);
+        assert.equal(caOut?.override_ground_status, undefined, `viol=${violEnabled}: GROUND NOT SHOWN cleared when send-back failed`);
+        assert.ok(caOut?.override_missing_fact_notice?.includes(OVERRIDE_SENDBACK_FAILED_LABEL));
+        assert.equal(outSeat.challenger_conceded_links, 0, `viol=${violEnabled}: override NOT dropped on failed send-back`);
+        assert.equal(outSeat.derived_outcome?.chal_keystone, 'STANDS', `viol=${violEnabled}: keystone stays STANDS`);
+      }
+
+      // 4. Plain-English V3 fault labels for OVERRIDE_FORM_V2_DEFECT & OVERRIDE_GROUND_NOT_SHOWN
+      assert.ok(toPlainEnglishV3Fault('OVERRIDE_FORM_V2_DEFECT').includes('ground, fact, or quoted words'));
+      assert.ok(toPlainEnglishV3Fault('OVERRIDE_GROUND_NOT_SHOWN').includes('do not show the named fact'));
     },
   );
 });

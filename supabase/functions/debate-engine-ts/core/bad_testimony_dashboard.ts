@@ -10208,6 +10208,10 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
       return 'an OVERRIDE of a keystone concede that quotes none of the three required grounds in its layers';
     case 'OVERRIDE_MISSING_FACT':
       return 'an OVERRIDE of a keystone concede that does not state the fact the entry names';
+    case 'OVERRIDE_FORM_V2_DEFECT':
+      return 'an OVERRIDE of a keystone concede that fails the required ground, fact, or quoted words form';
+    case 'OVERRIDE_GROUND_NOT_SHOWN':
+      return 'an OVERRIDE of a keystone concede whose quoted words do not show the named fact';
     case 'MISSING_CONCEDE_LAYERS':
       return 'missing four layers in its AGREE or OVERRIDE answer';
     case 'MISSING_LAYERS':

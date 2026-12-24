@@ -21,6 +21,7 @@ import {
 } from './panel_pipeline.ts';
 import {
   extractStatementRecordVerseRefs,
+  findVerseTextForRef,
   normalizeKjvWordsForSubstring,
   overrideFactMatchesEntryFacts,
   type FourLayers,
@@ -352,7 +353,9 @@ export function validateKeystoneOverrideFormV2(input: OverrideFormV2Input): {
         });
         continue;
       }
-      const verseText = lookupKjvText(primaryRef, input.kjvTextByRef);
+      const verseText =
+        lookupKjvText(primaryRef, input.kjvTextByRef) ||
+        findVerseTextForRef(primaryRef, input.rounds || {}, input.kjvTextByRef);
       if (verseText) {
         const normVerse = normalizeSection2Containment(verseText);
         const normWordsAlnum = normalizeKjvWordsForSubstring(wordsRaw);

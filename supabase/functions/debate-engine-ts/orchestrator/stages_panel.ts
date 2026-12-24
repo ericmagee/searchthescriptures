@@ -1528,6 +1528,9 @@ export async function hydrateWaveBjKjvMap(
       }
       for (const ca of ldg.concede_answers || []) {
         addTextRefs(ca.layers?.l1 || '');
+        if (overrideKeystoneFactEnabled() && Array.isArray(ca.shown)) {
+          for (const s of ca.shown) addTextRefs(s?.row || '');
+        }
       }
       for (const sa of ldg.statement_answers || []) {
         addTextRefs(sa.layers?.l1 || '');
@@ -1543,6 +1546,13 @@ export async function hydrateWaveBjKjvMap(
       for (const l of ldg.links || []) addTextRefs(l?.layers?.l1 || '');
       for (const ac of ldg.answer_checks || []) addTextRefs(ac?.layers?.l1 || '');
       for (const col of ldg.collisions || []) addTextRefs(col?.layers?.l1 || '');
+    }
+    if (overrideKeystoneFactEnabled()) {
+      for (const ca of ldg.concede_answers || []) {
+        if (Array.isArray(ca.shown)) {
+          for (const s of ca.shown) addTextRefs(s?.row || '');
+        }
+      }
     }
     if (hydrateWeighFirst) {
       for (const ac of ldg.answer_checks || []) {
@@ -1783,6 +1793,63 @@ function buildWaveBjSeatOutcome(
     ...(stmtMeta?.statement_retry_used ? { statement_retry_used: true } : {}),
     ...(stmtMeta?.statement_retry_raw_text ? { statement_retry_raw_text: stmtMeta.statement_retry_raw_text } : {}),
   };
+}
+
+async function hydrateOverrideShownKjvMap(
+  concedeAnswers: JudgeConcedeAnswer[] | null | undefined,
+  transports: OrchestratorTransports,
+): Promise<Record<string, string> | undefined> {
+  if (!overrideKeystoneFactEnabled() || !Array.isArray(concedeAnswers) || concedeAnswers.length === 0) {
+    return undefined;
+  }
+  const rawRefs: string[] = [];
+  for (const ca of concedeAnswers) {
+    if (!Array.isArray(ca?.shown)) continue;
+    for (const s of ca.shown) {
+      if (s?.row) rawRefs.push(s.row);
+    }
+  }
+  if (rawRefs.length === 0 || !transports?.db?.readVersesByRefs) return undefined;
+  const parsed = extractAllCanonicalKjvRefs(rawRefs.join('; '));
+  if (parsed.length === 0) return undefined;
+  try {
+    const rows = await transports.db.readVersesByRefs(parsed);
+    const out: Record<string, string> = {};
+    for (const r of rows || []) {
+      const bk = e4lCanonDbBook(String(r.book || '')) || String(r.book || '').trim();
+      if (!bk || !r.text) continue;
+      out[`${bk} ${r.chapter}:${r.verse}`] = String(r.text);
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function appendUnresolvedOverrideGroundNotShownDefects(
+  ledger: VerdictLedger,
+  defects: ConcedeAnswerDefect[],
+): ConcedeAnswerDefect[] {
+  if (!overrideKeystoneFactEnabled()) return defects;
+  const seen = new Set(defects.map(d => `${String(d.link_id || '').trim().toUpperCase()}:${d.code}`));
+  const out = [...defects];
+  for (const ca of ledger.concede_answers || []) {
+    if (
+      ca.answer === 'OVERRIDE' &&
+      ca.override_ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL
+    ) {
+      const id = String(ca.id || '').trim().toUpperCase();
+      if (!id || seen.has(`${id}:OVERRIDE_GROUND_NOT_SHOWN`)) continue;
+      seen.add(`${id}:OVERRIDE_GROUND_NOT_SHOWN`);
+      out.push({
+        link_id: id,
+        code: 'OVERRIDE_GROUND_NOT_SHOWN',
+        reason: ca.override_ground_check?.layers?.l4 || 'Override ground was ruled NOT SHOWN on Pass 1.',
+        ...(ca.override_ground_check ? { override_ground_check: ca.override_ground_check } : {}),
+      });
+    }
+  }
+  return out;
 }
 
 async function runOverrideV2GroundChecksForSeat(params: {
@@ -2764,6 +2831,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           dashCfg.concedeByCountEnabled &&
           (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0
         ) {
+          const priorShownKjv = await hydrateOverrideShownKjvMap(readableLedger.concede_answers, transports);
           const priorConcedeVal = validateConcedeAnswersVsAcknowledgment(
             readableLedger.concede_answers,
             cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
@@ -2773,9 +2841,12 @@ export async function runWaveBjStep2RetryInFreshStep(
             cp.bad_testimony_dashboard?.phase2_ledger,
             cp.bad_testimony_dashboard,
             'judge',
-            { rounds: cp.rounds },
+            { rounds: cp.rounds, kjvTextByRef: priorShownKjv },
           );
-          effectiveConcedeDefects = priorConcedeVal.defects;
+          effectiveConcedeDefects = appendUnresolvedOverrideGroundNotShownDefects(
+            readableLedger,
+            priorConcedeVal.defects,
+          );
         }
         stampJudgeOverrideMissingFactNotices(readableLedger, seatCfg.seat, effectiveConcedeDefects, sbCompleted);
         const reason = retryTruncatedReason
@@ -2837,6 +2908,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           dashCfg.concedeByCountEnabled &&
           (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0
         ) {
+          const priorShownKjv = await hydrateOverrideShownKjvMap(preservedLedger.concede_answers, transports);
           const priorConcedeVal = validateConcedeAnswersVsAcknowledgment(
             preservedLedger.concede_answers,
             cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
@@ -2846,9 +2918,13 @@ export async function runWaveBjStep2RetryInFreshStep(
             cp.bad_testimony_dashboard?.phase2_ledger,
             cp.bad_testimony_dashboard,
             'judge',
-            { rounds: cp.rounds },
+            { rounds: cp.rounds, kjvTextByRef: priorShownKjv },
           );
-          stampJudgeOverrideMissingFactNotices(preservedLedger, seatCfg.seat, priorConcedeVal.defects, false);
+          const allPriorDefects = appendUnresolvedOverrideGroundNotShownDefects(
+            preservedLedger,
+            priorConcedeVal.defects,
+          );
+          stampJudgeOverrideMissingFactNotices(preservedLedger, seatCfg.seat, allPriorDefects, false);
         }
         logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'weigh_first_lacks');
         logs.push({
@@ -4693,6 +4769,7 @@ async function runWaveBjCentralEnforcer(
         let ceSendbackReached = true;
         if (enteredConceded.length > 0) {
           const ceOverridePostureCache: OverridePostureTurnCache = new Map();
+          const ceShownKjv1 = await hydrateOverrideShownKjvMap(centralConcede, transports);
           let ceChk = validateConcedeAnswersVsAcknowledgment(
             centralConcede,
             null,
@@ -4700,7 +4777,7 @@ async function runWaveBjCentralEnforcer(
             updatedDashboard.phase2_ledger,
             updatedDashboard,
             'central_enforcer',
-            { rounds: cp.rounds },
+            { rounds: cp.rounds, kjvTextByRef: ceShownKjv1 },
           );
           const ceGroundDefects = await runOverrideV2GroundChecksForSeat({
             cp,
@@ -4712,6 +4789,7 @@ async function runWaveBjCentralEnforcer(
             answeringApiModel: enfSeat.api_model,
             role: 'central_enforcer',
             transports,
+            kjvMap: ceShownKjv1,
             costsOut: newCosts,
             postureCache: ceOverridePostureCache,
             stagePrefix: 'WAVE_BJ_CE_OVERRIDE_CHECK',
@@ -4790,6 +4868,7 @@ async function runWaveBjCentralEnforcer(
                   obj.concede_answers = Array.from(rawMap.values());
                 }
               }
+              const ceShownKjv2 = await hydrateOverrideShownKjvMap(centralConcede, transports);
               ceChk = validateConcedeAnswersVsAcknowledgment(
                 centralConcede,
                 null,
@@ -4797,7 +4876,7 @@ async function runWaveBjCentralEnforcer(
                 updatedDashboard.phase2_ledger,
                 updatedDashboard,
                 'central_enforcer',
-                { rounds: cp.rounds },
+                { rounds: cp.rounds, kjvTextByRef: ceShownKjv2 },
               );
               const ceSbGroundDefects = await runOverrideV2GroundChecksForSeat({
                 cp,
@@ -4809,6 +4888,7 @@ async function runWaveBjCentralEnforcer(
                 answeringApiModel: enfSeat.api_model,
                 role: 'central_enforcer',
                 transports,
+                kjvMap: ceShownKjv2,
                 costsOut: newCosts,
                 postureCache: ceOverridePostureCache,
                 stagePrefix: 'WAVE_BJ_CE_SB_OVERRIDE_CHECK',
@@ -6380,6 +6460,9 @@ async function runWaveBjOversightPhaseForOutcomes(
             ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
             : { valid: true, defects: [] as AcknowledgmentDefect[], missing_nums: [] as number[], same_reason_nums: [] as number[] };
           const ovOverridePostureCache: OverridePostureTurnCache = new Map();
+          const ovShownKjv1 = needOvConcedeCheck
+            ? await hydrateOverrideShownKjvMap(ovConcede, transports)
+            : undefined;
           let ovConcedeChk = needOvConcedeCheck
             ? validateConcedeAnswersVsAcknowledgment(
                 ovConcede,
@@ -6388,7 +6471,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 nextDash.phase2_ledger,
                 nextDash,
                 'final_oversight',
-                { rounds: cp.rounds },
+                { rounds: cp.rounds, kjvTextByRef: ovShownKjv1 },
               )
             : { valid: true, defects: [] as ConcedeAnswerDefect[] };
           if (needOvConcedeCheck) {
@@ -6402,6 +6485,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               answeringApiModel: oversightSeat.api_model,
               role: 'final_oversight',
               transports,
+              kjvMap: ovShownKjv1,
               costsOut: addedCosts,
               postureCache: ovOverridePostureCache,
               stagePrefix: 'WAVE_BJ_OV_OVERRIDE_CHECK',
@@ -6484,6 +6568,9 @@ async function runWaveBjOversightPhaseForOutcomes(
               ovAckChk = needOvAckCheck
                 ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
                 : ovAckChk;
+              const ovShownKjv2 = needOvConcedeCheck
+                ? await hydrateOverrideShownKjvMap(ovConcede, transports)
+                : undefined;
               ovConcedeChk = needOvConcedeCheck
                 ? validateConcedeAnswersVsAcknowledgment(
                     ovConcede,
@@ -6492,7 +6579,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                     nextDash.phase2_ledger,
                     nextDash,
                     'final_oversight',
-                    { rounds: cp.rounds },
+                    { rounds: cp.rounds, kjvTextByRef: ovShownKjv2 },
                   )
                 : ovConcedeChk;
               if (needOvConcedeCheck) {
@@ -6506,6 +6593,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                   answeringApiModel: oversightSeat.api_model,
                   role: 'final_oversight',
                   transports,
+                  kjvMap: ovShownKjv2,
                   costsOut: addedCosts,
                   postureCache: ovOverridePostureCache,
                   stagePrefix: 'WAVE_BJ_OV_SB_OVERRIDE_CHECK',
@@ -10598,6 +10686,10 @@ export async function stagePanelP6Audit(
         j.phase2_call1_ack ||
         j.verdict_ledger.dashboard_acknowledgment ||
         [];
+      const p6ShownKjv =
+        dashCfg.concedeByCountEnabled && enteredConceded.length > 0
+          ? await hydrateOverrideShownKjvMap(j.verdict_ledger.concede_answers, transports)
+          : undefined;
       const concedeVal =
         dashCfg.concedeByCountEnabled && enteredConceded.length > 0
           ? validateConcedeAnswersVsAcknowledgment(
@@ -10607,7 +10699,7 @@ export async function stagePanelP6Audit(
               cp.bad_testimony_dashboard?.phase2_ledger,
               cp.bad_testimony_dashboard,
               'judge',
-              { rounds: cp.rounds },
+              { rounds: cp.rounds, kjvTextByRef: p6ShownKjv },
             )
           : { valid: true, defects: [] };
 
@@ -11273,6 +11365,13 @@ async function applyV2ViolationReplyToSeat(
       );
     }
 
+    const v2ShownKjv =
+      dashCfg.concedeByCountEnabled && (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0
+        ? await hydrateOverrideShownKjvMap(
+            [...(j.verdict_ledger.concede_answers || []), ...chargedConcedes],
+            transports,
+          )
+        : undefined;
     for (const ca of chargedConcedes) {
       const idUp = normLinkTargetId(ca.id);
       tryAcceptUpdate(
@@ -11304,7 +11403,7 @@ async function applyV2ViolationReplyToSeat(
               cp.bad_testimony_dashboard?.phase2_ledger,
               cp.bad_testimony_dashboard,
               'judge',
-              { rounds: cp.rounds },
+              { rounds: cp.rounds, kjvTextByRef: v2ShownKjv },
             );
             if (cv.defects.some(d => normLinkTargetId(d.link_id) === idUp)) return false;
           }
@@ -17912,6 +18011,12 @@ export async function stageAltCure(
       const violMapAlt: Record<string, Phase2ViolationStatement[]> = {
         ...(cp.bad_testimony_dashboard?.phase2_judge_violations || {}),
       };
+      const altShownKjv = altDashCfg.concedeByCountEnabled
+        ? await hydrateOverrideShownKjvMap(
+            active.outcomes.flatMap(o => o.verdict_ledger?.concede_answers || []),
+            transports,
+          )
+        : undefined;
       const updatedOutcomes = active.outcomes.map(j => {
         if (j.removed || !j.verdict_ledger) return j;
         const sealedStmt =
@@ -17938,7 +18043,7 @@ export async function stageAltCure(
                 cp.bad_testimony_dashboard?.phase2_ledger,
                 cp.bad_testimony_dashboard,
                 'judge',
-                { rounds: cp.rounds },
+                { rounds: cp.rounds, kjvTextByRef: altShownKjv },
               )
             : { valid: true, defects: [] };
         const priorCall1Viols = (violMapAlt[j.seat] || j.phase2_violations || [])
