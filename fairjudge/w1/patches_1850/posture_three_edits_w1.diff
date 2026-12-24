@@ -18,26 +18,30 @@
        'i',
      ).test(txt)
    ) {
-@@ -124,8 +124,9 @@
+@@ -124,8 +124,13 @@
      }
    }
    if (messages.length > 0 && messages[0].role === 'system') {
 -    const sys = String(messages[0].content || '');
 -    return [{ ...messages[0], content: `${posturePrompt}\n\n${sys}` }, ...messages.slice(1)];
-+    // The Oracle's system text opens and closes with the operator's anchor: the unsigned posture is
-+    // served whole as its own turn right after it, never inside it.
++    // The Oracle's system text opens and closes with the operator's anchor, so a debater's unsigned
++    // posture is its own turn right after it. The writer's text has no closing anchor: it goes at its end.
++    if (posturePrompt === WRITER_POSTURE_PROMPT) {
++      const sys = String(messages[0].content || '');
++      return [{ ...messages[0], content: `${sys}\n\n${posturePrompt}` }, ...messages.slice(1)];
++    }
 +    return [messages[0], { role: 'user', content: posturePrompt }, ...messages.slice(1)];
    }
    return [{ role: 'system', content: posturePrompt }, ...messages];
  }
-@@ -153,7 +154,7 @@
+@@ -153,7 +158,7 @@
    if (exchange?.placed === true) return;
    const postureName = roleLabel === 'Synthesis Writer' ? 'Writer Posture' : 'Debater Posture';
    const note = exchange
 -    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full ${postureName} at system head.`
 -    : `${roleLabel} (${model}) had no signed posture exchange; prepended full ${postureName} at system head.`;
-+    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); served the full ${postureName} as its own turn after the system text.`
-+    : `${roleLabel} (${model}) had no signed posture exchange; served the full ${postureName} as its own turn after the system text.`;
++    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); served the full ${postureName} after the system text.`
++    : `${roleLabel} (${model}) had no signed posture exchange; served the full ${postureName} after the system text.`;
    if (!warnings.includes(note)) warnings.push(note);
  }
 --- a/supabase/functions/debate-engine-ts/tests/phase105_debater_synthesis_posture.test.ts
@@ -71,7 +75,7 @@
 -  assert.ok(synCall.messages[0].content.startsWith(`${WRITER_POSTURE_PROMPT}\n\n`), 'unsigned Writer prepends Text B at system head');
 +  assert.ok(!d1Call.messages[0].content.includes(DEBATER_POSTURE_PROMPT) && d1Call.messages[1].role === 'user' && d1Call.messages[1].content === DEBATER_POSTURE_PROMPT, 'unsigned Defender places Text A after the system text');
 +  assert.ok(!c1Call.messages[0].content.includes(DEBATER_POSTURE_PROMPT) && c1Call.messages[1].role === 'user' && c1Call.messages[1].content === DEBATER_POSTURE_PROMPT, 'unsigned Challenger places Text A after the system text');
-+  assert.ok(!synCall.messages[0].content.includes(WRITER_POSTURE_PROMPT) && synCall.messages[1].role === 'user' && synCall.messages[1].content === WRITER_POSTURE_PROMPT, 'unsigned Writer places Text B after the system text');
++  assert.ok(synCall.messages[0].content.endsWith(`\n\n${WRITER_POSTURE_PROMPT}`), 'unsigned Writer places Text B after the system text');
  
    // Idempotent on retry: calling injectDebaterPostureMessages / injectWriterPostureMessages twice never duplicates system head
    const retryDef = injectDebaterPostureMessages(d1Call.messages, cpRefused.debater_posture_exchanges?.defender);
@@ -95,25 +99,29 @@
        'i',
      ).test(txt)
    ) {
-@@ -124,8 +124,9 @@
+@@ -124,8 +124,13 @@
      }
    }
    if (messages.length > 0 && messages[0].role === 'system') {
 -    const sys = String(messages[0].content || '');
 -    return [{ ...messages[0], content: `${posturePrompt}\n\n${sys}` }, ...messages.slice(1)];
-+    // The Oracle's system text opens and closes with the operator's anchor: the unsigned posture is
-+    // served whole as its own turn right after it, never inside it.
++    // The Oracle's system text opens and closes with the operator's anchor, so a debater's unsigned
++    // posture is its own turn right after it. The writer's text has no closing anchor: it goes at its end.
++    if (posturePrompt === WRITER_POSTURE_PROMPT) {
++      const sys = String(messages[0].content || '');
++      return [{ ...messages[0], content: `${sys}\n\n${posturePrompt}` }, ...messages.slice(1)];
++    }
 +    return [messages[0], { role: 'user', content: posturePrompt }, ...messages.slice(1)];
    }
    return [{ role: 'system', content: posturePrompt }, ...messages];
  }
-@@ -153,7 +154,7 @@
+@@ -153,7 +158,7 @@
    if (exchange?.placed === true) return;
    const postureName = roleLabel === 'Synthesis Writer' ? 'Writer Posture' : 'Debater Posture';
    const note = exchange
 -    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); prepended full ${postureName} at system head.`
 -    : `${roleLabel} (${model}) had no signed posture exchange; prepended full ${postureName} at system head.`;
-+    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); served the full ${postureName} as its own turn after the system text.`
-+    : `${roleLabel} (${model}) had no signed posture exchange; served the full ${postureName} as its own turn after the system text.`;
++    ? `${roleLabel} (${model}) posture signing did not complete (status=${exchange.status || 'UNKNOWN'}${exchange.faults?.length ? `, faults=${exchange.faults.join('; ')}` : ''}); served the full ${postureName} after the system text.`
++    : `${roleLabel} (${model}) had no signed posture exchange; served the full ${postureName} after the system text.`;
    if (!warnings.includes(note)) warnings.push(note);
  }
