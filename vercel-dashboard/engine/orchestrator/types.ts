@@ -598,6 +598,14 @@ export interface DebateCheckpoint {
   enforcer_posture_exchanges?: Record<string, PostureExchange>;
   /** Reader Posture Draft 6 (`WALL-17342 #2`): isolated backup Dashboard reader posture exchange (`btd_backup` only). */
   reader_posture_exchanges?: Record<string, PostureExchange>;
+  /** Debater & Synthesis Writer Posture (`WALL-17467 #1`, `312be9ebf`): isolated signed posture exchanges (never mixed into `posture_accepted` or `conversation_history`). */
+  debater_posture_exchanges?: {
+    defender?: PostureExchange;
+    challenger?: PostureExchange;
+  };
+  synthesis_posture_exchange?: PostureExchange | null;
+  /** Stored warnings when Defender, Challenger, or Synthesis Writer did not sign posture (`WALL-17467 #1`). */
+  posture_warnings?: string[];
   seats: ResolvedSeats | null;
   arsenal: GuardedArsenalPayload | null;
   arsenal_raw?: ArsenalRawData | null;

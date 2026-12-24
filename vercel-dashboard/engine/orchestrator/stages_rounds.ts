@@ -65,6 +65,11 @@ import {
 } from '../core/round_audit.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
+  injectDebaterPostureMessages,
+  injectWriterPostureMessages,
+  recordRolePostureFallbackWarning,
+} from '../core/debater_posture.ts';
+import {
   auditMemberSynthesisLeaks,
   buildCloseEnforcerMessages,
   buildInitSystemPrompts,
@@ -2851,11 +2856,27 @@ export async function stageSingleRound(
     m => m && m.role !== 'system' && typeof m.content === 'string',
   );
   const sideHist = rawSideHist.slice(-8);
-  const callMessages: Array<{ role: string; content: string }> = [
-    { role: 'system', content: sysPrompt },
-    ...sideHist,
-    { role: 'user', content: userPrompt },
-  ];
+  const debPostureEx =
+    spec.side === 'defender'
+      ? cp.debater_posture_exchanges?.defender
+      : cp.debater_posture_exchanges?.challenger;
+  const roundPostureWarnings = [...(cp.posture_warnings || [])];
+  if (debPostureEx?.placed !== true) {
+    recordRolePostureFallbackWarning(
+      spec.side === 'defender' ? 'Defender' : 'Challenger',
+      debPostureEx,
+      seatCfg.api_model,
+      roundPostureWarnings,
+    );
+  }
+  const callMessages = injectDebaterPostureMessages(
+    [
+      { role: 'system', content: sysPrompt },
+      ...sideHist,
+      { role: 'user', content: userPrompt },
+    ],
+    debPostureEx,
+  );
 
   const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 8192);
   const res = await transports.llm.call({
@@ -3113,6 +3134,7 @@ export async function stageSingleRound(
         enforcer_state: roundAuditNotes.length
           ? { ...prevEnfForRetry, review_notes: [...prevEnfForRetry.review_notes, ...roundAuditNotes] }
           : cp.enforcer_state,
+        ...(roundPostureWarnings.length > 0 ? { posture_warnings: roundPostureWarnings } : {}),
         call_costs: callCosts,
         pending_round_retry: pendingRetry,
         stage_cursor: `ROUND_${roundKey}B` as StageId,
@@ -3168,6 +3190,7 @@ export async function stageSingleRound(
       ? { ...prevEnfState, review_notes: [...prevEnfState.review_notes, ...roundAuditNotes] }
       : cp.enforcer_state,
     ...(topicGateLogEntry ? { enforcer_log: [...(cp.enforcer_log || []), topicGateLogEntry] } : {}),
+    ...(roundPostureWarnings.length > 0 ? { posture_warnings: roundPostureWarnings } : {}),
     call_costs: callCosts,
     pending_round_retry: null,
     stage_cursor: spec.nextStage,
@@ -3352,8 +3375,22 @@ export async function stageSingleRoundRetry(
 
   const seatCfg = pending.side === 'defender' ? cp.seats.defender : cp.seats.challenger;
   const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 8192);
+  const retryDebPostureEx =
+    pending.side === 'defender'
+      ? cp.debater_posture_exchanges?.defender
+      : cp.debater_posture_exchanges?.challenger;
+  const retryPostureWarnings = [...(cp.posture_warnings || [])];
+  if (retryDebPostureEx?.placed !== true) {
+    recordRolePostureFallbackWarning(
+      pending.side === 'defender' ? 'Defender' : 'Challenger',
+      retryDebPostureEx,
+      seatCfg.api_model,
+      retryPostureWarnings,
+    );
+  }
+  const baseCallMessages = injectDebaterPostureMessages(pending.call_messages, retryDebPostureEx);
   const retryMsgs = [
-    ...pending.call_messages,
+    ...baseCallMessages,
     { role: 'assistant', content: pending.first_text },
     pending.retry_user_msg,
   ];
@@ -3577,6 +3614,7 @@ export async function stageSingleRoundRetry(
     l2_sheets: l2Sheets,
     round_records: roundRecords,
     conversation_history: updatedHist,
+    ...(retryPostureWarnings.length > 0 ? { posture_warnings: retryPostureWarnings } : {}),
     call_costs: callCosts,
     enforcer_state:
       postRetryNotes.length !== (cp.enforcer_state?.review_notes?.length || 0) ||
@@ -5542,6 +5580,24 @@ export async function stageSynthesis(
     dr4Notes: c4p.dr4_notes,
   });
 
+  const synthPostureEx = cp.synthesis_posture_exchange;
+  const synthPostureWarnings = [...(cp.posture_warnings || [])];
+  if (synthPostureEx?.placed !== true) {
+    recordRolePostureFallbackWarning(
+      'Synthesis Writer',
+      synthPostureEx,
+      synthSeat.api_model,
+      synthPostureWarnings,
+    );
+  }
+  const synthMessages = injectWriterPostureMessages(
+    [
+      { role: 'system', content: MEMBER_SYNTHESIS_SYS },
+      { role: 'user', content: userContent },
+    ],
+    synthPostureEx,
+  );
+
   const res = await transports.llm.call({
     stage: 'SYNTHESIS',
     seat: synthSeat.seat,
@@ -5549,10 +5605,7 @@ export async function stageSynthesis(
     model: synthSeat.api_model,
     max_tokens: Math.max(Number(synthSeat.max_tokens || 0), 20000),
     cache_key: `${cp.run_token}:synthesis:${synthSeat.seat}`,
-    messages: [
-      { role: 'system', content: MEMBER_SYNTHESIS_SYS },
-      { role: 'user', content: userContent },
-    ],
+    messages: synthMessages,
   });
 
   const synthText = sanitizeSynthesisDashes(res.text);
@@ -5596,6 +5649,7 @@ export async function stageSynthesis(
       ...prevEnfState,
       review_notes: [...prevEnfState.review_notes, ...synthChecks],
     },
+    ...(synthPostureWarnings.length > 0 ? { posture_warnings: synthPostureWarnings } : {}),
     call_costs: [
       ...cp.call_costs,
       toCallCostEntry('SYNTHESIS', synthSeat.seat, synthSeat.api_model, res),
