@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
@@ -61,7 +62,7 @@ export interface CanonicalLink {
 }
 
 export type MeaningRuling = 'AGREES' | 'RULED AGAINST' | 'UNFOOTED';
-export type WeighFirstLackLabel = 'ROWS NOT ANSWERED' | 'RULING AND GRADE DIFFER';
+export type WeighFirstLackLabel = 'ROWS NOT ANSWERED' | 'RULING AND GRADE DIFFER' | 'NO OTHER LINK NAMED';
 
 export interface LedgerMeaningEntry {
   side: LedgerSide;
@@ -551,6 +552,7 @@ export interface LedgerDefect {
     | 'WEIGH_FIRST_RULING_GRADE_DIFFER'
     | 'CIRCULAR_GROUND_NOT_QUOTED'
     | 'OVERRIDE_GROUND_NOT_SHOWN'
+    | 'OTHER_LINK_NOT_NAMED'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -2787,7 +2789,8 @@ export function isWeighFirstFormDefect(d: { code?: string } | null | undefined):
     c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' ||
     c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' ||
     c === 'CIRCULAR_GROUND_NOT_QUOTED' ||
-    c === 'OVERRIDE_GROUND_NOT_SHOWN'
+    c === 'OVERRIDE_GROUND_NOT_SHOWN' ||
+    c === 'OTHER_LINK_NOT_NAMED'
   );
 }
 
@@ -3292,6 +3295,7 @@ export function stampUnresolvedWeighFirstLacks(
     let label: WeighFirstLackLabel | null = null;
     if (d.code === 'WEIGH_FIRST_ROWS_NOT_ANSWERED') label = ROWS_NOT_ANSWERED_LABEL;
     else if (d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER') label = RULING_AND_GRADE_DIFFER_LABEL;
+    else if (d.code === 'OTHER_LINK_NOT_NAMED') label = NO_OTHER_LINK_NAMED;
     if (!label) continue;
     let set = lacksById.get(idUp);
     if (!set) {
@@ -3307,6 +3311,7 @@ export function stampUnresolvedWeighFirstLacks(
     const arr: WeighFirstLackLabel[] = [];
     if (set.has(ROWS_NOT_ANSWERED_LABEL)) arr.push(ROWS_NOT_ANSWERED_LABEL);
     if (set.has(RULING_AND_GRADE_DIFFER_LABEL)) arr.push(RULING_AND_GRADE_DIFFER_LABEL);
+    if (set.has(NO_OTHER_LINK_NAMED)) arr.push(NO_OTHER_LINK_NAMED);
     return arr;
   };
 
@@ -3595,6 +3600,7 @@ export function validateJudgeLedger(
     }
   }
 
+  defects.push(...openCollisionsWithoutOtherLink(ledger.collisions || [], checklist));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
@@ -3807,13 +3813,13 @@ export function validateJudgeLedger(
       const contradicted = decidingRefs.find(
         r =>
           ansBySideVerse.get(`${brokenSide}|${r}`) === 'MEETS' ||
-          undBySideVerse.has(`${brokenSide}|${r}`),
+          (!breakRuleSignedWordsEnabled() && undBySideVerse.has(`${brokenSide}|${r}`)),
       );
       if (contradicted) {
         defects.push({
           item_id: c.id,
           code: 'INTERNAL_CONTRADICTION',
-          reason: `${c.id} breaks ${brokenSide} on deciding verse ${contradicted}, which the same judge graded MEETS or UNDERDETERMINED for ${brokenSide}`,
+          reason: `${c.id} breaks ${brokenSide} on deciding verse ${contradicted}, which the same judge graded MEETS${breakRuleSignedWordsEnabled() ? '' : ' or UNDERDETERMINED'} for ${brokenSide}`,
         });
       }
     }
