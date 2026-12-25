@@ -1,6 +1,7 @@
 import { dataIntegrityEnabled } from './data_integrity.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
+import { bindsNoGrade } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -5996,6 +5997,7 @@ function renderWholeStatementsMarkdownLines(
       if (parts.length > 0) {
         out.push(`    ${parts.join(' | ')}`);
       }
+      if (e.circular_ground || e.ground_check) out.push(`    ${[e.fault, e.circular_ground, e.ground_check].filter(Boolean).join(' | ')}`);
     }
     const eiBlock = formatJudgeExitInterviewSection(j.exit_interview);
     if (eiBlock) {
@@ -10485,7 +10487,7 @@ export function findStatementVsGradePartings(
 
   const weakestBySide: Partial<Record<BadTestimonySide, JudgeStatementEntry>> = {};
   for (const pt of sealedStatement) {
-    if (pt.point === 'WEAKEST') weakestBySide[pt.side] = pt;
+    if (pt.point === 'WEAKEST') weakestBySide[pt.side] = bindsNoGrade(pt);
   }
 
   for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
@@ -10665,7 +10667,7 @@ export function checkJudgeCodeViolations(params: {
   const stmt = params.sealedStatement || params.ledger.statement || [];
   const weakestBySide: Partial<Record<BadTestimonySide, JudgeStatementEntry>> = {};
   for (const pt of stmt) {
-    if (pt.point === 'WEAKEST') weakestBySide[pt.side] = pt;
+    if (pt.point === 'WEAKEST') weakestBySide[pt.side] = bindsNoGrade(pt);
   }
 
   for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {

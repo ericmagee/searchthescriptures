@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GIVEN_AND_SUPPORT, INTEGRITY_GROUND_A, INTEGRITY_ROWS, NO_L2_FOR_APOCRYPHA, RESTS_ON_SPEC, blocksOfLink, integrityWords, standsUnder, wordStandsIn } from '../core/data_integrity.ts';
+import { GIVEN_AND_SUPPORT, INTEGRITY_GROUND_A, INTEGRITY_ROWS, NO_L2_FOR_APOCRYPHA, RESTS_ON_SPEC, integrityWords, standsUnder, wordStandsIn } from '../core/data_integrity.ts';
+import { blocksOfLink } from '../core/side_blocks.ts';
 import { LAYERS_STRUCTURE_RULE } from '../core/original_words.ts';
 import { buildPressedWitnessLedger } from '../core/panel_artifacts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -32,8 +33,9 @@ import { applyReadersLayersRule, applyReadersLayersRuleToSystemMessage } from '.
 
 const BUILD = 'LAYERS_DATA_INTEGRITY_ENABLED';
 const LAYERS = 'FOUR_LAYERS_REQUIRED_ENABLED';
-async function on(fn: () => unknown, set: Record<string, string> = { [BUILD]: 'true', [LAYERS]: 'true' }) {
-  const all = { [BUILD]: 'false', [LAYERS]: 'false', ...set };
+const CIRCULAR = 'CIRCULAR_GROUND_QUOTED_ENABLED';
+async function on(fn: () => unknown, set: Record<string, string> = { [BUILD]: 'true', [LAYERS]: 'true', [CIRCULAR]: 'true' }) {
+  const all = { [BUILD]: 'false', [LAYERS]: 'false', [CIRCULAR]: 'false', ...set };
   const prev = Object.fromEntries(Object.keys(all).map(k => [k, process.env[k]]));
   Object.assign(process.env, all);
   try {
