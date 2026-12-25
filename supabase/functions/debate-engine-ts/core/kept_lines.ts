@@ -183,6 +183,20 @@ export function isDeclaredLink(quote: string, claims: string[]): boolean {
   });
 }
 
+/**
+ * The keystone said again with words before or after it: the sentence holds, on end, a whole sentence of the keystone
+ * line or of a later line that said it again (Wall 18896 E 3), and brings no name that this line lacks. With a new name
+ * it may carry a step of its own, and it is asked.
+ */
+export function holdsAKeystoneSentence(quote: string, ke: Pick<BadTestimonyKeystoneGrantsEntry, 'keystone_line' | 'later_restated_keystone_lines'>): boolean {
+  const q = claimOf(quote);
+  return [ke.keystone_line, ...(ke.later_restated_keystone_lines || []).map(r => r.line)].some(l => {
+    const inLine = words(claimOf(l));
+    return claimOf(l).split(/[.;!?](?:\s|$)|[()]/).some(k =>
+      words(k).length >= 4 && content(k).length >= 2 && !oneDenies(q, k) && joined(q).includes(joined(k)) && names(quote).every(n => inLine.includes(n)));
+  });
+}
+
 const same = (a: string, b: string): boolean => Boolean(joined(a).trim()) && joined(a) === joined(b);
 
 export interface KeptLinesReading {
@@ -219,7 +233,7 @@ export function readKeptLines(params: {
     if (!a) continue;
     const line = a.round === last ? wholeLineOf(a, rounds) : null;
     if (!line) notes.push(`${side}: the sentence given as affirmed was not found in the last round; not added: "${a.words}"`);
-    else if (saysTheKeystone(a.words, keystone) || isDeclaredLink(a.words, params.linkClaims)) notes.push(`${side}: affirmed as its keystone or a declared link; not added: "${a.words}"`);
+    else if (saysTheKeystone(a.words, keystone) || holdsAKeystoneSentence(a.words, keystone) || isDeclaredLink(a.words, params.linkClaims)) notes.push(`${side}: affirmed as its keystone or a declared link; not added: "${a.words}"`);
     else if (!affirmed.some(x => x.words === line)) affirmed.push({ round: a.round, words: line });
   }
   if (c.needs !== 'YES' && d.needs !== 'YES') return none('NO_NEED', affirmed);

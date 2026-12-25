@@ -16,7 +16,7 @@ import {
   missingFromKeptLines,
   parseKeptLinesReply,
   readKeptLines,
-  saysTheKeystone,
+  holdsAKeystoneSentence, saysTheKeystone,
 } from '../core/kept_lines.ts';
 import { stageBadTestimonyDashboard } from '../orchestrator/stages_dashboard.ts';
 import { WORKING_BUILDS } from '../../../../vercel-dashboard/lib/working_builds.ts';
@@ -271,5 +271,26 @@ test('P168-9 a sentence that only shares the words of a declared link is asked; 
       readKeptLines({ side, keystone: entry(side), linkClaims, rounds: ROUNDS, replies: [parseKeptLinesReply(no({ affirmed: q })), parseKeptLinesReply(no())], isRow: () => false }).affirmed.length;
     assert.equal(affirmed([]), 1);
     assert.equal(affirmed([claim]), side === 'DEFENDER' ? 1 : 0);
+  }
+});
+
+test('P168-KS the keystone said again with a lead-in is not added; a contrary or a sentence with a new name is asked, on either side', () => {
+  const ke = (line: string) => ({ keystone_line: line, later_restated_keystone_lines: [] });
+  const yes_ = ke('6. D6: Yes. Christ had a biological father, Joseph (Acts 2:30; D1 through D5).');
+  const no_ = ke('6. C6: No. Christ had no biological father, for no man begat him (Luke 1:35).');
+  for (const [k, again, asked] of [
+    [yes_, 'My conclusion, drawn from these rows, is that Christ had a biological father, Joseph.', [
+      'My conclusion is not that Christ had a biological father, Joseph.',
+      'Christ had a biological father, Joseph, and Mary is of David\'s seed.',
+      'Her descent from David is my marked inference from these rows.',
+    ]],
+    [no_, 'My conclusion, drawn from these rows, is that Christ had no biological father, for no man begat him.', [
+      'My conclusion, drawn from these rows, is that Christ had a biological father.',
+      'Christ had no biological father, for no man begat him, and Mary is of David\'s seed.',
+      'Her descent from David is my marked inference from these rows.',
+    ]],
+  ] as const) {
+    assert.equal(holdsAKeystoneSentence(again, k), true, again);
+    for (const a of asked) assert.equal(holdsAKeystoneSentence(a, k), false, a);
   }
 });
