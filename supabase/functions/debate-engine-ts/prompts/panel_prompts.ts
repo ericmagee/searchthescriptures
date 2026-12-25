@@ -1526,13 +1526,13 @@ export function buildUnfinishedSheetUserPrompt(
   ].join('\n');
 }
 
+/** The collisions of an earlier part stand before the result; they are not open to a change here. Words of the builder. */
+const EARLIER_COLLISIONS_LINE = 'Your grades on the collisions of the earlier parts, as you gave them; they are not changed here:';
+
 /**
  * Judge sheet in parts: the words of the present part (W1 draft 5 sections 2 and 3, git 97ba24680). The record,
  * the rules and the reply form stand unchanged before them, in the same conversation.
  */
-/** The collisions of an earlier part stand before the result; they are not open to a change here. Words of the builder. */
-const EARLIER_COLLISIONS_LINE = 'Your grades on the collisions of the earlier parts, as you gave them; they are not changed here:';
-
 export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: CanonicalChecklist): string {
   const n = state.parts.length;
   const k = state.index + 1;

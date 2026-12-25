@@ -68,9 +68,13 @@ export const ENFORCERS_LAYERS_ENDING_CONSEQUENCE =
 export const GRANTS_LAYERS_FORM_LINE =
   'LAYERS: [L1] <verse whole, or NO VERSE and the quoted words of the record with their round tag> | [L2] <word, or NOT LAID> | [L3] <verses whole, or other quoted words of the record with their round tag> | [LINKS] L1: <the link from [L1] to your decision> L2: <the link from [L2] to your decision> L3: <the link from [L3] to your decision> | [L4] <your decision>';
 
-/** The answers of an enforcer that hold a `statement` beside their layers: an AGREE to a concede. An OVERRIDE has its own form. */
+/**
+ * The answers of a reader or enforcer that hold a `statement` beside their layers: an entry the second reader lets stand,
+ * and an AGREE to a concede. An OVERRIDE has its own form; a plain reading decides nothing (his ruling, Wall 19215).
+ */
 const needsStatement = (key: string, item: Record<string, unknown>): boolean =>
-  decisionStatementsEnabled() && key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE';
+  decisionStatementsEnabled() &&
+  (key === 'stands' || (key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE'));
 
 const itemAt = (obj: unknown, id: string): { key: string; item: Record<string, unknown> } | null => {
   const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
@@ -339,6 +343,13 @@ const EDITS: Record<ReadersLayersPlace, Array<[string, string]>> = {
 
 /** The rule and the field `statement` for the answers of `needsStatement`; the prompt unchanged where it asks for none. */
 function withStatementRule(prompt: string, place: ReadersLayersPlace): string {
+  if (place === 'P2') {
+    const line = 'Each objection carries layers, and so does each entry you let stand.\n';
+    const stands = `"stands":[{"step1_idx":<step1_idx>,${LY}}]`;
+    return prompt
+      .replace(line, () => `${line}In \`stands\`: ${READER_STATEMENT_RULE}\n`)
+      .replace(stands, () => `${stands.slice(0, -2)},${STATEMENT_FORM}}]`);
+  }
   if (place !== 'OVERSIGHT' && place !== 'CENTRAL_ENFORCER') return prompt;
   const anchor = `${JUDGE_L4_CHECKER_LINE}\n`;
   const field = `{"id":"D2",${LY},`;

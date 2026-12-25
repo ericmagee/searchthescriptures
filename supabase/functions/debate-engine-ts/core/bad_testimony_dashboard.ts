@@ -1,3 +1,4 @@
+import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
@@ -146,14 +147,15 @@ export const ORDER7_LINKS_RULE_LINE =
 
 export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
   if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
+  const statementsOn = decisionStatementsEnabled();
   return ORDER7_V2_SORT_SYSTEM_PROMPT
     .replace(
       'L4 field length MAX is 130 char.',
-      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
+      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.${statementsOn ? ` ${READER_STATEMENT_RULE}` : ''}`,
     )
     .replace(
       '"l3":"...","l4":"<why, resting on at least two of the lower layers shown, or on the words of the fact where no row is laid>"}}]}',
-      '"l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why, resting on at least two of the lower layers shown, or NOT LAID where no row is laid and fewer than two lower layers are shown>"},"note":"<where no row is laid and fewer than two lower layers are shown, the reason; otherwise NONE>"}]}',
+      '"l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why, resting on at least two of the lower layers shown, or NOT LAID where no row is laid and fewer than two lower layers are shown>"},' + (statementsOn ? `${STATEMENT_FORM},` : '') + '"note":"<where no row is laid and fewer than two lower layers are shown, the reason; otherwise NONE>"}]}',
     );
 }
 
@@ -1093,6 +1095,8 @@ export interface Order7FourLayers {
   l3: string;
   links?: Record<string, string> | string;
   l4: string;
+  /** How the layers lead to the sort (`decision_statements.ts`). */
+  statement?: string;
 }
 
 export type Order7SortVerdict = 'LINE' | 'STATED' | 'OTHER';
@@ -12311,7 +12315,7 @@ export function formatOrder7ReaderLayersLine(
   const l2 = cleanLayer(ly?.l2);
   const l3 = cleanLayer(ly?.l3);
   const l4 = cleanLayer(ly?.l4);
-  return `${label}: [L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}`;
+  return `${label}: [L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}${ly?.statement ? ` STATEMENT: ${ly.statement}` : ''}`;
 }
 
 export function buildUserPromptOrder7Sort(
@@ -12575,7 +12579,9 @@ export function classifyOrder7SortItemLayers(
   hasRowLaid: boolean,
 ): Order7SortLayerClass {
   if (!item) return 'NOT_ENTERED_NO_LAYERS';
-  if (hasValidOrder7Layers(item.layers, { allowNoRow: false })) return 'VALID_L4';
+  if (hasValidOrder7Layers(item.layers, { allowNoRow: false })) {
+    return decisionStatementsEnabled() && !item.layers.statement ? 'NOT_ENTERED_NO_LAYERS' : 'VALID_L4';
+  }
   if (hasRowLaid) return 'NOT_ENTERED_NO_LAYERS';
   return isOrder7SubstantiveText(item.note) ? 'NO_ROW_LAID' : 'NOT_ENTERED_NO_LAYERS';
 }
@@ -12664,7 +12670,7 @@ export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null |
       num,
       sort,
       person,
-      layers: parseOrder7LayersObj(rec.layers),
+      layers: withStatementOf(parseOrder7LayersObj(rec.layers), rec)!,
       ...(rawNote ? { note: rawNote } : {}),
     });
   }
