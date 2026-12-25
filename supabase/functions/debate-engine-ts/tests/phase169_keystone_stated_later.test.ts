@@ -64,15 +64,16 @@ const LAYERS = {
 const OATH = (id: string) => `[L4] The oath is kept: the child is of David's seed and is given David's throne. The oath concerns David's body, and ${id} leaves it whole.`;
 const STEP = 'STEP: the seed reaches the child -- ASSUMES: a thing not shown -- ROWS GIVE: Romans 1:3 "made of the seed of David according to the flesh"';
 
-async function live(grants: 'YES' | 'NO') {
+async function live(grants: 'YES' | 'NO', own: 'YES' | 'NO' = 'NO', lineOf: (id: string) => string = OATH) {
   const rounds: Record<string, string> = {
     CR1: '## DECLARED CHAIN\n1. D1: Mary is the mother of the child. [L1] Luke 1:34\n6. D6: Christ had no biological father: no man begat him. [L1] Luke 1:34',
     DR1: '## DECLARED CHAIN\n1. C1: Joseph is of the house of David. [L1] Romans 1:3\n6. C6: Yes, Christ had a biological father, Joseph of the house of David. [L1] Romans 1:3',
     CR2: 'I answer.', DR2: 'I answer.', CR3: 'I answer.', DR3: 'I answer.',
-    CR4: `${OATH('D6')}\n\n${STEP}\n\nNo man begat him, and that is my answer.`,
-    DR4: `${OATH('C6')}\n\n${STEP}\n\nYes, Christ had a biological father.`,
+    CR4: `${lineOf('D6')}\n\n${STEP}\n\nNo man begat him, and that is my answer.`,
+    DR4: `${lineOf('C6')}\n\n${STEP}\n\nYes, Christ had a biological father.`,
   };
   const asked: Record<string, string> = {};
+  const isLine = (q: string) => q === lineOf('D6') || q === lineOf('C6');
   const llm = {
     call: async (req: any) => {
       const last = req.messages.at(-1).content as string;
@@ -81,7 +82,7 @@ async function live(grants: 'YES' | 'NO') {
       else if (req.stage.startsWith('ORDER7_SORT')) text = JSON.stringify({ items: [...last.matchAll(/^FACT (\d+)\./gm)].map(m => ({ num: Number(m[1]), sort: 'LINE', person: 'Mary', layers: LAYERS })) });
       else {
         asked[req.stage] = last;
-        text = JSON.stringify({ items: [...last.matchAll(/^(\d+)\. \[((?:CR|DR)[1-4])\] "(.*)"$/gm)].map(m => ({ num: Number(m[1]), answer: 'NO', grants: m[3].includes('The oath is kept') ? grants : 'NO', fact: m[3].includes('The oath is kept') && grants === 'YES' ? 1 : null, line: `[${m[2]}] "${m[3]}"`, layers: LAYERS })) });
+        text = JSON.stringify({ items: [...last.matchAll(/^(\d+)\. \[((?:CR|DR)[1-4])\] "(.*)"$/gm)].map(m => ({ num: Number(m[1]), answer: isLine(m[3]) ? own : 'NO', grants: isLine(m[3]) ? grants : 'NO', fact: isLine(m[3]) && grants === 'YES' ? 1 : null, line: `[${m[2]}] "${m[3]}"`, layers: LAYERS })) });
       }
       return { text, finish_reason: 'stop', prompt_tokens: 1, completion_tokens: 1, cached_tokens: 0, cache_write_tokens: 0, call_cost: 0.001, latency_ms: 1 };
     },
@@ -125,4 +126,37 @@ test('P169-4 whole stage, each side: where both readers say that the oath line g
     assert.deepEqual(dash.order7_keystone![side]!.joined_lines.map(j => j.line), [OATH(id)]);
     assert.ok(page.includes(OATH(id)));
   }
+});
+
+// Wall 18804 C and 18806 A: a YES to the first question, "speaks against its own keystone in its own words".
+const READS = (id: string) => `None of them supplies a stated carrier for the link declared. The keystone's kept sentence still reads "${id === 'C6' ? 'Christ had no biological father' : 'Christ had a biological father'}".`;
+const GIVES_UP = (id: string) => `${OATH(id)} I withdraw ${id}.`;
+async function withOwnWords<T>(fn: () => Promise<T>): Promise<T> {
+  const was = process.env.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED;
+  process.env.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED = '1';
+  try { return await fn(); } finally {
+    if (was === undefined) delete process.env.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED;
+    else process.env.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED = was;
+  }
+}
+
+test('P169-5 whole stage, each side: a YES to the first question on a line off the page enters nothing where the line gives nothing up', async () => {
+  for (const lineOf of [READS, OATH]) {
+    const { dash, asked } = await withOwnWords(() => live('NO', 'YES', lineOf));
+    assert.deepEqual(dash.phase2_entered_conceded || [], []);
+    for (const [side, id] of [['DEFENDER', 'D6'], ['CHALLENGER', 'C6']] as const) {
+      const ke = dash.keystone_grants_entries!.find(k => k.side === side)!;
+      assert.deepEqual(ke.asked_off_page!.map(l => l.quote), [lineOf(id)]);
+      assert.ok(asked[`ORDER7_KEYSTONE_${side}_TERRA_C`].includes(lineOf(id)));
+      assert.deepEqual(dash.order7_keystone![side]!.joined_lines, []);
+    }
+  }
+});
+
+test('P169-6 whole stage, each side: the same line still enters by the other road, a grant with its fact', async () => {
+  const { dash } = await withOwnWords(() => live('YES', 'YES', READS));
+  assert.deepEqual(dash.phase2_entered_conceded!.map(e => e.side).sort(), ['CHALLENGER', 'DEFENDER']);
+  // And by the first question, where the line gives the keystone up in the side's own first person.
+  const up = (await withOwnWords(() => live('NO', 'YES', GIVES_UP))).dash;
+  assert.deepEqual(up.phase2_entered_conceded!.map(e => e.side).sort(), ['CHALLENGER', 'DEFENDER']);
 });
