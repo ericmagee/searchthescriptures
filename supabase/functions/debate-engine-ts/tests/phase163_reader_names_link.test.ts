@@ -79,15 +79,16 @@ test('RL-2: a step said again under another link goes to the link the reader nam
   });
 });
 
-test('RL-3: NONE is the last word, and a line under its own heading keeps that link with the other number beside it; both sides', () => {
+test('RL-3: a line under its own heading keeps that link, with the other number or NONE beside it, on both sides; without a heading NONE decides', () => {
   under(ON, () => {
     for (const [side, round, quote, own, other] of [
       ['DEFENDER', 'CR3', HEADED, 'D1', 'D2'],
       ['CHALLENGER', 'DR3', STEP, 'C1', 'C2'],
     ]) {
-      const e = enter(side, round, quote, other, other);
-      assert.deepEqual([e.link_id, e.link_said], [own, other], side);
-      assert.equal(enter(side, round, quote, 'NONE', 'NONE').link_id, null, side);
+      for (const said of [other, 'NONE']) {
+        const e = enter(side, round, quote, said, said);
+        assert.deepEqual([e.link_id, e.link_said], [own, said], side);
+      }
     }
     assert.equal(enter('CHALLENGER', 'DR1', STEP, 'NONE', 'NONE').link_id, null);
   });

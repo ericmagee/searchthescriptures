@@ -47,13 +47,13 @@ export function linkSaid(raw: unknown): string | null {
 }
 
 /**
- * The link of a line. NONE is the last word. A line that stands under its own heading keeps that link (W4, Wall 18690 D).
- * The Challenger's lines of Rounds 1 and 2 have no heading with the judges' numbers: there the number said decides.
+ * The link of a line. One that stands under its own heading keeps that link, for a number and for NONE (Wall 18694 B 1).
+ * The Challenger's lines of Rounds 1 and 2 have no heading with the judges' numbers: there the word of the reader decides, NONE too.
  */
 export function linkOf(side: string, round: string, said: string | null | undefined, found: string | null, list: CanonicalChecklist, rounds: Rounds): string | null {
   if (!readerNamesLinkEnabled() || !said || !String(rounds.DR3 || '').trim()) return found;
-  if (said === 'NONE') return null;
   if (found && !(side === 'CHALLENGER' && /^DR[12]$/.test(round))) return found;
+  if (said === 'NONE') return null;
   const own = side === 'DEFENDER' ? list.defender_links : list.challenger_links;
   return own.some(l => String(l.id).trim().toUpperCase() === said) ? said : found;
 }
