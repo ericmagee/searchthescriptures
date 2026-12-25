@@ -2013,6 +2013,26 @@ test('Slice (b) Test 13: B-6a/c V2 full ledger updates + no-op guard, B-8a/b/c O
   assert.equal(cpFixed.panel_judgments[0]?.verdict_ledger?.answer_checks?.find(a => a.id === 'V1')?.grade, 'MISSES');
   assert.equal(cpFixed.panel_judgments[0]?.verdict_ledger?.collisions?.find(c => c.id === 'P1')?.grade, 'DEFENDER_LINK_BROKEN');
 
+  // Taken back to UNDERDETERMINED, the words of the break go with it (Wall 18922 C).
+  const cpBack = makeV2Cp();
+  cpBack.panel_judgments[0].verdict_ledger = cpFixed.panel_judgments[0].verdict_ledger;
+  const { pressed_verse: _p, quoted_answer: _q, why_not_fit: _w, ...p1 } = cpFixed.panel_judgments[0].verdict_ledger!.collisions.find(c => c.id === 'P1')!;
+  assert.equal(_w, 'Misses Matthew 1:20.');
+  const taken = await stagePanelV2ViolationReply(cpBack, {
+    ...trRealFix,
+    llm: {
+      call: async () => ({
+        text: JSON.stringify({
+          violation_answers: [{ num: 2, answer: 'CORRECTED', words: 'P1 stays open.' }],
+          collisions: [{ ...p1, grade: 'UNDERDETERMINED', reason: 'Both links agree with the verse.', layers: { ...p1.layers, l4: 'Both links agree with the verse.' } }],
+        }),
+        ms: 2,
+      }),
+    } as any,
+  });
+  const open = taken.panel_judgments[0].verdict_ledger!.collisions.find(c => c.id === 'P1')!;
+  assert.deepEqual([open.grade, open.pressed_verse, open.quoted_answer, open.why_not_fit], ['UNDERDETERMINED', undefined, undefined, undefined]);
+
   // B-8b: formatJudgeRecordS7 MUST NOT count unreviewed P6 reading violations (oversight_verdict undefined/null)
   const unreviewedP6: Phase2ViolationStatement[] = [
     {

@@ -659,6 +659,21 @@ function normQuoteCompare(s: unknown): string {
     .trim();
 }
 
+const NON_CONCLUSION_SPLIT_RE = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
+
+/** What a side wrote in its four rounds outside its declared chain and position, made ready for the comparison of a quote. */
+function nonConclusionRounds(rounds: Record<string, string | null | undefined>, side: LedgerSide): string {
+  const own = side === 'DEFENDER' ? 'CR' : 'DR';
+  return normQuoteCompare(
+    [1, 2, 3, 4]
+      .map(n => String(rounds[`${own}${n}`] || ''))
+      .filter(Boolean)
+      .flatMap(raw => raw.split(NON_CONCLUSION_SPLIT_RE))
+      .filter(sec => !/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(sec.split(/\r?\n/, 1)[0] || ''))
+      .join('\n'),
+  );
+}
+
 function normVerseRef(s: unknown): string {
   return normalizeCanonicalKjvRef(s);
 }
@@ -3668,6 +3683,20 @@ export function validateJudgeLedger(
         });
       }
     }
+    // The answer that is graded is the graded side's own: the other side's words neither meet nor miss for it (Wall 18922 B).
+    // A round tag before the quote is no part of it; one within it can be the side's own.
+    const given = String(ac.quoted_answer || '');
+    const quoted = [given.replace(/^\s*[[(]?\s*(?:CR|DR)[1-4]\s*[\])]?\s*[:\-]?/i, ''), stripRoundTagForQuoteMatch(given)].map(normQuoteCompare);
+    if (quoted[1] && !/^(?:none|no answer|n a)$/.test(quoted[1])) {
+      const own = nonConclusionRounds(rounds, ac.side);
+      if (own && !quoted.some(q => own.includes(q))) {
+        defects.push({
+          item_id: ac.id,
+          code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
+          reason: `${ac.id} quoted_answer is not found verbatim in ${ac.side}'s non-conclusion rounds`,
+        });
+      }
+    }
     if (checkWeighFirst) {
       defects.push(
         ...validateWeighFirstAnswerCheck(ac, ledger.collisions || [], rounds, checklist, opts?.kjvTextByRef),
@@ -3699,8 +3728,6 @@ export function validateJudgeLedger(
       unfootedLinks.add(`${l.side}|${l.id.toUpperCase()}`);
     }
   }
-
-  const nonConclSplitRe = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
   for (const c of ledger.collisions || []) {
     if (checkWeighFirst) {
@@ -3822,14 +3849,8 @@ export function validateJudgeLedger(
             });
           }
         } else {
-          const sideRoundKeys = brokenSide === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
-          const nonConclusionText = sideRoundKeys
-            .map(rk => String(rounds[rk] || ''))
-            .filter(Boolean)
-            .flatMap(raw => raw.split(nonConclSplitRe))
-            .filter(sec => !/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(sec.split(/\r?\n/, 1)[0] || ''))
-            .join('\n');
-          if (nonConclusionText.trim() && !normQuoteCompare(nonConclusionText).includes(qNorm)) {
+          const nonConclusionText = nonConclusionRounds(rounds, brokenSide);
+          if (nonConclusionText && !nonConclusionText.includes(qNorm)) {
             defects.push({
               item_id: c.id,
               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
@@ -6674,8 +6695,8 @@ export function applyTempLayerStatementReply(params: {
             delete col.rows_answered;
           }
           delete col.weigh_first_lacks;
-          const weighFirstOn = judgesWeighFirstOverrideEnabled();
-          if (!weighFirstOn || normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') {
+          // The words of a break go with it (Wall 18922 C).
+          if (normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') {
             if (item.pressed_verse) col.pressed_verse = item.pressed_verse;
             if (!qCheck.isNone && qCheck.cleanedQuote) col.quoted_answer = qCheck.cleanedQuote;
             if (item.why_not_fit) col.why_not_fit = item.why_not_fit;
@@ -6834,8 +6855,7 @@ export function applyTempLayerStatementReply(params: {
       delete targetCol.rows_answered;
     }
     delete targetCol.weigh_first_lacks;
-    const weighFirstOn = judgesWeighFirstOverrideEnabled();
-    if (!weighFirstOn || normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') {
+    if (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') {
       if (cc.pressed_verse) targetCol.pressed_verse = cc.pressed_verse;
       if (cc.quoted_answer) {
         const cleanedCcQuote = stripRoundTagForQuoteMatch(cc.quoted_answer);

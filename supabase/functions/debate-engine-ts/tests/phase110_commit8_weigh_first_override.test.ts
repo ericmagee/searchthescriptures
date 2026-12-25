@@ -1916,7 +1916,7 @@ test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check lai
     assert.ok(defOn.laid_verses.includes('2 Samuel 7:12'), 'F-A switch ON: Defender press line [L3] row is read');
     assert.ok(chalOn.laid_verses.includes('Luke 1:34'), 'F-A switch ON: Challenger press line [L3] row is read');
 
-    // --- F-B: applyTempLayerStatementReply keeps break fields on UNDERDETERMINED when switch OFF (both sides, direct + coupled) ---
+    // --- F-B: applyTempLayerStatementReply clears the break fields on UNDERDETERMINED (both sides, direct + coupled), whatever the switch says (Wall 18922 C) ---
     const makeBaseLedger = (): VerdictLedger => ({
       links: [
         { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
@@ -2038,7 +2038,7 @@ test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check lai
       },
     };
 
-    // Switch OFF: pressed_verse, quoted_answer, why_not_fit MUST remain preserved on all 4 downgraded collisions
+    // Switch OFF: the same (until Wall 18922 C the words of the break stayed under the changed grade)
     delete process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
     delete process.env.JUDGES_LAYERS_RULE_ENABLED;
     const resOff = applyTempLayerStatementReply({
@@ -2053,9 +2053,9 @@ test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check lai
     for (const id of ['P1', 'P2', 'P3', 'P4']) {
       const c = resOff.ledger.collisions.find(x => x.id === id)!;
       assert.equal(c.grade, 'UNDERDETERMINED', `F-B OFF ${id} grade changed`);
-      assert.ok(c.pressed_verse, `F-B OFF ${id} must preserve pressed_verse like live d22cc7e2e`);
-      assert.ok(c.quoted_answer, `F-B OFF ${id} must preserve quoted_answer like live d22cc7e2e`);
-      assert.ok(c.why_not_fit, `F-B OFF ${id} must preserve why_not_fit like live d22cc7e2e`);
+      assert.equal(c.pressed_verse, undefined, `F-B OFF ${id} clears stale pressed_verse`);
+      assert.equal(c.quoted_answer, undefined, `F-B OFF ${id} clears stale quoted_answer`);
+      assert.equal(c.why_not_fit, undefined, `F-B OFF ${id} clears stale why_not_fit`);
     }
 
     // Switch ON: pressed_verse, quoted_answer, why_not_fit MUST be cleared on all 4 downgraded collisions

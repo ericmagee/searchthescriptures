@@ -513,7 +513,7 @@ async function main(): Promise<void> {
       ],
       answer_checks: [
         { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:20', grade: 'MISSES', quoted_answer: 'Ek states origin', layers: GOOD_4L_MT20 },
-        { id: 'V2', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MISSES', quoted_answer: 'not till', layers: GOOD_4L_MT20 },
+        { id: 'V2', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MISSES', quoted_answer: 'Ek states origin', layers: GOOD_4L_MT20 },
         { id: 'V8', side: 'CHALLENGER', verse: 'Hebrews 7:14', grade: 'MEETS' },
       ],
       collisions: [
