@@ -23,6 +23,7 @@ import {
   mergeLastWordsReply,
   type LastWordsTable,
 } from '../core/last_words.ts';
+import { withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   appendDashboardBlockToUserMessages,
@@ -6094,21 +6095,27 @@ export async function runWaveBjReconPhaseForOutcomes(
     maxTokens: number;
   }> = [];
   const partBBlock = formatDashboardPartBBlock(cp.bad_testimony_dashboard);
+  const withdrawnItems = withdrawnAnswerItems(cp.rounds, cp.canonical_checklist);
   let totalItemsSent = 0;
   let madeLlmCalls = false;
 
   await Promise.all(
     seated.map(async j => {
       const diffs = diffsBySeat.get(j.seat) || [];
+      const withdrawn = withdrawnItems.flatMap(item => {
+        const grade = j.verdict_ledger!.collisions.find(c => c.id.trim().toUpperCase() === item.item_id.toUpperCase())?.grade;
+        const sent = diffs.some(d => d.item_id.trim().toUpperCase() === item.item_id.toUpperCase());
+        return grade && (grade as string) !== 'UNREADABLE' && !sent ? [{ ...item, judge_grade: grade as string }] : [];
+      });
       const dualAlarm = Boolean(j.derived_outcome?.dual_self_supported_alarm);
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       threadsBySeat.set(j.seat, baseThread);
-      if (!transports || (diffs.length === 0 && !dualAlarm && !partBBlock)) {
+      if (!transports || (diffs.length === 0 && withdrawn.length === 0 && !dualAlarm && !partBBlock)) {
         repliesBySeat[j.seat] = [];
         return;
       }
       madeLlmCalls = true;
-      totalItemsSent += diffs.length + (dualAlarm ? 1 : 0);
+      totalItemsSent += diffs.length + withdrawn.length + (dualAlarm ? 1 : 0);
       const seatCfg = findSeatConfig(cp, j.seat) || {
         seat: j.seat,
         fam: j.fam,
@@ -6120,7 +6127,7 @@ export async function runWaveBjReconPhaseForOutcomes(
       const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm, phase2Notice, undefined, {
         defense: j.derived_outcome?.defense_standing || j.defense_standing,
         challenge: j.derived_outcome?.challenge_standing || j.challenge_standing,
-      }, ref.last_words);
+      }, ref.last_words, withdrawn);
       const msgs = appendDashboardPartBToUserMessages(
         [...baseThread, { role: 'user', content: userPrompt }],
         cp.bad_testimony_dashboard,
@@ -6152,6 +6159,7 @@ export async function runWaveBjReconPhaseForOutcomes(
         });
         const obj = parseWaveBjJsonObject(res.text);
         const diffById = new Map(diffs.map(d => [d.item_id.trim().toUpperCase(), d]));
+        const withdrawnById = new Map(withdrawn.map(w => [w.item_id.toUpperCase(), w]));
         let usedWholeLedgerFallback = false;
         let parsedReplies: ReconsiderationReply[] = [];
         if (Array.isArray(obj?.replies)) {
@@ -6161,16 +6169,19 @@ export async function runWaveBjReconPhaseForOutcomes(
               const o = x as Record<string, unknown>;
               const itemId = String(o.item_id || '').trim();
               const diffMatch = diffById.get(itemId.toUpperCase());
-              const rawNg = o.new_grade ? String(o.new_grade).trim() : '';
+              const own = withdrawnById.get(itemId.toUpperCase());
+              const rawNg = o.new_grade ? String(o.new_grade).trim() : own?.judge_grade || '';
               const normNg = rawNg
                 ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
+                  (own ? normalizeWaveBjGradeByKind('collision', rawNg) : null) ||
                   rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
                 : undefined;
               const parsedMeanings = parseMeaningsField(o.meanings);
               const parsedRowsAns = parseRowsAnsweredField(o.rows_answered);
               return {
                 item_id: itemId,
-                action: String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
+                action: own || String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
+                ...(own ? { own_grade: true } : {}),
                 ...(normNg ? { new_grade: normNg } : {}),
                 ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
                 ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
@@ -6278,15 +6289,16 @@ export async function runWaveBjReconPhaseForOutcomes(
         }
         repliesBySeat[j.seat] = parsedReplies;
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
-        const missingIds = diffs.map(d => d.item_id).filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
+        const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
+        const missingIds = askedIds.filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
         const reconStatus =
-          parsedReplies.length === 0 && (diffs.length > 0 || dualAlarm)
+          parsedReplies.length === 0 && (askedIds.length > 0 || dualAlarm)
             ? 'UNPARSEABLE'
             : missingIds.length > 0
               ? 'PARTIAL_REPLY'
               : 'REPLIED';
         const reconNote =
-          `Parsed ${parsedReplies.length}/${diffs.length} structured reconsideration replies` +
+          `Parsed ${parsedReplies.length}/${askedIds.length} structured reconsideration replies` +
           (usedWholeLedgerFallback ? ' (B3 whole-ledger diff-restricted fallback)' : '') +
           (missingIds.length > 0 ? `; missing=[${missingIds.join(',')}]` : '');
         const sentReconUserContent = msgs[msgs.length - 1]?.content || userPrompt;
@@ -6298,8 +6310,26 @@ export async function runWaveBjReconPhaseForOutcomes(
               : sentReconUserContent.slice(0, 4000);
         const reconPromptFullMd5 =
           sentReconUserContent.length > loggedReconPrompt.length ? md5Hex(sentReconUserContent) : null;
+        for (const w of withdrawn) {
+          const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === w.item_id.toUpperCase());
+          const given = resolveValidatedReconAcceptGrade(r, undefined);
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'E-WITHDRAWN-ANSWER',
+            item: w.item_id,
+            cure_status: given ? (given === w.judge_grade ? 'SAME_GRADE' : 'NEW_GRADE') : 'MISSING',
+            cure_reason: given
+              ? `${w.judge_grade} -> ${given}`
+              : `MISSING: ${r ? 'the reply shows no layers or no grade of a collision' : 'no reply'}; the sheet is unchanged (${w.judge_grade})`,
+            at: new Date().toISOString(),
+          });
+        }
         const reconItemLabel =
-          diffs.map(d => d.item_id).join(',') ||
+          askedIds.join(',') ||
           (dualAlarm ? 'RULING-176-ALARM' : 'BAD-TESTIMONY-PART-B');
         addedLogs.push({
           run_token: cp.run_token,
@@ -6328,7 +6358,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           kind: 'sendback',
           rule: 'E-RECON',
           item:
-            diffs.map(d => d.item_id).join(',') ||
+            [...diffs, ...withdrawn].map(d => d.item_id).join(',') ||
             (dualAlarm ? 'RULING-176-ALARM' : 'BAD-TESTIMONY-PART-B'),
           cure_status: 'ERROR',
           cure_reason: `Reconsideration error (prior grades stand): ${msg.slice(0, 240)}`,

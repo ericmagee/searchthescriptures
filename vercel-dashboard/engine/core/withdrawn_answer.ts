@@ -1,0 +1,122 @@
+/**
+ * The withdrawn answer at the collision (Wall 18906 A 6, 18909, 18911, plan 18990). Where a side withdrew, in quoted
+ * words, the answer it had laid under a verse pressed at a collision, each judge is asked again at that collision
+ * before its vote is final. One rule for both sides. Code finds the case and prints it; it gives and changes no grade.
+ */
+import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
+
+type Rounds = Record<string, string | null | undefined>;
+
+export function withdrawnAnswerEnabled(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return /^(?:1|true|yes|on)$/i.test(String(env?.WITHDRAWN_ANSWER_AT_COLLISION_ENABLED ?? '').trim());
+}
+
+export interface WithdrawnAnswerItem {
+  item_id: string;
+  side: LedgerSide;
+  link: string | null;
+  /** The press lines of the checklist at this collision. */
+  presses: Array<{ verse: string; means: string }>;
+  /** The side's last block that held the withdrawn words, whole. */
+  answer: { round: string; text: string };
+  /** The withdrawal with the rest of its section: what the side says still stands is read beside it. */
+  withdrawal: { round: string; text: string };
+  /** What the side lays on the same verse in the round of the withdrawal (Wall 18993, W4). */
+  new_answers: string[];
+}
+
+/** The item as one judge gets it, with that judge's own grade. */
+export type AskedWithdrawnAnswer = WithdrawnAnswerItem & { judge_grade: string };
+
+/** The sentence on the reply, word for word (Wall 18996 A, final at 18997 A). */
+export const WITHDRAWN_ANSWER_REPLY =
+  'This item is your own to grade. Under WITHDRAWN stand the words in which this side takes back a part or the whole of the answer under THE LAST ANSWER. Weigh this collision again by Commitment 7, with that withdrawal in the record, and give in `new_grade` your own grade for it, the same as on your sheet or another. `layers.l1` to `layers.l4` and their links are filled in alike for either.';
+
+const QUOTE = /["\u201C]([^"\u201C\u201D]+)["\u201D]/g;
+const plain = (s: string): string =>
+  s.replace(/\[[CD]R[1-4]\]/gi, ' ').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+const refsOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => r.key).filter(Boolean);
+const WITHDRAWS = /^(?:(?:CURED|WITHDRAWN|and|so|therefore)[:,]?\s+)?I\s+(?:also\s+|now\s+|therefore\s+)?withdraw\b/i;
+const REFUSED = /\b(?:nothing|not|never|refuse[ds]?|cannot|none)\b|n['\u2019]t\b/i;
+
+/**
+ * The words that a paragraph withdraws: the quotes in the sentence that withdraws, the quote that is the whole sentence
+ * before "I withdraw it", and the list after a closing colon. A sentence that denies withdraws nothing.
+ */
+export function wordsWithdrawn(paragraph: string, next = ''): string[] {
+  const quotes: string[] = [];
+  const masked = paragraph
+    .replace(/\*+/g, '')
+    .replace(QUOTE, (_m, q: string) => `\u0001${quotes.push(q) - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`);
+  const sentences = masked.split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(x => x.trim()).filter(Boolean);
+  const inside = (x: string): string[] => [...x.matchAll(/\u0001(\d+)\u0002/g)].map(m => quotes[Number(m[1])]);
+  const out = sentences.flatMap((x, i) => {
+    if (!WITHDRAWS.test(x) || REFUSED.test(x)) return [];
+    const own = inside(x);
+    const before = sentences[i - 1] || '';
+    if (/\bwithdraw\s+(?:it|this|that|them)\b/i.test(x) && /^(?:\[[CD]R[1-4]\]\s*)?\u0001\d+\u0002\.?$/.test(before)) own.push(...inside(before));
+    if (/:$/.test(x) && i === sentences.length - 1 && /^\s*[-*\u2022]\s/.test(next)) own.push(...[...next.matchAll(QUOTE)].map(m => m[1]));
+    return own;
+  });
+  return out.filter(q => plain(q).split(' ').length >= 5);
+}
+
+const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*\s_]*\[L1\]))/i;
+
+/** The verses a block takes up: those of its head line and of its [L1]. */
+const headVerses = (block: string): string[] => {
+  const lines = block.trim().split('\n');
+  return refsOf([lines[0], ...lines.slice(1).filter(l => /\[L1\]/i.test(l))].join('\n'));
+};
+
+/** One item for each collision, the latest withdrawal first. Quoted words of the other side are not a side's own. */
+export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalChecklist | null | undefined): WithdrawnAnswerItem[] {
+  if (!withdrawnAnswerEnabled() || !checklist) return [];
+  const items: WithdrawnAnswerItem[] = [];
+  const found = (['DEFENDER', 'CHALLENGER'] as const).flatMap(side => {
+    const tag = side === 'DEFENDER' ? 'CR' : 'DR';
+    return [4, 3, 2].flatMap(n => {
+      const paras = String(rounds[`${tag}${n}`] || '').split(/\n\s*\n/);
+      return paras.flatMap((para, i) => {
+        const words = wordsWithdrawn(para, paras[i + 1]);
+        if (words.length === 0) return [];
+        const rest = paras.slice(i + 1);
+        const end = rest.findIndex(p => /^\s*(?:#{1,6}\s|-{3,}\s*$)/.test(p));
+        return [{ side, tag, n, words, text: [para, ...(end < 0 ? rest : rest.slice(0, end))].join('\n\n').trim() }];
+      });
+    });
+  });
+  for (const c of checklist.collisions || []) {
+    const verses = (c.verses?.length ? c.verses : [c.verse]).flatMap(refsOf);
+    for (const w of found) {
+      if (w.side !== c.target_side || items.some(x => x.item_id === c.id)) continue;
+      let answer: WithdrawnAnswerItem['answer'] | null = null;
+      let under: string[] = [];
+      for (let k = w.n - 1; k >= 1 && !answer; k--) {
+        const blocks = String(rounds[`${w.tag}${k}`] || '').split(BLOCK_START);
+        const at = blocks.filter(b => headVerses(b).some(r => verses.includes(r)) && w.words.some(q => ` ${plain(b)} `.includes(` ${plain(q)} `)));
+        if (at.length === 0) continue;
+        answer = { round: `${w.tag}${k}`, text: at[at.length - 1].trim() };
+        under = headVerses(answer.text).filter(r => verses.includes(r));
+      }
+      if (!answer) continue;
+      items.push({
+        item_id: c.id,
+        side: c.target_side,
+        link: c.target_side === 'DEFENDER' ? c.def_link : c.chal_link,
+        presses: (checklist.pressed_verses || [])
+          .filter(v => v.side === c.target_side && refsOf(v.verse).some(r => verses.includes(r)))
+          .map(v => ({ verse: v.verse, means: v.means })),
+        answer,
+        withdrawal: { round: `${w.tag}${w.n}`, text: w.text },
+        new_answers: String(rounds[`${w.tag}${w.n}`] || '')
+          .split(BLOCK_START)
+          .filter(b => b.trim().includes('\n') && headVerses(b).some(r => under.includes(r)) && !b.includes(w.text))
+          .map(b => b.trim()),
+      });
+    }
+  }
+  return items;
+}

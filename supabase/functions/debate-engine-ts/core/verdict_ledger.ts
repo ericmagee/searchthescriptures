@@ -608,6 +608,8 @@ export interface ReconsiderationReply {
   missed_half?: string;
   layers?: FourLayers;
   reason?: string;
+  /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
+  own_grade?: boolean;
 }
 
 export interface OversightFinalDecision {
@@ -5060,6 +5062,9 @@ export function resolveValidatedReconAcceptGrade(
   reply: ReconsiderationReply | undefined,
   refItem: EnforcerReferenceItem | undefined,
 ): string | null {
+  if (reply?.own_grade) {
+    return hasFourValidLayers(reply.layers) ? normalizeWaveBjGradeByKind('collision', reply.new_grade) : null;
+  }
   if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
   if (!hasFourValidLayers(reply.layers)) return null;
   const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
@@ -5250,7 +5255,7 @@ export function applyReconsiderationAndOversight(
       return 'NOOP_REFUSED';
     }
     const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
-    if (c && targetGrade !== c.grade) {
+    if (c && (targetGrade !== c.grade || r.own_grade)) {
       c.grade = targetGrade as CollisionGrade;
       c.layers = r.layers;
       if (r.meanings && r.meanings.length > 0) {
@@ -5293,7 +5298,9 @@ export function applyReconsiderationAndOversight(
     const idKey = String(r.item_id || '').trim().toUpperCase();
     if (!idKey || seenIds.has(idKey)) continue; // 1 reply per item ID (prevents TS58 Spark double-write)
     seenIds.add(idKey);
-    const refItem = refById.get(idKey);
+    const refItem: EnforcerReferenceItem | undefined = r.own_grade
+      ? { id: idKey, kind: 'collision', grade: '', layers: {}, reason: '' }
+      : refById.get(idKey);
     if (!refItem) continue;
 
     // Layerless / malformed reply is refused and prior grade stands
