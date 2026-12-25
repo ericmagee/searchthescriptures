@@ -536,6 +536,8 @@ export interface DeriveSeatOptions {
   cfo_sides?: string[] | null;
   entered_conceded_links?: EnteredConcededLinkRef[] | null;
   concede_answers?: JudgeConcedeAnswer[] | null;
+  /** The keystone links of the checklist, so that a conceded keystone is known where the sheet leaves its link out. */
+  keystone_ids?: string[] | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -4148,6 +4150,15 @@ export function deriveSeatOutcome(
     if (ec.side === 'DEFENDER') enteredConcededDef.add(id);
     else if (ec.side === 'CHALLENGER') enteredConcededChal.add(id);
   }
+  const keystoneIds = new Set((opts?.keystone_ids || []).map(id => id.trim().toUpperCase()));
+  /** Whether the keystone of the side stands conceded by the entry alone, whatever links the sheet holds. */
+  const keystoneConceded = (side: LedgerSide): boolean =>
+    (opts?.entered_conceded_links || []).some(ec => {
+      const id = String(ec.id || '').trim().toUpperCase();
+      const isKeystone =
+        ec.source === 'KEYSTONE_SELF_CONCEDE' || (ec.page_line_nums?.length ?? 0) > 0 || id === 'CK' || keystoneIds.has(id);
+      return ec.side === side && standing.has(id) && isKeystone;
+    });
 
   const computeSide = (
     side: LedgerSide,
@@ -4243,7 +4254,7 @@ export function deriveSeatOutcome(
     }
   }
   const keystone: 'STANDS' | 'BROKEN' =
-    cfoDef || (keystoneId !== '' && (brokenDef.has(keystoneId) || defCalc.concededSet.has(keystoneId)))
+    cfoDef || keystoneConceded('DEFENDER') || (keystoneId !== '' && (brokenDef.has(keystoneId) || defCalc.concededSet.has(keystoneId)))
       ? 'BROKEN'
       : 'STANDS';
 
@@ -4253,8 +4264,9 @@ export function deriveSeatOutcome(
   const chalKeystoneId =
     chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() || '';
   const chalKeystoneBroken =
-    chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId));
-  const chal_keystone: 'STANDS' | 'BROKEN' | undefined = chalKeystoneId
+    keystoneConceded('CHALLENGER') ||
+    (chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId)));
+  const chal_keystone: 'STANDS' | 'BROKEN' | undefined = chalKeystoneId || chalKeystoneBroken
     ? cfoChal || chalKeystoneBroken
       ? 'BROKEN'
       : 'STANDS'
@@ -8591,7 +8603,11 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     notCountedLine = `NOT COUNTED: ${blocking.length} RULINGS WITHOUT LAYERS: ${sideParts.join(' | ')}`;
   }
 
-  const derived = deriveSeatOutcome(working, params.deriveOpts);
+  // The answers of the sheet as it now stands: an OVERRIDE that was just marked not entered lifts nothing.
+  const derived = deriveSeatOutcome(
+    working,
+    params.deriveOpts ? { ...params.deriveOpts, concede_answers: working.concede_answers } : undefined,
+  );
   return {
     ledger: working,
     derived,

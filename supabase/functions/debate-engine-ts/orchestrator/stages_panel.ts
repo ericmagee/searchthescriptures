@@ -1767,17 +1767,20 @@ function buildWaveBjDeriveSeatOptions(
 ): DeriveSeatOptions {
   const cfo_sides = collectWaveBjCfoSides(cp);
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  if (!cfg.concedeByCountEnabled) {
+  if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {
     return { cfo_sides };
   }
   const entered = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
   if (entered.length === 0) {
     return { cfo_sides };
   }
+  const checklist = cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null);
+  const links = [...(checklist?.defender_links || []), ...(checklist?.challenger_links || [])];
   return {
     cfo_sides,
     entered_conceded_links: withFacts(entered, cp.bad_testimony_dashboard),
     concede_answers: ledger?.concede_answers || [],
+    keystone_ids: links.filter(l => l.is_keystone).map(l => l.id),
   };
 }
 
@@ -1880,7 +1883,8 @@ export async function parseAndValidateWaveBjPass1(
   | { mode: 'wave_bj'; ok: true; outcome: JudgeSeatOutcome; logs: EnforcerLogEntry[] }
   | { mode: 'wave_bj'; ok: false; outcome: JudgeSeatOutcome; reason: string; logs: EnforcerLogEntry[] }
 > {
-  if (isLegacyMockJudgeReply(rawReply)) {
+  // A reply in prose answers no entered concede, so where one is entered it is read as a sheet that could not be read.
+  if (isLegacyMockJudgeReply(rawReply) && !(cp.bad_testimony_dashboard?.phase2_entered_conceded || []).length) {
     return { mode: 'legacy' };
   }
   const t0 = Date.now();
@@ -3260,7 +3264,7 @@ export async function runWaveBjStatementRetryForOutcomes(
       }
       if (preVal.valid) {
         const updatedLedger: VerdictLedger = { ...j.verdict_ledger, statement: preVal.entries };
-        const derived = j.derived_outcome || deriveSeatOutcome(updatedLedger, { cfo_sides: collectWaveBjCfoSides(cp) });
+        const derived = j.derived_outcome || deriveSeatOutcome(updatedLedger, buildWaveBjDeriveSeatOptions(cp, updatedLedger));
         return {
           ...j,
           raw_text: renderLedgerMarkdown(j.seat, updatedLedger, derived),
@@ -3388,7 +3392,7 @@ export async function runWaveBjStatementRetryForOutcomes(
         ...j.verdict_ledger,
         ...(finalStmt.length > 0 ? { statement: finalStmt } : {}),
       };
-      const derived = j.derived_outcome || deriveSeatOutcome(updatedLedger, { cfo_sides: collectWaveBjCfoSides(cp) });
+      const derived = j.derived_outcome || deriveSeatOutcome(updatedLedger, buildWaveBjDeriveSeatOptions(cp, updatedLedger));
       // CRITICAL (`WALL-16719` Requirement 2 + `S-e`): NEVER set `removed: true` and NEVER alter any grade;
       // re-render `raw_text` so the stored judgment carries the whole updated `THE STATEMENT`.
       return {
