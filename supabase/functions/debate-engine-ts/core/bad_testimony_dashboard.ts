@@ -9843,12 +9843,14 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
   for (const s of Object.values(state.order7_keystone || {})) for (const l of s?.added_lines || []) maxPartANum = Math.max(maxPartANum, l.num);
 
   let nextNum = maxPartANum + 1;
-  const btEntries = (state.phase2_ledger || []).filter(
+  const charged = (state.phase2_ledger || []).filter(
     e =>
       e.status !== 'ANSWERED' &&
       e.status !== 'CORRECTED_BY_SIDE' &&
       e.status !== 'DISPUTED',
   );
+  // A line questioned after the last round counts nothing, and its side had no turn to answer: the judges are not asked on it.
+  const btEntries = charged.filter(e => e.status !== 'NOT_SHOWN');
   const rawNotStated = [
     ...(state.facts_marked_not_stated || []),
     ...((state.facts_marked_not_stated && state.facts_marked_not_stated.length > 0)
@@ -9873,7 +9875,8 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
       btBySide[side].push({ pageNum, entry: e });
       btPageNumByLedgerNum.set(e.num, pageNum);
     }
-    const sideBtNormQuotes = sideBt.map(e => normalizeOverlapText(`${e.quote} ${e.card?.establishment || ''}`));
+    // The left out line still keeps its fact from being listed below as a second charge.
+    const sideBtNormQuotes = charged.filter(e => e.side === side).map(e => normalizeOverlapText(`${e.quote} ${e.card?.establishment || ''}`));
     const seenFacts = new Set<string>();
     for (const raw of rawNotStated) {
       const trimmed = String(raw || '').trim();
@@ -11710,6 +11713,10 @@ function roundKeyToRoundNum(rk: BadTestimonyRoundKey): number {
   return m ? Number(m[1]) : 1;
 }
 
+/** Words of Wall 18842 B, for the saved report. */
+export const NOT_SHOWN_REPORT_LINE =
+  'This line was questioned after the last round. The side had no turn to answer it, and nothing is counted for it.';
+
 function formatStudentSideAction(entry: Phase2LedgerEntry): string {
   const rq = entry.response_quote ? ` ("${entry.response_quote}")` : '';
   switch (entry.status) {
@@ -12061,6 +12068,9 @@ export function buildStudentBadTestimonyReportJson(
     } else if (disputed) {
       secondLine = 'DISPUTED';
       faultLine = null;
+    } else if (entry.status === 'NOT_SHOWN') {
+      secondLine = NOT_SHOWN_REPORT_LINE;
+      faultLine = null;
     } else if (judgesDisagreed) {
       secondLine = `It was entered as: "${classPhrase}" The judges did not agree.`;
       faultLine = secondLine;
@@ -12112,6 +12122,12 @@ export function buildStudentBadTestimonyReportJson(
   const readingNotes = (state.phase2_reading_notes || [])
     .map(n => String(n || '').trim())
     .filter(Boolean);
+  if (Array.isArray(state.phase2_ledger)) {
+    for (const [side, label] of [['DEFENDER', 'Defender'], ['CHALLENGER', 'Challenger']] as const) {
+      const late = ledger.filter(e => e.side === side && e.status === 'NOT_SHOWN').length;
+      readingNotes.push(`${label}, lines questioned after the last round and not shown to the judges: ${late}`);
+    }
+  } else readingNotes.push('lines questioned after the last round: not counted, this debate holds no ledger');
   const unnumberedAdded = Array.isArray(state.unnumbered_l2_added)
     ? state.unnumbered_l2_added.filter(x => x && String(x.strongs_number || '').trim())
     : [];
