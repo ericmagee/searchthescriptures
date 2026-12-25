@@ -15,7 +15,7 @@ import {
   whyChecksRefuse,
   onlyTheFinalAnswer,
 } from './circular_checks.ts';
-import { enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
+import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
 import { bindsNoGrade } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
@@ -10458,6 +10458,9 @@ export function validateConcedeAnswersVsAcknowledgment(
         const a = resolveAckForEntry(se.num, se.quote);
         if (a && a.against === 'YES' && !conflictNums.includes(a.num)) conflictNums.push(a.num);
       }
+      // A keystone conceded by count and by its side's own words is held against both kinds of lines (Wall 18628 B).
+      const ownWordNums = concededByBoth(ec) ? ec.page_line_nums!.filter(n => ackByNum.get(n)?.against === 'YES') : [];
+      for (const n of ownWordNums) if (!conflictNums.includes(n)) conflictNums.push(n);
       // If judge did NOT answer NO on enough lines to bring count <= 2 (or answered YES on the overridden line)
       if (conflictNums.length > 0) {
         let remainingYesCount = 0;
@@ -10465,7 +10468,7 @@ export function validateConcedeAnswersVsAcknowledgment(
           const a = resolveAckForEntry(se.num, se.quote);
           if (!a || a.against === 'YES') remainingYesCount += se.count;
         }
-        if (ec.source === 'KEYSTONE_SELF_CONCEDE' || remainingYesCount > 2) {
+        if (ec.source === 'KEYSTONE_SELF_CONCEDE' || ownWordNums.length > 0 || remainingYesCount > 2) {
           defects.push({
             link_id: idUp,
             code: 'OVERRIDE_CONFLICTS_WITH_ACK_YES',
@@ -10473,7 +10476,7 @@ export function validateConcedeAnswersVsAcknowledgment(
           });
         }
       }
-    } else if (ans.answer === 'AGREE' && ec.source !== 'KEYSTONE_SELF_CONCEDE' && sideEntries.length > 0) {
+    } else if (ans.answer === 'AGREE' && ec.source !== 'KEYSTONE_SELF_CONCEDE' && !concededByBoth(ec) && sideEntries.length > 0) {
       // AGREE on a sheet whose own NO entries bring the count to two or fewer -> conflict (#16)
       let remainingCount = 0;
       let anyNoEntry = false;

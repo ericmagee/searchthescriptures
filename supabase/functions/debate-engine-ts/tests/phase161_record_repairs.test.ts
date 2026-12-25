@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { checkJudgeCodeViolations, extractDashboardSignOffFromReply, findStatementVsGradePartings } from '../core/bad_testimony_dashboard.ts';
+import { checkJudgeCodeViolations, extractDashboardSignOffFromReply, findStatementVsGradePartings, validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_dashboard.ts';
 import { latestWithdrawalOf, storedAnswerNums, withdrawalLine, withoutChargesNotAsked } from '../core/record_repairs.ts';
 
 const SIDES = [
@@ -118,4 +118,27 @@ test('RR-4: a charge Final Oversight was not asked for is NOT ASKED; one it was 
     assert.deepEqual(withoutChargesNotAsked(rec(['CHARGE 44']), null), rec(['CHARGE 44']));
   });
   withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'false', () => assert.deepEqual(withoutChargesNotAsked(rec(['CHARGE 44']), [5]), rec(['CHARGE 44'])));
+});
+
+test('RR-5: a keystone conceded by count and by its own words is held against both kinds of lines', () => {
+  const l = { l1: 'Acts 2:30 "x"', l2: 'G3751 x', l3: 'Luke 1:42 "x"', links: { l1: 'a b c', l2: 'a b c', l3: 'a b c' }, l4: 'z' };
+  for (const { side, p } of SIDES) {
+    const row = { num: 37, side, link_id: `${p}5`, count: 3, status: 'WITHDRAWN', quote: 'a counted line', round: `${p === 'D' ? 'CR' : 'DR'}3`, class: 'CLASS 1' } as any;
+    const codes = (answer: string, own: string, counted: string, both = true) =>
+      validateConcedeAnswersVsAcknowledgment(
+        [{ id: `${p}5`, answer, layers: l, lines: [] } as any], [{ num: 8, against: own, layers: l }, { num: 37, against: counted, layers: l }] as any,
+        [{ side, id: `${p}5`, source: 'COUNT', line_nums: [37], ...(both ? { page_line_nums: [8] } : {}) }], [row], null,
+      ).defects.map(d => d.code);
+    withSwitch('CONCEDE_BY_BOTH_KEEPS_OWN_WORDS_ENABLED', 'true', () => {
+      assert.deepEqual(codes('OVERRIDE', 'YES', 'NO'), ['OVERRIDE_CONFLICTS_WITH_ACK_YES'], side);
+      assert.deepEqual(codes('OVERRIDE', 'NO', 'YES'), ['OVERRIDE_CONFLICTS_WITH_ACK_YES'], side);
+      assert.deepEqual(codes('OVERRIDE', 'NO', 'NO'), [], side);
+      assert.deepEqual(codes('AGREE', 'YES', 'NO'), [], side);
+      assert.deepEqual(codes('AGREE', 'YES', 'NO', false), ['AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'], side);
+    });
+    withSwitch('CONCEDE_BY_BOTH_KEEPS_OWN_WORDS_ENABLED', 'false', () => {
+      assert.deepEqual(codes('OVERRIDE', 'YES', 'NO'), [], side);
+      assert.deepEqual(codes('AGREE', 'YES', 'NO'), ['AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'], side);
+    });
+  }
 });

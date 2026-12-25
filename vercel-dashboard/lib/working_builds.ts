@@ -22,6 +22,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'ENTERED_CONCEDE_SETTLES_FAULT_ENABLED',
   // A keystone entry also names, for information, the later line in which that side withdrew its words.
   'KEYSTONE_LATEST_WITHDRAWAL_ENABLED',
+  // A keystone conceded by count and by its side's own words is held against both kinds of lines.
+  'CONCEDE_BY_BOTH_KEEPS_OWN_WORDS_ENABLED',
   // An OVERRIDE of such a concede counts only where two fresh readers find its ground shown.
   'OVERRIDE_KEYSTONE_FACT_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',

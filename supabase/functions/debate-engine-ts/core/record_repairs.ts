@@ -97,3 +97,8 @@ export function withoutChargesNotAsked<R extends SignOffLike>(record: R, askedNu
     ? { ...record, required_entry_ids: required, missing_entry_ids: missing, passed_over_lines: lines, note: `PASSED OVER: missing=[${missing.join(',')}]. ${note}` }
     : { ...record, required_entry_ids: required, missing_entry_ids: missing, passed_over_lines: lines, reviewed: required.length > 0, status: record.status === 'NOT_TESTED' ? record.status : required.length > 0 ? 'SIGNED_OFF' : 'DELIVERED', note };
 }
+
+/** A link entered by count whose side also conceded it in its own words: its AGREE and its OVERRIDE answer for both. */
+export function concededByBoth(ec: EnteredConcededLinkRef): boolean {
+  return on('CONCEDE_BY_BOTH_KEEPS_OWN_WORDS_ENABLED') && ec.source === 'COUNT' && (ec.page_line_nums?.length ?? 0) > 0;
+}
