@@ -69,3 +69,31 @@ export const withdrawalLine = (g: { num: number; round: string; quote: string })
 export function storedAnswerNums(acks: Array<{ num: number }> | null | undefined): number[] {
   return on('SIGNOFF_READS_STORED_ANSWERS_ENABLED') ? (acks || []).map(a => a.num).filter(n => Number.isFinite(n)) : [];
 }
+
+interface SignOffLike {
+  required_entry_ids: string[];
+  missing_entry_ids: string[];
+  passed_over_lines: string[];
+  status: string;
+  reviewed: boolean;
+  note: string;
+}
+
+/**
+ * R10 at Final Oversight: it is asked only for the numbers on which the judges parted. A charge it was not asked for is
+ * written as NOT ASKED, never as passed over. A charge it was asked for and left out is still passed over.
+ */
+export function withoutChargesNotAsked<R extends SignOffLike>(record: R, askedNums: number[] | null | undefined): R {
+  if (!askedNums || !on('SIGNOFF_READS_STORED_ANSWERS_ENABLED')) return record;
+  const numOf = (x: string): number => Number(x.match(/^(?:Line|CHARGE) (\d+)\b/i)?.[1] ?? NaN);
+  const asked = (x: string): boolean => Number.isNaN(numOf(x)) || askedNums.includes(numOf(x));
+  const notAsked = record.missing_entry_ids.filter(x => !asked(x));
+  const missing = record.missing_entry_ids.filter(asked);
+  const lines = record.passed_over_lines.filter(asked);
+  if (notAsked.length === 0) return { ...record, passed_over_lines: lines };
+  const required = record.required_entry_ids.filter(x => !notAsked.includes(x));
+  const note = `NOT ASKED: ${notAsked.join(', ')} (the judges gave one answer, so the question was not put)`;
+  return missing.length > 0
+    ? { ...record, required_entry_ids: required, missing_entry_ids: missing, passed_over_lines: lines, note: `PASSED OVER: missing=[${missing.join(',')}]. ${note}` }
+    : { ...record, required_entry_ids: required, missing_entry_ids: missing, passed_over_lines: lines, reviewed: required.length > 0, status: record.status === 'NOT_TESTED' ? record.status : required.length > 0 ? 'SIGNED_OFF' : 'DELIVERED', note };
+}

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { checkJudgeCodeViolations, extractDashboardSignOffFromReply, findStatementVsGradePartings } from '../core/bad_testimony_dashboard.ts';
-import { latestWithdrawalOf, storedAnswerNums, withdrawalLine } from '../core/record_repairs.ts';
+import { latestWithdrawalOf, storedAnswerNums, withdrawalLine, withoutChargesNotAsked } from '../core/record_repairs.ts';
 
 const SIDES = [
   { side: 'DEFENDER' as const, p: 'D', other: 'CHALLENGER' as const, q: 'C' },
@@ -98,4 +98,24 @@ test('RR-3: a charge answered in the first request is not written as passed over
   }
   withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'true', () => assert.deepEqual(storedAnswerNums([{ num: 23 }]), [23]));
   withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'false', () => assert.deepEqual(storedAnswerNums([{ num: 23 }]), []));
+});
+
+test('RR-4: a charge Final Oversight was not asked for is NOT ASKED; one it was asked for and left out is still passed over', () => {
+  const rec = (missing: string[]) => ({
+    required_entry_ids: ['CHARGE 44', 'CHARGE 45'], missing_entry_ids: missing, passed_over_lines: ['Line 5 (CHALLENGER [DR1])', 'CHARGE 44 (CHALLENGER [CR3])'],
+    status: 'PASSED_OVER', reviewed: false, note: 'x',
+  });
+  withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'true', () => {
+    const none = withoutChargesNotAsked(rec(['CHARGE 44', 'CHARGE 45']), [6, 7]);
+    assert.deepEqual([none.status, none.missing_entry_ids, none.required_entry_ids, none.passed_over_lines, none.reviewed], ['DELIVERED', [], [], [], false]);
+    assert.match(none.note, /^NOT ASKED: CHARGE 44, CHARGE 45/);
+    const one = withoutChargesNotAsked(rec(['CHARGE 44', 'CHARGE 45']), [44]);
+    assert.deepEqual([one.status, one.missing_entry_ids], ['PASSED_OVER', ['CHARGE 44']]);
+    assert.match(one.note, /missing=\[CHARGE 44\]\. NOT ASKED: CHARGE 45/);
+    const answered = withoutChargesNotAsked(rec(['CHARGE 45']), [44]);
+    assert.deepEqual([answered.status, answered.reviewed, answered.required_entry_ids], ['SIGNED_OFF', true, ['CHARGE 44']]);
+    assert.equal(withoutChargesNotAsked(rec(['CHARGE 44']), [44, 45, 5]).status, 'PASSED_OVER');
+    assert.deepEqual(withoutChargesNotAsked(rec(['CHARGE 44']), null), rec(['CHARGE 44']));
+  });
+  withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'false', () => assert.deepEqual(withoutChargesNotAsked(rec(['CHARGE 44']), [5]), rec(['CHARGE 44'])));
 });

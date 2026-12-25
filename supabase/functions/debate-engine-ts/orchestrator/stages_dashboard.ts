@@ -1,3 +1,4 @@
+import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import {
   applyBackupReaderSystemAdditions,
@@ -1161,21 +1162,32 @@ export async function evaluateDashboardSignOffWithOptionalRetry(
     stepDeadlineMs?: number;
     addedCosts: CallCostEntry[];
     scope?: BadTestimonySignOffScope;
+    /** Numbers this seat answered in its acknowledgment. */
+    storedNums?: number[];
+    /** The only numbers this seat was asked for, where it was not asked for all. */
+    askedNums?: number[] | null;
   },
 ): Promise<BadTestimonyDashboardState | null> {
   if (!state || !state.enabled) return state ?? null;
   const scope: BadTestimonySignOffScope = params.scope || 'BOTH';
-  const firstRecord = extractDashboardSignOffFromReply(
-    params.firstReplyText,
-    params.seat,
-    params.role,
-    params.model,
-    params.stage,
-    state,
-    false,
-    scope,
+  const firstRecord = withoutChargesNotAsked(
+    extractDashboardSignOffFromReply(
+      params.firstReplyText,
+      params.seat,
+      params.role,
+      params.model,
+      params.stage,
+      state,
+      false,
+      scope,
+      params.storedNums,
+    ),
+    params.askedNums,
   );
-  const cov = validateDashboardSignOffCoverage(state, firstRecord, scope);
+  const covAll = validateDashboardSignOffCoverage(state, firstRecord, scope);
+  const notAsked = covAll.missing_entry_ids.filter(id => !firstRecord.required_entry_ids.includes(id));
+  const covMissing = covAll.missing_entry_ids.filter(id => !notAsked.includes(id));
+  const cov = { ...covAll, complete: covMissing.length === 0, missing_entry_ids: covMissing };
   const allowRetry =
     state.config.enforceSignOffRetry &&
     state.config.maxSignOffRetries >= 1 &&
@@ -1218,7 +1230,7 @@ export async function evaluateDashboardSignOffWithOptionalRetry(
       true,
       scope,
     );
-    const merged = mergeDashboardSignOffRetry(firstRecord, retryRec, state, scope);
+    const merged = withoutChargesNotAsked(mergeDashboardSignOffRetry(firstRecord, retryRec, state, scope), params.askedNums);
     return recordDashboardSignOff(state, merged);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

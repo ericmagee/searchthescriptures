@@ -7290,6 +7290,8 @@ async function runWaveBjOversightPhaseForOutcomes(
             stepDeadlineMs,
             addedCosts,
             scope: 'BOTH',
+            storedNums: storedAnswerNums(updatedDashboard.phase2_oversight_ack),
+            askedNums: phase2Active && dashCfg.acknowledgmentEnabled ? differingAckNums : null,
           },
         );
       }
