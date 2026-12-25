@@ -18,6 +18,8 @@ export const faultPlaceNamedEnabled = (): boolean => isOn('JUDGE_SHEET_FAULT_PLA
 const LISTS = ['concede_answers', 'statement_answers', 'violation_answers', 'links', 'answer_checks', 'collisions', 'statement', 'dashboard_acknowledgment'];
 /** The keys of a row under `shown`, the one list of objects that an item holds. */
 const SHOWN = ['row', 'words', 'link'];
+/** The keystone statement in an item of `links`: the keys of one entry, and those of its footing. */
+const ENTRY = ['line', 'words', 'footing'];
 const LAYER = /^l[1-4]$/;
 const MOST_MARKS = 2;
 /** About three seconds on the longest stored sheet; past it the judge is asked. */
@@ -33,18 +35,21 @@ export interface SheetFault {
   from: number;
 }
 
-type Kind = 'ROOT' | 'LIST' | 'ITEM' | 'LAYERS' | 'LINKS' | 'OTHER';
+type Kind = 'ROOT' | 'LIST' | 'ITEM' | 'LAYERS' | 'LINKS' | 'ENTRIES' | 'ENTRY' | 'FOOTING' | 'OTHER';
 interface Frame { open: '{' | '['; kind: Kind; wants: 'KEY' | 'COLON' | 'VALUE' | 'NEXT'; key: string; keys: Set<string>; empty: boolean }
 
 const STRING = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
 const PLAIN = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
 
-function keyFits(f: Frame, key: string): boolean {
+function keyFits(f: Frame, key: string, list: string | null): boolean {
   if (f.keys.has(key)) return false;
   if (f.kind === 'ROOT') return LISTS.includes(key);
   if (f.kind === 'LAYERS') return LAYER.test(key) || key === 'links';
-  if (f.kind === 'LINKS') return /^l[1-3]$/.test(key);
+  if (f.kind === 'LINKS' || f.kind === 'FOOTING') return /^l[1-3]$/.test(key);
+  if (f.kind === 'ENTRY') return ENTRY.includes(key);
   if (f.kind === 'OTHER') return SHOWN.includes(key);
+  if (key === 'keystone_lines') return list === 'links';
+  if (key === 'footing' || (list === 'links' && ENTRY.includes(key))) return false;
   return !LAYER.test(key) && !LISTS.includes(key) && !SHOWN.slice(0, 1).includes(key);
 }
 
@@ -72,6 +77,7 @@ export function firstFault(text: string, ends?: Array<{ end: number; mark: boole
       const fits = f && f.open === (c === '}' ? '{' : '[') && (f.wants === 'NEXT' || (f.empty && f.wants === (c === '}' ? 'KEY' : 'VALUE')));
       if (!fits) return fault('SYNTAX', i);
       if (f.kind === 'ITEM' && !['id', 'num', 'point'].some(k => f.keys.has(k))) return fault('PLACE', i);
+      if (f.kind === 'ENTRY' && !f.keys.has('line')) return fault('PLACE', i);
       stack.pop();
       i++;
       valueEnded(i, true);
@@ -95,7 +101,7 @@ export function firstFault(text: string, ends?: Array<{ end: number; mark: boole
       const m = STRING.exec(text);
       if (!m) return fault('SYNTAX', i);
       const key = JSON.parse(m[0]) as string;
-      if (!keyFits(f, key)) return fault('PLACE', i);
+      if (!keyFits(f, key, list)) return fault('PLACE', i);
       f.keys.add(key);
       f.key = key;
       f.empty = false;
@@ -107,10 +113,12 @@ export function firstFault(text: string, ends?: Array<{ end: number; mark: boole
     // A value.
     const outer = f?.kind;
     if (outer === 'ROOT' && c !== '[') return fault('SYNTAX', i);
-    if (outer === 'LIST' && c !== '{') return fault('SYNTAX', i);
+    if ((outer === 'LIST' || outer === 'ENTRIES') && c !== '{') return fault('SYNTAX', i);
     if (c === '{' || c === '[') {
       const kind: Kind = !f ? 'ROOT' : outer === 'ROOT' ? 'LIST' : outer === 'LIST' ? 'ITEM'
-        : outer === 'ITEM' && f.key === 'layers' && c === '{' ? 'LAYERS' : outer === 'LAYERS' && f.key === 'links' && c === '{' ? 'LINKS' : 'OTHER';
+        : outer === 'ITEM' && f.key === 'layers' && c === '{' ? 'LAYERS' : outer === 'LAYERS' && f.key === 'links' && c === '{' ? 'LINKS'
+        : outer === 'ITEM' && f.key === 'keystone_lines' && c === '[' ? 'ENTRIES' : outer === 'ENTRIES' ? 'ENTRY'
+        : outer === 'ENTRY' && f.key === 'footing' && c === '{' ? 'FOOTING' : 'OTHER';
       if (!f && c !== '{') return fault('SYNTAX', i);
       if (kind === 'ITEM') [from, item] = [i, null];
       if (f) f.empty = false;

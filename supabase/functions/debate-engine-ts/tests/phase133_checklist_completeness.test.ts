@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withKeystoneList } from './keystone_list_fixture.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,8 +161,10 @@ test('CC-2 (WALL-18049 #4C / WALL-18053 #3C): Incomplete ledger with dashboard O
       return cp;
     };
 
+    const withList = (reply: string): string => JSON.stringify(withKeystoneList(JSON.parse(reply), makeCp().rounds, checklist));
+
     // Incomplete ledger MUST NOT pass Pass 1: queues MISSING_ITEM defects for Step-2 send-back
-    const outIncomplete = await stagePanelJudging(makeCp(), makeMockTransports(incompleteReply));
+    const outIncomplete = await stagePanelJudging(makeCp(), makeMockTransports(withList(incompleteReply)));
     const jInc = outIncomplete.panel_judgments[0];
     const missingDefects = (jInc.step2_pending_defects || []).filter(d => d.code === 'MISSING_ITEM');
     assert.equal(missingDefects.length, 4, `Expected 4 MISSING_ITEM defects (C1, CK, V2, P2) for dash=${JSON.stringify(dashOpt)}, got ${missingDefects.length}`);
@@ -172,7 +175,7 @@ test('CC-2 (WALL-18049 #4C / WALL-18053 #3C): Incomplete ledger with dashboard O
     assert.equal(outIncomplete.stage_cursor, 'PANEL_CURING', 'Incomplete sheet must advance to PANEL_CURING with pending Step-2 retry defects');
 
     // Complete ledger covering all checklist items passes Pass 1 cleanly with 0 pending defects
-    const outComplete = await stagePanelJudging(makeCp(), makeMockTransports(completeReply));
+    const outComplete = await stagePanelJudging(makeCp(), makeMockTransports(withList(completeReply)));
     const jComp = outComplete.panel_judgments[0];
     assert.equal((jComp.step2_pending_defects || []).length, 0);
     assert.equal(jComp.removed, false);

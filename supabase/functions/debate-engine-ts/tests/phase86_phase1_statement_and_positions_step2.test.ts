@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { withKeystoneList } from './keystone_list_fixture.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -215,9 +216,9 @@ function buildCleanLedgerPayload(cp: DebateCheckpoint, statement?: JudgeStatemen
     })),
   };
   if (statement !== undefined) {
-    return { statement, ...base };
+    return { statement, ...withKeystoneList(base, cp.rounds, cl) };
   }
-  return base;
+  return withKeystoneList(base, cp.rounds, cl);
 }
 
 test('P86-1 (WALL-16732 CHAR-FOR-CHAR): Exact operator-approved S1..S5 and A, B, C wording parity + Part B slots strictly empty', () => {
@@ -2238,7 +2239,8 @@ test('P86-12: #5249 DEFECT-PART2-1 (reserve-seated sign-off) and DEFECT-PART2-2 
   //     and enters PANEL_DASHBOARD_SIGNOFF_RETRY via PANEL_CURING when it skips required CHARGEs.
   const reserveCand = ts76.seats!.reserve || ts76.seats!.alternates[0];
   assert.ok(reserveCand && reserveCand.seat, 'ts76 must have a reserve/alternate candidate');
-  const reserveNoChargeJson = JSON.stringify(stripCharges(panel3[2].verdict_ledger!));
+  const listed = (ledger: unknown) => withKeystoneList(ledger as { links: unknown }, ts76.rounds, ts76.canonical_checklist || extractCanonicalChecklist(ts76.rounds));
+  const reserveNoChargeJson = JSON.stringify(listed(stripCharges(panel3[2].verdict_ledger!)));
   let reserveCalls = 0;
   const reserveTransports = makeMockTransports(async () => {
     reserveCalls++;

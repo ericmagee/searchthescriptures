@@ -4,6 +4,7 @@
  * Dedicated Checkpointed Single Per-ID Send-Back (`PANEL_LAYERS_SENDBACK`).
  */
 import assert from 'node:assert/strict';
+import { withKeystoneList } from './keystone_list_fixture.ts';
 import crypto from 'node:crypto';
 import test from 'node:test';
 
@@ -902,7 +903,6 @@ test('P100-7: DEFAULT_PANEL_MAX_TOKENS floor is 49152 while preserving higher st
 });
 
 test('P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (length/max_tokens) as PENDING_STEP2 then DISQUALIFIED on cut retry', async () => {
-  const wholeJson = JSON.stringify(makeCleanLedgerObjectLinks());
   const seatCfg = { seat: 'meta', fam: 'meta', api_model: 'meta-muse-spark-1.3', active: true };
   const baseMsgs = [
     { role: 'system', content: 'Judge system prompt' },
@@ -927,6 +927,7 @@ test('P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (le
       { id: 'P1', def_link: 'D1', chal_link: null, point: 'Luke 1:34' },
     ],
   };
+  const wholeJson = JSON.stringify(withKeystoneList(makeCleanLedgerObjectLinks(), cpBase.rounds, cpBase.canonical_checklist));
   const transportsStop = makeMockTransports(() => wholeJson);
   const wholeEval = await parseAndValidateWaveBjPass1(
     cpBase,
@@ -1296,11 +1297,6 @@ test('P100-W3: one closing mark too many costs no judge its seat; a sheet that s
   const was = names.map(n => process.env[n]);
   names.forEach(n => (process.env[n] = 'true'));
   try {
-    const whole = JSON.stringify(makeCleanLedgerObjectLinks());
-    const at = whole.indexOf('}],"answer_checks"');
-    assert.ok(at > 0);
-    const surplus = `${whole.slice(0, at)}}${whole.slice(at)}`;
-    const broken = whole.replace('"side":"DEFENDER",', '"side":"DEFENDER"');
     const seatCfg = { seat: 'meta', fam: 'meta', api_model: 'meta-muse-spark-1.3', active: true };
     const cp = makeTestCheckpoint([], { judgesLayersEnabled: true });
     cp.canonical_checklist = {
@@ -1312,6 +1308,11 @@ test('P100-W3: one closing mark too many costs no judge its seat; a sheet that s
       pressed_verses: [{ id: 'V1', side: 'DEFENDER', verse: 'Luke 1:34', round: 'CR2' }],
       collisions: [{ id: 'P1', def_link: 'D1', chal_link: null, point: 'Luke 1:34' }],
     };
+    const whole = JSON.stringify(withKeystoneList(makeCleanLedgerObjectLinks(), cp.rounds, cp.canonical_checklist));
+    const at = whole.indexOf('}],"answer_checks"');
+    assert.ok(at > 0);
+    const surplus = `${whole.slice(0, at)}}${whole.slice(at)}`;
+    const broken = whole.replace('"side":"DEFENDER",', '"side":"DEFENDER"');
     const base = [{ role: 'user', content: 'Judge user prompt' }];
     const asked: string[] = [];
     const answer = (text: string) => makeMockTransports(req => (asked.push(String(req.messages[req.messages.length - 1].content)), text));

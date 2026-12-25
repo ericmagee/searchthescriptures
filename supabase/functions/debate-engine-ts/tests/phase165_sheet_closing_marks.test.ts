@@ -77,3 +77,52 @@ test('SM-4: the send-back names the list, the item and the ten characters before
   });
   withSwitches(false, () => assert.equal(unreadableSheetReason(bad, 'BEFORE'), 'BEFORE'));
 });
+
+const FOOTING = { l1: 'Luke 1:34 "Then said {Mary"', l2: 'NOT LAID', l3: 'Matthew 1:25' };
+const LISTED = {
+  ...SHEET,
+  links: SHEET.links.map(l => ({
+    id: l.id,
+    side: l.side,
+    keystone_lines: [
+      { line: 'Luke 1:34', words: '[CR3] "a word ]}"', footing: FOOTING },
+      { line: 'Matthew 1:25', words: '[CR2] "b"', footing: FOOTING },
+      { line: 'G1', words: 'NONE', footing: 'NO FOOTING' },
+    ],
+    layers: l.layers,
+    status: l.status,
+  })),
+};
+
+test('SM-5: a sheet with the list of the keystone statement: one mark too many or one missing is mended at every place (Wall 19141 A)', () => {
+  const text = JSON.stringify(LISTED);
+  const ends: Array<{ end: number; mark: boolean; item: number }> = [];
+  assert.equal(firstFault(text, ends), null);
+  const at = ends.filter(e => e.mark).map(e => e.end - 1);
+  for (const p of at) {
+    const c = text[p];
+    assert.equal(mendClosingMarks(text.slice(0, p) + c + text.slice(p))?.text, text, `too many at ${p}`);
+    assert.equal(mendClosingMarks(text.slice(0, p) + text.slice(p + 1))?.text, text, `missing at ${p}`);
+    const m = mendClosingMarks(text.slice(0, p) + (c === '}' ? ']' : '}') + text.slice(p + 1));
+    if (m) assert.equal(m.text, text, `wrong kind at ${p}`);
+  }
+});
+
+test('SM-6: with the list, the send-back names the true place, and a key of the list stands nowhere else', () => {
+  const text = JSON.stringify(LISTED);
+  const cut = text.indexOf(',"status":"CONCEDED"');
+  const bad = `${text.slice(0, cut)}${text.slice(cut + 1)}`;
+  withSwitches(true, () => {
+    const why = unreadableSheetReason(bad, 'BEFORE');
+    assert.ok(why.includes('"links", item C1') && why.endsWith(bad.slice(cut - 10, cut)), why);
+  });
+  const entry = '{"line":"G1","words":"NONE","footing":"NO FOOTING"}';
+  const kind = (t: string) => firstFault(t)?.kind ?? null;
+  assert.equal(kind(`{"links":[{"id":"D1","keystone_lines":[${entry}]}]}`), null);
+  assert.equal(kind(`{"collisions":[{"id":"P1","keystone_lines":[${entry}]}]}`), 'PLACE');
+  assert.equal(kind('{"links":[{"id":"D1","footing":"NO FOOTING"}]}'), 'PLACE');
+  assert.equal(kind('{"links":[{"id":"D1","line":"G1"}]}'), 'PLACE');
+  assert.equal(kind('{"links":[{"id":"D1","keystone_lines":[{"words":"NONE"}]}]}'), 'PLACE');
+  assert.equal(kind('{"links":[{"id":"D1","keystone_lines":[{"line":"G1","status":"STANDS"}]}]}'), 'PLACE');
+  assert.equal(kind('{"statement":[{"point":"STRONGEST","line":"a line of the side"}]}'), null, 'the statement keeps its own line');
+});
