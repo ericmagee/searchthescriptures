@@ -319,6 +319,7 @@ import {
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
 import { callInParts, inParts } from './parts_call.ts';
+import { storedAnswerNums } from '../core/record_repairs.ts';
 import {
   anOverrideWaits,
   callSendBack,
@@ -10311,6 +10312,7 @@ export async function stagePanelJudging(
         model: j.api_model,
         stage: 'PANEL_JUDGING',
         firstReplyText: getJudgeSignOffReplyText(j),
+        storedNums: storedAnswerNums(j.phase2_call1_ack),
         scope: 'PART_A',
       });
     }
@@ -12746,6 +12748,7 @@ export async function stagePanelReserveSub(
         model: j.api_model,
         stage: 'PANEL_JUDGING',
         firstReplyText: getJudgeSignOffReplyText(j),
+        storedNums: storedAnswerNums(j.phase2_call1_ack),
         scope: 'PART_A',
       });
     }
@@ -12973,6 +12976,7 @@ export async function stagePanelCuring(
           model: j.api_model,
           stage: 'PANEL_JUDGING',
           firstReplyText: getJudgeSignOffReplyText(j),
+          storedNums: storedAnswerNums(j.phase2_call1_ack),
           scope: 'PART_A',
         });
       }

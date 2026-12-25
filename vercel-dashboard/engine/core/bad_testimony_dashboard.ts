@@ -15,7 +15,7 @@ import {
   whyChecksRefuse,
   onlyTheFinalAnswer,
 } from './circular_checks.ts';
-import { enteredConcedeStands } from './record_repairs.ts';
+import { enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
 import { bindsNoGrade } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
@@ -5246,6 +5246,8 @@ export function formatDashboardPartABlock(
             for (const l1Line of buildOrder7L1WholeVerseLines(jl, kjvMap)) {
               lines.push(l1Line);
             }
+            const withdrawn_jl = latestWithdrawalOf(jl, ke.grants);
+            if (withdrawn_jl) lines.push(withdrawalLine(withdrawn_jl));
           }
           for (const ow of sideO7OwnWords) {
             lines.push(`[${ow.round}] "${ow.line}"`);
@@ -5254,6 +5256,8 @@ export function formatDashboardPartABlock(
             for (const l1Line of buildOrder7L1WholeVerseLines(ow, kjvMap)) {
               lines.push(l1Line);
             }
+            const withdrawn_ow = latestWithdrawalOf(ow, ke.grants);
+            if (withdrawn_ow) lines.push(withdrawalLine(withdrawn_ow));
           }
           if (ec.source === 'COUNT' && (ec.line_nums || []).length > 0) {
             const countMapped = (ec.line_nums || [])
@@ -5565,6 +5569,7 @@ export function extractDashboardSignOffFromReply(
   state: BadTestimonyDashboardState | null | undefined,
   retryUsed = false,
   scope: BadTestimonySignOffScope = 'BOTH',
+  storedNums: number[] = [],
 ): BadTestimonySignOffRecord {
   const text = String(rawText || '');
   const parsedText = extractSearchableReplyText(text);
@@ -5582,7 +5587,7 @@ export function extractDashboardSignOffFromReply(
   ) {
     for (const ke of state.keystone_grants_entries || []) {
       for (const ch of ke.opponent_contradiction_charges || []) {
-        if (ch.num > 0 && isChargeNamedInText(parsedText, ch)) {
+        if (ch.num > 0 && (storedNums.includes(ch.num) || isChargeNamedInText(parsedText, ch))) {
           ackSet.add(`CHARGE ${ch.num}`);
         }
       }
@@ -5644,7 +5649,9 @@ export function extractDashboardSignOffFromReply(
 
   const acknowledged = [...ackSet].sort();
   const missing = requiredIds.filter(id => !ackSet.has(id));
-  const passedOverLines = detectPassedOverLines(text, state, scope);
+  const passedOverLines = detectPassedOverLines(text, state, scope).filter(
+    l => !storedNums.includes(Number(l.match(/^(?:Line|CHARGE) (\d+) /)?.[1])),
+  );
   const enforceRetry = Boolean(state?.config?.enforceSignOffRetry);
   const hasKeystoneNotFound =
     (scope === 'PART_A' || scope === 'BOTH') &&

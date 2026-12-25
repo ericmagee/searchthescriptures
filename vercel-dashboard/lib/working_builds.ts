@@ -18,6 +18,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'ONE_STEP_COUNTS_ONCE_ENABLED',
   // A link entered conceded and graded CONCEDED is no violation, whatever fault the judge named in it.
   'ENTERED_CONCEDE_SETTLES_FAULT_ENABLED',
+  // A keystone entry also names, for information, the later line in which that side withdrew its words.
+  'KEYSTONE_LATEST_WITHDRAWAL_ENABLED',
   // An OVERRIDE of such a concede counts only where two fresh readers find its ground shown.
   'OVERRIDE_KEYSTONE_FACT_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',
@@ -34,6 +36,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_GROUND_QUOTED_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
+  // The sign-off record also reads the answers a judge gave in its first request.
+  'SIGNOFF_READS_STORED_ANSWERS_ENABLED',
 ];
 
 /**
