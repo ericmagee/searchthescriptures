@@ -62,13 +62,21 @@ const CAP_USD = LUNA_ONLY ? 1.5 : 3.5;
 const PRICES: Record<string, { input: number; cache: number; output: number }> = {
   glm: { input: 1.4, cache: 0.26, output: 4.4 },
   luna: { input: 0.1, cache: 0.005, output: 0.5 },
+  terra: { input: 1, cache: 0.05, output: 5 },
 };
-const priceOf = (model: string) => (/glm-5\.3/.test(model) ? PRICES.glm : /gpt-6-luna/.test(model) ? PRICES.luna : null);
-const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : 'reports/raw');
+const priceOf = (model: string) => (/glm-5\.3/.test(model) ? PRICES.glm : /gpt-6-luna/.test(model) ? PRICES.luna : /gpt-6\.1-terra/.test(model) ? PRICES.terra : null);
+const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : 'reports/raw2');
+/** The first three trials (reports/raw) asked the readers without the facts list: kept as they are, never read again as replies, and counted in the money stop. */
+const BOOKED_IN = WALK ? [OUT] : [...new Set([OUT, path.join(HERE, 'reports/raw')])];
 const stateFile = (after: number) => path.join(OUT, `state_t${TRIAL}_after${after}.json`);
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
 const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs/first_debate.json.gz'))).toString('utf8'));
+/** What both readers of that debate were shown under FACTS MARKED NOT STATED, in its order (Wall 18644 A). */
+const FACTS: string[] = input.stored_dashboard.facts_marked_not_stated;
+assert.equal(FACTS.length, 4, 'The stored debate marked four facts.');
+/** The faults that made the first three trials another question than the live one: with either, nothing further is paid. */
+const NOT_THE_LIVE_QUESTION = /failed safely|SORT incomplete/i;
 const roundNo = (r: string) => Number(String(r).slice(-1));
 
 function startState(): any {
@@ -80,6 +88,8 @@ function startState(): any {
   const { stored_dashboard: d, first_debate_ledger: _, ledger_after_round3, ...cp } = input;
   return {
     ...cp,
+    // The flags of that debate, read from its checkpoint 02:36 CST 12-25.
+    flags: { regrade: false, enable_qr: false, ply_resend: false, layb_resend: false, lazy_accept: true, regrade_dry: false, assume_enforce: false, cure_trial_resend: false, close_enforcer_llm: true, enableFactualAppeal: false },
     run_token: `CIRCULAR-CHECKS-T${TRIAL}`,
     request: { ...cp.request, bad_testimony_dashboard: { ...d.config } },
     // The facts that both readers of the facts check had marked as not stated; the reading after Round 4 is shown them.
@@ -101,9 +111,9 @@ function startState(): any {
 }
 
 function booked(): number {
-  if (!fs.existsSync(OUT)) return 0;
-  return fs.readdirSync(OUT).filter(f => f.endsWith('.raw.json')).reduce((sum, f) => {
-    const usd = readJson(path.join(OUT, f)).booked_usd;
+  const files = BOOKED_IN.filter(d => fs.existsSync(d)).flatMap(d => fs.readdirSync(d).filter(f => f.endsWith('.raw.json')).map(f => path.join(d, f)));
+  return files.reduce((sum, f) => {
+    const usd = readJson(f).booked_usd;
     assert(typeof usd === 'number' && Number.isFinite(usd), `${f}: no booked cost`);
     return sum + usd;
   }, 0);
@@ -181,6 +191,11 @@ async function main() {
         }
         const reading = /_P[135]_/.test(req.stage);
         if (reading && !/SIGN|LAYERS|LINK/.test(req.stage)) assert(text.includes(THREE_CHECKS_RULE), `${req.stage}: the three checks are not asked for`);
+        if (/_P1_/.test(req.stage)) {
+          const shown = `FACTS MARKED NOT STATED. Lines to look at, not findings. Decide each one by the class rules, from the rounds.\n${FACTS.map((f, i) => `${i + 1}. ${f}`).join('\n')}`;
+          if (!text.includes(shown)) stopped = `STOPPED before ${req.stage}: the reader is not shown the facts list of the debate.`;
+          if (stopped) throw new Error(stopped);
+        }
         const tag = `t${TRIAL}_a${AFTER}_${String(++seq).padStart(2, '0')}_${String(req.stage).replace(/[^\w.-]/g, '_')}`;
         const file = path.join(OUT, `${tag}.raw.json`);
         const most = ((text.length / 3) * p.input + Number(req.max_tokens || 131072) * p.output) / 1e6;
@@ -234,7 +249,10 @@ async function main() {
     const step = (steps as any)[cp.stage_cursor];
     if (!step) break;
     trace.push(cp.stage_cursor);
-    cp = await step(cp, transports, AFTER);
+    // After Round 3 the stored result of the facts check is handed in, as the engine hands in its own; it is not paid for again.
+    cp = await (AFTER === 3 && step === stagePhase2ReadingsStep1 ? step(cp, transports, AFTER, FACTS) : step(cp, transports, AFTER));
+    const fault = (cp.bad_testimony_dashboard.warnings || []).find((w: string) => NOT_THE_LIVE_QUESTION.test(w));
+    if (fault && !stopped) stopped = `STOPPED: ${fault}`;
   }
   const dash = cp.bad_testimony_dashboard;
   if (!stopped) fs.writeFileSync(stateFile(AFTER), JSON.stringify(cp));
