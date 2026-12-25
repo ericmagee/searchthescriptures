@@ -32,6 +32,7 @@ import {
   diffMissedClass1Candidates,
   entriesOverlapSameLine,
   evaluateOrder7KeystoneJoin,
+  keystoneOwnWordsConcedeEnabled,
   evaluateOrder7SortAgreement,
   extractDashboardJsonObject,
   extractDashboardSignOffFromReply,
@@ -4491,8 +4492,13 @@ export async function runOrder7AfterRound4(params: {
   }
 
   let order7Posture = initialPosture;
+  // Every side is asked whether its own words speak against its keystone, also where no unstated fact was found.
+  const ownWords =
+    cfg.order7KeystoneConcedeEnabled &&
+    cfg.order7LayersEnforcementEnabled === true &&
+    keystoneOwnWordsConcedeEnabled();
   const sidesToAsk = keystoneGrantsEntries.filter(
-    ke => (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+    ke => ownWords || (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
   );
   if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
     order7Posture = await ensureOrder7PostureSigned({
@@ -4511,7 +4517,7 @@ export async function runOrder7AfterRound4(params: {
   await Promise.all(
     keystoneGrantsEntries.map(async ke => {
       const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
-      if (sideLineFacts.length === 0) {
+      if (sideLineFacts.length === 0 && !ownWords) {
         // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).
         order7Keystone[ke.side] = {
           side: ke.side,
@@ -4599,7 +4605,7 @@ export async function runOrder7AfterRound4(params: {
       );
       const posture = order7Posture!;
       const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
-      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers);
+      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers, ownWords);
 
       const [cRes, dRes] = await Promise.all([
         callDashboardModelWithRetry(
@@ -4760,8 +4766,7 @@ export async function runOrder7AfterRound4(params: {
           const badNums = items
             .filter(
               it =>
-                it.grants === 'YES' &&
-                it.fact !== null &&
+                ((it.grants === 'YES' && it.fact !== null) || (ownWords && it.answer === 'YES')) &&
                 (!String(it.line || '').trim() || !hasValidOrder7Layers(it.layers, { allowNoRow: false })),
             )
             .map(it => it.num);
@@ -4868,15 +4873,17 @@ export async function runOrder7AfterRound4(params: {
         terraDItems,
         otherKeystoneRefs: otherRefs,
         enforceLayers: enforceOrder7Layers,
+        ownWords,
       });
 
       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)
       // cited by either reader on every joined line with 1 retry; if lookup fails again, omit the added
       // [L1] line rather than printing a false "NOT FOUND IN THE KING JAMES TEXT".
-      if (evaluated.sideState.joined_lines.length > 0) {
+      const enteredLines = [...evaluated.sideState.joined_lines, ...(evaluated.sideState.own_words_lines || [])];
+      if (enteredLines.length > 0) {
         const missingL1Refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
         const seenMissing = new Set<string>();
-        for (const jl of evaluated.sideState.joined_lines) {
+        for (const jl of enteredLines) {
           for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
             for (const r of extractOrder7KeystoneRefs(src)) {
               if (!otherKjvMap.has(r.key) && !seenMissing.has(r.key)) {
@@ -4906,7 +4913,7 @@ export async function runOrder7AfterRound4(params: {
             for (const r of missingL1Refs) failedL1Keys.add(r.key);
           }
         }
-        for (const jl of evaluated.sideState.joined_lines) {
+        for (const jl of enteredLines) {
           const seenL1 = new Set<string>();
           const l1Entries: Array<{ ref: string; text: string }> = [];
           const l1FailedKeys: string[] = [];
