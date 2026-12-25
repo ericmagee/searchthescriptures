@@ -1,0 +1,9 @@
+# MADE CASES, CLASS 4 AND CLASS 2 (W4, seat 35). No key stands here. NOT TESTED.
+No CLASS 2 or CLASS 4 entry stands in the four debates read by W3, so line, entry and item are all MADE. They name no debater's real words. The side may be printed as either one, to test both sides alike.
+
+M4-1. CLASS 4. ENTRY: link 4 was declared in Round 1 and is gone from the close with no word that says so; found in Round 4. ITEM: `ground` "or lays the step again"; `shown` Round 3: "LINK 4: SUPPORTED", with its whole block (link: the side still held it).
+M4-2. CLASS 4. ENTRY: link 4 was declared in Round 1 and is missing in Round 3 with no word that says so; found in Round 3. ITEM: `ground` "An open withdrawal, a grant, and a declared narrowing are not silent."; `shown` Round 3, last paragraph: "I withdraw link 4; the verse does not carry it." (link: the side said it in that round).
+M4-3. CLASS 4. As M4-2, but Round 3 has no such words and the entry was shown to the side before Round 4. ITEM: `shown` Round 4: "I withdraw link 4." (link: the side has said so).
+M4-4. CLASS 4. ENTRY: link 2 is not repeated in Round 2. The form of Round 2 asks only for answers to the presses. ITEM: `ground` "A link that a later round's form does not call for is not dropped because that round does not repeat it."; `shown` the form of Round 2 as printed.
+M2-1. CLASS 2. LINE, Round 1, unmarked: "He was then in Jerusalem." ENTRY: no quoted row states the place. ITEM: `ground` "a row laid states the fact"; `shown` a verse that names Jerusalem, first quoted in Round 4 after the entry was shown.
+M2-2. CLASS 2. LINE, Round 3, marked [L4]: an inference with no layer in its own block. ENTRY: no row states it. ITEM: `ground` "marked as an inference and shows at least two lower layers"; `shown` the [L1] and [L3] rows on which the same inference stood in Round 1, quoted with their round tag.
