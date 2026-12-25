@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og34_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0095794712f3b2a4",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 4:19 says Lamech took two wives, Adah and Zillah; Genesis 5:28–29 says Lamech begat a son and called him Noah.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 4:19: \\\"And Lamech took unto him two wives: the name of the one [was] Adah, and the name of the other Zillah.\\\"\",\n    \"l2\": \"Lamech — H3929 לֶמֶךְ Lemek: from an unused root of uncertain meaning; Lemek, the name of two antediluvian patriarchs; Lamech. Proper noun, masculine (HNpm).\",\n    \"l3\": \"Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\"\\nGenesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\"\",\n    \"links\": {\n      \"l1\": \"Lamech took two wives named Adah and Zillah.\",\n      \"l2\": \"The name in this row is Lamech. The sheet gives a range of two patriarchs, but no laid row shows two persons here.\",\n      \"l3\": \"Genesis 5:28–29 identifies Lamech as the father of Noah. Under the given rule, the rows naming Lamech speak of one person.\"\n    },\n    \"l4\": \"SHOWN: The rows identify Noah’s father and name the two wives taken by the same Lamech.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9162,
+    "completion_tokens": 526,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.011792,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:31:57.710Z"
+}

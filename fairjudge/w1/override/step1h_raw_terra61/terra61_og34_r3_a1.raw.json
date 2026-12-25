@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og34_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0095794712f3b2a4",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 4:19 says, \\\"Lamech took unto him two wives\\\" and names Adah and Zillah. Genesis 5:28–29 says Lamech \\\"begat a son\\\" and \\\"called his name Noah.\\\" No laid row shows that the named Lamechs are two people.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 4:19: \\\"And Lamech took unto him two wives: the name of the one [was] Adah, and the name of the other Zillah.\\\"\",\n    \"l2\": \"H8147 שְׁנַיִם shᵉnayim: dual of שֵׁנִי; feminine שְׁתַּיִם; two; also (as ordinal) twofold; both, couple, double, second, twain, [phrase] twelfth, [phrase] twelve, [phrase] twenty (sixscore) thousand, twice, two. Genesis 4:19 form: cardinal number, feminine, dual, construct (HAcfdc) [שְׁתֵּ֣י she.Tei].\",\n    \"l3\": \"Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\"\\nGenesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\"\",\n    \"links\": {\n      \"l1\": \"Lamech took two wives, named Adah and Zillah.\",\n      \"l2\": \"The word rendered \\\"two\\\" supports the number of wives.\",\n      \"l3\": \"Lamech begat the son named Noah. Under the given same-name rule, the laid rows speak of one Lamech; none shows two.\"\n    },\n    \"l4\": \"SHOWN: The laid rows identify Noah's father and state that the same Lamech took Adah and Zillah as wives.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9162,
+    "completion_tokens": 710,
+    "cached_tokens": 9159,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004011,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:32:14.894Z"
+}

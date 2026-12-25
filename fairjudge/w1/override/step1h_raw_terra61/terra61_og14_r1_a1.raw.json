@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "318f42e7188b29f2",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 1:45 says, \\\"Philip findeth Nathanael, and saith unto him\\\" and \\\"Jesus of Nazareth, the son of Joseph\\\"; Luke 1:27 says, \\\"a man whose name was Joseph, of the house of David\\\".\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\",\n    \"l2\": \"G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. John 1:45: verb, present, active, indicative, third person, singular (V-PAI-3S) [λέγω legei].\",\n    \"l3\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"Philip says to Nathanael, \\\"Jesus of Nazareth, the son of Joseph\\\".\",\n      \"l2\": \"The word behind \\\"saith\\\" supports reading those words as Philip's speech.\",\n      \"l3\": \"Joseph is described as of the house of David. The rows' use of the one name speaks of one person under the given rule.\"\n    },\n    \"l4\": \"SHOWN: The two rows together lead to both parts, without supposing either answer to the topic.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10190,
+    "completion_tokens": 683,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013605,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:30:13.704Z"
+}

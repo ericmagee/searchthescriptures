@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og16_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "50841137e9272f93",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: “Jesus, the son of Joseph, whose father and mother we know” and “Joseph also went up ... (because he was of the house and lineage of David:)”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"father: G3962 πατήρ patḗr, noun, accusative, singular, masculine (N-ASM). Apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"links\":{\"l1\":\"The speakers call Jesus the son of Joseph and say they know his father.\",\"l2\":\"The word permits a literal or figurative father; the fact concerns whom the speakers called his father, not biological paternity.\",\"l3\":\"The same Joseph is said to be of the house and lineage of David.\"},\"l4\":\"SHOWN: the two rows identify the named father and give his lineage, without deciding biological paternity.\"}}",
+  "usage": {
+    "prompt_tokens": 11983,
+    "completion_tokens": 430,
+    "cached_tokens": 11980,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002752,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:30:43.418Z"
+}
