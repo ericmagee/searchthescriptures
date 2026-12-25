@@ -42,6 +42,19 @@ One trial of each of the three debates stays below the stop. The readings of the
 For the second debate alone: together about $3.80, at most about $4.10. With nothing served from the cache it would be about $6.30, and the stop comes
 first. Stop: $5.50 in all (`--cap`, never above), reckoned before each call with the largest answer it may give.
 
+## The two made collisions (`--made`)
+
+`--debate first --judge terra|spark --made` asks the judge the two made collisions of W3, M1 and M2
+(`inputs/made_cases_w3_UNMARKED.md`), one call for each. They stand apart from the debates: the judge has its own page, the
+agreement and its own signed acceptance, then the collision under the head of the shared checklist, W3's words, and the rules of the
+sheet as the engine sends them. The engine puts in the served sheet of the Hebrew and Greek for the verse. No word of ours
+stands in the request. A reply is saved as it came; nothing is sent back for form.
+
+    node --experimental-strip-types run_break_rule_test.ts --wt <engine worktree> --expected-sha <sha> --debate first --judge terra --text new --made --trial 1 --live
+
+then the same with `--judge spark`. Price, a guess from about 41,000 tokens in and 2,000 to 4,000 out for each call: Terra 6.1
+$0.08, Spark 1.3 $0.11, together about $0.20 for one trial; with nothing from the cache about $0.25. It counts under the same stop.
+
 What it does not test: Sol 6.1 and Final Oversight. Two judges sit and not three, so a break or a MISSES of the enforcer
 that neither of these two gave is not pushed, as in the engine, where the third might have carried it. The request also
 holds the other builds that went live after that debate; the report names every line that differs from the debate's own

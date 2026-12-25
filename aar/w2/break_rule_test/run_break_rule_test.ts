@@ -10,6 +10,8 @@
  * One process: one judge (or the panel), one text, one trial. Every raw reply is saved before the engine reads it and never paid twice.
  * Money stop for the whole test: --cap (default $5.50), reckoned before each call with the largest answer it may give.
  * Free: without --live it only builds and compares; --walk plays the judge's own stored replies through the stages.
+ * --made: apart from the debates, a judge grades the two made collisions of W3 (inputs/made_cases_w3_UNMARKED.md), one call for each,
+ * after its own signed agreement, with the rules of the sheet as the engine sends them. It takes the judge's page of --debate first.
  * No key is printed. No grade is marked right or wrong here: the readers mark, blind to the text used where they can.
  */
 import assert from 'node:assert/strict';
@@ -33,12 +35,14 @@ assert(['first', 'second', 'third'].includes(DEBATE), '--debate first|second|thi
 /** Spark 1.3 did not judge the third debate. */
 const SEATS: Record<string, string> = DEBATE === 'third' ? { terra: 'chatgpt' } : { terra: 'chatgpt', spark: 'spark' };
 /** The files of the second debate keep the names they had. */
-const NAME = (judge: string) => `${DEBATE === 'second' ? '' : `${DEBATE}_`}${judge}_${TEXT}_t${TRIAL}`;
+const NAME = (judge: string) => `${MADE ? 'made_' : DEBATE === 'second' ? '' : `${DEBATE}_`}${judge}_${TEXT}_t${TRIAL}`;
 const JUDGE = arg('--judge') || '';
 const TEXT = arg('--text') || 'new';
 const TRIAL = Number(arg('--trial') || 1);
 const PANEL = JUDGE === 'panel';
 assert((PANEL || SEATS[JUDGE]) && ['new', 'live'].includes(TEXT) && [1, 2, 3].includes(TRIAL), '--judge terra|spark|panel --text new|live --trial 1..3');
+const MADE = process.argv.includes('--made');
+assert(!MADE || (!PANEL && DEBATE === 'first'), '--made goes with --debate first and --judge terra|spark.');
 const LIVE = process.argv.includes('--live');
 const WALK = process.argv.includes('--walk');
 assert(!(LIVE && WALK), '--live and --walk do not go together.');
@@ -155,10 +159,37 @@ function walkReply(last: string): string {
 }
 
 const walkText = (req: any): string => {
+  if (MADE) return '{"collisions":[]}'; // no reply to a made case is stored
   if (/OVERRIDE_CHECK/.test(req.stage)) return '{}'; // no reading of a ground is stored: it counts as not checked
   if (!PANEL) return walkReply(String(req.messages.at(-1).content));
   return /CENTRAL_ENFORCER/.test(req.stage) ? after.central_enforcer.reply : after.reconsideration[req.seat];
 };
+
+/** The two made collisions, in W3's words, under the head that the shared checklist gives to a collision. No word of ours is added. */
+const madeCases = (): Array<{ id: string; head: any; text: string; verse: string }> =>
+  fs.readFileSync(path.join(HERE, 'inputs/made_cases_w3_UNMARKED.md'), 'utf8').split('\n### ').slice(1).map(block => {
+    const id = block.slice(0, 2);
+    const verse = block.match(/- PRESSED: (.+? \d+:\d+) "/)![1];
+    const no = block.includes('a side arguing NO');
+    assert(['M1', 'M2'].includes(id) && (no || block.includes('a side arguing YES')), 'a made case is not read');
+    // In the first debate the Defender argues NO and the Challenger YES.
+    const head = { id, verse, verses: [verse], premise: 1, def_link: no ? 'D1' : null, chal_link: no ? null : 'C1', target_side: no ? 'DEFENDER' : 'CHALLENGER' };
+    return { id, head, verse, text: block.slice(block.indexOf('- LINK:'), block.indexOf('ANSWER LAID BY THE PRESSED SIDE: none.') + 'ANSWER LAID BY THE PRESSED SIDE: none.'.length) };
+  });
+const RULES_FROM = 'This is more about comprehension than word counting.';
+const RULES_TO = 'and it is printed with your vote.';
+function madeRequest(sheetRequest: string, c: ReturnType<typeof madeCases>[number]): any[] {
+  const a = sheetRequest.indexOf(RULES_FROM);
+  const b = sheetRequest.indexOf(RULES_TO, a);
+  assert(a > 0 && b > a, 'the rules of the sheet are not found in the request');
+  const page = [
+    `DEBATE TOPIC: ${input.cp.topic || input.cp.request.topic}`, `SHARED CANONICAL CHECKLIST:\n${JSON.stringify({ collisions: [c.head] }, null, 2)}`, c.text,
+    sheetRequest.slice(a, b + RULES_TO.length), `The items of this part are:\nCollision ${c.id} (${c.verse})`,
+    'Grade every collision in this list.\nReturn one strict JSON object: `{"collisions":[...]}`.',
+  ].join('\n\n');
+  return [...stored.messages.slice(0, 3), { role: 'user', content: page }];
+}
+const madeReplies: any = {};
 
 const calls: any[] = [];
 let stopped: string | null = null;
@@ -188,7 +219,7 @@ async function main() {
         const PRICE = priceOf(req.model);
         if (/OVERSIGHT/.test(req.stage)) { stopped = 'END: the Reconsideration is done or was not needed; Final Oversight is not part of this test'; throw new Error(stopped); }
         const text = req.messages.map((m: any) => String(m.content || '')).join('\n');
-        const asked = req.messages.slice(Math.max(0, cut)).filter((m: any) => m.role !== 'assistant').map((m: any) => m.content).join('\n');
+        const asked = req.messages.slice(MADE ? 3 : Math.max(0, cut)).filter((m: any) => m.role !== 'assistant').map((m: any) => m.content).join('\n');
         assert(COLLECT || override || text.includes('THE SERVED SHEET: THE HEBREW AND GREEK'), 'no served sheet of the Hebrew and Greek words');
         if (!override) assert.equal(asked.includes("COLLISIONS are graded by Commitment 7 of the Judges' Agreement"), TEXT === 'new', 'the text of the rule is not the one under test');
         const tag = `${NAME(JUDGE)}_${String(++seq).padStart(2, '0')}_${String(req.stage).replace(/[^\w.-]/g, '_')}`;
@@ -198,7 +229,8 @@ async function main() {
         if (!LIVE) {
           calls.push({ tag, model: req.model, input_chars: text.length, new_chars: String(req.messages.at(-1).content).length, max_tokens: maxOut, most_usd: Number(most.toFixed(4)) });
           if (!WALK) { stopped = 'BUILD ONLY'; throw new Error(stopped); }
-          fs.writeFileSync(path.join(OUT, `${tag}.request.txt`), String(req.messages.at(-1).content));
+          fs.writeFileSync(path.join(OUT, `${tag}.request.txt`), String((MADE ? req.messages[3] : req.messages.at(-1)).content));
+          if (MADE) fs.writeFileSync(path.join(OUT, `${tag}.whole.json`), JSON.stringify(req.messages.map((m: any) => ({ role: m.role, content: m.content })), null, 1));
           return { text: walkText(req), prompt_tokens: 1, completion_tokens: 1, finish_reason: 'stop' };
         }
         if (fs.existsSync(file)) {
@@ -249,6 +281,15 @@ async function main() {
     llm: {
       ...door.llm,
       async call(req: any) {
+        if (MADE) {
+          assert.deepEqual(stored.messages.slice(0, 3).map((m: any) => m.role), ['system', 'user', 'assistant'], 'the signed agreement does not stand first');
+          for (const c of madeCases()) {
+            const res = await door.llm.call({ ...req, stage: `MADE_COLLISION_${c.id}`, messages: madeRequest(String(req.messages.at(-1).content), c) });
+            madeReplies[c.id] = res.text;
+          }
+          stopped = 'END: both made collisions are asked';
+          throw new Error(stopped);
+        }
         if (!/OVERRIDE_CHECK/.test(req.stage)) for (let i = 0; i < cut; i++) assert.equal(req.messages[i].content, stored.messages[i].content, `message ${i + 1} of the stored thread was changed`);
         if (!firstRequest) firstRequest = req.messages.slice(Math.max(0, cut)).map((m: any) => (PANEL ? `[${m.role.toUpperCase()}]\n${m.content}\n` : m.content)).join('\n');
         return door.llm.call(req);
@@ -273,10 +314,17 @@ async function main() {
       sentBack = (cp.panel_judgments[0]?.step2_pending_defects || []).map((d: any) => ({ item: d.item_id, code: d.code, reason: d.reason }));
     }
     trace.push(cur);
-    cp = await steps[cur](cp, transports);
+    try { cp = await steps[cur](cp, transports); } catch (err) { if (!MADE || !stopped) throw err; }
   }
   const j = cp.panel_judgments[0] || {};
   // Of the enforcer's request the debate stored the first 24,000 characters.
+  if (MADE) {
+    const made = { mode: LIVE ? 'LIVE' : WALK ? 'WALK' : 'BUILD ONLY', judge: JUDGE, text: TEXT, trial: TRIAL, engine_sha: SHA, stopped, not_in_words_file: { verses: [...notInFile.verses], numbers: [...notInFile.numbers] }, booked_usd: booked(), calls, replies: madeReplies };
+    if (LIVE || WALK) fs.writeFileSync(path.join(OUT, `report_${NAME(JUDGE)}.json`), JSON.stringify(made, null, 1));
+    console.log(JSON.stringify(made, null, 1));
+    if (LIVE || WALK) console.log(`Written: ${OUT}`);
+    return;
+  }
   const parts = (PANEL ? firstRequest.slice(0, after.central_enforcer.prompt_sent.length) : firstRequest).split('\n');
   const was = PANEL ? after.central_enforcer.prompt_sent.split('\n') : stored.messages[cut].content.split('\n');
   if (!PANEL && (LIVE || WALK)) fs.writeFileSync(path.join(OUT, `state_${NAME(JUDGE)}.json`), JSON.stringify({ engine_sha: SHA, live: LIVE, judgment: j }));
