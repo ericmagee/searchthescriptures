@@ -9,7 +9,7 @@
 71c71
 < const EXPECTED_DRAFT5_MD5 = '65d74a78f9732b4c387e10faeac62502';
 ---
-> const EXPECTED_DRAFT6_MD5 = '6e5f317a1ea1a6a9cae1e6d05d35c6a6';
+> const EXPECTED_DRAFT6_MD5 = 'cc0d8cc7f14aa03c2b6f241f51cfac15';
 83,84c83,84
 < const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1b_word_rows.json');
 < const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1f_raw');
@@ -38,7 +38,7 @@
 > const DRAFT6_CHANGES: Array<[string, string]> = [
 281a283,284
 >   // Draft 6 (Wall 18415 C 5, W4 18417 A 4, W3 18418 item 4 a): one sentence, found once.
->   ['no part of the fact rests on them.', 'no part of the fact rests on them. Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows two persons. The same name alone does not join them.'],
+>   ['no part of the fact rests on them.', 'no part of the fact rests on them. Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows that these two rows speak of two persons. The same name alone does not join them.'],
 382a386,389
 > // Last verse of each chapter in the cases, from kjv_verses, 19:36 CST 2026-12-24.
 > const CHAPTER_LAST_VERSE: Record<string, number> = {"Acts 2": 47, "John 1": 51, "John 6": 71, "Luke 1": 80, "Luke 2": 52, "Luke 3": 38, "Romans 1": 32, "Romans 5": 21, "Genesis 4": 26, "Genesis 5": 32, "Hebrews 7": 28, "Matthew 1": 25, "Genesis 12": 20, "Genesis 21": 34, "Genesis 22": 24, "Genesis 25": 34, "Genesis 26": 35, "Galatians 4": 31};

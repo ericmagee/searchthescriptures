@@ -68,7 +68,7 @@ const WORDS_COMMIT = 'c0c12152f';
 const WORDS_PATH = 'fairjudge/w1/override/override_ground_words_w1_d4.md';
 const EXPECTED_SEC3_LEN = 2796;
 const EXPECTED_SEC3_MD5 = '05c67ae853fc3ca8f884025f5c90e538';
-const EXPECTED_DRAFT6_MD5 = '6e5f317a1ea1a6a9cae1e6d05d35c6a6';
+const EXPECTED_DRAFT6_MD5 = 'cc0d8cc7f14aa03c2b6f241f51cfac15';
 
 const CASES_COMMIT_1 = '9f8f029c8';
 const CASES_GIT_PATH_1 = 'aar/w3/override_step1/override_step1_cases_w3_d2.json';
@@ -281,7 +281,7 @@ const DRAFT6_CHANGES: Array<[string, string]> = [
   ['"l2":"<the word of the verse that your answer turns on, with its gloss>"', '"l2":"<the word of the `l1` verse that your answer turns on, with its gloss>"'],
   ['"l3":"<the other rows you weighed, whole, or NONE where there is no other row>"', '"l3":"<the other rows you weighed, whole; where there is no other row, a verse under READ WITH IT that bears on your answer, whole>"'],
   // Draft 6 (Wall 18415 C 5, W4 18417 A 4, W3 18418 item 4 a): one sentence, found once.
-  ['no part of the fact rests on them.', 'no part of the fact rests on them. Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows two persons. The same name alone does not join them.'],
+  ['no part of the fact rests on them.', 'no part of the fact rests on them. Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows that these two rows speak of two persons. The same name alone does not join them.'],
 ];
 
 function loadCases(casesFile: string | null): { source: string; notes: string[]; cases: Step1Case[] } {

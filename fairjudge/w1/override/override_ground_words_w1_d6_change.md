@@ -8,10 +8,10 @@ Draft 5 was right in 89 of 90 counted replies (W3 and W4, each apart). The one m
 ## B. The two changes
 1. READ WITH IT, NOT LAID BY THE SIDE: up to ten verses after each row laid, in the same chapter, as well as up to ten before (W4, Wall 18417; W3, Wall 18418). The same number for both sides and every case.
 2. After "no part of the fact rests on them." one sentence and its limit:
-"Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows two persons. The same name alone does not join them."
-The first part is W3's wording. "and nothing in them shows two persons" is added by W1: two men of one name can share a town.
+"Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows that these two rows speak of two persons. The same name alone does not join them."
+The first part is W3's wording. "and nothing in them shows that these two rows speak of two persons" is W1's guard, because two men of one name can share a town, in W3's wording (Wall 18424 A 3 c): Luke 3:24 to 3:30 names other men called Joseph.
 
-Words md5 6e5f317a1ea1a6a9cae1e6d05d35c6a6. Everything else in the words is draft 5.
+Words md5 cc0d8cc7f14aa03c2b6f241f51cfac15. Everything else in the words is draft 5.
 
 ## C. The free walk
 Self test passes; with the window after a row set to zero it fails, as it must. Longest request 37,819 characters, against 34,356 before. The verses served to every case: step1g_runner/served_verses.md. No model call was made.
