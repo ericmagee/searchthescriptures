@@ -23,6 +23,7 @@ import {
   mergeLastWordsReply,
   type LastWordsTable,
 } from '../core/last_words.ts';
+import { noSentenceNote, parseReconShown, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
 import { WITHDRAWN_ANSWER_MARKS, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { formatKeystoneLines, keystoneFaults, keystoneLines, keystoneStatementEnabled } from '../core/keystone_statement.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -6232,10 +6233,11 @@ export async function runWaveBjReconPhaseForOutcomes(
       const phase2Notice = isPhase2JudgesActive(
         resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard),
       );
+      const prints = reconPrints(cp.rounds, cp.canonical_checklist, diffs);
       const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm, phase2Notice, undefined, {
         defense: j.derived_outcome?.defense_standing || j.defense_standing,
         challenge: j.derived_outcome?.challenge_standing || j.challenge_standing,
-      }, ref.last_words, withdrawn);
+      }, ref.last_words, withdrawn, prints);
       const msgs = appendDashboardPartBToUserMessages(
         [...baseThread, { role: 'user', content: userPrompt }],
         cp.bad_testimony_dashboard,
@@ -6300,6 +6302,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
             ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
+            ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             layers: parseLayersRecord(o.layers),
             reason: o.reason ? String(o.reason).trim() : undefined,
           };
@@ -6316,6 +6319,15 @@ export async function runWaveBjReconPhaseForOutcomes(
           usedWholeLedgerFallback = true;
           parsedReplies = extractWholeLedgerReconFallback(obj, diffs, cp.canonical_checklist);
         }
+        // The quotes for the grade a judge ends on (Wall 19052): what is missing is asked for in the one return.
+        const notShown = (): LedgerDefect[] =>
+          prints.flatMap(p => {
+            const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === p.item_id.trim().toUpperCase());
+            const reasons = r ? reconShownFaults(p, r.action === 'ACCEPT' ? p.enforcer_grade : p.judge_grade, r.shown || [], cp.rounds) : [];
+            if (reasons.length > 0 && !hasValidLayerLinks(r!.layers, true)) reasons.push('`links` are missing in `layers`');
+            return reasons.length > 0 ? [{ item_id: p.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: reasons.join('; ') }] : [];
+          });
+        const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
         // whose lower layers + l4 are already present, before refusal.
         const returnedForLinks = new Set<string>();
@@ -6324,6 +6336,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           const repliesMissingOnlyLinks = parsedReplies.filter(
             r =>
               r.layers &&
+              !shownFaultsAtFirst.has(r.item_id.trim().toUpperCase()) &&
               countSubstantiveLowerLayers(r.layers) >= 2 &&
               isSubstantiveLayerValue(r.layers.l4, false) &&
               !hasValidLayerLinks(r.layers, true),
@@ -6437,7 +6450,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             .filter(p => w.own_marks[p.id] && firstVerse(p.verse) === verse && !at(p.id))
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
-        const toReturn = [...faults, ...marksBeside];
+        const toReturn = [...faults, ...marksBeside, ...notShown()];
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
           const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
@@ -6460,9 +6473,21 @@ export async function runWaveBjReconPhaseForOutcomes(
             threadsBySeat.set(j.seat, [...returnMsgs, { role: 'assistant', content: again.text }]);
             const o = parseWaveBjJsonObject(again.text);
             const given = repliesOf(
-              [o?.answer_checks, o?.collisions, o?.replies]
+              [...(prints.length > 0 ? [o?.links] : []), o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
-                .map(x => (x && typeof x === 'object' ? { ...x, item_id: x.item_id ?? x.id, new_grade: x.new_grade ?? x.grade } : x)),
+                .map(x => {
+                  if (!x || typeof x !== 'object') return x;
+                  const item_id = x.item_id ?? x.id;
+                  const new_grade = x.new_grade ?? x.grade ?? (prints.length > 0 ? x.status : undefined);
+                  const sent = prints.length > 0 ? diffById.get(String(item_id || '').trim().toUpperCase()) : undefined;
+                  if (!sent) return { ...x, item_id, new_grade };
+                  // The return asks for what was missing: the rest of the first reply stands.
+                  const first = parsedReplies.find(r => r.item_id.trim().toUpperCase() === sent.item_id.trim().toUpperCase());
+                  const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+                  const same = new_grade && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
+                  const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : first?.action);
+                  return { ...first, ...given, item_id, new_grade: new_grade ?? first?.new_grade, action };
+                }),
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
             parsedReplies = [...parsedReplies.filter(r => !givenIds.has(r.item_id.toUpperCase())), ...given];
@@ -6473,9 +6498,9 @@ export async function runWaveBjReconPhaseForOutcomes(
               seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
               judge_model: j.api_model,
               kind: 'sendback',
-              rule: 'E-WITHDRAWN-ANSWER-SENDBACK',
+              rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : 'E-WITHDRAWN-ANSWER-SENDBACK',
               item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
-              cure_status: ownRefused.length === 0 ? 'FILLED' : 'NOT_ENTERED',
+              cure_status: ownRefused.length === 0 && notShown().length === 0 ? 'FILLED' : 'NOT_ENTERED',
               cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
               ...cutEnforcerLogPrompt(returnPrompt),
               ...cutEnforcerLogReply(String(again.text || '')),
@@ -6484,6 +6509,31 @@ export async function runWaveBjReconPhaseForOutcomes(
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             addedCosts.push(toFailedCallCostEntry(returnStage, j.seat, j.api_model, Date.now() - rT0, msg));
+          }
+        }
+        // After the one return the first grade stands where a quote is still missing.
+        const stillNotShown = new Map(notShown().map(d => [d.item_id.trim().toUpperCase(), d.reason]));
+        for (const p of prints) {
+          const id = p.item_id.trim().toUpperCase();
+          const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === id);
+          if (!r) continue;
+          const missing = stillNotShown.get(id);
+          const note = noSentenceNote(p, r.shown || []);
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'enforcer_check',
+            rule: 'E-RECON-SHOWN',
+            item: p.item_id,
+            cure_status: missing ? 'FIRST_GRADE_STANDS' : note ? 'NO_SENTENCE' : 'SHOWN',
+            cure_reason: `${p.judge_grade} -> ${missing || r.action === 'HOLD' ? p.judge_grade : p.enforcer_grade}${shownFaultsAtFirst.has(id) ? ' | sent back once' : ''}${missing ? ` | ${missing}` : ''}${note ? ` | ${note}` : ''}`,
+            at: new Date().toISOString(),
+          });
+          if (missing && r.action === 'ACCEPT') {
+            const own = [...j.verdict_ledger!.links, ...j.verdict_ledger!.answer_checks, ...j.verdict_ledger!.collisions].find(x => x.id.trim().toUpperCase() === id);
+            parsedReplies = parsedReplies.map(x => (x === r ? { item_id: r.item_id, action: 'HOLD', ...(own?.layers ? { layers: own.layers } : {}) } : x));
           }
         }
         repliesBySeat[j.seat] = parsedReplies;

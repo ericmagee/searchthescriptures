@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
@@ -613,6 +614,8 @@ export interface ReconsiderationReply {
   reason?: string;
   /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
   own_grade?: 'collision' | 'answer_check';
+  /** The quotes for the grade (`RECON_ANSWERS_SHOWN_ENABLED`). */
+  shown?: ReconShown[];
 }
 
 export interface OversightFinalDecision {

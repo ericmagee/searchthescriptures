@@ -15,6 +15,7 @@ import {
   lastWordsCheckEnabled,
   type LastWordsTable,
 } from '../core/last_words.ts';
+import { formatReconPrints, RECON_SHOWN_WORDS, reconShownForms, type ReconPrint } from '../core/recon_shown.ts';
 import { WITHDRAWN_ANSWER_MARKS, WITHDRAWN_ANSWER_REPLY, type AskedWithdrawnAnswer } from '../core/withdrawn_answer.ts';
 import {
   JUDGE_L4_MAX_CHARS_RULE,
@@ -2319,8 +2320,10 @@ export function buildReconsiderationUserPrompt(
   alarmStandings?: { defense?: string | null; challenge?: string | null } | null,
   lastWords?: LastWordsTable | null,
   withdrawn: AskedWithdrawnAnswer[] = [],
+  prints: ReconPrint[] = [],
 ): string {
   const conseqOn = judgesLeftOutLayersConsequenceEnabled();
+  const printed = formatReconPrints(prints);
   const diffLines = diffs
     .map((d, i) => {
       const scopeTag =
@@ -2333,7 +2336,8 @@ export function buildReconsiderationUserPrompt(
         `${i + 1}. ITEM ${d.item_id} (${d.kind}${scopeTag}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
         `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
         `   ENFORCER REASON: ${d.ref.reason}` +
-        (lastWordsLine ? `\n   ${lastWordsLine}` : '')
+        (lastWordsLine ? `\n   ${lastWordsLine}` : '') +
+        (printed.has(d.item_id.trim().toUpperCase()) ? `\n${printed.get(d.item_id.trim().toUpperCase())}` : '')
       );
     })
     .join('\n\n');
@@ -2390,7 +2394,9 @@ export function buildReconsiderationUserPrompt(
     wfOn
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
-    '- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).',
+    ...(prints.length > 0
+      ? [RECON_SHOWN_WORDS, reconShownForms(prints)]
+      : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).']),
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
@@ -2405,8 +2411,8 @@ export function buildReconsiderationUserPrompt(
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
     wfOn
-      ? `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only when both AGREES>","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES>",${reconLayers},"reason":"..."}]}`
-      : `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${reconLayers},"reason":"..."}]}`,
+      ? `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only when both AGREES>","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES>",${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]}`
+      : `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]}`,
   ].join('\n');
 }
 
