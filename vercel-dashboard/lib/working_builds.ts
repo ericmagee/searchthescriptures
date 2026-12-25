@@ -14,6 +14,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_STEP_DRAFT5_ENABLED',
   // One step counts once until its side has been shown the entry.
   'ONE_STEP_COUNTS_ONCE_ENABLED',
+  // An OVERRIDE of a keystone concede is held against its own entered lines alone.
+  'OVERRIDE_HELD_TO_ENTERED_LINES_ENABLED',
   // An OVERRIDE of such a concede counts only where two fresh readers find its ground shown.
   'OVERRIDE_KEYSTONE_FACT_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',
