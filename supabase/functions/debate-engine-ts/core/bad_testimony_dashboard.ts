@@ -125,9 +125,33 @@ export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
     );
 }
 
-export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean): string {
+/**
+ * Default OFF. A side whose own words speak against its own keystone has conceded it: where both Order 7
+ * readers answer YES on the same line, the keystone is entered conceded. In effective use only together with
+ * the Order 7 keystone switch and the Order 7 layers switch, so that no YES enters without its four layers.
+ */
+export function keystoneOwnWordsConcedeEnabled(env?: Record<string, string | undefined>): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    return /^(?:1|true|yes|on)$/i.test(String(e?.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED ?? '').trim());
+  } catch {
+    return false;
+  }
+}
+
+/** Words of W1, keystone_plain_words_w1_d1.md section 1 (git 17362e4df), word for word. */
+export const KEYSTONE_OWN_WORDS_L4_CLAUSE =
+  ', and, where `answer` is YES, why the line speaks against the keystone';
+
+export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false): string {
   if (!enforced) return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
-  return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT
+  const base = ownWords
+    ? ORDER7_V2_KEYSTONE_SYSTEM_PROMPT.replace(
+        'why `grants` and `fact` are answered so',
+        `why \`grants\` and \`fact\` are answered so${KEYSTONE_OWN_WORDS_L4_CLAUSE}`,
+      )
+    : ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+  return base
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
@@ -1090,6 +1114,28 @@ export interface Order7NotEnteredNoLayersRecord {
   reason: 'NOT ENTERED: NO LAYERS';
 }
 
+/** A line on which both readers answer that the side's own words speak against its own keystone. */
+export interface Order7OwnWordsLineRecord {
+  side: BadTestimonySide;
+  keystone_id: string;
+  line_num: number;
+  round: BadTestimonyRoundKey;
+  line: string;
+  terra_c_layers: Order7FourLayers;
+  terra_d_layers: Order7FourLayers;
+  l1_kjv_verses?: Array<{ ref: string; text: string }>;
+  l1_kjv_lookup_failed_keys?: string[];
+}
+
+/** What each reader answered on a numbered line, kept for every line. */
+export interface Order7ReaderAnswerRecord {
+  line_num: number;
+  round: BadTestimonyRoundKey;
+  line: string;
+  terra_c: { answer: 'YES' | 'NO'; grants: 'YES' | 'NO'; fact: number | null; layers: Order7FourLayers } | null;
+  terra_d: { answer: 'YES' | 'NO'; grants: 'YES' | 'NO'; fact: number | null; layers: Order7FourLayers } | null;
+}
+
 export interface Order7KeystoneSideState {
   side: BadTestimonySide;
   keystone_id: string;
@@ -1102,6 +1148,9 @@ export interface Order7KeystoneSideState {
   disputed_lines: Order7DisputedLineRecord[];
   not_entered_no_layers_lines?: Order7NotEnteredNoLayersRecord[];
   held_sendback_error?: boolean;
+  /** Present only with KEYSTONE_OWN_WORDS_CONCEDE_ENABLED. Lines also in `joined_lines` stand there only. */
+  own_words_lines?: Order7OwnWordsLineRecord[];
+  reader_answers?: Order7ReaderAnswerRecord[];
 }
 
 export type BadTestimonySignOffRole = 'blind_judge' | 'central_enforcer' | 'final_oversight';
@@ -2322,6 +2371,10 @@ const PART_A_OWN_HOLD_CONCESSION_RE =
 const PART_A_BARE_VERSE_AFFIRMATION_HOLD_RE =
   /^(?:\[L[1-4]\]\s*)?(?:this|that|it|these|those)\s+(?:is|are)\s+(?:plain|clear|true|stated|written|scripture|the\s+text|in\s+the\s+text|stated\s+text)\s*,\s*and\s+(?:I|we)\s+hold\s+(?:it|that|this|them)\s*[.!?]?$/i;
 
+/** Read only with KEYSTONE_OWN_WORDS_CONCEDE_ENABLED: a side gives a claim up without the word grant or withdraw. */
+const PART_A_OWN_WORDS_GIVEN_UP_RE =
+  /\b(?:I|we)\s+(?:now\s+)?(?:no\s+longer\s+(?:hold|claim|carry|affirm|maintain|say|argue)|carry\s+no\s+(?:claim|line|case|argument))\b/i;
+
 function matchesPartAOwnExplicitConcession(unquotedLine: string, side?: BadTestimonySide): boolean {
   const ownLinkRe = side ? ownLinkDeclarationRe(side) : null;
   const headingStripped = unquotedLine.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
@@ -2332,6 +2385,7 @@ function matchesPartAOwnExplicitConcession(unquotedLine: string, side?: BadTesti
     if (PART_A_FORBIDDEN_GRANT_DENIAL_RE.test(s)) continue;
     if (PART_A_CONDITIONAL_FIRST_PERSON_RE.test(s)) continue;
     if (PART_A_OWN_EXPLICIT_CONCESSION_NO_HOLD_RE.test(s)) return true;
+    if (PART_A_OWN_WORDS_GIVEN_UP_RE.test(s) && keystoneOwnWordsConcedeEnabled()) return true;
     if (PART_A_BARE_VERSE_AFFIRMATION_HOLD_RE.test(s)) continue;
     if (PART_A_OWN_HOLD_CONCESSION_RE.test(s)) return true;
   }
@@ -5009,6 +5063,7 @@ export function formatDashboardPartABlock(
     const sideConceded = (state.phase2_entered_conceded || []).filter(ec => ec.side === ke.side);
     const o7Side = state.order7_keystone?.[ke.side];
     const sideO7Joined = o7Side?.status === 'COMPLETED' ? o7Side.joined_lines || [] : [];
+    const sideO7OwnWords = o7Side?.status === 'COMPLETED' ? o7Side.own_words_lines || [] : [];
     const sideO7Disputed = o7Side?.status === 'COMPLETED' ? o7Side.disputed_lines || [] : [];
     const sideO7NotEntered = o7Side?.status === 'COMPLETED' ? o7Side.not_entered_no_layers_lines || [] : [];
     if (
@@ -5045,12 +5100,14 @@ export function formatDashboardPartABlock(
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
         const isOrder7KsConcede =
-          sideO7Joined.length > 0 &&
+          (sideO7Joined.length > 0 || sideO7OwnWords.length > 0) &&
           o7Side?.keystone_verified !== false &&
           (ec.source === 'KEYSTONE_SELF_CONCEDE' ||
             (Array.isArray(ec.page_line_nums) && ec.page_line_nums.length > 0));
         if (isOrder7KsConcede) {
-          const joinedNums = sideO7Joined.map(j => j.line_num);
+          const joinedNums = [...sideO7Joined, ...sideO7OwnWords]
+            .map(j => j.line_num)
+            .sort((a, b) => a - b);
           lines.push('KEYSTONE ENTERED CONCEDED ON ITS OWN SIDE\'S WORDS');
           lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${joinedNums.join(', ')}`);
           for (const jl of sideO7Joined) {
@@ -5065,6 +5122,14 @@ export function formatDashboardPartABlock(
             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
             for (const l1Line of buildOrder7L1WholeVerseLines(jl, kjvMap)) {
+              lines.push(l1Line);
+            }
+          }
+          for (const ow of sideO7OwnWords) {
+            lines.push(`[${ow.round}] "${ow.line}"`);
+            lines.push(formatOrder7ReaderLayersLine('First reading', ow.terra_c_layers));
+            lines.push(formatOrder7ReaderLayersLine('Second reading', ow.terra_d_layers));
+            for (const l1Line of buildOrder7L1WholeVerseLines(ow, kjvMap)) {
               lines.push(l1Line);
             }
           }
@@ -11996,7 +12061,7 @@ export function buildUserPromptOrder7Keystone(
     base,
     '',
     'NUMBERED FACTS OF THIS SIDE:',
-    ...lineFacts.map((f, i) => `FACT ${i + 1}. "${f}"`),
+    ...(lineFacts.length > 0 ? lineFacts.map((f, i) => `FACT ${i + 1}. "${f}"`) : ['NONE']),
   ].join('\n');
 }
 
@@ -12282,6 +12347,29 @@ export function order7PrintedRow(cRows: string[], dRows: string[]): string {
   return shared || `${cRows[0]} and ${dRows[0]}`;
 }
 
+/**
+ * True where the whole line is quoted (quotation marks at both ends, or a `>` before it) and the other side
+ * wrote the same words in a round before this one. Words quoted from the other side are not the side's own.
+ */
+export function quotesOtherSideWhole(
+  line: string,
+  round: BadTestimonyRoundKey,
+  side: BadTestimonySide,
+  rounds: Record<string, string | null | undefined>,
+): boolean {
+  const raw = String(line || '').trim();
+  const bare = raw.replace(/^(?:[-*\u2022]\s+|\*\*|\[(?:L[1-4]|CR[1-4]|DR[1-4])\]\s*)+/i, '').trim();
+  const quoted = /^>/.test(bare) || (/^["\u201c]/.test(bare) && /["\u201d][.,;]?$/.test(bare));
+  if (!quoted) return false;
+  const words = normalizeOverlapText(bare.replace(/^>\s*/, ''));
+  if (!words) return false;
+  const order: BadTestimonyRoundKey[] = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'];
+  const other = side === 'DEFENDER' ? 'DR' : 'CR';
+  return order
+    .slice(0, order.indexOf(round))
+    .some(k => k.startsWith(other) && normalizeOverlapText(String(rounds[k] || '')).includes(words));
+}
+
 export function evaluateOrder7KeystoneJoin(params: {
   side: BadTestimonySide;
   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
@@ -12296,6 +12384,8 @@ export function evaluateOrder7KeystoneJoin(params: {
   otherKeystoneRefs: Array<{ ref: string; key: string }>;
   /** Default-OFF (`ORDER7_LAYERS_ENFORCEMENT_ENABLED`): enforce >=2 lower layers, `links`, `l4`, non-empty `line`. */
   enforceLayers?: boolean;
+  /** Default-OFF (`KEYSTONE_OWN_WORDS_CONCEDE_ENABLED`): both readers YES on one line enters the keystone conceded. */
+  ownWords?: boolean;
 }): {
   sideState: Order7KeystoneSideState;
   decision: Phase2KeystoneConcedeDecision | null;
@@ -12387,6 +12477,32 @@ export function evaluateOrder7KeystoneJoin(params: {
     return { joined: true, factText: lineFacts[item.fact - 1] };
   };
 
+  const ownWords = params.ownWords === true;
+  // YES to the first question of the live words. The four layers are required on every YES, whatever other switch stands.
+  const readerSaysOwnWords = (
+    item: Order7KeystoneItem | undefined,
+    cl: { num: number; round: BadTestimonyRoundKey; quote: string },
+    readerLabel: string,
+  ): 'YES' | 'NO' | 'NO_LAYERS' => {
+    if (!item || item.answer !== 'YES') return 'NO';
+    const normPageLine = normalizeOverlapText(cl.quote);
+    if (!normPageLine || !ownSideTextNorm.includes(normPageLine)) return 'NO';
+    if (!p4ReplyNamesPageLine(item.line, cl.quote)) {
+      warnings.push(
+        `Keystone own words (${side}, ${readerLabel}, line ${cl.num}): YES not taken; the reader copied back a different line.`,
+      );
+      return 'NO';
+    }
+    if (quotesOtherSideWhole(cl.quote, cl.round, side, rounds)) {
+      warnings.push(
+        `Keystone own words (${side}, ${readerLabel}, line ${cl.num}): YES not taken; the line is the other side's words in quotation marks.`,
+      );
+      return 'NO';
+    }
+    return hasValidOrder7Layers(item.layers, { allowNoRow: false }) ? 'YES' : 'NO_LAYERS';
+  };
+  const ownWordsLines: Order7OwnWordsLineRecord[] = [];
+
   const joinedLines: Order7JoinedLineRecord[] = [];
   const disputedLines: Order7DisputedLineRecord[] = [];
   const notEnteredNoLayersLines: Order7NotEnteredNoLayersRecord[] = [];
@@ -12399,6 +12515,41 @@ export function evaluateOrder7KeystoneJoin(params: {
     const dJoin = readerMakesJoin(dItem, cl.quote, 'terra-D', cl.num);
     const cLayers = cItem?.layers || emptyLayers;
     const dLayers = dItem?.layers || emptyLayers;
+
+    if (ownWords) {
+      const cOwn = readerSaysOwnWords(cItem, cl, 'terra-C');
+      const dOwn = readerSaysOwnWords(dItem, cl, 'terra-D');
+      if (cOwn === 'YES' && dOwn === 'YES') {
+        ownWordsLines.push({
+          side,
+          keystone_id: keystoneEntry.keystone_id,
+          line_num: cl.num,
+          round: cl.round,
+          line: cl.quote,
+          terra_c_layers: cLayers,
+          terra_d_layers: dLayers,
+        });
+      } else if (
+        cOwn !== 'NO' &&
+        dOwn !== 'NO' &&
+        !cJoin.blockedNoLayers &&
+        !dJoin.blockedNoLayers
+      ) {
+        const readers: Array<'First reading' | 'Second reading'> = [];
+        if (cOwn === 'NO_LAYERS') readers.push('First reading');
+        if (dOwn === 'NO_LAYERS') readers.push('Second reading');
+        warnings.push(`Keystone own words (${side}, line ${cl.num}): NOT ENTERED: NO LAYERS.`);
+        notEnteredNoLayersLines.push({
+          side,
+          keystone_id: keystoneEntry.keystone_id,
+          line_num: cl.num,
+          round: cl.round,
+          line: cl.quote,
+          readers,
+          reason: 'NOT ENTERED: NO LAYERS',
+        });
+      }
+    }
 
     const cRows = cJoin.joined ? order7KeystoneRowsLaid(cLayers, params.otherKeystoneRefs) : [];
     const dRows = dJoin.joined ? order7KeystoneRowsLaid(dLayers, params.otherKeystoneRefs) : [];
@@ -12459,17 +12610,25 @@ export function evaluateOrder7KeystoneJoin(params: {
     }
   }
 
-  if (joinedLines.length > 0 && !ksVerified) {
+  // A line both readers also joined to a fact stands once, with its fact.
+  const ownWordsOnly = ownWordsLines.filter(o => !joinedLines.some(j => j.line_num === o.line_num));
+  const enteredNums = [...joinedLines.map(j => j.line_num), ...ownWordsOnly.map(o => o.line_num)].sort(
+    (a, b) => a - b,
+  );
+  const answerOf = (it: Order7KeystoneItem | undefined): Order7ReaderAnswerRecord['terra_c'] =>
+    it ? { answer: it.answer, grants: it.grants, fact: it.fact, layers: it.layers } : null;
+
+  if (enteredNums.length > 0 && !ksVerified) {
     warnings.push(`Order 7 (${side}): keystone line not found in that side's rounds; nothing entered.`);
     return incomplete();
   }
 
   const decision: Phase2KeystoneConcedeDecision | null =
-    joinedLines.length > 0 && ksVerified
+    enteredNums.length > 0 && ksVerified
       ? {
           side,
           keystone_id: keystoneEntry.keystone_id,
-          line_nums: joinedLines.map(j => j.line_num),
+          line_nums: enteredNums,
           glm_yes: true,
           luna_yes: true,
           line_verified_in_rounds: true,
@@ -12490,6 +12649,18 @@ export function evaluateOrder7KeystoneJoin(params: {
       disputed_lines: disputedLines,
       ...(notEnteredNoLayersLines.length > 0
         ? { not_entered_no_layers_lines: notEnteredNoLayersLines }
+        : {}),
+      ...(ownWords
+        ? {
+            own_words_lines: ownWordsOnly,
+            reader_answers: sortedCandidates.map(cl => ({
+              line_num: cl.num,
+              round: cl.round,
+              line: cl.quote,
+              terra_c: answerOf(cByNum.get(cl.num)),
+              terra_d: answerOf(dByNum.get(cl.num)),
+            })),
+          }
         : {}),
     },
     decision,
