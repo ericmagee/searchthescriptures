@@ -4926,9 +4926,33 @@ export function extractDashboardJsonObject(raw: string): Record<string, unknown>
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start >= 0 && end > start) {
-    return tryParse(text.slice(start, end + 1));
+    const cut = text.slice(start, end + 1);
+    return tryParse(cut) ?? tryParse(closeInOrder(cut) ?? '');
   }
   return null;
+}
+
+/**
+ * A whole reply whose last closing brackets stand in the wrong order (3 of 12 checks of a judge's sheet, 12-24 and 12-25):
+ * puts the last run of brackets in order and changes no other sign. A reply with fewer than it needs was cut off: null.
+ */
+export function closeInOrder(text: string): string | null {
+  const tail = (/[\]}\s]+$/.exec(text) || [''])[0];
+  const body = text.slice(0, text.length - tail.length);
+  const open: string[] = [];
+  let inString = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === '{') open.push('}');
+    else if (c === '[') open.push(']');
+    else if ((c === '}' || c === ']') && open.pop() !== c) return null;
+  }
+  if (inString || open.length === 0 || tail.replace(/\s/g, '').length < open.length) return null;
+  return body + open.reverse().join('');
 }
 
 // ============================================================================
