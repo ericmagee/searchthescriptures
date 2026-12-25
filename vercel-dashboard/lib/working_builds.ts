@@ -58,6 +58,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'KEYSTONE_STATEMENT_ENABLED',
   // A grade changed at Reconsideration names the words of the round that decide it.
   'RECON_ANSWERS_SHOWN_ENABLED',
+  // A sheet with decisions left out goes back once for them; if they are still missing, it is not counted.
+  'UNFINISHED_SHEET_NOT_COUNTED_ENABLED',
 ];
 
 /**
