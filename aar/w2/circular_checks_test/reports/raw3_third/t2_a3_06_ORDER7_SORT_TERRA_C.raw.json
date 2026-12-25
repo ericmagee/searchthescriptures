@@ -1,0 +1,79 @@
+{
+ "tag": "t2_a3_06_ORDER7_SORT_TERRA_C",
+ "stage": "ORDER7_SORT_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine_sha": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "at": "2026-12-25T10:53:40.850Z",
+ "booked_usd": 0.003962,
+ "reply": {
+  "text": "{\"items\":[{\"num\":1,\"sort\":\"OTHER\",\"person\":\"NONE\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns the source of a child's flesh; no rows or lower layers are laid.\"},{\"num\":2,\"sort\":\"OTHER\",\"person\":\"NONE\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns how a house reaches a child; no rows or lower layers are laid.\"},{\"num\":3,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns Mary's seed, not Christ's; no rows or lower layers are laid.\"}]}",
+  "raw": {
+   "id": "chatcmpl-EyxDUI685SMOA1pcFtDBf8zDktwZE",
+   "object": "chat.completion",
+   "created": 1798196016,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"items\":[{\"num\":1,\"sort\":\"OTHER\",\"person\":\"NONE\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns the source of a child's flesh; no rows or lower layers are laid.\"},{\"num\":2,\"sort\":\"OTHER\",\"person\":\"NONE\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns how a house reaches a child; no rows or lower layers are laid.\"},{\"num\":3,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns Mary's seed, not Christ's; no rows or lower layers are laid.\"}]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 2292,
+    "completion_tokens": 334,
+    "total_tokens": 2626,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 2289,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 125,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 2292,
+  "completion_tokens": 334,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 125,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-EyxDUI685SMOA1pcFtDBf8zDktwZE",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 2292,
+   "completion_tokens": 334,
+   "cost_usd": 0,
+   "n": "ORDER7_SORT_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 2292,
+   "o": 334,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-EyxDUI685SMOA1pcFtDBf8zDktwZE",
+   "elapsed_ms": 4517,
+   "finish_reason": "stop",
+   "reasoning_tokens": 125
+  }
+ },
+ "request_chars": 9372
+}

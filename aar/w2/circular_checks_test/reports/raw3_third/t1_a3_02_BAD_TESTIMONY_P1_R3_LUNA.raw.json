@@ -1,0 +1,79 @@
+{
+ "tag": "t1_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+ "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+ "model": "gpt-6-luna",
+ "engine_sha": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "at": "2026-12-25T10:47:29.703Z",
+ "booked_usd": 0.009804799999999999,
+ "reply": {
+  "text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\",\"Matthew 1:20\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"Mary's conception came by God's act and no man's\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name God's act but do not expressly exclude a man's act.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph's fatherhood was household standing, not begetting\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfils the virgin-with-child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"Mary descends from David\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name David's seed and a woman, but do not establish Mary's descent.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows do not establish that act or its timing.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ's flesh is David's seed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"Acts 2:30\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph's house is carried to Jesus by reckoning\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Luke 2:4\",\"Numbers 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"The Holy Ghost is not the flesh-begetter\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name the Holy Ghost as source but do not resolve begetting of flesh.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows do not establish that act or its timing.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"Mary's conception follows the husband-father pattern\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The comparison rows describe other conceptions, not Mary's manner of conception.\"}],\"entries\":[]}",
+  "raw": {
+   "id": "chatcmpl-Eyx6SwKRenu2UmJT7zeahlCIUqHeE",
+   "object": "chat.completion",
+   "created": 1798195580,
+   "model": "gpt-6-luna",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\",\"Matthew 1:20\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"Mary's conception came by God's act and no man's\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name God's act but do not expressly exclude a man's act.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph's fatherhood was household standing, not begetting\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfils the virgin-with-child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"Mary descends from David\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name David's seed and a woman, but do not establish Mary's descent.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows do not establish that act or its timing.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ's flesh is David's seed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"Acts 2:30\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph's house is carried to Jesus by reckoning\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Luke 2:4\",\"Numbers 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"The Holy Ghost is not the flesh-begetter\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name the Holy Ghost as source but do not resolve begetting of flesh.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows do not establish that act or its timing.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"Mary's conception follows the husband-father pattern\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The comparison rows describe other conceptions, not Mary's manner of conception.\"}],\"entries\":[]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 57093,
+    "completion_tokens": 8191,
+    "total_tokens": 65284,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 57090,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 7496,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 57093,
+  "completion_tokens": 8191,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 7496,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Eyx6SwKRenu2UmJT7zeahlCIUqHeE",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+   "seat": "btd_backup",
+   "model": "gpt-6-luna",
+   "prompt_tokens": 57093,
+   "completion_tokens": 8191,
+   "cost_usd": 0,
+   "n": "BAD_TESTIMONY_P1_R3_LUNA",
+   "k": 0,
+   "m": "gpt-6-luna",
+   "f": "openai",
+   "i": 57093,
+   "o": 8191,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Eyx6SwKRenu2UmJT7zeahlCIUqHeE",
+   "elapsed_ms": 70993,
+   "finish_reason": "stop",
+   "reasoning_tokens": 7496
+  }
+ },
+ "request_chars": 197989
+}

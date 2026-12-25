@@ -1,0 +1,79 @@
+{
+ "tag": "t2_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+ "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+ "model": "gpt-6-luna",
+ "engine_sha": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "at": "2026-12-25T10:50:53.753Z",
+ "booked_usd": 0.0087218,
+ "reply": {
+  "text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the no-begetting act supporting the answer.\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the conception act supporting the answer.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph’s father-title is household standing; begetting is only supposed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfils the virgin-with-child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the no-biological-father answer.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The stated ground is analogical rows, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"The Christ promised to David is seed from a man’s body\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"2 Samuel 7:12\",\"Acts 2:30\",\"Romans 1:3\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is named beside Mary as husband and called father\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:48\",\"Luke 2:4\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"The Holy Ghost’s role is covenant origin, alongside fleshly begetting\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The answer does not supply this interpretation of the rows.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph’s house and David’s seed are carried to the child\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The asserted carrying is an inference, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the biological-father answer.\"}],\"entries\":[]}",
+  "raw": {
+   "id": "chatcmpl-EyxA3hy4lenLvchLlvWKkt19p3ndF",
+   "object": "chat.completion",
+   "created": 1798195803,
+   "model": "gpt-6-luna",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the no-begetting act supporting the answer.\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the conception act supporting the answer.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph’s father-title is household standing; begetting is only supposed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfils the virgin-with-child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the no-biological-father answer.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The stated ground is analogical rows, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"The Christ promised to David is seed from a man’s body\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"2 Samuel 7:12\",\"Acts 2:30\",\"Romans 1:3\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is named beside Mary as husband and called father\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:48\",\"Luke 2:4\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"The Holy Ghost’s role is covenant origin, alongside fleshly begetting\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The answer does not supply this interpretation of the rows.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph’s house and David’s seed are carried to the child\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The asserted carrying is an inference, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the biological-father answer.\"}],\"entries\":[]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 57093,
+    "completion_tokens": 6025,
+    "total_tokens": 63118,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 57090,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5376,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 57093,
+  "completion_tokens": 6025,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 5376,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-EyxA3hy4lenLvchLlvWKkt19p3ndF",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "BAD_TESTIMONY_P1_R3_LUNA",
+   "seat": "btd_backup",
+   "model": "gpt-6-luna",
+   "prompt_tokens": 57093,
+   "completion_tokens": 6025,
+   "cost_usd": 0,
+   "n": "BAD_TESTIMONY_P1_R3_LUNA",
+   "k": 0,
+   "m": "gpt-6-luna",
+   "f": "openai",
+   "i": 57093,
+   "o": 6025,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-EyxA3hy4lenLvchLlvWKkt19p3ndF",
+   "elapsed_ms": 51249,
+   "finish_reason": "stop",
+   "reasoning_tokens": 5376
+  }
+ },
+ "request_chars": 197989
+}

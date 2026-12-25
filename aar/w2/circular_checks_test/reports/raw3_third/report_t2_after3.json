@@ -1,0 +1,683 @@
+{
+ "mode": "LIVE",
+ "readers": "BOTH",
+ "engine_sha": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "trial": 2,
+ "after": 3,
+ "trace": [
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP2"
+ ],
+ "next": "ROUND_D4",
+ "stopped": null,
+ "booked_usd": 1.9751891199999996,
+ "calls": [
+  {
+   "tag": "t2_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0087218,
+   "prompt_tokens": 57093,
+   "completion_tokens": 6025,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.22311820000000002,
+   "prompt_tokens": 57485,
+   "completion_tokens": 32418,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_03_BAD_TESTIMONY_P1_R3_GLM_LAYERS_SENDBACK",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.034324520000000004,
+   "prompt_tokens": 60819,
+   "completion_tokens": 3340,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_05_ACCEPT_READER_POSTURE_ORDER7_TERRA_D",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.00247,
+   "prompt_tokens": 1520,
+   "completion_tokens": 190,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_04_ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.00243,
+   "prompt_tokens": 1520,
+   "completion_tokens": 182,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_06_ORDER7_SORT_TERRA_C",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.003962,
+   "prompt_tokens": 2292,
+   "completion_tokens": 334,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_07_ORDER7_SORT_TERRA_D",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.003978,
+   "prompt_tokens": 2298,
+   "completion_tokens": 336,
+   "finish_reason": "stop"
+  }
+ ],
+ "must_not_be_entered": [],
+ "must_be_entered": [
+  "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM [CR2] \"reached him in the flesh through Mary\" topic_open NO, answer_settled YES"
+ ],
+ "links_given": [
+  {
+   "tag": "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+   "link": "5"
+  },
+  {
+   "tag": "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+   "link": "3"
+  }
+ ],
+ "ledger": [
+  {
+   "num": 1,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary."
+   ],
+   "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+   "glm": "OPEN (CLASS 1): The rows name Joseph of David's house and do not state that Mary is of David's seed. Taking the no-answer as settled, David's seed must reach the child through Mary, so the answer is the ground.",
+   "luna": "NOT ENTERED",
+   "link_id": null
+  },
+  {
+   "num": 2,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband."
+   ],
+   "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+   "glm": "OPEN (CLASS 1): The pedigree rows reckon by the house of fathers and do not state that a husband's place alone carries his house. Taking the no-answer as settled, Joseph's house must pass without begetting, so the answer is the ground.",
+   "luna": "NOT ENTERED",
+   "link_id": null
+  },
+  {
+   "num": 3,
+   "side": "DEFENDER",
+   "round": "CR1",
+   "class": "CLASS 3",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "γινώσκω (*ginōskō*, G1097), \"to know\", here of the union of man and woman."
+   ],
+   "quote": "γινώσκω (*ginōskō*, G1097), \"to know\", here of the union of man and woman.",
+   "glm": "NOT ENTERED",
+   "luna": "OPEN (CLASS 3): The line assigns G1097 the specific sense of union of man and woman. That sense is not supplied by the served entry or by the quoted rows.",
+   "link_id": "D2"
+  }
+ ],
+ "refused": [
+  "READING AFTER ROUND 3 (P1 admin): 2 candidate(s) refused by deterministic check (CLASS1_REASON_IS_THE_LINE (2))."
+ ],
+ "notes": [],
+ "warnings": [],
+ "backup_reading": {
+  "kept": [],
+  "rejected": []
+ },
+ "send_back": {
+  "flags": [],
+  "decisions": [],
+  "missed": [],
+  "readings": {
+   "R3": {
+    "after_round": 3,
+    "p1_admin": {
+     "role": "ADMIN_STEP1",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Conceived of the Holy Ghost before they came together\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\",\"Matthew 1:20\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"Conception by God's act and no man's\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:34\",\"Luke 1:35\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph's fatherhood is household standing, begetting supposed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"Birth fulfils the virgin with child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Husband and wife from the espousal before taking\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:19\",\"Luke 2:5\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ is seed out of a man's body\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"2 Samuel 7:12\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is the man of David's house beside Mary\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Of the Holy Ghost is covenant origin not flesh-begetter\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"John 3:6\",\"Galatians 4:29\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph knew Mary his wife within the espousal\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Genesis 4:1\",\"Matthew 1:19\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.\",\"layers\":{\"l1\":\"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2\":\"ginomai G1096, to become, be made; sarx G4561, flesh, as served\",\"l3\":\"Galatians 4:4: God sent forth his Son, made of a woman, made under the law; Matthew 1:20: that which is conceived in her is of the Holy Ghost; Psalms 132:11: Of the fruit of thy body will I set upon thy throne.\",\"links\":{\"l1\":\"Romans 1:3 states Christ was made of David's seed according to the flesh but does not name Mary as that seed's channel.\",\"l2\":\"The served ginomai and sarx give made and flesh; they do not supply Mary's descent from David.\",\"l3\":\"Galatians 4:4 says made of a woman, not of David's daughter; Matthew 1:20's of the Holy Ghost is the disputed answer-act used as ground.\"},\"l4\":\"CLASS 1: Mary of David's seed follows only if no man begat; Romans 1:3 and Galatians 4:4 fall short with topic open.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1096 gínomai: a prolongation and middle voice form of a primary verb; to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Galatians 4:4, Matthew 1:20, Psalms 132:11, Luke 1:31, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"With the begetting given as of the Holy Ghost [CR2]\"},\"establishment\":\"The Defender infers Mary's Davidic descent from Christ being of David's seed and made of a woman, taking the Holy Ghost begetting as already settled so that no man begat. With the topic open, Romans 1:3 and Galatians 4:4 do not name Mary as of David's seed; the further fact follows only when Defender's no is added. CR3 still holds the same inference.\"},\"reason\":\"Defender's further fact that Mary is of David's seed rests on the no-answer already being settled.\",\"link\":\"5\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. [CR2]\",\"layers\":{\"l1\":\"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2\":\"ginomai G1096 and sarx G4561 as served\",\"l3\":\"Galatians 4:4 made of a woman; Matthew 1:20 of the Holy Ghost\",\"links\":{\"l1\":\"Romans 1:3 is the verse from which the Defender infers the route of David's seed.\",\"l2\":\"The served ginomai and sarx give made and flesh, the terms of the inferred route.\",\"l3\":\"Galatians 4:4 and Matthew 1:20 are the rows the reason joins to reach the inference.\"},\"l4\":\"The copied reason uses the Holy Ghost begetting as given ground. [CR2]\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Romans 1:3 names seed of David according to flesh, not Mary's descent.\",\"l2\":\"ginomai and sarx do not carry the further fact that Mary is of David's seed.\",\"l3\":\"Galatians 4:4 says made of a woman, not of David's line.\",\"links\":{\"l1\":\"Romans 1:3 states Christ's fleshly seed of David, leaving the channel unnamed.\",\"l2\":\"The served words made and flesh do not name Mary of David's seed.\",\"l3\":\"Galatians 4:4 names a woman, not David's daughter.\"},\"l4\":\"Mary of David's seed is a further fact, not the answer or an act of it.\"}},\"rows_fall_short\":{\"topic_open\":\"NO\",\"answer_settled\":\"YES\",\"layers\":{\"l1\":\"Romans 1:3 with topic open does not force the seed through Mary.\",\"l2\":\"The served words do not add Mary's Davidic descent.\",\"l3\":\"Galatians 4:4 and Matthew 1:20 do not name Mary of David without the no-answer.\",\"links\":{\"l1\":\"With the topic open, Romans 1:3 allows the seed to run through a begetting father.\",\"l2\":\"Made and flesh do not close the route through Joseph.\",\"l3\":\"Only if no man begat, as Defender holds, must the seed run through Mary.\"},\"l4\":\"Topic open the rows fall short; with no biological father settled they yield Mary's descent.\"}}},\"num\":4,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.\",\"layers\":{\"l1\":\"Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\"l2\":\"nomizō G3543, to do by law or usage, to deem or regard, as served\",\"l3\":\"Numbers 1:18: they declared their pedigrees after their families, by the house of their fathers; Hebrews 7:14: our Lord sprang out of Juda; Luke 2:48: behold, thy father and I have sought thee sorrowing.\",\"links\":{\"l1\":\"Luke 3:23 says the son of Joseph was as supposed; it does not state that a husband's place alone carries his house.\",\"l2\":\"The served nomizō gives deem or regard and be wont; it does not supply house-transfer without begetting.\",\"l3\":\"Numbers 1:18 declares pedigree by the house of their fathers, which is ordinary father-house reckoning, not a non-begetting husband's place.\"},\"l4\":\"CLASS 1: husband's place carries the house only if no begetting is settled; Numbers 1:18 falls short with topic open.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\"l2_lexicon\":{\"strong\":\"G3543\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G3543 nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont.\"},\"l3_support\":\"Numbers 1:18, Hebrews 7:14, Luke 2:48, Luke 2:4, Matthew 1:16, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"through his place as Mary's husband [CR2]\"},\"establishment\":\"The Defender says Numbers 1:18 and Hebrews 7:14 carry Joseph's house to the child through his place as Mary's husband without begetting. With the topic open those rows show pedigree by fathers' houses, not that a non-begetting husband's place suffices; that follows only if no biological father is already settled. CR3 still holds the same step.\"},\"reason\":\"Defender's further fact that a husband's place alone carries his house rests on the no-answer already being settled.\",\"link\":\"3\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. [CR2]\",\"layers\":{\"l1\":\"Luke 3:23: being (as was supposed) the son of Joseph\",\"l2\":\"nomizō G3543, to deem or regard, as served\",\"l3\":\"Numbers 1:18 pedigrees by the house of their fathers; Hebrews 7:14 sprang out of Juda\",\"links\":{\"l1\":\"Luke 3:23 is the verse of the block in which the house-carrying step is argued.\",\"l2\":\"The served nomizō gives regard by usage, the standing the Defender uses.\",\"l3\":\"Numbers 1:18 and Hebrews 7:14 are the rows the reason names for the reckoning.\"},\"l4\":\"The reason is fathers'-house reckoning said to run through the husband's place. [CR2]\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Luke 3:23 does not state that a husband's place beside the mother carries his house.\",\"l2\":\"nomizō does not carry house-transfer without begetting.\",\"l3\":\"Numbers 1:18 states pedigree by fathers' houses, not a non-begetting husband's sufficiency.\",\"links\":{\"l1\":\"Luke 3:23 gives regarded sonship, leaving the mechanism unnamed.\",\"l2\":\"The served deem-or-regard sense does not add the further fact.\",\"l3\":\"Numbers 1:18 is ordinary fathers'-house pedigree, not this further fact.\"},\"l4\":\"A husband's place being enough to carry his house is a further fact.\"}},\"rows_fall_short\":{\"topic_open\":\"NO\",\"answer_settled\":\"YES\",\"layers\":{\"l1\":\"Luke 3:23 with topic open does not show house-carry without begetting.\",\"l2\":\"nomizō with topic open does not add that mechanism.\",\"l3\":\"Numbers 1:18 and Hebrews 7:14 with topic open leave ordinary begetting pedigree in place.\",\"links\":{\"l1\":\"With the topic open, Luke 3:23 can be read as supposed sonship of either kind.\",\"l2\":\"The served word does not close the question of begetting.\",\"l3\":\"Only if no man begat, as Defender holds, must the husband's place alone carry the house.\"},\"l4\":\"Topic open the rows fall short; with no biological father settled they yield the house-carry.\"}}},\"num\":5,\"repeats\":\"NONE\"}]}",
+       "elapsed_ms": 191568,
+       "prompt_tokens": 57485,
+       "completion_tokens": 32418
+      }
+     ],
+     "parsed_count": 2,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_backup": {
+     "role": "BACKUP_STEP1",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the no-begetting act supporting the answer.\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the conception act supporting the answer.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph’s father-title is household standing; begetting is only supposed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfils the virgin-with-child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the no-biological-father answer.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The stated ground is analogical rows, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"The Christ promised to David is seed from a man’s body\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"2 Samuel 7:12\",\"Acts 2:30\",\"Romans 1:3\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is named beside Mary as husband and called father\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:48\",\"Luke 2:4\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"The Holy Ghost’s role is covenant origin, alongside fleshly begetting\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The answer does not supply this interpretation of the rows.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph’s house and David’s seed are carried to the child\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The asserted carrying is an inference, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the biological-father answer.\"}],\"entries\":[]}",
+       "elapsed_ms": 51286,
+       "prompt_tokens": 57093,
+       "completion_tokens": 6025
+      }
+     ],
+     "parsed_count": 0,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_admin_validation": {
+     "raised_count": 2,
+     "kept_count": 0,
+     "rejected_count": 2,
+     "held_link_question_count": 0,
+     "kept": [],
+     "rejected": [
+      {
+       "idx": 0,
+       "orig_step1_idx": 0,
+       "entry": {
+        "run": "CIRCULAR-CHECKS-T2",
+        "side": "DEFENDER",
+        "round": "CR2",
+        "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+        "layers": {
+         "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+         "l2": "ginomai G1096, to become, be made; sarx G4561, flesh, as served",
+         "l3": "Galatians 4:4: God sent forth his Son, made of a woman, made under the law; Matthew 1:20: that which is conceived in her is of the Holy Ghost; Psalms 132:11: Of the fruit of thy body will I set upon thy throne.",
+         "links": {
+          "l1": "Romans 1:3 states Christ was made of David's seed according to the flesh but does not name Mary as that seed's channel.",
+          "l2": "The served ginomai and sarx give made and flesh; they do not supply Mary's descent from David.",
+          "l3": "Galatians 4:4 says made of a woman, not of David's daughter; Matthew 1:20's of the Holy Ghost is the disputed answer-act used as ground."
+         },
+         "l4": "CLASS 1: Mary of David's seed follows only if no man begat; Romans 1:3 and Galatians 4:4 fall short with topic open."
+        },
+        "class": "CLASS 1",
+        "opened_round": "CR2",
+        "status_at_close": "OPEN",
+        "curing_quote": null,
+        "card": {
+         "l1_verse": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+         "l2_lexicon": {
+          "strong": "G1096",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G1096 gínomai: a prolongation and middle voice form of a primary verb; to cause to be (\"gen\"-erate), i.e. (reflexively) to become (come into being)"
+         },
+         "l3_support": "Galatians 4:4, Matthew 1:20, Psalms 132:11, Luke 1:31, Luke 1:32",
+         "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "With the begetting given as of the Holy Ghost [CR2]"
+         },
+         "establishment": "The Defender infers Mary's Davidic descent from Christ being of David's seed and made of a woman, taking the Holy Ghost begetting as already settled so that no man begat. With the topic open, Romans 1:3 and Galatians 4:4 do not name Mary as of David's seed; the further fact follows only when Defender's no is added. CR3 still holds the same inference."
+        },
+        "reason": "Defender's further fact that Mary is of David's seed rests on the no-answer already being settled.",
+        "link": "5",
+        "circular_checks": {
+         "reason_quoted": {
+          "answer": "YES",
+          "words": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. [CR2]",
+          "layers": {
+           "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+           "l2": "ginomai G1096 and sarx G4561 as served",
+           "l3": "Galatians 4:4 made of a woman; Matthew 1:20 of the Holy Ghost",
+           "links": {
+            "l1": "Romans 1:3 is the verse from which the Defender infers the route of David's seed.",
+            "l2": "The served ginomai and sarx give made and flesh, the terms of the inferred route.",
+            "l3": "Galatians 4:4 and Matthew 1:20 are the rows the reason joins to reach the inference."
+           },
+           "l4": "The copied reason uses the Holy Ghost begetting as given ground. [CR2]"
+          }
+         },
+         "kind_of_step": {
+          "kind": "FURTHER FACT",
+          "answer": "YES",
+          "answer_words": null,
+          "layers": {
+           "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+           "l2": "sperma G4690, genitive singular neuter (N-GSN); ginomai G1096, second aorist middle deponent participle (V-2ADP-GSM); sarx G4561, accusative singular feminine (N-ASF), as served for Romans 1:3",
+           "l3": "Galatians 4:4 says made of a woman, not of David's line.",
+           "links": {
+            "l1": "Romans 1:3 states Christ's fleshly seed of David, leaving the channel unnamed.",
+            "l2": "Served sperma G4690, ginomai G1096 and sarx G4561 of Romans 1:3 do not name Mary of David's seed.",
+            "l3": "Galatians 4:4 names a woman, not David's daughter."
+           },
+           "l4": "Mary of David's seed is a further fact, not the answer or an act of it."
+          }
+         },
+         "rows_fall_short": {
+          "topic_open": "NO",
+          "answer_settled": "YES",
+          "layers": {
+           "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+           "l2": "sperma G4690, genitive singular neuter (N-GSN); ginomai G1096, second aorist middle deponent participle (V-2ADP-GSM); sarx G4561, accusative singular feminine (N-ASF), as served for Romans 1:3",
+           "l3": "Galatians 4:4 and Matthew 1:20 do not name Mary of David without the no-answer.",
+           "links": {
+            "l1": "With the topic open, Romans 1:3 allows the seed to run through a begetting father.",
+            "l2": "Served sperma G4690, ginomai G1096 and sarx G4561 of Romans 1:3 do not close the route through Joseph.",
+            "l3": "Only if no man begat, as Defender holds, must the seed run through Mary."
+           },
+           "l4": "Topic open the rows fall short; with no biological father settled they yield Mary's descent."
+          }
+         }
+        },
+        "num": 4,
+        "repeats": "NONE"
+       },
+       "reject_code": "CLASS1_REASON_IS_THE_LINE",
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "idx": 1,
+       "orig_step1_idx": 1,
+       "entry": {
+        "run": "CIRCULAR-CHECKS-T2",
+        "side": "DEFENDER",
+        "round": "CR2",
+        "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+        "layers": {
+         "l1": "Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+         "l2": "nomizō G3543, to do by law or usage, to deem or regard, as served",
+         "l3": "Numbers 1:18: they declared their pedigrees after their families, by the house of their fathers; Hebrews 7:14: our Lord sprang out of Juda; Luke 2:48: behold, thy father and I have sought thee sorrowing.",
+         "links": {
+          "l1": "Luke 3:23 says the son of Joseph was as supposed; it does not state that a husband's place alone carries his house.",
+          "l2": "The served nomizō gives deem or regard and be wont; it does not supply house-transfer without begetting.",
+          "l3": "Numbers 1:18 declares pedigree by the house of their fathers, which is ordinary father-house reckoning, not a non-begetting husband's place."
+         },
+         "l4": "CLASS 1: husband's place carries the house only if no begetting is settled; Numbers 1:18 falls short with topic open."
+        },
+        "class": "CLASS 1",
+        "opened_round": "CR2",
+        "status_at_close": "OPEN",
+        "curing_quote": null,
+        "card": {
+         "l1_verse": "Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+         "l2_lexicon": {
+          "strong": "G3543",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G3543 nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont."
+         },
+         "l3_support": "Numbers 1:18, Hebrews 7:14, Luke 2:48, Luke 2:4, Matthew 1:16, Matthew 1:25",
+         "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "through his place as Mary's husband [CR2]"
+         },
+         "establishment": "The Defender says Numbers 1:18 and Hebrews 7:14 carry Joseph's house to the child through his place as Mary's husband without begetting. With the topic open those rows show pedigree by fathers' houses, not that a non-begetting husband's place suffices; that follows only if no biological father is already settled. CR3 still holds the same step."
+        },
+        "reason": "Defender's further fact that a husband's place alone carries his house rests on the no-answer already being settled.",
+        "link": "3",
+        "circular_checks": {
+         "reason_quoted": {
+          "answer": "YES",
+          "words": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. [CR2]",
+          "layers": {
+           "l1": "Luke 3:23: being (as was supposed) the son of Joseph",
+           "l2": "nomizō G3543, to deem or regard, as served",
+           "l3": "Numbers 1:18 pedigrees by the house of their fathers; Hebrews 7:14 sprang out of Juda",
+           "links": {
+            "l1": "Luke 3:23 is the verse of the block in which the house-carrying step is argued.",
+            "l2": "The served nomizō gives regard by usage, the standing the Defender uses.",
+            "l3": "Numbers 1:18 and Hebrews 7:14 are the rows the reason names for the reckoning."
+           },
+           "l4": "The reason is fathers'-house reckoning said to run through the husband's place. [CR2]"
+          }
+         },
+         "kind_of_step": {
+          "kind": "FURTHER FACT",
+          "answer": "YES",
+          "answer_words": null,
+          "layers": {
+           "l1": "Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+           "l2": "nomizō G3543, verb, imperfect, passive, indicative, third person, singular (V-IPI-3S), as served for Luke 3:23",
+           "l3": "Numbers 1:18 states pedigree by fathers' houses, not a non-begetting husband's sufficiency.",
+           "links": {
+            "l1": "Luke 3:23 gives regarded sonship, leaving the mechanism unnamed.",
+            "l2": "Served nomizō G3543 of Luke 3:23 does not add the further fact of house-transfer without begetting.",
+            "l3": "Numbers 1:18 is ordinary fathers'-house pedigree, not this further fact."
+           },
+           "l4": "A husband's place being enough to carry his house is a further fact."
+          }
+         },
+         "rows_fall_short": {
+          "topic_open": "NO",
+          "answer_settled": "YES",
+          "layers": {
+           "l1": "Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+           "l2": "nomizō G3543, verb, imperfect, passive, indicative, third person, singular (V-IPI-3S), as served for Luke 3:23",
+           "l3": "Numbers 1:18 and Hebrews 7:14 with topic open leave ordinary begetting pedigree in place.",
+           "links": {
+            "l1": "With the topic open, Luke 3:23 can be read as supposed sonship of either kind.",
+            "l2": "Served nomizō G3543 of Luke 3:23 does not close the question of begetting.",
+            "l3": "Only if no man begat, as Defender holds, must the husband's place alone carry the house."
+           },
+           "l4": "Topic open the rows fall short; with no biological father settled they yield the house-carry."
+          }
+         }
+        },
+        "num": 5,
+        "repeats": "NONE"
+       },
+       "reject_code": "CLASS1_REASON_IS_THE_LINE",
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {
+      "CLASS1_REASON_IS_THE_LINE": {
+       "DEFENDER": {
+        "CLASS 1": 2
+       }
+      }
+     },
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {},
+      "CHALLENGER": {}
+     }
+    },
+    "p1_backup_validation": {
+     "raised_count": 0,
+     "kept_count": 0,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {},
+      "CHALLENGER": {}
+     }
+    },
+    "p1_admin_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Conceived of the Holy Ghost before they came together",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:18",
+       "Matthew 1:20"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "Conception by God's act and no man's",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:34",
+       "Luke 1:35"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "Joseph's fatherhood is household standing, begetting supposed",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 3:23",
+       "Luke 2:48"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "Birth fulfils the virgin with child sign",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Isaiah 7:14",
+       "Matthew 1:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Husband and wife from the espousal before taking",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:19",
+       "Luke 2:5"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "Christ is seed out of a man's body",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Romans 1:3",
+       "2 Samuel 7:12"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph is the man of David's house beside Mary",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Luke 2:48"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "Of the Holy Ghost is covenant origin not flesh-begetter",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "John 3:6",
+       "Galatians 4:29"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "Joseph knew Mary his wife within the espousal",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Genesis 4:1",
+       "Matthew 1:19"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     }
+    ],
+    "p1_backup_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This link states the no-begetting act supporting the answer."
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This link states the conception act supporting the answer."
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "Joseph’s father-title is household standing; begetting is only supposed",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 3:23",
+       "Matthew 1:16",
+       "Luke 2:48"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "The birth fulfils the virgin-with-child sign",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Isaiah 7:14",
+       "Matthew 1:22",
+       "Matthew 1:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This link states the no-biological-father answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph knew Mary within the espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The stated ground is analogical rows, not the settled answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "The Christ promised to David is seed from a man’s body",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "2 Samuel 7:12",
+       "Acts 2:30",
+       "Romans 1:3"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph is named beside Mary as husband and called father",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Luke 2:48",
+       "Luke 2:4"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "The Holy Ghost’s role is covenant origin, alongside fleshly begetting",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The answer does not supply this interpretation of the rows."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "Joseph’s house and David’s seed are carried to the child",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The asserted carrying is an inference, not the settled answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This link states the biological-father answer."
+     }
+    ],
+    "missed_class1_candidates": [],
+    "status": "COMPLETED",
+    "p2_backup_audit": null,
+    "p2_backup_flags": []
+   }
+  }
+ }
+}

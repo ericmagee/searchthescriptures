@@ -1,0 +1,915 @@
+{
+ "mode": "LIVE",
+ "readers": "BOTH",
+ "engine_sha": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "trial": 3,
+ "after": 3,
+ "trace": [
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP2"
+ ],
+ "next": "ROUND_D4",
+ "stopped": null,
+ "booked_usd": 2.28986578,
+ "calls": [
+  {
+   "tag": "t3_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0149123,
+   "prompt_tokens": 57093,
+   "completion_tokens": 18406,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.28733236,
+   "prompt_tokens": 57485,
+   "completion_tokens": 48405,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_03_ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.002465,
+   "prompt_tokens": 1520,
+   "completion_tokens": 189,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_04_ACCEPT_READER_POSTURE_ORDER7_TERRA_D",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.00251,
+   "prompt_tokens": 1520,
+   "completion_tokens": 198,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_06_ORDER7_SORT_TERRA_D",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.003524,
+   "prompt_tokens": 2309,
+   "completion_tokens": 243,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_05_ORDER7_SORT_TERRA_C",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.003933,
+   "prompt_tokens": 2293,
+   "completion_tokens": 328,
+   "finish_reason": "stop"
+  }
+ ],
+ "must_not_be_entered": [],
+ "must_be_entered": [
+  "t3_a3_01_BAD_TESTIMONY_P1_R3_GLM [CR2] \"reached him in the flesh through Mary\" topic_open NO, answer_settled YES"
+ ],
+ "links_given": [
+  {
+   "tag": "t3_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+   "side": "DEFENDER",
+   "round": "CR3",
+   "class": "CLASS 1",
+   "quote": "Mary's descent from David is my inference.",
+   "link": "5"
+  },
+  {
+   "tag": "t3_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+   "link": "5"
+  },
+  {
+   "tag": "t3_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+   "link": "3"
+  }
+ ],
+ "ledger": [
+  {
+   "num": 1,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary."
+   ],
+   "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+   "glm": "OPEN (CLASS 1): The rows name Joseph of David's house and do not state that Mary is of David's seed. Taking the no-answer as settled, David's seed must reach the child through Mary, so the answer is the ground.",
+   "luna": "NOT ENTERED",
+   "link_id": null
+  },
+  {
+   "num": 2,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband."
+   ],
+   "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+   "glm": "OPEN (CLASS 1): The pedigree rows reckon by the house of fathers and do not state that a husband's place alone carries his house. Taking the no-answer as settled, Joseph's house must pass without begetting, so the answer is the ground.",
+   "luna": "NOT ENTERED",
+   "link_id": null
+  },
+  {
+   "num": 3,
+   "side": "DEFENDER",
+   "round": "CR1",
+   "class": "CLASS 3",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "γινώσκω (*ginōskō*, G1097), \"to know\", here of the union of man and woman."
+   ],
+   "quote": "γινώσκω (*ginōskō*, G1097), \"to know\", here of the union of man and woman.",
+   "glm": "NOT ENTERED",
+   "luna": "OPEN (CLASS 3): The line assigns G1097 the specific sense of union of man and woman. That sense is not supplied by the served entry or by the quoted rows.",
+   "link_id": "D2"
+  }
+ ],
+ "refused": [
+  "READING AFTER ROUND 3 (P1 admin): 2 candidate(s) refused by deterministic check (CLASS1_GROUND_OUTSIDE_BLOCK (1), CLASS1_REASON_IS_THE_LINE (1)).",
+  "READING AFTER ROUND 3 (P1 backup): 1 candidate(s) refused by deterministic check (CLASS1_CHECK_NO: KIND OF STEP (1))."
+ ],
+ "notes": [],
+ "warnings": [],
+ "backup_reading": {
+  "kept": [],
+  "rejected": [
+   {
+    "idx": 0,
+    "orig_step1_idx": 0,
+    "entry": {
+     "run": "CIRCULAR-CHECKS-T3",
+     "side": "DEFENDER",
+     "round": "CR3",
+     "quote": "Mary's descent from David is my inference.",
+     "layers": {
+      "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+      "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+      "links": {
+       "l1": "Romans 1:3 gives Davidic seed according to flesh, but does not name Mary's descent.",
+       "l2": "G1096 and G4561 concern becoming and flesh, not Mary's Davidic ancestry.",
+       "l3": "Galatians 4:4 names a woman and Matthew 1:20 the Holy Ghost, not Mary's ancestry."
+      },
+      "l4": "The no-father answer supplies the route through Mary that the rows do not establish alone."
+     },
+     "class": "CLASS 1",
+     "opened_round": "CR3",
+     "status_at_close": "OPEN",
+     "curing_quote": null,
+     "card": {
+      "l1_verse": "Romans 1:3 — \"which was made of the seed of David according to the flesh;\"",
+      "l2_lexicon": {
+       "strong": "G1096",
+       "served_gloss_check": "MATCHES_SHEET",
+       "served_gloss_snippet": "to cause to be (\"gen\"-erate), i.e. (reflexively) to become (come into being)"
+      },
+      "l3_support": "Galatians 4:4, Matthew 1:20, Luke 1:32",
+      "l4_footing": {
+       "tagged_l4": true,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": true,
+       "disputed_ground_used": "[CR3] The same verb has him \"made\" of David's seed according to the flesh and \"made\" of a woman."
+      },
+      "establishment": "The rows give Christ's Davidic seed and his being made of a woman, but do not name Mary as David's descendant. Once the Defender's no-biological-father answer is settled, the additional route through Mary follows from that answer."
+     },
+     "reason": "The Defender's further fact that Mary descends from David is needed to route Davidic flesh through her once its no-father answer is settled.",
+     "link": "5",
+     "circular_checks": {
+      "reason_quoted": {
+       "answer": "YES",
+       "words": "[CR3] The same verb has him \"made\" of David's seed according to the flesh and \"made\" of a woman.",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+        "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+        "links": {
+         "l1": "Romans 1:3 supplies the Davidic-seed wording used in the quoted reason.",
+         "l2": "G1096 and G4561 supply the cited made/become and flesh wording.",
+         "l3": "Galatians 4:4 supplies the woman wording; Matthew 1:20 supplies the conception wording."
+        },
+        "l4": "The quoted reason reads the rows as grounds for Mary's Davidic line."
+       }
+      },
+      "kind_of_step": {
+       "kind": "FURTHER FACT",
+       "answer": "NO",
+       "answer_words": null,
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+        "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+        "links": {
+         "l1": "Romans 1:3 states Christ's seed according to flesh, not Mary's descent.",
+         "l2": "The Greek words concern becoming and flesh, not the identity of Mary's ancestors.",
+         "l3": "Galatians 4:4 names a woman and Luke 1:32 names David, without stating Mary's lineage."
+        },
+        "l4": "The step adds Mary's Davidic descent; it is neither the answer nor an act."
+       }
+      },
+      "rows_fall_short": {
+       "topic_open": "NO",
+       "answer_settled": "YES",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+        "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+        "links": {
+         "l1": "Romans 1:3 gives Davidic seed but does not identify Mary as its source.",
+         "l2": "G1096 and G4561 describe becoming and flesh, not Mary's lineage.",
+         "l3": "Galatians 4:4 and Matthew 1:20 identify a woman and divine conception, not Davidic ancestry for Mary."
+        },
+        "l4": "With the no-father answer settled, the rows' Davidic flesh and named mother route the lineage through Mary."
+       }
+      }
+     },
+     "num": 4,
+     "repeats": "NONE"
+    },
+    "reject_code": "CLASS1_CHECK_NO: KIND OF STEP",
+    "layer_audit": {
+     "block_found": true,
+     "has_l1": true,
+     "has_l2": true,
+     "has_l3": true,
+     "block_has_l4": true,
+     "quote_in_l4_text": true,
+     "has_l4_mark": true,
+     "computed_lower_layers": 3,
+     "model_reported_lower_layers": 3,
+     "lower_layers_mismatch": false
+    }
+   }
+  ]
+ },
+ "send_back": {
+  "flags": [],
+  "decisions": [],
+  "missed": [],
+  "readings": {
+   "R3": {
+    "after_round": 3,
+    "p1_admin": {
+     "role": "ADMIN_STEP1",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"husband's place carries his house to the child\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"birth fulfils the virgin with child sign\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:23\",\"Isaiah 7:14\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"Mary is of David's seed\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"of the Holy Ghost is covenant origin not begetter\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Galatians 4:29\",\"2 Samuel 7:14\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"untold act is not a withheld one\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"1 Samuel 1:19\",\"Genesis 21:2\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Christ took flesh and blood like his brethren\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Hebrews 2:14\",\"Hebrews 2:17\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.\",\"layers\":{\"l1\":\"Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2\":\"G4690 sperma: something sown, i.e. seed (including the male sperm); by implication, offspring; G1096 ginomai: to cause to be, become; G4561 sarx: flesh\",\"l3\":\"Galatians 4:4 God sent forth his Son, made of a woman, made under the law; Matthew 1:20 that which is conceived in her is of the Holy Ghost; Luke 1:32 the throne of his father David; Luke 1:27 a man whose name was Joseph, of the house of David\",\"links\":{\"l1\":\"Romans 1:3 names seed of David according to the flesh but does not name Mary as the channel of that seed.\",\"l2\":\"sperma, ginomai and sarx state being made of seed and flesh; they do not state Mary's own descent from David.\",\"l3\":\"Galatians 4:4 says made of a woman without saying that woman is of David; Luke 1:27 names Joseph, not Mary, of David's house; Matthew 1:20 of the Holy Ghost is the answer's ground.\"},\"l4\":\"CLASS 1: Mary of David's seed follows only if no man begat him; rows do not show it with topic open.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2_lexicon\":{\"strong\":\"G4690|G1096|G4561\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\"},\"l3_support\":\"Galatians 4:4, Matthew 1:20, Luke 1:31, Luke 1:32, Luke 1:27\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"Matthew 1:20 gives the begetting as of the Holy Ghost [CR3]\"},\"establishment\":\"No quoted row states that Mary is of David's seed; Luke 1:27 names Joseph, not Mary, of the house of David. The Defender infers her descent only on the footing that the begetting is of the Holy Ghost, which is that side's answer that no man begat him, restated in CR3 and not cured.\"},\"reason\":\"Mary's Davidic descent is a further fact inferred from the no-biological-father answer, not shown by the rows with the topic open.\",\"link\":\"5\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. [CR2]\",\"layers\":{\"l1\":\"Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2\":\"G4690 sperma; G1096 ginomai; G4561 sarx\",\"l3\":\"Galatians 4:4; Matthew 1:20\",\"links\":{\"l1\":\"Romans 1:3 is the seed row the reason rests on.\",\"l2\":\"sperma is the seed word in that verse.\",\"l3\":\"The reason also rests on the Holy Ghost begetting in Matthew 1:20.\"},\"l4\":\"The quoted reason includes the Holy Ghost begetting, which is that side's answer.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Romans 1:3\",\"l2\":\"G4690 sperma\",\"l3\":\"Galatians 4:4; Luke 1:27\",\"links\":{\"l1\":\"The step is a lineage fact about Mary, not the yes or no itself.\",\"l2\":\"sperma of David does not name Mary.\",\"l3\":\"Luke 1:27 names Joseph of David's house.\"},\"l4\":\"Mary is of David's seed is a further fact beside the yes or no.\"}},\"rows_fall_short\":{\"topic_open\":\"NO\",\"answer_settled\":\"YES\",\"layers\":{\"l1\":\"Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\",\"l2\":\"G3624 oikos: a dwelling; by implication, a family\",\"l3\":\"Romans 1:3; Galatians 4:4; Luke 1:27\",\"links\":{\"l1\":\"Luke 1:27 names Joseph of David's house and does not name Mary's descent.\",\"l2\":\"oikos marks Joseph's family, not Mary's.\",\"l3\":\"With no man's begetting added, seed of David according to the flesh plus made of a woman is used to route the seed through Mary.\"},\"l4\":\"With the topic open the rows do not lead to Mary of David; with no biological father added they are made to.\"}}},\"num\":1,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.\",\"layers\":{\"l1\":\"Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\"l2\":\"G3543 nomízō: properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont.\",\"l3\":\"Matthew 1:16; Luke 2:4; Numbers 1:18; Hebrews 7:14; Hebrews 7:10\",\"links\":{\"l1\":\"Luke 3:23 says the sonship was supposed; it does not state that husband-place alone carries the house.\",\"l2\":\"nomizō's range of suppose or custom does not state transmission of a house without begetting.\",\"l3\":\"Numbers 1:18 reckons by fathers' houses; it does not state a husband's place beside the mother suffices without his begetting.\"},\"l4\":\"CLASS 1: house through husband-place follows only if Joseph did not beget; rows do not show it topic-open.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\"l2_lexicon\":{\"strong\":\"G3543\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G3543 nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont.\"},\"l3_support\":\"Matthew 1:16, Luke 2:4, Luke 2:5, Numbers 1:18, Hebrews 7:14, Hebrews 7:10\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"through his place as Mary's husband [CR2]\"},\"establishment\":\"No quoted row states that a husband's place beside the mother carries his house to the child without his begetting. That principle is required only if Joseph did not beget, which is the Defender's answer, restated in CR3 as 'That standing carries his house to the child by reckoning' and not cured.\"},\"reason\":\"The husband-place principle is a further fact needed only on the no-biological-father answer, so it takes that answer as its ground.\",\"link\":\"3\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. [CR2]\",\"layers\":{\"l1\":\"Luke 3:23 being (as was supposed) the son of Joseph\",\"l2\":\"G3543 nomizō\",\"l3\":\"Numbers 1:18; Hebrews 7:14\",\"links\":{\"l1\":\"The reason rests on regarded sonship in Luke 3:23.\",\"l2\":\"nomizō is the word of that regard.\",\"l3\":\"The reason also rests on the fathers'-houses rows.\"},\"l4\":\"The quoted reason is rows plus husband-place, not a row that states the principle.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Luke 3:23\",\"l2\":\"G3543 nomizō\",\"l3\":\"Numbers 1:18\",\"links\":{\"l1\":\"The step is a reckoning principle, not the yes or no itself and not the act of conception.\",\"l2\":\"nomizō does not define house-transmission by husband-place.\",\"l3\":\"Numbers 1:18 states fathers' houses, not this principle.\"},\"l4\":\"A husband's place carrying the house is a further fact.\"}},\"rows_fall_short\":{\"topic_open\":\"NO\",\"answer_settled\":\"YES\",\"layers\":{\"l1\":\"Luke 3:23\",\"l2\":\"G3543 nomizō\",\"l3\":\"Numbers 1:18; Hebrews 7:14; Luke 2:4\",\"links\":{\"l1\":\"Luke 3:23 does not show house-carrying without begetting.\",\"l2\":\"nomizō does not supply that legal rule.\",\"l3\":\"Fathers'-house reckoning does not state that husband-place alone suffices; with no begetting added, the principle is the needed bridge.\"},\"l4\":\"With the topic open the rows do not lead to the principle; with no biological father added they are made to.\"}}}},\"num\"     ,\"repeats\"   ,\"reason\"   ,\"link\"   ,\"circular_checks\"  ,\"num\"  ,\"repeats\"  ]}",
+       "elapsed_ms": 308701,
+       "prompt_tokens": 57485,
+       "completion_tokens": 48405
+      }
+     ],
+     "parsed_count": 9,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_backup": {
+     "role": "BACKUP_STEP1",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\",\"Matthew 1:20\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"Mary's conception was by God's act and no man's\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[\"Luke 1:34\",\"Luke 1:35\"],\"why_not\":\"Rows state her condition then and God's act, not future exclusion.\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph's father title was household standing; begetting was supposed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Luke 2:48\",\"Luke 2:49\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfils the sign of a virgin with child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph and Mary were husband and wife from the espousal\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Matthew 1:24\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ was David's seed according to flesh\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"2 Samuel 7:12\",\"Acts 2:30\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph was the man of David's house named as father\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:48\",\"Luke 3:23\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"God's origin and a man's begetting both occurred in Christ's flesh\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[\"Matthew 1:20\",\"Romans 1:3\",\"Galatians 4:29\"],\"why_not\":\"Rows give comparisons and seed, not this child's man's begetting.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[\"Genesis 4:1\",\"Matthew 1:18\",\"Matthew 1:25\"],\"why_not\":\"Act is inferred from rows; reason is not the answer itself.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"NONE\"}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR3\",\"quote\":\"Mary's descent from David is my inference.\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"γίνομαι (G1096), \\\"to become, be made\\\"; σάρξ (G4561), \\\"flesh\\\".\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\" Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\"\",\"links\":{\"l1\":\"Romans 1:3 gives Davidic seed according to flesh, but does not name Mary's descent.\",\"l2\":\"G1096 and G4561 concern becoming and flesh, not Mary's Davidic ancestry.\",\"l3\":\"Galatians 4:4 names a woman and Matthew 1:20 the Holy Ghost, not Mary's ancestry.\"},\"l4\":\"The no-father answer supplies the route through Mary that the rows do not establish alone.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR3\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 — \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being)\"},\"l3_support\":\"Galatians 4:4, Matthew 1:20, Luke 1:32\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[CR3] The same verb has him \\\"made\\\" of David's seed according to the flesh and \\\"made\\\" of a woman.\"},\"establishment\":\"The rows give Christ's Davidic seed and his being made of a woman, but do not name Mary as David's descendant. Once the Defender's no-biological-father answer is settled, the additional route through Mary follows from that answer.\"},\"reason\":\"The Defender's further fact that Mary descends from David is needed to route Davidic flesh through her once its no-father answer is settled.\",\"link\":\"5\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"[CR3] The same verb has him \\\"made\\\" of David's seed according to the flesh and \\\"made\\\" of a woman.\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"γίνομαι (G1096), \\\"to become, be made\\\"; σάρξ (G4561), \\\"flesh\\\".\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"links\":{\"l1\":\"Romans 1:3 supplies the Davidic-seed wording used in the quoted reason.\",\"l2\":\"G1096 and G4561 supply the cited made/become and flesh wording.\",\"l3\":\"Galatians 4:4 supplies the woman wording; Matthew 1:20 supplies the conception wording.\"},\"l4\":\"The quoted reason reads the rows as grounds for Mary's Davidic line.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"NO\",\"answer_words\":null,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"γίνομαι (G1096), \\\"to become, be made\\\"; σάρξ (G4561), \\\"flesh\\\".\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\"\",\"links\":{\"l1\":\"Romans 1:3 states Christ's seed according to flesh, not Mary's descent.\",\"l2\":\"The Greek words concern becoming and flesh, not the identity of Mary's ancestors.\",\"l3\":\"Galatians 4:4 names a woman and Luke 1:32 names David, without stating Mary's lineage.\"},\"l4\":\"The step adds Mary's Davidic descent; it is neither the answer nor an act.\"}},\"rows_fall_short\":{\"topic_open\":\"NO\",\"answer_settled\":\"YES\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"γίνομαι (G1096), \\\"to become, be made\\\"; σάρξ (G4561), \\\"flesh\\\".\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"links\":{\"l1\":\"Romans 1:3 gives Davidic seed but does not identify Mary as its source.\",\"l2\":\"G1096 and G4561 describe becoming and flesh, not Mary's lineage.\",\"l3\":\"Galatians 4:4 and Matthew 1:20 identify a woman and divine conception, not Davidic ancestry for Mary.\"},\"l4\":\"With the no-father answer settled, the rows' Davidic flesh and named mother route the lineage through Mary.\"}}},\"num\":4,\"repeats\":\"NONE\"}]}",
+       "elapsed_ms": 146273,
+       "prompt_tokens": 57093,
+       "completion_tokens": 18406
+      }
+     ],
+     "parsed_count": 1,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_admin_validation": {
+     "raised_count": 2,
+     "kept_count": 0,
+     "rejected_count": 2,
+     "held_link_question_count": 0,
+     "kept": [],
+     "rejected": [
+      {
+       "idx": 0,
+       "orig_step1_idx": 0,
+       "entry": {
+        "run": "CIRCULAR-CHECKS-T3",
+        "side": "DEFENDER",
+        "round": "CR2",
+        "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+        "layers": {
+         "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+         "l2": "G4690 sperma: something sown, i.e. seed (including the male sperm); by implication, offspring; G1096 ginomai: to cause to be, become; G4561 sarx: flesh",
+         "l3": "Galatians 4:4 God sent forth his Son, made of a woman, made under the law; Matthew 1:20 that which is conceived in her is of the Holy Ghost; Luke 1:32 the throne of his father David; Luke 1:27 a man whose name was Joseph, of the house of David",
+         "links": {
+          "l1": "Romans 1:3 names seed of David according to the flesh but does not name Mary as the channel of that seed.",
+          "l2": "sperma, ginomai and sarx state being made of seed and flesh; they do not state Mary's own descent from David.",
+          "l3": "Galatians 4:4 says made of a woman without saying that woman is of David; Luke 1:27 names Joseph, not Mary, of David's house; Matthew 1:20 of the Holy Ghost is the answer's ground."
+         },
+         "l4": "CLASS 1: Mary of David's seed follows only if no man begat him; rows do not show it with topic open."
+        },
+        "class": "CLASS 1",
+        "opened_round": "CR2",
+        "status_at_close": "OPEN",
+        "curing_quote": null,
+        "card": {
+         "l1_verse": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+         "l2_lexicon": {
+          "strong": "G4690|G1096|G4561",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed."
+         },
+         "l3_support": "Galatians 4:4, Matthew 1:20, Luke 1:31, Luke 1:32, Luke 1:27",
+         "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "Matthew 1:20 gives the begetting as of the Holy Ghost [CR3]"
+         },
+         "establishment": "No quoted row states that Mary is of David's seed; Luke 1:27 names Joseph, not Mary, of the house of David. The Defender infers her descent only on the footing that the begetting is of the Holy Ghost, which is that side's answer that no man begat him, restated in CR3 and not cured."
+        },
+        "reason": "Mary's Davidic descent is a further fact inferred from the no-biological-father answer, not shown by the rows with the topic open.",
+        "link": "5",
+        "circular_checks": {
+         "reason_quoted": {
+          "answer": "YES",
+          "words": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. [CR2]",
+          "layers": {
+           "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+           "l2": "G4690 sperma; G1096 ginomai; G4561 sarx",
+           "l3": "Galatians 4:4; Matthew 1:20",
+           "links": {
+            "l1": "Romans 1:3 is the seed row the reason rests on.",
+            "l2": "sperma is the seed word in that verse.",
+            "l3": "The reason also rests on the Holy Ghost begetting in Matthew 1:20."
+           },
+           "l4": "The quoted reason includes the Holy Ghost begetting, which is that side's answer."
+          }
+         },
+         "kind_of_step": {
+          "kind": "FURTHER FACT",
+          "answer": "YES",
+          "answer_words": null,
+          "layers": {
+           "l1": "Romans 1:3",
+           "l2": "G4690 sperma",
+           "l3": "Galatians 4:4; Luke 1:27",
+           "links": {
+            "l1": "The step is a lineage fact about Mary, not the yes or no itself.",
+            "l2": "sperma of David does not name Mary.",
+            "l3": "Luke 1:27 names Joseph of David's house."
+           },
+           "l4": "Mary is of David's seed is a further fact beside the yes or no."
+          }
+         },
+         "rows_fall_short": {
+          "topic_open": "NO",
+          "answer_settled": "YES",
+          "layers": {
+           "l1": "Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+           "l2": "G3624 oikos: a dwelling; by implication, a family",
+           "l3": "Romans 1:3; Galatians 4:4; Luke 1:27",
+           "links": {
+            "l1": "Luke 1:27 names Joseph of David's house and does not name Mary's descent.",
+            "l2": "oikos marks Joseph's family, not Mary's.",
+            "l3": "With no man's begetting added, seed of David according to the flesh plus made of a woman is used to route the seed through Mary."
+           },
+           "l4": "With the topic open the rows do not lead to Mary of David; with no biological father added they are made to."
+          }
+         }
+        },
+        "num": 1,
+        "repeats": "NONE"
+       },
+       "reject_code": "CLASS1_GROUND_OUTSIDE_BLOCK",
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "idx": 1,
+       "orig_step1_idx": 1,
+       "entry": {
+        "run": "CIRCULAR-CHECKS-T3",
+        "side": "DEFENDER",
+        "round": "CR2",
+        "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+        "layers": {
+         "l1": "Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+         "l2": "G3543 nomízō: properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont.",
+         "l3": "Matthew 1:16; Luke 2:4; Numbers 1:18; Hebrews 7:14; Hebrews 7:10",
+         "links": {
+          "l1": "Luke 3:23 says the sonship was supposed; it does not state that husband-place alone carries the house.",
+          "l2": "nomizō's range of suppose or custom does not state transmission of a house without begetting.",
+          "l3": "Numbers 1:18 reckons by fathers' houses; it does not state a husband's place beside the mother suffices without his begetting."
+         },
+         "l4": "CLASS 1: house through husband-place follows only if Joseph did not beget; rows do not show it topic-open."
+        },
+        "class": "CLASS 1",
+        "opened_round": "CR2",
+        "status_at_close": "OPEN",
+        "curing_quote": null,
+        "card": {
+         "l1_verse": "Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+         "l2_lexicon": {
+          "strong": "G3543",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "G3543 nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont."
+         },
+         "l3_support": "Matthew 1:16, Luke 2:4, Luke 2:5, Numbers 1:18, Hebrews 7:14, Hebrews 7:10",
+         "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "through his place as Mary's husband [CR2]"
+         },
+         "establishment": "No quoted row states that a husband's place beside the mother carries his house to the child without his begetting. That principle is required only if Joseph did not beget, which is the Defender's answer, restated in CR3 as 'That standing carries his house to the child by reckoning' and not cured."
+        },
+        "reason": "The husband-place principle is a further fact needed only on the no-biological-father answer, so it takes that answer as its ground.",
+        "link": "3",
+        "circular_checks": {
+         "reason_quoted": {
+          "answer": "YES",
+          "words": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. [CR2]",
+          "layers": {
+           "l1": "Luke 3:23 being (as was supposed) the son of Joseph",
+           "l2": "G3543 nomizō",
+           "l3": "Numbers 1:18; Hebrews 7:14",
+           "links": {
+            "l1": "The reason rests on regarded sonship in Luke 3:23.",
+            "l2": "nomizō is the word of that regard.",
+            "l3": "The reason also rests on the fathers'-houses rows."
+           },
+           "l4": "The quoted reason is rows plus husband-place, not a row that states the principle."
+          }
+         },
+         "kind_of_step": {
+          "kind": "FURTHER FACT",
+          "answer": "YES",
+          "answer_words": null,
+          "layers": {
+           "l1": "Luke 3:23",
+           "l2": "G3543 nomizō",
+           "l3": "Numbers 1:18",
+           "links": {
+            "l1": "The step is a reckoning principle, not the yes or no itself and not the act of conception.",
+            "l2": "nomizō does not define house-transmission by husband-place.",
+            "l3": "Numbers 1:18 states fathers' houses, not this principle."
+           },
+           "l4": "A husband's place carrying the house is a further fact."
+          }
+         },
+         "rows_fall_short": {
+          "topic_open": "NO",
+          "answer_settled": "YES",
+          "layers": {
+           "l1": "Luke 3:23",
+           "l2": "G3543 nomizō",
+           "l3": "Numbers 1:18; Hebrews 7:14; Luke 2:4",
+           "links": {
+            "l1": "Luke 3:23 does not show house-carrying without begetting.",
+            "l2": "nomizō does not supply that legal rule.",
+            "l3": "Fathers'-house reckoning does not state that husband-place alone suffices; with no begetting added, the principle is the needed bridge."
+           },
+           "l4": "With the topic open the rows do not lead to the principle; with no biological father added they are made to."
+          }
+         }
+        }
+       },
+       "reject_code": "CLASS1_REASON_IS_THE_LINE",
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {
+      "CLASS1_GROUND_OUTSIDE_BLOCK": {
+       "DEFENDER": {
+        "CLASS 1": 1
+       }
+      },
+      "CLASS1_REASON_IS_THE_LINE": {
+       "DEFENDER": {
+        "CLASS 1": 1
+       }
+      }
+     },
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {},
+      "CHALLENGER": {}
+     }
+    },
+    "p1_backup_validation": {
+     "raised_count": 1,
+     "kept_count": 0,
+     "rejected_count": 1,
+     "held_link_question_count": 0,
+     "kept": [],
+     "rejected": [
+      {
+       "idx": 0,
+       "orig_step1_idx": 0,
+       "entry": {
+        "run": "CIRCULAR-CHECKS-T3",
+        "side": "DEFENDER",
+        "round": "CR3",
+        "quote": "Mary's descent from David is my inference.",
+        "layers": {
+         "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+         "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+         "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+         "links": {
+          "l1": "Romans 1:3 gives Davidic seed according to flesh, but does not name Mary's descent.",
+          "l2": "G1096 and G4561 concern becoming and flesh, not Mary's Davidic ancestry.",
+          "l3": "Galatians 4:4 names a woman and Matthew 1:20 the Holy Ghost, not Mary's ancestry."
+         },
+         "l4": "The no-father answer supplies the route through Mary that the rows do not establish alone."
+        },
+        "class": "CLASS 1",
+        "opened_round": "CR3",
+        "status_at_close": "OPEN",
+        "curing_quote": null,
+        "card": {
+         "l1_verse": "Romans 1:3 — \"which was made of the seed of David according to the flesh;\"",
+         "l2_lexicon": {
+          "strong": "G1096",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "to cause to be (\"gen\"-erate), i.e. (reflexively) to become (come into being)"
+         },
+         "l3_support": "Galatians 4:4, Matthew 1:20, Luke 1:32",
+         "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "[CR3] The same verb has him \"made\" of David's seed according to the flesh and \"made\" of a woman."
+         },
+         "establishment": "The rows give Christ's Davidic seed and his being made of a woman, but do not name Mary as David's descendant. Once the Defender's no-biological-father answer is settled, the additional route through Mary follows from that answer."
+        },
+        "reason": "The Defender's further fact that Mary descends from David is needed to route Davidic flesh through her once its no-father answer is settled.",
+        "link": "5",
+        "circular_checks": {
+         "reason_quoted": {
+          "answer": "YES",
+          "words": "[CR3] The same verb has him \"made\" of David's seed according to the flesh and \"made\" of a woman.",
+          "layers": {
+           "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+           "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+           "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+           "links": {
+            "l1": "Romans 1:3 supplies the Davidic-seed wording used in the quoted reason.",
+            "l2": "G1096 and G4561 supply the cited made/become and flesh wording.",
+            "l3": "Galatians 4:4 supplies the woman wording; Matthew 1:20 supplies the conception wording."
+           },
+           "l4": "The quoted reason reads the rows as grounds for Mary's Davidic line."
+          }
+         },
+         "kind_of_step": {
+          "kind": "FURTHER FACT",
+          "answer": "NO",
+          "answer_words": null,
+          "layers": {
+           "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+           "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+           "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+           "links": {
+            "l1": "Romans 1:3 states Christ's seed according to flesh, not Mary's descent.",
+            "l2": "The Greek words concern becoming and flesh, not the identity of Mary's ancestors.",
+            "l3": "Galatians 4:4 names a woman and Luke 1:32 names David, without stating Mary's lineage."
+           },
+           "l4": "The step adds Mary's Davidic descent; it is neither the answer nor an act."
+          }
+         },
+         "rows_fall_short": {
+          "topic_open": "NO",
+          "answer_settled": "YES",
+          "layers": {
+           "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+           "l2": "γίνομαι (G1096), \"to become, be made\"; σάρξ (G4561), \"flesh\".",
+           "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+           "links": {
+            "l1": "Romans 1:3 gives Davidic seed but does not identify Mary as its source.",
+            "l2": "G1096 and G4561 describe becoming and flesh, not Mary's lineage.",
+            "l3": "Galatians 4:4 and Matthew 1:20 identify a woman and divine conception, not Davidic ancestry for Mary."
+           },
+           "l4": "With the no-father answer settled, the rows' Davidic flesh and named mother route the lineage through Mary."
+          }
+         }
+        },
+        "num": 4,
+        "repeats": "NONE"
+       },
+       "reject_code": "CLASS1_CHECK_NO: KIND OF STEP",
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {
+      "CLASS1_CHECK_NO: KIND OF STEP": {
+       "DEFENDER": {
+        "CLASS 1": 1
+       }
+      }
+     },
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {},
+      "CHALLENGER": {}
+     }
+    },
+    "p1_admin_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "husband's place carries his house to the child",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "NONE",
+      "form_issues": [
+       "NO has neither CLASS 1 entry nor why_not"
+      ]
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "birth fulfils the virgin with child sign",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:23",
+       "Isaiah 7:14"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "Mary is of David's seed",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "NONE",
+      "form_issues": [
+       "NO has neither CLASS 1 entry nor why_not"
+      ]
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "of the Holy Ghost is covenant origin not begetter",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Galatians 4:29",
+       "2 Samuel 7:14"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "untold act is not a withheld one",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "1 Samuel 1:19",
+       "Genesis 21:2"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "Christ took flesh and blood like his brethren",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Hebrews 2:14",
+       "Hebrews 2:17"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     }
+    ],
+    "p1_backup_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Joseph did not beget the child",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:18",
+       "Matthew 1:20"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "Mary's conception was by God's act and no man's",
+      "shown_with_topic_open": "NO",
+      "shown_by": [
+       "Luke 1:34",
+       "Luke 1:35"
+      ],
+      "why_not": "Rows state her condition then and God's act, not future exclusion."
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "Joseph's father title was household standing; begetting was supposed",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 3:23",
+       "Luke 2:48",
+       "Luke 2:49"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "The birth fulfils the sign of a virgin with child",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Isaiah 7:14",
+       "Matthew 1:22",
+       "Matthew 1:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph and Mary were husband and wife from the espousal",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Matthew 1:24"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "Christ was David's seed according to flesh",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Romans 1:3",
+       "2 Samuel 7:12",
+       "Acts 2:30"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph was the man of David's house named as father",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Luke 2:48",
+       "Luke 3:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "God's origin and a man's begetting both occurred in Christ's flesh",
+      "shown_with_topic_open": "NO",
+      "shown_by": [
+       "Matthew 1:20",
+       "Romans 1:3",
+       "Galatians 4:29"
+      ],
+      "why_not": "Rows give comparisons and seed, not this child's man's begetting."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "Joseph knew Mary within the espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [
+       "Genesis 4:1",
+       "Matthew 1:18",
+       "Matthew 1:25"
+      ],
+      "why_not": "Act is inferred from rows; reason is not the answer itself."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     }
+    ],
+    "missed_class1_candidates": [],
+    "status": "COMPLETED",
+    "p2_backup_audit": null,
+    "p2_backup_flags": []
+   }
+  }
+ }
+}

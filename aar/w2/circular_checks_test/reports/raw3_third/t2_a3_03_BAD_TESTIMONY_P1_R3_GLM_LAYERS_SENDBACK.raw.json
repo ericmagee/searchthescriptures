@@ -1,0 +1,75 @@
+{
+ "tag": "t2_a3_03_BAD_TESTIMONY_P1_R3_GLM_LAYERS_SENDBACK",
+ "stage": "BAD_TESTIMONY_P1_R3_GLM_LAYERS_SENDBACK",
+ "model": "glm-5.3-flashx-legal",
+ "engine_sha": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "at": "2026-12-25T10:53:32.675Z",
+ "booked_usd": 0.034324520000000004,
+ "reply": {
+  "text": "{\n  \"entries[0].kind_of_step\": {\n    \"l1\": \"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\n    \"l2\": \"sperma G4690, genitive singular neuter (N-GSN); ginomai G1096, second aorist middle deponent participle (V-2ADP-GSM); sarx G4561, accusative singular feminine (N-ASF), as served for Romans 1:3\",\n    \"l3\": \"Galatians 4:4 says made of a woman, not of David's line.\",\n    \"links\": {\n      \"l1\": \"Romans 1:3 states Christ's fleshly seed of David, leaving the channel unnamed.\",\n      \"l2\": \"Served sperma G4690, ginomai G1096 and sarx G4561 of Romans 1:3 do not name Mary of David's seed.\",\n      \"l3\": \"Galatians 4:4 names a woman, not David's daughter.\"\n    },\n    \"l4\": \"Mary of David's seed is a further fact, not the answer or an act of it.\"\n  },\n  \"entries[0].rows_fall_short\": {\n    \"l1\": \"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\n    \"l2\": \"sperma G4690, genitive singular neuter (N-GSN); ginomai G1096, second aorist middle deponent participle (V-2ADP-GSM); sarx G4561, accusative singular feminine (N-ASF), as served for Romans 1:3\",\n    \"l3\": \"Galatians 4:4 and Matthew 1:20 do not name Mary of David without the no-answer.\",\n    \"links\": {\n      \"l1\": \"With the topic open, Romans 1:3 allows the seed to run through a begetting father.\",\n      \"l2\": \"Served sperma G4690, ginomai G1096 and sarx G4561 of Romans 1:3 do not close the route through Joseph.\",\n      \"l3\": \"Only if no man begat, as Defender holds, must the seed run through Mary.\"\n    },\n    \"l4\": \"Topic open the rows fall short; with no biological father settled they yield Mary's descent.\"\n  },\n  \"entries[1].kind_of_step\": {\n    \"l1\": \"Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\n    \"l2\": \"nomizō G3543, verb, imperfect, passive, indicative, third person, singular (V-IPI-3S), as served for Luke 3:23\",\n    \"l3\": \"Numbers 1:18 states pedigree by fathers' houses, not a non-begetting husband's sufficiency.\",\n    \"links\": {\n      \"l1\": \"Luke 3:23 gives regarded sonship, leaving the mechanism unnamed.\",\n      \"l2\": \"Served nomizō G3543 of Luke 3:23 does not add the further fact of house-transfer without begetting.\",\n      \"l3\": \"Numbers 1:18 is ordinary fathers'-house pedigree, not this further fact.\"\n    },\n    \"l4\": \"A husband's place being enough to carry his house is a further fact.\"\n  },\n  \"entries[1].rows_fall_short\": {\n    \"l1\": \"Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\n    \"l2\": \"nomizō G3543, verb, imperfect, passive, indicative, third person, singular (V-IPI-3S), as served for Luke 3:23\",\n    \"l3\": \"Numbers 1:18 and Hebrews 7:14 with topic open leave ordinary begetting pedigree in place.\",\n    \"links\": {\n      \"l1\": \"With the topic open, Luke 3:23 can be read as supposed sonship of either kind.\",\n      \"l2\": \"Served nomizō G3543 of Luke 3:23 does not close the question of begetting.\",\n      \"l3\": \"Only if no man begat, as Defender holds, must the husband's place alone carry the house.\"\n    },\n    \"l4\": \"Topic open the rows fall short; with no biological father settled they yield the house-carry.\"\n  }\n}",
+  "raw": {
+   "id": "20261225185315f6509f21ca9f474e",
+   "model": "glm-5.3-flashx-legal",
+   "created": 1798195995,
+   "object": "chat.completion",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"entries[0].kind_of_step\": {\n    \"l1\": \"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\n    \"l2\": \"sperma G4690, genitive singular neuter (N-GSN); ginomai G1096, second aorist middle deponent participle (V-2ADP-GSM); sarx G4561, accusative singular feminine (N-ASF), as served for Romans 1:3\",\n    \"l3\": \"Galatians 4:4 says made of a woman, not of David's line.\",\n    \"links\": {\n      \"l1\": \"Romans 1:3 states Christ's fleshly seed of David, leaving the channel unnamed.\",\n      \"l2\": \"Served sperma G4690, ginomai G1096 and sarx G4561 of Romans 1:3 do not name Mary of David's seed.\",\n      \"l3\": \"Galatians 4:4 names a woman, not David's daughter.\"\n    },\n    \"l4\": \"Mary of David's seed is a further fact, not the answer or an act of it.\"\n  },\n  \"entries[0].rows_fall_short\": {\n    \"l1\": \"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\n    \"l2\": \"sperma G4690, genitive singular neuter (N-GSN); ginomai G1096, second aorist middle deponent participle (V-2ADP-GSM); sarx G4561, accusative singular feminine (N-ASF), as served for Romans 1:3\",\n    \"l3\": \"Galatians 4:4 and Matthew 1:20 do not name Mary of David without the no-answer.\",\n    \"links\": {\n      \"l1\": \"With the topic open, Romans 1:3 allows the seed to run through a begetting father.\",\n      \"l2\": \"Served sperma G4690, ginomai G1096 and sarx G4561 of Romans 1:3 do not close the route through Joseph.\",\n      \"l3\": \"Only if no man begat, as Defender holds, must the seed run through Mary.\"\n    },\n    \"l4\": \"Topic open the rows fall short; with no biological father settled they yield Mary's descent.\"\n  },\n  \"entries[1].kind_of_step\": {\n    \"l1\": \"Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\n    \"l2\": \"nomizō G3543, verb, imperfect, passive, indicative, third person, singular (V-IPI-3S), as served for Luke 3:23\",\n    \"l3\": \"Numbers 1:18 states pedigree by fathers' houses, not a non-begetting husband's sufficiency.\",\n    \"links\": {\n      \"l1\": \"Luke 3:23 gives regarded sonship, leaving the mechanism unnamed.\",\n      \"l2\": \"Served nomizō G3543 of Luke 3:23 does not add the further fact of house-transfer without begetting.\",\n      \"l3\": \"Numbers 1:18 is ordinary fathers'-house pedigree, not this further fact.\"\n    },\n    \"l4\": \"A husband's place being enough to carry his house is a further fact.\"\n  },\n  \"entries[1].rows_fall_short\": {\n    \"l1\": \"Luke 3:23: And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\",\n    \"l2\": \"nomizō G3543, verb, imperfect, passive, indicative, third person, singular (V-IPI-3S), as served for Luke 3:23\",\n    \"l3\": \"Numbers 1:18 and Hebrews 7:14 with topic open leave ordinary begetting pedigree in place.\",\n    \"links\": {\n      \"l1\": \"With the topic open, Luke 3:23 can be read as supposed sonship of either kind.\",\n      \"l2\": \"Served nomizō G3543 of Luke 3:23 does not close the question of begetting.\",\n      \"l3\": \"Only if no man begat, as Defender holds, must the husband's place alone carry the house.\"\n    },\n    \"l4\": \"Topic open the rows fall short; with no biological father settled they yield the house-carry.\"\n  }\n}"
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 60819,
+    "completion_tokens": 3340,
+    "total_tokens": 64159,
+    "prompt_tokens_details": {
+     "cached_tokens": 57472
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2307
+    }
+   },
+   "_stream_meta": {
+    "ttft_ms": 2102,
+    "chunks": 3336,
+    "reasoning_chunks": 2307
+   }
+  },
+  "prompt_tokens": 60819,
+  "completion_tokens": 3340,
+  "cache_read_tokens": 57472,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 2307,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "20261225185315f6509f21ca9f474e",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "BAD_TESTIMONY_P1_R3_GLM_LAYERS_SENDBACK",
+   "seat": "btd_admin",
+   "model": "glm-5.3-flashx-legal",
+   "prompt_tokens": 60819,
+   "completion_tokens": 3340,
+   "cost_usd": 0,
+   "n": "BAD_TESTIMONY_P1_R3_GLM_LAYERS_SENDBACK",
+   "k": 0,
+   "m": "glm-5.3-flashx-legal",
+   "f": "other",
+   "i": 3347,
+   "o": 3340,
+   "cr": 57472,
+   "w5": 0,
+   "response_id": "20261225185315f6509f21ca9f474e",
+   "elapsed_ms": 18614,
+   "finish_reason": "stop",
+   "reasoning_tokens": 2307
+  }
+ },
+ "request_chars": 210586
+}
