@@ -1141,6 +1141,16 @@ test('Slice (d) T6: ANSWER_DISPUTED excluded from Judges Page (D-3), /v1/debate/
         glm_reading: 'GLM: CLASS 1',
         luna_reading: 'Luna: CLASS 2',
       }),
+      makeEntry({
+        num: 5,
+        side: 'DEFENDER',
+        round: 'CR2',
+        link_id: null,
+        quote: 'Defender unlinked open claim.',
+        class: 'CLASS 2',
+        status: 'OPEN',
+        count: 1,
+      }),
     ],
   };
 
@@ -1158,7 +1168,8 @@ test('Slice (d) T6: ANSWER_DISPUTED excluded from Judges Page (D-3), /v1/debate/
   // D-5: clean D1 labels (LAYERS SHOWN, NO LINK, counts nothing without duplicate (NOT SHOWN))
   assert.ok(judgesPage.includes('NO LINK'), 'DEFECT-SLICE-D-5: null link_id must render as NO LINK');
   assert.ok(!judgesPage.includes('LINK UNLINKED'), 'DEFECT-SLICE-D-5: must NOT print LINK UNLINKED');
-  assert.ok(judgesPage.includes('NOT SHOWN | counts nothing'), 'DEFECT-SLICE-D-5: NOT_SHOWN must render as NOT SHOWN | counts nothing');
+  // Wall 18839: a line questioned after the last round is left off the page (it was printed as NOT SHOWN | counts nothing).
+  assert.ok(!judgesPage.includes('Defender unlinked not shown claim.') && !judgesPage.includes('counts nothing'), 'NOT_SHOWN must NOT appear on Judges Page');
   assert.ok(!judgesPage.includes('counts nothing (NOT SHOWN)'), 'DEFECT-SLICE-D-5: must NOT duplicate (NOT SHOWN)');
   assert.ok(judgesPage.includes('LAYERS SHOWN in [CR3]'), 'DEFECT-SLICE-D-5: LAYERS_SHOWN must render as LAYERS SHOWN');
   assert.ok(!judgesPage.includes('LAYERS_SHOWN'), 'DEFECT-SLICE-D-5: raw underscore LAYERS_SHOWN must NOT appear on Judges Page');
@@ -1196,7 +1207,7 @@ test('Slice (d) T6: ANSWER_DISPUTED excluded from Judges Page (D-3), /v1/debate/
   assert.equal(resOn.status, 200);
   const bodyOn = (await resOn.json()) as { bad_testimony_student_report?: { enabled?: boolean; items?: unknown[] } };
   assert.equal(bodyOn.bad_testimony_student_report?.enabled, true, 'DEFECT-SLICE-D-4: /v1/debate/status must include bad_testimony_student_report when ON');
-  assert.equal(bodyOn.bad_testimony_student_report?.items?.length, 4);
+  assert.equal(bodyOn.bad_testimony_student_report?.items?.length, 5);
 
   // D-6: >80 E-SYN claims reports exact truncatedCount and logs explicit console.warn (no silent drop!)
   const bullets85 = Array.from({ length: 85 }, (_, i) => `- [CR2] "I grant point number ${i + 1} stands in this debate."`).join('\n');
