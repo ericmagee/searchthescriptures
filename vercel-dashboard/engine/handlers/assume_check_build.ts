@@ -12,6 +12,35 @@ const VP4_STOP = new Set([
 ]);
 void VP4_STOP;
 
+function switchOn(name: string): boolean {
+  const g = globalThis as unknown as {
+    Deno?: { env?: { get(k: string): string | undefined } };
+    process?: { env?: Record<string, string | undefined> };
+  };
+  let raw: string | undefined;
+  try {
+    raw = g.Deno?.env?.get(name) ?? g.process?.env?.[name];
+  } catch {
+    raw = undefined;
+  }
+  return raw != null && /^(?:1|true|yes|on)$/i.test(raw.trim());
+}
+/** The six sheets name the same words of a verse again: an "ALSO IN THIS VERSE" line that adds no word is left out. */
+function withoutRepeats(lines: string[]): string[] {
+  const seen = new Set<string>();
+  return lines.filter(line => {
+    const ref = line.slice(0, line.indexOf(' -- '));
+    const keys = [...line.slice(ref.length).matchAll(/\b([HG]\d{1,5})\b/g)].map(m => `${ref} ${m[1]}`);
+    const adds = keys.some(k => !seen.has(k));
+    keys.forEach(k => seen.add(k));
+    return adds || !/ -- ALSO IN THIS VERSE/.test(line);
+  });
+}
+/** No word line of a pressed verse is cut from the press check's list. Default OFF. */
+export const pressedVerseLinesKeptEnabled = (): boolean => switchOn('PRESSED_VERSE_LINES_KEPT_ENABLED');
+/** The word lines that THE WORD question of the press check needs (words W1 draft 4). Default OFF. */
+export const pressWordLinesEnabled = (): boolean => switchOn('PRESS_WORD_QUESTION_ENABLED');
+
 export interface RoundSet {
   gr1?: string | null;
   gr2?: string | null;
@@ -589,6 +618,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
 
       const verseLines: string[] = [];
       const seenVerse = new Set<string>();
+      const pressedCodes = new Set<string>();
       for (const k of orderedKeys) {
         for (const rawLine of String(sheets[k] || '').split(/\r?\n/)) {
           const line = rawLine.trim();
@@ -597,6 +627,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
           const refNorm = vm[1].toLowerCase().replace(/\s+/g, ' ').trim();
           if (!wantedRefs.has(refNorm)) continue;
           addCodes(line);
+          for (const cm of line.matchAll(/\b([HG]\d{1,5})\b/g)) pressedCodes.add(cm[1]);
           if (!seenVerse.has(line)) {
             seenVerse.add(line);
             verseLines.push(line);
@@ -617,7 +648,30 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
         }
       }
 
-      const entries = [...glossByCode.values(), ...verseLines].slice(0, 80);
+      // The words of a pressed verse in the other verses quoted in Rounds 1 to 3, by the same number, both sides alike.
+      const sameWordLines: string[] = [];
+      if (pressWordLinesEnabled() && presses.length > 0 && pressedCodes.size > 0) {
+        const quotedRefs = new Set(
+          [...vp524Case.DEFENDER, ...vp524Case.CHALLENGER].map(v => v.ref.toLowerCase().replace(/\s+/g, ' ').trim()),
+        );
+        for (const k of orderedKeys) {
+          for (const rawLine of String(sheets[k] || '').split(/\r?\n/)) {
+            const line = rawLine.trim();
+            const vm = line.match(/^((?:[1-3]\s)?[A-Z][A-Za-z ]*?\s+\d+:\d+)\s+--\s+/);
+            if (!vm || seenVerse.has(line)) continue;
+            if (!quotedRefs.has(vm[1].toLowerCase().replace(/\s+/g, ' ').trim())) continue;
+            if (![...line.matchAll(/\b([HG]\d{1,5})\b/g)].some(cm => pressedCodes.has(cm[1]))) continue;
+            seenVerse.add(line);
+            sameWordLines.push(line);
+          }
+        }
+      }
+
+      // With either switch ON the limit of 80 falls on the glosses alone: no line of a pressed verse is cut.
+      const entries =
+        pressedVerseLinesKeptEnabled() || pressWordLinesEnabled()
+          ? [...[...glossByCode.values()].slice(0, 80), ...withoutRepeats([...verseLines, ...sameWordLines])]
+          : [...glossByCode.values(), ...verseLines].slice(0, 80);
       if (!entries.length) return '';
       return (
         '\n\n######## [L2] LEXICAL ENTRIES FROM THE RECORD (matching pressed verses and cited Strong\'s numbers) ########\n' +
