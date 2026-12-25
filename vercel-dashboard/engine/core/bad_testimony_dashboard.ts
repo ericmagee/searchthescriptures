@@ -13210,11 +13210,13 @@ export function applyClass2LinkQuestionDecisionsToLedger(params: {
 
 function formatClass2DecisionLayersWithLinks(ly: FourLayers | null | undefined): string {
   if (!ly) return '';
-  const parts = [
-    `[L1] ${ly.l1 || missingLayerMark()}`,
-    `[L2] ${ly.l2 || missingLayerMark()}`,
-    `[L3] ${ly.l3 || missingLayerMark()}`,
-  ];
+  // W1, Wall 18453 B 1: these layers are the debater's own, whose page lets him leave one out. Where the four layers
+  // are required of the seats, only what the side laid is printed here, with no mark for what it did not lay.
+  const laidOnly = fourLayersRequired();
+  const notLaid = (v: unknown) => /^[\s\W]*(?:not laid|missing|none|n\/?a|not applicable|null)?[\s\W]*$/i.test(String(v ?? ''));
+  const parts = (['l1', 'l2', 'l3'] as const)
+    .filter(k => !laidOnly || !notLaid(ly[k]))
+    .map(k => `[${k.toUpperCase()}] ${ly[k] || missingLayerMark()}`);
   if (typeof ly.links === 'string' && ly.links.trim()) {
     parts.push(`[LINKS] ${ly.links.trim()}`);
   } else if (ly.links && typeof ly.links === 'object') {
@@ -13225,7 +13227,7 @@ function formatClass2DecisionLayersWithLinks(ly: FourLayers | null | undefined):
     }
     if (linkParts.length > 0) parts.push(`[LINKS] ${linkParts.join('; ')}`);
   }
-  parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
+  if (!laidOnly || !notLaid(ly.l4)) parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
   return parts.join(' | ');
 }
 
@@ -13285,9 +13287,7 @@ export function collectClearedClass2LinkQuestionDisplayItems(
       quote: d.quote,
       status: 'CLEARED (LEADS)',
       layers: d.layers ?? null,
-      layers_text:
-        formatClass2DecisionLayersWithLinks(d.layers) +
-        (layersNotGivenText(d.layers) ? ` | LEFT BLANK BY THE SIDE: ${layersNotGivenText(d.layers)}` : ''),
+      layers_text: formatClass2DecisionLayersWithLinks(d.layers),
     });
   }
   return out;

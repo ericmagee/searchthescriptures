@@ -312,7 +312,7 @@ const NUMBERS_NOT_IN_TABLE = new Set([
 /**
  * Whether `l2` gives a Hebrew or Greek word of one of the verses `keys`: by its number, or by its spelling on the
  * sheet, a changed form of it included. Where the words of the verse are not known here, a number or Hebrew or Greek
- * letters are asked for.
+ * letters are asked for. A proper name in plain English is not the word.
  */
 export function givesWordOf(l2: string, keys: string[]): boolean {
   const numbers = numbersNamed(l2);
@@ -325,11 +325,15 @@ export function givesWordOf(l2: string, keys: string[]): boolean {
   const tokens = text.split(/[^a-z]+/).filter(t => t.length >= 4);
   for (const w of words) {
     if (isNamed(w.sn, new Set(), ` ${text} `)) return true;
-    const name = plain(names.get(w.sn) || '').replace(/[^a-z]/g, '');
+    const spelling = names.get(w.sn) || '';
+    const name = plain(spelling).replace(/[^a-z]/g, '');
     if (w.small || name.length < 3) continue;
-    if (new RegExp(`\\b${name}\\b`).test(text)) return true;
+    // W4, Wall 18454 A 3: a person's or a place's name in the English of the KJV (Joseph, Mary, Israel) is not the word.
+    const english = new Set(/^\W*\p{Lu}/u.test(spelling) ? plain(renderings.get(w.sn) || '').split(/[^a-z]+/) : []);
+    if (!english.has(name) && new RegExp(`\\b${name}\\b`).test(text)) return true;
     if (numbers.length === 0 && name.length >= 4) {
-      for (let i = 0; i + 4 <= name.length; i++) if (tokens.some(t => t.includes(name.slice(i, i + 4)))) return true;
+      const given = tokens.filter(t => !english.has(t));
+      for (let i = 0; i + 4 <= name.length; i++) if (given.some(t => t.includes(name.slice(i, i + 4)))) return true;
     }
   }
   return numbers.length === 0 && letters;

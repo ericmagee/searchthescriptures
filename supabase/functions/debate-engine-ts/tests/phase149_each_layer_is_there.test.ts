@@ -66,6 +66,13 @@ test('EL-3: `l2` gives a word of the `l1` verse: by number, by spelling, in a ch
     assert.equal(givesWordOf('karpos (G2590), fruit', ['Acts 2:30']), true);
     assert.equal(givesWordOf('καρπός', ['Acts 2:30']), true);
     assert.equal(givesWordOf('fruit', ['Acts 2:30']), false);
+    // A name in the English of the KJV is not the word (Wall 18454 A 3); its number, letters or original spelling is.
+    for (const l2 of ['Not needed: Joseph is named', 'Mary and Joseph are named in the row', "Joseph's name stands in the row", 'Christ']) {
+      assert.equal(givesWordOf(l2, ['Matthew 1:18']), false, l2);
+    }
+    for (const l2 of ['Joseph (G2501)', 'Iōsēph, Joseph', 'Ἰωσήφ', 'Maria, Mary', 'Marias, Mary', 'Christou, of Christ']) {
+      assert.equal(givesWordOf(l2, ['Matthew 1:18']), true, l2);
+    }
   }));
 
 test('EL-4: the send-back names the layer and what is missing', () =>
@@ -85,13 +92,22 @@ test('EL-5: with nothing set, every one of these is as it was', () =>
     }
   }, 'false'));
 
-test('EL-6: an answer LEADS prints the layer that the side left out', () => {
+test('EL-6: an answer LEADS prints only the layers that the side laid, with no mark for one it did not lay', () => {
   const state = {
     class2_link_question_decisions: [
       { side: 'DEFENDER', round: 'CR1', quote: 'a step', answer: 'LEADS', outcome: 'CLEARED_LEADS', layers: { ...FULL, l2: 'NOT LAID' } },
     ],
   } as any;
-  return on(() => assert.match(collectClearedClass2LinkQuestionDisplayItems(state)[0].layers_text, /\| LEFT BLANK BY THE SIDE: l2$/));
+  return on(() => {
+    for (const none of ['NOT LAID', '', 'none', 'N/A', null]) {
+      state.class2_link_question_decisions[0].layers.l2 = none;
+      const text = collectClearedClass2LinkQuestionDisplayItems(state)[0].layers_text;
+      assert.match(text, /^\[L1\] Matthew 1:25 .*\[L3\] .*\[L4\] /);
+      assert.doesNotMatch(text, /\[L2\]|MISSING|LEFT BLANK|NOT LAID/);
+    }
+    state.class2_link_question_decisions[0].layers.l2 = FULL.l2;
+    assert.ok(collectClearedClass2LinkQuestionDisplayItems(state)[0].layers_text.includes(`[L2] ${FULL.l2}`));
+  });
 });
 
 const V = {
