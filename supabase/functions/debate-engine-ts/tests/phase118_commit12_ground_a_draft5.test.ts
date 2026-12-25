@@ -13,6 +13,9 @@ import {
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5,
 } from '../prompts/panel_prompts.ts';
 
+// Ground (a) is compared here with the whole stored rule; the words that ask for a quoted ground under (b) have their own test (phase155).
+delete process.env.CIRCULAR_GROUND_QUOTED_ENABLED;
+
 const EXPECTED_CH2_MD5 = '3e9b3411f54c02c66d08d58ad5cbe739';
 const EXPECTED_LIVE_GROUND_A =
   '(a) the block stating the [L4] exhibits fewer than two prior layers ([L1]-[L3]) for it; or';
