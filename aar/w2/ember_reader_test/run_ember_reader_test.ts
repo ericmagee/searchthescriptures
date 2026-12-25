@@ -101,6 +101,8 @@ const db = {
 
 const calls: any[] = [];
 let stopped: string | null = null;
+/** How often this start has sent the same request: a second try is a new call, with its own saved reply. */
+const sent = new Map<string, number>();
 
 async function main() {
   const key = (...names: string[]) => names.map(n => (process.env[n] || '').trim()).find(Boolean) || '';
@@ -129,7 +131,10 @@ async function main() {
     assert.equal(first, !/LUNA|LINK_Q/.test(stage), `${stage} went to ${req.model}`);
     const text = req.messages.map((m: any) => String(m.content || '')).join('\n');
     const id = crypto.createHash('sha256').update(JSON.stringify([req.model, stage, req.messages])).digest('hex').slice(0, 10);
-    const tag = `${DEBATE}_t${TRIAL}_${stage.replace(/[^\w.-]/g, '_')}_${String(req.seat || '').replace(/[^\w.-]/g, '_')}_${id}`;
+    const base1 = `${DEBATE}_t${TRIAL}_${stage.replace(/[^\w.-]/g, '_')}_${String(req.seat || '').replace(/[^\w.-]/g, '_')}_${id}`;
+    const nth = (sent.get(base1) || 0) + 1;
+    sent.set(base1, nth);
+    const tag = nth === 1 ? base1 : `${base1}_try${nth}`;
     const wasGiven = storedReply(stage, String(req.seat || ''));
     if (/^PANEL_P6_AUDIT_LUNA$/.test(stage)) {
       assert(wasGiven, `${tag}: no stored reply of Luna 6`);
