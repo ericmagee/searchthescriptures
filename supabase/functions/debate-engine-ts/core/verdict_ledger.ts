@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
 import {
@@ -112,6 +113,8 @@ export interface LedgerLinkEntry {
   is_keystone?: boolean;
   reason?: string;
   layers?: FourLayers;
+  /** NO GROUND QUOTED: a circular strike that is still without its ground after one send-back. */
+  ground_check?: string;
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
 }
@@ -169,6 +172,9 @@ export interface JudgeStatementEntry {
   id?: string;
   against?: string;
   fault?: StatementWeakestFault;
+  circular_ground?: string;
+  /** NO GROUND QUOTED where `fault` reads CIRCULAR and `circular_ground` shows no ground. */
+  ground_check?: string;
   passed_over?: string;
   same_test?: StatementSameTest;
 }
@@ -265,6 +271,7 @@ export interface StatementDefect {
     | 'MISSING_LINK_ID'
     | 'MISSING_AGAINST'
     | 'INVALID_FAULT'
+    | 'CIRCULAR_GROUND_NOT_QUOTED'
     | 'MISSING_SAME_TEST'
     | 'SAME_TEST_WHY_TOO_LONG'
     | 'PASSED_OVER_REQUIRED'
@@ -376,6 +383,7 @@ export interface LedgerDefect {
     | 'MISSING_FOUR_PARTS'
     | 'WEIGH_FIRST_ROWS_NOT_ANSWERED'
     | 'WEIGH_FIRST_RULING_GRADE_DIFFER'
+    | 'CIRCULAR_GROUND_NOT_QUOTED'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -1321,6 +1329,8 @@ export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | un
     const against =
       typeof it.against === 'string' && it.against.trim() ? it.against.trim().toUpperCase() : undefined;
     const fault = normWeakestFault(it.fault);
+    const circular_ground =
+      fault === 'CIRCULAR' && circularGroundQuoted() && typeof it.circular_ground === 'string' ? it.circular_ground.trim() : '';
     const passed_over =
       typeof it.passed_over === 'string' && it.passed_over.trim() ? it.passed_over.trim() : undefined;
     let same_test: StatementSameTest | undefined;
@@ -1346,6 +1356,7 @@ export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | un
       ...(id ? { id } : {}),
       ...(against ? { against } : {}),
       ...(fault ? { fault } : {}),
+      ...(circular_ground ? { circular_ground } : {}),
       ...(passed_over ? { passed_over } : {}),
       ...(same_test ? { same_test } : {}),
     });
@@ -2260,6 +2271,18 @@ export function validateJudgeStatement(
               reason: `${e.side} WEAKEST with fault NONE must give in Layer 4, from the rows, why the link stands with the weak point counted against it, resting on at least two lower layers shown.`,
             });
           }
+        } else if (e.fault === 'CIRCULAR' && circularGroundQuoted()) {
+          delete e.ground_check;
+          if (!statementGroundQuoted(e, rounds, opts?.checklist)) {
+            e.ground_check = NO_GROUND_QUOTED;
+            defects.push({
+              slot: slotKey,
+              side: e.side,
+              point: e.point,
+              code: 'CIRCULAR_GROUND_NOT_QUOTED',
+              reason: `${e.side} WEAKEST with fault CIRCULAR: ${NO_GROUND_QUOTED}.`,
+            });
+          }
         }
         if (
           !e.same_test ||
@@ -2448,7 +2471,7 @@ export function extractDeclaredNarrowedLinkIds(
 }
 
 /** The checklist number of a link that a side heads by its own number: a Challenger link goes by its premise. */
-function ownLinkNum(side: LedgerSide, linkNum: number, annotRaw: string | undefined): number | null {
+export function ownLinkNum(side: LedgerSide, linkNum: number, annotRaw: string | undefined): number | null {
   const annot = (annotRaw || '').trim();
   const pm = side === 'CHALLENGER' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
   const premiseNum = pm ? Number(pm[1]) : NaN;
@@ -2553,7 +2576,7 @@ export interface ValidateLedgerOptions {
 
 export function isWeighFirstFormDefect(d: { code?: string } | null | undefined): boolean {
   const c = d?.code;
-  return c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' || c === 'WEIGH_FIRST_RULING_GRADE_DIFFER';
+  return c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' || c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' || c === 'CIRCULAR_GROUND_NOT_QUOTED';
 }
 
 export function parseMeaningsField(raw: unknown): LedgerMeaningEntry[] | undefined {
@@ -3091,6 +3114,12 @@ export function stampUnresolvedWeighFirstLacks(
     if (lacks) c.weigh_first_lacks = lacks;
     else delete c.weigh_first_lacks;
   }
+  for (const l of ledger.links || []) {
+    const id = String(l.id || '').trim().toUpperCase();
+    if ((defects || []).some(d => d.code === 'CIRCULAR_GROUND_NOT_QUOTED' && String(d.item_id || '').trim().toUpperCase() === id)) {
+      l.ground_check = NO_GROUND_QUOTED;
+    } else delete l.ground_check;
+  }
 }
 
 /** Backward-compatible alias for `stampUnresolvedWeighFirstLacks`. */
@@ -3353,6 +3382,8 @@ export function validateJudgeLedger(
       });
     }
   }
+
+  if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
   for (const ac of ledger.answer_checks || []) {
@@ -4195,7 +4226,7 @@ export function renderLedgerMarkdown(
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
     const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const tail = [l.reason, fmtLayers(l.layers)].filter(Boolean).join(' -- ');
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {

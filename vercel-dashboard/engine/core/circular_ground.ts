@@ -1,0 +1,144 @@
+/**
+ * A circular strike quotes its ground (words: W1, Wall 18531 part B; the rule for the code: Wall 18527 item 1, a to d,
+ * and Wall 18529 part B, e). A judge that quotes only what the link concludes has shown no circular step. The same for
+ * both sides. No grade is changed here.
+ */
+import { loose, quotationsOf, quotedPieces, blocksOfLink, underTags, wordCount } from './side_blocks.ts';
+import type { Block, Rounds } from './side_blocks.ts';
+import type { CanonicalChecklist, CanonicalLink, LedgerDefect, LedgerLinkEntry } from './verdict_ledger.ts';
+
+export function circularGroundQuoted(env?: Record<string, string | undefined>): boolean {
+  const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e.CIRCULAR_GROUND_QUOTED_ENABLED ?? '').trim());
+}
+
+export const NO_GROUND_QUOTED = 'NO GROUND QUOTED';
+
+const THE_GROUND =
+  'the words of that side for that link in which the matter in dispute is taken as given, or, where the step rests on another link of that side, the words of that other link that take it so, or that rest back on this one. What the [L4] concludes is not its ground. Where no such words can be quoted, the step is not circular';
+
+/** B 1: the weakest point of the first request. */
+export const CIRCULAR_GROUND_STATEMENT_RULE = `TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. With CIRCULAR, \`circular_ground\` quotes, whole with its round tag, ${THE_GROUND}, and \`fault\` does not read CIRCULAR.`;
+
+/** B 2: the grade, in both forms of the rule. */
+export const CIRCULAR_GROUND_GRADE_RULE = `For a circular step, the \`reason\` of the strike begins with CIRCULAR and quotes its ground: ${THE_GROUND}.`;
+
+const FAULTS_END = "OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE.";
+const GRADE_NOW = 'Quote the circular step in `reason`.';
+
+export const statementWordsWithGround = (text: string): string =>
+  circularGroundQuoted() ? text.replace(FAULTS_END, () => `${FAULTS_END} ${CIRCULAR_GROUND_STATEMENT_RULE}`) : text;
+export const gradeWordsWithGround = (text: string): string =>
+  circularGroundQuoted() ? text.replace(GRADE_NOW, () => CIRCULAR_GROUND_GRADE_RULE) : text;
+
+const OPENS_A_CONCLUSION = /^["\u201c]?(?:so|therefore|thus|hence|wherefore)\b[\s,]*/i;
+const sentencesOf = (t: string): string[] => t.split(/(?<=[.?!]["\u201d]?)\s+(?=["\u201c]?\p{Lu})/u).filter(x => x.trim());
+
+/**
+ * What a link concludes: its declared claim, and each sentence of an [L4] that opens with one of the five words. A claim
+ * declared in several sentences is an [L4] with its grounds, and is read as one. `told` holds the conclusions without
+ * their opening word; `whole`, an [L4] without such a word, of which only the whole is refused.
+ */
+function conclusionsOf(blocks: Block[]): { parts: string[]; whole: string[]; told: string[] } {
+  const parts: string[] = [];
+  const whole: string[] = [];
+  const told: string[] = [];
+  const declared = blocks.filter(b => b.round === 'DECLARED').map(b => b.text.trim());
+  const laid = blocks
+    .filter(b => b.round !== 'DECLARED')
+    .flatMap(b => underTags(b.text))
+    .filter(x => x.tag === 'L4')
+    .map(x => x.content);
+  for (const text of [...declared, ...laid.map(t => t.split(/\n\s*\n/)[0])]) {
+    const sentences = sentencesOf(text);
+    const drawn = sentences.filter(s => OPENS_A_CONCLUSION.test(s));
+    if (declared.includes(text) && sentences.length === 1) parts.push(loose(text));
+    else if (drawn.length === 0) whole.push(loose(text));
+    parts.push(...drawn.map(loose));
+    told.push(...drawn.map(s => loose(s.replace(OPENS_A_CONCLUSION, ''))).filter(s => wordCount(s) >= 4));
+  }
+  // The same conclusion told again without its opening word, in any round of the link.
+  const again = laid.flatMap(t => t.split('\n')).flatMap(sentencesOf).map(loose).filter(s => told.some(c => s.includes(c)));
+  return { parts: [...new Set([...parts, ...again, ...told])], whole, told };
+}
+
+type Reading = 'GROUND' | 'CONCLUSION' | 'NOWHERE';
+
+/** Where the words of a quotation stand in the blocks of a link. */
+function readIn(piece: string, blocks: Block[]): Reading {
+  let text = blocks.map(b => loose(b.text)).join('|');
+  if (!text.includes(piece)) return 'NOWHERE';
+  const { parts, whole } = conclusionsOf(blocks);
+  if (whole.includes(piece)) return 'CONCLUSION';
+  if (!parts.some(p => p.includes(piece))) return 'GROUND';
+  for (const p of parts.sort((a, b) => b.length - a.length)) text = text.split(p).join('|');
+  return text.includes(piece) ? 'GROUND' : 'CONCLUSION';
+}
+
+/** What the quotations show: a ground, only what the link concludes, or no words of that side at all. */
+function readGround(quotations: string[], rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): Reading {
+  const own = blocksOfLink(rounds, link);
+  const { told } = conclusionsOf(own);
+  const others = links.filter(l => l.side === link.side && l.id !== link.id && l.id !== 'CK').map(l => blocksOfLink(rounds, l));
+  const readings = quotations
+    .flatMap(quotedPieces)
+    .filter(p => wordCount(p) >= 3)
+    .map(p => {
+      const here = readIn(p, own);
+      if (here !== 'NOWHERE') return here;
+      const there = others.map(b => readIn(p, b));
+      if (there.every(x => x === 'NOWHERE')) return 'NOWHERE';
+      return there.includes('GROUND') && !told.some(c => p.includes(c)) ? 'GROUND' : 'CONCLUSION';
+    });
+  return readings.includes('GROUND') ? 'GROUND' : readings.includes('CONCLUSION') ? 'CONCLUSION' : 'NOWHERE';
+}
+
+const linksOf = (c: CanonicalChecklist | null | undefined): CanonicalLink[] => [...(c?.defender_links || []), ...(c?.challenger_links || [])];
+const findLink = (links: CanonicalLink[], id: string | undefined): CanonicalLink | undefined =>
+  links.find(l => l.id.trim().toUpperCase() === String(id || '').trim().toUpperCase());
+
+/** Whether the ground of a signed CIRCULAR point is quoted. A link that no checklist holds is another check's to name. */
+export function statementGroundQuoted(
+  point: { id?: string; circular_ground?: string },
+  rounds: Rounds,
+  checklist: CanonicalChecklist | null | undefined,
+): boolean {
+  const links = linksOf(checklist);
+  const link = findLink(links, point.id);
+  if (!link) return true;
+  const given = String(point.circular_ground || '').replace(/^\s*\[?(?:CR|DR)[1-4]\]?\s*:?\s*/i, '');
+  const whole = given.replace(/^["\u201c]|["\u201d]$/g, '').replace(/["\u201c\u201d]/g, ' ');
+  return readGround([whole, ...quotationsOf(given)], rounds, link, links) === 'GROUND';
+}
+
+/** What the `reason` of an UNFOOTED_L4 leaves unshown of a circular step, or null. */
+export function circularReasonLack(reason: string, rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): string | null {
+  const read = readGround(quotationsOf(reason), rounds, link, links);
+  if (read === 'GROUND') return null;
+  return read === 'NOWHERE'
+    ? `the \`reason\` says that a step is circular and quotes no words of a block of the ${link.side} for this link or the link it rests on`
+    : 'the `reason` says that a step is circular and quotes only the conclusion of the link, not the ground that takes the matter in dispute as given';
+}
+
+export function validateCircularGrounds(
+  entries: LedgerLinkEntry[],
+  rounds: Rounds,
+  checklist: CanonicalChecklist | null | undefined,
+): LedgerDefect[] {
+  const links = linksOf(checklist);
+  return entries.flatMap(e => {
+    const link = findLink(links, e.id);
+    if (!link || e.status !== 'UNFOOTED_L4') return [];
+    const reason = e.reason || '';
+    const lack = /\bcircular/i.test(reason)
+      ? circularReasonLack(reason, rounds, link, links)
+      : /\bL(?:ayer\s*)?[1-3]\b|\blayers?\b/i.test(reason)
+        ? null
+        : 'the `reason` for UNFOOTED_L4 names neither a lower layer that is missing or does not support the [L4], nor a circular step';
+    return lack ? [{ item_id: e.id, code: 'CIRCULAR_GROUND_NOT_QUOTED' as const, reason: `${e.id}: ${lack}` }] : [];
+  });
+}
+
+/** A CIRCULAR point whose ground is not quoted binds no grade, neither its own link's nor the other side's (Wall 18531 D). */
+export const bindsNoGrade = <T extends { ground_check?: string; fault?: unknown; same_test?: unknown }>(point: T): T =>
+  point.ground_check === NO_GROUND_QUOTED ? { ...point, fault: undefined, same_test: undefined } : point;

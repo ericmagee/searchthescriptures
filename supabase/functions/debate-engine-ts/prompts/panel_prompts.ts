@@ -21,6 +21,7 @@ import {
   L4_LAYER_DEFINITION_RULE,
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
+import { CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -1116,9 +1117,9 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 =
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 
 export function getWaveBjL4FootingAndExclusionRule(): string {
-  return commit12GroundADraft5Enabled()
-    ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5
-    : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE;
+  return gradeWordsWithGround(
+    commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+  );
 }
 
 /**
@@ -1580,6 +1581,7 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   MISSING_AGAINST: 'Each STRONGEST point gives `against`, the link of the other side that it presses hardest.',
   INVALID_FAULT:
     'Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, UNFOOTED, CHANGED, OWN WORDS, or NONE.',
+  CIRCULAR_GROUND_NOT_QUOTED: CIRCULAR_GROUND_STATEMENT_RULE,
   MISSING_SAME_TEST:
     'Each WEAKEST point also gives `same_test`: `line`, `weakens`, YES or NO, and `why`, from the words of the two lines.',
   SAME_TEST_WHY_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
@@ -1755,7 +1757,7 @@ export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${PHASE2_S1_STATEMENT_ADDITION}`)
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -1813,7 +1815,7 @@ export function buildPhase2JudgeCall1Messages(
   if (stmtOn) {
     call1JsonParts.push(
       cfg.statementHeldAgainstGradesEnabled
-        ? `"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...",${c1Layers}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE","round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},${c1Layers}}]`
+        ? `"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...",${c1Layers}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE",${circularGroundQuoted() ? '"circular_ground":"[CR2] ...|null",' : ''}"round":"CR2","line":"...","passed_over":"...","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},${c1Layers}}]`
         : `"statement":[{"side":"DEFENDER","point":"STRONGEST","round":"CR1","line":"...",${c1Layers}}]`,
     );
   }
