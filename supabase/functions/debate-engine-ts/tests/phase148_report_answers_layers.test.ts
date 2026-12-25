@@ -86,7 +86,7 @@ test('RA-2: a blank layer, one link only, words in place of the verse, and a ver
         { ...l, l1: 'Genesis 4:1 "And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD."' },
       ];
       for (const w of wrong) assert.deepEqual(check(change(num, { layers: w })).defects.map(x => [x.num, x.code]), [[num, 'MISSING_REASON']], JSON.stringify(w));
-      assert.deepEqual(check(change(num, { layers: { ...l, l4: 'x'.repeat(241) } })).defects.map(x => x.code), ['L4_TOO_LONG']);
+      assert.deepEqual(check(change(num, { layers: { ...l, l4: 'x '.repeat(121).trim() } })).defects.map(x => x.code), ['L4_TOO_LONG']);
     }
   });
 });

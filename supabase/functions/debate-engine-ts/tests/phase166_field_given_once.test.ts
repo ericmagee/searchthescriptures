@@ -74,3 +74,22 @@ test('GO-4: every other sheet reads as JSON.parse reads it', () => {
     assert.throws(() => parseGivenOnce('{"a":1}}', true));
   });
 });
+
+test('OW-1: an l4 or a link of a single word gives nothing; two words do', () => {
+  const l4 = L.replace('The finding stands before the taking.', 'dummy');
+  const links = L.replace('the row says found', 'dummy').replace('the word is convene', 'dummy');
+  const short = L.replace('The finding stands before the taking.', 'Manner meets.').replace('the word is convene', 'yada knowing.');
+  const t = sheet(`"status":"STANDS","layers":${l4}`, `"status":"STANDS","layers":${links}`, `"grade":"MEETS","layers":${short}`, okP);
+  const was = process.env.JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED;
+  delete process.env.JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED;
+  assert.deepEqual(missing(read(t)), []);
+  process.env.JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED = 'true';
+  try {
+    assert.deepEqual(missing(read(t)).map(m => m.slice(0, 2)), [['D1', 'LAYER_LEFT_BLANK,MISSING_L4'], ['C1', 'MISSING_LINKS']]);
+    assert.ok(missing(read(t))[0][2].endsWith('Your answer on D1 gives no content in l4. Give that layer.'));
+    assert.ok(missing(read(t))[1][2].endsWith('Your answer on C1 gives no content in links.l1. Give that layer.; Your answer on C1 gives no content in links.l2. Give that layer.'));
+  } finally {
+    if (was === undefined) delete process.env.JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED;
+    else process.env.JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED = was;
+  }
+});

@@ -7727,10 +7727,27 @@ function extractAdjacentQuoteForSpan(
   return null;
 }
 
+/** The `l4` and the links of a single word: they give nothing (Wall 18705 C, 18706 D). Empty while the switch is not on. */
+function oneWordParts(layers: FourLayers): string[] {
+  const on = readTempStatementEnv('JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED');
+  if (on == null || !/^(?:1|true|yes|on)$/i.test(on.trim())) return [];
+  const oneWord = (v: unknown): boolean => /^\S+$/.test(String(v ?? '').trim());
+  const links = layers.links && typeof layers.links === 'object' ? Object.entries(layers.links) : [];
+  return [...(oneWord(layers.l4) ? ['l4'] : []), ...links.filter(([, v]) => oneWord(v)).map(([k]) => `links.${k}`)];
+}
+
+function withoutParts(layers: FourLayers, parts: string[]): FourLayers {
+  if (parts.length === 0) return layers;
+  const links = layers.links && typeof layers.links === 'object'
+    ? Object.fromEntries(Object.entries(layers.links).filter(([k]) => !parts.includes(`links.${k}`)))
+    : layers.links;
+  return { ...layers, links, ...(parts.includes('l4') ? { l4: undefined } : {}) };
+}
+
 function inspectSingleDecisionLayers(
   id: string,
   kind: JudgeLayersDecisionKind,
-  layers: FourLayers | undefined,
+  given: FourLayers | undefined,
   opts: {
     roundVerseKeys: Set<string> | null;
     checklistVerseKeys: Set<string> | null;
@@ -7739,6 +7756,8 @@ function inspectSingleDecisionLayers(
     consequenceEnabled: boolean;
   },
 ): { codes: JudgeLayersDefectCode[]; reason: string } {
+  const oneWord = given && typeof given === 'object' ? oneWordParts(given) : [];
+  const layers = oneWord.length > 0 ? withoutParts(given!, oneWord) : given;
   if (!layers || typeof layers !== 'object') {
     return { codes: ['MISSING_LAYERS'], reason: 'missing `layers` (l1, l2, l3, links, l4)' };
   }
@@ -7884,6 +7903,8 @@ function inspectSingleDecisionLayers(
     }
   }
 
+  // W4's words, Wall 18707 A.
+  if (codes.length > 0) reasons.push(...oneWord.map(part => `Your answer on ${id} gives no content in ${part}. Give that layer.`));
   return { codes, reason: reasons.join('; ') };
 }
 

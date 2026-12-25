@@ -24,6 +24,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED',
   // A field that a judge gives twice in one answer, with different content, counts as not given and goes back.
   'JUDGE_FIELD_GIVEN_ONCE_ENABLED',
+  // An [L4] or a link of a single word gives nothing, and the item goes back.
+  'JUDGE_LAYER_ONE_WORD_REFUSED_ENABLED',
   // A link entered conceded and graded CONCEDED is no violation, whatever fault the judge named in it.
   'ENTERED_CONCEDE_SETTLES_FAULT_ENABLED',
   // A keystone entry also names, for information, the later line in which that side withdrew its words.
