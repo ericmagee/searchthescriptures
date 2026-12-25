@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og15_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "e69366bc5a14286a",
+  "raw_text": "{\n  \"names\": \"JESUS: Matthew 1:18—man said to have begotten him: NONE; mother: Mary (Matthew 1:18); husband or wife: NONE; child: NONE. Matthew 1:25—man said to have begotten him: NONE; mother: Mary (Matthew 1:16); husband or wife: NONE; child: NONE. ONE PERSON.\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Matthew 1:18 says 'before they came together, she was found with child'; Matthew 1:25 says 'knew her not till she had brought forth her firstborn son'.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"before: G4250 πρίν prín, adverb (ADV); adverb from πρό; prior, sooner:--before (that), ere.\",\n    \"l3\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"links\": {\n      \"l1\": \"Mary was found with child before she and Joseph came together.\",\n      \"l2\": \"The word 'before' identifies the order stated in Matthew 1:18.\",\n      \"l3\": \"The row states that he knew her not till she had brought forth her firstborn son, named JESUS.\"\n    },\n    \"l4\": \"SHOWN: The two rows lead to both parts without assuming either side's answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10918,
+    "completion_tokens": 1035,
+    "cached_tokens": 10915,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005724,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:43:28.412Z"
+}

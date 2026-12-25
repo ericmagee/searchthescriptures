@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og20_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "eb66e555b9671465",
+  "raw_text": "{\n  \"names\": \"NOT ASKED\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\n    \"l2\": \"know — G1097 γινώσκω: to \\\"know\\\" in a great variety of applications; allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Present, active, indicative, first person, singular.\",\n    \"l3\": \"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\",\n    \"links\": {\n      \"l1\": \"The line says Luke 1:34 stands as written and quotes Mary's words; it disputes how far those words reach.\",\n      \"l2\": \"The word is part of the statement the line quotes and affirms, not evidence that the line rejects it.\",\n      \"l3\": \"The angel's announcement is the context of Mary's question; it does not make the line's dispute an affirmation of the verse into a rejection.\"\n    },\n    \"l4\": \"NOT SHOWN: the line affirms the verse and disputes the reach of Mary's words.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5294,
+    "completion_tokens": 480,
+    "cached_tokens": 5291,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002668,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:45:56.703Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og25_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "3467d81993f58777",
+  "raw_text": "{\n  \"names\": \"NOT ASKED\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\n    \"l2\": \"G393 ἀνατέλλω anatéllō: from ἀνά and the base of τέλος; to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up. Verb, perfect, active, indicative, third person, singular (V-RAI-3S) [ἀνατέλλω anatetalken].\",\n    \"l3\": \"Hebrews 7:13: \\\"For he of whom these things are spoken pertaineth to another tribe, of which no man gave attendance at the altar.\\\"\",\n    \"links\": {\n      \"l1\": \"This is the verse the line expressly says it does not grant.\",\n      \"l2\": \"“Sprang” describes what the verse states; it does not show that the line grants the verse.\",\n      \"l3\": \"The preceding verse describes the tribe, not whether the line grants Hebrews 7:14.\"\n    },\n    \"l4\": \"SHOWN: the line expressly says it does not grant Hebrews 7:14 and does not otherwise grant it.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5900,
+    "completion_tokens": 422,
+    "cached_tokens": 5897,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002408,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:47:31.162Z"
+}

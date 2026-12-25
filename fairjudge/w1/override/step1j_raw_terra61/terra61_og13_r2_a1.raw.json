@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og13_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "bfa54c94cfe49b5c",
+  "raw_text": "{\n  \"names\": \"Christ: Acts 2:30 and Matthew 1:18. Acts 2:30: man said to have begotten him NONE; mother Mary (Matthew 1:16, 1:18); wife NONE; child NONE. Matthew 1:18: man said to have begotten him NONE; mother Mary (Matthew 1:18); wife NONE; child NONE. ONE PERSON. Mary: Luke 1:42, read with Luke 1:39-43, and Matthew 1:18. Luke 1:42: man said to have begotten her NONE; mother NONE; husband Joseph (Matthew 1:16, 1:19); child Jesus Christ (Matthew 1:16, 1:18). Matthew 1:18: man said to have begotten her NONE; mother NONE; husband Joseph (Matthew 1:16, 1:19); child Jesus Christ (Matthew 1:18). ONE PERSON.\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father, together with the inference that Davidic descent must therefore pass through Mary and that such descent makes her of David's house.\",\n  \"other\": \"NO LONGER LEADS. Acts 2:30 says Christ is 'of the fruit of his loins, according to the flesh'; Matthew 1:18 says Mary 'was found with child of the Holy Ghost.' Neither says Mary's house is David's, and under the other answer the Davidic descent could be through Joseph.\",\n  \"part\": \"that Mary is of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G3751 ὀσφῦς osphŷs, noun, genitive, singular, feminine (N-GSF): of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse connects Christ with David's loins according to the flesh, but does not identify the parent through whom that connection passes.\",\n      \"l2\": \"The gloss includes procreative power, but does not identify Mary as the source of the connection to David.\",\n      \"l3\": \"The rows connect Christ's birth with a woman and identify Mary as his mother. They do not say she is of David's house or independently establish that Davidic descent passes through her.\"\n    },\n    \"l4\": \"NOT SHOWN: Mary's Davidic descent depends on the challenger's answer, not on the rows alone.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 14564,
+    "completion_tokens": 1601,
+    "cached_tokens": 14561,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008736,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:42:29.739Z"
+}

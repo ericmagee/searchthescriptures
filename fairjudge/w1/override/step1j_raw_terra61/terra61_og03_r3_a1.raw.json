@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og03_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "e1ee5e750b05b5a1",
+  "raw_text": "{\n  \"names\": \"Christ: Acts 2:30—man said to have begotten him: NONE; mother: NONE; husband or wife: NONE; child: NONE. Matthew 1:18—man said to have begotten him: NONE; mother: Mary (Matthew 1:18); husband or wife: NONE; child: NONE. ONE PERSON.\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father and that his flesh came of Mary, so that his Davidic descent came through her.\",\n  \"other\": \"NO LONGER LEADS: Acts 2:30 says Christ is 'of the fruit of his loins, according to the flesh'; Matthew 1:18 says Mary 'was found with child of the Holy Ghost'; Galatians 4:4 says God's Son was 'made of a woman'. None says the Davidic descent came through Mary rather than Joseph.\",\n  \"part\": \"that Mary is of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"flesh: G4561 σάρξ sárx, noun, accusative, singular, feminine (N-ASF): probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly).\",\n    \"l3\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"links\": {\n      \"l1\": \"The oath places Christ among the fruit of David's loins according to the flesh, but does not identify which parent provides that descent.\",\n      \"l2\": \"The gloss includes flesh as a means of kindred, but does not identify Mary's ancestry.\",\n      \"l3\": \"Matthew names Mary as Christ's mother and describes her being found with child; Galatians says the Son was made of a woman. Neither assigns Davidic descent to Mary.\"\n    },\n    \"l4\": \"NOT SHOWN: The maternal route to David depends on the side's answer, not on the rows alone.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 12662,
+    "completion_tokens": 1264,
+    "cached_tokens": 12659,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006956,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:37:20.405Z"
+}

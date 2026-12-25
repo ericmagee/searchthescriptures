@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "9ea5ea645e0bf56b",
+  "raw_text": "{\"names\":\"Elisabeth — Luke 1:36: man said to have begotten her NONE; mother NONE; husband Zacharias (Luke 1:13); child John (Luke 1:13; son also mentioned in Luke 1:36). Luke 1:5: man said to have begotten her NONE; mother NONE; husband Zacharias (Luke 1:5); child John (Luke 1:13). ONE PERSON.\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:36 says “thy cousin Elisabeth”; Luke 1:5 says “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\",\"l2\":\"“cousin” — G4773 συγγενής syngenḗs: from σύν and γένος; a relative (by blood); by extension, a fellow countryman:--cousin, kin(-sfolk, -sman). Adjective, nominative, singular, feminine (A-NSF).\",\"l3\":\"Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"The angel addresses Mary and calls Elisabeth her cousin.\",\"l2\":\"The supplied gloss includes “cousin” and the wider senses of relative and fellow countryman; it does not replace the verse’s wording.\",\"l3\":\"Elisabeth is named as a woman of the daughters of Aaron. The name-joining rule identifies her with Elisabeth in Luke 1:36.\"},\"l4\":\"SHOWN: the two rows join Mary’s cousin Elisabeth to the woman described as of Aaron’s daughters.\"}}",
+  "usage": {
+    "prompt_tokens": 10299,
+    "completion_tokens": 831,
+    "cached_tokens": 10296,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004673,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:37:47.325Z"
+}
