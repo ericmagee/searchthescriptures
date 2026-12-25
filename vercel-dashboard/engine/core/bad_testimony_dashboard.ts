@@ -1156,6 +1156,8 @@ export interface Order7JoinedLineRecord {
   round: BadTestimonyRoundKey;
   line: string;
   row_ref: string;
+  /** Rows of `row_ref` that stand in a link the other side's keystone names, each with that link ("D2"). */
+  row_links?: Array<{ ref: string; link: string }>;
   facts: string[];
   terra_c_fact: string;
   terra_d_fact: string;
@@ -5285,7 +5287,7 @@ export function formatDashboardPartABlock(
                 ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
                 : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
             lines.push(
-              `This line affirms as that side's own position what ${jl.row_ref} ${jl.row_ref.includes(' and ') ? 'say, rows' : 'says, a row'} laid in the other side's keystone. ${factSentence}`,
+              `This line affirms as that side's own position what ${order7RowLaidWords(jl)}. ${factSentence}`,
             );
             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
@@ -12803,6 +12805,21 @@ export function order7KeystoneRowsLaid(
   return [...out.filter(r => !fromLink.has(r)), ...out.filter(r => fromLink.has(r))];
 }
 
+/** Where the printed row stands: in the other side's keystone, or in a link that it names (words: Wall 18903 E). */
+export function order7RowLaidWords(jl: Pick<Order7JoinedLineRecord, 'row_ref' | 'row_links'>): string {
+  const linkOf = new Map((jl.row_links || []).map(r => [r.ref, r.link]));
+  if (linkOf.size === 0) {
+    return `${jl.row_ref} ${jl.row_ref.includes(' and ') ? 'say, rows' : 'says, a row'} laid in the other side's keystone`;
+  }
+  return jl.row_ref
+    .split(' and ')
+    .map(ref => {
+      const link = linkOf.get(ref);
+      return `${ref} says, a row laid in ${link ? `${link}, a link the other side's keystone names` : "the other side's keystone"}`;
+    })
+    .join(', and what ');
+}
+
 /** The row both readers laid; where they share none, the first of each. */
 export function order7PrintedRow(cRows: string[], dRows: string[]): string {
   const shared = cRows.find(r => dRows.includes(r));
@@ -13089,13 +13106,19 @@ export function evaluateOrder7KeystoneJoin(params: {
       // WALL-17299 #2(c): if both readers join the same line to different LINE facts, preserve BOTH facts!
       const facts =
         cJoin.factText === dJoin.factText ? [cJoin.factText] : [cJoin.factText, dJoin.factText];
+      const rowRef = order7PrintedRow(cRows, dRows);
+      const rowLinks = rowRef.split(' and ').flatMap(ref => {
+        const n = params.otherKeystoneRefs.find(r => r.ref === ref)?.from_link;
+        return n === undefined ? [] : [{ ref, link: `${side === 'DEFENDER' ? 'C' : 'D'}${n}` }];
+      });
       joinedLines.push({
         side,
         keystone_id: keystoneEntry.keystone_id,
         line_num: cl.num,
         round: cl.round,
         line: cl.quote,
-        row_ref: order7PrintedRow(cRows, dRows),
+        row_ref: rowRef,
+        ...(rowLinks.length > 0 ? { row_links: rowLinks } : {}),
         facts,
         terra_c_fact: cJoin.factText,
         terra_d_fact: dJoin.factText,
