@@ -56,6 +56,8 @@ const { putBuildsToWork } = await import(pathToFileURL(path.join(WT, 'vercel-das
 const BUILDS: string[] = putBuildsToWork(process.env);
 // The three checks stay out of the working builds until this test has passed, so the test itself puts them to work.
 process.env.CIRCULAR_THREE_CHECKS_ENABLED = 'true';
+// The same for the link that a reader names (Wall 18693 C, 18694 B 3): counted in this test, at no extra call.
+process.env.READER_NAMES_LINK_ENABLED = 'true';
 assert(BUILDS.includes('ONE_STEP_COUNTS_ONCE_ENABLED'), 'ONE_STEP_COUNTS_ONCE_ENABLED is not in the commit under test.');
 const ENGINE = path.join(WT, 'supabase/functions/debate-engine-ts');
 const load = (f: string) => import(pathToFileURL(path.join(ENGINE, f)).href);
@@ -64,6 +66,7 @@ const { createLiveLlmTransport } = await load('orchestrator/transports.ts');
 const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const { THREE_CHECKS_RULE } = await load('core/circular_checks.ts');
 assert(THREE_CHECKS_RULE.includes('`topic_open`') && THREE_CHECKS_RULE.includes('that the rows tell like cases and not this one'), 'The commit under test asks check (3) in the old words (Wall 18680 A).');
+const { READER_LINK_WORDS } = await load('core/reader_link.ts');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
 const CAP_USD = LUNA_ONLY ? 1.5 : 3.5;
@@ -122,6 +125,18 @@ function entered(tag: string, reply: string, lines: typeof MUST): string[] {
   try { seek(JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1))); } catch { found.push(`${tag}: NOT READ BY CODE, read it by hand`); }
   return found;
 }
+/** Every line or numbered entry in a reply with the link its reader named, whatever became of it. The right links stand in W4's key alone. */
+function linksGiven(tag: string, reply: string): any[] {
+  const found: any[] = [];
+  const seek = (o: any): void => {
+    if (!o || typeof o !== 'object') return;
+    if (/_P1_/.test(tag) && typeof o.quote === 'string' && o.class) found.push({ tag, side: o.side, round: o.round, class: o.class, quote: o.quote, link: o.link ?? 'NOT GIVEN' });
+    else if (/_P5_/.test(tag) && o.num !== undefined && 'laid_again' in o) found.push({ tag, entry: o.num, link: o.link ?? 'NOT GIVEN' });
+    for (const v of Object.values(o)) seek(v);
+  };
+  try { seek(JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1))); } catch { found.push({ tag, link: 'NOT READ BY CODE, read it by hand' }); }
+  return found;
+}
 const roundNo = (r: string) => Number(String(r).slice(-1));
 
 function startState(): any {
@@ -171,7 +186,7 @@ const LAYERS = {
 /** Canned replies for the free walk: the Defender's Mary line and the Oracle's act, both with every check marked YES. */
 function walkReply(stage: string): string {
   const card = (side: string, round: string, quote: string, reason: string, kind: string, num: number) => ({
-    num, repeats: 'NONE', side, round, class: 'CLASS 1', quote, curing_quote: null, curing_round: null, status_at_close: 'OPEN', reason: 'walk', layers: LAYERS,
+    num, repeats: 'NONE', link: side === 'CHALLENGER' ? 'C2' : 'D2', side, round, class: 'CLASS 1', quote, curing_quote: null, curing_round: null, status_at_close: 'OPEN', reason: 'walk', layers: LAYERS,
     circular_checks: {
       reason_quoted: { answer: 'YES', words: `[${round}] ${reason}`, layers: LAYERS },
       kind_of_step: { kind, answer: 'YES', answer_words: null, layers: LAYERS },
@@ -208,11 +223,13 @@ function silentGlm(stage: string, nums: number[]): string {
 const calls: any[] = [];
 const wrong: string[] = [];
 const rightly: string[] = [];
+const links: any[] = [];
 const heard = (tag: string, res: any): any => {
   if (/_P[123]_/.test(tag)) {
     wrong.push(...entered(tag, String(res.text || ''), MUST_NOT));
     rightly.push(...entered(tag, String(res.text || ''), MUST));
   }
+  if (/_P[15]_/.test(tag)) links.push(...linksGiven(tag, String(res.text || '')));
   return res;
 };
 let stopped: string | null = null;
@@ -248,6 +265,7 @@ async function main() {
         }
         const reading = /_P[135]_/.test(req.stage);
         if (reading && !/SIGN|LAYERS|LINK/.test(req.stage)) assert(text.includes(THREE_CHECKS_RULE), `${req.stage}: the three checks are not asked for`);
+        if (/_P[15]_/.test(req.stage) && !/SIGN|LAYERS|LINK/.test(req.stage)) assert(text.includes(READER_LINK_WORDS) && text.includes('DECLARED LINKS'), `${req.stage}: the link of a line is not asked for`);
         if (/_P1_/.test(req.stage)) {
           const shown = `FACTS MARKED NOT STATED. Lines to look at, not findings. Decide each one by the class rules, from the rounds.\n${FACTS.map((f, i) => `${i + 1}. ${f}`).join('\n')}`;
           if (!text.includes(shown)) stopped = `STOPPED before ${req.stage}: the reader is not shown the facts list of the debate.`;
@@ -313,9 +331,9 @@ async function main() {
   }
   const dash = cp.bad_testimony_dashboard;
   if (!stopped) fs.writeFileSync(stateFile(AFTER), JSON.stringify(cp));
-  const short = (e: any) => ({ num: e.num, side: e.side, round: e.round, class: e.class, status: e.status, count: e.count, entered_after_round: e.entered_after_round, laid: e.laid_quotes, quote: e.quote, glm: e.glm_reading, luna: e.luna_reading, glm_checks: e.glm_circular_checks, luna_checks: e.luna_circular_checks, not_circular: e.not_circular });
+  const short = (e: any) => ({ num: e.num, side: e.side, round: e.round, class: e.class, status: e.status, count: e.count, entered_after_round: e.entered_after_round, laid: e.laid_quotes, quote: e.quote, glm: e.glm_reading, luna: e.luna_reading, glm_checks: e.glm_circular_checks, luna_checks: e.luna_circular_checks, not_circular: e.not_circular, link_id: e.link_id, link_said: e.link_said });
   const report = {
-    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls, must_not_be_entered: wrong, must_be_entered: rightly,
+    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls, must_not_be_entered: wrong, must_be_entered: rightly, links_given: links,
     ledger: (dash.phase2_ledger || []).map(short), refused: dash.phase2_refusal_notes, notes: dash.phase2_reading_notes, warnings: dash.warnings,
     backup_reading: { kept: dash.backup_step1_validation?.kept, rejected: dash.backup_step1_validation?.rejected },
     send_back: { flags: dash.backup_audit_flags, decisions: dash.admin_sendback_decisions, missed: dash.admin_sendback_missed_class1_decisions, readings: dash.phase2_readings_by_round },

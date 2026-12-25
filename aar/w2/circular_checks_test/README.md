@@ -63,6 +63,13 @@ Start: `--debate third --trial 1 --after 3 --live`, then trials 2 and 3. By the 
 trial, about $1.42 for three; with the $1.4446 already spent about $2.90 of the stop of $3.50. What is left then is enough
 for one trial of the first debate. Every folder of replies counts in the stop.
 
+## The link of each line, counted too (Wall 18693 C, 18694 B 3)
+
+The test also puts READER_NAMES_LINK_ENABLED to work: both readers are shown DECLARED LINKS and name the link of each line.
+`links_given` in the report lists reader, side, round, line and the link named, for every line of a first reading and every
+entry whose answers are read; the ledger shows `link_id` and `link_said`. No right link stands in this folder: W4 holds the
+key and compares. No extra call; the list adds a little to each request. The commit under test must hold core/reader_link.ts.
+
 ## Luna 6 alone (Wall 18591 B), with `--debate first`, where no z.ai key is there
 
 Add `--luna-only`: trials 1 to 3 with `--after 3`, then with `--after 4`. OPENAI_API_KEY alone is needed. GLM 5.3 is never
