@@ -522,6 +522,8 @@ export interface DerivedSeatOutcome {
   def_chain_failed: boolean;
   chal_chain_failed: boolean;
   broken_lines_flag: string;
+  /** Links that count as conceded by the dashboard's entry, whatever grade this sheet gives them. */
+  entered_concedes_standing?: string[];
 }
 
 export interface PanelSeatSummary {
@@ -3974,6 +3976,25 @@ export function validateJudgeLedger(
 }
 
 /**
+ * The links whose entered concede stands on a judge's sheet: no valid OVERRIDE of that judge lifts it. Only a valid
+ * OVERRIDE does; the grade of the link on the sheet does not (Wall 18992).
+ */
+export function concedesThatStand(
+  entered: EnteredConcededLinkRef[] | null | undefined,
+  answers: JudgeConcedeAnswer[] | null | undefined,
+): Set<string> {
+  const idOf = (x: { id?: unknown }): string => String(x.id ?? '').trim().toUpperCase();
+  const withFacts = new Set((entered || []).filter(ec => (ec.facts || []).length > 0).map(idOf));
+  const lifted = new Set(
+    (answers || [])
+      .filter(ca => ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers))
+      .filter(ca => !withFacts.has(idOf(ca)) || ca.override_ground_status === 'GROUND SHOWN')
+      .map(idOf),
+  );
+  return new Set((entered || []).map(idOf).filter(id => id && !lifted.has(id)));
+}
+
+/**
  * Pure Permanent 3-Line Symmetric Reducer (`Rulings 184 & 185`, `L1`):
  * - `NULL` / empty ledger fails closed safely to `UNDERDETERMINED` (zero throw).
  * - `narrow_cap = Math.max(0, narrowed_spared - 2)` per side (`Ruling 184`).
@@ -4048,23 +4069,12 @@ export function deriveSeatOutcome(
   // sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`);
   // an OVERRIDE marked `not_entered_no_layers` overrides nothing, so the concede stands.
   // Where the entry names a fact, the OVERRIDE counts only with its ground shown (Wall 18545 B).
-  const overriddenLinkIds = new Set<string>();
-  const factLinkIds = new Set(
-    (opts?.entered_conceded_links || []).filter(ec => (ec.facts || []).length > 0).map(ec => String(ec.id).trim().toUpperCase()),
-  );
-  const allConcedeAnswers = opts?.concede_answers ?? ledger.concede_answers ?? [];
-  for (const ca of allConcedeAnswers) {
-    if (ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers) && ca.id) {
-      const id = String(ca.id).trim().toUpperCase();
-      if (factLinkIds.has(id) && ca.override_ground_status !== 'GROUND SHOWN') continue;
-      overriddenLinkIds.add(id);
-    }
-  }
+  const standing = concedesThatStand(opts?.entered_conceded_links, opts?.concede_answers ?? ledger.concede_answers);
   const enteredConcededDef = new Set<string>();
   const enteredConcededChal = new Set<string>();
   for (const ec of opts?.entered_conceded_links || []) {
     const id = String(ec.id || '').trim().toUpperCase();
-    if (!id || overriddenLinkIds.has(id)) continue;
+    if (!standing.has(id)) continue;
     if (ec.side === 'DEFENDER') enteredConcededDef.add(id);
     else if (ec.side === 'CHALLENGER') enteredConcededChal.add(id);
   }
@@ -4324,6 +4334,7 @@ export function deriveSeatOutcome(
     def_chain_failed,
     chal_chain_failed,
     broken_lines_flag,
+    ...(standing.size > 0 ? { entered_concedes_standing: [...standing] } : {}),
   };
 }
 
@@ -4524,7 +4535,11 @@ export function renderLedgerMarkdown(
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
     const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const tail = [l.reason, fmtLayers(l.layers)].filter(Boolean).join(' -- ');
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
+    const counts =
+      l.status !== 'CONCEDED' && derived.entered_concedes_standing?.includes(l.id.trim().toUpperCase())
+        ? ' [ENTERED CONCEDED: IT COUNTS AS CONCEDED]'
+        : '';
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {

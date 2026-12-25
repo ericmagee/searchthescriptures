@@ -208,6 +208,7 @@ import {
   applyJudgeOversightAnswers,
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
+  concedesThatStand,
   applyTempLayerStatementReply,
   completeExactKjvExcerptsInLedger,
   countNotEnteredNoLayers,
@@ -5926,6 +5927,17 @@ async function runWaveBjCentralEnforcer(
 const WAVE_BJ_BREAK_COLLISION_GRADES = new Set(['DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN']);
 
 /**
+ * Links entered conceded whose concede stands on this judge's sheet: a new grade cannot change the count, so no other
+ * grade is put to the judge (Wall 18991 A, 18992). An OVERRIDE whose check still waits settles nothing yet.
+ */
+function settledConcedes(cp: DebateCheckpoint, ledger: VerdictLedger): Set<string> {
+  const opts = buildWaveBjDeriveSeatOptions(cp, ledger);
+  const out = concedesThatStand(opts.entered_conceded_links, opts.concede_answers);
+  for (const ca of opts.concede_answers || []) if (ca.override_waits) out.delete(String(ca.id).trim().toUpperCase());
+  return out;
+}
+
+/**
  * Wave BJ Hotfix 5 (`v0.73.5`, Item 1) + Hotfix 16 (`v0.73.16`, symmetric, zero-corpus):
  * Filters `E-CENTRAL-REF` diffs before Reconsideration (`E-RECON`) so:
  *  - a `DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN` collision grade is NOT pushed when `0`
@@ -5938,6 +5950,7 @@ const WAVE_BJ_BREAK_COLLISION_GRADES = new Set(['DEFENDER_LINK_BROKEN', 'CHALLEN
 export function filterWaveBjReconDiffs(
   seated: JudgeSeatOutcome[],
   ref: EnforcerReferenceTable,
+  cp?: DebateCheckpoint,
 ): {
   diffsBySeat: Map<string, ReturnType<typeof diffLedgerAgainstReference>>;
   disagreeCountById: Map<string, number>;
@@ -5969,7 +5982,9 @@ export function filterWaveBjReconDiffs(
 
   for (const j of seated) {
     const rawDiffs = diffLedgerAgainstReference(j.verdict_ledger!, ref);
+    const settled = cp ? settledConcedes(cp, j.verdict_ledger!) : new Set<string>();
     const filteredDiffs = rawDiffs.filter(d => {
+      if (d.kind === 'link' && settled.has(d.item_id.trim().toUpperCase()) && d.enforcer_grade !== 'CONCEDED') return false;
       if (d.kind === 'collision') {
         const eg = String(d.enforcer_grade || '').trim().toUpperCase();
         if (WAVE_BJ_BREAK_COLLISION_GRADES.has(eg)) {
@@ -6032,7 +6047,7 @@ export async function runWaveBjReconPhaseForOutcomes(
   const addedLogs: EnforcerLogEntry[] = [];
   const seated = outcomes.filter(j => !j.removed && j.verdict_ledger);
 
-  const { diffsBySeat, disagreeCountById, blockedZeroBlindBreaks } = filterWaveBjReconDiffs(seated, ref);
+  const { diffsBySeat, disagreeCountById, blockedZeroBlindBreaks } = filterWaveBjReconDiffs(seated, ref, cp);
   for (const blk of blockedZeroBlindBreaks) {
     const kindLabel = blk.enforcer_grade === 'MISSES' ? 'answer_check MISSES' : 'collision break';
     addedLogs.push({
@@ -6404,7 +6419,7 @@ async function runWaveBjOversightPhaseForOutcomes(
   }> = [];
   const dualAlarmSeats: string[] = [];
   const refById = new Map((ref.items || []).map(i => [i.id.toUpperCase(), i]));
-  const { diffsBySeat: filteredReconDiffsBySeat } = filterWaveBjReconDiffs(seated, ref);
+  const { diffsBySeat: filteredReconDiffsBySeat } = filterWaveBjReconDiffs(seated, ref, cp);
 
   for (const j of seated) {
     const replies = repliesBySeat[j.seat] || [];
