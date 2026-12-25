@@ -209,6 +209,10 @@ function walkReply(stage: string): string {
       ],
     });
   }
+  // One flag, so that the walk reaches the send-back of step 3.
+  if (stage.includes('_P2_')) {
+    return JSON.stringify({ flags: [1].map(step1_idx => ({ step1_idx, flag_type: 'FLAG_FALSE_POSITIVE', reason_code: 'NOT_A_FAULT', evidence_quote: DEBATE === 'third' ? 'So the fleshly line from David runs through her.' : "This is my inference that Mary is of David's line.", suggested_curing_quote: null, explanation: 'walk', layers: LAYERS })) });
+  }
   return JSON.stringify({ flags: [], decisions: [], missed_class1_decisions: [], items: [] });
 }
 
@@ -264,8 +268,10 @@ async function main() {
           return { text: silentGlm(String(req.stage), (cp.bad_testimony_dashboard.phase2_ledger || []).map((e: any) => e.num)), prompt_tokens: 0, completion_tokens: 0, finish_reason: 'stop' };
         }
         const reading = /_P[135]_/.test(req.stage);
-        if (reading && !/SIGN|LAYERS|LINK/.test(req.stage)) assert(text.includes(THREE_CHECKS_RULE), `${req.stage}: the three checks are not asked for`);
-        if (/_P[15]_/.test(req.stage) && !/SIGN|LAYERS|LINK/.test(req.stage)) assert(text.includes(READER_LINK_WORDS) && text.includes('DECLARED LINKS'), `${req.stage}: the link of a line is not asked for`);
+        // Nothing further is paid once a request goes out without the words under test, the send-back of step 3 included (Wall 18751).
+        if (reading && !/SIGN|LAYERS|LINK/.test(req.stage) && !text.includes(THREE_CHECKS_RULE)) stopped = `STOPPED before ${req.stage}: the three checks are not asked for.`;
+        else if (/_P[15]_/.test(req.stage) && !/SIGN|LAYERS|LINK/.test(req.stage) && !(text.includes(READER_LINK_WORDS) && text.includes('DECLARED LINKS'))) stopped = `STOPPED before ${req.stage}: the link of a line is not asked for.`;
+        if (stopped) throw new Error(stopped);
         if (/_P1_/.test(req.stage)) {
           const shown = `FACTS MARKED NOT STATED. Lines to look at, not findings. Decide each one by the class rules, from the rounds.\n${FACTS.map((f, i) => `${i + 1}. ${f}`).join('\n')}`;
           if (!text.includes(shown)) stopped = `STOPPED before ${req.stage}: the reader is not shown the facts list of the debate.`;
