@@ -4,8 +4,10 @@
  * The second debate of 12-25 00:04 CST (the Oracle as Defender). Terra 6.1 (its sheet in parts) and Spark 1.3 (whole)
  * stand where they stood in that debate: their stored thread up to the request for the sheet, not one word changed.
  * Then the sheet is asked for, with the send-back that the engine makes for faults of form. Text: --text new | live.
- * One process: one judge, one text, one trial. Every raw reply is saved before the engine reads it and never paid twice.
- * Money stop for the whole test: --cap (default $2.50), reckoned before each call with the largest answer it may give.
+ * --judge panel is the second half of a trial: the Central Enforcer (Sol 6.2, blind to the sheets) and then the Reconsideration of
+ * both judges, each in its own thread, from the sheets that the first half has saved.
+ * One process: one judge (or the panel), one text, one trial. Every raw reply is saved before the engine reads it and never paid twice.
+ * Money stop for the whole test: --cap (default $5.50), reckoned before each call with the largest answer it may give.
  * Free: without --live it only builds and compares; --walk plays the judge's own stored replies through the stages.
  * No key is printed. No grade is marked right or wrong here: the readers mark, blind to the text used where they can.
  */
@@ -29,12 +31,13 @@ const SEATS: Record<string, string> = { terra: 'chatgpt', spark: 'spark' };
 const JUDGE = arg('--judge') || '';
 const TEXT = arg('--text') || 'new';
 const TRIAL = Number(arg('--trial') || 1);
-assert(SEATS[JUDGE] && ['new', 'live'].includes(TEXT) && [1, 2, 3].includes(TRIAL), '--judge terra|spark --text new|live --trial 1..3');
+const PANEL = JUDGE === 'panel';
+assert((PANEL || SEATS[JUDGE]) && ['new', 'live'].includes(TEXT) && [1, 2, 3].includes(TRIAL), '--judge terra|spark|panel --text new|live --trial 1..3');
 const LIVE = process.argv.includes('--live');
 const WALK = process.argv.includes('--walk');
 assert(!(LIVE && WALK), '--live and --walk do not go together.');
-const CAP_USD = Number(arg('--cap') || 2.5);
-assert(CAP_USD > 0 && CAP_USD <= 3.5, 'The stop is at most $3.50.');
+const CAP_USD = Number(arg('--cap') || 5.5);
+assert(CAP_USD > 0 && CAP_USD <= 5.5, 'The stop is at most $5.50.');
 const SHA = execFileSync('git', ['-C', WT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (LIVE) assert.equal(SHA, arg('--expected-sha'), 'A live start names the graded commit: --expected-sha <sha>.');
 
@@ -51,20 +54,33 @@ if (TEXT === 'new') process.env.BREAK_RULE_SIGNED_WORDS_ENABLED = 'true';
 const load = (f: string) => import(pathToFileURL(path.join(WT, 'supabase/functions/debate-engine-ts', f)).href);
 const { breakRuleSignedWordsEnabled } = await load('core/break_rule.ts');
 assert.equal(breakRuleSignedWordsEnabled(), TEXT === 'new');
-const { stagePanelJudgingCall2, stagePanelUnfinishedSheet, stagePanelCuring } = await load('orchestrator/stages_panel.ts');
+const { stagePanelJudgingCall2, stagePanelUnfinishedSheet, stagePanelCuring, stageEnforcers, stageSendbackRereadGate } = await load('orchestrator/stages_panel.ts');
 const { createLiveLlmTransport, expandSheetCompanionRefs } = await load('orchestrator/transports.ts');
 const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
 /** Dollars for a million tokens, from the table model_prices. */
-const PRICE = { terra: { input: 1, cache: 0.05, output: 5 }, spark: { input: 1.25, cache: 0.15, output: 4.25 } }[JUDGE]!;
+const PRICES: Array<[RegExp, { input: number; cache: number; output: number }]> = [
+  [/gpt-6\.1-terra$/, { input: 1, cache: 0.05, output: 5 }],
+  [/muse-spark-1\.3$/, { input: 1.25, cache: 0.15, output: 4.25 }],
+  [/gpt-6\.2-sol$/, { input: 2, cache: 0.1, output: 10 }],
+];
+const priceOf = (model: string) => {
+  const p = PRICES.find(([m]) => m.test(model))?.[1];
+  assert(p, `No price here for ${model}: it is not called.`);
+  return p;
+};
 const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'break_rule_walk_')) : path.join(HERE, 'reports/raw');
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs/second_debate.json.gz'))).toString('utf8'));
-const stored = input.judges[SEATS[JUDGE]];
+const after = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs/second_debate_enforcer.json.gz'))).toString('utf8'));
+/** Where the first half has left its sheets; a walk names the folder. */
+const STATES = path.resolve(arg('--states') || OUT);
+const stateFile = (judge: string) => path.join(STATES, `state_${judge}_${TEXT}_t${TRIAL}.json`);
+const stored = PANEL ? { messages: [] } : input.judges[SEATS[JUDGE]];
 const SHEET_ASKED = 'YOUR SIGNED STATEMENT. You wrote this before any grade.';
 const cut = stored.messages.findIndex((m: any) => m.role === 'user' && m.content.startsWith(SHEET_ASKED));
-assert(cut > 0, 'The stored request for the sheet is not found.');
+assert(PANEL || cut > 0, 'The stored request for the sheet is not found.');
 
 const KJV = new Map<string, any>();
 for (const [book, chapter, verse, text] of JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, '../whole_sheet_test/inputs/kjv_verses.json.gz'))).toString('utf8'))) {
@@ -83,21 +99,30 @@ assert(!(LIVE && COLLECT), '--collect is free only.');
 
 function startState(): any {
   const { cp, dash } = input;
+  const seats = PANEL ? Object.values(SEATS) : [SEATS[JUDGE]];
+  const sheets = () =>
+    Object.keys(SEATS).map(judge => {
+      const was = readJson(stateFile(judge));
+      assert(was.engine_sha === SHA && was.live === LIVE, `${stateFile(judge)} is of another commit or another kind of run.`);
+      assert(was.judgment.verdict_ledger && !was.judgment.removed, `${judge} has no sheet that counts in this trial.`);
+      return was.judgment;
+    });
   return {
     ...cp,
     topic: cp.topic || cp.request.topic,
-    run_token: `BREAK-RULE-${JUDGE}`, // the same for every trial, so that the provider can serve the repeated text from its cache
+    run_token: 'BREAK-RULE', // the same for every trial and for both halves, so that the provider can serve the repeated text from its cache
     request: { ...cp.request, judges_layers_rule: { enabled: true }, bad_testimony_dashboard: { ...dash.config } },
-    seats: { ...cp.seats, judges: cp.seats.judges.filter((j: any) => j.seat === SEATS[JUDGE]), reserve: null, alternates: [] },
+    seats: { ...cp.seats, judges: cp.seats.judges.filter((j: any) => seats.includes(j.seat)), reserve: null, alternates: [] },
     call_costs: [], enforcer_log: [], pending_panel_sub: null, central_enforcer_ref: null, enforcers_partial: null,
     // The report as the judges had it. What was written after the sheet is taken off.
     bad_testimony_dashboard: { ...dash, warnings: [], sign_offs: [], phase2_central_concede_answers: undefined, phase2_oversight_concede_answers: undefined, phase2_oversight_ack: undefined, phase2_oversight_answers: undefined, phase2_oversight_violation_reviews: undefined, phase2_judge_records: undefined },
-    panel_judgments: [{
+    enforcer_posture_exchanges: after.enforcer_posture_exchanges,
+    panel_judgments: PANEL ? sheets() : [{
       seat: SEATS[JUDGE], fam: stored.fam, api_model: stored.api_model, role: stored.role, raw_text: '', verdict_tag: 'PENDING_CALL2', removed: false,
       judge_statement: stored.judge_statement, phase2_call1_ack: stored.phase2_call1_ack, phase2_call1_ack_missing: stored.phase2_call1_ack_missing,
       phase2_call1_sendback_pass: stored.phase2_call1_sendback_pass, conversation_messages: stored.messages.slice(0, cut),
     }],
-    stage_cursor: 'PANEL_JUDGING_CALL2',
+    stage_cursor: PANEL ? 'ENFORCERS' : 'PANEL_JUDGING_CALL2',
   };
 }
 
@@ -123,6 +148,12 @@ function walkReply(last: string): string {
   return JSON.stringify({ ...Object.fromEntries(Object.keys(all).map(k => [k, [...all[k].values()].filter((x: any) => !ids.size || ids.has(x.id))])), ...more });
 }
 
+const walkText = (req: any): string => {
+  if (/OVERRIDE_CHECK/.test(req.stage)) return '{}'; // no reading of a ground is stored: it counts as not checked
+  if (!PANEL) return walkReply(String(req.messages.at(-1).content));
+  return /CENTRAL_ENFORCER/.test(req.stage) ? after.central_enforcer.reply : after.reconsideration[req.seat];
+};
+
 const calls: any[] = [];
 let stopped: string | null = null;
 let seq = 0;
@@ -132,7 +163,8 @@ async function main() {
   const key = (...names: string[]) => names.map(n => (process.env[n] || '').trim()).find(Boolean) || '';
   const openai = key('OPENAI_API_KEY');
   const meta = key('META_API_KEY', 'META_API');
-  if (LIVE) assert(JUDGE === 'terra' ? openai : meta, `No key here for ${JUDGE}. Nothing was paid.`);
+  // Terra 6.1 also reads the ground of an OVERRIDE, whoever gave it.
+  if (LIVE) assert(openai && (JUDGE === 'terra' || meta), `A key is missing here for ${JUDGE}. Nothing was paid.`);
   const live = LIVE
     ? createLiveLlmTransport({
         endpoints: { openai: { apiKey: openai, url: 'https://api.openai.com/v1/chat/completions' }, meta: { apiKey: meta, url: 'https://api.meta.ai/v1/chat/completions' } },
@@ -146,10 +178,13 @@ async function main() {
       async call(req: any) {
         if (stopped) throw new Error(stopped);
         for (const k of ['reasoning', 'reasoning_effort', 'thinking', 'budget_tokens', 'effort']) assert(!(k in req), `reasoning setting ${k}`);
+        const override = /OVERRIDE_CHECK/.test(req.stage);
+        const PRICE = priceOf(req.model);
+        if (/OVERSIGHT/.test(req.stage)) { stopped = 'END: the Reconsideration is done or was not needed; Final Oversight is not part of this test'; throw new Error(stopped); }
         const text = req.messages.map((m: any) => String(m.content || '')).join('\n');
-        const asked = req.messages.slice(cut).filter((m: any) => m.role === 'user').map((m: any) => m.content).join('\n');
-        assert(COLLECT || text.includes('THE SERVED SHEET: THE HEBREW AND GREEK'), 'no served sheet of the Hebrew and Greek words');
-        assert.equal(asked.includes("COLLISIONS are graded by Commitment 7 of the Judges' Agreement"), TEXT === 'new', 'the text of the rule is not the one under test');
+        const asked = req.messages.slice(Math.max(0, cut)).filter((m: any) => m.role !== 'assistant').map((m: any) => m.content).join('\n');
+        assert(COLLECT || override || text.includes('THE SERVED SHEET: THE HEBREW AND GREEK'), 'no served sheet of the Hebrew and Greek words');
+        if (!override) assert.equal(asked.includes("COLLISIONS are graded by Commitment 7 of the Judges' Agreement"), TEXT === 'new', 'the text of the rule is not the one under test');
         const tag = `${JUDGE}_${TEXT}_t${TRIAL}_${String(++seq).padStart(2, '0')}_${String(req.stage).replace(/[^\w.-]/g, '_')}`;
         const file = path.join(OUT, `${tag}.raw.json`);
         const maxOut = Number(req.max_tokens || 64000);
@@ -158,7 +193,7 @@ async function main() {
           calls.push({ tag, model: req.model, input_chars: text.length, new_chars: String(req.messages.at(-1).content).length, max_tokens: maxOut, most_usd: Number(most.toFixed(4)) });
           if (!WALK) { stopped = 'BUILD ONLY'; throw new Error(stopped); }
           fs.writeFileSync(path.join(OUT, `${tag}.request.txt`), String(req.messages.at(-1).content));
-          return { text: walkReply(String(req.messages.at(-1).content)), prompt_tokens: 1, completion_tokens: 1, finish_reason: 'stop' };
+          return { text: walkText(req), prompt_tokens: 1, completion_tokens: 1, finish_reason: 'stop' };
         }
         if (fs.existsSync(file)) {
           const was = readJson(file);
@@ -208,8 +243,8 @@ async function main() {
     llm: {
       ...door.llm,
       async call(req: any) {
-        for (let i = 0; i < cut; i++) assert.equal(req.messages[i].content, stored.messages[i].content, `message ${i + 1} of the stored thread was changed`);
-        if (!firstRequest) firstRequest = req.messages.slice(cut).map((m: any) => m.content).join('\n');
+        if (!/OVERRIDE_CHECK/.test(req.stage)) for (let i = 0; i < cut; i++) assert.equal(req.messages[i].content, stored.messages[i].content, `message ${i + 1} of the stored thread was changed`);
+        if (!firstRequest) firstRequest = req.messages.slice(Math.max(0, cut)).map((m: any) => (PANEL ? `[${m.role.toUpperCase()}]\n${m.content}\n` : m.content)).join('\n');
         return door.llm.call(req);
       },
     },
@@ -217,7 +252,7 @@ async function main() {
 
   let cp = startState();
   const trace: string[] = [];
-  const steps: any = { PANEL_JUDGING_CALL2: stagePanelJudgingCall2, PANEL_UNFINISHED_SHEET: stagePanelUnfinishedSheet, PANEL_CURING: stagePanelCuring };
+  const steps: any = { PANEL_JUDGING_CALL2: stagePanelJudgingCall2, PANEL_UNFINISHED_SHEET: stagePanelUnfinishedSheet, PANEL_CURING: stagePanelCuring, ...(PANEL ? { ENFORCERS: stageEnforcers, SENDBACK_REREAD_GATE: stageSendbackRereadGate } : {}) };
   const sheet = (j: any) => ({
     links: (j?.verdict_ledger?.links || []).map((l: any) => ({ id: l.id, status: l.status })),
     answer_checks: (j?.verdict_ledger?.answer_checks || []).map((a: any) => ({ id: a.id, verse: a.verse, grade: a.grade })),
@@ -225,7 +260,7 @@ async function main() {
   });
   let firstSheet: any = null;
   let sentBack: any = null;
-  for (let i = 0; i < 40 && !stopped && steps[cp.stage_cursor]; i++) {
+  for (let i = 0; i < 40 && !stopped && steps[cp.stage_cursor] && cp.wave_bj_phase !== 'RECON_DONE'; i++) {
     const cur = cp.stage_cursor;
     if (cur === 'PANEL_CURING' && !firstSheet) {
       firstSheet = sheet(cp.panel_judgments[0]);
@@ -235,17 +270,27 @@ async function main() {
     cp = await steps[cur](cp, transports);
   }
   const j = cp.panel_judgments[0] || {};
-  const parts = firstRequest.split('\n');
-  const was = stored.messages[cut].content.split('\n');
+  // Of the enforcer's request the debate stored the first 24,000 characters.
+  const parts = (PANEL ? firstRequest.slice(0, after.central_enforcer.prompt_sent.length) : firstRequest).split('\n');
+  const was = PANEL ? after.central_enforcer.prompt_sent.split('\n') : stored.messages[cut].content.split('\n');
+  if (!PANEL && (LIVE || WALK)) fs.writeFileSync(path.join(OUT, `state_${JUDGE}_${TEXT}_t${TRIAL}.json`), JSON.stringify({ engine_sha: SHA, live: LIVE, judgment: j }));
+  const gradeOf = (x: any, id: string) => [...(x.verdict_ledger?.links || []), ...(x.verdict_ledger?.answer_checks || []), ...(x.verdict_ledger?.collisions || [])].find((e: any) => e.id === id);
+  const second = PANEL && {
+    central_enforcer: cp.central_enforcer_ref?.items, enforcer_log: cp.enforcer_log.map((l: any) => ({ rule: l.rule, seat: l.seat, item: l.item, status: l.cure_status, note: l.cure_reason })),
+    reconsideration: Object.fromEntries(cp.panel_judgments.map((x: any) => [x.seat, (cp.wave_bj_recon_replies?.[x.seat] || []).map((a: any) => ({
+      item: a.item_id, own_grade: gradeOf(x, a.item_id)?.grade ?? gradeOf(x, a.item_id)?.status, action: a.action, new_grade: a.new_grade, reason: a.reason, layers: a.layers,
+    }))])),
+  };
   const report = {
     mode: LIVE ? 'LIVE' : WALK ? 'WALK' : 'BUILD ONLY', judge: JUDGE, text: TEXT, trial: TRIAL, engine_sha: SHA, trace, next: cp.stage_cursor, stopped, removed: j.removed, removed_reason: j.removed_reason,
     first_request_md5: crypto.createHash('md5').update(firstRequest).digest('hex'),
     /** Lines of the first request that the debate's own request did not hold, and the other way round. */
+    ...(PANEL ? { second_half: second } : {}),
     lines_not_in_the_debate: parts.filter(l => !was.includes(l)), lines_of_the_debate_gone: was.filter((l: string) => !parts.includes(l)),
     not_in_words_file: { verses: [...notInFile.verses], numbers: [...notInFile.numbers] }, booked_usd: booked(), calls, sent_back: sentBack, first_sheet: firstSheet, sheet_after_send_back: sheet(j),
   };
   if (LIVE || WALK) fs.writeFileSync(path.join(OUT, `report_${JUDGE}_${TEXT}_t${TRIAL}.json`), JSON.stringify(report, null, 1));
-  console.log(JSON.stringify({ ...report, first_sheet: undefined, sheet_after_send_back: undefined }, null, 1));
+  console.log(JSON.stringify({ ...report, second_half: undefined, first_sheet: undefined, sheet_after_send_back: undefined }, null, 1));
   if (LIVE || WALK) console.log(`Written: ${OUT}`);
 }
 
