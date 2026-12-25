@@ -4,6 +4,8 @@
  * Own switch `JUDGE_SHEET_IN_PARTS_ENABLED`, default OFF. No grade is filled in or changed by code.
  */
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
+import { needsNoLayers } from './answer_check_condition.ts';
+import { statementText } from './decision_statements.ts';
 import { layersLeftBlank } from './readers_layers_rule.ts';
 import {
   countSubstantiveLowerLayers,
@@ -201,15 +203,24 @@ function takeChanges(
       const why = String(fresh[fresh.length - 1].why ?? '').trim();
       const from = entries[id] ? (readSheetEntry(item, entries[id], checklist)?.grade ?? '') : '';
       const pieces = quotedPieces(why);
-      const reason = !from
-        ? 'the item had no earlier grade'
-        : !last || new Set(read.map(r => r?.grade ?? '')).size !== 1
-          ? 'the new entry has no one grade that can be read'
+      const notWhole = !last
+        ? null
+        : needsNoLayers(kind, last.grade)
+          ? statementText(last.layers?.statement)
+            ? null
+            : 'the new entry is not whole: its statement is missing'
           : !isSubstantiveLayerValue(last.layers?.l1) ||
               !isSubstantiveLayerValue(last.layers?.l4, false) ||
               countSubstantiveLowerLayers(last.layers) < 2 ||
               layersLeftBlank(last.layers).length > 0
             ? 'the new entry is not whole: its layers are missing'
+            : null;
+      const reason = !from
+        ? 'the item had no earlier grade'
+        : !last || new Set(read.map(r => r?.grade ?? '')).size !== 1
+          ? 'the new entry has no one grade that can be read'
+          : notWhole
+            ? notWhole
             : pieces.length === 0
               ? '`why` quotes no words of the record'
               : pieces.some(p => !record.includes(p.toLowerCase()))

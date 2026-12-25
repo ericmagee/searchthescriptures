@@ -1,4 +1,5 @@
-import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, withStatementOf } from '../core/decision_statements.ts';
+import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
+import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
@@ -232,6 +233,7 @@ import {
   findJudgeDecisionsMissingLayers,
   findTempLayerStatementTargets,
   findUngradedChecklistItems,
+  decisionIsGrounded,
   hasValidLayerLinks,
   isSubstantiveLayerValue,
   isWeighFirstFormDefect,
@@ -5940,7 +5942,7 @@ async function runWaveBjCentralEnforcer(
                   l4: parsedLayers.l4 || '',
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
-            reason: String(o.reason || '').trim(),
+            reason: String(o.reason || statementOf(o) || '').trim(),
           };
         })
         .filter(x => Boolean(x.id) && Boolean(x.grade));
@@ -6331,7 +6333,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             layers: parseLayersRecord(o.layers),
-            reason: o.reason ? String(o.reason).trim() : undefined,
+            reason: o.reason ? String(o.reason).trim() : needsNoLayers(diffMatch?.kind ?? own?.kind, normNg) ? statementOf(o) : undefined,
           };
         };
         const repliesOf = (list: unknown[]): ReconsiderationReply[] =>
@@ -6351,8 +6353,24 @@ export async function runWaveBjReconPhaseForOutcomes(
           prints.flatMap(p => {
             const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === p.item_id.trim().toUpperCase());
             const reasons = r ? reconShownFaults(p, r.action === 'ACCEPT' ? p.enforcer_grade : p.judge_grade, r.shown || [], cp.rounds) : [];
-            if (reasons.length > 0 && !hasValidLayerLinks(r!.layers, true)) reasons.push('`links` are missing in `layers`');
+            if (reasons.length > 0 && !needsNoLayers(p.kind, r!.action === 'ACCEPT' ? p.enforcer_grade : p.judge_grade) && !hasValidLayerLinks(r!.layers, true)) reasons.push('`links` are missing in `layers`');
             return reasons.length > 0 ? [{ item_id: p.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: reasons.join('; ') }] : [];
+          });
+        // A reply that ends on MEETS brings the sentence and its quote (Wall 19217 C 1, C 3, C 4); what is missing is asked for once.
+        const finalKind = (r: ReconsiderationReply) => r.own_grade ?? diffById.get(r.item_id.trim().toUpperCase())?.kind;
+        const finalGrade = (r: ReconsiderationReply): string | undefined => {
+          const d = diffById.get(r.item_id.trim().toUpperCase());
+          return r.own_grade ? r.new_grade : r.action === 'HOLD' ? d?.judge_grade : r.new_grade || d?.enforcer_grade;
+        };
+        const sentenceFaults = (): LedgerDefect[] =>
+          parsedReplies.flatMap(r => {
+            if (!needsNoLayers(finalKind(r), finalGrade(r))) return [];
+            const id = r.item_id.trim().toUpperCase();
+            const side = j.verdict_ledger!.answer_checks.find(a => a.id.trim().toUpperCase() === id)?.side;
+            const said = statementText(r.reason);
+            if (said && quoteStandsInRounds(said, side, cp.rounds)) return [];
+            if (!said && r.own_grade) return []; // named by the check of own grades
+            return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`reason\` quotes no words that stand in the rounds of the ${side}` : 'missing `reason`, the statement of this check' }];
           });
         const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
@@ -6363,6 +6381,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           const repliesMissingOnlyLinks = parsedReplies.filter(
             r =>
               r.layers &&
+              !needsNoLayers(finalKind(r), finalGrade(r)) &&
               !shownFaultsAtFirst.has(r.item_id.trim().toUpperCase()) &&
               countSubstantiveLowerLayers(r.layers) >= 2 &&
               isSubstantiveLayerValue(r.layers.l4, false) &&
@@ -6477,7 +6496,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             .filter(p => w.own_marks[p.id] && firstVerse(p.verse) === verse && !at(p.id))
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
-        const toReturn = [...faults, ...marksBeside, ...notShown()];
+        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
           const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
@@ -6742,6 +6761,7 @@ async function runWaveBjOversightPhaseForOutcomes(
     laid_verses?: string[];
     omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
+    quote_check?: string;
     reason?: string;
     layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
   }> = [];
@@ -6813,14 +6833,20 @@ async function runWaveBjOversightPhaseForOutcomes(
       // route `r?.action === 'HOLD'` replies (e.g. `HOLD -> MEETS`) to Oversight so held
       // reconsideration decisions are never silently omitted, AND populate `laid_verses` /
       // `omitted_laid_verses` on `answer_check` `MISSES` items symmetrically with collisions.
+      // A MEETS holds its sentence and no layers; one whose quote is not found is read here too (Wall 19220, mark 5).
+      const sentence = needsNoLayers('answer_check', effectiveGrade)
+        ? (useReplyMeta ? statementText(r?.reason) : undefined) ?? statementText(a.layers?.statement)
+        : undefined;
+      const quoteMissing = Boolean(sentence) && !quoteStandsInRounds(sentence, a.side, cp.rounds);
       if (
         effectiveGrade === 'MISSES' ||
         effectiveGrade === 'UNANSWERED' ||
         r?.action === 'HOLD' ||
-        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
+        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper)) ||
+        quoteMissing
       ) {
         const effQuoted = (useReplyMeta ? r?.quoted_answer : undefined) || a.quoted_answer;
-        const effReason = (useReplyMeta ? r?.reason : undefined) || a.quoted_answer;
+        const effReason = (useReplyMeta ? r?.reason : undefined) || sentence || a.quoted_answer;
         const effLayers = (useReplyMeta ? r?.layers : undefined) || a.layers;
         let laidVerses: string[] | undefined;
         let omittedLaidVerses: string[] | undefined;
@@ -6859,6 +6885,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           ...(laidVerses ? { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses } : {}),
           recon_status: reconStatusOf(idUpper),
           reason: effReason,
+          ...(quoteMissing ? { quote_check: QUOTE_NOT_FOUND } : {}),
           layers: effLayers,
         });
       }
@@ -8120,6 +8147,7 @@ export async function stagePanelOversightAnswers(
             `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
             `${retryLines}\n\n` +
             (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
+            checkConditionLines(checkStatementIs('words')).map(l => `${l}\n\n`).join('') +
             `${PHASE2_A4_SEND_BACK_TAIL}\n` +
             `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
           const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
@@ -12249,6 +12277,7 @@ async function applyV2ViolationReplyToSeat(
             (item.missed_half !== undefined && item.missed_half !== target.missed_half) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
+          if (answerCheckConditionEnabled() && target.grade !== item.grade && !decisionIsGrounded('answer_check', item.grade, item.layers)) return false;
           target.grade = item.grade;
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
           if (item.grade === 'MISSES') {

@@ -14,6 +14,7 @@ import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
+import { markQuotesNotFound, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from './answer_check_condition.ts';
 import { decisionStatementsEnabled, resultStatementOf, statementText, withStatementOf } from './decision_statements.ts';
 import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
@@ -142,6 +143,8 @@ export interface LedgerAnswerCheck {
   missed_half?: string;
   weigh_first_lacks?: WeighFirstLackLabel[];
   layers?: FourLayers;
+  /** MEETS, and the words it quotes stand nowhere in that side's rounds (`answer_check_condition.ts`). */
+  quote_not_found?: boolean;
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
 }
@@ -759,6 +762,13 @@ export function hasFourValidLayers(
     opts?.requireLinks !== undefined ? opts.requireLinks : judgesLeftOutLayersConsequenceEnabled();
   if (needLinks && !hasValidLayerLinks(layers, true)) return false;
   return true;
+}
+
+/** Whether a decision has what its kind and grade ask: four layers, or for a check graded MEETS its sentence. */
+export function decisionIsGrounded(kind: string, grade: unknown, layers?: FourLayers | null, sentence?: string): boolean {
+  return needsNoLayers(kind, grade)
+    ? Boolean(statementText(sentence) ?? statementText(layers?.statement))
+    : hasFourValidLayers(layers);
 }
 
 /**
@@ -4675,7 +4685,7 @@ export function renderLedgerMarkdown(
       Array.isArray(a.weigh_first_lacks) && a.weigh_first_lacks.length > 0
         ? ` -- ${a.weigh_first_lacks.join(' -- ')}`
         : '';
-    const lay = fmtLayers(a.layers);
+    const lay = [fmtLayers(a.layers), a.quote_not_found ? QUOTE_NOT_FOUND : ''].filter(Boolean).join(' -- ');
     return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
   });
 
@@ -5148,7 +5158,7 @@ export function extractWholeLedgerReconFallback(
       }
     } else if (d.kind === 'answer_check') {
       const a = parsed.answer_checks.find(x => x.id.toUpperCase() === idUpper);
-      if (a && a.grade !== d.judge_grade && hasFourValidLayers(a.layers)) {
+      if (a && a.grade !== d.judge_grade && decisionIsGrounded('answer_check', a.grade, a.layers)) {
         out.push({
           item_id: d.item_id,
           action: 'ACCEPT',
@@ -5157,6 +5167,7 @@ export function extractWholeLedgerReconFallback(
           ...(a.rows_answered ? { rows_answered: a.rows_answered } : {}),
           ...(a.missed_half ? { missed_half: a.missed_half } : {}),
           layers: a.layers,
+          ...(needsNoLayers('answer_check', a.grade) ? { reason: a.layers?.statement } : {}),
         });
       }
     } else if (d.kind === 'collision') {
@@ -5225,10 +5236,12 @@ export function resolveValidatedReconAcceptGrade(
   refItem: EnforcerReferenceItem | undefined,
 ): string | null {
   if (reply?.own_grade) {
-    return hasFourValidLayers(reply.layers) ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade) : null;
+    return decisionIsGrounded(reply.own_grade, reply.new_grade, reply.layers, reply.reason)
+      ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade)
+      : null;
   }
   if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
-  if (!hasFourValidLayers(reply.layers)) return null;
+  if (!decisionIsGrounded(refItem.kind, reply.new_grade || refItem.grade, reply.layers, reply.reason)) return null;
   const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
   const targetGrade = normalizeWaveBjGradeByKind(refItem.kind, reply.new_grade || refItem.grade);
   if (!refGrade || !targetGrade || targetGrade !== refGrade) return null;
@@ -5474,15 +5487,18 @@ export function applyReconsiderationAndOversight(
     if (!refItem) continue;
 
     // Layerless / malformed reply is refused and prior grade stands
-    if (!hasFourValidLayers(r.layers)) {
+    const held = r.action === 'HOLD' ? next.answer_checks.find(x => x.id.toUpperCase() === idKey)?.grade : undefined;
+    if (!decisionIsGrounded(refItem.kind, held ?? (r.new_grade || refItem.grade), r.layers, r.reason)) {
       refused++;
       refusedReasons.push(`${idKey}:MISSING_4L`);
       if (r.own_grade) {
-        const { reason } = inspectSingleDecisionLayers(idKey, r.own_grade, r.layers, {
-          roundVerseKeys: null,
-          checklistVerseKeys: null,
-          consequenceEnabled: judgesLeftOutLayersConsequenceEnabled(),
-        });
+        const { reason } = needsNoLayers(r.own_grade, r.new_grade)
+          ? { reason: 'missing `statement`' }
+          : inspectSingleDecisionLayers(idKey, r.own_grade, r.layers, {
+              roundVerseKeys: null,
+              checklistVerseKeys: null,
+              consequenceEnabled: judgesLeftOutLayersConsequenceEnabled(),
+            });
         refusedOwn.push({ item_id: idKey, code: 'MISSING_FOUR_PARTS', reason });
       }
       continue;
@@ -5596,6 +5612,7 @@ export function applyReconsiderationAndOversight(
   }
   const enforceHandled = new Set<string>();
 
+  markQuotesNotFound(next.answer_checks, validationCtx?.rounds);
   for (const ov of oversight || []) {
     if (ov.seat !== seat) continue;
     const idKey = String(ov.item_id || '').trim().toUpperCase();
@@ -5713,7 +5730,7 @@ export function applyReconsiderationAndOversight(
       continue;
     }
     const ans = next.answer_checks.find(x => x.id.toUpperCase() === idKey);
-    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED')) {
+    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED' || (findingsToJudgeOnly && ans.quote_not_found))) {
       if (findingsToJudgeOnly) {
         pendingOversightFindings.push({
           seat,
@@ -5726,7 +5743,7 @@ export function applyReconsiderationAndOversight(
         });
       } else {
         ans.grade = 'MEETS';
-        ans.layers = ov.layers;
+        ans.layers = withStatementOf(ov.layers, { statement: ov.reason });
         delete ans.rows_answered;
         delete ans.missed_half;
         delete ans.weigh_first_lacks;
@@ -5735,6 +5752,7 @@ export function applyReconsiderationAndOversight(
     }
   }
 
+  markQuotesNotFound(next.answer_checks, validationCtx?.rounds);
   return {
     ledger: next,
     applied,
@@ -5835,7 +5853,11 @@ export function applyJudgeOversightAnswers(
       unansweredFindings.push(finding);
       continue;
     }
-    if (!hasFourValidLayers(ans.layers || undefined)) {
+    if (!decisionIsGrounded(finding.kind, ans.answer === 'KEPT' ? finding.current_grade : ans.grade, ans.layers, ans.words)) {
+      if (needsNoLayers(finding.kind, ans.answer === 'KEPT' ? finding.current_grade : ans.grade)) {
+        formInvalid.push({ item_id: finding.item_id, kind: 'LEFT_OUT', code: 'NO WORDS', reason: `${finding.item_id} MEETS must give \`words\`: one sentence that quotes the words of the answer which meet the press.` });
+        continue;
+      }
       const conseqLinksMsg = judgesLeftOutLayersConsequenceEnabled()
         ? ' and `links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision'
         : '';
@@ -5920,7 +5942,9 @@ export function applyJudgeOversightAnswers(
         const a = cand.answer_checks.find(x => x.id.toUpperCase() === item.idKey);
         if (a) {
           a.grade = item.normGrade as AnswerGrade;
-          if (item.ans.layers) a.layers = withStatementOf(item.ans.layers, { statement: item.ans.words });
+          if (item.ans.layers || needsNoLayers('answer_check', item.normGrade)) {
+            a.layers = withStatementOf(item.ans.layers ?? undefined, { statement: item.ans.words });
+          }
           if (item.ans.quoted_answer) a.quoted_answer = item.ans.quoted_answer;
           if (item.normGrade === 'MISSES') {
             if (item.ans.rows_answered && item.ans.rows_answered.length > 0) {
@@ -5966,6 +5990,7 @@ export function applyJudgeOversightAnswers(
         }
       }
     }
+    markQuotesNotFound(cand.answer_checks, validationCtx?.rounds);
     return cand;
   };
 
@@ -6316,7 +6341,7 @@ export function findTempLayerStatementTargets(
   for (const ac of ledger.answer_checks || []) {
     if (ac.grade !== 'MEETS') continue;
     if (!textMentionsTargetVerse(ac.verse, targetKeys)) continue;
-    if (hasValidLayers(ac.layers)) continue;
+    if (hasValidLayers(ac.layers) || needsNoLayers('answer_check', ac.grade)) continue;
     targets.push({
       id: ac.id,
       kind: 'answer_check',
@@ -7866,7 +7891,8 @@ export type JudgeLayersDefectCode =
   | 'KJV_MISMATCH'
   | 'KJV_EXCERPT_PARTIAL'
   | 'VERSE_NOT_IN_ROUNDS'
-  | 'MISSING_STATEMENT';
+  | 'MISSING_STATEMENT'
+  | 'QUOTE_NOT_FOUND';
 
 export type JudgeLayersDecisionKind = 'link' | 'answer_check' | 'collision' | 'concede_answer' | 'statement_answer' | 'report_answer';
 
@@ -8094,6 +8120,15 @@ function inspectDecision(
   };
 }
 
+/** A check graded MEETS: its sentence, and the words that the sentence quotes. */
+function inspectMeetsCheck(ac: LedgerAnswerCheck, rounds: Record<string, string | null | undefined> | null | undefined): ReturnType<typeof inspectDecision> {
+  const said = statementText(ac.layers?.statement);
+  if (!said) return { codes: ['MISSING_STATEMENT'], reason: 'missing `statement`' };
+  return quoteStandsInRounds(said, ac.side, rounds)
+    ? { codes: [], reason: '' }
+    : { codes: ['QUOTE_NOT_FOUND'], reason: `\`statement\` quotes no words that stand in the rounds of the ${ac.side}` };
+}
+
 function inspectSingleDecisionLayers(
   id: string,
   kind: JudgeLayersDecisionKind,
@@ -8314,7 +8349,7 @@ export function findJudgeDecisionsMissingLayers(
   // `KJV_EXCERPT_PARTIAL` alone stays auto-completed by code without a send-back.
   const hasActionableCodes = (codes: JudgeLayersMissingItem['codes']): boolean =>
     consequenceEnabled
-      ? codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c) || c === 'L4_TOO_LONG')
+      ? codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c) || c === 'L4_TOO_LONG' || c === 'QUOTE_NOT_FOUND')
       : codes.length > 0;
 
   for (const l of ledger.links || []) {
@@ -8336,7 +8371,9 @@ export function findJudgeDecisionsMissingLayers(
   for (const ac of ledger.answer_checks || []) {
     const idUp = String(ac.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
-    const res = inspectDecision(ac.id, 'answer_check', ac.layers, checkCtx);
+    const res = needsNoLayers('answer_check', ac.grade)
+      ? inspectMeetsCheck(ac, opts?.rounds)
+      : inspectDecision(ac.id, 'answer_check', ac.layers, checkCtx);
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: ac.id,
@@ -8668,6 +8705,7 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     delete ca.not_entered_reason;
   }
 
+  markQuotesNotFound(working.answer_checks, params.rounds);
   const allDefects = findJudgeDecisionsMissingLayers(working, {
     rounds: params.rounds,
     checklist: params.checklist,

@@ -16,6 +16,7 @@ import {
   STATEMENT_FORM,
   withStatementFields,
 } from '../core/decision_statements.ts';
+import { ANSWER_CHECK_CONDITION, answerCheckConditionEnabled, CHECK_FIELD_ORDER, checkConditionLines, checkStatementIs, needsNoLayers, withCheckCondition } from '../core/answer_check_condition.ts';
 import {
   LAST_WORDS_REPLY_FORM,
   LAST_WORDS_RULE,
@@ -360,6 +361,10 @@ function applyPhase2CommitmentEdits(
     if (out.includes(c15Anchor)) {
       out = out.replace(c15Anchor, `${c15Anchor} ${overrideTwoApproversEnabled() ? TWO_APPROVERS_COMMITMENT15_ADD : PHASE2_A6_COMMITMENT15_ADD}`);
     }
+  }
+  if (answerCheckConditionEnabled()) {
+    const c13Anchor = '### Commitment 13. I give the layers of every grade.\n';
+    out = out.replace(c13Anchor, () => `${c13Anchor}${ANSWER_CHECK_CONDITION}\n`);
   }
   if (concedeByCountEnabled || acknowledgmentEnabled || statementHeldAgainstGradesEnabled) {
     if (out.includes(PHASE2_A6_COMMITMENT9_OLD)) {
@@ -1234,7 +1239,7 @@ export function getEffectiveJudgesLayersRule240(
   consequenceEnabled = judgesLeftOutLayersConsequenceEnabled(),
 ): string {
   const rule = decisionStatementsEnabled()
-    ? JUDGES_LAYERS_RULE_240.replace('A decision without layers is sent back.', last => `${JUDGE_STATEMENT_RULE}\n${last}`)
+    ? JUDGES_LAYERS_RULE_240.replace('A decision without layers is sent back.', last => [JUDGE_STATEMENT_RULE, ...checkConditionLines(CHECK_FIELD_ORDER), last].join('\n'))
     : JUDGES_LAYERS_RULE_240;
   if (!consequenceEnabled) return rule;
   return rule.replace(
@@ -1272,7 +1277,7 @@ function getWaveBjLedgerJsonFields(
 ): string {
   const statementsOn = judgesLayersOn && decisionStatementsEnabled();
   const form = weighFirstOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS;
-  if (judgesLayersOn) return statementsOn ? withStatementFields(form) : form;
+  if (judgesLayersOn) return statementsOn ? withCheckCondition(withStatementFields(form)) : form;
   return weighFirstOn ? WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS;
 }
 
@@ -1479,6 +1484,7 @@ export function buildVerdictLedgerRetryUserPrompt(
         ? `Fix ONLY the mechanical/citation/schema defect(s) listed above. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where the list has no item of a kind, that array is empty. Your other grades stay as given. Do not repeat them or change them.`
         : `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
     } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+    ...(defects.some(d => /^V\d+$/i.test(d.item_id.trim())) ? checkConditionLines(CHECK_FIELD_ORDER) : []),
   ];
   return lines.join('\n');
 }
@@ -1521,6 +1527,7 @@ export function buildUnfinishedSheetUserPrompt(
     list,
     '',
     `Grade every item in this list. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{"links":[...],"answer_checks":[...],"collisions":[...]${resultStatementTail(resultStatement)}}\`. Where the list has no item of a kind, that array is empty.`,
+    ...(items.some(i => i.kind === 'answer_check') ? checkConditionLines(CHECK_FIELD_ORDER) : []),
     'Your other grades stay as given. Do not repeat them or change them.',
     'If an item in this list has no grade after this reply, your sheet is not counted.',
   ].join('\n');
@@ -1547,6 +1554,7 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
   const resultForm = resultStatementTail(last);
   const gradeLine = (i: UnfinishedSheetItem): string => {
     const e = readGiven(i);
+    if (needsNoLayers(i.kind, e?.grade)) return `${i.id}: ${e?.grade}. statement: ${e?.layers?.statement ?? ''}`;
     return `${i.id}: ${e?.grade ?? ''}. l4: ${e?.layers?.l4 ?? ''}`;
   };
 
@@ -1566,6 +1574,7 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
       '',
       'Grade every collision in this list. Where the rules above ask for `concede_answers` or `statement_answers` that you have not yet given, give them here.',
       'An earlier grade stays as given unless you change it here. To change one, give that item again in `changed`, whole, in its form, with its `layers` and with `why`: the words of the record, quoted, that decide the change.',
+      ...checkConditionLines(CHECK_FIELD_ORDER),
       ...resultRule,
       `Return one strict JSON object: \`{"collisions":[...],"changed":{"links":[...],"answer_checks":[...]}${resultForm}}\`. Where you change nothing, both arrays in \`changed\` are empty.`,
     ].join('\n');
@@ -1598,6 +1607,7 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
       ? ['Your grades from the earlier parts, as you gave them:', ...given.filter(i => i.kind !== 'collision').map(gradeLine), '']
       : []),
     'Grade every item in this list, and no other. Where the rules above speak of every item of the checklist, they speak of your whole sheet, over all its parts. Where they ask for `concede_answers` or `statement_answers`, give here those whose `id` is in this list.',
+    ...(part.items.some(i => i.kind === 'answer_check') ? checkConditionLines(CHECK_FIELD_ORDER) : []),
     ...resultRule,
     part.kind === 'collisions'
       ? 'Return one strict JSON object that holds only these items, each in the form given above, with its `layers`: `{"collisions":[...]}`, and `concede_answers` and `statement_answers` where this part has any.'
@@ -2204,6 +2214,9 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
         judgeLayersFormJson(true, false),
       );
   }
+  if (findings.some(f => f.kind === 'answer_check')) {
+    body = body.replace('\nWrite ONLY what is owed above', at => ['', ...checkConditionLines(checkStatementIs('words'))].join('\n') + at);
+  }
   if (decisionStatementsEnabled()) {
     body = withResultRuleAgain(body)
       .replace(/\}\]\}\s*$/, () => `}],${RESULT_STATEMENT_FORM}}`);
@@ -2238,7 +2251,7 @@ export function buildJudgeLayersSendBackPrompt(
     : [];
   if (decisionStatementsEnabled()) {
     const resultMissing = opts?.resultStatementMissing === true;
-    const onlyStatement = missingItems.every(m => m.codes.every(c => c === 'MISSING_STATEMENT'));
+    const onlyStatement = missingItems.every(m => m.codes.every(c => c === 'MISSING_STATEMENT' || c === 'QUOTE_NOT_FOUND'));
     const asked = onlyStatement ? '`statement`' : '`layers` and `statement`';
     const form = [
       ...(missingItems.length > 0
@@ -2470,6 +2483,7 @@ export function buildReconsiderationUserPrompt(
       ...(conseqOn ? [VERBATIM_LINKS_RULE_LINE] : []),
       '',
       formatWithdrawnAnswers(withdrawn),
+      ...(markIds.length > 0 ? checkConditionLines(checkStatementIs('reason')) : []),
       ...reconResultRule,
       '',
       'RETURN STRICT JSON AND NOTHING ELSE:',
@@ -2498,6 +2512,7 @@ export function buildReconsiderationUserPrompt(
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
+    ...(diffs.some(d => d.kind === 'answer_check') || markIds.length > 0 ? checkConditionLines(checkStatementIs('reason')).map(l => `- ${l}`) : []),
     alarmNote,
     'DISAGREEING ITEMS:',
     ...(diffs.some(d => d.kind === 'link' && formatLastWordsLine(lastWords, d.item_id)) ? [LAST_WORDS_SENTENCE] : []),
@@ -2579,6 +2594,7 @@ export function buildFinalOversightMessages(
     laid_verses?: string[];
     omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
+    quote_check?: string;
     reason?: string;
     layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
   }>,
