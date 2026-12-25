@@ -3,8 +3,9 @@
  * and Wall 18529 part B, e). A judge that quotes only what the link concludes has shown no circular step. The same for
  * both sides. No grade is changed here.
  */
-import { loose, quotationsOf, quotedPieces, blocksOfLink, underTags, wordCount } from './side_blocks.ts';
+import { loose, quotationsOf, quotedPieces, blocksOfLink, underTags, versesOf, wordCount } from './side_blocks.ts';
 import type { Block, Rounds } from './side_blocks.ts';
+import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import type { CanonicalChecklist, CanonicalLink, LedgerDefect, LedgerLinkEntry } from './verdict_ledger.ts';
 
 export function circularGroundQuoted(env?: Record<string, string | undefined>): boolean {
@@ -28,6 +29,12 @@ const GRADE_NOW = 'Quote the circular step in `reason`.';
 
 export const statementWordsWithGround = (text: string): string =>
   circularGroundQuoted() ? text.replace(FAULTS_END, () => `${FAULTS_END} ${CIRCULAR_GROUND_STATEMENT_RULE}`) : text;
+/** Wall 18555 A 1: the second request says what a point without its ground does not do. */
+export const NO_GROUND_BINDS_NO_GRADE_RULE =
+  "A point whose `ground_check` reads NO GROUND QUOTED binds no grade, here or by \"a fault I name in a link is graded on that link\" in Commitment 4: grade the link by the rules above. That point carries no fault to the other side's link.";
+const KEYSTONE_MOVES = 'On CK, OWN WORDS alone moves the grade.';
+export const answersWordsWithGround = (text: string): string =>
+  circularGroundQuoted() ? text.replace(KEYSTONE_MOVES, () => `${KEYSTONE_MOVES} ${NO_GROUND_BINDS_NO_GRADE_RULE}`) : text;
 export const gradeWordsWithGround = (text: string): string =>
   circularGroundQuoted() ? text.replace(GRADE_NOW, () => CIRCULAR_GROUND_GRADE_RULE) : text;
 
@@ -62,35 +69,86 @@ function conclusionsOf(blocks: Block[]): { parts: string[]; whole: string[]; tol
   return { parts: [...new Set([...parts, ...again, ...told])], whole, told };
 }
 
-type Reading = 'GROUND' | 'CONCLUSION' | 'NOWHERE';
+/** ECHO: a verse's words that the side also writes as its own; a ground, unless the same quotation is the verse itself. */
+type Reading = 'GROUND' | 'ECHO' | 'CONCLUSION' | 'VERSE' | 'NOWHERE';
 
-/** Where the words of a quotation stand in the blocks of a link. */
-function readIn(piece: string, blocks: Block[]): Reading {
-  let text = blocks.map(b => loose(b.text)).join('|');
-  if (!text.includes(piece)) return 'NOWHERE';
-  const { parts, whole } = conclusionsOf(blocks);
-  if (whole.includes(piece)) return 'CONCLUSION';
-  if (!parts.some(p => p.includes(piece))) return 'GROUND';
-  for (const p of parts.sort((a, b) => b.length - a.length)) text = text.split(p).join('|');
-  return text.includes(piece) ? 'GROUND' : 'CONCLUSION';
+/** Whether words stand in a verse of the 1611 KJV; without it, only the verses that a side quotes in marks are known. */
+export type KjvCheck = (verse: string, words: string) => unknown;
+
+const REFERENCE = /(?:\b[1-4] )?\b[a-z]+ \d{1,3} \d{1,3}\b(?: \d{1,3}\b)?/g;
+const QUOTED = /"([^"\n]{3,})"/g;
+
+/** A block line by line, each stretch of a line under the last tag before it. */
+function stretchesOf(text: string): Array<Array<{ tag: string; text: string }>> {
+  let tag = '';
+  return text.split(/\r?\n/).map(raw => {
+    const line = normalizeForVerbatimMatch(raw);
+    if (!line || line.startsWith('#')) tag = '';
+    return line.split(/(?=\[L[1-4]\])/).map(t => ({ tag: (tag = t.match(/^\[(L[1-4])\]/)?.[1] || tag), text: t }));
+  });
 }
 
-/** What the quotations show: a ground, only what the link concludes, or no words of that side at all. */
-function readGround(quotations: string[], rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): Reading {
+/** The words of a quotation that are a verse's, and the blocks without the places where a side quotes verses (Wall 18555 A 2). */
+function versesApart(blocks: Block[], kjv?: KjvCheck): { ofVerse: (piece: string) => boolean; own: () => Block[] } {
+  const read = blocks.map(b => stretchesOf(b.text));
+  const lower = (t: string) => t === 'L1' || t === 'L3';
+  const quoted = read.flat(2).flatMap(x => (lower(x.tag) || versesOf(x.text).size > 0 ? [...x.text.matchAll(QUOTED)].map(m => loose(m[1])) : []));
+  const refs = [...new Set(blocks.flatMap(b => [...b.verses]))];
+  const inVerse = (words: string) =>
+    quoted.some(q => q.includes(words)) || (!!kjv && refs.some(r => ['OK', true].includes(kjv(r, `"${words.trim()}"`) as string | boolean)));
+  /** Fewer than three words are left beside the verse and its reference. */
+  const ofVerse = (piece: string) => {
+    const words = piece.replace(REFERENCE, ' ').trim().split(/\s+/).filter(Boolean);
+    const found = new Set<number>();
+    for (let i = 0; i + 3 <= words.length; i++) if (inVerse(` ${words.slice(i, i + 3).join(' ')} `)) [i, i + 1, i + 2].forEach(k => found.add(k));
+    return found.size > 0 && words.length - found.size < 3;
+  };
+  // Marks stand within marks, so each stretch between two of them is read.
+  const withoutVerses = (t: string) =>
+    t.split('"').map((x, i, all) => (i > 0 && i < all.length - 1 && ofVerse(loose(x)) ? ' ' : x)).join('"');
+  const own = () =>
+    blocks.map((b, i) => ({
+      ...b,
+      text: read[i].map(l => l.map(x => (lower(x.tag) ? '' : withoutVerses(x.text))).join('')).join('\n'),
+    }));
+  return { ofVerse, own };
+}
+
+/** Where the words of a quotation stand in the blocks of a link. */
+function readIn(piece: string, blocks: Block[], kjv?: KjvCheck): Reading {
+  const textOf = (bs: Block[]) => bs.map(b => loose(b.text)).join('|');
+  if (!textOf(blocks).includes(piece)) return 'NOWHERE';
+  const { ofVerse, own } = versesApart(blocks, kjv);
+  const echo = ofVerse(piece);
+  const from = echo ? own() : blocks;
+  const ground = echo ? 'ECHO' : 'GROUND';
+  let text = textOf(from);
+  if (!text.includes(piece)) return 'VERSE';
+  const { parts, whole } = conclusionsOf(from);
+  if (whole.includes(piece)) return 'CONCLUSION';
+  if (!parts.some(p => p.includes(piece))) return ground;
+  for (const p of parts.sort((a, b) => b.length - a.length)) text = text.split(p).join('|');
+  return text.includes(piece) ? ground : 'CONCLUSION';
+}
+
+/** What the quotations show: a ground, only what the link concludes, only a verse, or no words of that side at all. */
+function readGround(quotations: string[], rounds: Rounds, link: CanonicalLink, links: CanonicalLink[], kjv?: KjvCheck): Reading {
   const own = blocksOfLink(rounds, link);
   const { told } = conclusionsOf(own);
   const others = links.filter(l => l.side === link.side && l.id !== link.id && l.id !== 'CK').map(l => blocksOfLink(rounds, l));
-  const readings = quotations
-    .flatMap(quotedPieces)
-    .filter(p => wordCount(p) >= 3)
-    .map(p => {
-      const here = readIn(p, own);
-      if (here !== 'NOWHERE') return here;
-      const there = others.map(b => readIn(p, b));
-      if (there.every(x => x === 'NOWHERE')) return 'NOWHERE';
-      return there.includes('GROUND') && !told.some(c => p.includes(c)) ? 'GROUND' : 'CONCLUSION';
-    });
-  return readings.includes('GROUND') ? 'GROUND' : readings.includes('CONCLUSION') ? 'CONCLUSION' : 'NOWHERE';
+  const readPiece = (p: string): Reading => {
+    const here = readIn(p, own, kjv);
+    if (here !== 'NOWHERE') return here;
+    const there = others.map(b => readIn(p, b, kjv));
+    const concluded = told.some(c => p.includes(c));
+    const found = (['GROUND', 'ECHO', 'CONCLUSION', 'VERSE'] as const).find(x => there.includes(x)) || 'NOWHERE';
+    return concluded && (found === 'GROUND' || found === 'ECHO') ? 'CONCLUSION' : found;
+  };
+  const readings = quotations.flatMap(q => {
+    const read = quotedPieces(q).filter(p => wordCount(p) >= 3).map(readPiece);
+    return read.map(x => (x !== 'ECHO' ? x : read.includes('VERSE') ? 'VERSE' : 'GROUND'));
+  });
+  return (['GROUND', 'CONCLUSION', 'VERSE'] as const).find(x => readings.includes(x)) || 'NOWHERE';
 }
 
 const linksOf = (c: CanonicalChecklist | null | undefined): CanonicalLink[] => [...(c?.defender_links || []), ...(c?.challenger_links || [])];
@@ -102,36 +160,44 @@ export function statementGroundQuoted(
   point: { id?: string; circular_ground?: string },
   rounds: Rounds,
   checklist: CanonicalChecklist | null | undefined,
+  kjv?: KjvCheck,
 ): boolean {
   const links = linksOf(checklist);
   const link = findLink(links, point.id);
   if (!link) return true;
   const given = String(point.circular_ground || '').replace(/^\s*\[?(?:CR|DR)[1-4]\]?\s*:?\s*/i, '');
   const whole = given.replace(/^["\u201c]|["\u201d]$/g, '').replace(/["\u201c\u201d]/g, ' ');
-  return readGround([whole, ...quotationsOf(given)], rounds, link, links) === 'GROUND';
+  return readGround([whole, ...quotationsOf(given)], rounds, link, links, kjv) === 'GROUND';
 }
 
 /** What the `reason` of an UNFOOTED_L4 leaves unshown of a circular step, or null. */
-export function circularReasonLack(reason: string, rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): string | null {
-  const read = readGround(quotationsOf(reason), rounds, link, links);
+export function circularReasonLack(reason: string, rounds: Rounds, link: CanonicalLink, links: CanonicalLink[], kjv?: KjvCheck): string | null {
+  const read = readGround(quotationsOf(reason), rounds, link, links, kjv);
   if (read === 'GROUND') return null;
+  if (read === 'VERSE') {
+    return 'the `reason` says that a step is circular and quotes only a verse, not the ground that takes the matter in dispute as given';
+  }
   return read === 'NOWHERE'
     ? `the \`reason\` says that a step is circular and quotes no words of a block of the ${link.side} for this link or the link it rests on`
     : 'the `reason` says that a step is circular and quotes only the conclusion of the link, not the ground that takes the matter in dispute as given';
 }
 
+/** "The step is not circular" names no circular step. */
+const NOT_CIRCULAR = /(?:\b(?:not|nor|neither|never|no|without|cannot)|n['\u2019]t)\s+(?:(?:a|an|any|be|in|itself|because|it|is|the|this|that|step|link)\s+)*circular\w*/gi;
+
 export function validateCircularGrounds(
   entries: LedgerLinkEntry[],
   rounds: Rounds,
   checklist: CanonicalChecklist | null | undefined,
+  kjv?: KjvCheck,
 ): LedgerDefect[] {
   const links = linksOf(checklist);
   return entries.flatMap(e => {
     const link = findLink(links, e.id);
     if (!link || e.status !== 'UNFOOTED_L4') return [];
     const reason = e.reason || '';
-    const lack = /\bcircular/i.test(reason)
-      ? circularReasonLack(reason, rounds, link, links)
+    const lack = /\bcircular/i.test(reason.replace(NOT_CIRCULAR, ' '))
+      ? circularReasonLack(reason, rounds, link, links, kjv)
       : /\bL(?:ayer\s*)?[1-3]\b|\blayers?\b/i.test(reason)
         ? null
         : 'the `reason` for UNFOOTED_L4 names neither a lower layer that is missing or does not support the [L4], nor a circular step';

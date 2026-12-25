@@ -1,3 +1,4 @@
+import { answersWordsWithGround } from '../core/circular_ground.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -1219,7 +1220,7 @@ test('Slice (b) Test 8: N1/N2/N5 placements, S6 Commitment 4, and 100% switch-OF
     violationStatementsEnabled: true,
     concedeByCountEnabled: true,
   });
-  assert.ok(c2Prompt.includes(PHASE2_S4_STATEMENT_ANSWERS_RULE));
+  assert.ok(c2Prompt.includes(answersWordsWithGround(PHASE2_S4_STATEMENT_ANSWERS_RULE)));
   assert.ok(c2Prompt.includes(PHASE2_A2_REASON_NEW));
   assert.ok(c2Prompt.endsWith(buildJudgesInspectionBlock(true)));
 

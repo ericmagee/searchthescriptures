@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { CIRCULAR_GROUND_GRADE_RULE, CIRCULAR_GROUND_STATEMENT_RULE, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from '../core/circular_ground.ts';
 import { findStatementVsGradePartings, renderBadTestimonyDashboardTranscriptSection } from '../core/bad_testimony_dashboard.ts';
 import { deriveSeatOutcome, isWeighFirstFormDefect, parseStatementArray, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger, validateJudgeStatement } from '../core/verdict_ledger.ts';
-import { buildPhase2JudgeCall1Messages, formatPhase2Call1StmtDefectLine, getWaveBjL4FootingAndExclusionRule } from '../prompts/panel_prompts.ts';
+import { buildPhase2JudgeCall1Messages, buildPhase2JudgeCall2UserPrompt, formatPhase2Call1StmtDefectLine, getWaveBjL4FootingAndExclusionRule } from '../prompts/panel_prompts.ts';
 
 const SWITCH = 'CIRCULAR_GROUND_QUOTED_ENABLED';
 function on(fn: () => void, value = 'true') {
@@ -178,4 +178,56 @@ test('CG-5: the words stand in the requests once, word for word, and nowhere whi
     }, 'false');
     before === undefined ? delete process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED : (process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED = before);
   }
+});
+
+test('CG-6: the words of a verse are no ground, quoted in marks or not; what a side writes in its own [L4] is', () => {
+  const kjv = { 'genesis 4:1': 'and adam knew eve his wife and she conceived and bare cain and said i have gotten a man from the lord' } as Record<string, string>;
+  const check = (ref: string, words: string) => ((kjv[ref.toLowerCase()] || '').includes(words.replace(/"/g, '').trim()) ? 'OK' : 'MISMATCH');
+  for (const { side, p, r } of SIDES) {
+    const goes = (words: string, rounds = ROUNDS, c?: typeof check) => {
+      const ground = statementGroundQuoted({ id: `${p}1`, circular_ground: `[${r}3] ${words}` }, rounds, CHECKLIST, c);
+      const lacks = validateCircularGrounds([{ id: `${p}1`, side, status: 'UNFOOTED_L4', reason: `CIRCULAR: [${r}3] ${words}` } as any], rounds, CHECKLIST, c);
+      assert.equal(lacks.length, ground ? 0 : 1, words);
+      return ground ? 'GROUND' : lacks[0].reason;
+    };
+    const verse = `${p}1: the \`reason\` says that a step is circular and quotes only a verse, not the ground that takes the matter in dispute as given`;
+    assert.equal(goes('"And Adam knew Eve his wife; and she conceived"'), verse, side);
+    assert.equal(goes('"Genesis 4:1 And Adam knew Eve his wife; and she conceived"'), verse, side);
+    assert.match(goes('"And Adam knew Eve his wife" and "So the husband knew his wife in that house."'), /quotes only the conclusion/);
+    assert.equal(goes('"And Adam knew Eve his wife" and "The stated means is knowing."'), 'GROUND');
+
+    const bare = { ...ROUNDS, [`${r}3`]: ROUNDS[`${r}3`].replace(/"(And Adam knew[^"]*)"/, '$1') };
+    assert.equal(goes('"And Adam knew Eve his wife"', bare, check), verse, `${side}: a verse without marks`);
+
+    const echo = { ...ROUNDS, [`${r}3`]: ROUNDS[`${r}3`].replace('The stated means is knowing.', 'What Adam knew Eve his wife for is seed (Genesis 4:1). The row "and she conceived, and bare Cain" says it.') };
+    assert.equal(goes('"Adam knew Eve his wife"', echo, check), 'GROUND', `${side}: its own words that echo a verse`);
+    assert.equal(goes('"What Adam knew Eve his wife for is seed (Genesis 4:1)."', echo, check), 'GROUND', side);
+    assert.equal(goes('"and she conceived, and bare Cain"', echo, check), verse, `${side}: a verse quoted inside its [L4]`);
+
+    const nested = { ...ROUNDS, [`${r}3`]: ROUNDS[`${r}3`].replace('The stated means is knowing.', 'Against "So "and she conceived, and bare Cain" dates it" stands the oath. He knew Eve his wife there.') };
+    assert.equal(goes('"and she conceived, and bare Cain"', nested, check), verse, `${side}: marks within marks`);
+    assert.equal(goes('"And Adam ... knew Eve his wife"', nested, check), 'GROUND', side);
+    assert.equal(goes('"And Adam knew Eve ... knew Eve his wife"', nested, check), verse, `${side}: the verse, of which a part is echoed`);
+  }
+});
+
+test('CG-7: a reason that denies a circular step names none', () => {
+  for (const { side, p } of SIDES) {
+    const lacks = (reason: string) => validateCircularGrounds([{ id: `${p}1`, side, status: 'UNFOOTED_L4', reason } as any], ROUNDS, CHECKLIST);
+    for (const no of ['the step is not circular', "it isn't circular", 'this is not a circular step', 'no circular step', 'not because it is circular', 'it cannot be circular']) {
+      assert.deepEqual(lacks(`Its [L2] does not support the [L4]; ${no}.`), [], no);
+    }
+    for (const yes of ['not only circular', 'not footed, circular', 'the [L4] is not shown and circular', 'the step is not circular in [L2], and it is circular in [L4]']) {
+      assert.match(lacks(`Its [L2] does not support the [L4]; ${yes}.`)[0].reason, /says that a step is circular/, yes);
+    }
+  }
+});
+
+test('CG-8: the second request says that a point without its ground binds no grade', () => {
+  const said =
+    'A point whose `ground_check` reads NO GROUND QUOTED binds no grade, here or by "a fault I name in a link is graded on that link" in Commitment 4: grade the link by the rules above. That point carries no fault to the other side\'s link.';
+  const second = () =>
+    buildPhase2JudgeCall2UserPrompt([], { statementHeldAgainstGradesEnabled: true, acknowledgmentEnabled: true, concedeByCountEnabled: true } as any);
+  on(() => assert.equal(second().split(`On CK, OWN WORDS alone moves the grade. ${said}\nSTRONGEST:`).length, 2));
+  on(() => assert.ok(second().includes('On CK, OWN WORDS alone moves the grade.\nSTRONGEST:')), 'false');
 });

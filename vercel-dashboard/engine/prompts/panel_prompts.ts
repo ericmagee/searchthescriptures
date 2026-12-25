@@ -21,7 +21,7 @@ import {
   L4_LAYER_DEFINITION_RULE,
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
-import { CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
+import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -1919,7 +1919,7 @@ export function buildPhase2JudgeCall2UserPrompt(
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
-    parts.push('', PHASE2_S4_STATEMENT_ANSWERS_RULE);
+    parts.push('', answersWordsWithGround(PHASE2_S4_STATEMENT_ANSWERS_RULE));
   }
 
   // Rev 2 Item 18 + Item 1: switch-gated prefix + full adverse-grade WAVE_BJ_LEDGER_JSON_FIELDS
