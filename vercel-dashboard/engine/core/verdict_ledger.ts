@@ -11,7 +11,7 @@ import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithout
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
-import { buildPressedWitnessLedger } from './panel_artifacts.ts';
+import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
@@ -2655,6 +2655,46 @@ export function extractAnswerBlocksForVerse(
   return blocks;
 }
 
+const ANSWER_HEAD_LINE_RE = /^[\s#*_\-\u2022>]*(?:\d+[.)]\s*)?[*_]*(?:ANSWER\s*:|Answers?\s+to\s)/i;
+const HEADING_LINE_RE = /^\s*#{1,6}\s+/;
+const L1_LINE_RE = /^\s*(?:[-*\u2022>]\s*)?[*_`]*\[L1\]/i;
+
+/**
+ * WALL-18910 D: did the side ANSWER the press on this verse? One rule for both sides. The verses that count are
+ * pressed in DR2 against the Defender and in CR3 against the Challenger (`buildPressedWitnessLedger`), so an
+ * answer is one of these:
+ * 1. in Round 2, 3 or 4, an `ANSWER: <verse>` head, and in Round 3 or 4 any heading that names the verse;
+ * 2. in Round 3 or 4, after the press, an [L1] line on the verse, the one verse a block takes up;
+ * 3. in Round 3 or 4, a `MEANS [CRn]` / `MEANS [DRn]` head that quotes what the press says the verse means.
+ * A verse laid only to support some other point ([L2] to [L4], or a line of the side's own case) is no answer.
+ */
+export function sideAnsweredPressedVerse(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+  verse: string,
+): boolean {
+  const refs = extractVerseRefs(verse);
+  const target = refs[0] || normVerseRef(verse);
+  if (!target) return false;
+  const names = (line: string): boolean => extractVerseRefs(line).includes(target);
+  const p = side === 'DEFENDER' ? 'CR' : 'DR';
+  const means = buildPressedWitnessLedger(rounds)
+    .entries.filter(e => e.side === side && e.means && names(e.ref))
+    .map(e => normQuoteCompare(e.means))
+    .filter(Boolean);
+  for (const n of [2, 3, 4]) {
+    for (const line of String(rounds[`${p}${n}`] || '').split(/\r?\n/)) {
+      if (ANSWER_HEAD_LINE_RE.test(line) && names(line)) return true;
+      if (n === 2) continue;
+      if ((HEADING_LINE_RE.test(line) || L1_LINE_RE.test(line)) && names(line)) return true;
+      const quoted = extractMeansHeaderQuote(line.replace(/[*_`#]+/g, '').trim(), side);
+      const q = quoted ? normQuoteCompare(quoted) : '';
+      if (q.length >= 12 && means.some(m => m.includes(q) || q.includes(m))) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`): deterministically extracts link IDs
  * (`D<k>` or `C<k>`) that a side explicitly headed `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` /
@@ -3616,8 +3656,7 @@ export function validateJudgeLedger(
     const acRef = normVerseRef(ac.verse);
     if (acRef) ansBySideVerse.set(`${ac.side}|${acRef}`, ac.grade);
     if (ac.grade === 'UNANSWERED') {
-      const blocks = extractAnswerBlocksForVerse(rounds, ac.side, ac.verse);
-      if (blocks.length > 0) {
+      if (sideAnsweredPressedVerse(rounds, ac.side, ac.verse)) {
         defects.push({
           item_id: ac.id,
           code: 'FALSE_UNANSWERED',
@@ -3689,7 +3728,8 @@ export function validateJudgeLedger(
     const claimsUnanswered =
       /\b(?:PRESSED\s+UNANSWERED|UNANSWERED)\b/i.test(`${whyNotFit} ${quotedAnswer}`) ||
       pressedGrade === 'UNANSWERED';
-    const isTrueUnanswered = claimsUnanswered && answerBlocks.length === 0;
+    const falselyUnanswered = claimsUnanswered && sideAnsweredPressedVerse(rounds, brokenSide, pressedVerse);
+    const isTrueUnanswered = claimsUnanswered && !falselyUnanswered;
 
     // (d) All 4 parts present (allowing empty quoted_answer ONLY on true empty-block UNANSWERED, and why_not_fit fallback to layers.l4)
     if (!pressedVerse || (!quotedAnswer && !isTrueUnanswered) || !whyNotFit || !hasFourValidLayers(c.layers)) {
@@ -3756,7 +3796,7 @@ export function validateJudgeLedger(
     }
 
     // (c) Single definition of UNANSWERED: strictly no answer block exists at pressed verse
-    if (claimsUnanswered && answerBlocks.length > 0) {
+    if (falselyUnanswered) {
       defects.push({
         item_id: c.id,
         code: 'FALSE_UNANSWERED',
