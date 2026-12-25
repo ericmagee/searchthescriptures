@@ -637,7 +637,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         gt +
         guardHoldText +
         e15Text +
-        textProofText +
+        (e15Text && '\n\n' + ORACLE_MATTHEW_1_20_LINE) + textProofText +
         winPanel +
         tt +
         REV50_OCB1 +
@@ -1175,6 +1175,10 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
   if (input.l2SheetText) parts.push(input.l2SheetText);
   return parts.join('\n\n');
 }
+
+/** Walls 18969 A 2 and 18979 D. The Oracle's seat only. */
+export const ORACLE_MATTHEW_1_20_LINE =
+  'When Matthew 1:20 is pressed, and wherever you state that the father is the man the row names, state at [L4] that this step rests on the seed and knowing chain, and quote 2 Samuel 7:12, Acts 2:30, Romans 1:3 and Genesis 4:1 whole in that block. Where they would pass its six [L3] verses, give that [L4] step and its four rows in a block of their own straight after it, under the same link and with no heading, with all four layers and Matthew 1:20 at its [L1].';
 
 export const SHEET_CAP_V = 150;
 export const SHEET_CAP_C = 24000;
