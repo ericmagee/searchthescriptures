@@ -10243,6 +10243,10 @@ export interface ConcedeAnswerDefect {
   send_line?: string;
 }
 
+/** An OVERRIDE of a keystone concede is held against its own entered lines alone (Wall 18609 E 1). */
+export const overrideHeldToEnteredLinesEnabled = (): boolean =>
+  /^(1|true|on)$/i.test(String((globalThis as any).process?.env?.OVERRIDE_HELD_TO_ENTERED_LINES_ENABLED || '').trim());
+
 /**
  * Commit 8 (`WALL-17542 #1`, `86a1fa4f3`): checks whether an `OVERRIDE` of a `KEYSTONE_SELF_CONCEDE`
  * quotes in its `layers` at least one of the three allowed grounds:
@@ -10416,8 +10420,11 @@ export function validateConcedeAnswersVsAcknowledgment(
       // B-2c: map ledger `ec.line_nums` to printed BAD_TESTIMONY page numbers (NEVER collide raw ledger index
       // against Part A line numbers 1..maxNum!); for KEYSTONE_SELF_CONCEDE use `ec.page_line_nums || ec.line_nums`.
       const targetNums = ec.line_nums || [];
-      const referencedEntries =
-        targetNums.length > 0
+      const ownLinesOnly =
+        overrideHeldToEnteredLinesEnabled() && ec.source === 'KEYSTONE_SELF_CONCEDE' && Boolean(ec.page_line_nums?.length);
+      const referencedEntries = ownLinesOnly
+        ? []
+        : targetNums.length > 0
           ? sideEntries.filter(e => targetNums.includes(e.num))
           : sideEntries.filter(e => (e.link_id || '').toUpperCase() === idUp);
       const conflictNums: number[] = [];
