@@ -1,0 +1,28 @@
+== a1329
+1 AUDITS: 6 prompts the same, 0 differ
+   violations of each judge the same: true spark=1 sol=2 chatgpt=1 steps 3
+3 READINGS after Round 2: 6 prompts the same, 0 differ
+   record of the dashboard the same, times left out: true  | calls: ASSUME_CHECK_R2|sol62 ASSUME_CHECK_R2|ember11 BAD_TESTIMONY_P1_R2_GLM|btd_admin BA
+3 GRANTS after Round 2: 2 prompts the same, 0 differ
+3 READINGS after Round 3: 6 prompts the same, 0 differ
+   record of the dashboard the same, times left out: true  | calls: ASSUME_CHECK|sol62 ASSUME_CHECK|ember11 BAD_TESTIMONY_P1_R3_GLM|btd_admin BAD_TEST
+3 GRANTS after Round 3: 2 prompts the same, 0 differ
+4 CLOSE CHECKS: 9 prompts the same, 0 differ
+   record the same: true
+4 ASSUME AND SYNTHESIS: 2 prompts the same, 0 differ
+2 SHEET IN PARTS: 15 prompts the same, 0 differ
+   steps together 7 ended PANEL_CURING | sheets the same: spark true (46 checks), sol true (46 checks), chatgpt true (46 checks)
+== b2220
+1 AUDITS: 6 prompts the same, 0 differ
+   violations of each judge the same: true spark=1 sol=2 chatgpt=26 steps 3
+3 READINGS after Round 2: 6 prompts the same, 0 differ
+   record of the dashboard the same, times left out: true  | calls: ASSUME_CHECK_R2|sol62 ASSUME_CHECK_R2|ember11 BAD_TESTIMONY_P1_R2_GLM|btd_admin BA
+3 GRANTS after Round 2: 1 prompts the same, 0 differ
+3 READINGS after Round 3: 6 prompts the same, 0 differ
+   record of the dashboard the same, times left out: true  | calls: ASSUME_CHECK|sol62 ASSUME_CHECK|ember11 BAD_TESTIMONY_P1_R3_GLM|btd_admin BAD_TEST
+3 GRANTS after Round 3: 2 prompts the same, 0 differ
+4 CLOSE CHECKS: 9 prompts the same, 0 differ
+   record the same: true
+4 ASSUME AND SYNTHESIS: 2 prompts the same, 0 differ
+2 SHEET IN PARTS: 13 prompts the same, 0 differ
+   steps together 6 ended PANEL_CURING | sheets the same: spark true (56 checks), sol true (56 checks), chatgpt true (56 checks)
