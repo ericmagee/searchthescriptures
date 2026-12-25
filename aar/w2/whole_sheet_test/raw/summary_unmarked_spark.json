@@ -1,0 +1,255 @@
+{
+  "mode": "LIVE",
+  "wt_root": "/home/user/wt_wseng",
+  "engine_sha": "a5a7ab385159c07e63331ac8abcb413673014e8c",
+  "cap_usd": 3.5,
+  "prior_spent_usd": 1.618231,
+  "selected_order": [
+    "spark"
+  ],
+  "worst_case_selected_usd": 0.8832,
+  "self_tests": {
+    "all_selected_checkpoints_build_single_judge": true,
+    "upfront_guard_blocks_2_50_plus_sol": true,
+    "upfront_guard_allows_2_20_plus_sol": true,
+    "s1_prices_full_max_tokens": true,
+    "mocked_transport_openai": true,
+    "zero_reasoning_params_check": true,
+    "paid_calls_made": 0
+  },
+  "slots": [
+    {
+      "slot": "spark",
+      "cp_key": "ts73",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "start_cursor": "PANEL_JUDGING",
+      "sys_bytes": 46448,
+      "max_tokens": 64000,
+      "messages_sha256_16": "208eeb5b5555f847",
+      "builds_at_work": [
+        "KEYSTONE_OWN_WORDS_CONCEDE_ENABLED",
+        "CIRCULAR_STEP_DRAFT5_ENABLED",
+        "DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED",
+        "FOUR_LAYERS_REQUIRED_ENABLED",
+        "JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED",
+        "LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED",
+        "CLOSE_ENFORCER_LINKS_ENABLED",
+        "CLASS2_LINK_QUESTION_ENABLED",
+        "COMMIT12_GROUND_A_DRAFT5_ENABLED",
+        "JUDGE_SHEET_IN_PARTS_ENABLED",
+        "JUDGES_REPORT_ANSWER_LAYERS_ENABLED"
+      ],
+      "asked_in_parts": false,
+      "dashboard_settings": {
+        "enabled": true,
+        "partAEnabled": true,
+        "partBEnabled": false,
+        "readingsEnabled": true,
+        "statementEnabled": true,
+        "studentViewEnabled": true,
+        "enforceSignOffRetry": false,
+        "acknowledgmentEnabled": true,
+        "concedeByCountEnabled": true,
+        "debatersEntriesEnabled": true,
+        "violationStatementsEnabled": true,
+        "order7KeystoneConcedeEnabled": true,
+        "statementHeldAgainstGradesEnabled": true
+      },
+      "s1_max_1st_usd": 0.441581,
+      "s1_max_2call_usd": 0.8832
+    }
+  ],
+  "blind_note": "Zero AG verdicts, counts, or marks included (WALL-17655 #2).",
+  "paid_calls_made": 5,
+  "preflight": [
+    {
+      "fam": "meta",
+      "status": 200,
+      "ok": true,
+      "note": "GET /models HTTP 200"
+    }
+  ],
+  "slots_executed": [
+    {
+      "slot": "spark",
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_CALL1_SENDBACK",
+        "PANEL_CALL1_SENDBACK",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_CURING",
+        "PANEL_LAYERS_SENDBACK"
+      ],
+      "final_cursor": "JUDGE_CONTRADICTION",
+      "engine_error": null,
+      "sheet_items_before_layers_sendback": {
+        "got": {
+          "links": 12,
+          "answer_checks": 51,
+          "collisions": 12
+        },
+        "want": {
+          "links": 12,
+          "answer_checks": 51,
+          "collisions": 12
+        },
+        "whole": true,
+        "removed": false,
+        "layers_left_out": {
+          "links": {
+            "items": 12
+          },
+          "answer_checks": {
+            "items": 51,
+            "l2 (gives no Hebrew or Greek word of the `l1` verse)": 1
+          },
+          "collisions": {
+            "items": 12
+          },
+          "report_answers": {
+            "items": 32
+          }
+        }
+      },
+      "sheet_items": {
+        "got": {
+          "links": 12,
+          "answer_checks": 51,
+          "collisions": 12
+        },
+        "want": {
+          "links": 12,
+          "answer_checks": 51,
+          "collisions": 12
+        },
+        "whole": true,
+        "removed": false,
+        "layers_left_out": {
+          "links": {
+            "items": 12
+          },
+          "answer_checks": {
+            "items": 51
+          },
+          "collisions": {
+            "items": 12
+          },
+          "report_answers": {
+            "items": 32
+          }
+        }
+      },
+      "layers_sendback": {
+        "seat": "spark",
+        "sent": true,
+        "target_ids": [
+          "V36"
+        ],
+        "filled_ids": [
+          "V36"
+        ],
+        "still_missing_ids": [],
+        "violations": [],
+        "raw_reply": "{\"items\": [{\"id\": \"V36\", \"layers\": {\"l1\": \"Genesis 38:24 \\\"And it came to pass about three months after, that it was told Judah, saying, Tamar thy daughter in law hath played the harlot; and also, behold, she [is] with child by whoredom. And Judah said, Bring her forth, and let her be burnt.\\\"\", \"l2\": \"zanun H2183 in Genesis 38:24, whoredom\", \"l3\": \"Genesis 38:18 \\\"And he said, What pledge shall I give thee? And she said, Thy signet, and thy bracelets, and thy staff that [is] in thine hand. And he gave [it] her, and came in unto her, and she conceived by him.\\\"; Luke 1:35 \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\", \"links\": {\"l1\": \"Genesis 38:24 names by whoredom as deed for with child, so by can hold a thing.\", \"l2\": \"Whoredom word carries deed sense, so by need not name begetter.\", \"l3\": \"By him with came in unto her plus coming actor show agent versus deed distinction.\"}, \"l4\": \"Answer keeps Holy Ghost as actor while by holds deed; MEETS.\"}}]}"
+      },
+      "unfinished_sheet": null,
+      "sheet_part_changes": [],
+      "parts_log": []
+    }
+  ],
+  "not_in_words_file": {
+    "verses": [],
+    "numbers": []
+  },
+  "total_calls": 5,
+  "run_spent_usd": 0.608047,
+  "cumulative_usd": 2.226278,
+  "aborted_reason": null,
+  "run_error": null,
+  "calls": [
+    {
+      "tag": "sheet_spark_01_PANEL_JUDGING",
+      "slot": "spark",
+      "stage": "PANEL_JUDGING",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.532323,
+      "cost_usd": 0.269379,
+      "cumulative_usd": 1.88761,
+      "finish_reason": "stop",
+      "prompt_tokens": 165737,
+      "cache_read_tokens": 0,
+      "output_tokens": 14637,
+      "reasoning_tokens": 4794,
+      "elapsed_ms": 132287
+    },
+    {
+      "tag": "sheet_spark_02_PANEL_CALL1_SENDBACK_A4",
+      "slot": "spark",
+      "stage": "PANEL_CALL1_SENDBACK_A4",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.550013,
+      "cost_usd": 0.069316,
+      "cumulative_usd": 1.956926,
+      "finish_reason": "stop",
+      "prompt_tokens": 176049,
+      "cache_read_tokens": 165617,
+      "output_tokens": 7396,
+      "reasoning_tokens": 6329,
+      "elapsed_ms": 69037
+    },
+    {
+      "tag": "sheet_spark_03_PANEL_CALL1_SENDBACK_V2",
+      "slot": "spark",
+      "stage": "PANEL_CALL1_SENDBACK_V2",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.555796,
+      "cost_usd": 0.053317,
+      "cumulative_usd": 2.010243,
+      "finish_reason": "stop",
+      "prompt_tokens": 179347,
+      "cache_read_tokens": 175985,
+      "output_tokens": 5345,
+      "reasoning_tokens": 3084,
+      "elapsed_ms": 42053
+    },
+    {
+      "tag": "sheet_spark_04_PANEL_JUDGING_CALL2",
+      "slot": "spark",
+      "stage": "PANEL_JUDGING_CALL2",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.571329,
+      "cost_usd": 0.145019,
+      "cumulative_usd": 2.155262,
+      "finish_reason": "stop",
+      "prompt_tokens": 187961,
+      "cache_read_tokens": 179313,
+      "output_tokens": 25250,
+      "reasoning_tokens": 4156,
+      "elapsed_ms": 176271
+    },
+    {
+      "tag": "sheet_spark_05_PANEL_LAYERS_SENDBACK",
+      "slot": "spark",
+      "stage": "PANEL_LAYERS_SENDBACK",
+      "seat": "spark",
+      "model": "meta/muse-spark-1.3",
+      "next_call_max_usd": 0.619772,
+      "cost_usd": 0.071016,
+      "cumulative_usd": 2.226278,
+      "finish_reason": "stop",
+      "prompt_tokens": 216831,
+      "cache_read_tokens": 187889,
+      "output_tokens": 1566,
+      "reasoning_tokens": 1235,
+      "elapsed_ms": 15561
+    }
+  ],
+  "at": "2026-12-25T03:21:14.274Z"
+}

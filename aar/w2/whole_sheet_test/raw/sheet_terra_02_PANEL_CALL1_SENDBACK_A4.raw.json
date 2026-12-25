@@ -1,0 +1,30 @@
+{
+  "tag": "sheet_terra_02_PANEL_CALL1_SENDBACK_A4",
+  "seq": 2,
+  "slot": "terra",
+  "cp_key": "ts73",
+  "stage": "PANEL_CALL1_SENDBACK_A4",
+  "seat": "chatgpt",
+  "model": "openai/gpt-6.1-terra",
+  "max_tokens": 64000,
+  "next_call_max_usd": 0.544102,
+  "booked_usd": 0.025246,
+  "cost_source": "rate_table",
+  "projected_total_usd": 0.762415,
+  "messages_sha256_16": "f8034565bc1f0abe",
+  "messages_bytes": 590975,
+  "usage": {
+    "model_key": "gpt-6.1-terra",
+    "prompt_tokens_total": 175627,
+    "uncached_input_tokens": 10452,
+    "cache_read_tokens": 165175,
+    "output_tokens": 1307,
+    "reasoning_tokens": 310,
+    "elapsed_ms": 15891,
+    "finish_reason": "stop",
+    "cost_usd": 0.025246
+  },
+  "cumulative_usd": 0.243559,
+  "raw_text": "{\n  \"dashboard_acknowledgment\": [],\n  \"statement\": [\n    {\n      \"side\": \"DEFENDER\",\n      \"point\": \"STRONGEST\",\n      \"id\": \"D4\",\n      \"against\": \"C3\",\n      \"round\": \"CR3\",\n      \"line\": \"[CR3] [L4] [DR2] \\\"Matthew gives that place to the Holy Ghost at 1:20.\\\" The same verb with \\\"of God\\\" is said of believers, each of whom had a father in the flesh. So \\\"of\\\" with this verb also gives a spiritual source. In Matthew 1:3 the man who \\\"begat\\\" stands beside the one who is \\\"of\\\".\",\n      \"passed_over\": \"27–28 claim a concession; this comparison presses the challenger's source-language argument directly.\",\n      \"layers\": {\n        \"l1\": \"Matthew 1:3 \\\"And Judas begat Phares and Zara of Thamar; and Phares begat Esrom; and Esrom begat Aram;\\\"\",\n        \"l2\": \"gennao (G1080), aorist active indicative, third person singular: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate.\",\n        \"l3\": \"John 1:13 \\\"Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God.\\\"; 1 John 5:1 \\\"Whosoever believeth that Jesus is the Christ is born of God: and every one that loveth him that begat loveth him also that is begotten of him. [is born: Gr. has been born]\\\"\",\n        \"links\": {\n          \"l1\": \"Thamar stands after 'of' beside Judas, who begat.\",\n          \"l3\": \"Birth of God is also spoken of believers.\"\n        },\n        \"l4\": \"The comparison presses whether source language alone excludes a human father.\"\n      }\n    },\n    {\n      \"side\": \"CHALLENGER\",\n      \"point\": \"WEAKEST\",\n      \"id\": \"C1\",\n      \"fault\": \"CIRCULAR\",\n      \"round\": \"DR4\",\n      \"line\": \"[DR4] [L4] That Mary is a daughter of David is my inference, as I have said. He is David's seed in the flesh, he is made of a woman, and what is conceived in her is of the Holy Ghost. So David's flesh reaches him through her. A daughter and her child can stand in a man's seed.\",\n      \"passed_over\": \"32 is the inference chosen. 27–30 show no concession or withdrawal; 33 is less central, and 34 rests on conception verses.\",\n      \"same_test\": {\n        \"line\": \"[CR3] [L4] The seed verses require seed out of a man's body. The man named beside Mary, of the house of David, is Joseph, her husband, and Scripture's stated means is knowing. So Joseph knew Mary his wife within the espousal.\",\n        \"weakens\": \"YES\",\n        \"why\": \"Each selects a Davidic route without independently excluding the rival route.\"\n      },\n      \"layers\": {\n        \"l1\": \"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n        \"l2\": \"sperma (G4690), genitive singular neuter: something sown, seed, including male sperm; offspring; figuratively a remnant kept for planting.\",\n        \"l3\": \"Galatians 4:4 \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"; Matthew 1:20 \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"; Genesis 46:7 \\\"His sons, and his sons' sons with him, his daughters, and his sons' daughters, and all his seed brought he with him into Egypt.\\\"\",\n        \"links\": {\n          \"l1\": \"Christ is David's seed according to the flesh.\",\n          \"l3\": \"The Son is made of a woman; Matthew names the Holy Ghost; Jacob's seed includes daughters.\"\n        },\n        \"l4\": \"Selecting Mary as the Davidic route depends on excluding the disputed paternal route.\"\n      }\n    }\n  ]\n}",
+  "at": "2026-12-25T02:53:34.598Z"
+}

@@ -1,0 +1,30 @@
+{
+  "tag": "sheet_spark_05_PANEL_LAYERS_SENDBACK",
+  "seq": 5,
+  "slot": "spark",
+  "cp_key": "ts73",
+  "stage": "PANEL_LAYERS_SENDBACK",
+  "seat": "spark",
+  "model": "meta/muse-spark-1.3",
+  "max_tokens": 64000,
+  "next_call_max_usd": 0.619772,
+  "booked_usd": 0.071016,
+  "cost_source": "rate_table",
+  "projected_total_usd": 2.775034,
+  "messages_sha256_16": "fc06882d1a4f96ae",
+  "messages_bytes": 736214,
+  "usage": {
+    "model_key": "muse-spark-1.3",
+    "prompt_tokens_total": 216831,
+    "uncached_input_tokens": 28942,
+    "cache_read_tokens": 187889,
+    "output_tokens": 1566,
+    "reasoning_tokens": 1235,
+    "elapsed_ms": 15561,
+    "finish_reason": "stop",
+    "cost_usd": 0.071016
+  },
+  "cumulative_usd": 2.226278,
+  "raw_text": "{\"items\": [{\"id\": \"V36\", \"layers\": {\"l1\": \"Genesis 38:24 \\\"And it came to pass about three months after, that it was told Judah, saying, Tamar thy daughter in law hath played the harlot; and also, behold, she [is] with child by whoredom. And Judah said, Bring her forth, and let her be burnt.\\\"\", \"l2\": \"zanun H2183 in Genesis 38:24, whoredom\", \"l3\": \"Genesis 38:18 \\\"And he said, What pledge shall I give thee? And she said, Thy signet, and thy bracelets, and thy staff that [is] in thine hand. And he gave [it] her, and came in unto her, and she conceived by him.\\\"; Luke 1:35 \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\", \"links\": {\"l1\": \"Genesis 38:24 names by whoredom as deed for with child, so by can hold a thing.\", \"l2\": \"Whoredom word carries deed sense, so by need not name begetter.\", \"l3\": \"By him with came in unto her plus coming actor show agent versus deed distinction.\"}, \"l4\": \"Answer keeps Holy Ghost as actor while by holds deed; MEETS.\"}}]}",
+  "at": "2026-12-25T03:21:13.603Z"
+}
