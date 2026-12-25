@@ -23,7 +23,7 @@ import {
   mergeLastWordsReply,
   type LastWordsTable,
 } from '../core/last_words.ts';
-import { withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
+import { WITHDRAWN_ANSWER_MARKS, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   appendDashboardBlockToUserMessages,
@@ -6041,6 +6041,30 @@ export function filterWaveBjReconDiffs(
   return { diffsBySeat, disagreeCountById, blockedZeroBlindBreaks };
 }
 
+/** The breaks that a judge's reconsideration replies give, in the form whose verses are fetched from the KJV table. */
+function reconBreakCollisions(
+  ledger: VerdictLedger | null | undefined,
+  replies: ReconsiderationReply[],
+  refById: Map<string, EnforcerReferenceItem>,
+): VerdictLedger['collisions'] {
+  return replies.flatMap(r => {
+    const grade = resolveValidatedReconAcceptGrade(r, refById.get(r.item_id.toUpperCase()));
+    if (grade !== 'DEFENDER_LINK_BROKEN' && grade !== 'CHALLENGER_LINK_BROKEN') return [];
+    const base = ledger?.collisions.find(c => c.id.toUpperCase() === r.item_id.toUpperCase());
+    return [
+      {
+        id: r.item_id,
+        def_link: base?.def_link ?? null,
+        chal_link: base?.chal_link ?? null,
+        verse: base?.verse || '',
+        grade,
+        pressed_verse: r.pressed_verse || base?.pressed_verse,
+        layers: r.layers,
+      },
+    ];
+  });
+}
+
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`): Phase 3 ONLY (`E-RECON`, 1 bounded LLM phase per step with `stepDeadlineMs`).
  */
@@ -6105,7 +6129,16 @@ export async function runWaveBjReconPhaseForOutcomes(
       const withdrawn = withdrawnItems.flatMap(item => {
         const grade = j.verdict_ledger!.collisions.find(c => c.id.trim().toUpperCase() === item.item_id.toUpperCase())?.grade;
         const sent = diffs.some(d => d.item_id.trim().toUpperCase() === item.item_id.toUpperCase());
-        return grade && (grade as string) !== 'UNREADABLE' && !sent ? [{ ...item, judge_grade: grade as string }] : [];
+        if (!grade || (grade as string) === 'UNREADABLE' || sent) return [];
+        // A mark on which the Enforcer differs is asked for above, as its own item.
+        const own_marks = Object.fromEntries(
+          item.presses.flatMap(p => {
+            const same = (id: string): boolean => id.trim().toUpperCase() === p.id.toUpperCase();
+            const mark = j.verdict_ledger!.answer_checks.find(a => same(a.id))?.grade;
+            return mark && mark !== 'UNREADABLE' && !diffs.some(d => same(d.item_id)) ? [[p.id, mark]] : [];
+          }),
+        );
+        return [{ ...item, judge_grade: grade as string, own_marks }];
       });
       const dualAlarm = Boolean(j.derived_outcome?.dual_self_supported_alarm);
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
@@ -6159,42 +6192,50 @@ export async function runWaveBjReconPhaseForOutcomes(
         });
         const obj = parseWaveBjJsonObject(res.text);
         const diffById = new Map(diffs.map(d => [d.item_id.trim().toUpperCase(), d]));
-        const withdrawnById = new Map(withdrawn.map(w => [w.item_id.toUpperCase(), w]));
+        // The items that are the judge's own to grade: the collision, and its marks on the answers pressed there.
+        const ownItems = new Map<string, { kind: 'collision' | 'answer_check'; grade: string }>([
+          ...withdrawn.map(w => [w.item_id.toUpperCase(), { kind: 'collision' as const, grade: w.judge_grade }] as const),
+          ...withdrawn.flatMap(w =>
+            Object.entries(w.own_marks).map(([id, grade]) => [id.toUpperCase(), { kind: 'answer_check' as const, grade }] as const),
+          ),
+        ]);
         let usedWholeLedgerFallback = false;
         let parsedReplies: ReconsiderationReply[] = [];
-        if (Array.isArray(obj?.replies)) {
-          parsedReplies = obj.replies
+        const toReply = (o: Record<string, unknown>): ReconsiderationReply => {
+          const itemId = String(o.item_id || '').trim();
+          const diffMatch = diffById.get(itemId.toUpperCase());
+          const own = ownItems.get(itemId.toUpperCase());
+          const rawNg = o.new_grade ? String(o.new_grade).trim() : own?.grade || '';
+          const normNg = rawNg
+            ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
+              (own ? normalizeWaveBjGradeByKind(own.kind, rawNg) : null) ||
+              rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
+            : undefined;
+          const parsedMeanings = parseMeaningsField(o.meanings);
+          const parsedRowsAns = parseRowsAnsweredField(o.rows_answered);
+          return {
+            item_id: itemId,
+            action: own || String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
+            ...(own ? { own_grade: own.kind } : {}),
+            ...(normNg ? { new_grade: normNg } : {}),
+            ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
+            ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
+            ...(typeof o.why_not_fit === 'string' && o.why_not_fit.trim() ? { why_not_fit: o.why_not_fit.trim() } : {}),
+            ...(parsedMeanings ? { meanings: parsedMeanings } : {}),
+            ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
+            ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
+            ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
+            layers: parseLayersRecord(o.layers),
+            reason: o.reason ? String(o.reason).trim() : undefined,
+          };
+        };
+        const repliesOf = (list: unknown[]): ReconsiderationReply[] =>
+          list
             .filter(x => x && typeof x === 'object')
-            .map(x => {
-              const o = x as Record<string, unknown>;
-              const itemId = String(o.item_id || '').trim();
-              const diffMatch = diffById.get(itemId.toUpperCase());
-              const own = withdrawnById.get(itemId.toUpperCase());
-              const rawNg = o.new_grade ? String(o.new_grade).trim() : own?.judge_grade || '';
-              const normNg = rawNg
-                ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
-                  (own ? normalizeWaveBjGradeByKind('collision', rawNg) : null) ||
-                  rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
-                : undefined;
-              const parsedMeanings = parseMeaningsField(o.meanings);
-              const parsedRowsAns = parseRowsAnsweredField(o.rows_answered);
-              return {
-                item_id: itemId,
-                action: own || String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
-                ...(own ? { own_grade: true } : {}),
-                ...(normNg ? { new_grade: normNg } : {}),
-                ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
-                ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
-                ...(typeof o.why_not_fit === 'string' && o.why_not_fit.trim() ? { why_not_fit: o.why_not_fit.trim() } : {}),
-                ...(parsedMeanings ? { meanings: parsedMeanings } : {}),
-                ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
-                ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
-                ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
-                layers: parseLayersRecord(o.layers),
-                reason: o.reason ? String(o.reason).trim() : undefined,
-              };
-            })
+            .map(x => toReply(x as Record<string, unknown>))
             .filter(x => Boolean(x.item_id));
+        if (Array.isArray(obj?.replies)) {
+          parsedReplies = repliesOf(obj.replies);
         } else if (obj && Array.isArray(obj.links) && Array.isArray(obj.answer_checks) && Array.isArray(obj.collisions)) {
           // Hotfix 2 (`v0.73.2`, `B3`): diff-restricted whole-ledger fallback (only sent diffs that changed with valid 4L)
           usedWholeLedgerFallback = true;
@@ -6202,6 +6243,7 @@ export async function runWaveBjReconPhaseForOutcomes(
         }
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
         // whose lower layers + l4 are already present, before refusal.
+        const returnedForLinks = new Set<string>();
         const reconConseqOn = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).consequence_enabled;
         if (reconConseqOn && parsedReplies.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const repliesMissingOnlyLinks = parsedReplies.filter(
@@ -6213,6 +6255,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           );
           if (repliesMissingOnlyLinks.length > 0) {
             const targetIds = repliesMissingOnlyLinks.map(r => r.item_id);
+            targetIds.forEach(id => returnedForLinks.add(id.trim().toUpperCase()));
             const linksPrompt = [
               ...(phase2Notice ? [JUDGES_NOTICE, ''] : []),
               `The following reconsideration item(s) are missing required \`links\`: ${targetIds.join(', ')}.`,
@@ -6287,6 +6330,87 @@ export async function runWaveBjReconPhaseForOutcomes(
             }
           }
         }
+        // An own grade that cannot be entered goes back once, with the reason; the judge learns which of its grades was refused (Wall 19016 B 1).
+        const refusedOwn = async (): Promise<LedgerDefect[]> => {
+          if (withdrawn.length === 0) return [];
+          const breaks = reconBreakCollisions(j.verdict_ledger, parsedReplies, new Map());
+          const hydrated = await hydrateWaveBjKjvMap(cp, [{ links: [], answer_checks: [], collisions: breaks }], transports);
+          const left = withdrawn
+            .filter(w => !parsedReplies.some(r => r.item_id.toUpperCase() === w.item_id.toUpperCase()))
+            .map(w => ({
+              item_id: w.item_id,
+              code: 'MISSING_ITEM' as const,
+              reason: `Collision ${w.item_id} (${j.verdict_ledger!.collisions.find(c => c.id.trim().toUpperCase() === w.item_id.toUpperCase())?.verse || ''}) from the shared checklist was omitted (no grade given).`,
+            }));
+          const tried = applyReconsiderationAndOversight(j.verdict_ledger!, j.seat, ref, parsedReplies, [], undefined, {
+            rounds: cp.rounds,
+            checklist: cp.canonical_checklist,
+            kjvCheckFn: buildWaveBjKjvCheckFn(cp, hydrated),
+            kjvTextByRef: hydrated.kjvMap,
+          }, { oversightFindingsToJudgeOnly: true });
+          return [...left, ...(tried.refused_own || [])];
+        };
+        let ownRefused = await refusedOwn();
+        const faults = ownRefused.filter(d => !returnedForLinks.has(d.item_id.toUpperCase()));
+        // A break refused for the judge's own mark on its verse goes back with that mark: either of the two may be changed.
+        const firstVerse = (s: string): string => extractAllCanonicalKjvRefs(s)[0]?.key || '';
+        const marksBeside = withdrawn.flatMap((w): LedgerDefect[] => {
+          const at = (id: string): boolean => faults.some(d => d.item_id.toUpperCase() === id.toUpperCase());
+          if (!faults.some(d => d.code === 'INTERNAL_CONTRADICTION' && d.item_id.toUpperCase() === w.item_id.toUpperCase())) return [];
+          const verse = firstVerse(parsedReplies.find(r => r.item_id.toUpperCase() === w.item_id.toUpperCase())?.pressed_verse || '');
+          return w.presses
+            .filter(p => w.own_marks[p.id] && firstVerse(p.verse) === verse && !at(p.id))
+            .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
+        });
+        const toReturn = [...faults, ...marksBeside];
+        if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
+          const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
+          const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
+          const returnStage = 'WAVE_BJ_RECONSIDERATION_OWN_SENDBACK';
+          const rT0 = Date.now();
+          try {
+            const again = await transports.llm.call({
+              stage: returnStage,
+              seat: j.seat,
+              fam: j.fam,
+              model: j.api_model,
+              max_tokens: seatMaxTokens(seatCfg),
+              timeout_ms: PANEL_CALL_TIMEOUT_MS,
+              stepDeadlineMs,
+              cache_key: reconConvKey,
+              conv_id: reconConvKey,
+              messages: returnMsgs,
+            });
+            addedCosts.push(toCallCostEntry(returnStage, j.seat, j.api_model, again));
+            threadsBySeat.set(j.seat, [...returnMsgs, { role: 'assistant', content: again.text }]);
+            const o = parseWaveBjJsonObject(again.text);
+            const given = repliesOf(
+              [o?.answer_checks, o?.collisions, o?.replies]
+                .flatMap(list => (Array.isArray(list) ? list : []))
+                .map(x => (x && typeof x === 'object' ? { ...x, item_id: x.item_id ?? x.id, new_grade: x.new_grade ?? x.grade } : x)),
+            ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
+            const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
+            parsedReplies = [...parsedReplies.filter(r => !givenIds.has(r.item_id.toUpperCase())), ...given];
+            ownRefused = await refusedOwn();
+            addedLogs.push({
+              run_token: cp.run_token,
+              seat: j.seat,
+              seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+              judge_model: j.api_model,
+              kind: 'sendback',
+              rule: 'E-WITHDRAWN-ANSWER-SENDBACK',
+              item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
+              cure_status: ownRefused.length === 0 ? 'FILLED' : 'NOT_ENTERED',
+              cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
+              ...cutEnforcerLogPrompt(returnPrompt),
+              ...cutEnforcerLogReply(String(again.text || '')),
+              at: new Date().toISOString(),
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            addedCosts.push(toFailedCallCostEntry(returnStage, j.seat, j.api_model, Date.now() - rT0, msg));
+          }
+        }
         repliesBySeat[j.seat] = parsedReplies;
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
@@ -6310,9 +6434,11 @@ export async function runWaveBjReconPhaseForOutcomes(
               : sentReconUserContent.slice(0, 4000);
         const reconPromptFullMd5 =
           sentReconUserContent.length > loggedReconPrompt.length ? md5Hex(sentReconUserContent) : null;
-        for (const w of withdrawn) {
-          const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === w.item_id.toUpperCase());
-          const given = resolveValidatedReconAcceptGrade(r, undefined);
+        for (const [id, own] of ownItems) {
+          const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === id);
+          if (!r && own.kind === 'answer_check') continue; // a mark not given again stands as it was
+          const fault = ownRefused.filter(d => d.item_id.toUpperCase() === id).map(d => d.reason).join(' ; ');
+          const given = fault ? null : resolveValidatedReconAcceptGrade(r, undefined);
           addedLogs.push({
             run_token: cp.run_token,
             seat: j.seat,
@@ -6320,11 +6446,9 @@ export async function runWaveBjReconPhaseForOutcomes(
             judge_model: j.api_model,
             kind: 'sendback',
             rule: 'E-WITHDRAWN-ANSWER',
-            item: w.item_id,
-            cure_status: given ? (given === w.judge_grade ? 'SAME_GRADE' : 'NEW_GRADE') : 'MISSING',
-            cure_reason: given
-              ? `${w.judge_grade} -> ${given}`
-              : `MISSING: ${r ? 'the reply shows no layers or no grade of a collision' : 'no reply'}; the sheet is unchanged (${w.judge_grade})`,
+            item: id,
+            cure_status: given ? (given === own.grade ? 'SAME_GRADE' : 'NEW_GRADE') : r ? 'REFUSED' : 'MISSING',
+            cure_reason: given ? `${own.grade} -> ${given}` : `The sheet is unchanged (${own.grade}): ${fault || 'no reply'}`.slice(0, 600),
             at: new Date().toISOString(),
           });
         }
@@ -7440,29 +7564,7 @@ async function runWaveBjOversightPhaseForOutcomes(
   const hydrateLedgers: VerdictLedger[] = [];
   for (const j of seated) {
     if (j.verdict_ledger) hydrateLedgers.push(j.verdict_ledger);
-    const reconBreakCols = (repliesBySeat[j.seat] || [])
-      .map(r => ({
-        r,
-        acceptedGrade: resolveValidatedReconAcceptGrade(r, refById.get(r.item_id.toUpperCase())),
-      }))
-      .filter(
-        ({ acceptedGrade }) =>
-          acceptedGrade === 'DEFENDER_LINK_BROKEN' || acceptedGrade === 'CHALLENGER_LINK_BROKEN',
-      )
-      .map(({ r, acceptedGrade }) => {
-        const baseCol = j.verdict_ledger?.collisions.find(
-          c => c.id.toUpperCase() === r.item_id.toUpperCase(),
-        );
-        return {
-          id: r.item_id,
-          def_link: baseCol?.def_link ?? null,
-          chal_link: baseCol?.chal_link ?? null,
-          verse: baseCol?.verse || '',
-          grade: acceptedGrade as 'DEFENDER_LINK_BROKEN' | 'CHALLENGER_LINK_BROKEN',
-          pressed_verse: r.pressed_verse || baseCol?.pressed_verse,
-          layers: r.layers,
-        };
-      });
+    const reconBreakCols = reconBreakCollisions(j.verdict_ledger, repliesBySeat[j.seat] || [], refById);
     if (reconBreakCols.length > 0) {
       hydrateLedgers.push({ links: [], answer_checks: [], collisions: reconBreakCols });
     }

@@ -18,7 +18,7 @@ export interface WithdrawnAnswerItem {
   side: LedgerSide;
   link: string | null;
   /** The press lines of the checklist at this collision. */
-  presses: Array<{ verse: string; means: string }>;
+  presses: Array<{ id: string; verse: string; means: string }>;
   /** The side's last block that held the withdrawn words, whole. */
   answer: { round: string; text: string };
   /** The withdrawal with the rest of its section: what the side says still stands is read beside it. */
@@ -27,8 +27,12 @@ export interface WithdrawnAnswerItem {
   new_answers: string[];
 }
 
-/** The item as one judge gets it, with that judge's own grade. */
-export type AskedWithdrawnAnswer = WithdrawnAnswerItem & { judge_grade: string };
+/** The item as one judge gets it, with that judge's own grade and its marks on the answers pressed there, by ID. */
+export type AskedWithdrawnAnswer = WithdrawnAnswerItem & { judge_grade: string; own_marks: Record<string, string> };
+
+/** The sentence on the judge's marks, word for word (Wall 19015 A). */
+export const WITHDRAWN_ANSWER_MARKS =
+  'Your marks on the answers pressed at this collision are your own to grade again too, in the same reply.';
 
 /** The sentence on the reply, word for word (Wall 18996 A, final at 18997 A). */
 export const WITHDRAWN_ANSWER_REPLY =
@@ -108,7 +112,7 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
         link: c.target_side === 'DEFENDER' ? c.def_link : c.chal_link,
         presses: (checklist.pressed_verses || [])
           .filter(v => v.side === c.target_side && refsOf(v.verse).some(r => verses.includes(r)))
-          .map(v => ({ verse: v.verse, means: v.means })),
+          .map(v => ({ id: v.id, verse: v.verse, means: v.means })),
         answer,
         withdrawal: { round: `${w.tag}${w.n}`, text: w.text },
         new_answers: String(rounds[`${w.tag}${w.n}`] || '')

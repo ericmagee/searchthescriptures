@@ -15,7 +15,7 @@ import {
   lastWordsCheckEnabled,
   type LastWordsTable,
 } from '../core/last_words.ts';
-import { WITHDRAWN_ANSWER_REPLY, type AskedWithdrawnAnswer } from '../core/withdrawn_answer.ts';
+import { WITHDRAWN_ANSWER_MARKS, WITHDRAWN_ANSWER_REPLY, type AskedWithdrawnAnswer } from '../core/withdrawn_answer.ts';
 import {
   JUDGE_L4_MAX_CHARS_RULE,
   L3_MAX_VERSES_RULE,
@@ -2263,25 +2263,28 @@ export function buildCentralEnforcerMessages(
   ];
 }
 
-/** Commitment 7 as the judges signed it, from its first sentence through the one on an open collision. */
-const COMMITMENT_7_WEIGHING = (() => {
-  const from = POSTURE_PART2.indexOf('At each collision point I decide which link the pressed verses agree with.');
-  const end = 'and I then quote the words of the verse each link agrees with.';
-  const to = POSTURE_PART2.indexOf(end, from);
+/** Commitment 7 as the judges signed it, whole (Walls 19006 A, 19011 G). */
+const COMMITMENT_7 = (() => {
+  const from = POSTURE_PART2.indexOf('### Commitment 7. ');
+  const to = POSTURE_PART2.indexOf('### Commitment 8. ', from);
   if (from < 0 || to < 0) throw new Error('Commitment 7 was not found in the signed text.');
-  return POSTURE_PART2.slice(from, to + end.length);
+  return POSTURE_PART2.slice(from, to).trim();
 })();
 
 /** The withdrawn answer at the collision (Wall 18906 A 6, plan 18990): the record and Commitment 7, and no grade named but the judge's own. */
 function formatWithdrawnAnswers(items: AskedWithdrawnAnswer[]): string {
   return [
-    `Commitment 7: "${COMMITMENT_7_WEIGHING}"`,
+    COMMITMENT_7,
     WITHDRAWN_ANSWER_REPLY,
+    ...(items.some(w => Object.keys(w.own_marks).length > 0) ? [WITHDRAWN_ANSWER_MARKS] : []),
     ...items.map(w =>
       [
         `ITEM ${w.item_id} (collision -- ${w.side}${w.link ? ` ${w.link}` : ''}): YOUR GRADE = ${w.judge_grade}`,
         'THE PRESS:',
-        ...w.presses.map(p => `- ${p.verse}: ${p.means}`),
+        ...w.presses.map(p => {
+          const mark = w.own_marks[p.id];
+          return `- ${mark ? `${p.id} ` : ''}${p.verse}: ${p.means}${mark ? ` -- YOUR GRADE = ${mark}` : ''}`;
+        }),
         `THE LAST ANSWER, [${w.answer.round}]:`,
         w.answer.text,
         `WITHDRAWN, [${w.withdrawal.round}]:`,
@@ -2342,6 +2345,11 @@ export function buildReconsiderationUserPrompt(
   const wfOn = judgesWeighFirstOverrideEnabled();
   // ACCEPT and HOLD stand in no reply on a withdrawn answer: there is no grade to accept (Wall 18995 B 5).
   const ownForm = `{"item_id":"P1","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on a break)","quoted_answer":"verbatim substring from laid answer block (required on a break)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on a break)",${reconLayers},"reason":"..."}`;
+  const markIds = [...new Set(withdrawn.flatMap(w => Object.keys(w.own_marks)))];
+  const markForm = markIds.length > 0
+    ? `{"item_id":"${markIds[0]}","new_grade":"MEETS|MISSES|UNANSWERED","quoted_answer":"verbatim substring from laid answer block (required on MISSES)",${reconLayers},"reason":"..."}`
+    : '';
+  const ownForms = [ownForm, ...(markForm ? [markForm] : [])].join(',');
   if (withdrawn.length > 0 && diffs.length === 0 && !dualAlarm) {
     return [
       ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
@@ -2355,7 +2363,7 @@ export function buildReconsiderationUserPrompt(
       formatWithdrawnAnswers(withdrawn),
       '',
       'RETURN STRICT JSON AND NOTHING ELSE:',
-      `{"replies":[${ownForm}]}`,
+      `{"replies":[${ownForms}]}`,
     ].join('\n');
   }
   return [
@@ -2383,7 +2391,7 @@ export function buildReconsiderationUserPrompt(
     ...(diffs.some(d => d.kind === 'link' && formatLastWordsLine(lastWords, d.item_id)) ? [LAST_WORDS_SENTENCE] : []),
     diffLines || '(none -- 0 vs 0 Alarm review only)',
     ...(withdrawn.length > 0
-      ? ['', formatWithdrawnAnswers(withdrawn), '', `In \`replies\`, for ${withdrawn.map(w => w.item_id).join(' and ')}: ${ownForm}`]
+      ? ['', formatWithdrawnAnswers(withdrawn), '', `In \`replies\`, for ${[...withdrawn.map(w => w.item_id), ...markIds].join(' and ')}: ${ownForms}`]
       : []),
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',

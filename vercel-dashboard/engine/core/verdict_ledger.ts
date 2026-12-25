@@ -609,7 +609,7 @@ export interface ReconsiderationReply {
   layers?: FourLayers;
   reason?: string;
   /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
-  own_grade?: boolean;
+  own_grade?: 'collision' | 'answer_check';
 }
 
 export interface OversightFinalDecision {
@@ -3775,11 +3775,7 @@ export function validateJudgeLedger(
         reason: `${c.id} (${c.grade}) requires pressed_verse, quoted_answer (unless true unanswered), why_not_fit (or layers.l4), and [L4] backed by >=2 lower layers`,
       });
     } else if (hasBareMeetsWithoutRefutation(whyNotFit)) {
-      defects.push({
-        item_id: c.id,
-        code: 'MISSING_FOUR_PARTS',
-        reason: `${c.id} (${c.grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
-      });
+      defects.push(bareMeetsDefect(c.id, c.grade));
     }
 
     // Operator Ruling #2 (`audit 48597`, `WALL-16036 F1`): STRICT [L1] === pressed_verse (range-aware) on broken collisions.
@@ -4844,6 +4840,12 @@ const ENFORCER_GRADES_ALLOWED: Record<EnforcerReferenceItem['kind'], [string, st
   collision: ['collision grade', 'STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED'],
 };
 
+/** The line that a judge gets on its own sheet for a grade that cannot be read. */
+function unrecognizedGradeLine(id: string, kind: EnforcerReferenceItem['kind'], grade: unknown): string {
+  const [name, allowed] = ENFORCER_GRADES_ALLOWED[kind];
+  return `Unrecognized ${name} "${String(grade ?? '')}" on ${id} (allowed: ${id.toUpperCase() === 'CK' ? 'STANDS, CONCEDED' : allowed})`;
+}
+
 /** What an Enforcer's item is, by its `kind`, or by its ID where `kind` holds something else. */
 function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenceItem['kind'] {
   const k = String(kindRaw || '').trim().toLowerCase();
@@ -4863,8 +4865,7 @@ export function enforcerItemsWithoutGrade(items: unknown): Array<{ id: string; l
     if (!id) return [];
     const kind = enforcerItemKind(id, x.kind);
     if (enforcerItemGrade(id, kind, x.grade)) return [];
-    const [name, allowed] = ENFORCER_GRADES_ALLOWED[kind];
-    return [{ id, line: `Unrecognized ${name} "${String(x.grade ?? '')}" on ${id} (allowed: ${id.toUpperCase() === 'CK' ? 'STANDS, CONCEDED' : allowed})` }];
+    return [{ id, line: unrecognizedGradeLine(id, kind, x.grade) }];
   });
 }
 
@@ -5033,6 +5034,14 @@ export function extractWholeLedgerReconFallback(
  * `MEETS:` when followed by a substantive `WHY IT FAILS:` / contrast clause, avoiding false positives
  * on valid breaks like Run 61 `ergo P3`; substantive refutation adequacy is audited by Final Oversight).
  */
+function bareMeetsDefect(id: string, grade: string): LedgerDefect {
+  return {
+    item_id: id,
+    code: 'MISSING_FOUR_PARTS',
+    reason: `${id} (${grade}) why_not_fit lists MEETS: steps without any refutation clause explaining why the answer fails`,
+  };
+}
+
 export function hasBareMeetsWithoutRefutation(whyNotFit?: string): boolean {
   const s = String(whyNotFit || '').trim();
   const m = s.match(/\bMEETS\s*:/i);
@@ -5063,7 +5072,7 @@ export function resolveValidatedReconAcceptGrade(
   refItem: EnforcerReferenceItem | undefined,
 ): string | null {
   if (reply?.own_grade) {
-    return hasFourValidLayers(reply.layers) ? normalizeWaveBjGradeByKind('collision', reply.new_grade) : null;
+    return hasFourValidLayers(reply.layers) ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade) : null;
   }
   if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
   if (!hasFourValidLayers(reply.layers)) return null;
@@ -5108,6 +5117,8 @@ export function applyReconsiderationAndOversight(
   applied: number;
   refused: number;
   refused_reasons?: string[];
+  /** Why a grade that is the judge's own to give (`own_grade`) was not entered, in the words a judge gets for the same fault. */
+  refused_own?: LedgerDefect[];
   pending_oversight_findings?: OversightPendingFinding[];
 } {
   const findingsToJudgeOnly = opts?.oversightFindingsToJudgeOnly === true;
@@ -5162,13 +5173,14 @@ export function applyReconsiderationAndOversight(
 
   const acceptedVetoHandled = new Set<string>();
   const refusedReasons: string[] = [];
+  const refusedOwn: LedgerDefect[] = [];
   let applied = 0;
   let refused = 0;
 
   const tryCommitCandidate = (
     candidate: VerdictLedger,
     idKey: string,
-  ): { ok: boolean; reason?: string } => {
+  ): { ok: boolean; reason?: string; defects?: LedgerDefect[] } => {
     if (!validationCtx) {
       next.links = candidate.links;
       next.answer_checks = candidate.answer_checks;
@@ -5192,6 +5204,7 @@ export function applyReconsiderationAndOversight(
       return {
         ok: false,
         reason: `${idKey}:VALIDATE_FAIL(${introduced.map(d => `${d.item_id}:${d.code}`).join(',')})`,
+        defects: introduced,
       };
     }
     stampUnresolvedWeighFirstLacks(candidate, val.defects);
@@ -5207,6 +5220,7 @@ export function applyReconsiderationAndOversight(
     refItem: EnforcerReferenceItem;
     targetGrade: string;
     lastReason: string;
+    defects?: LedgerDefect[];
   }
 
   const attemptApplyAccept = (
@@ -5214,7 +5228,7 @@ export function applyReconsiderationAndOversight(
     idKey: string,
     refItem: EnforcerReferenceItem,
     targetGrade: string,
-  ): 'APPLIED' | 'NOOP_REFUSED' | 'BARE_MEETS_REFUSED' | { deferredReason: string } => {
+  ): 'APPLIED' | 'NOOP_REFUSED' | 'BARE_MEETS_REFUSED' | { deferredReason: string; defects?: LedgerDefect[] } => {
     const candidate = cloneLedger(next);
     if (refItem.kind === 'link') {
       const l = candidate.links.find(x => x.id.toUpperCase() === idKey);
@@ -5223,13 +5237,13 @@ export function applyReconsiderationAndOversight(
         l.layers = r.layers;
         if (r.reason) l.reason = r.reason;
         const res = tryCommitCandidate(candidate, idKey);
-        return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
+        return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
       }
       return 'NOOP_REFUSED';
     }
     if (refItem.kind === 'answer_check') {
       const a = candidate.answer_checks.find(x => x.id.toUpperCase() === idKey);
-      if (a && targetGrade !== a.grade) {
+      if (a && (targetGrade !== a.grade || r.own_grade)) {
         a.grade = targetGrade as AnswerGrade;
         a.layers = r.layers;
         if (r.quoted_answer && r.quoted_answer.trim()) {
@@ -5250,7 +5264,7 @@ export function applyReconsiderationAndOversight(
           delete a.weigh_first_lacks;
         }
         const res = tryCommitCandidate(candidate, idKey);
-        return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
+        return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
       }
       return 'NOOP_REFUSED';
     }
@@ -5286,7 +5300,7 @@ export function applyReconsiderationAndOversight(
         if (r.reason && r.reason.trim()) c.reason = r.reason.trim();
       }
       const res = tryCommitCandidate(candidate, idKey);
-      return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL` };
+      return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
     }
     return 'NOOP_REFUSED';
   };
@@ -5294,12 +5308,14 @@ export function applyReconsiderationAndOversight(
   let deferredValidate: DeferredValidateAccept[] = [];
   let pass1AcceptApplied = 0;
 
-  for (const r of replies || []) {
+  // The judge's own marks on the answers are entered first: a break at the same collision is checked against them.
+  const inOrder = [...(replies || [])].sort((a, b) => Number(b.own_grade === 'answer_check') - Number(a.own_grade === 'answer_check'));
+  for (const r of inOrder) {
     const idKey = String(r.item_id || '').trim().toUpperCase();
     if (!idKey || seenIds.has(idKey)) continue; // 1 reply per item ID (prevents TS58 Spark double-write)
     seenIds.add(idKey);
     const refItem: EnforcerReferenceItem | undefined = r.own_grade
-      ? { id: idKey, kind: 'collision', grade: '', layers: {}, reason: '' }
+      ? { id: idKey, kind: r.own_grade, grade: '', layers: {}, reason: '' }
       : refById.get(idKey);
     if (!refItem) continue;
 
@@ -5307,6 +5323,14 @@ export function applyReconsiderationAndOversight(
     if (!hasFourValidLayers(r.layers)) {
       refused++;
       refusedReasons.push(`${idKey}:MISSING_4L`);
+      if (r.own_grade) {
+        const { reason } = inspectSingleDecisionLayers(idKey, r.own_grade, r.layers, {
+          roundVerseKeys: null,
+          checklistVerseKeys: null,
+          consequenceEnabled: judgesLeftOutLayersConsequenceEnabled(),
+        });
+        refusedOwn.push({ item_id: idKey, code: 'MISSING_FOUR_PARTS', reason });
+      }
       continue;
     }
 
@@ -5324,9 +5348,13 @@ export function applyReconsiderationAndOversight(
       refusedReasons.push(
         `${idKey}:GRADE_MISMATCH(got=${String(r.new_grade || '')},ref=${String(refItem.grade || '')})`,
       );
+      if (r.own_grade) {
+        refusedOwn.push({ item_id: idKey, code: 'INVALID_ENUM', reason: unrecognizedGradeLine(idKey, r.own_grade, r.new_grade) });
+      }
       continue;
     }
-    if (!findingsToJudgeOnly && blindMajorityDisagreedIds?.has(idKey)) {
+    // The safeguard is for a grade taken over from the Enforcer; a judge's own grade is not one.
+    if (!findingsToJudgeOnly && !r.own_grade && blindMajorityDisagreedIds?.has(idKey)) {
       const ovApproved = ov && ov.verdict === 'APPROVE' && hasFourValidLayers(ov.layers);
       if (!ovApproved) {
         acceptedVetoHandled.add(idKey);
@@ -5349,6 +5377,7 @@ export function applyReconsiderationAndOversight(
     } else if (outcome === 'BARE_MEETS_REFUSED') {
       refused++;
       refusedReasons.push(`${idKey}:BARE_MEETS_NO_REFUTATION`);
+      if (r.own_grade) refusedOwn.push(bareMeetsDefect(idKey, targetGrade));
     } else if (outcome === 'NOOP_REFUSED') {
       refused++;
     } else {
@@ -5358,6 +5387,7 @@ export function applyReconsiderationAndOversight(
         refItem,
         targetGrade,
         lastReason: outcome.deferredReason,
+        defects: outcome.defects,
       });
     }
   }
@@ -5377,10 +5407,11 @@ export function applyReconsiderationAndOversight(
       } else if (outcome === 'BARE_MEETS_REFUSED') {
         refused++;
         refusedReasons.push(`${item.idKey}:BARE_MEETS_NO_REFUTATION`);
+        if (item.r.own_grade) refusedOwn.push(bareMeetsDefect(item.idKey, item.targetGrade));
       } else if (outcome === 'NOOP_REFUSED') {
         refused++;
       } else {
-        stillDeferred.push({ ...item, lastReason: outcome.deferredReason });
+        stillDeferred.push({ ...item, lastReason: outcome.deferredReason, defects: outcome.defects });
       }
     }
     deferredValidate = stillDeferred;
@@ -5388,6 +5419,7 @@ export function applyReconsiderationAndOversight(
   for (const item of deferredValidate) {
     refused++;
     refusedReasons.push(item.lastReason);
+    if (item.r.own_grade) refusedOwn.push(...(item.defects || []).map(d => ({ ...d, item_id: item.idKey })));
   }
 
   // Phase 4 Final-Item Oversight sweep:
@@ -5554,6 +5586,7 @@ export function applyReconsiderationAndOversight(
     applied,
     refused,
     ...(refusedReasons.length > 0 ? { refused_reasons: refusedReasons } : {}),
+    ...(refusedOwn.length > 0 ? { refused_own: refusedOwn } : {}),
     ...(findingsToJudgeOnly ? { pending_oversight_findings: pendingOversightFindings } : {}),
   };
 }

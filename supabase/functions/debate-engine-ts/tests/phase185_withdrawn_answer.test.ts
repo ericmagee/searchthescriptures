@@ -1,7 +1,7 @@
 /** The withdrawn answer at the collision (Wall 18906 A 6, plan 18990). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { withdrawnAnswerItems, wordsWithdrawn, WITHDRAWN_ANSWER_REPLY } from '../core/withdrawn_answer.ts';
+import { withdrawnAnswerItems, wordsWithdrawn, WITHDRAWN_ANSWER_MARKS, WITHDRAWN_ANSWER_REPLY } from '../core/withdrawn_answer.ts';
 import { applyReconsiderationAndOversight, resolveValidatedReconAcceptGrade } from '../core/verdict_ledger.ts';
 import { buildReconsiderationUserPrompt, POSTURE_PART2 } from '../prompts/panel_prompts.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
@@ -72,19 +72,18 @@ test('what is laid on the same verse in the round of the withdrawal is printed t
   const now = '**[L1]** Romans 1:3: "made of the seed of David according to the flesh;"\n**[L4]** The seed is his by the promise.';
   const [item] = await on(() => withdrawnAnswerItems(debate('CR', `${CLOSE}\n\n## Romans\n\n${now}\n\n**[L1]** John 1:14: "And the Word was made flesh"`), checklist('DEFENDER')));
   assert.deepEqual(item.new_answers, [now]);
-  assert.ok(buildReconsiderationUserPrompt([], false, false, undefined, null, null, [{ ...item, judge_grade: 'STANDS' }]).includes(`LAID IN THE SAME ROUND, [CR4]:\n${now}`));
+  assert.ok(buildReconsiderationUserPrompt([], false, false, undefined, null, null, [{ ...item, judge_grade: 'STANDS', own_marks: {} }]).includes(`LAID IN THE SAME ROUND, [CR4]:\n${now}`));
 });
 
 test('the item prints the record and Commitment 7 by string, and names no grade but the judge\'s own', async () => {
   const [item] = await on(() => withdrawnAnswerItems(debate('CR'), checklist('DEFENDER')));
-  const text = buildReconsiderationUserPrompt([], false, false, undefined, null, null, [{ ...item, judge_grade: 'UNDERDETERMINED' }]);
-  const block = text.slice(text.indexOf('Commitment 7: "'), text.indexOf('RETURN STRICT JSON'));
-  const signed = block.match(/^Commitment 7: "([\s\S]+?link agrees with\.)"/)?.[1] || '';
-  assert.ok(signed.length > 400 && POSTURE_PART2.includes(signed));
-  assert.ok(block.includes(WITHDRAWN_ANSWER_REPLY));
+  const text = buildReconsiderationUserPrompt([], false, false, undefined, null, null, [{ ...item, judge_grade: 'UNDERDETERMINED', own_marks: { V1: 'MEETS' } }]);
+  const block = text.slice(text.indexOf('### Commitment 7. '), text.indexOf('RETURN STRICT JSON'));
+  const signed = POSTURE_PART2.slice(POSTURE_PART2.indexOf('### Commitment 7. '), POSTURE_PART2.indexOf('### Commitment 8. ')).trim();
+  assert.ok(signed.length > 1500 && block.startsWith(`${signed}\n\n${WITHDRAWN_ANSWER_REPLY}\n\n${WITHDRAWN_ANSWER_MARKS}\n\n`));
   assert.ok(block.includes('ITEM P1 (collision -- DEFENDER D5): YOUR GRADE = UNDERDETERMINED'));
-  assert.ok(block.includes('- Acts 2:30: He is the fruit of the loins.') && block.includes(ANSWER));
-  assert.doesNotMatch(block, /BROKEN|ENFORCER/i);
+  assert.ok(block.includes('- V1 Acts 2:30: He is the fruit of the loins. -- YOUR GRADE = MEETS') && block.includes(ANSWER));
+  assert.doesNotMatch(block.slice(signed.length), /BROKEN|ENFORCER/i);
   assert.equal(buildReconsiderationUserPrompt([], true), buildReconsiderationUserPrompt([], true, false, undefined, null, null, []));
 });
 
@@ -93,7 +92,7 @@ const ledger = (): any => ({
   answer_checks: [],
   collisions: ['P1', 'P2'].map(id => ({ id, target_side: 'DEFENDER', def_link: 'D5', chal_link: null, verse: 'Acts 2:30', grade: 'UNDERDETERMINED', layers: { ...LAYERS, l4: 'old' } })),
 });
-const reply = (o: object): any => ({ item_id: 'P1', action: 'ACCEPT', own_grade: true, new_grade: 'UNDERDETERMINED', layers: LAYERS, ...o });
+const reply = (o: object): any => ({ item_id: 'P1', action: 'ACCEPT', own_grade: 'collision', new_grade: 'UNDERDETERMINED', layers: LAYERS, ...o });
 
 test('the judge\'s own grade is taken, the same or another; without layers nothing changes', () => {
   const run = (r: any) => applyReconsiderationAndOversight(ledger(), 'sol', { items: [] }, [r], []).ledger.collisions;
@@ -127,7 +126,7 @@ test('a judge whose grade equals the Enforcer\'s is asked; one that differs ther
     const { sent, res } = await ask(checkpoint(agreed), { item_id: 'P1', action: 'HOLD', layers: LAYERS });
     assert.equal(sent.length, 1);
     assert.equal(res.itemsSent, 1);
-    assert.equal(res.repliesBySeat.sol[0].own_grade, true);
+    assert.equal(res.repliesBySeat.sol[0].own_grade, 'collision');
     assert.equal(res.repliesBySeat.sol[0].new_grade, 'UNDERDETERMINED', 'no grade given: the judge keeps its own');
     assert.equal(res.logs.find(l => l.rule === 'E-RECON')?.item, 'P1');
     assert.equal(res.logs.find(l => l.rule === 'E-WITHDRAWN-ANSWER')?.cure_status, 'SAME_GRADE');
@@ -139,8 +138,56 @@ test('a judge whose grade equals the Enforcer\'s is asked; one that differs ther
     assert.match(both.sent[0], /ITEM D5 \(link\)[\s\S]+ITEM P1 \(collision -- DEFENDER D5\)[\s\S]+In `replies`, for P1: \{"item_id":"P1","new_grade"/);
     assert.equal(both.res.logs.find(l => l.rule === 'E-WITHDRAWN-ANSWER')?.cure_reason, 'UNDERDETERMINED -> STANDS');
     const differs = await ask(checkpoint([{ ...agreed[0], grade: 'STANDS' }]), { item_id: 'P1', action: 'HOLD', layers: LAYERS });
-    assert.ok(!differs.sent[0].includes('Commitment 7: "'));
+    assert.ok(!differs.sent[0].includes('### Commitment 7. '));
     assert.equal(differs.res.repliesBySeat.sol[0].own_grade, undefined);
   });
   await on(async () => assert.equal((await ask(checkpoint(agreed), {})).sent.length, 0), 'false');
+});
+
+/** The one judge of a debate whose own mark on the pressed answer is MEETS; `answers` are its replies in turn. */
+const askMarked = async (answers: object[]) => {
+  const cp = checkpoint([]);
+  const o = outcome('sol');
+  o.verdict_ledger.answer_checks = [{ id: 'V1', side: 'DEFENDER', verse: 'Acts 2:30', grade: 'MEETS', layers: LAYERS }];
+  const sent: string[] = [];
+  const t: any = { llm: { async call(r: any) { sent.push(r.messages.at(-1).content); return { text: JSON.stringify(answers[Math.min(sent.length, answers.length) - 1]), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } } };
+  const res = await runWaveBjReconPhaseForOutcomes(cp, [o], t, Date.now() + 600_000);
+  const out = applyReconsiderationAndOversight(o.verdict_ledger, 'sol', { items: [] }, res.repliesBySeat.sol, [], undefined, { rounds: cp.rounds, checklist: cp.canonical_checklist } as any, { oversightFindingsToJudgeOnly: true });
+  return {
+    sent,
+    grades: [out.ledger.collisions[0].grade, out.ledger.answer_checks[0].grade],
+    log: Object.fromEntries(res.logs.filter(l => l.rule === 'E-WITHDRAWN-ANSWER').map(l => [l.item, l.cure_status])),
+  };
+};
+const KEPT = "What stands is that he is of David's seed.";
+const BREAK = { item_id: 'P1', new_grade: 'DEFENDER_LINK_BROKEN', pressed_verse: 'Acts 2:30 "of the fruit of his loins, according to the flesh"', quoted_answer: KEPT, why_not_fit: 'It names no carrier of the loins.', layers: LAYERS };
+const MARK = { item_id: 'V1', new_grade: 'MISSES', quoted_answer: KEPT, layers: LAYERS };
+
+test('the judge may change its own mark and the collision in one reply; the mark is entered first', async () => {
+  await on(async () => {
+    const both = await askMarked([{ replies: [BREAK, MARK] }]);
+    assert.equal(both.sent.length, 1);
+    assert.deepEqual(both.grades, ['DEFENDER_LINK_BROKEN', 'MISSES']);
+    assert.deepEqual(both.log, { P1: 'NEW_GRADE', V1: 'NEW_GRADE' });
+  });
+});
+
+test('a refused grade goes back once, and the judge is told which of the two was refused and why', async () => {
+  await on(async () => {
+    const alone = await askMarked([{ replies: [BREAK] }, { links: [], answer_checks: [{ ...MARK, id: 'V1', grade: 'MISSES' }], collisions: [] }]);
+    assert.equal(alone.sent.length, 2);
+    assert.match(alone.sent[1], /1\. ITEM P1 \[INTERNAL_CONTRADICTION\]: P1 breaks DEFENDER on Acts 2:30/);
+    assert.ok(alone.sent[1].includes(`2. ITEM V1 [INTERNAL_CONTRADICTION]: ${WITHDRAWN_ANSWER_MARKS}`));
+    assert.deepEqual(alone.grades, ['DEFENDER_LINK_BROKEN', 'MISSES'], 'the break given before is tried again with the new mark');
+
+    const bare = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { answer_checks: [{ ...MARK, id: 'V1', grade: 'MISSES' }] }]);
+    assert.match(bare.sent[1], /ITEM V1 \[MISSING_FOUR_PARTS\]: fewer than 2 substantive lower layers/);
+    assert.match(bare.sent[1], /ITEM P1 \[INTERNAL_CONTRADICTION\]/);
+    assert.deepEqual(bare.grades, ['DEFENDER_LINK_BROKEN', 'MISSES']);
+
+    const kept = await askMarked([{ replies: [BREAK] }]);
+    assert.equal(kept.sent.length, 2, 'one return, no more');
+    assert.deepEqual(kept.grades, ['UNDERDETERMINED', 'MEETS']);
+    assert.deepEqual(kept.log, { P1: 'REFUSED' });
+  });
 });
