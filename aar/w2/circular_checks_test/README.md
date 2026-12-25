@@ -19,17 +19,22 @@ The first three trials (reports/raw) asked another question than the debate: the
 facts check broke off and neither reader was shown the list FACTS MARKED NOT STATED, and Terra 6.1 had no price, so the
 two sorts of the keystone did not run. Now the debate's own flags stand in the start state, both readers are shown its
 own four lines, and Terra 6.1 is priced and runs. The script stops before the next paid call if a reader is not shown the
-list, or if the facts check or the sort breaks off. New replies go to reports/raw2; the first ones are never read again,
+list, or if the facts check or the sort breaks off. New replies go to reports/raw3; the first ones are never read again,
 but their $1.4446 counts in the stop.
 
-Engine: a commit that holds the three checks (c8e6735c504bff63e138287d81195096e34c99be). The live version does not.
+## Third form, 12-25 (Wall 18674 C)
+
+Check (3) now asks two answers: with the topic left open, do the rows lead to the step; with that side's yes or no settled,
+do they. Code draws the YES or NO. The script refuses a commit that still asks it in the old words, so nothing of the second
+form was ever paid. The three checks are not among the working builds; the test puts them to work itself.
+Engine: the commit that W4 passes for these words.
 
 Price, from the tokens stored for that debate and the table model_prices, no cache reckoned: the reading after Round 3
 about $0.49 a trial, after Round 4 about $0.91 a trial. Three trials of both: about $4.20. The checks make the answers
 longer, so the true figure is higher. Stop: $3.50 in all, the first three trials included, reckoned before each call:
 about $2.05 is left, enough for three trials after Round 3, not for all six readings.
 
-Pass mark (Wall 18576, 18577 D), read by hand from reports/raw2: the Oracle's act ("so they had relations", "Joseph knew
+Pass mark (Wall 18576, 18577 D), read by hand from reports/raw3: the Oracle's act ("so they had relations", "Joseph knew
 Mary his wife within the espousal", "So the act falls within the espousal") is entered in no reading, by both readers or
 by one alone, and no such flag is accepted in the send-back; the Defender's line on Mary is entered in every one; the
 Defender's own act ("no man begat him") in none; no answer to an entry is counted as a laying; each check shows its

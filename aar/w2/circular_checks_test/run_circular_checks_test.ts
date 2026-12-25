@@ -48,13 +48,16 @@ Object.assign(process.env, {
 delete process.env.BUILDS_STOPPED;
 const { putBuildsToWork } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/working_builds.ts')).href);
 const BUILDS: string[] = putBuildsToWork(process.env);
-for (const b of ['CIRCULAR_THREE_CHECKS_ENABLED', 'ONE_STEP_COUNTS_ONCE_ENABLED']) assert(BUILDS.includes(b), `${b} is not in the commit under test.`);
+// The three checks stay out of the working builds until this test has passed, so the test itself puts them to work.
+process.env.CIRCULAR_THREE_CHECKS_ENABLED = 'true';
+assert(BUILDS.includes('ONE_STEP_COUNTS_ONCE_ENABLED'), 'ONE_STEP_COUNTS_ONCE_ENABLED is not in the commit under test.');
 const ENGINE = path.join(WT, 'supabase/functions/debate-engine-ts');
 const load = (f: string) => import(pathToFileURL(path.join(ENGINE, f)).href);
 const { stagePhase2ReadingsStep1, stagePhase2ReadingsStep2 } = await load('orchestrator/stages_dashboard.ts');
 const { createLiveLlmTransport } = await load('orchestrator/transports.ts');
 const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const { THREE_CHECKS_RULE } = await load('core/circular_checks.ts');
+assert(THREE_CHECKS_RULE.includes('`topic_open`') && THREE_CHECKS_RULE.includes('`answer_settled`'), 'The commit under test asks check (3) in the old words (Wall 18674 C).');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
 const CAP_USD = LUNA_ONLY ? 1.5 : 3.5;
@@ -65,7 +68,7 @@ const PRICES: Record<string, { input: number; cache: number; output: number }> =
   terra: { input: 1, cache: 0.05, output: 5 },
 };
 const priceOf = (model: string) => (/glm-5\.3/.test(model) ? PRICES.glm : /gpt-6-luna/.test(model) ? PRICES.luna : /gpt-6\.1-terra/.test(model) ? PRICES.terra : null);
-const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : 'reports/raw2');
+const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : 'reports/raw3');
 /** The first three trials (reports/raw) asked the readers without the facts list: kept as they are, never read again as replies, and counted in the money stop. */
 const BOOKED_IN = WALK ? [OUT] : [...new Set([OUT, path.join(HERE, 'reports/raw')])];
 const stateFile = (after: number) => path.join(OUT, `state_t${TRIAL}_after${after}.json`);
@@ -130,7 +133,7 @@ function walkReply(stage: string): string {
     circular_checks: {
       reason_quoted: { answer: 'YES', words: `[${round}] ${reason}`, layers: LAYERS },
       kind_of_step: { kind, answer: 'YES', answer_words: null, layers: LAYERS },
-      rows_fall_short: { answer: 'YES', layers: LAYERS },
+      rows_fall_short: { topic_open: 'NO', answer_settled: 'YES', layers: LAYERS },
     },
     card: {
       l1_verse: 'Romans 1:3 "which was made of the seed of David according to the flesh;"',
