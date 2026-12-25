@@ -6,7 +6,7 @@ Serves the operator's order: the automatic concede. A judge cannot undo it with 
 ## A. WHY
 Five models, the same 30 cases, three replies each, counted by W3 and W4 apart with the same figures: Terra 6.1 89 of 90, Luna 6 83, Sol 6.1 81, Sol 6.2 79, Ember 1.1 78. None passes the rule. The Sol models and Ember 1.1 fail one way: they let a ground stand that no row shows, and most of it favours the Challenger. W4 (Wall 18263): wording does not repair that, since they take the disputed reading for the text. So the model is chosen, and the words are repaired only where the form itself led to an error (W4, Wall 18347 items 5 to 8).
 
-## B. SECTION 3, THE WORDS. Two changes in the reply form, one line under ROWS
+## B. SECTION 3, THE WORDS. Three changes in the reply form, one line under ROWS, one in the send-back
 1. Under ROWS, after "NOT SHOWN where a part of the fact has no row that leads to it, or where `needs` holds that side's answer to the topic.", ADD:
 "Under ROWS, `l1` is one of the rows laid for the ground, `l2` a word of that row, and `l3` the other rows laid. The verse the line affirms stands there only where it is itself one of the rows laid."
 2. In the reply form, `l1`:
@@ -15,6 +15,12 @@ IN: "<for ROWS: one of the rows laid, whole; for ROW and LINE: the verse the lin
 3. In the reply form, `l2`:
 OUT: "<the word of the verse that your answer turns on, with its gloss>"
 IN: "<the word of the `l1` verse that your answer turns on, with its gloss>"
+
+4. In the reply form, `l3` (W4, Wall 18387 A 3; the operator, 19:07 CST 12-24: "the 4 Layers are requirements"):
+OUT: "<the other rows you weighed, whole, or NONE where there is no other row>"
+IN: "<the other rows you weighed, whole; where there is no other row, a verse under READ WITH IT that bears on your answer, whole>"
+The line "no part of the fact rests on them" stands.
+5. The rule for a reply that goes back. OUT: "or holds fewer than two lower layers". IN: "or leaves [L1], [L2], [L3], one of their links, or [L4] blank". A mark (NONE, NOT LAID) is a blank, except where the request holds no word for `l2`, or no other row and no verse under READ WITH IT for `l3`. The request names each layer that is missing. At least two lower layers are always shown.
 
 ## C. THE CODE. An answer that contradicts itself goes back once
 For ROWS only, where the reply is whole: NOT SHOWN with `needs` NOTHING and `other` STILL LEADS; or SHOWN with `other` NO LONGER LEADS; or SHOWN with `part` other than NONE. The request:

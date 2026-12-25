@@ -20,7 +20,7 @@
  *   4. Sequential fixed model order (WALL-18173 #3): `terra61` alone (finishing
  *      all 31 cases x 3 reps before the next model starts).
  *   5. Draft 4 Section 3 reply check & targeted missing-fields retry: requires valid `answer`,
- *      `>= 2` non-sentinel lower layers (`NOT LAID` does not count as a lower layer), and for `ROWS` requires
+ *      all four layers with their links (a mark stands only where the request holds no such word or row), and for `ROWS` requires
  *      `other` to hold `STILL LEADS` or `NO LONGER LEADS`; on failure retries ONCE with verbatim
  *      `"MISSING FROM YOUR ANSWER: {fields}. Answer again, whole, in the same form."`.
  *   6. S1-S3 spend guards (`--cap 1.00` default): upfront `maxTokens` cap check, error file
@@ -68,7 +68,7 @@ const WORDS_COMMIT = 'c0c12152f';
 const WORDS_PATH = 'fairjudge/w1/override/override_ground_words_w1_d4.md';
 const EXPECTED_SEC3_LEN = 2796;
 const EXPECTED_SEC3_MD5 = '05c67ae853fc3ca8f884025f5c90e538';
-const EXPECTED_DRAFT5_MD5 = '26f43715c3e768dc82d5e10662df1068';
+const EXPECTED_DRAFT5_MD5 = '65d74a78f9732b4c387e10faeac62502';
 
 const CASES_COMMIT_1 = '9f8f029c8';
 const CASES_GIT_PATH_1 = 'aar/w3/override_step1/override_step1_cases_w3_d2.json';
@@ -261,7 +261,7 @@ function loadSection3Prompt(): string {
   const prompt = md.slice(j + 4, k);
   assert.equal(prompt.length, EXPECTED_SEC3_LEN, `Section 3 length mismatch: got ${prompt.length}`);
   assert.equal(md5Hex(prompt), EXPECTED_SEC3_MD5, `Section 3 MD5 mismatch: got ${md5Hex(prompt)}`);
-  // Draft 5, section B: the three changes, each found once in draft 4.
+  // Draft 5, section B: the four changes, each found once in draft 4.
   let out = prompt;
   for (const [from, to] of DRAFT5_CHANGES) {
     assert.equal(out.split(from).length - 1, 1, `Draft 5 change not found once: ${from.slice(0, 60)}`);
@@ -278,6 +278,7 @@ const DRAFT5_CHANGES: Array<[string, string]> = [
   ],
   ['"l1":"<the verse the line affirms, whole>"', '"l1":"<for ROWS: one of the rows laid, whole; for ROW and LINE: the verse the line affirms, whole>"'],
   ['"l2":"<the word of the verse that your answer turns on, with its gloss>"', '"l2":"<the word of the `l1` verse that your answer turns on, with its gloss>"'],
+  ['"l3":"<the other rows you weighed, whole, or NONE where there is no other row>"', '"l3":"<the other rows you weighed, whole; where there is no other row, a verse under READ WITH IT that bears on your answer, whole>"'],
 ];
 
 function loadCases(casesFile: string | null): { source: string; notes: string[]; cases: Step1Case[] } {
@@ -709,12 +710,13 @@ const OTHER_ROWS_DECISION_RE = /\b(?:STILL\s+LEADS|NO\s+LONGER\s+LEADS)\b/i;
 
 /**
  * Draft 4 Section 3 structural validity check (triggers max 1 retry if missing, unparseable,
- * <2 non-sentinel lower layers, or ROWS `other` without STILL LEADS / NO LONGER LEADS).
+ * a layer left blank or marked where the request holds one, or ROWS `other` without STILL LEADS / NO LONGER LEADS).
  * Names exact missing fields for the verbatim retry prompt. Never grades SHOWN vs NOT SHOWN!
  */
 function checkSection3ReplyShape(
   rawText: string,
   ground: 'ROW' | 'ROWS' | 'LINE',
+  held: { l2: boolean; l3: boolean } = { l2: true, l3: true },
 ): { valid: boolean; reason: string; missingFields: string[]; parsed: Record<string, unknown> | null } {
   const txt = String(rawText || '').trim();
   if (!txt) {
@@ -750,34 +752,36 @@ function checkSection3ReplyShape(
     missingFields.push('layers (l1, l2, l3, links, l4)');
   } else {
     const linksObj = coerceLinksToObject(layers.links) || {};
+    // All four layers are required. A mark stands only where the request holds no such word (l2) or row (l3).
+    const ask = {
+      l1: 'layers.l1',
+      l2: 'layers.l2 (the word of the verse your answer turns on, with its gloss)',
+      l3:
+        ground === 'ROWS'
+          ? 'layers.l3 (the other rows laid, whole)'
+          : 'layers.l3 (another row, or a verse under READ WITH IT that bears on your answer, whole)',
+    };
     let lowerCount = 0;
     const missingLower: string[] = [];
     for (const k of ['l1', 'l2', 'l3'] as const) {
       const v = String(layers[k] || '').trim();
-      const lv = String(linksObj[k] || '').trim();
       const isSentinel = !v || LOWER_LAYER_SENTINEL_RE.test(v);
-      const hasLink = isSubstantiveLinkValue(lv);
-      if (!isSentinel && hasLink) {
+      if (isSentinel) {
+        if (v && k !== 'l1' && !held[k]) continue;
+        missingLower.push(ask[k]);
+      } else if (!isSubstantiveLinkValue(String(linksObj[k] || '').trim())) {
+        missingLower.push(`layers.links.${k}`);
+      } else {
         lowerCount++;
-      } else if (k === 'l2') {
-        missingLower.push(
-          isSentinel
-            ? 'layers.l2 (the word of the verse your answer turns on, with its gloss)'
-            : 'layers.links.l2',
-        );
-      } else if (k === 'l1') {
-        missingLower.push(isSentinel ? 'layers.l1' : 'layers.links.l1');
-      } else if (k === 'l3' && ground !== 'LINE') {
-        missingLower.push(isSentinel ? 'layers.l3' : 'layers.links.l3');
       }
     }
-    if (lowerCount < 2) {
+    if (!String(layers.l4 || '').trim()) missingLower.push('layers.l4');
+    if (missingLower.length > 0) {
+      reasons.push(`layer_missing:${missingLower.map(m => m.split(' ')[0]).join(',')}`);
+      missingFields.push(...missingLower);
+    } else if (lowerCount < 2) {
       reasons.push(`fewer_than_2_lower_layers:${lowerCount}`);
-      missingFields.push(
-        missingLower.length > 0
-          ? `at least two lower layers with links (missing: ${missingLower.join(', ')})`
-          : 'at least two lower layers with links',
-      );
+      missingFields.push('at least two lower layers with links');
     }
   }
 
@@ -983,8 +987,8 @@ async function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: St
   assert.ok(
     buildSection3RetryMessage(rowsMissingOther.missingFields).endsWith('. Answer again, whole, in the same form.'),
   );
-  // LINE with l1 + l2 (word + gloss) passes with other: NOT ASKED; LINE with l2: NOT LAID + l3: NONE fails & names layers.l2!
-  assert.equal(
+  // LINE with l3: NONE goes back and names l3 alone; with a verse under READ WITH IT it passes.
+  const lineReply = (l3: string, l4 = 'SHOWN: the line reports the other side without granting it.') =>
     checkSection3ReplyShape(
       JSON.stringify({
         answer: 'SHOWN',
@@ -994,15 +998,20 @@ async function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: St
         layers: {
           l1: 'Luke 1:34 text',
           l2: 'ginosko (G1097): to know',
-          l3: 'NONE',
-          links: { l1: 'The line only reports the other side.', l2: 'ginosko is quoted only to report the claim.' },
-          l4: 'SHOWN: the line reports the other side without granting it.',
+          l3,
+          links: { l1: 'The line only reports the other side.', l2: 'ginosko is quoted only to report the claim.', l3: 'It shows who speaks.' },
+          l4,
         },
       }),
       'LINE',
-    ).valid,
-    true,
-  );
+    );
+  assert.equal(lineReply('Luke 1:30: "And the angel said unto her, Fear not"').valid, true);
+  for (const mark of ['NONE', '', 'NOT LAID']) {
+    const back = lineReply(mark);
+    assert.equal(back.valid, false);
+    assert.deepEqual(back.missingFields, ['layers.l3 (another row, or a verse under READ WITH IT that bears on your answer, whole)']);
+  }
+  assert.deepEqual(lineReply('Luke 1:30: "Fear not"', '').missingFields, ['layers.l4']);
   const lineNotLaidL2 = checkSection3ReplyShape(
     JSON.stringify({
       answer: 'NOT SHOWN',
@@ -1021,10 +1030,8 @@ async function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: St
   );
   assert.equal(lineNotLaidL2.valid, false);
   assert.ok(lineNotLaidL2.missingFields.some(f => f.includes('layers.l2')));
-  // Per c0c12152f Section 3 exact retry triggers: ROWS with 2 real lower layers (l1 + l3) + valid `other`
-  // must NOT trigger an unagreed extra retry even if l2 is NOT LAID (NOT LAID simply does not count as a layer).
-  const rowsNotLaidL2 = checkSection3ReplyShape(
-    JSON.stringify({
+  // ROWS with l2: NOT LAID goes back and names l2; the mark stands only where the word sheet holds no word.
+  const rowsNotLaidJson = JSON.stringify({
       answer: 'NOT SHOWN',
       needs: 'NOTHING',
       other: 'NO LONGER LEADS: Acts 2:30 names David loins only.',
@@ -1034,12 +1041,13 @@ async function runSelfTests(sec3Prompt: string, posturePrompt: string, cases: St
         l2: 'NOT LAID',
         l3: 'Galatians 4:4 text',
         links: { l1: 'States David loins.', l2: 'NONE', l3: 'Made of a woman.' },
-        l4: 'Two real lower layers (l1+l3) + valid ROWS other: no extra retry per Section 3.',
+        l4: 'NOT SHOWN: no row states it.',
       },
-    }),
-    'ROWS',
-  );
-  assert.equal(rowsNotLaidL2.valid, true);
+    });
+  const rowsNotLaidL2 = checkSection3ReplyShape(rowsNotLaidJson, 'ROWS');
+  assert.equal(rowsNotLaidL2.valid, false);
+  assert.deepEqual(rowsNotLaidL2.missingFields, ['layers.l2 (the word of the verse your answer turns on, with its gloss)']);
+  assert.equal(checkSection3ReplyShape(rowsNotLaidJson, 'ROWS', { l2: false, l3: true }).valid, true);
   assert.equal(checkSection3ReplyShape('not json', 'ROWS').valid, false);
   // 5c. Live Reader Posture MUST include the layers-rule clause.
   assert(
@@ -1519,7 +1527,7 @@ async function main() {
             maxTokens: spec.maxTokensCase,
             jsonMode: true,
           });
-          const shape = checkSection3ReplyShape(r.rawText, c.ground);
+          const shape = checkSection3ReplyShape(r.rawText, c.ground, { l2: ws.lineCount > 0, l3: c.ground === 'ROWS' || rwi.verseCount > 0 });
           const d5Note = shape.valid && c.ground === 'ROWS' ? draft5RowsSendBack(shape.parsed, c.shown.map(x => x.row)) : null;
           if (shape.valid && !d5Note) break;
           const retryNote = d5Note ?? buildSection3RetryMessage(shape.missingFields);

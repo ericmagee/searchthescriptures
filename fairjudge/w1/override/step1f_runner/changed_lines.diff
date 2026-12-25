@@ -2,12 +2,16 @@
 <  *   4. Sequential fixed model order (WALL-18173 #3): `luna6 -> ember11` (each finishing
 ---
 >  *   4. Sequential fixed model order (WALL-18173 #3): `terra61` alone (finishing
+23c23
+<  *      `>= 2` non-sentinel lower layers (`NOT LAID` does not count as a lower layer), and for `ROWS` requires
+---
+>  *      all four layers with their links (a mark stands only where the request holds no such word or row), and for `ROWS` requires
 26c26
 <  *   6. S1-S3 spend guards (`--cap 0.50` default): upfront `maxTokens` cap check, error file
 ---
 >  *   6. S1-S3 spend guards (`--cap 1.00` default): upfront `maxTokens` cap check, error file
 70a71
-> const EXPECTED_DRAFT5_MD5 = '26f43715c3e768dc82d5e10662df1068';
+> const EXPECTED_DRAFT5_MD5 = '65d74a78f9732b4c387e10faeac62502';
 83,84c84,85
 < const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1e_raw');
 < const DEFAULT_CAP_USD = 0.5;
@@ -27,7 +31,7 @@
 265c264,271
 <   return prompt;
 ---
->   // Draft 5, section B: the three changes, each found once in draft 4.
+>   // Draft 5, section B: the four changes, each found once in draft 4.
 >   let out = prompt;
 >   for (const [from, to] of DRAFT5_CHANGES) {
 >     assert.equal(out.split(from).length - 1, 1, `Draft 5 change not found once: ${from.slice(0, 60)}`);
@@ -35,7 +39,7 @@
 >   }
 >   assert.equal(md5Hex(out), EXPECTED_DRAFT5_MD5, `Draft 5 MD5 mismatch: got ${md5Hex(out)}`);
 >   return out;
-267a274,282
+267a274,283
 > const DRAFT5_CHANGES: Array<[string, string]> = [
 >   [
 >     "NOT SHOWN where a part of the fact has no row that leads to it, or where `needs` holds that side's answer to the topic.",
@@ -43,9 +47,65 @@
 >   ],
 >   ['"l1":"<the verse the line affirms, whole>"', '"l1":"<for ROWS: one of the rows laid, whole; for ROW and LINE: the verse the line affirms, whole>"'],
 >   ['"l2":"<the word of the verse that your answer turns on, with its gloss>"', '"l2":"<the word of the `l1` verse that your answer turns on, with its gloss>"'],
+>   ['"l3":"<the other rows you weighed, whole, or NONE where there is no other row>"', '"l3":"<the other rows you weighed, whole; where there is no other row, a verse under READ WITH IT that bears on your answer, whole>"'],
 > ];
 > 
-774a790,814
+697c713
+<  * <2 non-sentinel lower layers, or ROWS `other` without STILL LEADS / NO LONGER LEADS).
+---
+>  * a layer left blank or marked where the request holds one, or ROWS `other` without STILL LEADS / NO LONGER LEADS).
+702a719
+>   held: { l2: boolean; l3: boolean } = { l2: true, l3: true },
+737a755,763
+>     // All four layers are required. A mark stands only where the request holds no such word (l2) or row (l3).
+>     const ask = {
+>       l1: 'layers.l1',
+>       l2: 'layers.l2 (the word of the verse your answer turns on, with its gloss)',
+>       l3:
+>         ground === 'ROWS'
+>           ? 'layers.l3 (the other rows laid, whole)'
+>           : 'layers.l3 (another row, or a verse under READ WITH IT that bears on your answer, whole)',
+>     };
+742d767
+<       const lv = String(linksObj[k] || '').trim();
+744,745c769,774
+<       const hasLink = isSubstantiveLinkValue(lv);
+<       if (!isSentinel && hasLink) {
+---
+>       if (isSentinel) {
+>         if (v && k !== 'l1' && !held[k]) continue;
+>         missingLower.push(ask[k]);
+>       } else if (!isSubstantiveLinkValue(String(linksObj[k] || '').trim())) {
+>         missingLower.push(`layers.links.${k}`);
+>       } else {
+747,756d775
+<       } else if (k === 'l2') {
+<         missingLower.push(
+<           isSentinel
+<             ? 'layers.l2 (the word of the verse your answer turns on, with its gloss)'
+<             : 'layers.links.l2',
+<         );
+<       } else if (k === 'l1') {
+<         missingLower.push(isSentinel ? 'layers.l1' : 'layers.links.l1');
+<       } else if (k === 'l3' && ground !== 'LINE') {
+<         missingLower.push(isSentinel ? 'layers.l3' : 'layers.links.l3');
+759c778,782
+<     if (lowerCount < 2) {
+---
+>     if (!String(layers.l4 || '').trim()) missingLower.push('layers.l4');
+>     if (missingLower.length > 0) {
+>       reasons.push(`layer_missing:${missingLower.map(m => m.split(' ')[0]).join(',')}`);
+>       missingFields.push(...missingLower);
+>     } else if (lowerCount < 2) {
+761,765c784
+<       missingFields.push(
+<         missingLower.length > 0
+<           ? `at least two lower layers with links (missing: ${missingLower.join(', ')})`
+<           : 'at least two lower layers with links',
+<       );
+---
+>       missingFields.push('at least two lower layers with links');
+774a794,818
 > /** Draft 5, sections C and G 2, ROWS only. Returns the request to send back, or null. Never says which field is right. */
 > function draft5RowsSendBack(parsed: Record<string, unknown> | null, shownRefs: string[]): string | null {
 >   if (!parsed) return null;
@@ -71,13 +131,63 @@
 >   );
 > }
 > 
-864,865c904,905
+864,865c908,909
 <     ['luna6', 'ember11'],
 <     'Sequential model order must be luna6 -> ember11',
 ---
 >     ['terra61'],
 >     'Terra 6.1 alone',
-1037,1044c1077,1079
+946,947c990,991
+<   // LINE with l1 + l2 (word + gloss) passes with other: NOT ASKED; LINE with l2: NOT LAID + l3: NONE fails & names layers.l2!
+<   assert.equal(
+---
+>   // LINE with l3: NONE goes back and names l3 alone; with a verse under READ WITH IT it passes.
+>   const lineReply = (l3: string, l4 = 'SHOWN: the line reports the other side without granting it.') =>
+957,959c1001,1003
+<           l3: 'NONE',
+<           links: { l1: 'The line only reports the other side.', l2: 'ginosko is quoted only to report the claim.' },
+<           l4: 'SHOWN: the line reports the other side without granting it.',
+---
+>           l3,
+>           links: { l1: 'The line only reports the other side.', l2: 'ginosko is quoted only to report the claim.', l3: 'It shows who speaks.' },
+>           l4,
+963,965c1007,1014
+<     ).valid,
+<     true,
+<   );
+---
+>     );
+>   assert.equal(lineReply('Luke 1:30: "And the angel said unto her, Fear not"').valid, true);
+>   for (const mark of ['NONE', '', 'NOT LAID']) {
+>     const back = lineReply(mark);
+>     assert.equal(back.valid, false);
+>     assert.deepEqual(back.missingFields, ['layers.l3 (another row, or a verse under READ WITH IT that bears on your answer, whole)']);
+>   }
+>   assert.deepEqual(lineReply('Luke 1:30: "Fear not"', '').missingFields, ['layers.l4']);
+984,987c1033,1034
+<   // Per c0c12152f Section 3 exact retry triggers: ROWS with 2 real lower layers (l1 + l3) + valid `other`
+<   // must NOT trigger an unagreed extra retry even if l2 is NOT LAID (NOT LAID simply does not count as a layer).
+<   const rowsNotLaidL2 = checkSection3ReplyShape(
+<     JSON.stringify({
+---
+>   // ROWS with l2: NOT LAID goes back and names l2; the mark stands only where the word sheet holds no word.
+>   const rowsNotLaidJson = JSON.stringify({
+997c1044
+<         l4: 'Two real lower layers (l1+l3) + valid ROWS other: no extra retry per Section 3.',
+---
+>         l4: 'NOT SHOWN: no row states it.',
+999,1002c1046,1050
+<     }),
+<     'ROWS',
+<   );
+<   assert.equal(rowsNotLaidL2.valid, true);
+---
+>     });
+>   const rowsNotLaidL2 = checkSection3ReplyShape(rowsNotLaidJson, 'ROWS');
+>   assert.equal(rowsNotLaidL2.valid, false);
+>   assert.deepEqual(rowsNotLaidL2.missingFields, ['layers.l2 (the word of the verse your answer turns on, with its gloss)']);
+>   assert.equal(checkSection3ReplyShape(rowsNotLaidJson, 'ROWS', { l2: false, l3: true }).valid, true);
+1037,1044c1085,1087
 <   const est = estimateMaxCallUsd(MODEL_SPECS[1], [{ content: sec3Prompt }, { content: 'x'.repeat(5000) }], MODEL_SPECS[1].maxTokensCase);
 <   assert(est > 0 && est < 0.01, `Unexpected Ember 1.1 single-call S1 max estimate: ${est}`);
 <   const partialSlots = new Set<string>(['luna6_posture']);
@@ -90,12 +200,12 @@
 >   const est = estimateMaxCallUsd(MODEL_SPECS[0], [{ content: sec3Prompt }, { content: 'x'.repeat(5000) }], MODEL_SPECS[0].maxTokensCase);
 >   assert(est > 0 && est < 0.04, `Unexpected Terra 6.1 single-call S1 max estimate: ${est}`);
 >   const partialSlots = new Set<string>(['terra61_posture', `terra61_${cases[0].id.toLowerCase()}_r1`]);
-1046,1047c1081
+1046,1047c1089
 <   assert.deepEqual(comp.completed_models, ['luna6']);
 <   assert.deepEqual(comp.unfinished_models, ['ember11']);
 ---
 >   assert.deepEqual(comp.unfinished_models, ['terra61']);
-1049c1083,1093
+1049c1091,1101
 <   assert(comp.missing_slots.includes(`ember11_${cases[0].id.toLowerCase()}_r2`));
 ---
 >   // 7b. Draft 5 send-backs, ROWS only.
@@ -109,10 +219,12 @@
 >   assert.match(String(d5({ part: 'some words' })), /DOES NOT AGREE/);
 >   assert.match(String(d5({ layers: { l1: 'Matthew 1:18: "x"' } })), /^MISSING FROM YOUR ANSWER: layers\.l1/);
 >   assert.match(String(d5({ layers: { l1: 'Luke 2:41: "x"' } })), /^MISSING FROM YOUR ANSWER: layers\.l1/);
-1479,1480c1523,1525
+1478,1480c1530,1533
+<           const shape = checkSection3ReplyShape(r.rawText, c.ground);
 <           if (shape.valid) break;
 <           const retryNote = buildSection3RetryMessage(shape.missingFields);
 ---
+>           const shape = checkSection3ReplyShape(r.rawText, c.ground, { l2: ws.lineCount > 0, l3: c.ground === 'ROWS' || rwi.verseCount > 0 });
 >           const d5Note = shape.valid && c.ground === 'ROWS' ? draft5RowsSendBack(shape.parsed, c.shown.map(x => x.row)) : null;
 >           if (shape.valid && !d5Note) break;
 >           const retryNote = d5Note ?? buildSection3RetryMessage(shape.missingFields);
