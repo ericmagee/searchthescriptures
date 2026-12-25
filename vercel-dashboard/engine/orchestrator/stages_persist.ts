@@ -36,6 +36,19 @@ function readNumField(rec: Record<string, unknown>, keys: readonly string[]): nu
 }
 
 /**
+ * The name under which a call looks for its price, the same as in the database function `record_debate_row_tokens`.
+ * Only a row of exactly this name gives a price; the row of a shorter name never does (Wall 18862 item 3).
+ */
+export function priceRowName(model: string): string {
+  return String(model || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//, '')
+    .replace(/^(?:openai|google|anthropic|x-ai|xiaomi|deepseek|qwen|meta)\//, '')
+    .replace(/^(claude-[a-z-]+-)(\d+)\.(\d+)/, '$1$2-$3');
+}
+
+/**
  * Estimates per-call USD for Drive Section 14 (`NEW-TS1-7`):
  * 1. Measured OpenRouter `c.b` -> `'billed'`
  * 2. Already-priced `c.usd` or `c.cost_usd > 0` -> `'price list'` (or `c.src`)
@@ -63,26 +76,8 @@ export function resolveCallCostUsd(
   }
   if (Array.isArray(priceRows) && priceRows.length) {
     const rawModel = String(c.m || c.model || '').trim().toLowerCase();
-    const slug = rawModel
-      .replace(/^models\//, '')
-      .replace(/^[^/]+\//, '')
-      .replace(/^(claude-[a-z-]+-)(\d+)\.(\d+)/, '$1$2-$3');
-    let hit: Record<string, unknown> | undefined;
-    let bestLen = -1;
-    for (const r of priceRows) {
-      const m = String(r.model ?? r.api_model ?? r.model_id ?? r.name ?? '').trim().toLowerCase();
-      if (!m) continue;
-      const mSlug = m.replace(/^[^/]+\//, '');
-      const exact = m === rawModel || m === slug || mSlug === slug;
-      const prefix = !exact && (slug.startsWith(`${mSlug}-`) || rawModel.startsWith(`${m}-`));
-      if (exact || prefix) {
-        const score = exact ? 10_000 + mSlug.length : mSlug.length;
-        if (score > bestLen) {
-          bestLen = score;
-          hit = r;
-        }
-      }
-    }
+    const name = priceRowName(rawModel);
+    const hit = name ? priceRows.find(r => String(r.model ?? '').trim().toLowerCase() === name) : undefined;
     if (hit) {
       const inRate = readNumField(hit, ['input_per_m', 'in_per_m', 'input_per_mtok', 'input_price', 'in_usd_per_m']) ?? 0;
       const outRate = readNumField(hit, ['output_per_m', 'out_per_m', 'output_per_mtok', 'output_price', 'out_usd_per_m']) ?? 0;
@@ -467,6 +462,7 @@ function buildCostSectionMarkdown(
   let billedTotal = 0;
   let priceListTotal = 0;
   let unpricedCalls = 0;
+  const withoutRow = new Map<string, number>();
   for (const c of cp.call_costs || []) {
     const key = c.m || c.model || 'unknown';
     const g = byModel.get(key) || {
@@ -493,6 +489,7 @@ function buildCostSectionMarkdown(
     } else {
       g.unpriced++;
       unpricedCalls++;
+      if (c.priced !== false && opts?.modelPrices?.length) withoutRow.set(key, (withoutRow.get(key) || 0) + 1);
     }
     byModel.set(key, g);
   }
@@ -505,6 +502,9 @@ function buildCostSectionMarkdown(
   if (billedTotal > 0) breakdownParts.push(`billed $${billedTotal.toFixed(6)}`);
   if (priceListTotal > 0) breakdownParts.push(`price list $${priceListTotal.toFixed(6)}`);
   if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced; actual cost higher than recorded figure`);
+  if (withoutRow.size > 0) {
+    breakdownParts.push(`no price in the price list for ${[...withoutRow].map(([m, n]) => `${m} (${n} call(s))`).join(', ')}`);
+  }
   const breakdownStr = breakdownParts.length ? ` (${breakdownParts.join('; ')})` : '';
   return (
     '## Cost of this run\n\n' +
