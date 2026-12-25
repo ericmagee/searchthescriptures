@@ -12370,6 +12370,35 @@ export function quotesOtherSideWhole(
     .some(k => k.startsWith(other) && normalizeOverlapText(String(rounds[k] || '')).includes(words));
 }
 
+/** True where every place of the line in its round stands in a block headed by a link of the OTHER side (`**D6.** ...`). */
+export function standsUnderOtherSidesLink(
+  line: string,
+  round: BadTestimonyRoundKey,
+  side: BadTestimonySide,
+  rounds: Record<string, string | null | undefined>,
+): boolean {
+  const want = normalizeOverlapText(line);
+  if (!want) return false;
+  const other = side === 'DEFENDER' ? 'C' : 'D';
+  const phys = String(rounds[round] || '').split(/\r?\n/);
+  let places = 0;
+  for (let i = 0; i < phys.length; i++) {
+    if (!normalizeOverlapText(phys[i]).includes(want)) continue;
+    places++;
+    let under = false;
+    for (let j = i; j >= 0; j--) {
+      const head = phys[j].match(/^\s*(#+\s*)?(\*\*\s*)?(?:LINK\s+)?([CD])\d+\b/i);
+      if (head && (head[1] || head[2])) {
+        under = head[3].toUpperCase() === other;
+        break;
+      }
+      if (/^\s*(?:#+\s|---+\s*$)/.test(phys[j])) break;
+    }
+    if (!under) return false;
+  }
+  return places > 0;
+}
+
 export function evaluateOrder7KeystoneJoin(params: {
   side: BadTestimonySide;
   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
@@ -12496,6 +12525,20 @@ export function evaluateOrder7KeystoneJoin(params: {
     if (quotesOtherSideWhole(cl.quote, cl.round, side, rounds)) {
       warnings.push(
         `Keystone own words (${side}, ${readerLabel}, line ${cl.num}): YES not taken; the line is the other side's words in quotation marks.`,
+      );
+      return 'NO';
+    }
+    // A line that repeats the keystone, or that presses a link of the other side, speaks against the side's own
+    // keystone only where it also grants, withdraws or gives up in the side's own first person.
+    const restated = keystoneEntry.later_restated_keystone_lines.some(r => r.num === cl.num);
+    if (
+      (restated || standsUnderOtherSidesLink(cl.quote, cl.round, side, rounds)) &&
+      !matchesPartAOwnExplicitConcession(cl.quote, side)
+    ) {
+      warnings.push(
+        `Keystone own words (${side}, ${readerLabel}, line ${cl.num}): YES not taken; the line ${
+          restated ? 'repeats the keystone' : "presses the other side's link"
+        } and gives nothing up.`,
       );
       return 'NO';
     }
