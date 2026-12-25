@@ -46,6 +46,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'JUDGE_SHEET_IN_PARTS_ENABLED',
   // A judge that strikes a link as circular quotes the ground that takes the matter in dispute as given.
   'CIRCULAR_GROUND_QUOTED_ENABLED',
+  // A decision whose only ground is that no verse states the point goes back once, for either side.
+  'SILENCE_NOT_A_GROUND_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.

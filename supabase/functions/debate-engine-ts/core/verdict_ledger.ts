@@ -8,6 +8,7 @@
  */
 
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
+import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
@@ -556,6 +557,7 @@ export interface LedgerDefect {
     | 'CIRCULAR_GROUND_NOT_QUOTED'
     | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'OTHER_LINK_NOT_NAMED'
+    | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -2838,7 +2840,8 @@ export function isWeighFirstFormDefect(d: { code?: string } | null | undefined):
     c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' ||
     c === 'CIRCULAR_GROUND_NOT_QUOTED' ||
     c === 'OVERRIDE_GROUND_NOT_SHOWN' ||
-    c === 'OTHER_LINK_NOT_NAMED'
+    c === 'OTHER_LINK_NOT_NAMED' ||
+    c === 'SILENCE_IS_THE_ONLY_GROUND'
   );
 }
 
@@ -3649,6 +3652,7 @@ export function validateJudgeLedger(
   }
 
   defects.push(...openCollisionsWithoutOtherLink(ledger.collisions || [], checklist));
+  if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
