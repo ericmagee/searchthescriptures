@@ -1906,6 +1906,8 @@ export function buildPhase2JudgeCall2UserPrompt(
     violationStatementsEnabled?: boolean;
     judgesLayersRuleEnabled?: boolean;
     judgesLeftOutLayersConsequenceEnabled?: boolean;
+    /** The keystone statement with its printed lines (`formatKeystoneLines`); absent while its switch is off. */
+    keystoneBlock?: string;
   },
 ): string {
   const sealedJson = JSON.stringify(sealedStatement, null, 2);
@@ -1943,6 +1945,8 @@ export function buildPhase2JudgeCall2UserPrompt(
   if (cfg.statementHeldAgainstGradesEnabled) {
     parts.push('', answersWordsWithGround(PHASE2_S4_STATEMENT_ANSWERS_RULE));
   }
+
+  if (cfg.keystoneBlock) parts.push('', cfg.keystoneBlock);
 
   // Rev 2 Item 18 + Item 1: switch-gated prefix + full adverse-grade WAVE_BJ_LEDGER_JSON_FIELDS
   const c2Layers = judgeLayersFormJson(conseqOn, true);

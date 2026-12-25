@@ -24,6 +24,7 @@ import {
   type LastWordsTable,
 } from '../core/last_words.ts';
 import { WITHDRAWN_ANSWER_MARKS, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
+import { formatKeystoneLines, keystoneFaults, keystoneLines, keystoneStatementEnabled } from '../core/keystone_statement.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   appendDashboardBlockToUserMessages,
@@ -2138,6 +2139,14 @@ export async function parseAndValidateWaveBjPass1(
     }
   }
 
+  const keystoneDefects = keystoneStatementDefects(cp, ledger);
+  if (keystoneDefects.length > 0) {
+    validation.valid = false;
+    validation.defects.push(...keystoneDefects);
+  } else {
+    logs.push(...keystoneStatementLogs(cp, ledger, seatCfg, role, nowIso));
+  }
+
   const pass1StmtVal =
     (statementEnabled || dashCfg.statementHeldAgainstGradesEnabled) && validation.valid && ledger
       ? validateJudgeStatement(pass1Statement, cp.rounds, kjvCheckFn, {
@@ -2244,6 +2253,56 @@ export async function parseAndValidateWaveBjPass1(
       ...(pass1Statement !== null ? { judge_statement: pass1Statement } : {}),
     },
   };
+}
+
+/** The keystone statement for the judges' sheet; nothing while its switch is off. */
+function keystoneBlockOf(cp: DebateCheckpoint): { keystoneBlock?: string } {
+  if (!keystoneStatementEnabled()) return {};
+  const lines = keystoneLines(cp.rounds, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds));
+  return lines.length > 0 ? { keystoneBlock: formatKeystoneLines(lines) } : {};
+}
+
+/** The faults of the keystone statement, for the one return. They never take a judge's vote. */
+function keystoneStatementDefects(cp: DebateCheckpoint, ledger: VerdictLedger | null): LedgerDefect[] {
+  if (!keystoneStatementEnabled() || !ledger) return [];
+  const lines = keystoneLines(cp.rounds, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds));
+  return keystoneFaults(ledger.links, lines, cp.rounds).map(f => ({
+    item_id: f.id,
+    code: 'MISSING_FOUR_PARTS' as const,
+    phase2_part: 'KEYSTONE_STATEMENT' as const,
+    reason: `keystone_lines, ${f.line}: ${f.reason}`,
+  }));
+}
+
+/** One log line for each keystone: what is still missing, and each NO GRANT, NO FOOTING and NONE the judge wrote. */
+function keystoneStatementLogs(
+  cp: DebateCheckpoint,
+  ledger: VerdictLedger | null,
+  seatCfg: ModelSeatConfig,
+  role: JudgeSeatOutcome['role'],
+  at: string,
+): EnforcerLogEntry[] {
+  if (!keystoneStatementEnabled() || !ledger) return [];
+  const faults = keystoneStatementDefects(cp, ledger);
+  return ledger.links.filter(l => l.is_keystone).map(l => {
+    const open = faults.filter(f => f.item_id === l.id).map(f => f.reason);
+    const said = (l.keystone_lines || []).map(e => {
+      const word = /^NO GRANT\b/i.test(e.line) || /^["'\s]*NONE\b/i.test(e.words) ? 'NONE' : e.footing ? 'SHOWN' : 'NO FOOTING';
+      return /^NO GRANT\b/i.test(e.line) ? 'NO GRANT' : `${e.line}: ${word}`;
+    });
+    return {
+      run_token: cp.run_token,
+      seat: seatCfg.seat,
+      seat_role: role === 'panel' || role === 'reserve' ? 'panel' : 'alternate',
+      judge_model: seatCfg.api_model,
+      kind: 'enforcer_check',
+      rule: 'E-KEYSTONE-STATEMENT',
+      item: l.id,
+      cure_status: open.length > 0 ? 'NOT_WHOLE' : 'WHOLE',
+      cure_reason: `${l.status} | ${said.join(' ; ') || 'no list given'}${open.length > 0 ? ` | ${open.join(' ; ')}` : ''}`.slice(0, 2000),
+      at,
+    };
+  });
 }
 
 /** Sheet in parts: own switch, and only with the unfinished sheet switch ON and in two-call mode. */
@@ -2554,6 +2613,8 @@ export async function runWaveBjStep2RetryInFreshStep(
         isPhase2TwoCallActive(dashCfg) &&
         j.step2_pending_defects.length > 0 &&
         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
+      const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
+      const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
             j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
@@ -2565,7 +2626,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             includeStatementAnswers:
               hasStatementDefects || (!j.sheet_given_in_parts && dashCfg.statementHeldAgainstGradesEnabled),
             n5Active,
-            ...(j.sheet_given_in_parts ? { onlyItemsAtFault: true } : {}),
+            ...(j.sheet_given_in_parts || onlyKeystoneStatement ? { onlyItemsAtFault: true } : {}),
           });
       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
       const overridesBack = overridesSentBack(j.step2_pending_defects);
@@ -2811,6 +2872,20 @@ export async function runWaveBjStep2RetryInFreshStep(
         }
         return out;
       };
+      // The keystone statement is asked for once more and never takes a vote: a return that spoils the sheet is not taken.
+      if (onlyKeystoneStatement && j.verdict_ledger && (!ledger || defects.length > 0)) {
+        ledger = j.verdict_ledger;
+        defects = [];
+      } else if (
+        besideKeystoneStatement.length < j.step2_pending_defects.length &&
+        besideKeystoneStatement.every(isWeighFirstFormDefect) &&
+        defects.some(d => !isWeighFirstFormDefect(d))
+      ) {
+        ledger = null;
+      }
+      if (besideKeystoneStatement.length < j.step2_pending_defects.length) {
+        logs.push(...keystoneStatementLogs(cp, ledger || j.verdict_ledger || null, seatCfg, j.role, nowIso));
+      }
       const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d));
       const weighFirstDefects = defects.filter(d => isWeighFirstFormDefect(d));
       if (ledger && nonWeighFirstDefects.length === 0) {
@@ -2940,8 +3015,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       const priorWeighFirstDefects = (j.step2_pending_defects || []).filter(d => isWeighFirstFormDefect(d));
       const effectiveWeighFirstDefects = ledger ? weighFirstDefects : priorWeighFirstDefects;
       const onlyPendingWeighFirst =
-        (j.step2_pending_defects || []).length > 0 &&
-        (j.step2_pending_defects || []).every(d => isWeighFirstFormDefect(d));
+        besideKeystoneStatement.length > 0 && besideKeystoneStatement.every(d => isWeighFirstFormDefect(d));
       const mergedLedger =
         dashCfg.violationStatementsEnabled || unfinishedSheetOn
           ? mergeLedgerPreservingEarlierValidGrades(j.verdict_ledger, ledger)
@@ -4071,6 +4145,7 @@ export async function runSecondJudgingForUnlayeredOutcomes(
           ...dashCfg,
           judgesLayersRuleEnabled: true,
           judgesLeftOutLayersConsequenceEnabled: true,
+          ...keystoneBlockOf(cp),
         });
 
       if (j.second_sheet_parts) {
@@ -11165,6 +11240,7 @@ export async function stagePanelJudgingCall2(
         ...dashCfg,
         ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
         ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
+        ...keystoneBlockOf(cp),
       });
       const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
       if (sheetParts) {
@@ -18689,6 +18765,7 @@ export async function stageAltCure(
             ...altDashCfg,
             ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
             ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
+            ...keystoneBlockOf(cp),
           });
           const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
           if (sheetParts) {

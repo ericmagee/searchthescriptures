@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
@@ -122,6 +123,8 @@ export interface LedgerLinkEntry {
   ground_check?: string;
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
+  /** The keystone statement (`KEYSTONE_STATEMENT_ENABLED`): this side's words beside each printed line, given before the grade. */
+  keystone_lines?: KeystoneEntry[];
 }
 
 export interface LedgerAnswerCheck {
@@ -568,7 +571,7 @@ export interface LedgerDefect {
     | 'MISSING_ITEM';
   reason: string;
   /** Internal routing tag for Phase II A4 send-backs (never printed to judges). */
-  phase2_part?: 'A1' | 'S1' | 'S4' | 'B3';
+  phase2_part?: 'A1' | 'S1' | 'S4' | 'B3' | 'KEYSTONE_STATEMENT';
   /** Draft 11 A4: the line the send-back prints for a B3 defect, in B3's own words. */
   send_line?: string;
 }
@@ -1328,6 +1331,9 @@ export function parseJudgeLedgerJson(
         side,
         status: normStatus(it.status, id, gradeTwice(it)),
         ...(isKs ? { is_keystone: true } : {}),
+        ...(isKs && keystoneStatementEnabled() && Array.isArray(it.keystone_lines)
+          ? { keystone_lines: parseKeystoneEntries(it.keystone_lines) }
+          : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
         ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
       };
@@ -3526,7 +3532,11 @@ export function mergeLedgerPreservingEarlierValidGrades(
     incoming.links,
     x => String(x.id || '').trim().toUpperCase(),
     x => x.status === 'UNREADABLE',
-  );
+  ).map(l => {
+    // The keystone statement is kept when only the grade comes back, and the grade when only the statement does.
+    const lines = [...(incoming.links || []), ...(prior.links || [])].find(x => x.id === l.id && x.keystone_lines?.length)?.keystone_lines;
+    return lines && l.keystone_lines !== lines ? { ...l, keystone_lines: lines } : l;
+  });
   const answer_checks = mergeByKey(
     prior.answer_checks,
     incoming.answer_checks,
