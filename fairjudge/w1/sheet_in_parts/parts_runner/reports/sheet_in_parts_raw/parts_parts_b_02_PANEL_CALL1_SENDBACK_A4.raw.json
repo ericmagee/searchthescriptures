@@ -1,0 +1,30 @@
+{
+  "tag": "parts_parts_b_02_PANEL_CALL1_SENDBACK_A4",
+  "seq": 2,
+  "slot": "parts_b",
+  "cp_key": "ts73",
+  "stage": "PANEL_CALL1_SENDBACK_A4",
+  "seat": "chatgpt",
+  "model": "openai/gpt-6.1-terra",
+  "max_tokens": 64000,
+  "next_call_max_usd": 0.467087,
+  "booked_usd": 0.010421,
+  "cost_source": "rate_table",
+  "projected_total_usd": 0.882572,
+  "messages_sha256_16": "e5ed9f64582361c1",
+  "messages_bytes": 390263,
+  "usage": {
+    "model_key": "gpt-6.1-terra",
+    "prompt_tokens_total": 107786,
+    "uncached_input_tokens": 1907,
+    "cache_read_tokens": 105879,
+    "output_tokens": 644,
+    "reasoning_tokens": 106,
+    "elapsed_ms": 8699,
+    "finish_reason": "stop",
+    "cost_usd": 0.010421
+  },
+  "cumulative_usd": 0.425906,
+  "raw_text": "{\n  \"dashboard_acknowledgment\": [],\n  \"statement\": [\n    {\n      \"side\": \"DEFENDER\",\n      \"point\": \"WEAKEST\",\n      \"id\": \"D3\",\n      \"fault\": \"CIRCULAR\",\n      \"round\": \"CR3\",\n      \"line\": \"[CR3] [L4] [DR2] \\\"the words for Mary's child give the Holy Ghost as source.\\\" Where Scripture tells a conception with God's part and leaves the act untold, the husband named in the verse or its chain is still the man of the conception, as beside Genesis 4:1 (laid whole in this round). Matthew 1:18 to 1:20 tells God's part, names the husband, and leaves the act untold. An untold act is not a withheld one: the only withholding the account states is from the taking to the birth (1:24-25).\",\n      \"passed_over\": \"This is the line challenged by premise 6; it assumes the disputed case fits the proposed pattern.\",\n      \"same_test\": {\n        \"line\": \"[DR3] [L4] A woman who knows no man asks how, and is answered with the Holy Ghost. Matthew finds her with child and gives the same source. David's seed reaches him through her (Link 1). So the child is David's in the flesh and has no man as begetter.\",\n        \"weakens\": \"YES\",\n        \"why\": \"The conclusion relies on Link 1, whose route through Mary depends on the disputed source.\"\n      },\n      \"layers\": {\n        \"l1\": \"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n        \"l2\": \"synerchomai (G4905): \\\"from σύν and ἔρχομαι; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.\\\" Aorist infinitive.\",\n        \"l3\": \"Genesis 21:2 \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\n        \"l4\": \"Sarah's case names Abraham; applying the same paternal conclusion to Matthew assumes the disputed fit.\"\n      }\n    }\n  ]\n}",
+  "at": "2026-12-25T00:36:13.240Z"
+}
