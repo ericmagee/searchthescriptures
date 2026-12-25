@@ -48,6 +48,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_GROUND_QUOTED_ENABLED',
   // A decision whose only ground is that no verse states the point goes back once, for either side.
   'SILENCE_NOT_A_GROUND_ENABLED',
+  // The model that decides writes, beside its layers, how they lead to the decision; a judge states its result too.
+  'DECISION_STATEMENTS_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.

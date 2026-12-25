@@ -61,6 +61,8 @@ export interface SheetPartsState {
   changes: SheetPartChange[];
   notes: string[];
   rulings_asked_ids: string[];
+  /** Asked with the last part (`decision_statements.ts`). */
+  result_statement?: string;
 }
 
 const upper = (v: unknown): string => String(v ?? '').trim().toUpperCase();
@@ -264,6 +266,7 @@ export function takeSheetPartReply(
     concede_answers: addAnswers(state.concede_answers, got.concede_answers, answerLink),
     statement_answers: addAnswers(state.statement_answers, got.statement_answers, statementPoint),
     notes,
+    ...(state.index === state.parts.length - 1 && got.result_statement ? { result_statement: got.result_statement } : {}),
   };
   return lastAsk && state.ask === 'PART' && got.changed
     ? { ...next, ...takeChanges(next, got.changed, checklist, rounds) }
@@ -279,5 +282,6 @@ export function joinSheetParts(state: SheetPartsState, checklist: CanonicalCheck
     links: at([...(checklist.defender_links || []), ...(checklist.challenger_links || [])].map(l => l.id)),
     answer_checks: at((checklist.pressed_verses || []).map(v => v.id)),
     collisions: at((checklist.collisions || []).map(c => c.id)),
+    ...(state.result_statement ? { result_statement: state.result_statement } : {}),
   });
 }

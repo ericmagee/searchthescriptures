@@ -1,3 +1,4 @@
+import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, statementOf } from './decision_statements.ts';
 import { LAYERS_FORM, checkAt, checksWithoutLayers } from './circular_checks.ts';
 import { givesWordOf } from './original_words.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
@@ -67,8 +68,34 @@ export const ENFORCERS_LAYERS_ENDING_CONSEQUENCE =
 export const GRANTS_LAYERS_FORM_LINE =
   'LAYERS: [L1] <verse whole, or NO VERSE and the quoted words of the record with their round tag> | [L2] <word, or NOT LAID> | [L3] <verses whole, or other quoted words of the record with their round tag> | [LINKS] L1: <the link from [L1] to your decision> L2: <the link from [L2] to your decision> L3: <the link from [L3] to your decision> | [L4] <your decision>';
 
-/** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). */
-export function buildLayersSendBackPrompt(ids: string[]): string {
+/** The answers of an enforcer that hold a `statement` beside their layers: an AGREE to a concede. An OVERRIDE has its own form. */
+const needsStatement = (key: string, item: Record<string, unknown>): boolean =>
+  decisionStatementsEnabled() && key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE';
+
+const itemAt = (obj: unknown, id: string): { key: string; item: Record<string, unknown> } | null => {
+  const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
+  const arr = m && obj && typeof obj === 'object' ? (obj as Record<string, unknown>)[m[1]] : null;
+  const item = Array.isArray(arr) ? arr[Number(m![2])] : null;
+  return item && typeof item === 'object' && !Array.isArray(item) ? { key: m![1], item: item as Record<string, unknown> } : null;
+};
+
+/** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). `obj`: the reply, to name a statement left blank. */
+export function buildLayersSendBackPrompt(ids: string[], obj?: unknown): string {
+  const blank = ids.filter(id => {
+    const at = itemAt(obj, id);
+    return Boolean(at && needsStatement(at.key, at.item) && !statementOf(at.item));
+  });
+  const onlyStatement = blank.filter(id => hasValidDecisionLayers(itemAt(obj, id)!.item.layers, true));
+  const noLayers = ids.filter(id => !onlyStatement.includes(id));
+  const statementPart =
+    blank.length > 0
+      ? `These decisions came without their \`statement\`: ${blank.join(', ')}. Give \`statement\` for each, by its ID. ${READER_STATEMENT_RULE}`
+      : '';
+  if (noLayers.length === 0 && statementPart) return `${statementPart} Do not add, change or take back a decision.`;
+  return layersSendBackText(noLayers) + (statementPart ? `\n${statementPart}` : '');
+}
+
+function layersSendBackText(ids: string[]): string {
   return (
     `These decisions came without their layers, or their layers do not meet this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}" The decisions are: ${ids.join(', ')}. ` +
     'Give `layers` for each, by its ID, in the same form, and nothing else. ' +
@@ -310,6 +337,17 @@ const EDITS: Record<ReadersLayersPlace, Array<[string, string]>> = {
   READER_POSTURE: READER_POSTURE_EDITS,
 };
 
+/** The rule and the field `statement` for the answers of `needsStatement`; the prompt unchanged where it asks for none. */
+function withStatementRule(prompt: string, place: ReadersLayersPlace): string {
+  if (place !== 'OVERSIGHT' && place !== 'CENTRAL_ENFORCER') return prompt;
+  const anchor = `${JUDGE_L4_CHECKER_LINE}\n`;
+  const field = `{"id":"D2",${LY},`;
+  if (!prompt.includes(anchor) || !prompt.includes(field)) return prompt;
+  return prompt
+    .replace(anchor, () => `${anchor}In \`concede_answers\`, on AGREE: ${READER_STATEMENT_RULE}\n`)
+    .replace(field, () => `${field}${STATEMENT_FORM},`);
+}
+
 /** Returns the prompt with the rule in, or the prompt unchanged when the switch is off or any anchor is not there exactly once. */
 export function applyReadersLayersRule(
   prompt: string,
@@ -344,6 +382,7 @@ export function applyReadersLayersRule(
     }
     out = out.replace(from, () => to);
   }
+  if (decisionStatementsEnabled()) out = withStatementRule(out, place);
   if (leftOutLayersConsequenceEnabled() && place !== 'READER_POSTURE') {
     const ending =
       place === 'CENTRAL_ENFORCER' || place === 'OVERSIGHT' || place === 'GRANTS'
@@ -787,7 +826,7 @@ export function listDecisionsWithoutLayers(
         !isClass1ByIdx &&
         !isClass1ByNum &&
         key !== 'missed_class1_decisions';
-      if (!hasValidDecisionLayers(r.layers, noVerseAllowed)) missing.push(`${key}[${i}]`);
+      if (!hasValidDecisionLayers(r.layers, noVerseAllowed) || (needsStatement(key, r) && !statementOf(r))) missing.push(`${key}[${i}]`);
       missing.push(...checksWithoutLayers(`${key}[${i}]`, r, l => hasValidDecisionLayers(l, false)));
     });
   }
@@ -835,8 +874,11 @@ export function mergeLayersSendBackReply(
 
   // Extract candidate `layers` keyed by decision ID from supported reply layouts.
   const candById = new Map<string, unknown>();
-  const recordCand = (idRaw: unknown, layersVal: unknown) => {
+  const statementById = new Map<string, string>();
+  const recordCand = (idRaw: unknown, layersVal: unknown, item?: unknown) => {
     const id = String(idRaw || '').trim();
+    const statement = decisionStatementsEnabled() ? statementOf(item ?? layersVal) ?? statementOf({ statement: layersVal, layers: layersVal }) : undefined;
+    if (id && statement && !statementById.has(id)) statementById.set(id, statement);
     if (!id || candById.has(id)) return;
     if (typeof layersVal === 'string' && /^NONE$/i.test(layersVal.trim())) return;
     if (layersVal && typeof layersVal === 'object' && !Array.isArray(layersVal)) {
@@ -848,7 +890,7 @@ export function mergeLayersSendBackReply(
     if (id in sendBackObj) {
       const v = sendBackObj[id];
       if (v && typeof v === 'object' && !Array.isArray(v) && 'layers' in (v as Record<string, unknown>)) {
-        recordCand(id, (v as Record<string, unknown>).layers);
+        recordCand(id, (v as Record<string, unknown>).layers, v);
       } else {
         recordCand(id, v);
       }
@@ -887,7 +929,7 @@ export function mergeLayersSendBackReply(
       const r = it as Record<string, unknown>;
       const explicitId = typeof r.id === 'string' ? r.id.trim() : '';
       if (explicitId) {
-        recordCand(explicitId, r.layers);
+        recordCand(explicitId, r.layers, r);
       }
       const origArr = mergedObj[arrKey];
       const hasExplicitKey =
@@ -898,7 +940,7 @@ export function mergeLayersSendBackReply(
         (typeof r.seat === 'string' && typeof r.item_id === 'string');
       // Positional fallback ONLY when the item carries no explicit identifier and array lengths match 1-to-1.
       if (!hasExplicitKey && Array.isArray(origArr) && arr.length === origArr.length) {
-        recordCand(`${arrKey}[${i}]`, r.layers);
+        recordCand(`${arrKey}[${i}]`, r.layers, r);
       }
       // Match by step1_idx, num, flag_id, id, or seat+item_id against original items
       if (Array.isArray(origArr)) {
@@ -918,7 +960,7 @@ export function mergeLayersSendBackReply(
               r.seat === o.seat &&
               r.item_id === o.item_id);
           if (matched) {
-            recordCand(`${arrKey}[${oi}]`, r.layers);
+            recordCand(`${arrKey}[${oi}]`, r.layers, r);
           }
         }
       }
@@ -936,6 +978,14 @@ export function mergeLayersSendBackReply(
 
   for (const id of missingIds) {
     const cand = candById.get(id);
+    const at = itemAt(mergedObj, id);
+    if (at && needsStatement(at.key, at.item) && !statementOf(at.item) && statementById.has(id)) {
+      at.item.statement = statementById.get(id);
+      if (hasValidDecisionLayers(at.item.layers, true)) {
+        filledIds.push(id);
+        continue;
+      }
+    }
     if (!cand) continue;
     const check = checkAt(mergedObj, id);
     if (check) {

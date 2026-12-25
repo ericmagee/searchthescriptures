@@ -6669,7 +6669,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       for (const ca of answers || []) {
         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
         const ly = ca.layers
-          ? ` | [L1] ${ca.layers.l1 || missingLayerMark()} | [L2] ${ca.layers.l2 || missingLayerMark()} | [L3] ${ca.layers.l3 || missingLayerMark()} | [L4] ${ca.layers.l4 || missingLayerMark()}`
+          ? ` | [L1] ${ca.layers.l1 || missingLayerMark()} | [L2] ${ca.layers.l2 || missingLayerMark()} | [L3] ${ca.layers.l3 || missingLayerMark()} | [L4] ${ca.layers.l4 || missingLayerMark()}${ca.layers.statement ? ` | STATEMENT: ${ca.layers.statement}` : ''}`
           : '';
         const came = formatOverrideOutcome(ca);
         outLines.push(`- LINK ${ca.id}: ${ca.answer}${came ? ` | ${came}` : ''}${quotedLines}${ly}`);
@@ -6828,6 +6828,7 @@ function formatReaderFourLayersOneLine(ly: FourLayers): string {
   ];
   if (ly.links) parts.push(`[LINKS] ${ly.links}`);
   parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
+  if (ly.statement) parts.push(`STATEMENT: ${ly.statement}`);
   return parts.join(' | ');
 }
 
