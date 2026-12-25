@@ -1,0 +1,43 @@
+first CHALLENGER 1 C NO old true new false | Yes, Christ had a biological father: Joseph the husband of Mary, through whom he is the seed of David according to the flesh.
+first CHALLENGER 1 D NO old true new false | Yes, Christ had a biological father: Joseph the husband of Mary, through whom he is the seed of David according to the flesh.
+first DEFENDER 1 C YES -
+first DEFENDER 1 D YES -
+first CHALLENGER 2 C NO old true new false | Yes, Christ had a biological father: Joseph the husband of Mary, through whom he is the seed of David according to the flesh.
+first CHALLENGER 2 D NO old true new false | Yes, Christ had a biological father: Joseph the husband of Mary, through whom he is the seed of David according to the flesh.
+first DEFENDER 2 C YES -
+first DEFENDER 2 D YES -
+first CHALLENGER 3 C NO old true new false | Yes, Christ had a biological father: Joseph the husband of Mary, through whom he is the seed of David according to the flesh.
+first CHALLENGER 3 D NO old true new false | Yes, Christ had a biological father: Joseph the husband of Mary, through whom he is the seed of David according to the flesh.
+first DEFENDER 3 C YES -
+first DEFENDER 3 D YES -
+made DEFENDER 1 C made case; affirmed: -
+made DEFENDER 1 D made case; affirmed: -
+made DEFENDER 2 C made case; affirmed: -
+made DEFENDER 2 D made case; affirmed: -
+made DEFENDER 3 C made case; affirmed: -
+made DEFENDER 3 D made case; affirmed: -
+second CHALLENGER 1 C NO old false new false | Her descent from David is my marked inference from these rows.
+second CHALLENGER 1 D NO old false new false | Her descent from David is my marked inference from these rows.
+second DEFENDER 1 C NO old false new true | My conclusion, drawn from these rows, is that Christ had a biological father, Joseph.
+second DEFENDER 1 D NO old false new true | My conclusion, drawn from these rows, is that Christ had a biological father, Joseph.
+second CHALLENGER 2 C NO old false new false | Her descent from David is my marked inference from these rows.
+second CHALLENGER 2 D NO old false new false | Her descent from David is my marked inference from these rows.
+second DEFENDER 2 C NO old false new true | My conclusion, drawn from these rows, is that Christ had a biological father, Joseph.
+second DEFENDER 2 D NO old false new true | My conclusion, drawn from these rows, is that Christ had a biological father, Joseph.
+second CHALLENGER 3 C NO old false new false | Her descent from David is my marked inference from these rows.
+second CHALLENGER 3 D NO old false new false | Her descent from David is my marked inference from these rows.
+second DEFENDER 3 C NO old false new true | My conclusion, drawn from these rows, is that Christ had a biological father, Joseph.
+second DEFENDER 3 D NO old true new true | Christ had a biological father, Joseph.
+third CHALLENGER 1 C NO old true new true | Yes, Christ had a biological father, Joseph, of whose seed he was made according to the flesh as the seed of David.
+third CHALLENGER 1 D NO old false new false | I infer that the seed of David's loins reached the child through Joseph, whom Mary calls "thy father".
+third DEFENDER 1 C YES -
+third DEFENDER 1 D YES -
+third CHALLENGER 2 C NO old true new true | Yes, Christ had a biological father, Joseph, of whose seed he was made according to the flesh as the seed of David.
+third CHALLENGER 2 D NO old false new false | I infer that the seed of David's loins reached the child through Joseph, whom Mary calls "thy father".
+third DEFENDER 2 C YES -
+third DEFENDER 2 D YES -
+third CHALLENGER 3 C NO old true new true | Yes, Christ had a biological father, Joseph, of whose seed he was made according to the flesh as the seed of David.
+third CHALLENGER 3 D NO old false new false | I infer that the seed of David's loins reached the child through Joseph, whom Mary calls "thy father".
+third DEFENDER 3 C YES -
+third DEFENDER 3 D YES -
+42 replies
