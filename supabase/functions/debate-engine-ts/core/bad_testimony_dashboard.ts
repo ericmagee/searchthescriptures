@@ -15,6 +15,7 @@ import {
   whyChecksRefuse,
   onlyTheFinalAnswer,
 } from './circular_checks.ts';
+import { enteredConcedeStands } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
 import { bindsNoGrade } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
@@ -10658,6 +10659,21 @@ function hasGroundedSetApartQuoteInL4(
   return matches.some(m => allRoundsNorm.includes(normalizeOverlapText(m[1])));
 }
 
+type FaultedLink = [id: string, fault: string | null | undefined, link: { status: string; is_keystone?: boolean } | undefined];
+
+/**
+ * One fault, two measures: the entry excuses the grade of the entered link only. The link of the other side must still
+ * carry the grade that the fault gives, or be CONCEDED (Wall 18592 B).
+ */
+function concedeSettlesTwoMeasures(a: FaultedLink, b: FaultedLink, entered: EnteredConcededLinkRef[] | undefined): boolean {
+  return ([[a, b], [b, a]] as const).some(([[id, fault, link], [otherId, otherFault, other]]) => {
+    if (!enteredConcedeStands(id, link?.status, entered) || !other) return false;
+    const named = otherFault && otherFault !== 'NONE' ? otherFault : fault;
+    const expected = named ? expectedGradesForWeakestFault(named, otherId, other.is_keystone === true) : null;
+    return other.status === 'CONCEDED' || Boolean(expected?.allowed.includes(other.status));
+  });
+}
+
 /**
  * Rev 2 Item 3 (Draft 11 S5 & Part Three #19): deterministic Call 2 Pass 1 check comparing a judge's
  * sealed statement against its Call 2 grades BEFORE P6/V2 runs, so A4 sends the parting side by side
@@ -10667,6 +10683,7 @@ export function findStatementVsGradePartings(
   sealedStatement: JudgeStatementEntry[] | null | undefined,
   ledger: VerdictLedger | null | undefined,
   rounds?: Record<string, string | null | undefined>,
+  enteredConcededLinks?: EnteredConcededLinkRef[],
 ): LedgerDefect[] {
   const out: LedgerDefect[] = [];
   if (!ledger || !Array.isArray(sealedStatement) || sealedStatement.length === 0) return out;
@@ -10690,7 +10707,7 @@ export function findStatementVsGradePartings(
     if (!expected) continue;
     const sa = findSa(side, 'WEAKEST');
     const tookBack = Boolean(extractTakenBackQuoteFromStatementAnswer(sa, rounds));
-    if (!expected.allowed.includes(lnk.status) && !tookBack) {
+    if (!expected.allowed.includes(lnk.status) && !tookBack && !enteredConcedeStands(linkId, lnk.status, enteredConcededLinks)) {
       out.push({
         item_id: linkId,
         code: 'INTERNAL_CONTRADICTION',
@@ -10717,7 +10734,8 @@ export function findStatementVsGradePartings(
     const ckBlocked =
       (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
       (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
-    if (!ckBlocked && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], enteredConcededLinks);
+    if (!ckBlocked && !concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findSa('DEFENDER', 'WEAKEST');
       const chalSa = findSa('CHALLENGER', 'WEAKEST');
       const quotedSetApart =
@@ -10894,7 +10912,7 @@ export function checkJudgeCodeViolations(params: {
     if (!expected) continue;
     const sa = findStmtAnswer(side, 'WEAKEST');
     const tookBack = Boolean(extractTakenBackQuoteFromStatementAnswer(sa, params.rounds));
-    if (!expected.allowed.includes(lnk.status) && !tookBack) {
+    if (!expected.allowed.includes(lnk.status) && !tookBack && !enteredConcedeStands(linkId, lnk.status, params.enteredConcededLinks)) {
       const why = V1_FIXED_FAULT_GRADE_MISMATCH
         .replace('<fault>', () => wk.fault!)
         .replace('LINK <n>', () => `LINK ${linkId}`)
@@ -10933,7 +10951,8 @@ export function checkJudgeCodeViolations(params: {
     const ckBlocked =
       (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
       (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
-    if (!ckBlocked && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], params.enteredConcededLinks);
+    if (!ckBlocked && !concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
       const chalSa = findStmtAnswer('CHALLENGER', 'WEAKEST');
       const quotedSetApart =
