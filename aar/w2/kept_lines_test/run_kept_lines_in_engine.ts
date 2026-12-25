@@ -3,8 +3,8 @@
  * PAID TEST, SECOND: THE KEPT LINES AS THE ENGINE ASKS THEM (Wall 18780 D). It calls the engine's own step after Round 4
  * (runOrder7AfterRound4) on stored debates: the two readers of the kept lines, the live sort of their facts, and the
  * live keystone question with the lines that the build adds. Both sides are asked alike.
- * Debates: third (cases a, b), first (c, d), second (f), made (g). The Challenger of the second debate is no case: code
- * answers its calls NO, free.
+ * Debates: third (cases a, b), first (c, d), second (f, h), made (g). Case h, the plain Challenger of the second debate,
+ * affirms the needed fact in its last round (Wall 18789 C).
  *
  *   --wt <dir>            the engine worktree
  *   --walk                free: the kept lines questions are answered with the stored replies of the first test (raw/)
@@ -71,7 +71,7 @@ type Side = 'DEFENDER' | 'CHALLENGER';
 const DEBATES: Record<string, { cases: Partial<Record<Side, string>>; topic: string; input: () => any }> = {
   third: { cases: { DEFENDER: 'kl-a', CHALLENGER: 'kl-b' }, topic: TOPIC, input: () => unzip('../circular_checks_test/inputs/third_debate.json.gz') },
   first: { cases: { DEFENDER: 'kl-c', CHALLENGER: 'kl-d' }, topic: TOPIC, input: () => unzip('../circular_checks_test/inputs/first_debate.json.gz') },
-  second: { cases: { DEFENDER: 'kl-f' }, topic: TOPIC, input: () => unzip('../break_rule_test/inputs/second_debate.json.gz').cp },
+  second: { cases: { DEFENDER: 'kl-f', CHALLENGER: 'kl-h' }, topic: TOPIC, input: () => unzip('../break_rule_test/inputs/second_debate.json.gz').cp },
   // The engine finds a keystone only in a declared chain, so the made case is set in that form, with its two rows as links 1 and 2.
   made: {
     cases: { DEFENDER: 'kl-g' }, topic: caseG.topic,
@@ -113,7 +113,9 @@ const db = {
 const OUT = path.join(HERE, 'raw_in_engine');
 const LAYERS = { l1: 'Romans 1:3 "made of the seed of David"', l2: 'NOT LAID', l3: 'Luke 1:34 "seeing I know not a man?"; Matthew 1:20; Acts 2:30', links: { l1: 'made for the walk', l3: 'made for the walk' }, l4: 'made for the walk, no answer' };
 const NO_KEPT = JSON.stringify({ needs: 'NO', fact: 'NONE', person: 'NONE', of: 'NONE', statements: [], rows: [], affirmed: { round: 'NONE', words: 'NONE' }, layers: LAYERS });
-const storedReply = (id: string, letter: string): string => readJson(path.join(HERE, `raw/${id}_${letter}_t1_a1.raw.json`)).raw_text;
+/** Case h was not in the first test: on the walk its readers say NO and copy the sentence, whose place code then checks. */
+const H = 'So the human line by which David\'s seed comes to his flesh is hers.';
+const storedReply = (id: string, letter: string): string => id === 'kl-h' ? JSON.stringify({ ...JSON.parse(NO_KEPT), affirmed: { round: 'DR4', words: H } }) : readJson(path.join(HERE, `raw/${id}_${letter}_t1_a1.raw.json`)).raw_text;
 /** The words of the stored statements: on the walk alone, both readers are made to grant these lines, so that the entry is walked. */
 const keptWords = (id: string): string[] => ['C', 'D'].flatMap(l => JSON.parse(storedReply(id, l)).statements.map((s: any) => String(s.words)));
 const numbered = (text: string) => [...text.matchAll(/^(\d+)\. \[((?:CR|DR)[1-4])\] "(.*)"$/gm)].map(m => ({ num: Number(m[1]), round: m[2], line: m[3] }));
