@@ -122,7 +122,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const unfooted = (reason: string) => faults({ status: 'UNFOOTED_L4', reason });
       assert.deepEqual(unfooted('INTEGRITY fails: "that which is born of the Spirit is spirit" speaks of the new birth.'), []);
       assert.equal(unfooted('INTEGRITY fails: the rows do not bear on it.').length, 1);
-      assert.deepEqual(unfooted(`The step is circular: "${L1.split('"')[1]}" takes the answer as given.`), []);
+      assert.deepEqual(unfooted(`The step is circular: "${L1.split('"')[1]}" takes the answer as given.`).map(d => d.code), ['CIRCULAR_GROUND_NOT_QUOTED'], 'a verse alone is no ground');
       assert.equal(unfooted('No verse states it.').length, 1);
     }));
 

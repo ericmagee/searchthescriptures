@@ -5,6 +5,7 @@
  */
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import { LAYERS_STRUCTURE_RULE, namesOriginalWord, numbersNamed } from './original_words.ts';
+import { namesCircularStep } from './circular_ground.ts';
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { blocksOfLink, blocksOfSide, layerText, loose, OPPONENTS_WORDS, ownLinksNamed, plainLine, quotationsOf, quotationStandsIn, roundsOf, underTags, versesOf, wordCount } from './side_blocks.ts';
 import type { Block, Rounds } from './side_blocks.ts';
@@ -416,7 +417,7 @@ export function integrityLacks(entry: LedgerLinkEntry, rounds: Rounds, link: Can
     numbersNamed(part).some(n => numbersNamed(text).includes(n));
   if (!structure && !integrity) {
     // The ground of a circular step is read in circular_ground.ts.
-    if (/\bcircular/i.test(reason)) return [];
+    if (namesCircularStep(reason)) return [];
     return [lack('the `reason` for UNFOOTED_L4 names neither STRUCTURE, nor INTEGRITY, nor a circular step')];
   }
   const out: Array<ReturnType<typeof lack>> = [];

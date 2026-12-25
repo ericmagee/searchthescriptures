@@ -2281,7 +2281,7 @@ export function validateJudgeStatement(
           }
         } else if (e.fault === 'CIRCULAR' && circularGroundQuoted()) {
           delete e.ground_check;
-          if (!statementGroundQuoted(e, rounds, opts?.checklist)) {
+          if (!statementGroundQuoted(e, rounds, opts?.checklist, kjvCheckFn)) {
             e.ground_check = NO_GROUND_QUOTED;
             defects.push({
               slot: slotKey,
@@ -3399,7 +3399,9 @@ export function validateJudgeLedger(
   }
 
   if (dataIntegrityEnabled()) defects.push(...validateDataIntegrity(ledger.links || [], rounds, checklist));
-  if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, dataIntegrityEnabled()));
+  if (circularGroundQuoted()) {
+    defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn, dataIntegrityEnabled()));
+  }
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
   for (const ac of ledger.answer_checks || []) {

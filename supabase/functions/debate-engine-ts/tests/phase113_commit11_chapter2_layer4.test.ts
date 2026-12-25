@@ -42,6 +42,9 @@ import {
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5,
 } from '../prompts/panel_prompts.ts';
+
+// Ground (a) is compared here with the whole stored rule; the words that ask for a quoted ground under (b) have their own test (phase155).
+delete process.env.CIRCULAR_GROUND_QUOTED_ENABLED;
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
 
