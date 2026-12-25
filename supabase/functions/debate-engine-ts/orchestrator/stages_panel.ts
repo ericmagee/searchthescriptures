@@ -23,6 +23,7 @@ import {
   mergeLastWordsReply,
   type LastWordsTable,
 } from '../core/last_words.ts';
+import { NO_GROUND_QUOTED } from '../core/circular_ground.ts';
 import { noSentenceNote, parseReconShown, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
 import { WITHDRAWN_ANSWER_MARKS, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { formatKeystoneLines, keystoneFaults, keystoneLines, keystoneStatementEnabled } from '../core/keystone_statement.ts';
@@ -6233,7 +6234,7 @@ export async function runWaveBjReconPhaseForOutcomes(
       const phase2Notice = isPhase2JudgesActive(
         resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard),
       );
-      const prints = reconPrints(cp.rounds, cp.canonical_checklist, diffs);
+      const prints = reconPrints(cp.rounds, cp.canonical_checklist, diffs, j.verdict_ledger!.links.filter(l => l.ground_check === NO_GROUND_QUOTED).map(l => l.id));
       const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm, phase2Notice, undefined, {
         defense: j.derived_outcome?.defense_standing || j.defense_standing,
         challenge: j.derived_outcome?.challenge_standing || j.challenge_standing,

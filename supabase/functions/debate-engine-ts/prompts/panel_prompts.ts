@@ -15,7 +15,7 @@ import {
   lastWordsCheckEnabled,
   type LastWordsTable,
 } from '../core/last_words.ts';
-import { formatReconPrints, RECON_SHOWN_WORDS, reconShownForms, type ReconPrint } from '../core/recon_shown.ts';
+import { formatReconPrints, LIFT_WORDS, RECON_SHOWN_WORDS, reconShownForms, type ReconPrint } from '../core/recon_shown.ts';
 import { WITHDRAWN_ANSWER_MARKS, WITHDRAWN_ANSWER_REPLY, type AskedWithdrawnAnswer } from '../core/withdrawn_answer.ts';
 import {
   JUDGE_L4_MAX_CHARS_RULE,
@@ -2395,7 +2395,7 @@ export function buildReconsiderationUserPrompt(
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     ...(prints.length > 0
-      ? [RECON_SHOWN_WORDS, reconShownForms(prints)]
+      ? [RECON_SHOWN_WORDS, ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
       : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).']),
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',

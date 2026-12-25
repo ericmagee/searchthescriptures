@@ -9,10 +9,11 @@ import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 
 type Rounds = Record<string, string | null | undefined>;
 
-export function reconShownEnabled(): boolean {
-  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-  return /^(?:1|true|yes|on)$/i.test(String(env?.RECON_ANSWERS_SHOWN_ENABLED ?? '').trim());
-}
+const isOn = (name: string): boolean =>
+  /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name] ?? '').trim());
+export const reconShownEnabled = (): boolean => isOn('RECON_ANSWERS_SHOWN_ENABLED');
+/** A judge lifts CONCEDED or UNFOOTED_L4 only with that side's own words (Wall 19150 A). It works on the page above. */
+export const liftNeedsQuoteEnabled = (): boolean => isOn('LIFT_NEEDS_QUOTE_ENABLED');
 
 /** Word for word from Walls 19052 and 19055 B 1. It stands in place of the page's line on HOLD. */
 export const RECON_SHOWN_WORDS = `ACCEPT and HOLD are shown in the same way, from the words printed under the item.
@@ -22,6 +23,10 @@ UNFOOTED_L4: quote each lower layer shown in the block, and the link the side gi
 CONCEDED, or a change away from it: quote the side's own words, with the round, that give the link up, or that still hold it.
 A broken link: quote the side's whole answer at the pressed verse, and for each step of it the words of the verse, with its meaning as shown in the rounds, that the step cannot agree with. A step left unmet makes the collision UNDERDETERMINED at most.
 NEVER grade "MISSES" or a collision break by treating the opposing side's contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.`;
+
+/** Word for word from Wall 19150 A; the second sentence stands signed in Commitment 2. */
+export const LIFT_WORDS =
+  "To change CONCEDED or UNFOOTED_L4 to STANDS, quote that side's own words that carry the Round 1 sentence without the part it dropped, or that answer the fault you named. Without them your earlier grade stands. A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact.";
 
 type Kind = 'link' | 'answer_check' | 'collision';
 interface Asked {
@@ -35,6 +40,8 @@ export interface ReconPrint extends Asked {
   sides: LedgerSide[];
   means: Array<{ side: LedgerSide; verse: string; text: string }>;
   blocks: Array<{ side: LedgerSide; round: string; text: string }>;
+  /** To STANDS from CONCEDED or UNFOOTED_L4: that side's own words are asked for. */
+  lift: boolean;
 }
 
 const refsOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => r.key);
@@ -108,12 +115,14 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
 }
 
 /** What stands under each item of the page. */
-export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null | undefined, asked: Asked[]): ReconPrint[] {
+export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null | undefined, asked: Asked[], noGround: string[] = []): ReconPrint[] {
   if (!reconShownEnabled() || !checklist) return [];
   return asked.map(({ item_id, kind, judge_grade, enforcer_grade }) => {
     const item = { item_id, kind, judge_grade, enforcer_grade };
     if (kind === 'link') {
-      return { ...item, sides: [/^D/i.test(item_id) ? 'DEFENDER' as const : 'CHALLENGER' as const], means: [], blocks: linkBlocks(rounds, checklist, item_id) };
+      // A strike without its ground (NO GROUND QUOTED) binds no grade, so nothing has to answer it.
+      const lift = liftNeedsQuoteEnabled() && /^(?:CONCEDED|UNFOOTED_L4)$/.test(upper(judge_grade)) && upper(enforcer_grade) === 'STANDS' && !noGround.some(id => upper(id) === upper(item_id));
+      return { ...item, lift, sides: [/^D/i.test(item_id) ? 'DEFENDER' as const : 'CHALLENGER' as const], means: [], blocks: linkBlocks(rounds, checklist, item_id) };
     }
     let sides: LedgerSide[] = [];
     let verses: string[] = [];
@@ -143,7 +152,7 @@ export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null
         }
       }
     }
-    return { ...item, sides, means, blocks };
+    return { ...item, lift: false, sides, means, blocks };
   });
 }
 
@@ -229,7 +238,7 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
         else if (!given.some(s => NO_LINK.test(s.link || '') || stands(s.link || '', own))) faults.add(`the link from [${layer}] to the step is not quoted, and NO LINK is not written`);
       }
     }
-    if (grades.includes('CONCEDED')) {
+    if (grades.includes('CONCEDED') || (p.lift && grade === 'STANDS')) {
       const said = [1, 2, 3, 4].map(n => String(rounds[`${prefix(p.sides[0])}${n}`] || ''));
       if (!at(/OWN/i).some(s => stands(s.words || '', said))) faults.add("the side's own words are not quoted");
     }
