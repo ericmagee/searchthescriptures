@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og03_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "627f28ddb2761e1e",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Challenger's own answer that Christ's Davidic flesh came from Mary, plus the unstated link that this makes Mary Davidic.\",\"other\":\"NO LONGER LEADS — Acts 2:30 says “of the fruit of his loins, according to the flesh”; Matthew 1:18 says Mary was “found with child of the Holy Ghost.” Neither identifies Mary's descent, and the other answer assigns Davidic house to Joseph.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs: “the loin (externally), i.e. the hip; internally (by extension) procreative power.”\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\\nGalatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"Acts names Christ as from David's loins according to the flesh, but does not say Mary is of David's house.\",\"l2\":\"“Loins” can refer to procreative power; the gloss does not connect that lineage to Mary.\",\"l3\":\"Matthew identifies Mary as mother and says she was with child of the Holy Ghost; Galatians says “made of a woman.” Neither gives Mary's ancestry.\"},\"l4\":\"NOT SHOWN: no row links David's lineage to Mary; the needed link comes from outside the rows.\"}}",
+  "usage": {
+    "prompt_tokens": 11469,
+    "completion_tokens": 2198,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002246,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:49:44.749Z"
+}

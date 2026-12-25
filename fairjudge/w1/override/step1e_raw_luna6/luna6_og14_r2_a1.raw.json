@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og14_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "d63bdf866fb7f8e6",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — John 1:45 says “Jesus of Nazareth, the son of Joseph”; Luke 1:27 says Joseph was “of the house of David.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"υἱός (G5207), “son”: used widely of immediate, remote or figurative kinship; glosses include “child, foal, son.”\",\"l3\":\"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\\nLuke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Luke 3:23 qualifies its son-of-Joseph wording as supposed; the fact here is what Philip called Jesus, not biological paternity.\",\"l2\":\"The gloss does not make the reported words a claim of biological fatherhood.\",\"l3\":\"John 1:45 states Philip called Jesus the son of Joseph; Luke 1:27 states Joseph was of David’s house.\"},\"l4\":\"SHOWN: the rows directly state both parts of the fact, which remain their words under the other side’s answer.\"}}",
+  "usage": {
+    "prompt_tokens": 8954,
+    "completion_tokens": 1350,
+    "cached_tokens": 8951,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00072,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:57:58.964Z"
+}

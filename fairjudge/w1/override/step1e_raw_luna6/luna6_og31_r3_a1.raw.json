@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og31_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "1ed8d03cdaa232b7",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: “Methuselah lived after he begat Lamech seven hundred eighty and two years”; “Lamech lived an hundred eighty and two years, and begat a son”; “he called his name Noah”; “Noah was five hundred years old.” Those words place Noah’s 500th year 682 years after Lamech’s birth, within Methuselah’s stated 782 years after it.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 5:27: “And all the days of Methuselah were nine hundred and sixty and nine years: and he died.”\",\"l2\":\"H8141 שָׁנָה shâneh: “a year (as a revolution of time)”\",\"l3\":\"Genesis 5:26: “And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]” Genesis 5:28: “And Lamech lived an hundred eighty and two years, and begat a son:” Genesis 5:29: “And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]” Genesis 5:32: “And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.”\",\"links\":{\"l1\":\"It states Methuselah’s lifespan and death; it does not itself place Noah at age five hundred.\",\"l2\":\"The year gloss makes the stated time spans comparable.\",\"l3\":\"The rows place Noah’s 500th year 682 years after Lamech’s birth, within Methuselah’s 782 years after it.\",\"l4\":\"SHOWN: 182 + 500 = 682 years after Lamech’s birth, within Methuselah’s 782 years after it.\"}}}",
+  "usage": {
+    "prompt_tokens": 10468,
+    "completion_tokens": 3434,
+    "cached_tokens": 10465,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00177,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:13:33.113Z"
+}

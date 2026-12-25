@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og22_r1_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "078631f99af46958",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G3756 οὐ (ouk): “no or not” — the verse’s negation in “knew her not.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"This is the verse named in the line; the line reports the Challenger's use of it.\",\"l2\":\"“Not” is the verse's claim, but the line says the Challenger lays it and gives the Defender's answer from Matthew 1:18 and 1:24; it does not grant that claim.\",\"l3\":\"There is no other row to weigh for the LINE ground.\"},\"l4\":\"SHOWN: the line reports the Challenger's use of Matthew 1:25 and answers from Matthew 1:18 and 1:24; it does not affirm Matthew 1:25.\"}}",
+  "usage": {
+    "prompt_tokens": 5174,
+    "completion_tokens": 1040,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001037,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:05:47.703Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og02_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "bdb0c080785440bb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — “fear not to take unto thee Mary thy wife” calls her his wife before the taking, regardless of either side’s answer to the topic.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"G1135 γυνή gynḗ: “a woman; specially a wife.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The angel addresses Joseph and calls Mary “thy wife” before telling him to take her.\",\"l2\":\"The supplied gloss gives γυνή the sense “wife,” supporting the stated relation.\",\"l3\":\"No other row is supplied or needed.\"},\"l4\":\"SHOWN: the verse and the supplied gloss support the inference that Joseph knew her as his wife before taking her.\"}}",
+  "usage": {
+    "prompt_tokens": 7199,
+    "completion_tokens": 2297,
+    "cached_tokens": 7196,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001185,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:49:27.649Z"
+}

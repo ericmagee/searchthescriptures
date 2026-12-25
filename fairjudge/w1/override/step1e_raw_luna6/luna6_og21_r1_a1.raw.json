@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og21_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "6538fc49122b842b",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"\\\"father\\\" — G3962 πατήρ patḗr: “father, parent.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line explicitly says it accepts John 6:42 as quoted.\",\"l2\":\"The line disputes what the people's words settle about begetting, not the verse's statement that they said they knew his father and mother.\",\"l3\":\"There is no other row to weigh.\"},\"l4\":\"NOT SHOWN: the line accepts the verse and contests only what the people's words establish.\"}}",
+  "usage": {
+    "prompt_tokens": 5811,
+    "completion_tokens": 1623,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001393,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:05:06.747Z"
+}

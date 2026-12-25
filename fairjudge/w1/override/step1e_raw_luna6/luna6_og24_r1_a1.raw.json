@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og24_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "478f540c07c0a604",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"νομίζω nomízō: \\\"suppose, think, be wont.\\\"\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line names Luke 3:23 as the Challenger's row and says it does not grant that row.\",\"l2\":\"The gloss identifies the verse's wording as supposing; the line does not say it grants that supposing.\",\"l3\":\"No other row is offered as the ground; the line instead says it rests on Luke 2:48 and Luke 2:4.\"},\"l4\":\"SHOWN: the whole line declines the Challenger's Luke 3:23 row and does not grant that verse.\"}}",
+  "usage": {
+    "prompt_tokens": 4858,
+    "completion_tokens": 1247,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001109,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:07:07.418Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og13_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "7635387185166821",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Challenger's own answer: Christ is of David's seed according to the flesh; that flesh came of his mother Mary; she conceived of the Holy Ghost while still a virgin, before she and Joseph came together.\",\"other\":\"NO LONGER LEADS — Acts 2:30 gives Christ's Davidic descent, while Matthew 1:18 says Mary was found with child of the Holy Ghost before they came together; with the other side's answer that Joseph was Christ's father according to the flesh, these rows do not lead to Mary's Davidic descent.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs: \\\"the loin (externally), i.e. the hip; internally (by extension) procreative power\\\"\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Acts identifies Christ's fleshly descent from David's loins, but does not identify Mary as the line of descent.\",\"l2\":\"The gloss permits a procreative descent reading; it does not say that Mary is of David's house.\",\"l3\":\"These rows identify the woman, Mary's womb, and the Holy Ghost conception; none states Mary's Davidic descent.\",\"l4\":\"NOT SHOWN: no row leads to Mary's Davidic descent without the Challenger's own answer supplying the needed link.\"},\"l4\":\"NOT SHOWN: the rows identify Christ's Davidic descent and Mary as his mother, not Mary as David's descendant.\"}}",
+  "usage": {
+    "prompt_tokens": 13086,
+    "completion_tokens": 1856,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002237,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:56:57.338Z"
+}

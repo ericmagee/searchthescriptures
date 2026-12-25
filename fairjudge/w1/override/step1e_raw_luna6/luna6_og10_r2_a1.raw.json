@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og10_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "945ab9df02a2c94d",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Challenger's own answer: “Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.”\",\"other\":\"NO LONGER LEADS — Acts 2:30's row link says it “does not identify Joseph as the route”; Matthew 1:18 and 1:23 describe Mary's conception and virginity, but none states that Mary is of David's house.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"“loins” — G3751 ὀσφῦς osphŷs: “the loin (externally), i.e. the hip; internally (by extension) procreative power”; noun, genitive, singular, feminine.\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"Acts connects David's loins to Christ's flesh, but does not name Mary as the line of descent.\",\"l2\":\"“Loins” can indicate procreative descent; the verse does not identify Mary as the descendant or route.\",\"l3\":\"These verses place Mary in the conception and say Christ was made of a woman; none gives Mary's descent from David.\",\"l4\":\"NOT SHOWN: only the Challenger's answer bridges Christ's Davidic descent to Mary.\"}}}",
+  "usage": {
+    "prompt_tokens": 13463,
+    "completion_tokens": 2788,
+    "cached_tokens": 13460,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001462,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:55:17.955Z"
+}

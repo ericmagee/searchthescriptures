@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og04_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "9ea808b3586f4e34",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS; Luke 1:36 row: “thy cousin Elisabeth”; Luke 1:5 row: “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"Mary — G3137 Μαρία María: “Maria or Mariam (i.e. Mirjam), the name of six Christian females:-- Mary.”\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\" Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"Names Mary, the person addressed as “thy” in the Luke 1:36 row.\",\"l2\":\"The gloss identifies the name Mary in Luke 1:27.\",\"l3\":\"Luke 1:36 calls Elisabeth Mary's cousin; Luke 1:5 says Elisabeth was of Aaron's daughters.\",\"l4\":\"SHOWN: the rows state both the cousin relation and Elisabeth's Aaron descent.\"},\"l4\":\"SHOWN: both rows directly establish the cousin relation and Elisabeth’s descent from Aaron.\"}}",
+  "usage": {
+    "prompt_tokens": 9487,
+    "completion_tokens": 1534,
+    "cached_tokens": 9484,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000815,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:50:52.744Z"
+}

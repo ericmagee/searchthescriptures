@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og14_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "d63bdf866fb7f8e6",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 1:45 says “Jesus of Nazareth, the son of Joseph”; Luke 1:27 says Joseph was “of the house of David.” These words still lead to the stated fact under the other side’s answer.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: “And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,”\",\"l2\":\"“supposed” — G3543 νομίζω nomízō: “properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont.”\",\"l3\":\"John 1:45: “Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.” Luke 1:27: “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\"links\":{\"l1\":\"The affirmed verse itself qualifies the son-of-Joseph description as “as was supposed.”\",\"l2\":\"The gloss connects “supposed” with deeming or regarding; it does not make that description a biological claim.\",\"l3\":\"John states Philip said “the son of Joseph”; Luke states Joseph was “of the house of David.”\"},\"l4\":\"SHOWN: the rows directly state both clauses of the fact; this does not establish biological fatherhood.\"}}",
+  "usage": {
+    "prompt_tokens": 8954,
+    "completion_tokens": 2185,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001988,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:57:47.334Z"
+}

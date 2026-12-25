@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og06_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "9acb54cd7e363242",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 says Mary was “espoused to a man whose name was Joseph”; Luke 1:34 records Mary saying, “I know not a man.” Those words still state the fact even with the other side's answer supposed.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.”\",\"l2\":\"“knew” — G1097 γινώσκω ginṓskō: “to ‘know’ (absolutely) in a great variety of applications and with many implications”; glosses include “allow, be aware of, feel, know, perceived, be resolved, can speak, be sure, understand.”\",\"l3\":\"Luke 1:27: “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.” Luke 1:34: “Then said Mary unto the angel, How shall this be, seeing I know not a man?”\",\"links\":{\"l1\":\"Matthew 1:25 is the affirmed verse; it does not establish either part of the ROWS fact.\",\"l2\":\"The gloss is for Matthew 1:25; it is not needed to establish what the Luke rows state.\",\"l3\":\"Luke 1:27 directly states Mary was espoused to Joseph; Luke 1:34 directly records Mary saying she knew not a man.\"},\"l4\":\"SHOWN: The two rows directly state the respective parts of the fact; the other answer does not change their words.\"}}",
+  "usage": {
+    "prompt_tokens": 8057,
+    "completion_tokens": 2656,
+    "cached_tokens": 8054,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001369,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:52:09.612Z"
+}

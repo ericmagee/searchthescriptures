@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og11_r3_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "e456cdd3be295ad1",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"πατήρ (G3962): “father”; lexicon gloss: “father, parent.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line identifies Luke 2:48 as the verse at issue, then says it does not grant that verse at this link.\",\"l2\":\"“Father” is the verse wording the line is discussing; the line expressly says it quotes the verse only to state the Defender’s reliance on it.\",\"l3\":\"NONE: no other row is supplied.\"},\"l4\":\"SHOWN: the verse and its “father” wording are reported, but the line expressly says it does not grant the verse at this link.\"}}",
+  "usage": {
+    "prompt_tokens": 6112,
+    "completion_tokens": 1203,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001213,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:56:09.324Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og09_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "2c0f5befb64f0061",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A row establishing that Joseph knew Mary in that interval; the cited Joseph-begetting links are not laid.\",\"other\":\"NO LONGER LEADS — the row words say “thou shalt conceive in thy womb” and Mary went “in those days”; they do not say Joseph knew her or when.\",\"part\":\"that Joseph knew Mary between the angel's word and her going to Elisabeth\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"γινώσκω (G1097): “know” (also “be aware,” “feel,” “perceived,” “understand”).\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\" Luke 1:39: \\\"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\\\"\",\"links\":{\"l1\":\"Luke 1:34 gives Mary's words then; it does not state that Joseph knew her later in the claimed interval.\",\"l2\":\"The gloss for “know” supplies no timing or identification of Joseph.\",\"l3\":\"Luke 1:31 says conception is future; Luke 1:39 says Mary went in those days. Neither states that Joseph knew her or when.\"},\"l4\":\"NOT SHOWN: the verse and rows do not establish that Joseph knew Mary in the claimed interval.\"}}",
+  "usage": {
+    "prompt_tokens": 8291,
+    "completion_tokens": 2582,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00212,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:53:54.308Z"
+}

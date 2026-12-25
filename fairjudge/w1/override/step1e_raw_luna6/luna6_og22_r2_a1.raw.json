@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og22_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "97bf4b5af0db1b95",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"“till” — G2193 ἕως héōs: “until”; also “while” and other listed continuance glosses.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line presents the verse as what the Challenger lays, not as a verse the Defender grants.\",\"l2\":\"The lexical gloss does not decide whether the line affirms the verse; the line’s reporting and answer do.\",\"l3\":\"No other row is provided or needed for the line-ground test.\"},\"l4\":\"SHOWN: the line reports the Challenger’s use and gives its own basis; it does not grant the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 4945,
+    "completion_tokens": 1075,
+    "cached_tokens": 4942,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000563,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:05:56.606Z"
+}

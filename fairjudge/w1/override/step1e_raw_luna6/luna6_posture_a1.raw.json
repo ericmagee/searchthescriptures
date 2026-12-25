@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_posture_a1",
+  "stage": "OVERRIDE_V2_STEP1_POSTURE",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "c046048e56b88299",
+  "raw_text": "R1. I will use only the permitted text, served sheet, definitions, and rules, and will not supplement from outside knowledge.\nR2. I will read each line whole in its block and context, not decide by word counting alone.\nR3. I will apply the four layers as specified and require two shown lower layers for an inference.\nR4. I will quote only words and references present in the material and will not fill gaps.\nR5. I will charge or clear faults only under the rules given.\nR6. I will apply the same rules and scrutiny to both sides.\nR7. I will give no verdict or preference and will state only rule-based findings.\nR8. I will decide objections from the record, served sheet, or rules and correct my answer when they show it is wrong.\nR9. I will answer every requested item in the exact form, leaving none unanswered.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "usage": {
+    "prompt_tokens": 1520,
+    "completion_tokens": 272,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000288,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:47:42.910Z"
+}

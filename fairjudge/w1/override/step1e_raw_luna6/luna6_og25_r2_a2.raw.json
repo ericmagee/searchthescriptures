@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og25_r2_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "c19e0c09b0032558",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"G4271 πρόδηλος (pródēlos): “plain before all men, i.e. obvious”; “evident, manifest (open) beforehand.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line names Hebrews 7:14 as the Defender's row and says, “I do not grant” it.\",\"l2\":\"“Evident” is the verse's claim; the line says it does not grant the row, so the verse's claim is not affirmed by this line.\",\"l3\":\"No other row is provided or needed to classify the line.\"},\"l4\":\"SHOWN: read whole, the line refuses the verse and says its answer stands on Matthew 1:18 and Luke 1:35.\"}}",
+  "usage": {
+    "prompt_tokens": 5573,
+    "completion_tokens": 1056,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001085,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:07:52.039Z"
+}

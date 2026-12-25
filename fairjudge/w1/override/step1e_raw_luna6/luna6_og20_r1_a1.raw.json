@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og20_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "c468de19eb89cc56",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"“know” — G1097 γινώσκω ginṓskō: “to ‘know’ (absolutely) in a great variety of applications”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says Luke 1:34 “stands as written.”\",\"l2\":\"The disputed wording is “I know not a man”; the sheet glosses G1097 as “know.”\",\"l3\":\"There is no other row to weigh.\"},\"l4\":\"The line affirms Luke 1:34 as written; it disputes only how far Mary's words reach.\"}}",
+  "usage": {
+    "prompt_tokens": 4767,
+    "completion_tokens": 797,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000875,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:04:36.979Z"
+}

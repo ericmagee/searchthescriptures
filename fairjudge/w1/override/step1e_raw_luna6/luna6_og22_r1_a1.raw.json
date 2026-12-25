@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og22_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "97bf4b5af0db1b95",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NONE — no word of the verse decides whether the line affirms it.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"This is the verse the line reports the Challenger using.\",\"l2\":\"The decision turns on the line's reporting frame, not a lexical gloss.\",\"l3\":\"No other row is needed for the LINE test.\"},\"l4\":\"SHOWN: the line reports the Challenger's use of Matthew 1:25 and gives its own answer from Matthew 1:18 and 1:24; it does not grant 1:25.\"}}",
+  "usage": {
+    "prompt_tokens": 4945,
+    "completion_tokens": 1357,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001173,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:05:38.630Z"
+}

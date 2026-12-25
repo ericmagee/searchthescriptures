@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og28_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "da26206a12878cf0",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"NOT APPLICABLE: no word of the verse decides whether this line affirms it.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line says, “I grant Matthew 1:18 as written,” so it affirms the verse.\",\"l2\":\"The line’s express grant controls; reporting the Challenger’s use does not undo it.\",\"l3\":\"No other row is needed to decide this LINE ground.\"},\"l4\":\"NOT SHOWN: the line expressly grants Matthew 1:18, so it affirms the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 6253,
+    "completion_tokens": 1013,
+    "cached_tokens": 6250,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000538,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:10:34.472Z"
+}

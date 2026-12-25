@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og04_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "9ea808b3586f4e34",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:36 says “thy cousin Elisabeth”; Luke 1:5 says Elisabeth “was of the daughters of Aaron.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"παρθένος (G3933): “virgin”; the line expressly says, “I grant Luke 1:27 as written.”\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\\nLuke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"The entered line expressly grants Luke 1:27 as written.\",\"l2\":\"The verse calls Mary a “virgin”; the line does not deny that statement.\",\"l3\":\"Luke 1:36 identifies Elisabeth as Mary’s cousin; Luke 1:5 identifies Elisabeth as of Aaron’s daughters.\"},\"l4\":\"SHOWN: the rows jointly identify Elisabeth as Mary’s cousin and as of Aaron’s daughters.\"}}",
+  "usage": {
+    "prompt_tokens": 9487,
+    "completion_tokens": 1209,
+    "cached_tokens": 9484,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000652,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:51:03.142Z"
+}

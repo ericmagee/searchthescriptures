@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og08_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "7df7435852e681ec",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — Matthew 1:19: “Then Joseph her husband”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"“espoused” — G3423 μνηστεύω: “to give a souvenir (engagement present), i.e. betroth:--espouse.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse says Mary was espoused to Joseph; it does not itself state the fact that he was her husband.\",\"l2\":\"The supplied gloss of “espoused” is “betroth,” not “husband.”\",\"l3\":\"NONE\"},\"l4\":\"SHOWN: Matthew 1:19 directly states “Then Joseph her husband”; no inference is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 7671,
+    "completion_tokens": 1993,
+    "cached_tokens": 7668,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001035,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:53:34.082Z"
+}

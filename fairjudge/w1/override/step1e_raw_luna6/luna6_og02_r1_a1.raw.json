@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og02_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "bdb0c080785440bb",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"That being called “thy wife” means Joseph knew Mary before he took her.\",\"other\":\"STILL LEADS — “fear not to take unto thee Mary thy wife” still permits that inference under the other side’s answer.\",\"part\":\"that Joseph knew Mary before he took her\",\"layers\":{\"l1\":\"Matthew 1:20: “But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]”\",\"l2\":\"γυνή gynḗ: “a woman; specially, a wife:--wife, woman.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse calls Mary “thy wife” and says “take unto thee,” but does not state Joseph knew her before taking her.\",\"l2\":\"The gloss “wife, woman” does not establish Joseph’s prior knowledge of Mary.\",\"l3\":\"NONE\"},\"l4\":\"NOT SHOWN: the verse and gloss do not establish prior knowledge, and no two shown lower-layer links support that inference.\"}}",
+  "usage": {
+    "prompt_tokens": 7199,
+    "completion_tokens": 2980,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00221,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:48:43.050Z"
+}

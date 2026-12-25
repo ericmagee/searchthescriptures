@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og03_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "627f28ddb2761e1e",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The side’s answer that Christ’s Davidic flesh came of his mother Mary.\",\"other\":\"NO LONGER LEADS; Acts 2:30 says Christ is of David’s loins according to the flesh, but does not connect that descent to Mary. Matthew 1:18 names Mary as his mother and says she was found with child of the Holy Ghost; neither row says Mary is of David’s house.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"σάρξ sárx (G4561): “flesh”; by extension, the body, including as “the means of kindred,” or human nature.\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Acts gives Christ Davidic descent according to the flesh, but does not name Mary as the route of that descent.\",\"l2\":\"The gloss allows a kindred sense for “flesh” but does not identify Mary as Davidic.\",\"l3\":\"Galatians says “made of a woman”; Matthew names Mary as mother and says she was found with child of the Holy Ghost. Neither states Mary’s descent from David.\"},\"l4\":\"NOT SHOWN: the rows do not link Christ’s Davidic flesh to Mary without the side’s answer.\"}}",
+  "usage": {
+    "prompt_tokens": 11469,
+    "completion_tokens": 3919,
+    "cached_tokens": 11466,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002017,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:50:29.181Z"
+}

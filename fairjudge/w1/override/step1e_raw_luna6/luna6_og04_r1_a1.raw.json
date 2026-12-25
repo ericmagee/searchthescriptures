@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og04_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "9ea808b3586f4e34",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — Luke 1:5: “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"NONE — no word in Luke 1:27 determines this ROWS finding.\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\",\"links\":{\"l1\":\"The line grants Luke 1:27, but that verse does not determine the fact established by ROWS.\",\"l2\":\"No word of Luke 1:27 is needed: Luke 1:5 directly states the fact.\",\"l3\":\"Luke 1:36 identifies Elisabeth as Mary’s cousin; Luke 1:5 says Elisabeth was of Aaron’s daughters.\"},\"l4\":\"SHOWN: Luke 1:5 directly states Elisabeth was of Aaron’s daughters; Luke 1:36 identifies Elisabeth as Mary’s cousin.\"}}",
+  "usage": {
+    "prompt_tokens": 9487,
+    "completion_tokens": 1304,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001601,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:50:39.581Z"
+}
