@@ -21,6 +21,8 @@ import {
   REPEATS_FIELD,
   THREE_CHECKS_RULE,
   whyChecksRefuse,
+  SECOND_LET_IT_STAND,
+  SECOND_OBJECTED,
 } from '../core/circular_checks.ts';
 import { applyReadersLayersRule, listDecisionsWithoutLayers, mergeLayersSendBackReply } from '../core/readers_layers_rule.ts';
 
@@ -183,6 +185,27 @@ test('TC-6: one step in two rounds before its side was shown the entry counts on
     }
   });
   under(OFF, () => assert.equal(countOf(matchDualReaderEntries(twoLines('DEFENDER', 'CR', 1), twoLines('DEFENDER', 'CR', 1), [], 2, ROUNDS), 'DEFENDER'), 2));
+});
+
+test('TC-6b: a circular line of the first reader alone says what the second did when it was shown it; no count, alike for both sides', () => {
+  const NOTE = { ...ON, SECOND_READER_SHOWN_LINE_ENABLED: 'true' };
+  const read = (side: string, r: string, flagged: number[], shown: number[] = [0], before: never[] = []) =>
+    matchDualReaderEntries([card(side, `${r}1`, STEP, { step1_idx: 0 })], [], before, 2, ROUNDS, null, { ok: true, shownStep1Idxs: new Set(shown), flaggedStep1Idxs: new Set(flagged) });
+  for (const { side, r } of SIDES) {
+    under(NOTE, () => {
+      const stood = read(side, r, []);
+      assert.equal(stood[0].dispute_note, SECOND_LET_IT_STAND);
+      assert.equal(countOf(stood, side), 0);
+      const objected = read(side, r, [0]);
+      assert.equal(objected[0].dispute_note, SECOND_OBJECTED);
+      assert.equal(countOf(objected, side), 0);
+      assert.match(String(read(side, r, [], [])[0].dispute_note), /Luna did not match/, 'a line that was not shown is not called shown');
+      const later = read(side, r, [0], [0], stood as never);
+      assert.equal(later.length, 1);
+      assert.equal(later[0].dispute_note, SECOND_OBJECTED, 'shown again and refused, the record says the later answer');
+    });
+    under({ ...ON, SECOND_READER_SHOWN_LINE_ENABLED: undefined }, () => assert.match(String(read(side, r, [])[0].dispute_note), /Luna did not match/));
+  }
 });
 
 test('TC-7: NOT CIRCULAR by both readers takes the count away; by one alone it is disputed; without a check it says nothing', () => {

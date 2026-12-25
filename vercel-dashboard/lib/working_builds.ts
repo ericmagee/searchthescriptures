@@ -14,6 +14,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_STEP_DRAFT5_ENABLED',
   // One step counts once until its side has been shown the entry.
   'ONE_STEP_COUNTS_ONCE_ENABLED',
+  // The record says what the second reader did when it was shown a circular line that the first alone entered.
+  'SECOND_READER_SHOWN_LINE_ENABLED',
   // An OVERRIDE of a keystone concede is held against its own entered lines alone.
   'OVERRIDE_HELD_TO_ENTERED_LINES_ENABLED',
   // A link entered conceded and graded CONCEDED is no violation, whatever fault the judge named in it.

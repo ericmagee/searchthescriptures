@@ -45,6 +45,11 @@ export function onlyTheFinalAnswer(quote: string | null | undefined, sideRound1:
   return Boolean(conclusion) && q.every(w => SMALL_WORDS.has(w) || conclusion!.includes(w));
 }
 
+/** What the ledger says of a circular line that the first reader alone entered, the second having been shown it (Wall 18674 B 1, 18682 E). */
+export const secondShownItEnabled = (env?: Record<string, string | undefined>): boolean => on('SECOND_READER_SHOWN_LINE_ENABLED', env);
+export const SECOND_LET_IT_STAND = 'Found by the first reader. The second, shown it, let it stand. Not counted: a circular step needs both readers to find it.';
+export const SECOND_OBJECTED = 'Found by the first reader. The second, shown it, objected. Not counted.';
+
 /** C 4. */
 export const REPEATS_FIELD = 'the number of the earlier entry of that side whose step this is, or NONE';
 

@@ -14,6 +14,9 @@ import {
   responsePromptWithChecks,
   whyChecksRefuse,
   onlyTheFinalAnswer,
+  SECOND_LET_IT_STAND,
+  SECOND_OBJECTED,
+  secondShownItEnabled,
 } from './circular_checks.ts';
 import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
@@ -8509,6 +8512,11 @@ export function matchDualReaderEntries(
         Array.isArray(backupObjectedLines) &&
         backupObjectedLines.some(w => w.side === g.side && entriesOverlapSameLine(g.quote, [w.quote])),
     );
+    // Words of the record alone, no count: what the second reader did when it was shown this circular line.
+    const shownCircularNote =
+      secondShownItEnabled() && g.class === 'CLASS 1' && !diffLuna && backupReview?.ok && typeof gIdx === 'number' && backupReview.shownStep1Idxs.has(gIdx)
+        ? backupReview.flaggedStep1Idxs.has(gIdx) ? SECOND_OBJECTED : SECOND_LET_IT_STAND
+        : null;
     const adminStandsByNoObjection = Boolean(
       PHASE2_ADMIN_STANDS_ENABLED &&
         g.class === 'CLASS 3' &&
@@ -8611,6 +8619,9 @@ export function matchDualReaderEntries(
       if (backupObjectedNow) {
         existingMismatch.backup_objected = true;
       }
+      if (shownCircularNote && existingMismatch.status === 'DISPUTED' && existingMismatch.dispute_kind === 'ENTRY_MISMATCH' && existingMismatch.luna_reading === 'NOT ENTERED') {
+        existingMismatch.dispute_note = shownCircularNote;
+      }
     } else {
       ledger.push({
         num: nextNum++,
@@ -8631,7 +8642,7 @@ export function matchDualReaderEntries(
         laid_line_positions: [bound.line_pos],
         dispute_note: diffLuna
           ? `GLM found ${g.class} (${g.status_at_close}); Luna found ${diffLuna.class} (${diffLuna.status_at_close}) on same line.`
-          : 'GLM found entry; Luna did not match same side/line/class.',
+          : shownCircularNote ?? 'GLM found entry; Luna did not match same side/line/class.',
         glm_reading: `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`,
         luna_reading: diffLuna
           ? `${diffLuna.status_at_close} (${diffLuna.class}): ${diffLuna.card?.establishment || diffLuna.reason}`
