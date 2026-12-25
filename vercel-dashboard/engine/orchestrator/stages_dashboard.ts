@@ -44,6 +44,7 @@ import {
   extractWordFormTargets,
   formatDeterministicRefusalNote,
   extractOrder7KeystoneRefs,
+  order7RowsOfKeystone,
   versesOfOrder7Entry,
   getEffectiveOrder7KeystoneSystemPrompt,
   getEffectiveOrder7SortSystemPrompt,
@@ -4901,7 +4902,7 @@ export async function runOrder7AfterRound4(params: {
         terraDStatus: dRes.record.attempt_status,
         terraCItems,
         terraDItems,
-        otherKeystoneRefs: otherRefs,
+        otherKeystoneRefs: otherKe ? order7RowsOfKeystone(otherKe, rounds) : [],
         enforceLayers: enforceOrder7Layers,
         ownWords: askOwnWords,
       });

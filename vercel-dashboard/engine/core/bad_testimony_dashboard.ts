@@ -1,3 +1,4 @@
+import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import {
@@ -12744,10 +12745,51 @@ export function evaluateOrder7SortAgreement(params: {
   };
 }
 
-/** Rows of the other side's keystone that a reader laid, [L1] first, then [L3]. */
+/**
+ * The rows of a keystone: those its line names, then those of the declared links that the line names by number
+ * ("D1 through D5", "C1 to C4", "link 2"). The numbers are those of the side's own Round 1 chain, so a keystone line
+ * of a later round keeps the rows of its line alone. One rule for both sides (Wall 18896 E 2, 18899 C).
+ */
+export function order7RowsOfKeystone(
+  ke: Pick<BadTestimonyKeystoneGrantsEntry, 'side' | 'keystone_line' | 'keystone_round'>,
+  rounds: Record<string, string | null | undefined>,
+): Array<ReturnType<typeof extractOrder7KeystoneRefs>[number] & { from_link?: number }> {
+  const line = String(ke.keystone_line || '');
+  const rows: ReturnType<typeof order7RowsOfKeystone> = extractOrder7KeystoneRefs(line);
+  const [p, round1] = ke.side === 'DEFENDER' ? (['D', 'CR1'] as const) : (['C', 'DR1'] as const);
+  if (ke.keystone_round !== round1) return rows;
+  const nums = new Set<number>();
+  // A bare number after a comma may open a book's name ("D1, 2 Samuel 7:12"): it is no link.
+  const n = '\\d{1,2}(?![\\d:])(?!\\s+[A-Z][a-z]+\\s+\\d)';
+  const named = [
+    ...line.matchAll(new RegExp(`\\b${p}(${n}(?:\\s*(?:(?:,\\s*and|,|and|&)\\s*${p}|(?:to|through|-|\\u2013)\\s*${p}?)${n})*)`, 'g')),
+    ...line.matchAll(new RegExp(`\\b(?:[Ll]inks?|LINKS?)\\s+${p}?(${n}(?:\\s*(?:,\\s*and|,|and|&|to|through|-|\\u2013)\\s*${p}?${n})*)`, 'g')),
+  ];
+  for (const m of named) {
+    const t = m[1].replace(new RegExp(`${p}(?=\\d)`, 'gi'), '');
+    for (const d of t.match(/\d+/g) || []) nums.add(Number(d));
+    for (const r of t.matchAll(/(\d+)\s*(?:to|through|-|\u2013)\s*(\d+)/g)) {
+      for (let k = Number(r[1]); k <= Math.min(Number(r[2]), 12); k++) nums.add(k);
+    }
+  }
+  if (nums.size === 0) return rows;
+  const seen = new Set(rows.map(r => r.key));
+  for (const l of parseDeclaredLinks(String(rounds[round1] || ''), p)) {
+    if (!nums.has(l.n)) continue;
+    for (const r of extractOrder7KeystoneRefs(l.text)) {
+      if (!seen.has(r.key)) {
+        seen.add(r.key);
+        rows.push({ ...r, from_link: l.n });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Rows of the other side's keystone that a reader laid, [L1] first, then [L3]; those of its line before those of its links. */
 export function order7KeystoneRowsLaid(
   ly: Order7FourLayers,
-  otherKeystoneRefs: Array<{ ref: string; key: string }>,
+  otherKeystoneRefs: Array<{ ref: string; key: string; from_link?: number }>,
 ): string[] {
   const named = new Map(otherKeystoneRefs.map(r => [r.key, r.ref]));
   const out: string[] = [];
@@ -12757,7 +12799,8 @@ export function order7KeystoneRowsLaid(
       if (ref && !out.includes(ref)) out.push(ref);
     }
   }
-  return out;
+  const fromLink = new Set(otherKeystoneRefs.filter(r => r.from_link !== undefined).map(r => r.ref));
+  return [...out.filter(r => !fromLink.has(r)), ...out.filter(r => fromLink.has(r))];
 }
 
 /** The row both readers laid; where they share none, the first of each. */
@@ -12828,8 +12871,8 @@ export function evaluateOrder7KeystoneJoin(params: {
   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
   terraCItems: Order7KeystoneItem[];
   terraDItems: Order7KeystoneItem[];
-  /** Canonical rows named in the OTHER side's keystone (`extractOrder7KeystoneRefs`). */
-  otherKeystoneRefs: Array<{ ref: string; key: string }>;
+  /** Rows of the OTHER side's keystone, of its line and of the links it names (`order7RowsOfKeystone`). */
+  otherKeystoneRefs: Array<{ ref: string; key: string; from_link?: number }>;
   /** Default-OFF (`ORDER7_LAYERS_ENFORCEMENT_ENABLED`): enforce >=2 lower layers, `links`, `l4`, non-empty `line`. */
   enforceLayers?: boolean;
   /** Default-OFF (`KEYSTONE_OWN_WORDS_CONCEDE_ENABLED`): both readers YES on one line enters the keystone conceded. */
