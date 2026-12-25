@@ -28,7 +28,8 @@ function odMName(m){
 function odRName(e,m){return odMName(m)||odEng(e);}
 function odSide(e,p,m){return odRName(e,m)+(String(p||'')==='oracle'?' as The Oracle':'');}
 function odOpts(pre,sel){return ODV1_PICK.map(function(x){var off=!!ODV1_NOKEY[x[0]];var ver=ODV1_VER[x[0]];return '<option value="'+x[0]+'"'+(off?' disabled':'')+(x[0]===sel&&!off?' selected':'')+'>'+pre+esc(x[1])+(ver?' ('+esc(ver)+')':'')+(off?' (key needed)':'')+'</option>';}).join('');}
-function odOracle(me,other){if(odVal(me)==='oracle'){var o=document.getElementById(other);if(o)o.value='plain';}}
+/* One side, and only one, is The Oracle: choosing one side's part sets the other's. */
+function odOracle(me,other){var o=document.getElementById(other);if(o)o.value=odVal(me)==='oracle'?'plain':'oracle';}
 function odJName(e,m){return odMName(m)||(e==='deepseek'?'DeepSeek':odEng(e));}
 function odLedgerDetail(raw){
  var txt=String(raw||'');if(!txt)return null;
@@ -140,13 +141,14 @@ function renderOdv1(){
   +'<div class="row2"><select id="odceng">'+odOpts('Challenger: ',chD)+'</select><select id="odcprof" onchange="odOracle(\'odcprof\',\'oddprof\')"><option value="plain" selected>Challenger plain</option><option value="oracle">Challenger as The Oracle</option></select></div>'
   +'<button class="btn" id="odbtn" onclick="launchOdv1()">Launch debate</button>';
  odLoadEng();
- return loadOdv1List('<p class="stamp">Any engine in either seat. One seat may argue as The Oracle (with the record); the other is plain. The engine seats a panel of three judges, none of them a debater or of a debater&#39;s family; Claude never judges. Live progress is tracked in Queue. Saved to debate_results.</p>');
+ return loadOdv1List('<p class="stamp">Any engine in either seat. One seat argues as The Oracle (with the record); the other is plain. The engine seats a panel of three judges, none of them a debater or of a debater&#39;s family; Claude never judges. Live progress is tracked in Queue. Saved to debate_results.</p>');
 }
 function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at),pd=odPanelDisp(r)||'?',ps=String(r.panel_split||'').trim(),dss=isDualSelfSupported(r);return '<div class="item od-item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.runtime_sec>0?' &middot; '+esc(odDur(r.runtime_sec)):'')+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges,r)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span><div class="od-tags"><span class="tag '+odTagCls(pd)+'">Panel: '+esc(pd)+(ps?' ('+esc(ps)+')':'')+'</span>'+(dss?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
 function launchOdv1(){
  var topic=odVal('odtopic').trim();if(topic.length<6){showErr('Give a fuller topic.');return;}clrErr();
  var a={p_topic:topic,p_def_engine:odVal('oddeng'),p_def_profile:odVal('oddprof'),p_ch_engine:odVal('odceng'),p_ch_profile:odVal('odcprof')};
  if(a.p_def_profile==='oracle'&&a.p_ch_profile==='oracle'){showErr('Only one side can be The Oracle.');return;}
+ if(a.p_def_profile!=='oracle'&&a.p_ch_profile!=='oracle'){showErr('One side must be The Oracle.');return;}
  if(ODV1_NOKEY[a.p_def_engine]||ODV1_NOKEY[a.p_ch_engine]){showErr('This engine needs a working key first.');return;}
  var b=document.getElementById('odbtn');b.disabled=true;b.textContent='Launching...';
  rpc('launch_odv1',a).then(function(res){
