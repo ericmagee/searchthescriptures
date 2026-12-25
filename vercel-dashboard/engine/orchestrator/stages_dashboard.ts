@@ -113,6 +113,7 @@ import {
   type Phase2PendingStepState,
   type Phase2RoundReadingRecord,
   type UnnumberedL2AddedWord,
+  withLinesAskedOffPage,
   type WordFormTargetPair,
 } from '../core/bad_testimony_dashboard.ts';
 import {
@@ -3872,7 +3873,7 @@ export async function stagePhase2ReadingsStep2(
       warnings,
     );
     const p4SideResults = await Promise.all(
-      keystoneGrantsEntries.map(async ke => {
+      keystoneGrantsEntries.map(withLinesAskedOffPage).map(async ke => {
         const sideWarnings: string[] = [];
         const sideReadingNotes: string[] = [];
         let sideDecision: Phase2KeystoneConcedeDecision | null = null;
@@ -4544,7 +4545,7 @@ export async function runOrder7AfterRound4(params: {
   }
 
   await Promise.all(
-    keystoneGrantsEntries.map(async ke => {
+    keystoneGrantsEntries.map(withLinesAskedOffPage).map(async ke => {
       const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
       if (sideLineFacts.length === 0 && !askOwnWords) {
         // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).

@@ -965,7 +965,13 @@ export interface BadTestimonyKeystoneGrantsEntry {
   later_restated_keystone_lines: BadTestimonyKeystoneRestatement[];
   opponent_contradiction_charges: BadTestimonyOpponentContradictionCharge[];
   other_link_charges: BadTestimonyOpponentContradictionCharge[];
+  /** Lines that only looked like the keystone: under no heading of the page, but still put to the readers of the live question. */
+  asked_off_page?: BadTestimonyKeystoneGrantItem[];
 }
+
+/** The entry as the readers of the live question get it: with the lines that stand off the page. */
+export const withLinesAskedOffPage = (ke: BadTestimonyKeystoneGrantsEntry): BadTestimonyKeystoneGrantsEntry =>
+  ke.asked_off_page?.length ? { ...ke, grants: [...ke.grants, ...ke.asked_off_page] } : ke;
 
 export interface BadTestimonyRejectedEntry {
   idx: number;
@@ -1918,7 +1924,7 @@ function extractLaterRestatedKeystoneLines(
   keystoneLine: string,
   fallbackClaim: string,
   ownGrantNormKeys: Set<string>,
-): Array<{ round: BadTestimonyRoundKey; line: string }> {
+): { stated: Array<{ round: BadTestimonyRoundKey; line: string }>; asked: Array<{ round: BadTestimonyRoundKey; line: string }> } {
   const keys = SIDE_ROUNDS[side];
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
@@ -1957,7 +1963,8 @@ function extractLaterRestatedKeystoneLines(
   const primaryNeg = hasNegationPolarity(primaryClause);
   const shortExactClauses = coreClauses.filter(c => c.length >= 12 && c.length <= 64);
 
-  const out: Array<{ round: BadTestimonyRoundKey; line: string }> = [];
+  const stated: Array<{ round: BadTestimonyRoundKey; line: string }> = [];
+  const asked: Array<{ round: BadTestimonyRoundKey; line: string }> = [];
   const seen = new Set<string>();
 
   // Item 15(a) (`WALL-16902` / `WALL-16904`): always scan from Round 2 forward (never Round 1),
@@ -2006,6 +2013,7 @@ function extractLaterRestatedKeystoneLines(
       // Claim-level match (N2): check each sentence of the line for exact short-clause echo
       // OR high-overlap content-token + polarity match with the primary keystone clause.
       let matchesClaimRestatement = false;
+      let likeWithQuotedRows = false;
       for (const sent of sentences) {
         const ns = normText(sent);
         if (ns.length < 12) continue;
@@ -2024,16 +2032,16 @@ function extractLaterRestatedKeystoneLines(
         // 2) Topic-neutral token + polarity overlap with primary keystone clause.
         if (primaryTokens.size >= 3 && !/\?\s*$/.test(sent.trim())) {
           // Words that stand only in a quoted row do not say the claim.
-          const sentTokens = extractClaimTokens(ns.replace(/"[^"]*"/g, ' '));
-          let shared = 0;
-          for (const t of primaryTokens) {
-            if (sentTokens.has(t)) shared++;
-          }
-          const ratio = shared / primaryTokens.size;
-          if (shared >= 3 && ratio >= 0.6 && hasNegationPolarity(ns) === primaryNeg) {
+          const like = (text: string): boolean => {
+            const sentTokens = extractClaimTokens(text);
+            const shared = [...primaryTokens].filter(t => sentTokens.has(t)).length;
+            return shared >= 3 && shared / primaryTokens.size >= 0.6 && hasNegationPolarity(ns) === primaryNeg;
+          };
+          if (like(ns.replace(/"[^"]*"/g, ' '))) {
             matchesClaimRestatement = true;
             break;
           }
+          if (like(ns)) likeWithQuotedRows = true;
         }
       }
 
@@ -2046,11 +2054,19 @@ function extractLaterRestatedKeystoneLines(
       ) {
         if (seen.has(lineKey)) continue;
         seen.add(lineKey);
-        out.push({ round: rk, line: trimmed });
+        stated.push({ round: rk, line: trimmed });
+      } else if (
+        likeWithQuotedRows ||
+        (keepPhraseRe.test(clean) && (rangeRe?.test(clean) || idRe.test(clean) || /\bkeystone\b/i.test(clean)))
+      ) {
+        // Not the keystone said again, so not under that heading; a grant may stand in it, so it is still asked.
+        if (seen.has(lineKey)) continue;
+        seen.add(lineKey);
+        asked.push({ round: rk, line: trimmed });
       }
     }
   }
-  return out;
+  return { stated, asked };
 }
 
 function findWholeLineInRoundForSnippet(roundText: string, snippet: string): string | null {
@@ -2805,6 +2821,7 @@ export function buildKeystoneVsGrantsEntries(
   const cl = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const grantsRes = buildGrantsLists(rounds);
   const out: BadTestimonyKeystoneGrantsEntry[] = [];
+  const offPage: Array<Array<{ round: BadTestimonyRoundKey; line: string }>> = [];
   let nextPageNum = 1;
 
   const sides: Array<{
@@ -2875,8 +2892,8 @@ export function buildKeystoneVsGrantsEntries(
     // so every whole physical line appears AT MOST ONCE on the page with ONE unique running number.
     const otherSideGrantsCandidates = extractOpponentGrantsVerifiedForSide(rounds, spec.side);
 
-    const laterRestatementsRaw = keystoneNotFound
-      ? []
+    const { stated: laterRestatementsRaw, asked: askedRaw } = keystoneNotFound
+      ? { stated: [], asked: [] }
       : extractLaterRestatedKeystoneLines(
           rounds,
           spec.side,
@@ -2941,8 +2958,14 @@ export function buildKeystoneVsGrantsEntries(
       opponent_contradiction_charges: numberedKeystoneCharges,
       other_link_charges: numberedOtherLinkCharges,
     });
+    const elsewhere = new Set(otherSideGrantsRaw.map(g => `${g.round}:${normText(g.quote)}`));
+    offPage.push(askedRaw.filter(l => !elsewhere.has(`${l.round}:${normText(l.line)}`)));
   }
 
+  // Numbered after the page's last number, so that no line of the page moves.
+  out.forEach((ke, i) => {
+    if (offPage[i].length > 0) ke.asked_off_page = offPage[i].map(l => ({ num: nextPageNum++, round: l.round, quote: l.line }));
+  });
   return out;
 }
 
@@ -9801,6 +9824,7 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
     for (const g of ke.grants || []) maxPartANum = Math.max(maxPartANum, g.num);
     for (const og of ke.other_side_called_grants || []) maxPartANum = Math.max(maxPartANum, og.num);
     for (const r of ke.later_restated_keystone_lines || []) maxPartANum = Math.max(maxPartANum, r.num);
+    for (const a of ke.asked_off_page || []) maxPartANum = Math.max(maxPartANum, a.num);
     for (const ch of ke.opponent_contradiction_charges || []) maxPartANum = Math.max(maxPartANum, ch.num);
     for (const oc of ke.other_link_charges || []) maxPartANum = Math.max(maxPartANum, oc.num);
   }
