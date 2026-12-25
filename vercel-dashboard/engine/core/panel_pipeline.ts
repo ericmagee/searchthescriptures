@@ -64,7 +64,7 @@ import {
 } from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
 import { givesWordOf, servedWordsOf } from './original_words.ts';
-import { areDistinctNoVerseQuotes, coerceLinksToObject, fourLayersRequired, isSubstantiveLinkValue } from './readers_layers_rule.ts';
+import { areDistinctNoVerseQuotes, coerceLinksToObject, enforcerLinksEverywhereEnabled, fourLayersRequired, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import {
   bnsRefuse,
   dedupNotAppliedGateItems,
@@ -2701,6 +2701,30 @@ export function checkCloseEnforcerLinks(
     reason: missing.join('; '),
     linksRaw: linksRaw || '',
     parsedLinks,
+  };
+}
+
+/**
+ * The four-layer check and, beside it, the check of the links (words: git 3ffe3ce80). `linksOnly`: the layers stand and
+ * only a link is missing, so the send-back may not change the verdict.
+ */
+export function checkEnforcerLine(
+  why: string,
+  rule: string,
+  roundsText: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+  opts?: EnforcerFourLayerSubstanceOptions,
+): EnforcerFourLayerCheck & { linksOnly?: boolean } {
+  const chk = checkEnforcerFourLayerSubstance(why, rule, roundsText, kjvMap, opts);
+  if (!enforcerLinksEverywhereEnabled()) return chk;
+  const links = checkCloseEnforcerLinks(why, roundsText, kjvMap);
+  if (links.ok) return chk;
+  return {
+    ...chk,
+    ok: false,
+    missing: [...chk.missing, ...links.missing],
+    reason: chk.ok ? links.reason : `${chk.reason}; ${links.reason}`,
+    linksOnly: chk.ok,
   };
 }
 

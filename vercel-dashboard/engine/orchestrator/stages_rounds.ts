@@ -5,6 +5,9 @@ import {
   CLOSE_ENFORCER_LINKS_APPENDIX_ADD,
   CLOSE_ENFORCER_LINKS_RETRY_CLAUSE,
   closeEnforcerLinksEnabled,
+  enforcerLinksEverywhereEnabled,
+  enforcerLinksForm,
+  enforcerLinksRetryClause,
   ENFORCER_L2_SPEC_LINE,
   fourLayersRequired,
   leftOutLayersConsequenceEnabled,
@@ -37,6 +40,7 @@ import {
 } from '../core/panel_artifacts.ts';
 import {
   checkCloseEnforcerLinks,
+  checkEnforcerLine,
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
@@ -4326,7 +4330,7 @@ export function buildForfeitFormatRetryPrompt(held: Array<{ raw: string; reason:
   return (
     'MECHANICAL ENFORCER FORMAT RETRY: Your previous FORFEIT line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
+    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses.${enforcerLinksRetryClause()} | L4 field length MAX is 130 char.) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
     held.map(h => `- ${h.raw}\n  ${h.reason}`).join('\n')
   );
 }
@@ -4411,7 +4415,8 @@ export async function runMidDebateConcededGroundForfeitCheck(
     'If ANY gate fails or there is ANY ambiguity, write NOT CONFIRMED.\n' +
     `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.\n` +
     'Reply with ONE line per candidate in exact form:\n' +
-    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\n' +
+    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>' +
+    `${enforcerLinksForm()}\n\n` +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -4514,7 +4519,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
   await hydrateForReply(primaryReply);
   readReply(primaryReply);
   const checkWhy = (c: ForfeitCandidate, why: string) =>
-    checkEnforcerFourLayerSubstance(why, 'E-FORFEIT', roundsText, kjvMap, {
+    checkEnforcerLine(why, 'E-FORFEIT', roundsText, kjvMap, {
       verdict: 'DISAGREE',
       flaggedLine: c.later_quote,
     });
@@ -4523,9 +4528,9 @@ export async function runMidDebateConcededGroundForfeitCheck(
   const sentBack = candidates.flatMap(c => {
     const hit = parsedPrimary.get(c.id);
     const chk = hit?.decision === 'CONFIRMED' ? checkWhy(c, hit.why) : null;
-    return hit && chk && !chk.ok ? [{ id: c.id, raw: hit.raw, reason: chk.reason }] : [];
+    return hit && chk && !chk.ok ? [{ id: c.id, raw: hit.raw, reason: chk.reason, linksOnly: chk.linksOnly }] : [];
   });
-  if (fourLayersRequired() && sentBack.length > 0) {
+  if ((fourLayersRequired() || enforcerLinksEverywhereEnabled()) && sentBack.length > 0) {
     const sbStage = `${stageLabel}_SENDBACK`;
     const sbT0 = Date.now();
     try {
@@ -4550,6 +4555,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
       readReply(reply);
       // Only the lines sent back are read from the second reply.
       for (const [id, hit] of first) if (!sentBack.some(x => x.id === id)) parsedPrimary.set(id, hit);
+      for (const x of sentBack) if (x.linksOnly && parsedPrimary.get(x.id)?.decision !== 'CONFIRMED') parsedPrimary.set(x.id, first.get(x.id)!);
       for (const id of [...parsedPrimary.keys()]) if (!first.has(id)) parsedPrimary.delete(id);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -4619,7 +4625,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
     transports,
     'panel',
     stageLabel,
-    { primarySeatUsed: primarySeat.seat, kjvMap },
+    { primarySeatUsed: primarySeat.seat, kjvMap, withLinks: true },
   );
   for (const c of ovRes.costs) costs.push(c);
   for (const l of ovRes.logs) logs.push(l);
@@ -9625,12 +9631,14 @@ export async function executeFullAssumeCheck(
   const stageTag = assumesOnlyR2 ? 'ASSUME_CHECK_R2' : 'ASSUME_CHECK';
   const acxCacheKey1 = `${cp.run_token}:${stageTag.toLowerCase()}:${enfSeat.seat}:c1`;
   const acxCacheKey2 = `${cp.run_token}:${stageTag.toLowerCase()}:${acxCopy2Seat.seat}:c2`;
+  const lastAcx = acxBuild.body.messages.length - 1;
+  const acxMessages = acxBuild.body.messages.map((m, i) => (i === lastAcx ? { ...m, content: `${m.content}${enforcerLinksForm()}` } : m));
   const acxMsgs1 = injectEnforcerPostureTurns(
-    acxBuild.body.messages,
+    acxMessages,
     cp.enforcer_posture_exchanges?.[enfSeat.seat],
   );
   const acxMsgs2 = injectEnforcerPostureTurns(
-    acxBuild.body.messages,
+    acxMessages,
     cp.enforcer_posture_exchanges?.[acxCopy2Seat.seat],
   );
 
@@ -9683,9 +9691,9 @@ export async function executeFullAssumeCheck(
 
   // Wave AI (`WALL-15609` F1): 1 single batched warm-cache mechanical format retry for ONLY
   // E-ASSUME / E-PRESS items failing four-layer/cap validation (Copy 1 and Copy 2 independently).
-  const c1RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
+  const c1RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string; linksOnly?: boolean }> = [];
   for (const af of parsed.assume_facts) {
-    const chk = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+    const chk = checkEnforcerLine(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
       verdict: af.status,
       flaggedLine: af.fact,
     });
@@ -9695,6 +9703,7 @@ export async function executeFullAssumeCheck(
         key: `${af.side}:${af.premise_num}:${af.fact_num}`,
         label: `ASSUME-CHECK ${af.side} PREMISE ${af.premise_num} FACT ${af.fact_num}`,
         reason: chk.reason,
+        linksOnly: chk.linksOnly,
       });
     }
   }
@@ -9706,7 +9715,7 @@ export async function executeFullAssumeCheck(
         String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
         Number(p.n) === Number(pc.premise_num),
     );
-    const chk = checkEnforcerFourLayerSubstance(String(pc.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+    const chk = checkEnforcerLine(String(pc.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
       verdict: String(pc.status || ''),
       flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
     });
@@ -9716,12 +9725,13 @@ export async function executeFullAssumeCheck(
         key: `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${refStr.toLowerCase()}`,
         label: `PRESS-CHECK ${String(pc.side)} PREMISE ${String(pc.premise_num)} ${refStr}`,
         reason: chk.reason,
+        linksOnly: chk.linksOnly,
       });
     }
   }
-  const c2RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
+  const c2RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string; linksOnly?: boolean }> = [];
   for (const af2 of parsed2.assume_facts) {
-    const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+    const chk2 = checkEnforcerLine(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
       verdict: af2.status,
       flaggedLine: af2.fact,
     });
@@ -9731,6 +9741,7 @@ export async function executeFullAssumeCheck(
         key: `${af2.side}:${af2.premise_num}:${af2.fact_num}`,
         label: `ASSUME-CHECK ${af2.side} PREMISE ${af2.premise_num} FACT ${af2.fact_num}`,
         reason: chk2.reason,
+        linksOnly: chk2.linksOnly,
       });
     }
   }
@@ -9741,7 +9752,7 @@ export async function executeFullAssumeCheck(
         String(p.side || '').toUpperCase() === String(pc2.side || '').toUpperCase() &&
         Number(p.n) === Number(pc2.premise_num),
     );
-    const chk2 = checkEnforcerFourLayerSubstance(String(pc2.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+    const chk2 = checkEnforcerLine(String(pc2.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
       verdict: String(pc2.status || ''),
       flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
     });
@@ -9751,14 +9762,21 @@ export async function executeFullAssumeCheck(
         key: `${String(pc2.side).toUpperCase()}:${String(pc2.premise_num)}:${refStr.toLowerCase()}`,
         label: `PRESS-CHECK ${String(pc2.side)} PREMISE ${String(pc2.premise_num)} ${refStr}`,
         reason: chk2.reason,
+        linksOnly: chk2.linksOnly,
       });
     }
   }
 
+  // Where only a link was missing, the verdict of the first reply stands: a second reply that changes it is not taken.
+  const verdictKept = (items: typeof c1RetryItems, kind: 'E-ASSUME' | 'E-PRESS', key: string, before: unknown, after: unknown): boolean =>
+    before === after || !items.some(x => x.linksOnly && x.kind === kind && x.key === key);
+
   if (c1RetryItems.length > 0 || c2RetryItems.length > 0) {
     const buildAcxRetryMsg = (items: Array<{ label: string; reason: string }>) =>
       'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-      'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
+      'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses.' +
+      enforcerLinksRetryClause() +
+      ' | L4 field length MAX is 130 char.) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
       items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
 
     const [retry1Res, retry2Res] = await Promise.all([
@@ -9833,11 +9851,11 @@ export async function executeFullAssumeCheck(
         if (!c1FailedAssumeKeys.has(k)) continue;
         const rep = retryAssumeByKey.get(k);
         if (!rep) continue;
-        const rChk = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+        const rChk = checkEnforcerLine(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
           verdict: rep.status,
           flaggedLine: rep.fact,
         });
-        if (rChk.ok) {
+        if (rChk.ok && verdictKept(c1RetryItems, 'E-ASSUME', k, cur.status, rep.status)) {
           parsed.assume_facts[i] = rep;
           c1Recovered++;
         }
@@ -9861,11 +9879,11 @@ export async function executeFullAssumeCheck(
             String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
             Number(p.n) === Number(rep.premise_num),
         );
-        const rChk = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+        const rChk = checkEnforcerLine(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
           verdict: String(rep.status || ''),
           flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
         });
-        if (rChk.ok) {
+        if (rChk.ok && verdictKept(c1RetryItems, 'E-PRESS', k, cur.status, rep.status)) {
           parsed.press_checks[i] = rep;
           c1Recovered++;
         }
@@ -9893,11 +9911,11 @@ export async function executeFullAssumeCheck(
         if (!c2FailedAssumeKeys.has(k)) continue;
         const rep = retry2ByKey.get(k);
         if (!rep) continue;
-        const rChk2 = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+        const rChk2 = checkEnforcerLine(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
           verdict: rep.status,
           flaggedLine: rep.fact,
         });
-        if (rChk2.ok) {
+        if (rChk2.ok && verdictKept(c2RetryItems, 'E-ASSUME', k, cur.status, rep.status)) {
           parsed2.assume_facts[i] = rep;
           c2Recovered++;
         }
@@ -9917,11 +9935,11 @@ export async function executeFullAssumeCheck(
             String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
             Number(p.n) === Number(rep.premise_num),
         );
-        const rChk2 = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+        const rChk2 = checkEnforcerLine(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
           verdict: String(rep.status || ''),
           flaggedLine: `${String(rep.ref || '')} ${matchingPress?.means || ''}`,
         });
-        if (rChk2.ok) {
+        if (rChk2.ok && verdictKept(c2RetryItems, 'E-PRESS', k, cur.status, rep.status)) {
           parsed2.press_checks[i] = rep;
           c2Recovered++;
         }
@@ -9944,7 +9962,7 @@ export async function executeFullAssumeCheck(
   const copy2ValidNotStatedKeys = new Set<string>();
   for (const af2 of parsed2.assume_facts) {
     if (af2.status !== 'NOT STATED') continue;
-    const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+    const chk2 = checkEnforcerLine(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
       verdict: af2.status,
       flaggedLine: af2.fact,
     });
@@ -9955,7 +9973,7 @@ export async function executeFullAssumeCheck(
 
   if (parsed.assume_facts.length > 0) {
     parsed.assume_facts.forEach((af, idx) => {
-      const chk1 = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+      const chk1 = checkEnforcerLine(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
         verdict: af.status,
         flaggedLine: af.fact,
       });
@@ -10074,7 +10092,7 @@ export async function executeFullAssumeCheck(
     pc.press_vq = pressVqOk;
     const pressChk =
       String(pc.status || '') !== 'NO READ'
-        ? checkEnforcerFourLayerSubstance(reasonStr, 'E-PRESS', acxRoundsText, acxKjvMap, {
+        ? checkEnforcerLine(reasonStr, 'E-PRESS', acxRoundsText, acxKjvMap, {
             verdict: String(pc.status || ''),
             flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
           })
@@ -10229,7 +10247,7 @@ export async function stagePrePanelAssumeAndSyn(
       const synBaseMsgs = injectEnforcerPostureTurns(
         [
           { role: 'system', content: synSysPrompt },
-          { role: 'user', content: `${getESynRules()}\n\n${itemsText}` },
+          { role: 'user', content: `${getESynRules()}${enforcerLinksForm()}\n\n${itemsText}` },
         ],
         cp.enforcer_posture_exchanges?.[enfSeat.seat],
       );
@@ -10264,20 +10282,20 @@ export async function stagePrePanelAssumeAndSyn(
       const mergedV2: Record<string, { v: string; right: string | null; why: string }> = { ...parsedSyn.v2 };
       const synRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
       let synKjvMap = await buildPrePanelKjvMap(cp, synRes.text, transports);
-      const synRetrySpec: Array<{ claim: (typeof synClaims)[number]; reason: string; isFormat: boolean }> = [];
+      const synRetrySpec: Array<{ claim: (typeof synClaims)[number]; reason: string; isFormat: boolean; linksOnly?: boolean }> = [];
       for (const c of synClaims) {
         const h = mergedV2[c.id];
         if (!h || h.v === 'NO ANSWER' || !isGroundedSynWhy(h.why)) {
           synRetrySpec.push({ claim: c, reason: 'omitted / NO ANSWER / ungrounded', isFormat: false });
           continue;
         }
-        const firstChk = checkEnforcerFourLayerSubstance(h.why, 'E-SYN', synRoundsText, synKjvMap, {
+        const firstChk = checkEnforcerLine(h.why, 'E-SYN', synRoundsText, synKjvMap, {
           verdict: h.v,
           flaggedLine: c.sentence,
           allowNoVerse: true,
         });
         if (!firstChk.ok) {
-          synRetrySpec.push({ claim: c, reason: firstChk.reason, isFormat: true });
+          synRetrySpec.push({ claim: c, reason: firstChk.reason, isFormat: true, linksOnly: firstChk.linksOnly });
         }
       }
       let synFullReply = synRes.text;
@@ -10309,7 +10327,7 @@ export async function stagePrePanelAssumeAndSyn(
           )
           .join('\n\n');
         const synRetryUserContent =
-          `${getESynRules()}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | [L3] MAX 6 verses. | L4 field length MAX is 130 char.). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
+          `${getESynRules()}${enforcerLinksForm()}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | [L3] MAX 6 verses.${enforcerLinksRetryClause()} | L4 field length MAX is 130 char.). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
         try {
           const synRetryRes = await transports.llm.call({
             stage: 'SYNTHESIS_ENFORCER_RETRY',
@@ -10338,18 +10356,18 @@ export async function stagePrePanelAssumeAndSyn(
             [{ choices: [{ message: { content: synRetryRes.text } }] }],
           );
           let formatRecovered = 0;
-          for (const { claim: c, isFormat } of synRetrySpec) {
+          for (const { claim: c, isFormat, linksOnly } of synRetrySpec) {
             const rh = retryParsed.v2[c.id];
             if (!rh || rh.v === 'NO ANSWER' || !isGroundedSynWhy(rh.why)) continue;
             if (!isFormat) {
               mergedV2[c.id] = rh;
             } else {
-              const rChk = checkEnforcerFourLayerSubstance(rh.why, 'E-SYN', synRoundsText, synKjvMap, {
+              const rChk = checkEnforcerLine(rh.why, 'E-SYN', synRoundsText, synKjvMap, {
                 verdict: rh.v,
                 flaggedLine: c.sentence,
                 allowNoVerse: true,
               });
-              if (rChk.ok) {
+              if (rChk.ok && !(linksOnly && rh.v !== mergedV2[c.id]?.v)) {
                 mergedV2[c.id] = rh;
                 formatRecovered++;
               }
@@ -10382,7 +10400,7 @@ export async function stagePrePanelAssumeAndSyn(
           const isUnack = !hit || hit.v === 'NO ANSWER' || !isGroundedSynWhy(hit.why);
           const synChk =
             !isUnack && hit
-              ? checkEnforcerFourLayerSubstance(hit.why, 'E-SYN', synRoundsText, synKjvMap, {
+              ? checkEnforcerLine(hit.why, 'E-SYN', synRoundsText, synKjvMap, {
                   verdict: hit.v,
                   flaggedLine: c.sentence,
                   allowNoVerse: true,

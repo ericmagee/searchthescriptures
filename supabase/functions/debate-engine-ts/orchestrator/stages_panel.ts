@@ -9,6 +9,8 @@ import {
   listDecisionsWithoutLayers,
   mergeLayersSendBackReply,
   readersLayersRuleEnabled,
+  enforcerLinksForm,
+  enforcerLinksRetryClause,
 } from '../core/readers_layers_rule.ts';
 import {
   buildLastWordsSendBackPrompt,
@@ -138,6 +140,7 @@ import {
   applyAuxiliaryNarrowingCap,
   buildRuling176SeatTrail,
   checkEnforcerFourLayerSubstance,
+  checkEnforcerLine,
   deriveStandingForErt386,
   e4lCanonDbBook,
   ert386,
@@ -13056,11 +13059,14 @@ export async function runErgoOversightGate(
   opts?: {
     primarySeatUsed?: string | null;
     kjvMap?: Map<string, string> | null;
+    /** The conceded ground check: this enforcer's lines carry the links as the first enforcer's do. */
+    withLinks?: boolean;
   },
 ): Promise<ErgoOversightResult> {
   // Wave AJ v3 (`F2`): FAIL CLOSED by default -- `approvedIds` starts EMPTY.
   // A Primary Enforcer override reaches the judge ONLY on an explicit Ergo `APPROVE`
   // whose own four layers pass `checkEnforcerFourLayerSubstance` (`chk.ok === true`).
+  const checkLine = opts?.withLinks ? checkEnforcerLine : checkEnforcerFourLayerSubstance;
   const approvedIds = new Set<string>();
   const vetoedById = new Map<string, string>();
   const logs: EnforcerLogEntry[] = [];
@@ -13146,7 +13152,8 @@ export async function runErgoOversightGate(
     '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
     '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
-    '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>\n\n' +
+    '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
+    `${opts?.withLinks ? enforcerLinksForm() : ''}\n\n` +
     itemsText;
 
   const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
@@ -13274,7 +13281,7 @@ export async function runErgoOversightGate(
   let ovKjvMap = await populateMissingEnforcerKjvMap(baseKjv, replyText, transports);
 
   const parsedMap = parseErgoOversightReplies(replyText, expectedIds);
-  const checks = new Map<string, ReturnType<typeof checkEnforcerFourLayerSubstance>>();
+  const checks = new Map<string, ReturnType<typeof checkEnforcerLine>>();
   const retryTargets: Array<{ promptId: string; item: ErgoOversightItem; reason: string }> = [];
 
   for (const { promptId, item } of promptRows) {
@@ -13284,7 +13291,7 @@ export async function runErgoOversightGate(
       retryTargets.push({ promptId, item, reason: 'missing OVERSIGHT reply line for this ID' });
       continue;
     }
-    let chk = checkEnforcerFourLayerSubstance(
+    let chk = checkLine(
       hit.why,
       'E-ERGO-OVERSIGHT',
       roundsText,
@@ -13314,7 +13321,7 @@ export async function runErgoOversightGate(
       (hasBoilerplateTarget
         ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
         : 'Keep your own APPROVE/VETO decision unchanged; ') +
-      `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
+      `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
       retryLines;
     const retryMsgs = [
       ...messages,
@@ -13349,7 +13356,7 @@ export async function runErgoOversightGate(
           const key = t.promptId.toUpperCase();
           const rh = retryParsed.get(key);
           if (!rh) continue;
-          let rChk = checkEnforcerFourLayerSubstance(
+          let rChk = checkLine(
             rh.why,
             'E-ERGO-OVERSIGHT',
             roundsText,
@@ -13362,7 +13369,8 @@ export async function runErgoOversightGate(
               rChk = { ...rChk, ok: false, missing: [...rChk.missing, rBp.reason], reason: rBp.reason };
             }
           }
-          if (rChk.ok) {
+          const linksOnly = checks.get(key)?.linksOnly;
+          if (rChk.ok && !(linksOnly && rh.decision !== parsedMap.get(key)?.decision)) {
             parsedMap.set(key, rh);
             checks.set(key, rChk);
             recovered++;
@@ -19584,7 +19592,7 @@ export async function stageJudgeContradiction(
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'
-        ? { ...m, content: `${m.content}${JCC_FOUR_LAYER_APPENDIX}` }
+        ? { ...m, content: `${m.content}${JCC_FOUR_LAYER_APPENDIX}${enforcerLinksForm()}` }
         : m,
     );
     return injectEnforcerPostureTurns(
@@ -19636,7 +19644,7 @@ export async function stageJudgeContradiction(
     replies.map(r => r.text || '').join('\n'),
     transports,
   );
-  const findJccRetryReasons = (txt: string | null): Array<{ id: string; reason: string }> => {
+  const findJccRetryReasons = (txt: string | null): Array<{ id: string; reason: string; verdict?: string }> => {
     if (txt == null) return [];
     const parsedById = new Map<string, { verdict: string; why: string; line: string }>();
     const rx =
@@ -19648,7 +19656,7 @@ export async function stageJudgeContradiction(
       const why = String(m[9] || '').trim();
       parsedById.set(cid, { verdict: m[4].toUpperCase(), why, line: ln.trim() });
     }
-    const out: Array<{ id: string; reason: string }> = [];
+    const out: Array<{ id: string; reason: string; verdict?: string }> = [];
     for (const c of build.cands) {
       const cid = c.id.toUpperCase();
       const hit = parsedById.get(cid);
@@ -19656,12 +19664,12 @@ export async function stageJudgeContradiction(
         out.push({ id: cid, reason: 'omitted or blank statement' });
         continue;
       }
-      const chk = checkEnforcerFourLayerSubstance(hit.why, 'E-CLOSECON', jccPreRoundsText, preJccKjvMap, {
+      const chk = checkEnforcerLine(hit.why, 'E-CLOSECON', jccPreRoundsText, preJccKjvMap, {
         verdict: hit.verdict,
         flaggedLine: `${c.earlier_q} || ${c.closing_q}`,
       });
       if (!chk.ok) {
-        out.push({ id: cid, reason: chk.reason });
+        out.push({ id: cid, reason: chk.reason, ...(chk.linksOnly ? { verdict: hit.verdict } : {}) });
       }
     }
     return out;
@@ -19687,7 +19695,7 @@ export async function stageJudgeContradiction(
           role: 'user' as const,
           content:
             `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ` +
-            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}; never NO ANSWER):\n\n` +
+            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | ${L3_MAX_VERSES_RULE}${enforcerLinksRetryClause()} | ${L4_MAX_CHARS_RULE}; never NO ANSWER):\n\n` +
             retryItems.map(it => `- ${it.id}: ${it.reason}`).join('\n'),
         },
       ];
@@ -19711,17 +19719,26 @@ export async function stageJudgeContradiction(
         // so retried IDs NEVER emit duplicate `enforcer_log` rows (`CLN-WAC3-1` / `WALL-15609 F1`).
         const retryLineIdRx = /^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)\s*\**\s*--/i;
         const retriedIds = new Set<string>();
-        for (const rl of String(retryRes.text || '').split('\n')) {
-          const rm = rl.trim().match(retryLineIdRx);
-          if (rm) retriedIds.add(rm[1].replace(/\s+/g, '').toUpperCase());
-        }
+        // Where only a link was missing, a second reply that changes the verdict is not taken.
+        const retryText = String(retryRes.text || '')
+          .split('\n')
+          .filter(rl => {
+            const rm = rl.trim().match(retryLineIdRx);
+            if (!rm) return true;
+            const id = rm[1].replace(/\s+/g, '').toUpperCase();
+            const first = retryItems.find(it => it.id === id)?.verdict;
+            if (first && !new RegExp(`--\\s*LINK\\s*\\d+\\s*--\\s*${first}\\s*--`, 'i').test(rl)) return false;
+            retriedIds.add(id);
+            return true;
+          })
+          .join('\n');
         const keptOrigLines = String(rep.text || '')
           .split('\n')
           .filter(ln => {
             const om = ln.trim().match(retryLineIdRx);
             return !om || !retriedIds.has(om[1].replace(/\s+/g, '').toUpperCase());
           });
-        return { ...rep, text: `${keptOrigLines.join('\n')}\n${retryRes.text}`.trim() };
+        return { ...rep, text: `${keptOrigLines.join('\n')}\n${retryText}`.trim() };
       } catch {
         return rep;
       }
@@ -19744,7 +19761,7 @@ export async function stageJudgeContradiction(
   const verifiedJccConfirmed: Array<Record<string, unknown>> = [];
   const heldJccByItem = new Map<string, string>();
   for (const c of rec.cec.confirmed) {
-    const chk = checkEnforcerFourLayerSubstance(
+    const chk = checkEnforcerLine(
       String(c.why || ''),
       'E-CLOSECON',
       jccRoundsText,
@@ -19778,7 +19795,7 @@ export async function stageJudgeContradiction(
       const isNotCon = /\bNOT\s+A\s+CONTRADICTION\b/i.test(rawReason) || /\bNOT\s+A\s+CONTRADICTION\b/i.test(String(row.response_line || ''));
       const isConf = /\bCONFIRMED\b/i.test(rawReason) || /\bCONFIRMED\b/i.test(String(row.response_line || ''));
       if (isNotCon && !DET_JCC_REJ_RE.test(rawReason)) {
-        const chk = checkEnforcerFourLayerSubstance(
+        const chk = checkEnforcerLine(
           rawReason,
           'E-CLOSECON',
           jccRoundsText,
@@ -19790,7 +19807,7 @@ export async function stageJudgeContradiction(
           finalReason = `ENFORCER HELD (E-4L JCC): ${chk.reason} -- ${rawReason}`;
         }
       } else if (isConf) {
-        const chk = checkEnforcerFourLayerSubstance(
+        const chk = checkEnforcerLine(
           rawReason,
           'E-CLOSECON',
           jccRoundsText,

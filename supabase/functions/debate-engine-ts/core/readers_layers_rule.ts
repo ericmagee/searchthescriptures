@@ -117,6 +117,19 @@ export function closeEnforcerLinksEnabled(
   return /^(?:1|true|yes|on)$/i.test(String(e.CLOSE_ENFORCER_LINKS_ENABLED ?? '').trim());
 }
 
+/** The same place `[LINKS]` in the lines of the other enforcers: assumption, press, synthesis, forfeit and closing contradiction checks. */
+export function enforcerLinksEverywhereEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  const e =
+    env ??
+    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e.ENFORCER_LINKS_EVERYWHERE_ENABLED ?? '').trim());
+}
+
+export const enforcerLinksForm = (): string => (enforcerLinksEverywhereEnabled() ? CLOSE_ENFORCER_LINKS_APPENDIX_ADD : '');
+export const enforcerLinksRetryClause = (): string => (enforcerLinksEverywhereEnabled() ? CLOSE_ENFORCER_LINKS_RETRY_CLAUSE : '');
+
 /** Each edit: [text that must stand once in the prompt, its replacement]. */
 const RULE_BLOCK = (tail: string) => `${READERS_ENFORCERS_LAYERS_RULE_130}\n${tail}`;
 const CLASS1_LINE = 'A CLASS 1 decision always names its verse.\n';
