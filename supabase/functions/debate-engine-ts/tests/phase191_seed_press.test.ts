@@ -37,5 +37,5 @@ test('P191-3: once on each Challenger page of the Oracle, for this topic only', 
 });
 test('P191-4: no plain page and no Defender page reads it', () => {
   for (const k of ['D1', 'D2', 'D3', 'D4', 'C1', 'C2', 'C3', 'C4']) assert.equal(page(k, false).includes('IT GRANTS THE SEED'), false, k);
-  for (const k of ['D1', 'D2', 'D3', 'D4']) assert.equal(page(k, true).includes('IT GRANTS THE SEED'), false, k);
+  for (const k of ['D1', 'D2', 'D3', 'D4']) assert.equal(page(k, true).includes(PRESS.trim().split('\n')[0]), false, k);
 });

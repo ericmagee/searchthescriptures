@@ -102,6 +102,8 @@ import {
   formatArsenalBlocks,
   formatL2Sheet,
   formatVerseSheet,
+  oraclePagePartsOf,
+  SHEET_CAP_V,
   MEMBER_SYNTHESIS_SYS,
   ORACLE_OPERATOR_ANCHOR,
   type CloseEnforcerCandidate,
@@ -248,6 +250,17 @@ const VERSE_REF_RE = new RegExp(
 );
 
 const STRONGS_RE = /\b([GH])0*(\d{1,5})\b/g;
+
+/** The verses that the texts of a round's list cite, at most 150, with those that belong to them. */
+function citedVerseList(texts: string[], isOracle: boolean): string[] {
+  return expandOracleVerseSheet(extractVerseRefsFromTexts(texts, 150).map(r => `${r.book} ${r.chapter}:${r.verse}`), { oracle: isOracle });
+}
+/** The verse list of a round: the verses cited, then on the Oracle's page those that its parts name, then what else there is room for. */
+export function verseListRefsOf(roundKey: string, texts: string[], isOracle: boolean, isBioFatherTopic: boolean): string[] {
+  const named = isOracle ? extractVerseRefsFromTexts(oraclePagePartsOf(roundKey, isBioFatherTopic), SHEET_CAP_V) : [];
+  const more = extractVerseRefsFromTexts(texts, SHEET_CAP_V);
+  return [...new Set([...citedVerseList(texts, isOracle), ...[...named, ...more].map(r => `${r.book} ${r.chapter}:${r.verse}`)])];
+}
 
 export function extractVerseRefsFromTexts(texts: string[], cap = 150): VerseRef[] {
   const seen = new Set<string>();
@@ -2727,11 +2740,7 @@ export async function stageSingleRound(
             cp.rounds.CR4 || '',
           ].filter(Boolean);
 
-  const rawCitedRefs = extractVerseRefsFromTexts(priorTexts, 150);
-  const expandedRefStrings = expandOracleVerseSheet(
-    rawCitedRefs.map(r => `${r.book} ${r.chapter}:${r.verse}`),
-    { oracle: isOracle },
-  );
+  const expandedRefStrings = verseListRefsOf(roundKey, priorTexts, isOracle, topicGate.serve);
   const citedRefs: VerseRef[] = [];
   const seenRefKey = new Set<string>();
   for (const s of expandedRefStrings) {
@@ -2762,21 +2771,31 @@ export async function stageSingleRound(
           ? "the KJV text of the verses cited in the defender's opening and your served record rows."
           : "the KJV text of the verses cited in the defender's opening."
         : 'the KJV text of every verse cited so far in this debate.';
+  const pageNames = isOracle && oraclePagePartsOf(roundKey, topicGate.serve).length > 0;
   const verseSheetText = formatVerseSheet(
     sheetRows,
     citedRefs.map(r => `${r.book} ${r.chapter}:${r.verse}`),
     [],
-    sheetHead,
+    pageNames ? sheetHead.replace(/\.$/, ', and of the verses that your page names.') : sheetHead,
   );
 
   // P0-2: Sequential L2 Sheet on rounds D2..C4:
   // Step 1: readOriginalWords(citedRefs) -> Step 2: union owRows strongs_number + prior prose Strong's -> Step 3: readLexiconWords(allStrongs)
   let l2SheetText = '';
-  if (!['D1', 'C1'].includes(roundKey) && citedRefs.length > 0) {
-    const owRows = transports.db.readOriginalWords ? await transports.db.readOriginalWords(citedRefs) : [];
+  // A page that orders a lexicon line whole has that line in its list.
+  const pageStrongs = isOracle ? extractStrongsFromTexts(oraclePagePartsOf(roundKey, topicGate.serve)) : [];
+  if (['D1', 'C1'].includes(roundKey)) {
+    if (pageStrongs.length > 0 && transports.db.readLexiconWords) {
+      l2SheetText = formatL2Sheet([], await transports.db.readLexiconWords(pageStrongs), pageStrongs);
+    }
+  } else if (citedRefs.length > 0) {
+    // The words are read for the verses that the rounds cite, not for those that only the page names.
+    const inRounds = new Set(citedVerseList(priorTexts, isOracle));
+    const wordRefs = citedRefs.filter(r => inRounds.has(`${r.book} ${r.chapter}:${r.verse}`));
+    const owRows = transports.db.readOriginalWords ? await transports.db.readOriginalWords(wordRefs) : [];
     // Wall 18949 D: the list is cut at its cap, so the words of the Oracle's own marked reply come first.
     const replyStrongs = isOracle ? numbersOfMarkedReplies(cp.arsenal_raw?.conclusions_text || '', priorTexts) : [];
-    const proseStrongs = [...new Set([...replyStrongs, ...extractStrongsFromTexts(priorTexts)])];
+    const proseStrongs = [...new Set([...replyStrongs, ...pageStrongs, ...extractStrongsFromTexts(priorTexts)])];
     const allStrongsSet = new Set<string>(proseStrongs);
     for (const w of owRows) {
       const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');

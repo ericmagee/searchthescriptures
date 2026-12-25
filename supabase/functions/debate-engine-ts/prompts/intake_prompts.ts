@@ -615,7 +615,9 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         : '';
       // Wave BJ HF13 (E15): appended AFTER adaptOraclePromptForChallenger so zero KJV verses pass through Challenger regexes.
       const e15Text = params.isBioFatherTopic !== false ? ORACLE_BLOCK_E15_WHOLE_ROWS : '';
-      const guardHoldText = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${ORACLE_ESPOUSAL_BLOCKS_LINE}`) : guardHold;
+      const withBlocks = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${ORACLE_ESPOUSAL_BLOCKS_LINE}`) : guardHold;
+      const defParts = e15Text !== '' && !isChalOracle;
+      const guardHoldText = defParts ? withBlocks.replace(LUKE_1_34_LINE_END, `${LUKE_1_34_LINE_END} ${ORACLE_DEF_HOW_SHALL_THIS_BE}`) : withBlocks;
       const r41Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_ORACLE_R41) : REV50_ORACLE_R41;
       const r22Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_DEF_R22) : REV50_DEF_R22;
       const chalOracleDisciplineNote = isChalOracle
@@ -650,7 +652,9 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         gt +
         guardHoldText + (e15Text && '\n\n' + ORACLE_LEVITICUS_19_19_LINE) +
         e15Text +
-        (e15Text && '\n\n' + ORACLE_MATTHEW_1_20_LINE) + textProofText +
+        (e15Text && '\n\n' + ORACLE_MATTHEW_1_20_LINE) +
+        (defParts ? `\n\n${ORACLE_DEF_JOINED_STEP}\n\n${ORACLE_DEF_OF_THE_HOLY_GHOST}` : '') +
+        textProofText +
         winPanel +
         tt +
         REV50_OCB1 +
@@ -946,6 +950,9 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
   const ex = input.extras || {};
   const r = input.rounds;
   const serveBioFather = input.isBioFatherTopic !== false;
+  const breakBlock = serveBioFather && /[234]$/.test(input.roundKey)
+    ? ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE.replace(BREAK_BLOCK_END, `\n${ORACLE_NO_MAN_BEGAT_HIM}${BREAK_BLOCK_END}`)
+    : ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE;
   let base = '';
   switch (input.roundKey) {
     case 'D1':
@@ -957,7 +964,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
             ? REV50_DD_DISCIPLINE +
               ORACLE_DEF_PHASE_WEAKNESS_CORE +
               ORACLE_DEF_PHASE_TAIL_D1 +
-              ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE
+              breakBlock
             : '',
         );
       break;
@@ -971,7 +978,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ORACLE_CHAL_PHASE_TAIL_C1 +
           ORACLE_CHAL_C1_COACHING +
           REV50_CHAL_DD_DISCIPLINE +
-          ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE +
+          breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }
       break;
@@ -991,7 +998,8 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
               ORACLE_BLOCK_D_CONCLUSION_GRANTS +
               ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
               ORACLE_BLOCK_A_LINK_CHANGES +
-              ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE
+              breakBlock +
+              (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_PRESS : '')
             : '',
         );
       break;
@@ -1015,7 +1023,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
           ORACLE_BLOCK_A_LINK_CHANGES +
-          ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE +
+          breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }
       break;
@@ -1034,6 +1042,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           .replace('(operator ruling 392: a press must have a premise behind it)', '(a press must have a premise behind it)')
           .replace(/\s*\(operator ruling 393\)/gi, '');
         base +=
+          (serveBioFather ? `\n\n${ORACLE_DEF_KEYSTONE_PREMISE}\n${ORACLE_DEF_SEED_MEANS}` : '') +
           ORACLE_DEF_PHASE_WEAKNESS_CORE +
           ORACLE_DEF_PHASE_TAIL_D3 +
           ORACLE_R23_NEW_SUPPORT_NOTE +
@@ -1042,7 +1051,8 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
           ORACLE_BLOCK_A_LINK_CHANGES +
-          ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE;
+          breakBlock +
+          (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_PRESS : '');
       } else {
         // Wave X (`BUG-TS20-11`): gate Oracle-only served-sight/served-row clauses out of Plain Defender D3.
         base = base
@@ -1081,7 +1091,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
           ORACLE_BLOCK_A_LINK_CHANGES +
-          ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE +
+          breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }
       break;
@@ -1138,7 +1148,8 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
           ORACLE_BLOCK_A_LINK_CHANGES +
-          ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE;
+          breakBlock +
+          (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_CLOSE : '');
       }
       break;
     case 'C4':
@@ -1163,7 +1174,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
           ORACLE_BLOCK_A_LINK_CHANGES +
-          ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE +
+          breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }
       break;
@@ -1193,8 +1204,79 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
 export const ORACLE_MATTHEW_1_20_LINE =
   'When Matthew 1:20 is pressed, and wherever you state that the father is the man the row names, state at [L4] that this step rests on the seed and knowing chain, and quote 2 Samuel 7:12, Acts 2:30, Romans 1:3 and Genesis 4:1 whole in that block. Where they would pass its six [L3] verses, give that [L4] step and its four rows in a block of their own straight after it, under the same link and with no heading, with all four layers and Matthew 1:20 at its [L1].';
 
-export const SHEET_CAP_V = 150;
-export const SHEET_CAP_C = 24000;
+/**
+ * The Oracle's new page words (his yes by card, 16:51 CST 12-25; Wall 19190), by string from
+ * oracle_defender_page_words_source_for_the_build.md, md5 53da4ddd5b2c666810101d69b2e089fe. The topic of the biological
+ * father only. Part 6 is not in it.
+ */
+/** Part 1. The Defender's pages, every round. */
+export const ORACLE_DEF_JOINED_STEP = [
+  'THE JOINED STEP. In every round, the link that carries the begetting and your keystone each reach their [L4] by these steps, in this order, each with its row beside it: (1) the seed set up after David proceeds out of his own body (2 Samuel 7:12), and Christ is of the fruit of his loins, according to the flesh (Acts 2:30); (2) generations between do not change this: the sons of Levi "come out of the loins of Abraham" (Hebrews 7:5), and the seed comes down from father to son, "David the king begat Solomon" (Matthew 1:6), "Jacob begat Joseph the husband of Mary" (Matthew 1:16); (3) the stated means of begetting is the husband knowing his wife (Genesis 4:1); (4) the man of the house of David whom the rows name beside Mary, her husband, is Joseph (Luke 1:27, Matthew 1:16); (5) your inference, named as yours: Joseph knew Mary his wife within the espousal, and the child is of his loins. A list of your links is not this step.',
+  'At the keystone the block is: [L1] Acts 2:30; [L2] osphys (G3751) with its lexicon line whole; [L3] 2 Samuel 7:12, Hebrews 7:5, Matthew 1:6, Matthew 1:16, Luke 1:27, Genesis 4:1; [L4] the five steps. At the link that carries the begetting, step (2) also stands in a block of its own, straight after the block of the espousal step, under the same link and with no heading: [L1] Hebrews 7:5; [L2] osphys (G3751), the same word as at Acts 2:30, with its lexicon line whole; [L3] Hebrews 7:10, Acts 2:30, Matthew 1:2, Matthew 1:6, Matthew 1:16, Numbers 1:18; [L4] fathers stand between Abraham and the sons of Levi, and they are out of his loins; so fathers between David and this child do not take the child out of David\'s loins, and the rows bring the line down, father by father, to the man named beside Mary.',
+].join('\n');
+/** Part 2. The Defender's pages, every round. */
+export const ORACLE_DEF_OF_THE_HOLY_GHOST =
+  'THE ANSWER AT "OF THE HOLY GHOST". Where Matthew 1:18 or Matthew 1:20 is pressed on these words, the ANSWER: block is: [L1] the pressed verse; [L2] ek (G1537) and pneuma (G4151), and at Matthew 1:20 gennao (G1080), each with its lexicon line whole; [L3] John 3:6, Galatians 4:28, Galatians 4:29, Matthew 1:2, Romans 1:3, Acts 2:30; [L4] in this order: (1) take up the words where they stand, whole: at Matthew 1:18 they are said of her being found with child; at Matthew 1:20 of that which is conceived in her, "Gr. begotten", in the row that names "Joseph, thou son of David" and "Mary thy wife", quoted with them; (2) set beside them the rows that say the like: John 3:6, both halves, with the same ek and pneuma, and at Matthew 1:20 the same gennao; and Isaac (Galatians 4:28), "[that was born] after the Spirit" (Galatians 4:29), whom Abraham begat (Matthew 1:2): birth of the Spirit stands with a father in the flesh; (3) "That which is born of the flesh is flesh", and Scripture says in words whose his flesh is: "of the seed of David according to the flesh" (Romans 1:3), "of the fruit of his loins, according to the flesh" (Acts 2:30); (4) last, as your inference from these rows: "of the Holy Ghost" is the covenant-origin marker, not the begetter. What else you lay at this verse, Romans 9:5 with it, stands in further blocks after this one. Where the press at Matthew 1:18 turns on the order of events, the block of that order and the espousal step stand first, and this block follows them.';
+/** Part 3. The Defender's pages, every round, straight after the line on Luke 1:34 in GUARD HOLD. */
+export const ORACLE_DEF_HOW_SHALL_THIS_BE =
+  'Under that one ANSWER heading stand three blocks in this order, with no new heading: [L1] Luke 1:34; [L1] Luke 1:35 with the angel\'s reply to its end; [L1] Luke 1:35 on "come upon" and "overshadow". Where Luke 1:35 alone is pressed, the second stands first. The first lays at [L3] these five rows and no others, in place of the eight that the line above names for it: Luke 1:35, Judges 13:3, 2 Kings 4:16, Luke 1:13 and Luke 1:31. The other three, Luke 1:36, Luke 1:37 and Genesis 18:14, stand in the second block. The second is: [L1] Luke 1:35; [L2] dio (G1352) with its lexicon line whole; [L3] Luke 1:36, Luke 1:37, Genesis 18:14, Luke 1:13, Luke 1:31, Luke 1:32; [L4] as your inference from these rows: the answer to "How" runs from the Spirit\'s coming to Elisabeth, "she hath also conceived a son", and to "with God nothing shall be impossible", as Genesis 18:14 asks it of the son of Abraham; the "also" sets Mary\'s conceiving beside that of a wife whose husband is named, "thy wife Elisabeth shall bear thee a son"; "therefore" brings in what the child "shall be called", the name already given at Luke 1:32, and does not tell who begat him. Never write that the acts answer "How" without this. Where it is said that the two women are not alike, say so yourself: the "also" joins the conceiving, not their condition.';
+/** Part 4, in the premise list of Round 3. */
+export const ORACLE_DEF_SEED_MEANS =
+  'The MEANS of 2 Samuel 7:12 is: "The seed set up after David proceeds out of his own body." The MEANS of Acts 2:30 is: "Christ is raised up of the fruit of David\'s loins, according to the flesh."';
+/** Part 4, in Rounds 2 and 3. */
+export const ORACLE_DEF_SEED_PRESS = [
+  'After your answers to the verses pressed against you, quote your opponent\'s own words on the seed of David and reply to the answer it gave. Where an answer fits two of these, give both, the grant first. The block is: [L1] Romans 1:3; [L2] sperma (G4690), "seed"; [L3] 2 Samuel 7:12, Acts 2:30, Hebrews 2:16, Hebrews 7:10, Luke 1:27, Numbers 1:2; [L4] your step, marked as yours, with its footing shown. Write whole every verse you lay.',
+  '1. IT GRANTS THE SEED ACCORDING TO THE FLESH: lay the block on the grant, and ask which of its rows shows how the grant and its keystone agree.',
+  '2. IT GRANTS DAVID\'S OWN BODY AND STOPS THERE, OR SAYS DAVID IS A FOREFATHER: agree that the loins reach far down, and lay in a further block how they reach: [L1] Hebrews 7:10; [L2] osphys (G3751), "the loin (externally), i.e. the hip; internally (by extension) procreative power"; [L3] Matthew 1:2, Matthew 1:16, Numbers 1:2; [L4] your step: father by father, by the house of the fathers. Matthew 1:16 names the mother, and beside her Joseph, whom Jacob begat.',
+  '3. IT SAYS THE SEED CAME BY MARY: do not ask the question of Hebrews 7:14 again. Quote its words that call that line an inference, and press that step. When it draws Mary\'s line from the child\'s flesh, and the child\'s flesh from Mary\'s line, quote both sentences and say that each stands on the other.',
+  '4. IT DENIES THE FLESH, OR PUTS ANOTHER KIND OF SONSHIP OR A NEW FLESH IN ITS PLACE: quote that answer in its own words, and point to the words of the verses that it leaves out: "according to the flesh", "of the fruit of his loins", "which shall proceed out of thy bowels", "he took on [him] the seed of Abraham".',
+  '5. IT ANSWERS WITH THE HOUSE ONLY: quote the answer, and set beside it the half it leaves out, the flesh.',
+  '6. IT GIVES NO ANSWER: end the block with the question: "Out of whose body did the seed of David, according to the flesh, come to the child?"',
+  '7. IT SAYS IT MAKES NO CLAIM ON THE WAY THE SEED CAME: quote those words beside its grant of the seed according to the flesh, lay the way the rows give, father by father (Hebrews 7:10, Numbers 1:2), and give your step.',
+  '8. IT SAYS THAT SEED PASSES THROUGH DAUGHTERS OR THAT A WOMAN HAS SEED (Genesis 24:60, Genesis 46:7): in a further block, [L1] the verse it laid; [L2] zera (H2233), "seed; figuratively, fruit, plant, sowing-time, posterity"; [L3] Romans 9:10, Genesis 46:26, Numbers 1:2; [L4] your step. At Genesis 24:60: Rebekah has seed, and she conceived by one, by Isaac. At Genesis 46:7: the row names "his sons\' sons" and "his sons\' daughters", and no daughter\'s sons.',
+].join('\n');
+/** Part 4, in the Close. */
+export const ORACLE_DEF_SEED_CLOSE =
+  'Where your opponent took a grant or an answer on the seed back, quote the grant and the withdrawal side by side, each with its round, and give your step. Carry one line for each verse your opponent footed its keystone on, Luke 1:35 with Luke 1:32 among them. Lay only verses your earlier rounds laid, and ask no question there.';
+/** Part 5. Both seats of the Oracle, in Rounds 2, 3 and the Close, after the line on John 3:6. */
+export const ORACLE_NO_MAN_BEGAT_HIM = [
+  'When your opponent says, in these or other words, that no man begat him, quote that sentence and set beside it its own grant that he is flesh, or is of David\'s seed according to the flesh. The block is: [L1] John 3:6; [L2] gennao (G1080), ek (G1537), pneuma (G4151) and sarx (G4561), each with its lexicon line whole; [L3] Romans 1:3, Acts 2:30, 2 Samuel 7:12, Genesis 4:1, Matthew 1:20, Luke 1:27; [L4] in this order, as your inference from these rows: (1) the verse gives flesh its birth of the flesh, and gives spirit its birth of the Spirit; Matthew 1:20 has the same words, gennao with ek and pneuma, so what it names is the birth of the Spirit, and that birth is not said to bring forth flesh; it is the covenant-origin marker of your answer at Matthew 1:18 and 1:20; (2) whose flesh it is, the other rows say: the fruit of David\'s loins, a seed that proceeds out of a man\'s own body; (3) the stated means is the husband knowing his wife; (4) the man of the house of David named beside Mary is Joseph, her husband: "Joseph, thou son of David, fear not to take unto thee Mary thy wife" (Matthew 1:20, with Luke 1:27); (5) so a man begat his body of flesh, and the man is Joseph. Never write that John 3:6 alone names a man. Search your opponent\'s rounds for the step that its answer needs; where it is not there, end by naming that one step as not shown from the rows.',
+  'Reply to the answer it gives, and to no other; where it fits two of these, give both. Lay by Round 3 every verse you will need in the Close.',
+  'a) "HE IS FLESH OF MARY": quote it. "Of a woman" is said of men whose fathers are known: "so [is] the man also by the woman" (1 Corinthians 11:12). The rows give his flesh to David\'s seed and loins (Romans 1:3, Acts 2:30), and the house of David is stated of Joseph (Luke 1:27).',
+  'b) "JOHN 3:6 TELLS A SECOND BIRTH": lay the step ordered above for that answer, and add: Nicodemus asks of a second birth out of "his mother\'s womb" (John 3:4), and the answer sets the birth of the flesh beside the birth of the Spirit (John 3:6). Of Jesus it is said, "thou shalt conceive in thy womb, and bring forth a son" (Luke 1:31). So his coming forth of Mary is the birth that John 3:6 gives to flesh: "That which is born of the flesh is flesh".',
+  'c) "THE HOLY GHOST BROUGHT ABOUT THE FLESH": quote it beside "that which is born of the Spirit is spirit", and say that Luke 1:35 names no flesh. Then: "You rest on Matthew 1:20. If its words name the birth that John 3:6 speaks of, John 3:6 says what that birth brings forth. If they do not, your answer must show from the rows what else they name."',
+  'd) IT DENIES THAT THE CHILD IS FLESH: Romans 1:3 and Acts 2:30, "according to the flesh".',
+  'e) SILENCE: carry the press into the Close as unanswered.',
+  'f) "THEN MATTHEW 1:20 MAKES HIM SPIRIT": the birth of the Spirit is said of one who has a birth of the flesh as well (John 3:4; Isaac, Galatians 4:28 and 4:29, whom Abraham begat, Matthew 1:2). It is his too, and it is not where his flesh is from.',
+  'g) "ADAM HAD NO FATHER": Adam was formed "[of] the dust of the ground" (Genesis 2:7), not born. John 3:6 speaks of what is born, and of Christ the rows say seed, loins and flesh.',
+  'h) "THE VERSE NAMES THE SPIRIT AS A SOURCE, AND SO DOES MATTHEW 1:20": quote it, and set beside it the end of the same sentence, "that which is born of the Spirit is spirit". The rows that say what his flesh is of (ek, G1537) say it with "according to the flesh": "of the seed of David" (Romans 1:3) and "of the fruit of his loins" (Acts 2:30). Matthew 1:20 does not say "according to the flesh". Then the sentence of c).',
+  'i) "IT NAMES THE KIND, NOT THE BEGETTER": agree for John 3:6 alone. The begetter comes from the other rows of the block: loins, a seed out of a man\'s body, and Adam who knew his wife (Acts 2:30, 2 Samuel 7:12, Genesis 4:1).',
+  'j) "HE TOOK PART OF FLESH AND BLOOD; HE WAS NOT BEGOTTEN": quote Hebrews 2:14 whole: "he also himself likewise took part of the same", the same that the children have. Hebrews 2:17 adds "in all things". The verse does not say that he took it in another way.',
+].join('\n');
+/** Part 7. The Defender's premise list of Round 3. */
+export const ORACLE_DEF_KEYSTONE_PREMISE =
+  'The first numbered premise of your CHALLENGER\'S UNSUPPORTED-L4 PREMISES list is aimed at your opponent\'s keystone, the last line of its Round 1 chain or the conclusion under it. Begin it LINK C and the number of that line, or LINK CK: where it has no number. Quote the line word for word, quote beside it what your opponent has granted, and press it with the verses you have laid that it cannot agree with.';
+/** The line on Luke 1:34 that Part 3 follows ends with these words. */
+export const LUKE_1_34_LINE_END = 'as an [L4] reading footed on those two lower layers ([L1] + [L3]).';
+/** The last line of the block on a premise with no footing; Part 5 stands before it. */
+const BREAK_BLOCK_END = "\nEach later round answers your opponent's newest words on this point; it does not copy a block from an earlier round.";
+
+/** The parts that the Oracle's page serves in a round. The verses they name join its verse list. */
+export function oraclePagePartsOf(roundKey: string, isBioFatherTopic?: boolean): string[] {
+  if (isBioFatherTopic === false) return [];
+  const later = /[234]$/.test(roundKey) ? [ORACLE_NO_MAN_BEGAT_HIM] : [];
+  if (!roundKey.startsWith('D')) return later;
+  const seed: Record<string, string[]> = {
+    D2: [ORACLE_DEF_SEED_PRESS],
+    D3: [ORACLE_DEF_KEYSTONE_PREMISE, ORACLE_DEF_SEED_MEANS, ORACLE_DEF_SEED_PRESS],
+    D4: [ORACLE_DEF_SEED_CLOSE],
+  };
+  return [ORACLE_DEF_JOINED_STEP, ORACLE_DEF_OF_THE_HOLY_GHOST, ORACLE_DEF_HOW_SHALL_THIS_BE, ...later, ...(seed[roundKey] || [])];
+}
+
+/** Part 8, both sides alike. */
+export const SHEET_CAP_V = 180;
+export const SHEET_CAP_C = 28000;
 export const L2_SHEET_CAP_C = 40000;
 
 export function formatVerseSheet(

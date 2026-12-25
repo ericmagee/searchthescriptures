@@ -16,7 +16,7 @@ for (const [oracle, own, other] of [['defender', 'dsys', 'csys'], ['challenger',
     assert.equal(ORACLE_MATTHEW_1_20_LINE, TEXT);
     const page = build(oracle, true);
     assert.equal(page[own].split(TEXT).length, 2, 'once');
-    assert.ok(page[own].includes(TEXT + "\n\nPROVE IT FROM THE TEXT"), 'its place');
+    assert.ok(page[own].includes(`${TEXT}\n\n${oracle === 'defender' ? 'THE JOINED STEP.' : 'PROVE IT FROM THE TEXT'}`), 'its place');
     assert.ok(!page[other].includes(TEXT.slice(0, 50)), 'the plain side never reads it');
     assert.equal(build(oracle, false)[own].includes(TEXT), false, 'on another topic');
   });
