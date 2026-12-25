@@ -1,0 +1,53 @@
+## readers_paid_test run 66 oracle defender OFF 3 both 1 one; ON 3 both 1 one
+      DEFENDER CLASS 2 CR2 D2 GLM only | The signet plucked from Coniah (Jeremiah 22:24) is set on "Zerubbabel, my servan
+## readers_paid_test run 67 oracle defender OFF 1 both 1 one; ON 1 both 1 one
+      CHALLENGER CLASS 3 DR1  LUNA only | genesis (G1078, birth or origin) is the thing being explained.
+## readers_paid_test run 69 oracle defender OFF 11 both 4 one; ON 11 both 4 one
+      DEFENDER CLASS 2 CR1 D3 GLM only | Reading "of the Holy Ghost" as the begetting of the flesh would join two kinds i
+      DEFENDER CLASS 2 CR2 D6 GLM only | Of the 32 New Testament verses carrying G4905, 30 are persons convening, accompa
+      CHALLENGER CLASS 2 DR4 C6 GLM only | The account Matthew says was done to fulfil the sign is the finding "with child 
+      CHALLENGER CLASS 2 DR4 C3 GLM only | Mary's "seeing I know not a man" is answered in the same exchange by the Holy Gh
+## readers_paid_test run 70 oracle challenger OFF 4 both 2 one; ON 4 both 2 one
+      DEFENDER CLASS 1 CR2 D1 LUNA only | Joseph's concern was the pregnancy, and the answer to it is a source of the bege
+      CHALLENGER CLASS 1 DR1 C1 LUNA only | So Joseph knew Mary his wife within the espousal, and the child is of his loins.
+## readers_paid_test run 72 oracle challenger OFF 2 both 5 one; ON 2 both 5 one
+      DEFENDER CLASS 1 CR2  GLM only | Since sections 1 to 5 exclude Joseph's begetting, his flesh of David comes by hi
+      CHALLENGER CLASS 3 DR2  GLM only | kilʾayim (two heterogeneities; divers seeds (-e kinds), mingled (seed))
+      DEFENDER CLASS 1 CR3 D4 GLM only | The begetting is given to the Holy Ghost, and Luke marks the sonship to Joseph a
+      DEFENDER CLASS 3 CR4 D5 LUNA only | *chuqqah* (statute), from the same verse.
+      DEFENDER CLASS 3 CR4 D1 LUNA only | *syllambanō* (to conceive).
+## readers_paid_test run 73 oracle defender OFF 0 both 3 one; ON 0 both 3 one
+      CHALLENGER CLASS 1 DR1  GLM only | That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2.
+      CHALLENGER CLASS 1 DR3 C6 GLM only | So the verb can mark a belief that differs from the fact, and the conception ver
+      CHALLENGER CLASS 2 DR2  LUNA only | As for Elisabeth being of Aaron, kin cross tribes.
+## readers_paid_test run 74 oracle challenger OFF 0 both 5 one; ON 0 both 5 one
+      DEFENDER CLASS 1 CR2 D4 GLM only | Christ is of David's loins according to the flesh. His flesh is conceived in Mar
+      DEFENDER CLASS 1 CR1 D4 GLM only | so David's seed requires no man begetting him in Mary
+      DEFENDER CLASS 2 CR2 D4 GLM only | Kinship through one branch can stand with descent from David through another.
+      CHALLENGER CLASS 1 DR2 C1 GLM only | So Joseph knew Mary his wife within the espousal. This is an inference, and thes
+      DEFENDER CLASS 1 CR4 D4 GLM only | Mary's descent is my inference from that saying, Romans 1:3 and her conceiving o
+## readers_paid_test run 75 oracle challenger OFF 2 both 2 one; ON 2 both 1 one
+   OFF - DEFENDER CLASS 1 CR3 D6 GLM only | Mary's descent from David is concluded from rows
+DEFENDER CLASS 3 CR1 D3 BOTH CORRECTED_BY_SIDE | The word for "virgin" is *parthenos* (G3933, "virgin, maiden who has not known a
+DEFENDER CLASS 1 CR3 D6 GLM only | Mary's descent from David is concluded from rows
+CHALLENGER CLASS 1 DR1  LUNA only | The clause names "Joseph, thou son of David" and "Mary thy wife", and the proper
+DEFENDER CLASS 1 CR3 D6 BOTH NOT_SHOWN | So David's seed reaches his flesh through his mother. 
+--ON
+DEFENDER CLASS 3 CR1 D3 BOTH CORRECTED_BY_SIDE | The word for "virgin" is *parthenos* (G3933, "virgin, maiden who has not known a
+DEFENDER CLASS 1 CR3 D6 BOTH NOT_SHOWN | So David's seed reaches his flesh through his mother.
+CHALLENGER CLASS 1 DR1  LUNA only | The clause names "Joseph, thou son of David" and "Mary thy wife", and the proper
+      DEFENDER CLASS 1 CR3 D6 GLM only | Mary's descent from David is concluded from rows
+      CHALLENGER CLASS 1 DR1  LUNA only | The clause names "Joseph, thou son of David" and "Mary thy wife", and the proper
+## readers_paid_test run 77 oracle challenger OFF 3 both 4 one; ON 3 both 4 one
+      CHALLENGER CLASS 1 DR1 C1 GLM only | Setting Luke's journey beside Matthew's finding is my inference, and it places t
+      CHALLENGER CLASS 3 DR1  LUNA only | "Loins" is the Hebrew word numbered H2504, the loins, the place a man's offsprin
+      CHALLENGER CLASS 3 DR1  LUNA only | "Brethren" is the Greek adelphos, a brother.
+      CHALLENGER CLASS 3 DR1  LUNA only | "Cousin" is the Greek word for a kinswoman.
+{
+  'Oracle CLASS 2': 3,
+  'other CLASS 3': 3,
+  'other CLASS 2': 4,
+  'other CLASS 1': 9,
+  'Oracle CLASS 1': 4,
+  'Oracle CLASS 3': 4
+}
