@@ -242,9 +242,9 @@ export const numbersOfVerse = (key: string): string[] => (verses.get(key.toLower
 const plain = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const showWord = (sn: string): string => `${sn}${names.get(sn) ? ` ${names.get(sn)}` : ''}`;
 
-/** The numbers a text names, as G1537 or H5959. */
+/** The numbers a text names, as G1537 or H5959. "G1 [CR2]" is a side's label for a grant that it presses, no number (Wall 18772 C). */
 export function numbersNamed(text: string): string[] {
-  return [...new Set([...String(text || '').matchAll(/\b([GH])0*(\d{1,4})\b/g)].map(m => `${m[1]}${m[2]}`))];
+  return [...new Set([...String(text || '').matchAll(/\b([GH])0*(\d{1,4})\b(?!\s*\[(?:CR|DR)[1-4]\])/g)].map(m => `${m[1]}${m[2]}`))];
 }
 
 /** A small word is served where a side named it, by its number or by its spelling set apart, as "(ek" or "'ek'". */

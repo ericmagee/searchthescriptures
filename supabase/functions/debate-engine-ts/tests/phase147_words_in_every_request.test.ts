@@ -158,3 +158,9 @@ test('WR-7: what a judge and an enforcer sign asks for all four layers, reads as
     }
   });
 });
+
+test("a side's label for a grant that it presses, G1 [CR2], is no word number; the same number elsewhere in the text is", async () => {
+  const { numbersNamed } = await import('../core/original_words.ts');
+  assert.deepEqual(numbersNamed('G1 [CR2] "I grant it." G12 [DR3] "I accept." G4[CR4] "Yes."'), []);
+  assert.deepEqual(numbersNamed('G5 [CR3] "Luke 2:48"; abba (G5), G1537 [L2], sperma G4690 [CR2 has it]'), ['G5', 'G1537', 'G4690']);
+});
