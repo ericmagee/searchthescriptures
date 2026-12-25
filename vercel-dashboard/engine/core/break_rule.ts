@@ -47,7 +47,7 @@ const OTHER_LINK =
   ' On an `UNDERDETERMINED` collision `reason` also names the other link by its number, and quotes nothing: the words that each link agrees with stand in `layers`, those of the pressed verse in `layers.l1`, those of any other verse in `layers.l3`.';
 /** Wall 18667 A: on a link the layers are joined to the side's own inference (Follow the Precepts, Chapter 2). */
 const LINK_GRADE =
-  ' On a link entry, `links` shows for each lower layer "the link from each to the inference": the inference is that side\'s own [L4], and not your grade. Where that side laid no such link for a layer, say so in that sentence; a layer without its link does not count toward the two.';
+  ' On a link entry, `links` shows for each lower layer "the link from each to the inference": the inference is that side\'s own [L4], and not your grade. Where nothing that side wrote in the block, its [L4] included, joins a layer to that inference, say so in that sentence; a layer without its link does not count toward the two.';
 
 /** Each text goes in once, at the place agreed, or the build stops: a swap that finds nothing is never passed over. */
 function put(text: string, [out, into]: Swap): string {

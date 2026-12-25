@@ -58,7 +58,7 @@ const T1_IN = `COLLISIONS are graded by Commitment 7 of the Judges' Agreement: "
 const T2 = ` By Commitment 7: "${SIGNED[3]}" Rule the meaning of the pressed verse before you grade the answer: "MEETS" is given only where the answer shows the fit.`;
 const T3 = 'by Commitment 3, "no verse states it", "the text nowhere narrates it" and "no witness\'s own words state it" are never a ground, for either side';
 const T8 = ' On an `UNDERDETERMINED` collision `reason` also names the other link by its number, and quotes nothing: the words that each link agrees with stand in `layers`, those of the pressed verse in `layers.l1`, those of any other verse in `layers.l3`.';
-const T9 = ' On a link entry, `links` shows for each lower layer "the link from each to the inference": the inference is that side\'s own [L4], and not your grade. Where that side laid no such link for a layer, say so in that sentence; a layer without its link does not count toward the two.';
+const T9 = ' On a link entry, `links` shows for each lower layer "the link from each to the inference": the inference is that side\'s own [L4], and not your grade. Where nothing that side wrote in the block, its [L4] included, joins a layer to that inference, say so in that sentence; a layer without its link does not count toward the two.';
 const silence = (q: string) => `mere non-statement without proved textual contradiction or exclusion is ${q}UNDERDETERMINED${q}, not a break`;
 const FOOTING = [T1_IN, T1_OUT] as const;
 const CHANGES: Record<keyof typeof pages, ReadonlyArray<readonly [string, string]>> = {
