@@ -21,10 +21,10 @@ test('WB-2: every build works, an old value does not hold it back, one build can
   assert.deepEqual(m.putBuildsToWork(env), [...m.WORKING_BUILDS]);
   assert.equal(env.CLOSE_ENFORCER_LINKS_ENABLED, 'true');
 
-  const one = { BUILDS_STOPPED: 'LAST_WORDS_CHECK_ENABLED, PRESS_CHECK_MARKS_ENABLED' } as Record<string, string>;
+  const one = { BUILDS_STOPPED: 'CLOSE_ENFORCER_LINKS_ENABLED, CLASS2_LINK_QUESTION_ENABLED' } as Record<string, string>;
   const on = m.putBuildsToWork(one);
   assert.equal(on.length, m.WORKING_BUILDS.length - 2);
-  assert.equal(one.LAST_WORDS_CHECK_ENABLED, 'false');
+  assert.equal(one.CLOSE_ENFORCER_LINKS_ENABLED, 'false');
   assert.equal(one.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED, 'true');
 });
 
