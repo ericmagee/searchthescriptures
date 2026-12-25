@@ -16,6 +16,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_THREE_CHECKS_ENABLED',
   // One step counts once until its side has been shown the entry.
   'ONE_STEP_COUNTS_ONCE_ENABLED',
+  // A link entered conceded and graded CONCEDED is no violation, whatever fault the judge named in it.
+  'ENTERED_CONCEDE_SETTLES_FAULT_ENABLED',
   // An OVERRIDE of such a concede counts only where two fresh readers find its ground shown.
   'OVERRIDE_KEYSTONE_FACT_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',

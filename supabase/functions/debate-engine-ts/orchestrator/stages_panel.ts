@@ -2086,7 +2086,12 @@ export async function parseAndValidateWaveBjPass1(
         }
       }
       // Rev 2 Item 3 (S5 & Part Three #19): check sealed statement vs Call 2 grades in Pass 1 A4 FIRST.
-      const partings = findStatementVsGradePartings(sealedStmt, ledger, cp.rounds);
+      const partings = findStatementVsGradePartings(
+        sealedStmt,
+        ledger,
+        cp.rounds,
+        dashCfg.concedeByCountEnabled ? cp.bad_testimony_dashboard?.phase2_entered_conceded || [] : [],
+      );
       if (partings.length > 0) {
         validation.valid = false;
         for (const p of partings) {
