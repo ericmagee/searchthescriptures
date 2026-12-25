@@ -338,6 +338,9 @@ export const CIRCULAR_STEP_D5_CLASS1_RULE =
   'Not circular: a step that rests on another link of its side, where what it borrows is not that side\'s answer and that link shows its own two lower layers; a ground that the other side has granted in its own words; an inference about what a person knew, held or wished; the keystone, for being drawn from its own side\'s links. That last one is for the keystone alone and clears no other line. Two links that each rest on the other are circular.\n' +
   'A CLASS 1 entry gives `disputed_ground_used`, with its round tag: the words, copied, that the side gives as the reason for the step. They stand in the same block as the step, or in a link that block names. They may be a clause of the charged line, never the whole line. They need not say that side\'s answer in so many words; part (2) of the TEST shows that they carry it. Where the side gives no reason in words, there is no CLASS 1 entry.';
 
+/** The same rule without its last paragraph, which orders a field that the reader of an answer does not have (Walls 19222 E, 19223 C). */
+export const CIRCULAR_STEP_D5_ANSWER_RULE = CIRCULAR_STEP_D5_CLASS1_RULE.slice(0, CIRCULAR_STEP_D5_CLASS1_RULE.lastIndexOf('\n'));
+
 /** Verbatim `97926f155` s3 P2 check (d). */
 export const CIRCULAR_STEP_D5_P2_CHECK_D =
   '   - (d) CLASS 1 where the step runs from the rows to that side\'s answer, OR where, with the topic left open, the rows laid still show the further fact, OR where the step is a reading of the rows: quote those rows. Also where the further fact does not follow even with that side\'s answer settled: say so. That the ground does not state that side\'s answer in so many words is no reason to flag. That the other side reads a row in another way is no reason to flag.';
@@ -1783,7 +1786,11 @@ export function resolveBadTestimonyPrompts(
     : basePrompts;
   const linkQuestionPrompts: BadTestimonyDashboardPrompts = class2LinkQuestionEnabled()
     ? { ...circularPrompts, responseP5Prompt: getEffectiveResponseP5Prompt(circularPrompts.responseP5Prompt) }
-    : circularPrompts;
+    : { ...circularPrompts };
+  // The reader of an answer has the rule of the readers who enter, once: with the three checks it already holds it.
+  if (circularStepDraft5Enabled() && !circularChecksEnabled()) {
+    linkQuestionPrompts.responseP5Prompt = String(linkQuestionPrompts.responseP5Prompt || '').replace('\nNONE: none of these.', at => `\n${CIRCULAR_STEP_D5_ANSWER_RULE}${at}`);
+  }
   // The three checks stand in the rule of CIRCULAR_STEP_DRAFT5; without that rule there is no place for them.
   const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
     ? {
