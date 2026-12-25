@@ -52,6 +52,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'DECISION_STATEMENTS_ENABLED',
   // An answer check graded MEETS holds one sentence that quotes the answer, and no layers.
   'ANSWER_CHECK_CONDITION_ENABLED',
+  // The words of a reply to an entry, with two lower layers quoted, are not counted as the line laid again.
+  'ANSWER_NOT_LAID_AGAIN_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.

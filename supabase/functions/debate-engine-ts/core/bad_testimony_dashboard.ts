@@ -1,3 +1,4 @@
+import { standsInItsReply } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
@@ -9170,11 +9171,16 @@ export function applyP5ResponseUpdates(
     }
 
     const round1 = rounds[e.side === 'DEFENDER' ? 'CR1' : 'DR1'];
+    // Words that stand in its reply to this entry, with two lower layers quoted there, are not the line laid again.
+    const inItsReply = (r: Phase2P5ResponseItem): boolean =>
+      standsInItsReply(r.laid_quote, [e.quote, ...e.laid_quotes], String(rounds[roundTag] || ''));
     const bothLaidAgainNone =
       g.laid_again === 'YES' &&
       l.laid_again === 'YES' &&
       !onlyTheFinalAnswer(g.laid_quote, round1) &&
       !onlyTheFinalAnswer(l.laid_quote, round1) &&
+      !inItsReply(g) &&
+      !inItsReply(l) &&
       gEff === 'NONE' &&
       lEff === 'NONE';
 

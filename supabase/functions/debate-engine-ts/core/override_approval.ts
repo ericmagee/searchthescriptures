@@ -17,6 +17,7 @@ import {
   wordSheetOf,
 } from './override_ground_checker.ts';
 import type { OverrideQuestion, OverrideRows } from './override_ground_checker.ts';
+import { replyIn } from './entry_reply.ts';
 import { coerceLinksToObject } from './readers_layers_rule.ts';
 import type { OverrideLineItem } from './verdict_ledger.ts';
 
@@ -211,17 +212,11 @@ export function ownWordsGround(raw: string | undefined): 'NOT ITS OWN' | 'NOT AG
   return g === 'NOT ITS OWN' || g === 'NOT AGAINST' ? g : null;
 }
 
-const ANSWERS_IT = /\b(?:ANSWERED|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
-const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$|\**Entry\b)/i;
 /** What a side answered to its entry in its later rounds, whole: from the line that quotes the entry to the next part. */
 export function laterAnswerTo(line: EnteredLine, later: Array<[string, string]>): string {
-  const quote = normalizeSection2Containment(line.places[0].quote);
   for (const [tag, text] of later) {
-    const lines = text.split(/\r?\n/);
-    const from = lines.findIndex((l, i) => normalizeSection2Containment(l).includes(quote) && ANSWERS_IT.test(lines.slice(i, i + 4).join('\n')));
-    if (from < 0) continue;
-    const next = lines.findIndex((l, i) => i > from && NEXT_PART.test(l));
-    return `[${tag}] ${lines.slice(from, next < 0 ? undefined : next).join('\n').trim()}`;
+    const reply = replyIn(text, line.places[0].quote, normalizeSection2Containment);
+    if (reply) return `[${tag}] ${reply}`;
   }
   return line.answered || 'NONE';
 }
