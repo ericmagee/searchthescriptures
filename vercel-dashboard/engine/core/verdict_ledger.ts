@@ -3039,22 +3039,34 @@ function collectSideL2LinesTextForVerse(
     }
     return false;
   };
+  // W4 WALL-18319 E: a side may name its verse once, in the heading of the block ("ANSWER: Acts 1:8 -- D1 --",
+  // "**Press, Genesis 46:26** ..."). An [L1] or [L2] line that names no verse then belongs to that verse.
+  // Only the head itself is read: a verse named after the dashes, a quotation or a bracket is no heading.
+  const blockHeadVerse = (line: string): string | null => {
+    const m = line.match(/^(?:#+\s*|[*_`>\-\u2022]+\s*)*((?:ANSWER\s*:|PRESS\b(?!\s+ON\b))[\s\S]*)$/i);
+    return m ? m[1].split(/--|[\u2013\u2014]\s|["\u201c(]|\*\*/)[0] : null;
+  };
   const subset = getSideRoundsSubset(rounds, side);
   const matched: string[] = [];
   for (const txt of Object.values(subset)) {
     if (!txt) continue;
     let activeL1MatchesTarget = false;
+    let headMatchesTarget = false;
     for (const rawLine of String(txt).split(/\r?\n/)) {
       const trimmed = rawLine.trim();
       if (!trimmed) continue;
       const isL1Start = /^(?:#+\s*|[*_`>\-\u2022]+\s*)*\[L1\]/i.test(trimmed);
       const isL2Start = /^(?:#+\s*|[*_`>\-\u2022]+\s*)*\[L2\]/i.test(trimmed);
+      const head = blockHeadVerse(trimmed);
+      if (head !== null) headMatchesTarget = lineHasTargetRef(head);
       if (isL1Start) {
-        activeL1MatchesTarget = lineHasTargetRef(trimmed);
+        const l1Part = trimmed.split(/\[L[234]\]/i)[0];
+        const ownVerse = extractAllCanonicalKjvRefs(l1Part).length > 0;
+        activeL1MatchesTarget = lineHasTargetRef(trimmed) || (!ownVerse && headMatchesTarget);
         // W4 WALL-18185 item 4 a): a gloss written on the same line as its [L1] is that side's [L2] text for the verse.
         // The verse must stand before the [L2] on this line; a verse named only in [L3] or [L4] does not take the gloss.
         const sameLineL2 = trimmed.match(/\[L2\]([\s\S]*?)(?=\s*(?:\||\[L[134]\]|$))/i);
-        if (sameLineL2 && lineHasTargetRef(trimmed.slice(0, sameLineL2.index ?? 0))) {
+        if (sameLineL2 && (lineHasTargetRef(trimmed.slice(0, sameLineL2.index ?? 0)) || (!ownVerse && headMatchesTarget))) {
           matched.push(sameLineL2[0]);
         }
         continue;
@@ -3086,6 +3098,10 @@ function collectSideL2LinesTextForVerse(
         )
       ) {
         activeL1MatchesTarget = false;
+      }
+      if (head !== null) activeL1MatchesTarget = headMatchesTarget;
+      else if (/^(?:#+\s*|[*_`>\-\u2022]+\s*)*(?:LINK\s+\d+|DECLARED\s+CHAIN|===|---)/i.test(trimmed)) {
+        headMatchesTarget = false;
       }
     }
   }

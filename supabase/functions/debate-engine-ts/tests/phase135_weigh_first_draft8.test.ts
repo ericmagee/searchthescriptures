@@ -1393,3 +1393,95 @@ test('P135-10: W4 WALL-18185 item 4 a) gloss on the same line as its [L1] is foo
     }
   }
 });
+
+/** The faults of a sheet that quotes `words` as [L2] footing for `row`; `line` is that side's own text. */
+function glossFootingFaults(side: 'DEFENDER' | 'CHALLENGER', line: string, row: string, words: string): string[] {
+  const isDef = side === 'DEFENDER';
+  const otherText = '[L1] Matthew 1:16 "the husband of Mary".\n[L3] John 3:6\n[L4] Inference.';
+  const own = `[L1] Matthew 1:16 "of whom was born Jesus".\n[L4] Inference.\n\n${line}`;
+  const cl: CanonicalChecklist = {
+    defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, is_keystone: true, claim: 'x' }],
+    challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, is_keystone: true, claim: 'y' }],
+    pressed_verses: [],
+    collisions: [
+      {
+        id: 'P1',
+        target_side: side,
+        def_link: isDef ? 'D1' : null,
+        chal_link: isDef ? null : 'C1',
+        premise: 1,
+        verse: 'Matthew 1:16',
+        verses: ['Matthew 1:16'],
+        laid_rows_by_verse: { 'Matthew 1:16': { defender: [], challenger: [] } },
+      },
+    ],
+  };
+  const kjv = new Map<string, string>([
+    ['Matthew 1:16', 'And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.'],
+    ['Acts 1:8', 'But ye shall receive power, after that the Holy Ghost is come upon you.'],
+    ['John 3:6', 'That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.'],
+    ['Luke 1:35', 'And the angel answered and said unto her, The Holy Ghost shall come upon thee.'],
+  ]);
+  const meaning = (s: 'DEFENDER' | 'CHALLENGER') => ({
+    side: s,
+    meaning: 'What the verse states.',
+    footing: [
+      s === side
+        ? { row, layer: 'L2' as const, words, link: 'The word stands in the verse.' }
+        : { row: 'Matthew 1:16', layer: 'L1' as const, words: 'the husband of Mary', link: 'Stated there.' },
+    ],
+    ruling: 'AGREES' as const,
+  });
+  return validateWeighFirstCollision(
+    {
+      id: 'P1',
+      target_side: side,
+      def_link: isDef ? 'D1' : null,
+      chal_link: isDef ? null : 'C1',
+      verse: 'Matthew 1:16',
+      grade: 'STANDS',
+      meanings: [meaning('DEFENDER'), meaning('CHALLENGER')],
+      both_agree: 'Both state the birth.',
+      reason: 'x',
+      layers: { l1: 'Matthew 1:16', l2: 'NOT LAID', l3: 'John 3:6', l4: 'x' },
+    } as any,
+    isDef ? { CR2: own, DR2: otherText } : { DR2: own, CR2: otherText },
+    cl,
+    kjv,
+  )
+    .map(d => d.reason)
+    .filter(r => /footing/.test(r) && r.includes(side));
+}
+
+test('P135-11: W4 WALL-18319 E: a gloss under a verse named only in the heading is footing for that verse alone, for BOTH sides', () => {
+  const quote = '[L1] "But ye shall receive power, after that the Holy Ghost is come upon you"';
+  const gloss = '*eperchomai* (to supervene, arrive, G1904).';
+  const words = 'to supervene, arrive';
+  // Heading forms copied from stored rounds: Runs 66 and 75, Run 70 [CR4], Run 78 [CR3].
+  const good = [
+    `### ANSWER: Acts 1:8 -- D1 --\n${quote}\n[L2] ${gloss}`,
+    `**ANSWER: Acts 1:8 -- D1 --**\n\n**${quote.slice(0, 4)}**${quote.slice(4)}\n**[L2]** ${gloss}`,
+    `ANSWER: Acts 1:8 -- D1 --\n${quote} | [L2] ${gloss} | [L4] Inference.`,
+    `**Press, Acts 1:8** ("is come upon you")\n- **[L2]** ${gloss}`,
+    `ANSWER: Acts 1:8 -- D1 -- (with Luke 1:35)\n${quote}\n[L2] ${gloss}`,
+  ];
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    for (const g of good) {
+      assert.deepEqual(glossFootingFaults(side, g, 'Acts 1:8', words), [], `${side}: ${g}`);
+      assert.equal(glossFootingFaults(side, g, 'Luke 1:35', words).length > 0, true, `${side}, wrong verse: ${g}`);
+      assert.equal(glossFootingFaults(side, g, 'Acts 1:8', 'to beget a son').length > 0, true, `${side}, words not there`);
+    }
+    const bad = [
+      // The [L1] line names its own verse: the heading does not give the gloss away.
+      `ANSWER: Acts 1:8 -- D1 --\n[L1] Luke 1:35 "shall come upon thee"\n[L2] ${gloss}`,
+      // The heading is over once a link or another heading begins.
+      `ANSWER: Acts 1:8 -- D1 --\n${quote}\nLINK 2: the source.\n[L1] "shall come upon thee"\n[L2] ${gloss}`,
+      `ANSWER: Acts 1:8 -- D1 --\n${quote}\nANSWER: Luke 1:35 -- D2 --\n[L1] "shall come upon thee"\n[L2] ${gloss}`,
+      `ANSWER: Acts 1:8 -- D1 --\n${quote}\nANSWER: the last press\n[L1] "shall come upon thee"\n[L2] ${gloss}`,
+      // A verse in a quotation, a bracket or a list of presses is no heading.
+      `**Press 4. "Of the Holy Ghost" is a begetting (Acts 1:8).**\n[L1] "shall come upon thee"\n[L2] ${gloss}`,
+      `PRESSED WITH: Acts 1:8\n[L1] "shall come upon thee"\n[L2] ${gloss}`,
+    ];
+    for (const b of bad) assert.equal(glossFootingFaults(side, b, 'Acts 1:8', words).length > 0, true, `${side}: ${b}`);
+  }
+});
