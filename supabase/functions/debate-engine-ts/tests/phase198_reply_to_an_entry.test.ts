@@ -1,7 +1,10 @@
-/** What a side replies to an entry: not counted as the line laid again (Wall 19203 D 1). */
+/** What a side replies to an entry: not counted as the line laid again, and kept where neither reader took it (Walls 19203 D 1, 19222 D, 19223 B). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyP5ResponseUpdates } from '../core/bad_testimony_dashboard.ts';
+import { answerRefusedLine } from '../core/entry_reply.ts';
+import { lineQuestion } from '../core/override_approval.ts';
+import { entryOf } from '../orchestrator/override_approval.ts';
 
 async function on<T>(name: string, f: () => T | Promise<T>, value = 'true'): Promise<T> {
   const was = process.env[name];
@@ -46,4 +49,48 @@ for (const [side, p] of SIDES) {
   }));
 
   test(`P198-2 ${side}: with the switch off the count is as before`, () => on('ANSWER_NOT_LAID_AGAIN_ENABLED', () => assert.equal(read(REPLY, none(STEP)).count, 2), 'false'));
+
+  test(`P198-3 ${side}: a reply that neither reader takes is kept with both reasons; it changes no status and no count`, () => on('REFUSED_ANSWER_KEPT_ENABLED', () => {
+    const a = none(null, { why: 'No row states the act.' });
+    const b = none(null, { why: 'It needs the answer first.' });
+    const kept = read(`## Links\n\n${REPLY}`, a, b);
+    assert.deepEqual([kept.status, kept.count, kept.answer_refused!.round, kept.answer_refused!.words, kept.answer_refused!.backup.layers], ['OPEN', 1, `${p}4`, REPLY, LAYERS]);
+    const line = answerRefusedLine(kept.answer_refused!);
+    assert.ok(line.startsWith(`ITS SIDE REPLIED IN [${p}4]: "**Entry on my line:**`) && line.includes(STEP));
+    assert.ok(line.endsWith('". NOT TAKEN BY THE DASHBOARD ADMIN: No row states the act. NOT TAKEN BY THE BACKUP: It needs the answer first.'));
+    // A reply in another form: the words that a reader gave. No words at all: no reply is claimed.
+    const other = read('[L4] I hold it still, for the row says so.', none(null, { response_quote: 'I hold it still, for the row says so.' }), b);
+    assert.match(answerRefusedLine(other.answer_refused!), /REPLIED IN \[.R4\]: "I hold it still, for the row says so\."/);
+    const nothing = read('[L4] Of another matter.', a, b);
+    assert.equal(answerRefusedLine(nothing.answer_refused!), 'NO REPLY FOUND TO THIS LINE.');
+    // The line laid again beside a reply is counted, and the reply is kept.
+    const both = read(`${REPLY}\n\n## Next\n\n[L4] ${LINE} It stands.`, none(`${LINE} It stands.`));
+    assert.deepEqual([both.count, both.answer_refused!.words], [2, REPLY]);
+    // A round with no reply does not wipe out the reply of the round before.
+    assert.equal(read('[L4] Of another matter.', a, b, kept).answer_refused!.words, REPLY);
+  }));
+
+  test(`P198-4 ${side}: taken by one or by both, or withdrawn, nothing is kept`, () => on('REFUSED_ANSWER_KEPT_ENABLED', () => {
+    const yes = none(null, { response: 'ANSWERED', layers_round: `${p}3`, response_quote: LINE, carries: 'both rows lead there' });
+    const e = entry(side, p, { answer_refused: { round: `${p}4`, words: 'x', admin: { reason: 'y' }, backup: { reason: 'z' } } });
+    const one = read(REPLY, yes, none(null), e);
+    assert.deepEqual([one.status, one.answer_refused], ['DISPUTED', undefined]);
+    const two = read(REPLY, yes, yes, e);
+    assert.deepEqual([two.status, two.count, two.answer_refused], ['ANSWERED', 0, undefined]);
+    const gone = none(null, { response: 'WITHDRAWN', response_quote: 'I withdraw it.' });
+    assert.deepEqual([read(REPLY, gone, gone, e).status, read(REPLY, gone, gone, e).answer_refused], ['WITHDRAWN', undefined]);
+    // Both say ANSWERED and the code finds no such layers: neither is taken, and the line says why.
+    const unproved = none(null, { response: 'ANSWERED', layers_round: `${p}3`, response_quote: 'words of no round at all', carries: 'so it is' });
+    assert.match(answerRefusedLine(read(REPLY, unproved).answer_refused!), /The layers it names were not found in an earlier round\./);
+  }));
+
+  test(`P198-5 ${side}: the approvers read it under the later answer; off, nothing is kept`, async () => {
+    const kept = await on('REFUSED_ANSWER_KEPT_ENABLED', () => read(REPLY, none(null)));
+    const of = (e: any) => entryOf({ side, id: `${p === 'CR' ? 'D' : 'C'}1`, source: 'COUNT', line_nums: [6] } as any, { phase2_ledger: [e], page: [] } as any).counted[0];
+    const line = of({ ...kept, count: 1 });
+    assert.equal(line.refused, answerRefusedLine(kept.answer_refused!));
+    const q = lineQuestion({ topic: 't', side, sideAnswer: 'YES', otherSideAnswer: 'NO', keystone: 'k', line, item: { num: 6, line: 'x', layers: LAYERS } as any, blocks: [LINE], answered: 'NONE', before: [], verses: [] }, { kjv: [], original_words: [], lexicon_words: [] } as any);
+    assert.ok(q.text.includes(`LATER ANSWER TO THE ENTRY:\nNONE\n\n${line.refused}`));
+    assert.equal(await on('REFUSED_ANSWER_KEPT_ENABLED', () => read(REPLY, none(null)).answer_refused, 'false'), undefined);
+  });
 }

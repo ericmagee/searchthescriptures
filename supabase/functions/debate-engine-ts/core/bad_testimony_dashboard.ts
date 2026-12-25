@@ -1,4 +1,5 @@
-import { standsInItsReply } from './entry_reply.ts';
+import { answerRefused, answerRefusedLine, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
+import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
@@ -5292,6 +5293,7 @@ export function formatDashboardPartABlock(
         }
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+        if (e.status === 'OPEN' && e.answer_refused) lines.push(answerRefusedLine(e.answer_refused));
         if (e.quote_set_by_code_note) {
           lines.push(e.quote_set_by_code_note);
         }
@@ -6484,6 +6486,12 @@ export function renderBadTestimonyDashboardTranscriptSection(
           `  - **Response (${e.response_round || 'prior'}):** "${e.response_quote}"`,
         );
       }
+      if (e.status === 'OPEN' && e.answer_refused) {
+        lines.push(`  - ${answerRefusedLine(e.answer_refused)}`);
+        for (const [who, r] of [['Dashboard admin', e.answer_refused.admin], ['Backup', e.answer_refused.backup]] as const) {
+          if (r.layers) lines.push(`  - **${who}, layers:** ${formatReaderFourLayersOneLine(r.layers as FourLayers)}`);
+        }
+      }
     }
     const heldCount = Array.isArray(state.held_layer_decisions) ? state.held_layer_decisions.length : 0;
     if (heldCount > 0) {
@@ -6796,6 +6804,8 @@ export interface Phase2LedgerEntry {
   response_quote?: string | null;
   response_layers_round?: BadTestimonyRoundKey | 'LEXICON' | null;
   response_carries?: string | null;
+  /** What its side replied, where neither reader took it (`entry_reply.ts`). It changes no status and no count. */
+  answer_refused?: AnswerRefused;
   dispute_note?: string | null;
   /** Draft 11 D2 (`#5291` Trap #3): verbatim GLM reader reading preserved for disputed entries. */
   glm_reading?: string | null;
@@ -9120,6 +9130,12 @@ export function applyP5ResponseUpdates(
       lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote, roundTag) : null;
     const gAns = Boolean(gVerifiedRk) || gNot;
     const lAns = Boolean(lVerifiedRk) || lNot;
+    const had = e.answer_refused;
+    delete e.answer_refused;
+    const keepRefused = (): void => {
+      if (!refusedAnswerKeptEnabled() || e.status !== 'OPEN' || ![gEff, lEff].every(r => r === 'NONE' || r === 'ANSWERED')) return;
+      e.answer_refused = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
+    };
 
     if (gAns && lAns && (gNot || lNot)) {
       e.status = 'ANSWERED';
@@ -9204,6 +9220,7 @@ export function applyP5ResponseUpdates(
         baseSightings.push({ round: roundTag, quote: lq });
         e.laid_sightings = baseSightings;
       }
+      keepRefused();
       return e;
     }
 
@@ -9233,6 +9250,7 @@ export function applyP5ResponseUpdates(
       }
     }
 
+    keepRefused();
     return e;
   });
 }

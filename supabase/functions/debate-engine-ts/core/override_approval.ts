@@ -117,6 +117,8 @@ export interface EnteredLine {
   cls?: string;
   reason?: string;
   answered?: string;
+  /** COUNT: the reply that neither reader took, with the reason of each. */
+  refused?: string;
   count?: number;
   /** COUNT: the last round that was laid before the entry was shown to its side. */
   shown_after?: number;
@@ -260,7 +262,7 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
     '',
     'ITS BLOCK (WHOLE):',
     ...c.blocks,
-    ...(count ? ['', "THAT SIDE'S LATER ANSWER TO THE ENTRY:", c.answered] : []),
+    ...(count ? ['', "THAT SIDE'S LATER ANSWER TO THE ENTRY:", c.answered, ...(c.line.refused ? ['', c.line.refused] : [])] : []),
     ...(c.before.length > 0 ? ['', "THAT SIDE'S ROUNDS BEFORE THE ENTRY WAS SHOWN TO IT:", ...c.before] : []),
     '',
     `GROUND: ${stripOuterQuotesAndTrim(String(c.item.ground || ''))}`,

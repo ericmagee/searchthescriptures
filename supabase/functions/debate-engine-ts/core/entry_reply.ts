@@ -39,3 +39,33 @@ export function standsInItsReply(laidQuote: string | null | undefined, quotes: s
   const [inside, outside] = [plain(reply), plain(round.replace(reply, '\n'))].map(t => ` ${t} `);
   return said.every(w => inside.includes(` ${w} `)) && !said.every(w => outside.includes(` ${w} `));
 }
+
+export const refusedAnswerKeptEnabled = (): boolean => isOn('REFUSED_ANSWER_KEPT_ENABLED');
+
+/** What a side wrote to an entry where neither reader took it, with the reason of each; `words` is null where no reply was found (Walls 19222 D, 19223 B). */
+export interface AnswerRefused {
+  round: string;
+  words: string | null;
+  admin: { reason: string; layers?: unknown };
+  backup: { reason: string; layers?: unknown };
+}
+interface Reading { why?: string; response?: string; response_quote?: string | null; laid_quote?: string | null; layers?: unknown }
+
+/** The record of a reply that neither reader took. The code finds the words; where it finds none, those a reader gave. */
+export function answerRefused(round: string, quotes: string[], text: string, admin: Reading, backup: Reading, had?: AnswerRefused): AnswerRefused {
+  const given = [admin.response_quote, backup.response_quote, admin.laid_quote, backup.laid_quote].map(s => String(s ?? '').trim()).find(Boolean);
+  const words = replyToEntry(quotes, text.replace(/\r\n/g, '\n')) || given || null;
+  if (!words && had?.words) return had;
+  const of = (r: Reading): AnswerRefused['admin'] => ({
+    reason: [String(r.why ?? '').trim() || 'NO REASON GIVEN', ...(r.response === 'ANSWERED' ? ['The layers it names were not found in an earlier round.'] : [])].join(' '),
+    ...(r.layers ? { layers: r.layers } : {}),
+  });
+  return { round, words, admin: of(admin), backup: of(backup) };
+}
+
+/** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
+export function answerRefusedLine(r: AnswerRefused): string {
+  if (!r.words) return 'NO REPLY FOUND TO THIS LINE.';
+  const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
+  return `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". NOT TAKEN BY THE DASHBOARD ADMIN: ${flat(r.admin.reason)} NOT TAKEN BY THE BACKUP: ${flat(r.backup.reason)}`;
+}
