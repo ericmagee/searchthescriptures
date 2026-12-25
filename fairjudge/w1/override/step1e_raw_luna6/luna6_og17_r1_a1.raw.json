@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og17_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "fd3a0b2fe189e1a6",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:35 says “unto her”; Luke 1:27 says “To a virgin espoused to a man.” The rows’ own words do not depend on either side’s answer to the topic.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs: “the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.”\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Acts 2:30 speaks of Christ being of David’s loins according to the flesh; it does not link that claim to the stated fact about the woman.\",\"l2\":\"The gloss for “loins” concerns the verse’s phrase, but does not link the verse to the woman’s virginity or espousal.\",\"l3\":\"Luke 1:35 supplies the angel’s words to her; Luke 1:27 supplies that the woman was a virgin espoused to a man. These rows state the fact’s parts, but the inference rests only on L3.\",\"l4\":\"NOT SHOWN: the Luke rows support the fact, but no second lower layer links to the inference.\"}}}",
+  "usage": {
+    "prompt_tokens": 10436,
+    "completion_tokens": 3450,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002769,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:00:48.277Z"
+}

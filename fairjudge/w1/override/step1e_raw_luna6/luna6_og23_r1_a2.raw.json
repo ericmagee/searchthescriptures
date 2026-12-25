@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og23_r1_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "f6bbeb829c1a4c5f",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"“Concerning” — G4012 περί perí: “with respect to”; “as concerning.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse is the one the line says the Defender cites; the line does not itself grant it.\",\"l2\":\"“Concerning” introduces the verse’s subject matter; the line’s “cites” attributes its use to the Defender rather than affirming it.\",\"l3\":\"No other rows are provided.\"},\"l4\":\"SHOWN: read whole, the line reports the Defender’s citation and says the reply rests on Galatians 4:4; it does not grant Romans 1:3.\"}}",
+  "usage": {
+    "prompt_tokens": 4837,
+    "completion_tokens": 1016,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000992,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:06:21.264Z"
+}

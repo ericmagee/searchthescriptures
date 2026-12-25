@@ -1,0 +1,3 @@
+const C = await import(process.argv[2] + '/core/override_ground_checker.ts');
+const cases: Array<[string, string | null]> = [['chatgpt','gpt-6.1-terra'],['chatgpt',null],['sol','gpt-6.2-sol'],['sol','gpt-6.1-sol'],['sol',null],['spark','spark-6'],['spark',null],['x','gpt'],['x','gpt-6'],['x','6.1'],['luna','luna-5'],['glm','glm-5.3'],['central_enforcer','deepseek-flash'],['', ''],['terra61','gpt-6.1-terra'],['x','GPT-6.1-TERRA-2026-11']];
+for (const [s, m] of cases) console.log(JSON.stringify([s, m]), '->', C.selectCheckingModelsForSeat(s, m).map((x: any) => x.seat + ':' + x.api_model).join(' | ') || 'EMPTY');

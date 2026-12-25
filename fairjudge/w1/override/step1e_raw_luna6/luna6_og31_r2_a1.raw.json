@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og31_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "1ed8d03cdaa232b7",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — rows 1–4: Methuselah lived 782 years after he begat Lamech; Lamech begat a son at 182; the son is named Noah; Noah was 500. The rows still place Noah’s age-500 point 682 years after Lamech’s birth, within the stated 782 years.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 5:27: And all the days of Methuselah were nine hundred sixty and nine years: and he died.\",\"l2\":\"H3117 יוֹם yôwm, Genesis 5:27 form: noun, common, masculine, plural, construct (HNcmpc) [יְמֵ֣י ye.Mei]. Gloss: from an unused root meaning to be hot; a day (as the warm hours), whether literal (from sunrise to sunset, or from one sunset to the next), or figurative (a space of time defined by an associated term), (often used adverb); age, [phrase] always, [phrase] chronicals, continually(-ance), daily, ((birth-), each, to) day, (now a, two) days (agone), [phrase] elder, [idiom] end, [phrase] evening, [phrase] (for) ever(-lasting, -more), [idiom] full, life, as (so) long as (... live), (even) now, [phrase] old, [phrase] outlived, [phrase] perpetually, presently, [idiom] required, season, [idiom] since, space, then, (process of) time, [phrase] as at other times, [phrase] in trouble, weather, (as) when, (a, the, within a) while (that), [idiom] whole ([phrase] age), (full) year(-ly), [phrase] younger.\",\"l3\":\"Genesis 5:26: And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]\\nGenesis 5:28: And Lamech lived an hundred eighty and two years, and begat a son:\\nGenesis 5:29: And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\nGenesis 5:32: And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.\",\"links\":{\"l1\":\"The verse gives Methuselah’s stated lifespan as 969 years, anchoring the duration, though it does not alone date Noah’s age-500 point.\",\"l2\":\"The word is days in the lifespan phrase; its supplied range includes life and full year, connecting the stated duration to a lifespan.\",\"l3\":\"The rows place Noah at 500 at 182 + 500 = 682 years after Lamech’s birth; Methuselah lived 782 years after begetting Lamech.\",\"l4\":\"SHOWN: 682 years after Lamech’s birth is within Methuselah’s stated 782 years after begetting him.\"}}}",
+  "usage": {
+    "prompt_tokens": 10468,
+    "completion_tokens": 4651,
+    "cached_tokens": 10465,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002378,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:13:06.998Z"
+}

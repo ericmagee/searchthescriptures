@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "63dc61cbfbfceb28",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS — John 1:45: “Philip findeth Nathanael, and saith unto him” and “Jesus of Nazareth, the son of Joseph”; Luke 1:27: “a man whose name was Joseph, of the house of David.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\",\n    \"l2\": \"“saith” — G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. John 1:45 form: verb, present, active, indicative, third person, singular (V-PAI-3S) [λέγω legei].\",\n    \"l3\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"Philip tells Nathanael of Jesus of Nazareth, calling him the son of Joseph.\",\n      \"l2\": \"The word rendered “saith” describes Philip's speech; the fact concerns what he called Jesus.\",\n      \"l3\": \"The row identifies Joseph as of the house of David.\"\n    },\n    \"l4\": \"SHOWN: The rows together give Philip's words and Joseph's house without requiring the Defender's answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8989,
+    "completion_tokens": 965,
+    "cached_tokens": 8986,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005277,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:19:00.251Z"
+}

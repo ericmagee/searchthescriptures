@@ -1,0 +1,31 @@
+--- a/core/bad_testimony_dashboard.ts
++++ b/core/bad_testimony_dashboard.ts
+@@ -3443,16 +3443,18 @@
+   const buckets: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
+   const rawBuckets4: string[] = [];
+   let active = 0;
++  let l4Ended = false;
+   for (const physLine of blockText.split(/\r?\n/)) {
+     // WALL-17985 7(e): stop [L4] at the end of the [L4] block so plain lines
+     // written below a block are not read as [L4].
+     if (active === 4) {
+       if (!physLine.trim()) {
+-        if (buckets[4].length > 0) active = 0;
++        if (buckets[4].length > 0) { active = 0; l4Ended = true; }
+         continue;
+       }
+       if (HORIZONTAL_RULE_RX.test(physLine) || isClaimHeader(physLine)) {
+         active = 0;
++        l4Ended = true;
+         continue;
+       }
+     }
+@@ -3460,7 +3462,7 @@
+     for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+       const ln = segments[sIdx];
+       const m = ln.match(LAYER_LINE_RX);
+-      const allowSwitch = Boolean(m && (sIdx === 0 || (active < 4 && Number(m[1]) > active)));
++      const allowSwitch = Boolean(m && (sIdx === 0 || (!(l4Ended && active === 0) && active < 4 && Number(m[1]) > active)));
+       if (allowSwitch && m) {
+         active = Number(m[1]);
+         if (m[2] && m[2].trim()) buckets[active].push(m[2].trim());

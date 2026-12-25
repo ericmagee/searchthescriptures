@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og01_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "7842f1d36e25c688",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — John 6:42: “Is not this Jesus, the son of Joseph, whose father and mother we know?”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"νομίζω (G3543): “to deem or regard:-- suppose, think, be wont.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse itself describes Jesus as being supposed to be Joseph’s son.\",\"l2\":\"The gloss for “νομίζω” includes “suppose” and “deem or regard.”\",\"l3\":\"No other row is supplied; John 6:42 directly states the fact.\"},\"l4\":\"SHOWN: John 6:42 directly records people calling Jesus “the son of Joseph”; no inference is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 7466,
+    "completion_tokens": 1732,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001613,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:47:56.009Z"
+}

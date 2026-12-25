@@ -1,0 +1,48 @@
+29c29
+<  *      DB rows (`inputs/override_v2_step1h_word_rows.json` or `SUPABASE_URL` + key) and strictly
+---
+>  *      DB rows (`inputs/override_v2_step1i_word_rows.json` or `SUPABASE_URL` + key) and strictly
+71c71
+< const EXPECTED_DRAFT7_MD5 = '68b48ec5a437cd2afc4a098174717063';
+---
+> const EXPECTED_DRAFT8_MD5 = '70bd8710ef62db650114bc71dba3457f';
+82,83c82,83
+< const CASES_PATH_4 = path.join(path.dirname(fileURLToPath(import.meta.url)), 'override_step1h_cases_w1_d1.json');
+< const EXPECTED_CASES_MD5_4 = '2790abcf4574a03eceb91269e17270ce';
+---
+> const CASES_PATH_4 = path.join(path.dirname(fileURLToPath(import.meta.url)), 'override_step1i_cases_w1_d1.json');
+> const EXPECTED_CASES_MD5_4 = 'b6b42de9584cebc436ea3954c0f96867';
+85,86c85,86
+< const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1h_word_rows.json');
+< const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1h_raw');
+---
+> const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1i_word_rows.json');
+> const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1i_raw');
+97c97
+< // STEP 1H: the words of draft 7 (one sentence changed), ten verses before and after each row as in draft 6, the same 31 cases and three new ones (OG32 to OG34), Terra 6.1 alone, with its limits of step 1d.
+---
+> // STEP 1I: the words of draft 8 (one sentence reworded), ten verses before and after each row as in draft 6, the same 31 cases with OG33, OG34 and the new OG35 (OG32 taken out), Terra 6.1 alone, with its limits of step 1d.
+269,270c269,270
+<   for (const [from, to] of DRAFT7_CHANGES) {
+<     assert.equal(out.split(from).length - 1, 1, `Draft 7 change not found once: ${from.slice(0, 60)}`);
+---
+>   for (const [from, to] of DRAFT8_CHANGES) {
+>     assert.equal(out.split(from).length - 1, 1, `Draft 8 change not found once: ${from.slice(0, 60)}`);
+273c273
+<   assert.equal(md5Hex(out), EXPECTED_DRAFT7_MD5, `Draft 7 MD5 mismatch: got ${md5Hex(out)}`);
+---
+>   assert.equal(md5Hex(out), EXPECTED_DRAFT8_MD5, `Draft 8 MD5 mismatch: got ${md5Hex(out)}`);
+277c277
+< const DRAFT7_CHANGES: Array<[string, string]> = [
+---
+> const DRAFT8_CHANGES: Array<[string, string]> = [
+285,286c285,286
+<   // Draft 7 (W4 18448, W3 18451, W1 18453): one sentence in place of the two of draft 6, found once.
+<   ['no part of the fact rests on them.', 'no part of the fact rests on them. Rows that give one name speak of one person, unless a row shows that they speak of two.'],
+---
+>   // Draft 8 (W3 18469, W4 18471, W1 18473): the one sentence of draft 7, reworded, found once.
+>   ['no part of the fact rests on them.', 'no part of the fact rests on them. Rows that give one name speak of one person, unless a row, or a verse under READ WITH IT, shows that these rows speak of two.'],
+307c307
+<       { src: 'step1h_runner/override_step1h_cases_w1_d1.json', parsed: JSON.parse(raw4) },
+---
+>       { src: 'step1i_runner/override_step1i_cases_w1_d1.json', parsed: JSON.parse(raw4) },

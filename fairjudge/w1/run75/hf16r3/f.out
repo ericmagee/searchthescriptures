@@ -1,0 +1,18 @@
+hf15r2 [
+ {
+  "id": "Y1.1",
+  "side": "CHALLENGER",
+  "verb": "grants",
+  "sentence": "The challenger's [DR4] \"OPPONENT'S GRANTS\" quotes the defender: *\"It is feminine, and its antecedent is Mary. I grant this.\"* (G1).",
+  "own_give_ground": "[DR4] G1 [CR2] \"It is feminine, and its antecedent is Mary. I grant this.\""
+ }
+]
+hf16r3 [
+ {
+  "id": "Y1.1",
+  "side": "CHALLENGER",
+  "verb": "grants",
+  "sentence": "The challenger's [DR4] \"OPPONENT'S GRANTS\" quotes the defender: *\"It is feminine, and its antecedent is Mary. I grant this.\"* (G1).",
+  "own_give_ground": "(none found)"
+ }
+]

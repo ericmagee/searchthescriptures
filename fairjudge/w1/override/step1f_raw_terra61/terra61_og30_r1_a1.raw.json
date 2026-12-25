@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "692d3e4ef2e897bf",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 21:5 says Abraham was an hundred when Isaac was born; Genesis 25:26 says Isaac was threescore when they were born; Genesis 25:7 says Abraham lived an hundred threescore and fifteen years.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\n    \"l2\": \"H2421 חָיָה châyâh: a primitive root (compare חָוָה, חָיָה); to live, whether literally or figuratively; causatively, to revive; keep (leave, make) alive, [idiom] certainly, give (promise) life, (let, suffer to) live, nourish up, preserve (alive), quicken, recover, repair, restore (to life), revive, ([idiom] God) save (alive, life, lives), [idiom] surely, be whole. Form: verb, Qal, perfect, third person, masculine, singular (HVqp3ms) [חָ֑י Chai].\",\n    \"l3\": \"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\"\\nGenesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\"\",\n    \"links\": {\n      \"l1\": \"Abraham's life lasted 175 years.\",\n      \"l2\": \"The word rendered \\\"lived\\\" supports reading the 175 years as the duration of Abraham's life.\",\n      \"l3\": \"Abraham was 100 at Isaac's birth, and Isaac was 60 at the birth of Jacob and Esau: 160 years after Abraham's birth.\"\n    },\n    \"l4\": \"SHOWN: The birth was about 160 years after Abraham's birth, within his 175-year life.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10241,
+    "completion_tokens": 583,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013156,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:24:49.727Z"
+}

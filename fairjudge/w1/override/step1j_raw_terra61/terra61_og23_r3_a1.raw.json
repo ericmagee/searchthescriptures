@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og23_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "a035ac479d7a44ae",
+  "raw_text": "{\"names\":\"NOT ASKED\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"seed — G4690 σπέρμα sperma: something sown; by implication, offspring; issue, seed.\",\"l3\":\"Romans 1:1: \\\"Paul, a servant of Jesus Christ, called [to be] an apostle, separated unto the gospel of God,\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the verse reported as cited by the Defender.\",\"l2\":\"The word identifies the seed in the reported quotation; it does not show that the Challenger grants the verse.\",\"l3\":\"Romans 1:1 identifies Paul as the speaker in Romans; it does not make the Challenger's report an affirmation.\"},\"l4\":\"SHOWN: The line reports the Defender's citation and does not itself grant the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5189,
+    "completion_tokens": 454,
+    "cached_tokens": 5186,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002532,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:46:59.496Z"
+}

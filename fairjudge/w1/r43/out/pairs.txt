@@ -1,0 +1,58 @@
+H1121|2 Samuel 7:14;Numbers 1:18;Jeremiah 22:24;Numbers 1:2;1 Chronicles 3:17;Psalms 2:7;Haggai 2:23;Genesis 21:2;Haggai 1:1;Genesis 18:14;1 Chronicles 28:6;Exodus 2:10;Genesis 4:25;Genesis 3:16;Leviticus 19:2
+G1492|Luke 2:26;Acts 10:37;Acts 2:30;John 6:42;Luke 2:48;Luke 2:49
+G1097|Luke 2:43;Luke 1:34;Matthew 1:25
+G5207|John 1:45;Luke 1:35;Luke 1:32;Acts 13:33;Romans 1:4;Luke 4:22;Hebrews 7:5;Matthew 1:25;Luke 3:23;Matthew 17:5;Hebrews 1:5;Luke 2:7;Hebrews 5:5;John 6:42;Matthew 13:55;Galatians 4:4;Matthew 1:21;Luke 1:36;Hebrews 2:6;Hebrews 11:24;Luke 1:31;Hebrews 6:6;Luke 1:13;Romans 1:3;Luke 3:22;Matthew 1:20
+G1063|Hebrews 7:10;Hebrews 1:5;Matthew 1:21;Mark 7:8;Matthew 1:20;Matthew 1:18;Hebrews 7:14;Hebrews 2:16;Luke 1:15
+G5547|Hebrews 10:10;Luke 2:26;Matthew 1:18;Romans 1:3;Hebrews 5:5;Matthew 1:16;2 Timothy 2:8;Luke 2:11;Acts 2:30
+G3962|Luke 2:49;Hebrews 7:10;Luke 2:48;Luke 1:32;Luke 24:49;Hebrews 1:5;John 6:42
+G4723|Luke 1:36
+G4905|1 Corinthians 7:5;Acts 16:13;Matthew 1:18
+G2564|Luke 1:13;Luke 2:4;Matthew 1:21;Luke 1:36;Matthew 1:25;Luke 1:35;Luke 1:31;Luke 1:32
+G4151|Romans 1:4;Acts 1:8;Acts 10:38;John 3:6;Luke 3:22;Luke 2:27;Luke 1:15;Luke 2:26;Matthew 1:18;Matthew 1:20;Luke 1:35;Galatians 4:29
+G1080|Matthew 1:13;Matthew 1:6;Matthew 1:12;Acts 13:33;Matthew 1:20;Matthew 1:15;Hebrews 5:5;John 3:4;Luke 1:35;Matthew 1:16;Hebrews 1:5;Matthew 1:14;Luke 1:13;John 3:6;Matthew 1:2;Galatians 4:29
+H6743|Jeremiah 22:30
+H7250|Leviticus 19:19
+G3856|Matthew 1:19;Hebrews 6:6
+G4130|Luke 1:23;Luke 1:15
+G3423|Luke 1:27;Luke 2:5;Matthew 1:18
+G2362|Luke 1:32;Acts 2:30
+H2233|Deuteronomy 22:9;Ezra 2:59;Genesis 4:25;Jeremiah 22:28;2 Samuel 7:12;Genesis 3:15;Genesis 1:11;Genesis 16:10;Genesis 24:60;Jeremiah 22:30
+G1135|Luke 2:5;Matthew 1:24;Luke 1:42;Luke 1:13;Matthew 1:20;Luke 1:24;Acts 16:13;Galatians 4:4;1 Corinthians 7:3
+G3624|Luke 2:4;Luke 1:23;Luke 1:27;Luke 1:33
+G450|Luke 1:39;Acts 2:30;Acts 13:33
+G1904|Acts 1:8;Luke 1:35
+H5423|Jeremiah 22:24
+G5548|Acts 10:38
+G3933|Luke 1:27
+G3348|Hebrews 2:14
+G4271|Hebrews 7:14
+G1325|Luke 1:32
+G1537|Matthew 1:20;John 3:6;Luke 1:27;Matthew 1:18;Matthew 17:5;Hebrews 7:14;Luke 2:4;Matthew 1:6;Hebrews 7:5;Acts 2:30;Matthew 1:16;2 Timothy 2:8;Luke 24:49;John 6:41;Luke 1:15;Luke 1:35;Romans 1:3;Galatians 4:4;Luke 4:22;1 Corinthians 7:5;Luke 3:22;Romans 1:4;John 6:42
+H2368|Haggai 2:23;Jeremiah 22:24
+H3610|Deuteronomy 22:9;Leviticus 19:19
+G3543|Luke 3:23;Acts 16:13
+H3117|Psalms 2:7;Haggai 1:1;2 Samuel 7:12;Jeremiah 22:30;Haggai 2:23;Job 14:1
+G1352|Luke 1:35;Hebrews 10:5
+G2590|Acts 2:30;Luke 1:42
+G4815|Luke 1:24;Luke 1:31;Luke 1:36
+G2841|Hebrews 2:14
+H6185|Jeremiah 22:30
+G2193|Luke 24:49;Acts 1:8;Matthew 1:25
+G4561|Hebrews 2:14;Galatians 4:29;Romans 1:3;John 3:6;Acts 2:30
+G2597|John 6:41;John 6:42;Luke 2:51;Luke 3:22
+G3880|Matthew 1:20;Matthew 1:24
+G1982|Acts 5:15;Luke 1:35;Matthew 17:5;Luke 9:34
+G2675|Hebrews 10:5
+G3825|1 Corinthians 7:5;Hebrews 1:5;Hebrews 6:6
+H977|1 Chronicles 28:6;Haggai 2:23
+G3751|Hebrews 7:10;Hebrews 7:5;Acts 2:30
+H6346|Haggai 1:1
+G1893|Hebrews 2:14;Luke 1:34
+G2133|1 Corinthians 7:3
+G3898|Hebrews 2:14
+G3666|Hebrews 2:17
+G2784|Acts 10:37
+G5443|Hebrews 7:14
+G393|Hebrews 7:14
+H6083|Genesis 2:7
+H3335|Genesis 2:7

@@ -1,0 +1,30 @@
+1 tests/phase4_rev41.ts :: 
+0 tests/phase4b_rev42.ts :: Phase 4b Rev 42 Suite Summary: 22 PASS, 0 FAIL
+0 tests/phase4d_rev43.ts :: Phase 4d Rev 43 v3 Summary: 20 PASS, 0 FAIL
+1 tests/phase4e_rev43_45417.ts :: 
+0 tests/phase4f_rev45_trims.ts :: Phase 4f (Rev 45 v2 Trims A/C/D Parity v0.7.3) Summary: 18 passed, 0 failed
+0 tests/phase5_orchestrator.ts :: Phase 5 (Resumable Orchestrator v0.14.0) Summary: 16 passed, 0 failed
+0 tests/phase5b_rev46.ts :: Phase 5b (Rev 46 Parity v0.14.0) Summary: 6 passed, 0 failed
+0 tests/phase5c_rev46_wall14431.ts :: Phase 5c (Rev 46 WALL-14431 Parity v0.14.0) Summary: 8 passed, 0 failed
+0 tests/phase5d_rev47.ts :: Phase 5d (Rev 47 Parity v0.14.0) Summary: 6 passed, 0 failed
+1 tests/phase5e_factual_appeal.ts :: 
+1 tests/phase5f_rev48.ts :: 
+1 tests/phase5g_rev49.ts :: 
+1 tests/phase5h_rev50.ts :: 
+0 tests/phase6_live_cutover.ts :: Phase 6 Cutover Summary: 33 PASS, 0 FAIL
+0 tests/phase6b_vercel_fluid.ts :: Phase 6b Vercel Fluid Summary: 12 PASS, 0 FAIL
+1 tests/phase6c_dashboard_ui.ts :: 
+1 tests/phase6d_v010_artifacts.ts :: Summary: 5 passed, 4 failed.
+1 tests/phase6d_v010_parity.ts :: 
+1 tests/phase6e_v011_core.ts :: 
+1 tests/phase6e_v011_prompts_persist.ts :: 
+1 tests/phase7_parity_grade.test.ts :: 
+1 tests/phase7_qr_contradiction.test.ts :: 
+0 tests/phase7_wall14520_oracle_4a4b4c.test.ts :: Summary: 12/12 PASS, 0 FAIL
+1 tests/phase7_wave2c_rules.test.ts :: 
+2 tests/phase7_wave3_behavioral.test.ts :: 
+0 tests/phase7_wave4_rotated_audit.test.ts :: TOTAL: 39/39 PASS, 0 FAIL
+0 tests/phase8_wave_a_evictions.test.ts :: SUMMARY: 68 passed, 0 failed (total 68)
+0 tests/phase8_wave_b_v0140.test.ts :: SUMMARY: 33 passed, 0 failed (total 33)
+1 tests/regression_44109.ts :: 
+1 tests/shadow_verify.ts :: 

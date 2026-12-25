@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og24_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "1110d0064f5216eb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"supposed - G3543 νομίζω nomízō: suppose, think, be wont\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Luke 3:23 is the verse the whole line refuses to grant.\",\"l2\":\"'supposed' is in that verse, but refusal to grant the verse is not affirming it.\",\"l3\":\"No other row; the whole entered line alone decides.\"},\"l4\":\"SHOWN: line says it does not grant Luke 3:23 and nowhere grants it, so does not affirm it.\"}}",
+  "usage": {
+    "prompt_tokens": 4932,
+    "completion_tokens": 4136,
+    "cached_tokens": 4852,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001463,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:42:12.380Z"
+}

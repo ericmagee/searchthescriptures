@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "3e895a16262939bd",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:36 says “thy cousin Elisabeth” and “who was called barren”; Luke 1:5 says “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.” Luke 1:7 also describes Elisabeth as barren.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\",\n    \"l2\": \"G4773 συγγενής syngenḗs: from σύν and γένος; a relative (by blood); by extension, a fellow countryman:--cousin, kin(-sfolk, -sman). Luke 1:36: adjective, nominative, singular, feminine (A-NSF) [συγγενής suggenhv].\",\n    \"l3\": \"Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\n    \"links\": {\n      \"l1\": \"The angel calls Elisabeth the cousin of the person addressed; Luke 1:30 identifies that person as Mary.\",\n      \"l2\": \"The gloss includes cousin and a relative, while also giving the extended sense of fellow countryman. The verse calls Elisabeth Mary's cousin.\",\n      \"l3\": \"Elisabeth, Zacharias's wife, is of Aaron's daughters. Luke 1:7 describes her as barren, the condition also given to Elisabeth in Luke 1:36.\"\n    },\n    \"l4\": \"SHOWN: The rows identify Mary's cousin Elisabeth and Elisabeth of Aaron's daughters as the same person.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10201,
+    "completion_tokens": 791,
+    "cached_tokens": 10198,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004468,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:55:59.964Z"
+}

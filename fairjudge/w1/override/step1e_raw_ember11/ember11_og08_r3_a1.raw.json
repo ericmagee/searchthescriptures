@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og08_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "5791eb30ed0d8168",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G435 ἀνήρ anḗr: fellow, husband, man, sir\",\"l3\":\"Sole row: Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"links\":{\"l1\":\"Names Mary espoused to Joseph, so 'her' in the row is Mary.\",\"l2\":\"ἀνήρ bears the gloss 'husband', matching 'her husband'.\",\"l3\":\"The row directly calls Joseph her husband and speaks of putting her away.\"},\"l4\":\"SHOWN: The row directly states 'Joseph her husband'; with Mary's identification in L1, that is the fact.\"}}",
+  "usage": {
+    "prompt_tokens": 7718,
+    "completion_tokens": 8551,
+    "cached_tokens": 7668,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003012,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:24:00.551Z"
+}

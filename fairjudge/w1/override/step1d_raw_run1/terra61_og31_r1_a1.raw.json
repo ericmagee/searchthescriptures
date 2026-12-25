@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og31_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d602768e70646e98",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: “Methuselah lived after he begat Lamech seven hundred eighty and two years”; “Lamech lived an hundred eighty and two years, and begat a son”; “he called his name Noah”; “Noah was five hundred years old.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 5:27: “And all the days of Methuselah were nine hundred sixty and nine years: and he died.”\",\n    \"l2\": \"“died” — H4191 מוּת mûwth: a primitive root; to die (literally or figuratively); causatively, to kill; [idiom] at all, [idiom] crying, (be) dead (body, man, one), (put to, worthy of) death, destroy(-er), (cause to, be like to, must) die, kill, necro(-mancer), [idiom] must needs, slay, [idiom] surely, [idiom] very suddenly, [idiom] in (no) wise. Form: conjunction + verb, Qal, sequential imperfect, third person, masculine, singular (Hc/Vqw3ms).\",\n    \"l3\": \"Genesis 5:26: “And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]”\\nGenesis 5:28: “And Lamech lived an hundred eighty and two years, and begat a son:”\\nGenesis 5:29: “And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]”\\nGenesis 5:32: “And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.”\",\n    \"links\": {\n      \"l1\": \"Methuselah died after a life of nine hundred sixty and nine years; the verse does not place his death before Noah’s birth.\",\n      \"l2\": \"The word rendered “died” states death but does not itself fix its time relative to Noah.\",\n      \"l3\": \"Methuselah lived 782 years after begetting Lamech. Lamech begat Noah after 182 years; Noah was 500 another 500 years later, 682 years after Lamech’s birth. That is 100 years within Methuselah’s stated 782 years.\"\n    },\n    \"l4\": \"SHOWN: The rows’ durations place Noah’s 500th year within Methuselah’s life, even supposing the other answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10401,
+    "completion_tokens": 709,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013946,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:37:46.540Z"
+}

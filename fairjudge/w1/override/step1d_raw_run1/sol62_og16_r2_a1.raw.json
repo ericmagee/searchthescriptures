@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og16_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "aa2725d247eef202",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 6:42 says, “Is not this Jesus, the son of Joseph, whose father and mother we know?” Luke 2:4 names Joseph as the one who went up and says, “(because he was of the house and lineage of David:)”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.”\",\n    \"l2\": \"G2501 Ἰωσήφ Iōsḗph: of Hebrew origin (יוֹסֵף); Joseph, the name of seven Israelites:--Joseph. Matthew 1:18 form: proper noun, indeclinable (N-PRI) [Ἰωσήφ iwshf].\",\n    \"l3\": \"John 6:42: “And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?”\\nLuke 2:4: “And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)”\",\n    \"links\": {\n      \"l1\": \"Matthew identifies Joseph in Jesus’ birth account as the man espoused to Jesus’ mother Mary, without calling him Jesus’ biological father.\",\n      \"l2\": \"The sheet records the same proper name in all three verses. The name links the rows in context; it does not by itself establish identity or paternity.\",\n      \"l3\": \"John reports the speakers calling Jesus the son of Joseph and referring to his father and mother. Luke’s parenthetical gives Joseph’s house and lineage. Together the rows support the fact about the man they called Jesus’ father, not a claim about who begot Jesus.\"\n    },\n    \"l4\": \"SHOWN: The people called Jesus Joseph’s son, and Luke gives Joseph’s Davidic lineage; biological paternity is not required.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11015,
+    "completion_tokens": 538,
+    "cached_tokens": 11012,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006487,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:43:30.071Z"
+}

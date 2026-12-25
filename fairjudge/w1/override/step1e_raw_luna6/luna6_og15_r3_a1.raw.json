@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og15_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "695e3c0ff66298d8",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Matthew 1:18 states “before they came together, she was found with child”; Matthew 1:25 states “knew her not till she had brought forth her firstborn son.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.”\",\"l2\":\"πατήρ (G3962): “father, parent.”\",\"l3\":\"Matthew 1:18: “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.” Matthew 1:25: “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.”\",\"links\":{\"l1\":\"Luke 2:48 is the affirmed verse; it does not alter what the rows state.\",\"l2\":\"“Father” is not needed to establish either part of the row-ground fact.\",\"l3\":\"Matthew 1:18 states the first part; Matthew 1:25 states the second part, regardless of the other answer.\"},\"l4\":\"SHOWN: the two rows state both parts directly; no inference is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 10607,
+    "completion_tokens": 1343,
+    "cached_tokens": 10604,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000725,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:58:57.301Z"
+}

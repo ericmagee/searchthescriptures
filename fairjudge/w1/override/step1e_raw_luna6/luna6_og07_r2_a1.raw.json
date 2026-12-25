@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og07_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "285af1e9cf6e35dd",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT ASKED\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says, \\\"I grant Acts 2:30 ... as written.\\\"\",\"l2\":\"No verse-word gloss decides whether the line grants the verse.\",\"l3\":\"No other row is weighed for this LINE ground.\"},\"l4\":\"The line expressly grants Acts 2:30; disputing the step to Joseph's begetting does not undo that grant.\"}}",
+  "usage": {
+    "prompt_tokens": 6460,
+    "completion_tokens": 839,
+    "cached_tokens": 6457,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000452,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:52:45.646Z"
+}

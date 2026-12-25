@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "21b94a7c545ab646",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Noun, nominative, singular, masculine (N-NSM).\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse contains Mary's words, but the line reports the Defender's use of the verse without granting it.\",\"l2\":\"The range of 'father' does not determine whether the line grants the verse.\",\"l3\":\"No other row is needed to show what the line says.\"},\"l4\":\"SHOWN: The line expressly withholds its grant of Luke 2:48 and does not otherwise affirm it.\"}}",
+  "usage": {
+    "prompt_tokens": 5798,
+    "completion_tokens": 355,
+    "cached_tokens": 5795,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002068,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:29:17.874Z"
+}

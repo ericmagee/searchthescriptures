@@ -1,0 +1,16 @@
+== wtB
+HTTP 400 body says network -> calls 3
+HTTP 200 wrapped code 400 says network -> calls 3
+HTTP 404 plain -> calls 1
+HTTP 503 -> calls 3
+== wtF
+HTTP 400 body says network -> calls 1
+HTTP 200 wrapped code 400 says network -> calls 1
+HTTP 404 plain -> calls 1
+HTTP 503 -> calls 3
+== mm wtB
+minimax ERR No live endpoint configured for provider family "minimax"
+openrouter body {"model":"minimax/minimax-m4","messages":[{"role":"user","content":"hi"}],"max_tokens":131072,"temperature":0} text "<think>hidden</think>VERDICT" m MiniMax-M4 f other i 200 cr 800
+== mm wtF
+minimax body {"model":"MiniMax-M4","messages":[{"role":"user","content":"hi"}],"max_tokens":131072,"temperature":0.01} text "VERDICT" m MiniMax-M4 f other i 200 cr 800
+openrouter body {"model":"minimax/minimax-m4","messages":[{"role":"user","content":"hi"}],"max_tokens":131072,"temperature":0} text "VERDICT" m MiniMax-M4 f other i 200 cr 800

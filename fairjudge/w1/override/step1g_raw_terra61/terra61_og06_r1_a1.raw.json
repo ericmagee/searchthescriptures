@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og06_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b11f0aad4b50511a",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 says, \\\"a virgin espoused to a man whose name was Joseph\\\" and \\\"the virgin's name [was] Mary\\\"; Luke 1:34 says, \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"G3423 μνηστεύω mnēsteúō: from a derivative of μνάομαι; to give a souvenir (engagement present), i.e. betroth:--espouse. Form: verb, perfect, passive, participle, accusative, singular, feminine (V-RPP-ASF).\",\"l3\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"The virgin named Mary was espoused to Joseph.\",\"l2\":\"The gloss supports reading \\\"espoused\\\" as betrothed.\",\"l3\":\"Mary tells the angel she knows not a man. Read with the intervening verses, this is the Mary identified in Luke 1:27.\"},\"l4\":\"SHOWN: The two rows together establish both parts without assuming either side's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 8486,
+    "completion_tokens": 516,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.011066,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:56:32.236Z"
+}

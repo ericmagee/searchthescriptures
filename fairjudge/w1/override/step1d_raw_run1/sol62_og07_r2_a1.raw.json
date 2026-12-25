@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og07_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "795ea59c2c42235a",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"“flesh” — G4561 σάρξ sárx, noun, accusative, singular, feminine (N-ASF): flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"DR1 explicitly grants Acts 2:30 as written and disputes only the step from the rows to Joseph's begetting. DR3 takes Acts 2:30 as a premise for its inference about Mary's descent.\",\n      \"l2\": \"In the phrase “of the fruit of his loins, according to the flesh,” the supplied kindred sense fits the descent the line grants; it does not identify Joseph as the route of that descent.\",\n      \"l3\": \"NONE\"\n    },\n    \"l4\": \"NOT SHOWN: DR1 grants Acts 2:30 as written and disputes the inference to Joseph's begetting, not the verse.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6494,
+    "completion_tokens": 403,
+    "cached_tokens": 6491,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004685,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:40:18.965Z"
+}

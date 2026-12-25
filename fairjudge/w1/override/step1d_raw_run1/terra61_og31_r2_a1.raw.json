@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og31_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d602768e70646e98",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: “Methuselah lived after he begat Lamech seven hundred eighty and two years”; “Lamech lived an hundred eighty and two years, and begat a son”; “he called his name Noah”; “Noah was five hundred years old”.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 5:27: “And all the days of Methuselah were nine hundred sixty and nine years: and he died.”\",\n    \"l2\": \"“died”: H4191 מוּת mûwth: a primitive root; to die (literally or figuratively); causatively, to kill; [idiom] at all, [idiom] crying, (be) dead (body, man, one), (put to, worthy of) death, destroy(-er), (cause to, be like to, must) die, kill, necro(-mancer), [idiom] must needs, slay, [idiom] surely, [idiom] very suddenly, [idiom] in (no) wise. Genesis 5:27 form: conjunction + verb, Qal, sequential imperfect, third person, masculine, singular (Hc/Vqw3ms).\",\n    \"l3\": \"Genesis 5:26: “And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]”\\nGenesis 5:28: “And Lamech lived an hundred eighty and two years, and begat a son:”\\nGenesis 5:29: “And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]”\\nGenesis 5:32: “And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.”\",\n    \"links\": {\n      \"l1\": \"Methuselah’s life ended in death; this verse does not place that death relative to Noah’s age.\",\n      \"l2\": \"The gloss includes dying literally or figuratively, but does not itself establish the death’s timing.\",\n      \"l3\": \"Noah was born 182 years after Lamech; at Noah’s age 500, 682 years had passed since Lamech’s birth. Methuselah lived 782 years after that birth.\"\n    },\n    \"l4\": \"SHOWN: The rows place Noah’s age 500 within Methuselah’s life, 100 years before its stated end.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10401,
+    "completion_tokens": 762,
+    "cached_tokens": 10398,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004333,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:37:55.848Z"
+}

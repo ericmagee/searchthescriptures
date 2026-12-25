@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og02_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "e1cd3e65eb9da7cb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"G1135 γυνή gynḗ: a woman; specially, a wife:--wife, woman\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The angel speaks before the enjoined future taking and calls Mary 'thy wife', so wife status precedes the taking.\",\"l2\":\"gynḗ is glossed 'a woman; specially, a wife', matching the wife status Joseph had known before the taking.\",\"l3\":\"NONE\"},\"l4\":\"SHOWN: the row calls Mary Joseph's wife before the future taking, stating prior wife-status knowledge.\"}}",
+  "usage": {
+    "prompt_tokens": 7242,
+    "completion_tokens": 14035,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005419,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:16:06.773Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og31_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "1ed8d03cdaa232b7",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — Genesis 5:26: “Methuselah lived after he begat Lamech seven hundred eighty and two years”; Genesis 5:28: “Lamech lived an hundred eighty and two years, and begat a son”; Genesis 5:29: “he called his name Noah”; Genesis 5:32: “Noah was five hundred years old”.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 5:27: “And all the days of Methuselah were nine hundred and sixty and nine years: and he died.”\",\"l2\":\"H3117 יוֹם yôwm: “a day” … “[phrase] life” … “(full) year(-ly).”\",\"l3\":\"Genesis 5:26: “And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]” Genesis 5:28: “And Lamech lived an hundred eighty and two years, and begat a son:” Genesis 5:29: “And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]” Genesis 5:32: “And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.”\",\"links\":{\"l1\":\"The verse gives Methuselah’s lifespan as 969 years, ending in his death.\",\"l2\":\"The gloss “life” supports reading the stated days as his lifespan.\",\"l3\":\"The rows place Noah at age 500 682 years after Lamech’s birth (182 + 500), within Methuselah’s 782 years after Lamech’s birth.\",\"l4\":\"SHOWN: the 969-year lifespan and the rows’ 682 years within Methuselah’s 782 years show he was alive.\"}}}",
+  "usage": {
+    "prompt_tokens": 10468,
+    "completion_tokens": 2478,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002286,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:12:32.193Z"
+}

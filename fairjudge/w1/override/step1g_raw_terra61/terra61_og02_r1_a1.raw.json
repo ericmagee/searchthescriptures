@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og02_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "06f016c4c6d03be2",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The assumption that calling Mary Joseph's wife before the taking means he had known her before it.\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"that Joseph knew Mary before he took her\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\n    \"l2\": \"wife — G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Noun, accusative, singular, feminine (N-ASF) [γυνή gunaika].\",\n    \"l3\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse calls Mary Joseph's wife before he takes her, but does not state that he knew her before taking her.\",\n      \"l2\": \"The word can mean wife or woman; it does not itself state that Joseph knew Mary.\",\n      \"l3\": \"The verse uses 'knew her' but does not state that Joseph knew her before taking her.\"\n    },\n    \"l4\": \"NOT SHOWN: The row calls Mary his wife before the taking; it does not state that he knew her before it.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 7482,
+    "completion_tokens": 543,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.010197,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:54:54.214Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "967e56fb2c6448cd",
+  "raw_text": "{\n  \"names\": \"Joseph: John 1:45 — man said to have begotten him: NONE; mother: NONE; wife: NONE; child: Jesus, called 'the son of Joseph' (John 1:45). Luke 1:27 — man said to have begotten him: NONE; mother: NONE; wife: NONE (Mary is espoused to him, Luke 1:27); child: NONE. ONE PERSON.\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 1:45 says Philip 'saith unto him' and calls Jesus 'the son of Joseph'; Luke 1:27 says 'a man whose name was Joseph, of the house of David'.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\",\n    \"l2\": \"John 1:45 G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. Form: verb, present, active, indicative, third person, singular (V-PAI-3S) [λέγω legei].\",\n    \"l3\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"Philip calls Jesus 'the son of Joseph'.\",\n      \"l2\": \"The word rendered 'saith' describes Philip's speech; it does not require that his description establish biological fatherhood.\",\n      \"l3\": \"The Joseph joined by name is described as 'of the house of David'.\"\n    },\n    \"l4\": \"SHOWN: Philip's words and the description of Joseph together lead to both parts of the fact.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10311,
+    "completion_tokens": 1223,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.016426,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:25:43.494Z"
+}

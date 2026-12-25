@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og16_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "5f607bfc877cfa52",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 6:42 calls Jesus “the son of Joseph”; Luke 2:4 says Joseph was “of the house and lineage of David.” The other answer does not undo those words.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"“before” — G4250 πρίν prín: “prior, sooner:--before (that), ere.”\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\\nLuke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"links\":{\"l1\":\"Matthew 1:18 gives the timing and circumstance of Mary being found with child, not the fact about whom people called Jesus’ father or Joseph’s lineage.\",\"l2\":\"“Before” concerns when Mary was found with child; it does not link the fact to the inference.\",\"l3\":\"John 6:42 supplies the people’s identification of Joseph as Jesus’ father; Luke 2:4 supplies Joseph’s house and lineage. Together they lead to the fact, but are both in L3.\",\"l4\":\"NOT SHOWN: only L3 supports the fact; L1 and L2 do not link to it, so the inference lacks two shown lower layers.\"}}}",
+  "usage": {
+    "prompt_tokens": 10981,
+    "completion_tokens": 4378,
+    "cached_tokens": 10978,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002244,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:00:19.018Z"
+}

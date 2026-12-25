@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og13_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "017ac35da77b023e",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"before they came together, she was found with child of the Holy Ghost\\\"; \\\"made of a woman\\\"; \\\"fruit of thy womb\\\" — with Acts \\\"of the fruit of his loins, according to the flesh\\\", Mary's flesh-descent follows even if Joseph-father answer is supposed for gaps.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs in \\\"loins\\\": the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Acts gives Christ according to the flesh as fruit of the prophet David's loins, so Christ's flesh is of Davidic descent.\",\"l2\":\"Loins as procreative power makes fruit of his loins biological flesh-descent.\",\"l3\":\"Made of a woman, fruit of Mary's womb, and Mary as mother conceiving before Joseph came together locate that flesh in Mary and exclude Joseph as source.\"},\"l4\":\"SHOWN: Acts gives Davidic flesh-descent; Matthew/Galatians/Luke locate Christ's flesh in Mary before Joseph, so Mary is Davidic.\"}}",
+  "usage": {
+    "prompt_tokens": 13135,
+    "completion_tokens": 8569,
+    "cached_tokens": 13044,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003032,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:28:30.956Z"
+}

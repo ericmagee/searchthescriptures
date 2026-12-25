@@ -1,0 +1,22 @@
+[
+ {
+  "old": "the commit is read from the deploy receipt (v0.11.0: e4f6772e).",
+  "new": "the commit is read from the Vercel deployment (v0.12.0: deployment `dpl_DzBaqxFZgcN7gaWGF1hCxabnwpHN` of merge commit 755d6ff5, whose engine files are those of commit 67696fdb)."
+ },
+ {
+  "old": "The runtime is 43 files held twice",
+  "new": "The runtime is 44 files held twice"
+ },
+ {
+  "old": "`core/` (contracts, cure, gate, send-back, panel pipeline and cure audit, prompt rules, round audit, text utilities)",
+  "new": "`core/` (contracts, cure, gate, send-back, panel pipeline and cure audit, prompt rules, round audit, QR round and judge contradiction check, text utilities)"
+ },
+ {
+  "old": "PANEL_JUDGING, PANEL_RESERVE_SUB (when a seat is replaced), PANEL_CURING, ENFORCERS, SENDBACK_REREAD_GATE, REREAD_AND_GATE, ALTERNATE_PASS_1 and ALTERNATE_PASS_2 (only when a seat was removed), JUDGE_CONTRADICTION (regrade only), FACTUAL_APPEAL (only when `enableFactualAppeal`), SCORE_PANEL, PERSIST_AND_DRIVE, DONE. A failure at a stage from the rounds on runs `runFailureSalvage` and saves what it holds; a failure before the rounds marks the run FAILED. `runDebateToCompletion` stops after 50 steps.",
+  "new": "PANEL_JUDGING, PANEL_RESERVE_SUB (when one seat failed and is replaced), JUDGE_CONTRADICTION (every run; it does nothing when no judge wrote a CONTRADICTION line on a closing round or each such pair was answered before the panel), PANEL_CURING, EARLY_ALTERNATE (only when the run's flags set `early_alternate` or `enable_early_alternate`, the run has alternates, no early alternate has run, it is not a dry regrade, and a seat was removed at curing; `dash_launch_odv1` sends no flags, so it does not run), ENFORCERS, SENDBACK_REREAD_GATE, REREAD_AND_GATE (when send-back results wait for the second reading), LATE_GATE (when seats wait for the late gate), ALTERNATE_PASS_1, ALTERNATE_PASS_2 and ALTERNATE_PASS_3 (only when a seat was removed; a pass is followed by the next only while fewer than 3 judges and fewer than 2 alternates are seated), FACTUAL_APPEAL (only when `enableFactualAppeal`), SCORE_PANEL, PERSIST_AND_DRIVE, DONE. When two or more panel seats fail at PANEL_JUDGING and every one of them failed the Panel Check parse, the run goes straight to ALTERNATE_PASS_1; two or more failing otherwise fails the stage. A stage failure, except in a dry regrade, is first written to `debate_errors` (`workflow_id` debate-engine-ts, `execution_id` the run token, `node_name` the stage, `error_message`, and the stack in `error_detail`). Then a failure at a stage from the rounds on runs `runFailureSalvage` and saves what it holds; a failure before the rounds marks the run FAILED. `runDebateToCompletion` stops after 60 steps."
+ },
+ {
+  "old": "- Status: v0.11.0 live and UNEXERCISED until a run.",
+  "new": "  - v0.12.0: the panel, cure, send-back, gate, QR round, judge contradiction check, early alternate, late gate and third alternate pass rebuilt after the n8n flow at Revision 49; INIT_SEATS and RESOLVE_SEATS refuse as Init Seats and Resolve Seats do (\"ORACLE_DEBATE_V1 Init refused: <reason> run_token=<token>\", \"ORACLE_DEBATE_V1 Resolve refused: <reason> run_token=<token>\"); stage failures are written to `debate_errors`.\n- Status: v0.12.0 live and UNEXERCISED until a run."
+ }
+]

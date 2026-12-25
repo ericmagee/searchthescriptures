@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og13_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "7635387185166821",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Challenger's answer that Christ's flesh came through Mary rather than Joseph, so Acts 2:30's Davidic flesh-line is Mary's.\",\"other\":\"NO LONGER LEADS; Acts 2:30 says Christ is of David's loins according to the flesh, while Matthew 1:18 names Mary as mother and Joseph as the man to whom she was espoused; with the other side's answer, the Davidic line could be Joseph's.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"ὀσφῦς (G3751): \\\"the loin (externally), i.e. the hip; internally (by extension) procreative power\\\"\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Acts identifies Christ's flesh-line with David's loins, but does not identify Mary as part of that line.\",\"l2\":\"The gloss concerns procreative descent; it does not specify that the descent runs through Mary.\",\"l3\":\"These verses identify a woman, Mary's womb, and Mary as mother, but do not say she is of David's house.\",\"l4\":\"NOT SHOWN: the rows do not establish Mary's Davidic descent without the Challenger's answer.\"},\"l4\":\"NOT SHOWN: no row says Mary is David's descendant; connecting her to Acts 2:30 requires the Challenger's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 13086,
+    "completion_tokens": 2283,
+    "cached_tokens": 13083,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001207,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:57:14.676Z"
+}

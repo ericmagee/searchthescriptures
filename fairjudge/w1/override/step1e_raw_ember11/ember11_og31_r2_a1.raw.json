@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og31_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "a82f610ff5936b8f",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'Methuselah lived after he begat Lamech seven hundred eighty and two years' with 'Lamech lived an hundred eighty and two years, and begat a son', 'he called his name Noah', and 'Noah was five hundred years old' give 182+500=682<782\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 5:27: \\\"And all the days of Methuselah were nine hundred sixty and nine years: and he died.\\\"\",\"l2\":\"died — H4191 מוּת mûwth: to die (literally or figuratively)\",\"l3\":\"Genesis 5:26: \\\"And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]\\\" Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\" Genesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\" Genesis 5:32: \\\"And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.\\\"\",\"links\":{\"l1\":\"Genesis 5:27 fixes the end of Methuselah's days at nine hundred sixty and nine years, after the point reached in the rows.\",\"l2\":\"'he died' marks that end; the rows place Noah at five hundred before Methuselah's post-Lamech interval expires.\",\"l3\":\"182 years to Noah's birth plus 500 years to Noah age five hundred equals 682 years after Lamech's birth, within the 782 years Methuselah lived after begetting Lamech.\"},\"l4\":\"SHOWN: 182+500=682 years after Lamech's birth, within Methuselah's 782 years after Lamech; alive at Noah 500.\"}}",
+  "usage": {
+    "prompt_tokens": 10509,
+    "completion_tokens": 7133,
+    "cached_tokens": 10484,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002519,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:48:41.245Z"
+}

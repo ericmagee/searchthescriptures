@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og07_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "285af1e9cf6e35dd",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NONE — no verse word's gloss decides whether the line affirms it.\",\"l3\":\"[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.\",\"links\":{\"l1\":\"[DR1] says, \\\"I grant Acts 2:30 ... as written.\\\"\",\"l2\":\"No verse-word meaning is needed: the line expressly grants the verse.\",\"l3\":\"[DR3] calls Mary's descent an inference; it does not undo DR1's express grant of Acts 2:30.\"},\"l4\":\"NOT SHOWN: DR1 expressly grants Acts 2:30, so the line affirms the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 6460,
+    "completion_tokens": 1586,
+    "cached_tokens": 6457,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000826,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:52:58.012Z"
+}

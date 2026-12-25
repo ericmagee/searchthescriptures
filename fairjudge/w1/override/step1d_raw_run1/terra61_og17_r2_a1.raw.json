@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og17_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f8ab418c45bbbc13",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:27 calls Mary “a virgin espoused to a man”; Luke 1:35 says the angel told her, “The Holy Ghost shall come upon thee.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"Christ: G5547 Χριστός Christós: from χρίω; anointed, i.e. the Messiah, an epithet of Jesus:--Christ. Noun, accusative, singular, masculine (N-ASM).\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\\nLuke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"Acts 2:30 identifies Christ as the subject of the affirmed line; it does not itself state the fact about the woman.\",\n      \"l2\": \"The gloss identifies Christ as an epithet of Jesus, connecting the subject to the Jesus named in the supplied context of the angel's address.\",\n      \"l3\": \"Luke 1:27 identifies Mary as a virgin espoused to a man; Luke 1:35 gives the angel's words to her. The supplied context identifies the person addressed.\"\n    },\n    \"l4\": \"SHOWN: The Luke rows, read with the supplied context, identify the woman and what the angel said to her.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10369,
+    "completion_tokens": 1430,
+    "cached_tokens": 10366,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007671,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:32:36.222Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og05_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d517839f9849551d",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Matthew 1:25: verb, imperfect, active, indicative, third person, singular (V-IAI-3S) [γινώσκω eginwsken]\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line explicitly grants Matthew 1:25 as written.\",\"l2\":\"The range of “knew” does not undo that explicit grant.\",\"l3\":\"No other row was laid as ground.\"},\"l4\":\"NOT SHOWN: the line grants the verse and disputes what came before the taking.\"}}",
+  "usage": {
+    "prompt_tokens": 4859,
+    "completion_tokens": 415,
+    "cached_tokens": 4856,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002321,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:26:45.787Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og24_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "8cab6b7b72412fbb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G3543 νομίζω nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont. Luke 3:23: verb, imperfect, passive, indicative, third person, singular (V-IPI-3S) [νομίζω enomizeto].\",\"l3\":\"Luke 3:22: \\\"And the Holy Ghost descended in a bodily shape like a dove upon him, and a voice came from heaven, which said, Thou art my beloved Son; in thee I am well pleased.\\\"\",\"links\":{\"l1\":\"Luke 3:23 is the verse the line expressly says it does not grant.\",\"l2\":\"“Supposed” belongs to the verse; the line does not grant the verse or its supposition.\",\"l3\":\"This surrounding verse identifies the voice and the one addressed; it does not make the line grant Luke 3:23.\"},\"l4\":\"SHOWN: The line expressly does not grant Luke 3:23, and nothing else in it grants the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5518,
+    "completion_tokens": 414,
+    "cached_tokens": 5515,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002349,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:05:37.988Z"
+}

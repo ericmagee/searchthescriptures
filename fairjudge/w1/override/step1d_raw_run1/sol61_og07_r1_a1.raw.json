@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og07_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "1b33e874ee8cc2fa",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"“loins” — G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Form: noun, genitive, singular, feminine (N-GSF).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"DR1 expressly says, “I grant Acts 2:30, Romans 1:3 and Luke 2:48 as written.” The line therefore affirms the verse.\",\n      \"l2\": \"The verse's reference to “his loins” is granted. Disputing the further step to Joseph's begetting does not withdraw that grant.\",\n      \"l3\": \"No distinct supporting verse is supplied whole as another laid row. DR3's description of Mary's descent as an inference does not negate DR1's express grant.\"\n    },\n    \"l4\": \"NOT SHOWN: DR1 expressly grants Acts 2:30 and disputes Joseph's begetting, not the verse it grants.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6497,
+    "completion_tokens": 471,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.017704,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:51:52.981Z"
+}

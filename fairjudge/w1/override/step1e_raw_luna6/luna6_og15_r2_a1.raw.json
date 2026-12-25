@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og15_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "695e3c0ff66298d8",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Matthew 1:18 says “before they came together, she was found with child”; Matthew 1:25 says “knew her not till she had brought forth her firstborn son.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.”\",\"l2\":\"“father” — G3962 πατήρ: “father, parent.”\",\"l3\":\"Matthew 1:18: “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.” Matthew 1:25: “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.”\",\"links\":{\"l1\":\"Luke 2:48 says “thy father,” but does not support either part of the stated fact.\",\"l2\":\"The gloss “father, parent” does not support either part of the stated fact.\",\"l3\":\"Matthew 1:18 states the first part; Matthew 1:25 states the second. Both supporting rows are L3.\"},\"l4\":\"NOT SHOWN: the fact is treated as an inference, but its support is only L3, not two lower layers.\"}}",
+  "usage": {
+    "prompt_tokens": 10607,
+    "completion_tokens": 3430,
+    "cached_tokens": 10604,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001768,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:58:46.625Z"
+}

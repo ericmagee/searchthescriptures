@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og22_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "0b823916d27020b3",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"l2\": \"“till” — G2193 ἕως héōs; in Matthew 1:25, adverb (ADV) [ἕως ewv]. Lexicon: of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"[CR2] attributes the quotation to the Challenger: “The Challenger lays Matthew 1:25.” The Defender then points to Matthew 1:18 and Matthew 1:24 without granting Matthew 1:25.\",\n      \"l2\": \"“Till” marks continuance up to the birth. In [CR2], the reading “from the espousal on” is attributed to the Challenger, not affirmed by the Defender.\",\n      \"l3\": \"NONE\"\n    },\n    \"l4\": \"SHOWN: The line reports the Challenger’s use of Matthew 1:25 and does not itself affirm the verse.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4979,
+    "completion_tokens": 506,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.015018,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:45:35.975Z"
+}

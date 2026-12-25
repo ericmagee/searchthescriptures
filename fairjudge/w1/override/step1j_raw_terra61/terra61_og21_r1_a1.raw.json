@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og21_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "a558342b056b833e",
+  "raw_text": "{\"names\":\"NOT ASKED\",\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. John 6:42 G3004: verb, imperfect, active, indicative, third person, plural (V-IAI-3P) [λέγω elegon]\",\"l3\":\"John 6:41: \\\"The Jews then murmured at him, because he said, I am the bread which came down from heaven.\\\"\",\"links\":{\"l1\":\"The verse reports what the people said. The line explicitly accepts the verse while contesting what their word settles.\",\"l2\":\"“Said” identifies the words as speech; it does not make the line's acceptance of the report an acceptance of the people's conclusion.\",\"l3\":\"The preceding verse identifies the Jews as those murmuring; it does not show that the line rejects the verse.\"},\"l4\":\"NOT SHOWN: The line accepts the verse and disputes whether the people's word settles who begat him.\"}}",
+  "usage": {
+    "prompt_tokens": 6304,
+    "completion_tokens": 612,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.009364,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:46:04.587Z"
+}

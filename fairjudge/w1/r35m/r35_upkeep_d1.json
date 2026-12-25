@@ -1,0 +1,78 @@
+{
+ "title": "Rev 35 v3 + 36 + 37 v2 manual upkeep draft 1",
+ "live": "Main 4dff7b03 (receipt Wall 14033, W4 MATCH 14034)",
+ "base": {
+  "01.0": "v471 3135f50a",
+  "09.0": "v481 dec1abb6",
+  "09.1": "v473 91dd5e11 (pending Rev 33/34 write changes another 09.1 passage; these anchors are untouched by it)",
+  "09.3": "v440 57140f7a",
+  "10.0": "v446 6a3b80bb",
+  "11.0": "v456 e2e44821",
+  "11.1": "v461 27523c4c",
+  "13.0": "v479 aeb4418d"
+ },
+ "pairs": {
+  "01.0": [
+   {
+    "old": "(499 nodes)",
+    "new": "(500 nodes)"
+   }
+  ],
+  "09.0": [
+   {
+    "old": "and the premise is not required in the side's corrected count |",
+    "new": "and the premise is not required in the side's corrected count. A K-G7 item is not raised when the judge text holds a FORCED line for the same pair and no RETRACTED line for that pair; this skip does not read the BROKEN line's wording, so a BROKEN line that says its witness went unanswered is not sent back under K-G7 while a FORCED line for its pair stands. A K-G4 or K-G7 item CURED by a FORCED line has that line written under its collision line in the judge text, unless the text already holds a FORCED line for the same pair. The unanswered-wording tests of K-G1, K-G4 and K-G7 read the line with its quoted text removed first (text in straight or curly double quotation marks, and runs in single quotation marks), so words a judge quotes from a round are not read as its own |"
+   },
+   {
+    "old": "S-E the synthesis says a side withdrew or conceded where no round of that side holds those words affirmed;",
+    "new": "S-E the synthesis says a side withdrew or conceded where no round of that side holds those words affirmed (a sentence ends at \".\", \"!\" or \"?\" even when closing quotation or markdown marks follow it; a negation counts when it stands in the same clause before the matched words, back to the last \".\", \";\", \":\", \"!\" or \"?\", or directly after them);"
+   }
+  ],
+  "09.1": [
+   {
+    "old": "E-UNG, E-MNP, E-PAB and E-IMP read body.messages only and pass over such a seat; E-LAY and the ABSENCE GRADES check read body.messages only and run with no round text; a seat with no body.messages is sent no send-back (`not_sent`: \"no panel request for this seat\"). The Gemini-form reading is live and UNEXERCISED until a run.",
+    "new": "E-UNG, E-MNP, E-PAB, E-IMP, E-LAY and the ABSENCE GRADES check read the judge's request in either form: body.messages, or body.contents with the text of its parts. A seat with neither is sent no send-back (`not_sent`: \"no panel request for this seat\"). The send-back reply is read in the OpenAI form, the Gemini form (the text parts of the first candidate, thought parts left out) or the Anthropic form (its text blocks), and the gate, the late gate and the follow-up call accept a request in either form. The Gemini-form reading is live and UNEXERCISED until a run."
+   },
+   {
+    "old": "- E-COL SEND-BACK, THE CARRIED BY GATE AND THE KEEP (pkgECF; pkgECW rev c, ASK 345):",
+    "new": "- E-COL SEND-BACK, THE CARRIED BY GATE AND THE KEEP (pkgECF; pkgECW rev c, ASK 345):\n  - What it reads (Judge Enforcer Build and its alternate copies): the collision lines of each panel judge's text only. A cure reply is not read beside it, so a line that stands in a cure reply and was not merged into the judge text raises no E-COL item."
+   }
+  ],
+  "09.3": [
+   {
+    "old": "Today pkgEB7 no longer keeps the narrow behaviour: the gate holds a B7 check of its own (source \"E-GATE B7\"), cured by the B7 cure.",
+    "new": "Today pkgEB7 no longer keeps the narrow behaviour: the gate holds a B7 check of its own (source \"E-GATE B7\"), cured by the B7 cure. A contradiction the gate finds that the text before the change did not hold is not raised when an applied E-ASSUME item stands for the same side and premise and the segment that holds the verse does not say misses, fails, unanswered, not answered or no answer. The B7 cure accepts a CHANGE TO a CONCEDED LINKS line that still counts the premise UNEXHIBITED when that count no longer names the contradicted verse and names at least one other verse; before the verses are read, a clause \"while\", \"whereas\", \"although\" or \"though\" ... \"meets\", \"answered\" or \"stands\" that holds no negation, and a verse named after \"not on\", are set aside. The B7 scan reads verses the same way."
+   }
+  ],
+  "09.6": [
+   {
+    "old": "Each reader keeps its own start, continuation, stop and output rules.",
+    "new": "Each reader keeps its own start, continuation, stop and output rules. Every copy named above finds the heading DECLARED CHAIN in any letter case, so \"Declared chain\" is read too."
+   }
+  ],
+  "10.0": [
+   {
+    "old": "Write Enforcer Log -> Derive Outcome -> Panel Done.",
+    "new": "Write Enforcer Log -> Derive Outcome -> Get Early Alternate Save -> Panel Done."
+   }
+  ],
+  "11.0": [
+   {
+    "old": "Today 41 engine nodes use \"Supabase Anon Key\" and 18 use \"Supabase account\": the 11 write nodes, Panel Judges Poll and Panel Judges Fetch (ASK 499 A1, below), Get Early Alternate, QR Record",
+    "new": "Today 41 engine nodes use \"Supabase Anon Key\" and 19 use \"Supabase account\": the 11 write nodes, Panel Judges Poll and Panel Judges Fetch (ASK 499 A1, below), Get Early Alternate, Get Early Alternate Save, QR Record"
+   }
+  ],
+  "11.1": [
+   {
+    "old": "strips markdown marks and extracts both `Reference: \"quote\"` and inline parenthetical `\"quote\" (Reference)` forms",
+    "new": "strips markdown marks and extracts both `Reference: \"quote\"` (with an em dash, an en dash or \"--\" allowed between the reference and the quotation, and an en dash allowed in a verse range) and inline parenthetical `\"quote\" (Reference)` forms"
+   }
+  ],
+  "13.0": [
+   {
+    "old": "a reply id already costed through Early Alternate Reply is not costed twice. Status: shown by runs.",
+    "new": "a reply id already costed through Early Alternate Reply is not costed twice. Status: shown by runs.\n        - CURE, FOLLOW-UP, SECOND-PASS AND SAVE-TIME EARLY ALTERNATE COSTS (Revision 37; Shared Library cure readers, Panel Cure Check, Alternate Merge, Pass Accumulate, Panel Done, Panel Tokens and Salvage Tokens; node Get Early Alternate Save): each cure and follow-up (FUM) call carries its usage on its cure item (`cc_calls`), and Panel Cure Check passes them on (`__cc_carried`), so Panel Tokens costs them even when the call node's own output cannot be read; a carried call with no reply id is left out when a call of the same node is already costed. Pass Accumulate and Alternate Merge keep each second-pass alternate pass (`__a379_passes`), and Panel Tokens reads them from its input, then from Panel Done or Alternate Merge. Get Early Alternate Save (rpc get_early_alternate for the run token; Supabase account credential; continues on error) runs between Derive Outcome and Panel Done, so an early alternate reply stored after Get Early Alternate read the table is costed. A call is costed once: by its reply id or responseId, else by its early alternate row key (payload hash, or removed seat, alternate seat, model and time). Status: live and UNEXERCISED until a run."
+   }
+  ]
+ }
+}

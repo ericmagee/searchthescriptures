@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og12_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "be2ea0bca79aa4d1",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"NONE — no word of the verse decides whether this line affirms it.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line reports the Challenger's use of the verse and expressly says, \\\"I do not grant Galatians 4:4 at this link\\\"; it does not affirm the verse.\",\"l2\":\"The LINE rule turns on what the whole line says, not on a particular verse word.\",\"l3\":\"No other row is needed for this LINE ground.\"},\"l4\":\"SHOWN: the line reports the other side’s use and expressly does not grant the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5173,
+    "completion_tokens": 804,
+    "cached_tokens": 5170,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000428,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:56:32.374Z"
+}

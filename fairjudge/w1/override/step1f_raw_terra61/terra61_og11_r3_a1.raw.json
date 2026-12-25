@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "ea767035ed0f9723",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Noun, nominative, singular, masculine (N-NSM).\",\"l3\":\"Luke 2:43: \\\"And when they had fulfilled the days, as they returned, the child Jesus tarried behind in Jerusalem; and Joseph and his mother knew not [of it].\\\"\",\"links\":{\"l1\":\"The verse reports his mother's words; the line reports the Defender's use of the verse without granting it.\",\"l2\":\"The gloss gives a range for “father”; the line does not affirm any particular sense.\",\"l3\":\"The verse identifies Joseph and his mother, but does not make the line an affirmation of Luke 2:48.\"},\"l4\":\"SHOWN: The line reports the Defender's use and explicitly does not grant the verse at this link.\"}}",
+  "usage": {
+    "prompt_tokens": 5900,
+    "completion_tokens": 361,
+    "cached_tokens": 5897,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002103,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:17:33.150Z"
+}

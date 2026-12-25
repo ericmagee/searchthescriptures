@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "32a7470538b4d216",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:36 says “thy cousin Elisabeth”; Luke 1:5 says “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth”.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\",\n    \"l2\": \"G4773 συγγενής syngenḗs: from σύν and γένος; a relative (by blood); by extension, a fellow countryman:--cousin, kin(-sfolk, -sman). Adjective, nominative, singular, feminine (A-NSF).\",\n    \"l3\": \"Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\n    \"links\": {\n      \"l1\": \"The angel addresses Mary and calls Elisabeth her cousin.\",\n      \"l2\": \"The word supports the relationship translated “cousin,” while also having the broader range given in the sheet.\",\n      \"l3\": \"The row identifies Elisabeth as being of the daughters of Aaron.\"\n    },\n    \"l4\": \"SHOWN: The two rows identify Mary's cousin Elisabeth and say Elisabeth was of Aaron's daughters.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9522,
+    "completion_tokens": 450,
+    "cached_tokens": 9519,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002729,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:14:51.976Z"
+}

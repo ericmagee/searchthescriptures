@@ -1,0 +1,269 @@
+{
+  "mode": "LIVE",
+  "count_post": null,
+  "wt_root": "/home/user/wt_peng",
+  "engine_sha": "e40e2ccd1b7145571c9388b204d06d5154bdf97a",
+  "cap_usd": 4,
+  "prior_spent_usd": 0,
+  "selected_order": [
+    "parts_a"
+  ],
+  "worst_case_selected_usd": 0.9028,
+  "self_tests": {
+    "all_selected_checkpoints_build_single_judge": true,
+    "upfront_guard_blocks_2_50_plus_sol": true,
+    "upfront_guard_allows_2_20_plus_sol": true,
+    "s1_prices_full_max_tokens": true,
+    "mocked_transport_openai": true,
+    "zero_reasoning_params_check": true,
+    "paid_calls_made": 0
+  },
+  "slots": [
+    {
+      "slot": "parts_a",
+      "cp_key": "ts73",
+      "run_token": "ODV1-mxy7iqtm-fx45jw5r",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "start_cursor": "PANEL_JUDGING",
+      "sys_bytes": 45196,
+      "max_tokens": 64000,
+      "has_weigh_first_text": false,
+      "messages_sha256_16": "94e2004dad8ff6f0",
+      "switches": {
+        "JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED": "false",
+        "OVERRIDE_KEYSTONE_FACT_ENABLED": "false",
+        "JUDGES_LAYERS_RULE_ENABLED": "true",
+        "READERS_ENFORCERS_LAYERS_RULE_ENABLED": "true",
+        "TEMP_LAYER_STATEMENTS_ENABLED": "true",
+        "ADMIN_STANDS_BY_NO_OBJECTION_ENABLED": "true",
+        "ORDER7_KEYSTONE_CONCEDE_ENABLED": "true",
+        "ORDER7_LAYERS_ENFORCEMENT_ENABLED": "true",
+        "JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED": "false",
+        "LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED": "false",
+        "COMMIT12_GROUND_A_DRAFT5_ENABLED": "false",
+        "CLASS2_LINK_QUESTION_ENABLED": "false",
+        "CIRCULAR_STEP_DRAFT5_ENABLED": "false",
+        "PRESS_CHECK_MARKS_ENABLED": "false",
+        "UNFINISHED_SHEET_NOT_COUNTED_ENABLED": "true",
+        "JUDGE_SHEET_IN_PARTS_ENABLED": "true"
+      },
+      "dashboard_settings": {
+        "enabled": true,
+        "partAEnabled": true,
+        "partBEnabled": false,
+        "readingsEnabled": true,
+        "statementEnabled": true,
+        "studentViewEnabled": true,
+        "enforceSignOffRetry": false,
+        "acknowledgmentEnabled": true,
+        "concedeByCountEnabled": true,
+        "debatersEntriesEnabled": true,
+        "violationStatementsEnabled": true,
+        "order7KeystoneConcedeEnabled": true,
+        "statementHeldAgainstGradesEnabled": true
+      },
+      "limit": "Run 73 is older than the dashboard: no positions page and no entries are served.",
+      "laid_rows_by_verse_count": 0,
+      "defender_laid_rows_count": 0,
+      "s1_max_1st_usd": 0.451381,
+      "s1_max_2call_usd": 0.9028
+    }
+  ],
+  "blind_note": "Zero AG verdicts, counts, or marks included (WALL-17655 #2).",
+  "paid_calls_made": 7,
+  "preflight": [
+    {
+      "fam": "openai",
+      "status": 200,
+      "ok": true,
+      "note": "GET /models HTTP 200"
+    }
+  ],
+  "slots_executed": [
+    {
+      "slot": "parts_a",
+      "cursor_trace": [
+        "PANEL_BUILD",
+        "PANEL_JUDGING",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_JUDGING_CALL2",
+        "PANEL_CURING"
+      ],
+      "final_cursor": "PANEL_P6_AUDIT",
+      "engine_error": null,
+      "sheet_items": {
+        "got": {
+          "links": 12,
+          "answer_checks": 51,
+          "collisions": 12
+        },
+        "want": {
+          "links": 12,
+          "answer_checks": 51,
+          "collisions": 12
+        },
+        "whole": true,
+        "removed": false
+      },
+      "unfinished_sheet": null,
+      "sheet_part_changes": [],
+      "parts_log": [
+        {
+          "item": "PART 1 OF 6: C1,C2,V20,V21,V22,V23,V24,V25,V26,V27,V28,V29,V30,V31,V32",
+          "status": "FILLED",
+          "reason": "asked=15, still_missing=none"
+        },
+        {
+          "item": "PART 2 OF 6: D1,D2,D3,V1,V2,V3,V4,V5,V10,V11,V12,V13,V18,V19",
+          "status": "FILLED",
+          "reason": "asked=14, still_missing=none"
+        },
+        {
+          "item": "PART 3 OF 6: C3,C4,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42",
+          "status": "FILLED",
+          "reason": "asked=12, still_missing=none"
+        },
+        {
+          "item": "PART 4 OF 6: D4,D5,V6,V7,V8,V9,V14,V15,V16,V17",
+          "status": "FILLED",
+          "reason": "asked=10, still_missing=none"
+        },
+        {
+          "item": "PART 5 OF 6: C5,C6,CK,V43,V44,V45,V46,V47,V48,V49,V50,V51",
+          "status": "FILLED",
+          "reason": "asked=12, still_missing=none"
+        },
+        {
+          "item": "PART 6 OF 6: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12",
+          "status": "FILLED",
+          "reason": "asked=12, still_missing=none"
+        }
+      ]
+    }
+  ],
+  "total_calls": 7,
+  "run_spent_usd": 0.307944,
+  "cumulative_usd": 0.307944,
+  "aborted_reason": null,
+  "run_error": null,
+  "calls": [
+    {
+      "tag": "parts_parts_a_01_PANEL_JUDGING",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.451636,
+      "cost_usd": 0.109857,
+      "cumulative_usd": 0.109857,
+      "finish_reason": "stop",
+      "prompt_tokens": 96092,
+      "cache_read_tokens": 0,
+      "output_tokens": 2753,
+      "reasoning_tokens": 1024,
+      "elapsed_ms": 35457
+    },
+    {
+      "tag": "parts_parts_a_02_PANEL_JUDGING_CALL2_PART1",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING_CALL2_PART1",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.46351,
+      "cost_usd": 0.03779,
+      "cumulative_usd": 0.147647,
+      "finish_reason": "stop",
+      "prompt_tokens": 104210,
+      "cache_read_tokens": 96089,
+      "output_tokens": 4973,
+      "reasoning_tokens": 304,
+      "elapsed_ms": 56342
+    },
+    {
+      "tag": "parts_parts_a_03_PANEL_JUDGING_CALL2_PART2",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING_CALL2_PART2",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.470593,
+      "cost_usd": 0.036691,
+      "cumulative_usd": 0.184338,
+      "finish_reason": "stop",
+      "prompt_tokens": 109153,
+      "cache_read_tokens": 104207,
+      "output_tokens": 5307,
+      "reasoning_tokens": 175,
+      "elapsed_ms": 60007
+    },
+    {
+      "tag": "parts_parts_a_04_PANEL_JUDGING_CALL2_PART3",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING_CALL2_PART3",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.478516,
+      "cost_usd": 0.030804,
+      "cumulative_usd": 0.215142,
+      "finish_reason": "stop",
+      "prompt_tokens": 114542,
+      "cache_read_tokens": 109150,
+      "output_tokens": 3991,
+      "reasoning_tokens": 108,
+      "elapsed_ms": 45289
+    },
+    {
+      "tag": "parts_parts_a_05_PANEL_JUDGING_CALL2_PART4",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING_CALL2_PART4",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.484633,
+      "cost_usd": 0.02705,
+      "cumulative_usd": 0.242192,
+      "finish_reason": "stop",
+      "prompt_tokens": 118657,
+      "cache_read_tokens": 114539,
+      "output_tokens": 3441,
+      "reasoning_tokens": 186,
+      "elapsed_ms": 39171
+    },
+    {
+      "tag": "parts_parts_a_06_PANEL_JUDGING_CALL2_PART5",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING_CALL2_PART5",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.48976,
+      "cost_usd": 0.031073,
+      "cumulative_usd": 0.273265,
+      "finish_reason": "stop",
+      "prompt_tokens": 122159,
+      "cache_read_tokens": 118654,
+      "output_tokens": 4327,
+      "reasoning_tokens": 152,
+      "elapsed_ms": 49072
+    },
+    {
+      "tag": "parts_parts_a_07_PANEL_JUDGING_CALL2_PART6",
+      "slot": "parts_a",
+      "stage": "PANEL_JUDGING_CALL2_PART6",
+      "seat": "chatgpt",
+      "model": "openai/gpt-6.1-terra",
+      "next_call_max_usd": 0.499253,
+      "cost_usd": 0.034679,
+      "cumulative_usd": 0.307944,
+      "finish_reason": "stop",
+      "prompt_tokens": 128367,
+      "cache_read_tokens": 122156,
+      "output_tokens": 4472,
+      "reasoning_tokens": 159,
+      "elapsed_ms": 50929
+    }
+  ],
+  "at": "2026-12-25T00:23:51.208Z"
+}

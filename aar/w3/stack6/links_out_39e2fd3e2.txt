@@ -1,0 +1,32 @@
+object ok                      | {"l1":"the verse names the mother","l3":"the second verse joins it"}
+object bracket keys            | {"l1":"names the mother","l3":"joins it"}
+object placeholder             | {"l1":"NONE","l2":"NOT LAID"}
+object one letter              | {"l1":"a","l3":"x."}
+object OMITTED                 | {"l1":"OMITTED","l3":"real link text here"}
+object MISSING                 | {"l1":"MISSING","l3":"UNKNOWN"}
+object NO VERSE                | {"l1":"NO VERSE","l2":"real link"}
+string colon                   | {"l1":"names the mother","l3":"joins it"}
+string bracket                 | {"l1":"names the mother.","l3":"joins it"}
+string bracket colon           | {"l1":"names the mother","l3":"joins it"}
+string mention mid-sentence    | null
+string mention then colon      | {"l1":"names the mother"}
+string sentence-open mention   | {"l3":"shows the same word. It joins."}
+string NONE                    | null
+string prose                   | null
+string dash                    | {"l1":"names the mother","l2":"the Greek word means origin"}
+string equals                  | {"l1":"names the mother, L2=origin"}
+list                           | {"l1":"names the mother","l3":"joins it"}
+list brackets                  | {"l1":"names the mother","l2":"origin word"}
+list unlabelled                | null
+list mixed placeholder         | {"l1":"NONE","l3":"joins it"}
+numbered                       | {"l1":"names the mother","l3":"joins it"}
+bullets                        | {"l1":"names the mother","l3":"joins it"}
+null                           | null
+undefined                      | null
+empty                          | null
+empty obj                      | null
+empty list                     | null
+number                         | null
+nested non-string              | {"l3":"joins it"}
+lower case labels              | {"l1":"names the mother","l3":"joins it"}
+L4 label                       | {"l1":"names the mother"}

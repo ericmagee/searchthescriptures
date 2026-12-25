@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og28_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "da26206a12878cf0",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G4905 συνέρχομαι synérchomai: \\\"come (together)\\\"; also \\\"associate with, or (specially) cohabit (conjugally).\\\"\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says, \\\"I grant Matthew 1:18 as written,\\\" so it affirms the verse.\",\"l2\":\"Its dispute about what \\\"came together\\\" establishes does not undo its express grant of the verse.\",\"l3\":\"NONE.\"},\"l4\":\"NOT SHOWN: the line expressly grants Matthew 1:18; it disputes an inference, not the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 6253,
+    "completion_tokens": 1202,
+    "cached_tokens": 6250,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000633,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:10:26.457Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og05_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "af24b664186e5b2e",
+  "raw_text": "{\n  \"names\": \"NOT ASKED\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"l2\": \"till — G2193 ἕως héōs: of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s). Form here: adverb (ADV).\",\n    \"l3\": \"Matthew 1:24: \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\n    \"links\": {\n      \"l1\": \"The line expressly says, \\\"I grant Matthew 1:25 as written,\\\" and quotes part of this verse.\",\n      \"l2\": \"“Till” marks continuance in the affirmed verse; disputing its reach does not withdraw the express grant.\",\n      \"l3\": \"The taking provides context for the line's dispute, but the line still grants Matthew 1:25.\"\n    },\n    \"l4\": \"NOT SHOWN: the line grants the verse and disputes what came before the taking.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5116,
+    "completion_tokens": 523,
+    "cached_tokens": 5113,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002874,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:38:07.972Z"
+}

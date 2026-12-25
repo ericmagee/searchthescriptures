@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og22_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "97bf4b5af0db1b95",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"“knew” — G1097 γινώσκω: “know”; the supplied range includes “be aware of,” “feel,” “perceived,” and “understand.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line identifies this as the verse the Challenger lays and reads; it does not itself grant the verse.\",\"l2\":\"“Knew” is part of the reported quotation, not an assertion by the line that the verse is true.\",\"l3\":\"No other row is needed for the LINE ground.\"},\"l4\":\"The line reports the Challenger’s use of Matthew 1:25 and gives its own answer from 1:18 and 1:24; it does not affirm 1:25.\"}}",
+  "usage": {
+    "prompt_tokens": 4945,
+    "completion_tokens": 1179,
+    "cached_tokens": 4942,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000615,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:06:05.708Z"
+}

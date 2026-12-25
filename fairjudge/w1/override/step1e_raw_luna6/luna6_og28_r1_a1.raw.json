@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og28_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "da26206a12878cf0",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G4905 συνέρχομαι synérchomai: to convene, depart in company with, associate with, or (specially) cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line expressly grants Matthew 1:18 as written.\",\"l2\":\"The gloss concerns “came together”; it does not erase the line’s express grant of the verse.\",\"l3\":\"NONE\"},\"l4\":\"NOT SHOWN: the line expressly says, “I grant Matthew 1:18 as written.”\"}}",
+  "usage": {
+    "prompt_tokens": 6253,
+    "completion_tokens": 1044,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001147,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:10:16.983Z"
+}

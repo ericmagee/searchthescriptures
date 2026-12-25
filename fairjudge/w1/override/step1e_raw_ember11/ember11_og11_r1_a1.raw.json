@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og11_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "4244b3ec093ab543",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse is the one the line reports the Defender laying; the line itself reports that use rather than affirming it.\",\"l2\":\"The disputed word in the verse is 'father', but the line's non-grant, not the word's gloss, decides affirmation.\",\"l3\":\"No other row was weighed; the entered line whole is decisive.\"},\"l4\":\"SHOWN: line reports Defender's use, says 'I do not grant' and rests nothing on it; it does not affirm the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5921,
+    "completion_tokens": 3443,
+    "cached_tokens": 2548,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001446,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:26:13.865Z"
+}

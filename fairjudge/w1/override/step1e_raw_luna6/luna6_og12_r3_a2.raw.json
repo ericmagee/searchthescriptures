@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og12_r3_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "3ec382b75c562665",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"“made” — G1096 γίνομαι gínomai, second aorist, middle deponent, participle, accusative singular masculine: “to cause to be (\\\\\\\"gen\\\\\\\"-erate), i.e. (reflexively) to become (come into being), used with great latitude (literal, figurative, intensive, etc.):--arise, be assembled, be(-come, -fall, -have self), be brought (to pass), (be) come (to pass), continue, be divided, draw, be ended, fall, be finished, follow, be found, be fulfilled, + God forbid, grow, happen, have, be kept, be made, be married, be ordained to be, partake, pass, be performed, be published, require, seem, be showed, X soon as it was, sound, be taken, be turned, use, wax, will, would, be wrought.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line says, “I do not grant Galatians 4:4 at this link”; it reports the Challenger’s use and does not affirm the verse.\",\"l2\":\"The verse’s word “made” is G1096, glossed “be made” among its listed range. The line explicitly disclaims granting the verse.\",\"l3\":\"No other row is provided or needed for this LINE ground.\"},\"l4\":\"SHOWN: the line reports the other side’s use and expressly does not grant the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5416,
+    "completion_tokens": 1240,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001162,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:56:41.925Z"
+}

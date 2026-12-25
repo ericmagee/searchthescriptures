@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b4fda91f3adcc9f1",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Challenger's answer that Christ had no biological father.\",\"other\":\"NO LONGER LEADS: Galatians 4:4 says \\\"made of a woman\\\"; Luke 1:35 says \\\"The Holy Ghost shall come upon thee\\\" and \\\"that holy thing which shall be born of thee\\\". These words do not exclude a biological father.\",\"part\":\"alone\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"G5207 υἱός huiós: apparently a primary word; a \\\"son\\\" (sometimes of animals), used very widely of immediate, remote or figuratively, kinship:--child, foal, son. John 6:42: noun, nominative, singular, masculine (N-NSM).\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"The verse reports people calling Jesus the son of Joseph and referring to his father and mother; it does not establish that his flesh came from Mary alone.\",\"l2\":\"The range of \\\"son\\\" includes immediate, remote and figurative kinship, so the word alone does not decide biological fatherhood.\",\"l3\":\"The rows say he was made of a woman and born of her, and describe the Holy Ghost coming upon her; they do not say his flesh came from her alone.\"},\"l4\":\"NOT SHOWN: The rows support birth of Mary but do not establish that she alone contributed his flesh.\"}}",
+  "usage": {
+    "prompt_tokens": 10329,
+    "completion_tokens": 623,
+    "cached_tokens": 10326,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003634,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:36:24.829Z"
+}

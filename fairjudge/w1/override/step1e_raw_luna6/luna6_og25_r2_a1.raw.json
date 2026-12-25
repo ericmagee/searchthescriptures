@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og25_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "15728fbe31872674",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"NONE — no word of the verse determines this LINE ruling.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says, “I do not grant the Defender's row Hebrews 7:14,” so it does not affirm the verse.\",\"l2\":\"The line's explicit words, not a gloss of the verse, decide whether it affirms it.\",\"l3\":\"There is no other row to weigh.\"},\"l4\":\"SHOWN: the line expressly does not grant the verse and gives other verses as its basis.\"}}",
+  "usage": {
+    "prompt_tokens": 5347,
+    "completion_tokens": 1073,
+    "cached_tokens": 5344,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000564,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:07:43.130Z"
+}

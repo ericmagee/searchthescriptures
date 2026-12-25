@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og07_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "fb375cf8866b1218",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\",\"l2\":\"G3751 ὀσφῦς osphŷs: the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\"l3\":\"[DR3] [L4] I grant both halves: Elisabeth is of Aaron's daughters, and Joseph is of David's house. Aaron's own wife was sister of Naashon, whom Matthew lists among David's forefathers, so Aaron's children by her shared blood with the line that led to David. A cousin among Aaron's daughters is therefore compatible with Mary's descent from David. Joseph's house gives Joseph's own descent. Mary's descent is my inference from Acts 2:30 with the virgin conception of Links 1 to 3, and this kin tie agrees with it.\",\"links\":{\"l1\":\"DR1 grants Acts 2:30 as written, affirming the whole verse.\",\"l2\":\"The granted verse speaks of fruit of his loins; the loins gloss turns on procreative power, the begetting step DR1 disputes.\",\"l3\":\"DR3 bases Mary's descent inference on Acts 2:30 while separately granting ancestries, confirming affirmation and dispute elsewhere.\"},\"l4\":\"NOT SHOWN: line grants Acts 2:30 as written and disputes only the step to Joseph's begetting, affirming the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 6529,
+    "completion_tokens": 7596,
+    "cached_tokens": 6516,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002673,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:22:55.914Z"
+}

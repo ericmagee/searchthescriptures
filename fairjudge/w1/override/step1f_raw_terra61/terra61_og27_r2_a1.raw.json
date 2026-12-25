@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6b36c7e071568ae2",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father.\",\n  \"other\": \"NO LONGER LEADS: Galatians 4:4 says “made of a woman”; Luke 1:35 says “the Holy Ghost shall come upon thee” and “that holy thing which shall be born of thee.” Neither excludes a biological father.\",\n  \"part\": \"alone\",\n  \"layers\": {\n    \"l1\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"l2\": \"“of”: G1537 ἐκ ek, preposition (PREP); denoting origin, from or out, direct or remote.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"links\": {\n      \"l1\": \"The verse says the Holy Ghost shall come upon her and the holy thing shall be born of her; it does not say her flesh was its only source.\",\n      \"l2\": \"The word denotes origin, but its gloss does not make that origin exclusive.\",\n      \"l3\": \"“Made of a woman” supports origin from a woman, but does not exclude a biological father.\"\n    },\n    \"l4\": \"NOT SHOWN: Both rows support origin from a woman; neither, alone or together, establishes “alone.”\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10431,
+    "completion_tokens": 491,
+    "cached_tokens": 10428,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002979,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:23:58.616Z"
+}

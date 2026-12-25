@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og06_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "7c1d20f02272d40b",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 says \\\"a virgin espoused to a man whose name was Joseph\\\" and \\\"the virgin's name [was] Mary\\\"; Luke 1:34 says \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Matthew 1:25 form: verb, imperfect, active, indicative, third person, singular.\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\\nLuke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"The verse speaks of not knowing her until she brought forth her son; it does not itself report Mary's statement or her espousal.\",\"l2\":\"The supplied forms identify the verb for \\\"knew\\\" here and \\\"know\\\" in Luke 1:34 as G1097; its range does not alone establish the fact.\",\"l3\":\"Luke 1:27 identifies Mary as the virgin espoused to Joseph; Luke 1:34 reports her saying she knows not a man.\"},\"l4\":\"SHOWN: Both parts are stated in the rows, regardless of which answer to the topic is supposed.\"}}",
+  "usage": {
+    "prompt_tokens": 7990,
+    "completion_tokens": 878,
+    "cached_tokens": 7987,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004792,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:27:19.957Z"
+}

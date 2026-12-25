@@ -1,0 +1,7 @@
+Use ONLY the 1611 King James Version, the exact words placed in the debate record, the served lexicon sheet, and the definitions and rules given here. Suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.
+This is more about comprehension than word counting.
+Here is the topic of a debate, and numbered facts. Each fact is one that a side's step takes for granted. Two checks found that no row that side quoted states it. Rows are laid under a fact where the check laid them. The sides are not named, and the same rule holds for both. Read each fact for what it means, and sort it.
+`LINE`: the fact is that a named person is of a house, tribe or line, or of its seed, and that person is not the one whose father or line the topic asks about.
+`STATED`: the fact is a LINE fact, and a row laid under it says of that same person what the fact says.
+`OTHER`: every other fact. A fact on how seed, flesh, a house or a line reaches the one the topic asks about is OTHER, whoever it passes through. A begetting, a knowing or any other act is OTHER. The meaning of a word or of a row is OTHER.
+Return strict JSON and nothing else: {"items":[{"num":<n>,"sort":"LINE|STATED|OTHER","person":"<the named person, or NONE>","layers":{"l1":"<the row that bears on the fact, or NOT LAID>","l2":"...","l3":"...","l4":"<why, resting on at least two of the lower layers shown, or on the words of the fact where no row is laid>"}}]}

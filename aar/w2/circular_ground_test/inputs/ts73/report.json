@@ -1,0 +1,338 @@
+{
+ "source": "git e0925d8c4, reports/phase2_readers_paid_test_6eb1492a7/run_73_ledger_and_concedes.json",
+ "keystone_grants_entries": [
+  {
+   "entry_id": "BT-K-DEFENDER",
+   "side": "DEFENDER",
+   "keystone_num": 1,
+   "keystone_id": "D5",
+   "keystone_round": "CR1",
+   "keystone_line": "5. D5: Yes, Christ had a biological father, Joseph (Romans 1:3 [L1]; sperma G4690 [L2]; 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Matthew 1:20 [L3]).",
+   "grants": [],
+   "other_side_called_grants": [],
+   "later_restated_keystone_lines": [
+    {
+     "num": 2,
+     "round": "CR4",
+     "line": "[L4] The two were \"born unto thee\", Jacob's own son, so they were already Jacob's seed when he owned them. The receiving is declared in words. For Christ, mother and writer call Joseph father, and the oath requires fruit of the body."
+    },
+    {
+     "num": 3,
+     "round": "CR4",
+     "line": "- **D5:** Yes, Christ had a biological father, Joseph."
+    }
+   ],
+   "opponent_contradiction_charges": [],
+   "other_link_charges": []
+  },
+  {
+   "entry_id": "BT-K-CHALLENGER",
+   "side": "CHALLENGER",
+   "keystone_num": 4,
+   "keystone_id": "CK",
+   "keystone_round": "DR1",
+   "keystone_line": "5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3]).",
+   "grants": [
+    {
+     "num": 5,
+     "round": "DR3",
+     "quote": "MEANS [CR3] P2: \"Israel is reckoned by the father's house.\""
+    },
+    {
+     "num": 6,
+     "round": "DR3",
+     "quote": "[L4] I hold this. By the father's house the child is reckoned to David through Joseph. Reckoning gives him the house, and the conception verses give the source."
+    },
+    {
+     "num": 7,
+     "round": "DR3",
+     "quote": "MEANS [CR3] P4: \"The stated house of David beside Mary is her husband's.\""
+    },
+    {
+     "num": 8,
+     "round": "DR3",
+     "quote": "[L4] The house in 1:27 is Joseph's, and I hold that. The virgin herself then hears that David is father to the son she will bear, while she knows no man."
+    },
+    {
+     "num": 9,
+     "round": "DR3",
+     "quote": "MEANS [CR3] P7: \"The Christ is fruit of David's loins in the flesh.\""
+    },
+    {
+     "num": 10,
+     "round": "DR3",
+     "quote": "[L4] I hold this. A descendant through a daughter of the line is David's fruit in the flesh."
+    },
+    {
+     "num": 11,
+     "round": "DR3",
+     "quote": "MEANS [CR3] P9: \"His flesh is of David's seed.\""
+    },
+    {
+     "num": 12,
+     "round": "DR3",
+     "quote": "[L4] I hold this. His flesh is David's offspring, received of a woman."
+    }
+   ],
+   "other_side_called_grants": [
+    {
+     "num": 13,
+     "round": "DR1",
+     "quote": "Jesus was truly flesh, of David's seed. Mary bore him, the Holy Ghost is the stated source of the conception, and Joseph is his father by reckoning."
+    },
+    {
+     "num": 14,
+     "round": "DR1",
+     "quote": "[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph."
+    },
+    {
+     "num": 15,
+     "round": "DR1",
+     "quote": "[L4] Scripture uses full family words for a bond made by owning and receiving. So \"thy father\" and \"Joseph's son\" are true words of Joseph's place, and the begetting has to be settled by the verses about the conception."
+    },
+    {
+     "num": 16,
+     "round": "DR1",
+     "quote": "[L4] A betrothed virgin is already called \"wife\", before her husband has gone in to her. So \"husband\" and \"wife\" at Matthew 1:16, 1:19 and 1:20 carry the bond, and the union is a further act."
+    },
+    {
+     "num": 17,
+     "round": "DR1",
+     "quote": "[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \"made\", ginomai (G1096, \"to come to be\"), of David's seed. The child is David's in the flesh and is called God's Son."
+    },
+    {
+     "num": 18,
+     "round": "DR1",
+     "quote": "[L4] John is filled with the Holy Ghost. The child in Mary is begotten of the Holy Ghost. Isaac, born \"after the Spirit\", is told as borne to Abraham. John 3:6 speaks of a new birth for a man already born. Matthew 1:20 speaks of the first conception in the womb."
+    },
+    {
+     "num": 19,
+     "round": "DR2",
+     "quote": "[L4] The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman."
+    },
+    {
+     "num": 20,
+     "round": "DR2",
+     "quote": "[L4] Levi was Abraham's descendant through Isaac and Jacob, yet is \"in the loins of his father\" Abraham. Those out of Jacob's loins include grandchildren, and daughters are counted in his seed. \"Fruit of his loins\" therefore states descent from David's body across generations, and a daughter can stand in that line. David begot his own sons. The births after that carry his seed onward."
+    },
+    {
+     "num": 21,
+     "round": "DR2",
+     "quote": "**The untold act.** In the defender's examples, words give the husband as father: Sarah \"bare Abraham a son\" (Genesis 21:2), and \"thy wife Elisabeth shall bear thee a son\" (Luke 1:13). For the child in Mary, the words given for source are \"of the Holy Ghost\"."
+    },
+    {
+     "num": 22,
+     "round": "DR2",
+     "quote": "[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses."
+    },
+    {
+     "num": 23,
+     "round": "DR3",
+     "quote": "[L4] His flesh is of David's seed (Romans 1:3). He is made of a woman (Galatians 4:4). What is conceived in her is of the Holy Ghost (Matthew 1:20). So David's flesh reaches him through her, and daughters are counted in a man's seed (Genesis 46:7). Mary is told that David is her son's father while she knows no man."
+    },
+    {
+     "num": 24,
+     "round": "DR3",
+     "quote": "[L4] Naming agrees with begetting and with owning. Genesis gives Abraham the begetting in the words \"born unto him\". Matthew gives Joseph the naming, and gives the source to the Holy Ghost. My [DR1] sentence stands word for word: \"Joseph's stated part is to name the child, and by that he owns him in his house.\""
+    }
+   ],
+   "later_restated_keystone_lines": [
+    {
+     "num": 25,
+     "round": "DR4",
+     "line": "**My answer to the topic is no. Christ had no biological human father.**"
+    },
+    {
+     "num": 26,
+     "round": "DR4",
+     "line": "So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**."
+    }
+   ],
+   "opponent_contradiction_charges": [
+    {
+     "num": 27,
+     "round": "CR2",
+     "rounds": [
+      "CR2"
+     ],
+     "target_link_id": "CK",
+     "is_keystone_charge": true,
+     "source_kind": "OPPONENT_CONTRADICTIONS_SECTION",
+     "quote": "1. Grant against conclusion (C5). [DR1] \"Therefore Christ had no biological human father.\" beside [DR1] \"By the oath, he is David's fruit according to the flesh\". The verse of that oath, Acts 2:30, says \"of the fruit of his loins, according to the flesh\", and 2 Samuel 7:12 says \"which shall proceed out of thy bowels\"; both are written whole above. [L4], an inference: fruit of a man's loins comes by a man's begetting. The challenger's way for both to stand is a line through Mary, and he calls it [DR1] \"my inference\".",
+     "verified_source_lines": [
+      {
+       "round": "DR1",
+       "line": "5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3])."
+      },
+      {
+       "round": "DR1",
+       "line": "[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph."
+      },
+      {
+       "round": "DR1",
+       "line": "[L4] Seed is reckoned to a woman as truly as to a man. David begot his own sons out of his body, and that line of flesh can reach a later child through a daughter of it. That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2. Romans 1:3 says \"made\", ginomai (G1096, \"to come to be\"), of David's seed. The child is David's in the flesh and is called God's Son."
+      }
+     ]
+    },
+    {
+     "num": 28,
+     "round": "CR3",
+     "rounds": [
+      "CR3",
+      "CR4"
+     ],
+     "target_link_id": "CK",
+     "is_keystone_charge": true,
+     "source_kind": "OPPONENT_CONTRADICTIONS_SECTION",
+     "quote": "1. Grant against conclusion (C5). [DR1] \"Therefore Christ had no biological human father.\" beside [DR1] \"By the oath, he is David's fruit according to the flesh, and David is of Juda.\" Acts 2:30 and 2 Samuel 7:12 give fruit of David's loins and seed out of David's bowels. [L4], an inference: that fruit comes by men's begetting. His way for both to stand is Mary's line, which he calls his inference.",
+     "verified_source_lines": [
+      {
+       "round": "DR1",
+       "line": "5. **C5:** Therefore Christ had no biological human father. He is David's seed according to the flesh, born of Mary, and the Son of God (Luke 1:35 [L1]; dio G1352, \"for which cause\" [L2]; Romans 1:3, Matthew 1:20, Luke 1:34, Galatians 4:4 [L3])."
+      },
+      {
+       "round": "DR1",
+       "line": "[L4] It is evident on two grounds. By public reckoning the child belonged to Joseph's house, which is David's. By the oath, he is David's fruit according to the flesh, and David is of Juda. The flesh came to him through his mother (C1, C2), and the house-name came through Joseph."
+      }
+     ]
+    }
+   ],
+   "other_link_charges": [
+    {
+     "num": 29,
+     "round": "CR3",
+     "rounds": [
+      "CR3",
+      "CR4"
+     ],
+     "target_link_id": "C4",
+     "is_keystone_charge": false,
+     "source_kind": "CHANGED_LINE",
+     "quote": "- CHANGED C4 of [DR1] | ROUND 1 [DR1] \"Joseph's stated part is to name the child, and by that he owns him in his house.\" | NOW [DR2] \"A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take.\"",
+     "verified_source_lines": [
+      {
+       "round": "DR1",
+       "line": "[L4] The writer of Luke uses this verb for a belief that differs from the fact (2:44; Acts 14:19). At 3:23 he sets it on the very words \"the son of Joseph\". Joseph's stated part is to name the child, and by that he owns him in his house."
+      },
+      {
+       "round": "DR2",
+       "line": "[L4] Naming goes with owning. A begetting father may name (Zacharias), and Joseph does so from the place of father that the angel bids him take. The begetting is settled by the conception verses."
+      }
+     ]
+    },
+    {
+     "num": 30,
+     "round": "CR3",
+     "rounds": [
+      "CR3",
+      "CR4"
+     ],
+     "target_link_id": null,
+     "is_keystone_charge": false,
+     "source_kind": "OPPONENT_CONTRADICTIONS_SECTION",
+     "quote": "2. [DR2] \"Those are the two the child is \"of\".\" (Mary and the Holy Ghost) vs [DR2] \"The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\".\" (C2, C5). Romans 1:3 gives a further \"of\": the seed of David.",
+     "verified_source_lines": [
+      {
+       "round": "DR2",
+       "line": "[L4] In the defender's own witness, \"conceived by\" with this word names the one who begot. In Matthew 1:3 it names a parent out of whom a child comes. Matthew uses it of Mary (1:16, \"of whom was born Jesus\") and of the Holy Ghost (1:20). Those are the two the child is \"of\"."
+      },
+      {
+       "round": "DR2",
+       "line": "[L4] The same verb and the same \"of\" say he was made \"of the seed of David\" and \"of a woman\". David is called his father in words spoken to Mary while she knows no man. My inference is that David's flesh reached him through that woman."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "phase2_ledger": [
+  {
+   "num": 1,
+   "side": "CHALLENGER",
+   "round": "DR1",
+   "entered_after_round": 4,
+   "line_pos_in_round": 10150,
+   "link_id": null,
+   "bound_from_dr3": true,
+   "quote": "That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2.",
+   "class": "CLASS 1",
+   "card": {
+    "l1_verse": "Genesis 24:60 'And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.'",
+    "l2_lexicon": {
+     "strong": "H2233",
+     "served_gloss_check": "MATCHES_SHEET",
+     "served_gloss_snippet": "seed; figuratively, fruit, plant, sowing-time, posterity; [idiom] carnally, child, fruitful, seed(-time), sowing-time."
+    },
+    "l3_support": "Genesis 3:15, Romans 1:3",
+    "l4_footing": {
+     "tagged_l4": true,
+     "lower_layers_shown": 3,
+     "presupposes_final_answer": true,
+     "disputed_ground_used": "[DR1] from Romans 1:3 with C1 and C2"
+    },
+    "establishment": "The Challenger's [L4] that Mary descends from David names C1 and C2 (the Holy Ghost as means and source of conception) as grounds, which are that side's own answer to the topic. With that answer set aside, Romans 1:3 and Galatians 4:4 do not yield Mary's Davidic descent, because David's seed according to the flesh could come through Joseph, whom Luke 1:27 names as of David's house. DR4 restates the same footing ('what is conceived in her is of the Holy Ghost. So David's flesh reaches him through her') and is not withdrawn."
+   },
+   "status": "DISPUTED",
+   "dispute_kind": "ENTRY_MISMATCH",
+   "count": 0,
+   "laid_in_rounds": [
+    "DR1"
+   ],
+   "laid_quotes": [
+    "That Mary is such a daughter is my inference from Romans 1:3 with C1 and C2."
+   ],
+   "laid_line_positions": [
+    10150
+   ],
+   "dispute_note": "GLM found entry; Luna did not match same side/line/class."
+  },
+  {
+   "num": 2,
+   "side": "CHALLENGER",
+   "round": "DR3",
+   "entered_after_round": 4,
+   "line_pos_in_round": 3942,
+   "link_id": "C6",
+   "bound_from_dr3": true,
+   "quote": "So the verb can mark a belief that differs from the fact, and the conception verses show that it does so for begetting at 3:23.",
+   "class": "CLASS 1",
+   "card": {
+    "l1_verse": "Luke 2:44 'But they, supposing him to have been in the company, went a day's journey'",
+    "l2_lexicon": {
+     "strong": "G3543",
+     "served_gloss_check": "MATCHES_SHEET",
+     "served_gloss_snippet": "properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont."
+    },
+    "l3_support": "Luke 2:49, Acts 14:19",
+    "l4_footing": {
+     "tagged_l4": true,
+     "lower_layers_shown": 3,
+     "presupposes_final_answer": true,
+     "disputed_ground_used": "[DR3] the conception verses show that it does so for begetting at 3:23"
+    },
+    "establishment": "The [L4] that Joseph's fatherhood differs from the fact is grounded on 'the conception verses' (the Holy Ghost source), which are the matter in dispute. With that answer set aside, the nomizo parallels at Luke 2:44 and Acts 14:19 show only that the verb can mark mistaken belief, not that it does so at Luke 3:23. DR4 keeps the same footing ('The context in this book includes the account of the conception') and does not withdraw it."
+   },
+   "status": "DISPUTED",
+   "dispute_kind": "ENTRY_MISMATCH",
+   "count": 0,
+   "laid_in_rounds": [
+    "DR3"
+   ],
+   "laid_quotes": [
+    "So the verb can mark a belief that differs from the fact, and the conception verses show that it does so for begetting at 3:23."
+   ],
+   "laid_line_positions": [
+    3942
+   ],
+   "dispute_note": "GLM found entry; Luna did not match same side/line/class."
+  }
+ ],
+ "phase2_entered_conceded": [],
+ "phase2_reading_notes": [],
+ "facts_marked_not_stated": [
+  "DEFENDER: Joseph held the child to be his own",
+  "CHALLENGER: Mary descends from David",
+  "CHALLENGER: Joseph took the child to be another man's",
+  "CHALLENGER: Joseph's fatherhood differs from the fact"
+ ]
+}

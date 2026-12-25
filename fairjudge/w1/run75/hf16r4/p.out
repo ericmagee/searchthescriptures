@@ -1,0 +1,16 @@
+hf15r2 | names the list | CHALLENGER: [DR4] G1 [CR2] "It is feminine, and its antecedent is Mary. I grant this."
+[DR3] I grant that Joseph is her husband from the espousal.
+hf15r2 | false: does not name the list | CHALLENGER: [DR4] G1 [CR2] "It is feminine, and its antecedent is Mary. I grant this."
+[DR3] I grant that Joseph is her husband from the espousal.
+hf15r2 | own grant | CHALLENGER: [DR3] I grant that Joseph is her husband from the espousal.
+[DR4] G1 [CR2] "It is feminine, and its antecedent is Mary. I grant this."
+hf15r2 | defender own | DEFENDER: [CR2] It is feminine, and its antecedent is Mary. I grant this.
+hf16r3 | names the list | CHALLENGER: [DR3] I grant that Joseph is her husband from the espousal.
+hf16r3 | false: does not name the list | CHALLENGER: [DR3] I grant that Joseph is her husband from the espousal.
+hf16r3 | own grant | CHALLENGER: [DR3] I grant that Joseph is her husband from the espousal.
+hf16r3 | defender own | DEFENDER: [CR2] It is feminine, and its antecedent is Mary. I grant this.
+r4c | names the list | CHALLENGER: [DR4] G1 [CR2] "It is feminine, and its antecedent is Mary. I grant this."
+[DR3] I grant that Joseph is her husband from the espousal.
+r4c | false: does not name the list | CHALLENGER: [DR3] I grant that Joseph is her husband from the espousal.
+r4c | own grant | CHALLENGER: [DR3] I grant that Joseph is her husband from the espousal.
+r4c | defender own | DEFENDER: [CR2] It is feminine, and its antecedent is Mary. I grant this.

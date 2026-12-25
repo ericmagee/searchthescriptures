@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og02_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "bdb0c080785440bb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS; “fear not to take unto thee Mary thy wife” still places her as his wife before the taking, regardless of the other side’s answer.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"γυνή (G1135; accusative, singular, feminine): a woman; specially, a wife.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"“Mary thy wife” identifies her as Joseph’s wife before the stated taking.\",\"l2\":\"The gloss “specially, a wife” supports the relational sense of “thy wife” in the verse.\",\"l3\":\"NONE; no other row is provided.\"},\"l4\":\"SHOWN: L1 places her as his wife before the taking; L2 supports that wife relationship.\"}}",
+  "usage": {
+    "prompt_tokens": 7199,
+    "completion_tokens": 3688,
+    "cached_tokens": 7196,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00188,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:49:09.222Z"
+}

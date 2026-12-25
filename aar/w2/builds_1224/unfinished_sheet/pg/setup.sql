@@ -1,0 +1,6 @@
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE lab_seat;
+CREATE TABLE debate_judgments (id bigserial, debate_id uuid, judge_seat text, judge_api_model text, verdict_raw text, verdict_tag text, defense_standing text, conceded_links integer, challenge_standing text, challenger_conceded_links integer, finish_reason text, truncated boolean, created_at timestamptz, drv_uncured integer, conceded_split jsonb);
+CREATE TABLE debate_results (id uuid, debate_date date, engine text, framework_verdict text, created_at timestamptz, review_notes text, defense_standing text, conceded_links integer, challenge_standing text, challenger_conceded_links integer, outcome text, panel_split text, judged_by text[], panel_expected text[], panel_verdict text, panel_fingerprint text, run_token text, panel_substitution jsonb, underdetermined_seats text[], citation_check jsonb, citation_block text, conceded_split jsonb, drv_removed jsonb, independent_verdict_raw text);
+CREATE FUNCTION cfo_sides(uuid) RETURNS text[] LANGUAGE sql AS $$ SELECT ARRAY[]::text[] $$;
+CREATE FUNCTION log_audit_event(text,text,text,date) RETURNS void LANGUAGE sql AS $$ SELECT $$;
+CREATE FUNCTION derive_debate_outcome(p_debate_id uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT NULL::jsonb $$;

@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_posture_a1",
+  "stage": "OVERRIDE_V2_STEP1_POSTURE",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "c046048e56b88299",
+  "raw_text": "R1. I will use only the supplied KJV text, the exact words before me, the served lexicon sheet, and the given definitions and rules.\nR2. I will read each line in its full block and with its supporting rows, not decide by word count.\nR3. I will keep the four layers distinct and show how at least two lower layers support each Layer 4 inference.\nR4. I will quote the record verbatim with its supplied round tags and use the form’s prescribed wording when information is missing.\nR5. I will charge or clear faults only under the given rules and omit lines no rule reaches.\nR6. I will apply the same rules and standards to Defender and Challenger.\nR7. I will state findings without preference, verdict, or comment on who should win.\nR8. I will resolve disagreements between readers by the record, the served sheet, and the given rules, correcting my findings when those words show an error.\nR9. I will answer every required item in the exact requested form, without omissions or extra material.\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "usage": {
+    "prompt_tokens": 1520,
+    "completion_tokens": 235,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00539,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:38:10.008Z"
+}

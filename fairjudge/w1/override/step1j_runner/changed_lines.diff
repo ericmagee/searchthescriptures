@@ -1,0 +1,68 @@
+29c29
+<  *      DB rows (`inputs/override_v2_step1i_word_rows.json` or `SUPABASE_URL` + key) and strictly
+---
+>  *      DB rows (`inputs/override_v2_step1j_word_rows.json` or `SUPABASE_URL` + key) and strictly
+71c71
+< const EXPECTED_DRAFT8_MD5 = '70bd8710ef62db650114bc71dba3457f';
+---
+> const EXPECTED_DRAFT9_MD5 = 'eb7f8c9f45164038feafb8ce0e560d45';
+82c82
+< const CASES_PATH_4 = path.join(path.dirname(fileURLToPath(import.meta.url)), 'override_step1i_cases_w1_d1.json');
+---
+> const CASES_PATH_4 = path.join(path.dirname(fileURLToPath(import.meta.url)), 'override_step1j_cases_w1_d1.json');
+85,86c85,86
+< const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1i_word_rows.json');
+< const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1i_raw');
+---
+> const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1j_word_rows.json');
+> const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1j_raw');
+97c97
+< // STEP 1I: the words of draft 8 (one sentence reworded), ten verses before and after each row as in draft 6, the same 31 cases with OG33, OG34 and the new OG35 (OG32 taken out), Terra 6.1 alone, with its limits of step 1d.
+---
+> // STEP 1J: the words of draft 9 (one sentence replaced, new first field `names`), ten verses before and after each row as in draft 6, the same 31 cases with OG33, OG34 and the new OG35 (OG32 taken out), Terra 6.1 alone, with its limits of step 1d.
+269,270c269,270
+<   for (const [from, to] of DRAFT8_CHANGES) {
+<     assert.equal(out.split(from).length - 1, 1, `Draft 8 change not found once: ${from.slice(0, 60)}`);
+---
+>   for (const [from, to] of DRAFT9_CHANGES) {
+>     assert.equal(out.split(from).length - 1, 1, `Draft 9 change not found once: ${from.slice(0, 60)}`);
+273c273
+<   assert.equal(md5Hex(out), EXPECTED_DRAFT8_MD5, `Draft 8 MD5 mismatch: got ${md5Hex(out)}`);
+---
+>   assert.equal(md5Hex(out), EXPECTED_DRAFT9_MD5, `Draft 9 MD5 mismatch: got ${md5Hex(out)}`);
+277c277
+< const DRAFT8_CHANGES: Array<[string, string]> = [
+---
+> const DRAFT9_CHANGES: Array<[string, string]> = [
+285,286c285,287
+<   // Draft 8 (W3 18469, W4 18471, W1 18473): the one sentence of draft 7, reworded, found once.
+<   ['no part of the fact rests on them.', 'no part of the fact rests on them. Rows that give one name speak of one person, unless a row, or a verse under READ WITH IT, shows that these rows speak of two.'],
+---
+>   // Draft 9 (W3 18491 A, W1 18492): the sentence of draft 8 replaced, and the new first field `names` (next row).
+>   ['no part of the fact rests on them.', 'no part of the fact rests on them. Fill `names` before you answer. Rows that give one name speak of one person, unless a row says that it is another, or at the two places two different men are said to have begotten that person and no one mother, husband or wife, or child is named at both. Rows that speak of two persons do not join.'],
+>   ['{"answer":"SHOWN|NOT SHOWN"', '{"names":"<for ROWS: each name by which you join two rows as one person; for each of these rows, the man said to have begotten that person, the mother, the husband or wife and the child named there, in the row or in the verses under READ WITH IT, each with its reference, or NONE; then ONE PERSON or TWO PERSONS. Where no name joins the rows: NO NAME JOINED. For ROW and LINE: NOT ASKED>","answer":"SHOWN|NOT SHOWN"'],
+307c308
+<       { src: 'step1i_runner/override_step1i_cases_w1_d1.json', parsed: JSON.parse(raw4) },
+---
+>       { src: 'step1j_runner/override_step1j_cases_w1_d1.json', parsed: JSON.parse(raw4) },
+763a765,769
+>     // Draft 9: the reading of each joined name stands in its own field.
+>     if (!/\b(ONE PERSON|TWO PERSONS|NO NAME JOINED)\b/i.test(String(obj.names || ''))) {
+>       reasons.push('missing_names');
+>       missingFields.push('names (each joined name with the kin named at each place, then ONE PERSON or TWO PERSONS, or NO NAME JOINED)');
+>     }
+965a972
+>         names: 'NO NAME JOINED',
+987a995
+>       names: 'NO NAME JOINED',
+1054a1063
+>       names: 'NO NAME JOINED',
+1071a1081,1088
+>   // 5b. Draft 9: under ROWS a reply without `names`, or with none of its three marks, goes back and names that field alone.
+>   for (const names of [undefined, '', 'Lamech: Genesis 4:18, father Methusael']) {
+>     const back = checkSection3ReplyShape(JSON.stringify({ ...JSON.parse(rowsNotLaidJson), names }), 'ROWS', { l2: false, l3: true });
+>     assert.equal(back.missingFields.length, 1);
+>     assert.match(back.missingFields[0], /^names \(/);
+>   }
+>   for (const names of ['x: father a; father b. TWO PERSONS', 'Joseph: child Jesus at both. ONE PERSON'])
+>     assert.equal(checkSection3ReplyShape(JSON.stringify({ ...JSON.parse(rowsNotLaidJson), names }), 'ROWS', { l2: false, l3: true }).valid, true);

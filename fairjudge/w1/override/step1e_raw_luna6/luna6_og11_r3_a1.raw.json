@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "303bb0ad472b0305",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"NOT APPLICABLE — no word of the verse decides whether this line affirms it.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line reports the verse and the Defender's use of it; it does not itself grant the verse.\",\"l2\":\"The ruling turns on the line's explicit disclaimer, not on a word of the verse.\",\"l3\":\"No other row is needed; the whole line states its position.\"},\"l4\":\"SHOWN: it reports the Defender’s use, then says it does not grant the verse and rests nothing on it.\"}}",
+  "usage": {
+    "prompt_tokens": 5865,
+    "completion_tokens": 857,
+    "cached_tokens": 5862,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000458,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:56:01.093Z"
+}

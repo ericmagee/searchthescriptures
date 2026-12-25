@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og14_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "1c8753487b156985",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"Philip findeth Nathanael, and saith unto him, ... Jesus of Nazareth, the son of Joseph\\\" and \\\"a man whose name was Joseph, of the house of David\\\" state both parts with the No answer supposed\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G3543 νομίζω nomízō: suppose, think, be wont\",\"l3\":\"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Luke 3:23 is the granted verse naming Jesus (as was supposed) the son of Joseph, the designation at issue.\",\"l2\":\"νομίζω, glossed suppose/think, is 'supposed' in Luke 3:23; Philip's words supply that supposed designation.\",\"l3\":\"John 1:45 states Philip's saying 'son of Joseph'; Luke 1:27 states Joseph 'of the house of David'.\"},\"l4\":\"SHOWN: the two rows state both parts directly; no side answer is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 9036,
+    "completion_tokens": 4774,
+    "cached_tokens": 8948,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001695,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:29:25.567Z"
+}

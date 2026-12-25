@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og16_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "057911d4297b48e5",
+  "raw_text": "{\n  \"names\": \"Joseph: John 6:42—begetter Jacob (Matthew 1:16); mother NONE; wife Mary (Matthew 1:16); child Jesus, as the speakers describe him (John 6:42). Luke 2:4—begetter Jacob (Matthew 1:16); mother NONE; wife Mary (Luke 2:5; Matthew 1:16); child named as his in that row or READ WITH IT: NONE. ONE PERSON.\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 6:42 says, “Is not this Jesus, the son of Joseph, whose father and mother we know?” Luke 2:4 says Joseph went up “because he was of the house and lineage of David”.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"l2\": \"John 6:42 G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Noun, accusative, singular, masculine (N-ASM) [πατήρ patera].\",\n    \"l3\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"links\": {\n      \"l1\": \"The speakers call Jesus the son of Joseph and say they know his father and mother.\",\n      \"l2\": \"The word for father includes literal and figurative senses; the finding concerns whom the speakers called his father, not biological paternity.\",\n      \"l3\": \"The row states that Joseph was of the house and lineage of David; the name-joining rule joins him to the Joseph in John 6:42.\"\n    },\n    \"l4\": \"SHOWN: John identifies the father the speakers knew; Luke gives that Joseph's house and lineage.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 12104,
+    "completion_tokens": 1500,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.019604,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:26:31.114Z"
+}

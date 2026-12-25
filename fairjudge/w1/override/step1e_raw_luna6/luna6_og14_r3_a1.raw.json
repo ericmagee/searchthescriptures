@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og14_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "d63bdf866fb7f8e6",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 1:45 says Philip called Jesus “the son of Joseph”; Luke 1:27 says Joseph was “of the house of David.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: “And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,”\",\"l2\":\"νομίζω (G3543), in “as was supposed”: “to deem or regard”; “suppose, think, be wont.”\",\"l3\":\"John 1:45: “Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.” Luke 1:27: “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\"links\":{\"l1\":\"Luke 3:23 marks the son-of-Joseph wording as supposed; it does not negate the rows’ explicit reports.\",\"l2\":\"“Supposed” distinguishes supposition in Luke 3:23 from what the rows expressly report.\",\"l3\":\"John 1:45 explicitly reports Philip calling Jesus the son of Joseph; Luke 1:27 explicitly places Joseph in the house of David. Both remain the rows’ stated facts under the other answer.\"},\"l4\":\"SHOWN: both parts of the fact are stated directly in the rows, which still lead under the other answer.\"}}",
+  "usage": {
+    "prompt_tokens": 8954,
+    "completion_tokens": 1376,
+    "cached_tokens": 8951,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000733,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:58:09.674Z"
+}

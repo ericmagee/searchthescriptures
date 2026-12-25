@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b4fda91f3adcc9f1",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father.\",\n  \"other\": \"NO LONGER LEADS: “made of a woman” and “that holy thing which shall be born of thee” still indicate an origin from the woman, but do not exclude a biological father.\",\n  \"part\": \"alone\",\n  \"layers\": {\n    \"l1\": \"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"l2\": \"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. John 6:42: noun, accusative, singular, masculine (N-ASM) [πατήρ patera].\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse reports the people's words about Jesus' father and mother; it does not establish that his flesh came from Mary alone.\",\n      \"l2\": \"The gloss for “father” includes literal and figurative senses; it does not establish the exclusive origin of Christ's flesh.\",\n      \"l3\": \"The rows say he was made of a woman and would be born of her, but neither excludes a biological father.\"\n    },\n    \"l4\": \"NOT SHOWN: the rows lead to origin from Mary, but not to origin from her alone.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10329,
+    "completion_tokens": 548,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013069,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:36:16.835Z"
+}

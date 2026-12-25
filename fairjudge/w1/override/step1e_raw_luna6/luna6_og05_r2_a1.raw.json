@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og05_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "f79b15d498bb32de",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"NONE — the decision turns on the line’s explicit grant, not a word of the verse.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line expressly says, “I grant Matthew 1:25 as written.”\",\"l2\":\"The line grants the verse and disputes what came before the taking.\",\"l3\":\"No other row is weighed.\"},\"l4\":\"NOT SHOWN: the line expressly grants Matthew 1:25; its dispute concerns what came before the taking.\"}}",
+  "usage": {
+    "prompt_tokens": 4926,
+    "completion_tokens": 965,
+    "cached_tokens": 4923,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000507,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:51:16.491Z"
+}

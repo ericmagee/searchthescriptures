@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "2c45d992c6e84db2",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: \\\"Abraham was an hundred years old, when his son Isaac was born unto him\\\"; \\\"Isaac [was] threescore years old when she bare them\\\"; \\\"the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\"\",\n    \"l2\": \"H8346 שִׁשִּׁים shishshîym: multiple of שֵׁשׁ; sixty; sixty, three score. Cardinal number, masculine, plural, absolute (HAcmpa).\",\n    \"l3\": \"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\"\\nGenesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\n    \"links\": {\n      \"l1\": \"Isaac was threescore at the birth of Jacob and Esau.\",\n      \"l2\": \"The word glossed sixty supports the age stated in l1.\",\n      \"l3\": \"Abraham was a hundred at Isaac's birth and lived 175 years. Read with Genesis 25:19, the rows identify Isaac as Abraham's son.\"\n    },\n    \"l4\": \"SHOWN: The ages put the twins' birth within Abraham's 175-year life, without supposing the Defender's answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11261,
+    "completion_tokens": 570,
+    "cached_tokens": 11258,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003416,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:07:46.792Z"
+}

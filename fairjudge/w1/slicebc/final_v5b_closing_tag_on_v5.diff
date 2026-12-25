@@ -1,0 +1,51 @@
+diff --git a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+index 298fcba..2da67c1 100644
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -4795,6 +4795,7 @@ export function validateClass1DisputedGround(
+   // Strip optional leading round tag e.g. `[CR2] ` or `CR2: ` when matching text
+   const strippedGround = rawGround
+     .replace(/^\[?(?:CR|DR)[1-4]\]?\s*[:\-]?\s*/i, '')
++    .replace(/\s*\[(?:CR|DR)[1-4]\]\s*$/i, '') // or a closing round tag, e.g. ` [CR2]`
+     .replace(/^["'\u201C]+|["'\u201D]+$/g, '')
+     .trim();
+   const normQ = normalizeOverlapText(quote);
+diff --git a/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts b/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts
+index edd00e5..f9351f3 100644
+--- a/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase92_phase2_p4_echo.test.ts
+@@ -4,7 +4,7 @@
+  */
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+-import { p4ReplyNamesPageLine } from '../core/bad_testimony_dashboard.ts';
++import { p4ReplyNamesPageLine, validateClass1DisputedGround } from '../core/bad_testimony_dashboard.ts';
+ import { stagePhase2ReadingsStep2 } from '../orchestrator/stages_dashboard.ts';
+ 
+ const KEYSTONE = 'Christ had no biological father. His human flesh came from Mary of David\'s line.';
+@@ -72,3 +72,13 @@ test('P92-3: a reader that fails leaves a warning naming the side and both reade
+   assert.ok(d.warnings.some((w: string) => /CHALLENGER/.test(w) && /GLM=OK/.test(w) && /Luna=NO_RESULT/.test(w)));
+   assert.ok(d.phase2_reading_notes.some((n: string) => /NOT COMPLETE/.test(n)));
+ });
++
++test('CLASS 1: a disputed ground closed with its round tag is read as the ground', () => {
++  const block = 'He is of David through her, because no man begat him in this account. She is of that house.';
++  const quote = 'He is of David through her, because no man begat him in this account.';
++  assert.equal(validateClass1DisputedGround(quote, 'no man begat him [CR4]', block).valid, true);
++  assert.equal(validateClass1DisputedGround(quote, 'no man begat him', block).valid, true);
++  assert.equal(validateClass1DisputedGround(quote, 'words that stand nowhere here [CR4]', block).valid, false);
++  assert.equal(validateClass1DisputedGround(quote, `${quote} [CR4]`, block).valid, false);
++  assert.equal(validateClass1DisputedGround(quote, '[CR4]', block).valid, false);
++});
+diff --git a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+index 298fcba..2da67c1 100644
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -4795,6 +4795,7 @@ export function validateClass1DisputedGround(
+   // Strip optional leading round tag e.g. `[CR2] ` or `CR2: ` when matching text
+   const strippedGround = rawGround
+     .replace(/^\[?(?:CR|DR)[1-4]\]?\s*[:\-]?\s*/i, '')
++    .replace(/\s*\[(?:CR|DR)[1-4]\]\s*$/i, '') // or a closing round tag, e.g. ` [CR2]`
+     .replace(/^["'\u201C]+|["'\u201D]+$/g, '')
+     .trim();
+   const normQ = normalizeOverlapText(quote);

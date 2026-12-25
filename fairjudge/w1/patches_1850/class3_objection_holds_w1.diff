@@ -1,0 +1,154 @@
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -512,6 +512,8 @@
+   quote_set_by_code_note?: string | null;
+   /** WALL-17445 #2 / WALL-17447 #4: true ONLY when this CLASS 3 entry stood via first-reader + P2 no-objection. */
+   stood_without_objection?: boolean;
++  /** The backup objected to this line as CLASS 3: afterwards it enters only when both readers find it (WALL-17477). */
++  backup_objected_class3?: boolean;
+ }
+ 
+ export interface BadTestimonyKeystoneGrantItem {
+@@ -5914,6 +5916,13 @@
+         : typeof g.step1_idx === 'number'
+           ? g.step1_idx
+           : null;
++    const objectedNow = Boolean(
++      PHASE2_ADMIN_STANDS_ENABLED &&
++        g.class === 'CLASS 3' &&
++        typeof gIdx === 'number' &&
++        backupReview?.shownStep1Idxs.has(gIdx) &&
++        backupReview.flaggedStep1Idxs.has(gIdx),
++    );
+     const adminStandsByNoObjection = Boolean(
+       PHASE2_ADMIN_STANDS_ENABLED &&
+         g.class === 'CLASS 3' &&
+@@ -5921,9 +5930,15 @@
+         backupReview?.ok &&
+         typeof gIdx === 'number' &&
+         backupReview.shownStep1Idxs.has(gIdx) &&
+-        !backupReview.flaggedStep1Idxs.has(gIdx),
++        !backupReview.flaggedStep1Idxs.has(gIdx) &&
++        !findExistingMismatch(g.side, g.quote)?.backup_objected_class3,
+     );
+ 
++    if (objectedNow && !matchedLuna) {
++      const objectedRow = findExistingMismatch(g.side, g.quote);
++      if (objectedRow) objectedRow.backup_objected_class3 = true;
++    }
++
+     if (matchedLuna || adminStandsByNoObjection) {
+       const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
+       const lunaReadText = matchedLuna
+@@ -5988,6 +6003,7 @@
+     } else if (!hasExistingMismatch(g.side, g.quote)) {
+       ledger.push({
+         num: nextNum++,
++        ...(objectedNow ? { backup_objected_class3: true } : {}),
+         side: g.side,
+         round: g.round,
+         entered_after_round: afterRound,
+--- a/supabase/functions/debate-engine-ts/tests/phase104_class3_entry_stands.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase104_class3_entry_stands.test.ts
+@@ -202,13 +202,30 @@
+     assert.equal(c3Row.stood_without_objection, true);
+     assert.equal(c3Row.luna_reading, 'REVIEWED IN P2: NO OBJECTION');
+ 
+-    // 2) Upgraded mismatch (:5925): CLASS 3 previously DISPUTED -> upgraded to OPEN with stood_without_objection=true!
++    // 2) An objection holds: silence at a later reading does not enter the line; both readers finding it does.
++    //    A line disputed only because the check was lost still stands once the backup sees it and is silent.
+     const disputedC3 = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], [], 2, rounds, null, {
+       ok: true, shownStep1Idxs: new Set([0]), flaggedStep1Idxs: new Set([0]),
+     });
++    assert.equal(disputedC3[0].backup_objected_class3, true);
++    const silent = { ok: true, shownStep1Idxs: new Set([0]), flaggedStep1Idxs: new Set() };
++    const held = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], disputedC3, 3, rounds, null, silent);
++    assert.equal(held.length, 1);
++    assert.equal(held[0].status, 'DISPUTED');
++    assert.equal(held[0].count, 0);
++    const both = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [mk('CLASS 3', q3, 0)], disputedC3, 3, rounds, null, silent);
++    assert.equal(both[0].status, 'OPEN');
++    assert.equal(both[0].count, 1);
++    assert.equal(both[0].stood_without_objection, undefined);
++    assert.equal(both[0].backup_objected_class3, true);
++    const lost = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], [], 2, rounds, null, null);
++    assert.equal(lost[0].status, 'DISPUTED');
++    assert.equal(lost[0].backup_objected_class3, undefined);
++    const later = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], lost, 3, rounds, null, { ok: true, shownStep1Idxs: new Set([0]), flaggedStep1Idxs: new Set([0]) });
++    assert.equal(btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], later, 4, rounds, null, silent)[0].status, 'DISPUTED');
+     assert.equal(disputedC3[0].status, 'DISPUTED');
+     assert.equal(disputedC3[0].stood_without_objection, undefined);
+-    const upgradedC3 = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], disputedC3, 3, rounds, null, {
++    const upgradedC3 = btd.matchDualReaderEntries([mk('CLASS 3', q3, 0)], [], lost, 3, rounds, null, {
+       ok: true, shownStep1Idxs: new Set([0]), flaggedStep1Idxs: new Set(),
+     });
+     assert.equal(upgradedC3.length, 1);
+--- a/supabase/functions/debate-engine-ts/tests/phase93_phase2_admin_stands_no_objection.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase93_phase2_admin_stands_no_objection.test.ts
+@@ -299,8 +299,14 @@
+   assert.equal(case7[0].count, 0);
+   assert.equal(case7[0].glm_reading, 'NOT ENTERED');
+ 
+-  // W4 Point 5: Prior DISPUTED (ENTRY_MISMATCH) row from earlier reading upgraded IN PLACE when unflagged at later reading
+-  const priorDisputedLedger: Phase2LedgerEntry[] = case3;
++  // WALL-17477: a line the backup objected to stays DISPUTED when the backup is silent at a later reading.
++  const heldRow = matchDualReaderEntries([g1], [], case3, 3, SYNTH_ROUNDS, null, revOkUnflagged);
++  assert.equal(heldRow.length, 1);
++  assert.equal(heldRow[0].status, 'DISPUTED');
++  assert.equal(heldRow[0].count, 0);
++
++  // W4 Point 5: a prior DISPUTED row WITHOUT an objection (check lost) is upgraded IN PLACE when unflagged at a later reading
++  const priorDisputedLedger: Phase2LedgerEntry[] = matchDualReaderEntries([g1], [], [], 2, SYNTH_ROUNDS, null, null);
+   assert.equal(priorDisputedLedger[0].status, 'DISPUTED');
+   const upgraded = matchDualReaderEntries([g1], [], priorDisputedLedger, 3, SYNTH_ROUNDS, null, revOkUnflagged);
+   assert.equal(upgraded.length, 1, 'must upgrade existing DISPUTED row in place without spawning duplicate');
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -512,6 +512,8 @@
+   quote_set_by_code_note?: string | null;
+   /** WALL-17445 #2 / WALL-17447 #4: true ONLY when this CLASS 3 entry stood via first-reader + P2 no-objection. */
+   stood_without_objection?: boolean;
++  /** The backup objected to this line as CLASS 3: afterwards it enters only when both readers find it (WALL-17477). */
++  backup_objected_class3?: boolean;
+ }
+ 
+ export interface BadTestimonyKeystoneGrantItem {
+@@ -5914,6 +5916,13 @@
+         : typeof g.step1_idx === 'number'
+           ? g.step1_idx
+           : null;
++    const objectedNow = Boolean(
++      PHASE2_ADMIN_STANDS_ENABLED &&
++        g.class === 'CLASS 3' &&
++        typeof gIdx === 'number' &&
++        backupReview?.shownStep1Idxs.has(gIdx) &&
++        backupReview.flaggedStep1Idxs.has(gIdx),
++    );
+     const adminStandsByNoObjection = Boolean(
+       PHASE2_ADMIN_STANDS_ENABLED &&
+         g.class === 'CLASS 3' &&
+@@ -5921,9 +5930,15 @@
+         backupReview?.ok &&
+         typeof gIdx === 'number' &&
+         backupReview.shownStep1Idxs.has(gIdx) &&
+-        !backupReview.flaggedStep1Idxs.has(gIdx),
++        !backupReview.flaggedStep1Idxs.has(gIdx) &&
++        !findExistingMismatch(g.side, g.quote)?.backup_objected_class3,
+     );
+ 
++    if (objectedNow && !matchedLuna) {
++      const objectedRow = findExistingMismatch(g.side, g.quote);
++      if (objectedRow) objectedRow.backup_objected_class3 = true;
++    }
++
+     if (matchedLuna || adminStandsByNoObjection) {
+       const glmReadText = `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`;
+       const lunaReadText = matchedLuna
+@@ -5988,6 +6003,7 @@
+     } else if (!hasExistingMismatch(g.side, g.quote)) {
+       ledger.push({
+         num: nextNum++,
++        ...(objectedNow ? { backup_objected_class3: true } : {}),
+         side: g.side,
+         round: g.round,
+         entered_after_round: afterRound,

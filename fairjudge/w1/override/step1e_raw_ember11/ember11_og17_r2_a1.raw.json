@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og17_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "b221db6f768ef920",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"the angel answered and said unto her, The Holy Ghost shall come upon thee\\\" and \\\"To a virgin espoused to a man whose name was Joseph\\\" / \\\"the virgin's name [was] Mary\\\" identify the same woman even with the other side's answer supposed.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"loins — G3751 ὀσφῦς osphŷs: the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"The affirmed verse grants Christ as fruit of David's loins according to the flesh; the fact concerns the woman through whom that flesh is traced.\",\"l2\":\"Loins, glossed internally as procreative power, makes the through-whom question material to Acts 2:30.\",\"l3\":\"Luke 1:35 gives the angel's words to her; Luke 1:27 names the virgin Mary espoused to Joseph; in Luke 1 context her is Mary.\"},\"l4\":\"SHOWN: Two rows together identify angel's 'her' as Mary, virgin espoused; substitution of other answer does not break identity.\"}}",
+  "usage": {
+    "prompt_tokens": 10502,
+    "completion_tokens": 9766,
+    "cached_tokens": 10484,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00344,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:33:14.150Z"
+}

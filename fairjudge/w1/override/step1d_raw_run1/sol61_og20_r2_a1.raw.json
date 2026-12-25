@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og20_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "229fc480df3e5a3b",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\n    \"l2\": \"\\\"know\\\" — G1097 γινώσκω: to \\\"know\\\"; supplied form: present, active, indicative, first person, singular.\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The whole line expressly affirms the verse: \\\"Luke 1:34 stands as written: Mary says \\\\\\\"I know not a man\\\\\\\".\\\"\",\n      \"l2\": \"The line grants Mary's words \\\"I know not a man\\\" and disputes their reach beyond when she spoke, not the words themselves.\",\n      \"l3\": \"No other row is supplied. The READ WITH IT verses are not rows laid by the side.\"\n    },\n    \"l4\": \"NOT SHOWN: The line expressly affirms the verse and disputes only its temporal reach, not the verse itself.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4804,
+    "completion_tokens": 342,
+    "cached_tokens": 4801,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003906,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:59:06.428Z"
+}

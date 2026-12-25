@@ -1,0 +1,23 @@
+RUN 72 after R2: #1 D CR2 CLASS 1 OPEN n1 "Since sections 1 to 5 exclude Joseph's begetting, " L:Shown the entry, no objection.
+RUN 72 after R3: #1 D CR2 CLASS 1 OPEN n1 "Since sections 1 to 5 exclude Joseph's begetting, " L:Shown the entry, no objection.
+RUN 72 after R4: #1 D CR2 CLASS 1 OPEN n1 "Since sections 1 to 5 exclude Joseph's begetting, " L:Shown the entry, no objection.
+    #2 D CR4 CLASS 1 NOT_SHOWN n0 "The verse gives Joseph David's house, which I hold" L:OPEN (CLASS 1): The inference uses
+    #3 D CR1 CLASS 3 DISPUTED n0 "*ginōskō* (G1097, to know, here of marital union)" L:OPEN (CLASS 3): The block assigns 
+  conceded [] missing BAD_TESTIMONY_P5_R3_GLM,BAD_TESTIMONY_P5_R3_LUNA,BAD_TESTIMONY_P5_R4_GLM,BAD_TESTIMONY_P5_R4_LUNA 
+  notes  warn [
+  "Early ASSUME_CHECK after Round 2 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')"
+]
+RUN 77 after R2: #1 D CR1 CLASS 3 OPEN n1 "παρθένος (*parthenos*, G3933, "virgin, maiden who " L:OPEN (CLASS 3): The gloss adds “wh
+    #2 D CR2 CLASS 1 DISPUTED n0 "God made true human flesh without any begetting, s" L:OPEN (CLASS 1): The inference uses
+RUN 77 after R3: #1 D CR1 CLASS 3 NARROWED n1 "παρθένος (*parthenos*, G3933, "virgin, maiden who " L:OPEN (CLASS 3): The gloss adds “wh
+    #2 D CR2 CLASS 1 DISPUTED n0 "God made true human flesh without any begetting, s" L:OPEN (CLASS 1): The inference uses
+RUN 77 after R4: #1 D CR1 CLASS 3 WITHDRAWN n1 "παρθένος (*parthenos*, G3933, "virgin, maiden who " L:OPEN (CLASS 3): The gloss adds “wh
+    #2 D CR2 CLASS 1 DISPUTED n0 "God made true human flesh without any begetting, s" L:OPEN (CLASS 1): The inference uses
+    #3 D CR4 CLASS 1 NOT_SHOWN n0 ""No man begat him" and "David's seed in the flesh"" L:Shown the entry, no objection.
+    #4 C DR1 CLASS 3 DISPUTED n0 ""Loins" is the Hebrew word numbered H2504, the loi" L:OPEN (CLASS 3): The sentence prese
+  conceded [] missing  
+  notes  warn [
+  "Early ASSUME_CHECK after Round 2 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')"
+]

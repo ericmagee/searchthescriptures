@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og13_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "96499ff9ebd276a3",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father and that his flesh came of Mary, making her the source of his Davidic descent.\",\n  \"other\": \"NO LONGER LEADS: Acts 2:30 says Christ was raised up 'of the fruit of his loins, according to the flesh'; Matthew 1:18 calls Mary 'his mother' and says she was 'found with child of the Holy Ghost.' With Joseph as biological father, those words do not establish that Mary was of David's house.\",\n  \"part\": \"that Mary is of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Acts 2:30: noun, genitive, singular, feminine (N-GSF) [ὀσφῦς osfuov].\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse connects Christ, according to the flesh, to David's loins, but does not identify Mary as the source of that descent.\",\n      \"l2\": \"The word for loins includes procreative power, but does not identify which parent transmitted the descent.\",\n      \"l3\": \"The rows connect Christ to a woman and identify Mary as his mother, but do not establish that she was of David's house independently of the challenger's answer.\"\n    },\n    \"l4\": \"NOT SHOWN: the rows do not establish Mary's Davidic descent when Joseph's biological fatherhood is supposed.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 13121,
+    "completion_tokens": 864,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.017441,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:18:01.019Z"
+}

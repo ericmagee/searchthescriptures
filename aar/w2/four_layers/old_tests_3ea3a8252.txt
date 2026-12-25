@@ -1,0 +1,103 @@
+CORRECTED 12-24: the figures "47 before, 39 new" below are wrong (measured on an intermediate copy). Right: 46 failing on the parent 18f161d08, 41 new. See old_tests_50d02e8eb.txt.
+
+OLD TESTS THAT FAIL WITH EVERYTHING WORKING, commit 3ea3a8252 (all test files from phase66 on, without phase139)
+
+A. FAILING BEFORE THE FOUR LAYERS WERE REQUIRED, unchanged: 47
+phase100_judges_layers_sendback.test.ts | P100-1: exact Place 1 JUDGES_LAYERS_RULE_240 MD5, default-OFF invariance, and prompt wiring
+phase100_judges_layers_sendback.test.ts | P100-2: clean replies with BOTH string and object layers.links shapes trigger 0 send-backs
+phase100_judges_layers_sendback.test.ts | P100-3: Spark Run 77 shape triggers 1 dedicated-step per-ID send-back and merges layers with ZERO vote change
+phase100_judges_layers_sendback.test.ts | P100-4: still missing / NO VERSE / l4>240 / unlaid verse / KJV mismatch / error after 1 send-back -> NO 2nd se
+phase100_judges_layers_sendback.test.ts | P100-6: applyJudgeLayersSendBackReply supports full-ledger fallback shape while preserving every vote
+phase100_judges_layers_sendback.test.ts | P100-9: W4 l1 check refuses missing KJV verse and cut l1 verse, and accepts whole l1 verse (with/without 1611 
+phase100_judges_layers_sendback.test.ts | P100-10: alternate judges (WALL-17427 \#1): missing layers sent back ONCE before Recon, vote preserved, violat
+phase104_class3_entry_stands.test.ts | C3-1: Default OFF keeps 100% legacy behavior (no Class 3 single-reader standing, legacy B1 & P2 text)
+phase104_class3_entry_stands.test.ts | C3-2: Switch ON allows CLASS 3 only, blocks CLASS 1/2/4 & any objection, sets stood_without_objection at both 
+phase107_readers_enforcers_layers_rule.test.ts | LR-1: OFF leaves every prompt unchanged; ON puts the rule and the layers form in each
+phase107_readers_enforcers_layers_rule.test.ts | LR-2: Final Oversight and grants messages carry the rule only when the switch is on
+phase107_readers_enforcers_layers_rule.test.ts | LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 and Central Enforcer
+phase107_readers_enforcers_layers_rule.test.ts | LR-6: Central Enforcer (WALL-17475 C1 & E(2)) is OFF-invariant and ON carries 130-char rule without NO VERSE, 
+phase108_commit6_p6_verses_call_costs.test.ts | C6-2: l1 whole-verse check catches BOTH Sol form AND Terra >40-char prose/NOT LAID form AND unquoted NOT LAID,
+phase110_commit8_weigh_first_override.test.ts | C8-1: Default OFF (unset, false, or WF=true with JL=false) leaves all prompts, checklists, and concede validat
+phase110_commit8_weigh_first_override.test.ts | C8-7: Step 2 send-back sends Draft 7 defects once, never disqualifies or alters vote, and prints ROWS NOT ANSW
+phase110_commit8_weigh_first_override.test.ts | C8-8: Draft 7 fields (meanings, both_agree, rows_answered, missed_half) parse, copy on Reconsideration/V5/Temp
+phase114_commit10_enforcers_grants_nonentry.test.ts | C10b-3 (Row 11 Final Oversight + L3991): Unlayered VETO/ENFORCE_CONCEDED/APPROVE/violation_reviews are NOT ENT
+phase132_class2_link_question_call.test.ts | P132-5: Full stagePhase2ReadingsStep1/Step2 executes standalone backup Link Question call after signed posture
+phase68_wave_bj_v0730.test.ts | tests/phase68_wave_bj_v0730.test.ts
+phase69_wave_bj_hf2_v0732.test.ts | tests/phase69_wave_bj_hf2_v0732.test.ts
+phase72_wave_bj_hf6_v0736.test.ts | tests/phase72_wave_bj_hf6_v0736.test.ts
+phase80_wave_bj_hf13_full.test.ts | tests/phase80_wave_bj_hf13_full.test.ts
+phase83_wave_bj_hf16_code_only.test.ts | tests/phase83_wave_bj_hf16_code_only.test.ts
+phase84_wave_bj_hf17_phase1b_prompts.test.ts | tests/phase84_wave_bj_hf17_phase1b_prompts.test.ts
+phase85_bad_testimony_dashboard_plumbing.test.ts | P85-5: Frozen Rev 3.2 deterministic validator (validateCardsDeterministic & computeLowerLayersShown) enforces 
+phase86_phase1_statement_and_positions_step2.test.ts | P86-2 (SWITCH-OFF ZERO-DIFF + SWITCH-ON EXACT PLACEMENT): Default OFF produces exact a9630ae4b judge prompts; 
+phase88_phase2_slice_a_readers.test.ts | P88-4 (DEFECT-SLICE-A-3/A-4/A-5 PROBES B/C/D/E + ENTERED CONCEDED): ENTRY_MISMATCH immunity, chronological mul
+phase88_phase2_slice_a_readers.test.ts | P88-11 (ITEMS 9, 10, 11, 12, 13): Strict containment reader match, narrow CLASS 4 dedup, CORRECTED_BY_SIDE re-
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 3: \#16 AGREE/OVERRIDE vs YES/NO conflicts (and skipped for blind Central Enforcer)
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 6: V4 UPHELD/NOT UPHELD & V5 separate handler bypasses :2722 Central Enforcer equality test
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 7: end-to-end checkpointed Slice (b) pipeline stages
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 13: B-6a/c V2 full ledger updates + no-op guard, B-8a/b/c Oversight concede_answers + UPHELD + 
+phase90_phase2_slice_c_debaters.test.ts | Slice (c) Test 3: B1 + B2 injected into Call 1, Call 2, Central Enforcer, and Final Oversight when concedeByCo
+phase90_phase2_slice_c_debaters.test.ts | Slice (c) Test 4: Debaters R1 system prompts -- B1+B2+C1 on BOTH sides, C3 on Oracle ONLY (NEVER Plain, Ruling
+phase90_phase2_slice_c_debaters.test.ts | Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageSingleRoundRetry (D3B) wire B1+B2+C1[
+phase94_phase2_team_recs_offline.test.ts | P94-3 (ITEM C -- WALL-17040 + GRADER DEFECT 1): refusal notes stay strictly internal (phase2_refusal_notes), N
+phase95_temp_layer_statements.test.ts | P95-2: Place 1 (MEETS both sides) and Place 2 (UNDERDETERMINED by verse OR reason, including comma lists) targ
+phase95_temp_layer_statements.test.ts | P95-5: dedicated judge self-change apply path lands MEETS -> MISSES + coupled collision UNDERDETERMINED -> DEF
+phase95_temp_layer_statements.test.ts | P95-10 (Grader Defect 2): coupled collision change lands cleanly even when that collision is also a Place 2 ta
+phase95_temp_layer_statements.test.ts | P95-11 (Grader Defect 3): Place 2 UNDERDETERMINED with target_side=CHALLENGER self-changed to DEFENDER_LINK_BR
+phase95b_l4_240_130_writer_split.test.ts | P95b-4 (W4 Test c + C3): Judge [L4] of 200 chars PASSES and 241 chars FAILS across ledger/K-L4LEN/cure, statem
+phase96_order7_keystone_concede.test.ts | O7-2 (W4 \#2a + 4a/4b/4f): dual terra-C/terra-D posture signing (isolated), exact Draft 3 CONCEDED block with 
+phase98_luna_backup_reader_posture.test.ts | LP-4: byte-for-byte GLM invariance vs Luna signed posture + additions across P1, P2, P3, P4, P5, and P6 (zero 
+phase98_luna_backup_reader_posture.test.ts | LP-5: refusal or error fallback (6c111f5af s3(3)) prepends full Draft 6 posture at system head on every Luna c
+phase99_glm_admin_reader_posture.test.ts | GP-3: btd_admin (GLM) receives signed posture turns across P1, P3, P4, P5, missing-number retries, legacy Step
+phase99_glm_admin_reader_posture.test.ts | GP-4: btd_admin refusal or error falls back cleanly (s3(3)) to system-head posture + warning while keeping liv
+
+B. NEW, AND PASSING AGAIN WHEN THE MARK "NOT LAID" IN THE TEST IS REPLACED BY A WORD: 25
+phase112_commit10_left_out_layers.test.ts | C10-8 (\#5868 Defects 1 & 2): mergeLayersSendBackReply refuses positional overwrite on keyed/subset arrays, an
+phase116_judges_left_out_layers.test.ts | JLL-2: Bug 1 hasValidLayerLinks + Bug 2 inspectSingleDecisionLayers + partial KJV excerpt completion + UNANSWE
+phase116_judges_left_out_layers.test.ts | JLL-3: applyJudgesLeftOutLayersConsequence + deriveSeatOutcome (unentered rulings count for neither side; unen
+phase116_judges_left_out_layers.test.ts | JLL-4: Run 78 stored sheets replay (nothing left out -> exact stored result; hand-removed layers on each kind 
+phase116_judges_left_out_layers.test.ts | JLL-5: stagePanelLayersSendBack whole-debate clean-conversation 2nd judging (pass & fail -> NOT COUNTED) + ret
+phase116_judges_left_out_layers.test.ts | JLL-6: E-RECON \#5955 links preservation + 1-shot links send-back + PANEL_OVERSIGHT_ANSWERS_FORM_RETRY links g
+phase116_judges_left_out_layers.test.ts | JLL-8: verse ranges (Romans 1:3-4) and multi-ref abbreviated books (Matt 1:20; Rom 1:3) in l1 pass KJV check w
+phase116_judges_left_out_layers.test.ts | JLL-9: twoCall=true second judging retries truncated Call 1, updates statement/ack & dashboard (no stale 1st j
+phase116_judges_left_out_layers.test.ts | JLL-10: WALL-17748 F1/F2 + WALL-17749 \#5 + WALL-17753 \#1a/\#1b printed forms and shared coerceLinksToObject
+phase116_judges_left_out_layers.test.ts | JLL-11: WALL-17748 F3 + WALL-17751 \#1 + WALL-17755 \#5 unreadable 2nd judging retries once then NOT COMPLETE 
+phase116_judges_left_out_layers.test.ts | JLL-12: WALL-17748 F4 + \#6015 first judging sheet stays OUT of raw_text/verdict_raw across EVERY reader (TS +
+phase116_judges_left_out_layers.test.ts | JLL-13: WALL-17748 S1 (1 left out + 2 differ incl. Defender vs Underdetermined -> NO VERDICT) and S3 (l4 > 240
+phase116_judges_left_out_layers.test.ts | JLL-15 (\#6023 grader defects): NOT COMPLETE raw_text scrubbed + 1st sheet printed once, removed-seat first_ju
+phase121_item4_oversight_left_out_and_catches.test.ts | ITEM4-3 (WALL-17809 \#5 + 17816 \#1): KEPT with no words (even with valid layers) is LEFT_OUT and charged afte
+phase121_item4_oversight_left_out_and_catches.test.ts | ITEM4-4 (WALL-17811 \#2 + 17813 + 17816 \#1): two form-valid corrections refused by SHEET_CHECK charge ZERO vi
+phase121_item4_oversight_left_out_and_catches.test.ts | CATCH-A (WALL-17816 \#2, verdict_ledger.ts:4795): findTempLayerStatementTargets rejects l4:"NONE" with switch 
+phase124_f2_l2_not_laid_and_noverse.test.ts | F2-1 (WALL-17884 \#3a + WALL-17887 \#2): [L2] NOT LAID stripped before word search on real stored rounds conta
+phase132_class2_link_question_call.test.ts | P132-4: §3 deterministic checks verify LEADS (2 block/named-link lower layers + link sentences) and NO LINK SH
+phase132_unfinished_sheet.test.ts | US-10: second judging: its sheet is asked for in a step of its own, then its layers send-back runs
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 9: B-1 reserve sub Two-Call routing, M-1 A6 commitments 1/9/15, M-3 Call 2 statement_answers ga
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 15: DEFECT-SLICE-B-1 Step-2 retry enforces M-3 statement_answers and preserves Call 1 metadata 
+phase89_phase2_slice_b_judges_oversight.test.ts | Slice (b) Test 18: DEFECT-SLICE-B-4 Call 2 failure routes to PANEL_RESERVE_SUB and Call 2 re-entry calls ONLY 
+phase90b_phase2_slice_bc_rev2.test.ts | Rev 2 Test 7: \#2 Alt Two-Call flow & \#24a Call 2 unreadable 1-retry before removal
+phase95_temp_layer_statements.test.ts | P95-6: invalid self-change (INTERNAL_CONTRADICTION / KJV_MISMATCH / uncoupled collision) is rejected with exac
+phase95_temp_layer_statements.test.ts | P95-12 (W1 6d + W4 WALL-17249 A.4 a/b/c + W1 A.2): link refusal on adverse moves, notice flags on all non-adve
+
+C. NEW, AND STILL FAILING THEN: 14
+phase107_readers_enforcers_layers_rule.test.ts | LR-4: a grants reply with LAYERS lines parses to the same entries, and a missing line is named
+phase112_commit10_left_out_layers.test.ts | C10-3: mergeLayersSendBackReply fills valid layers by ID ONLY; refuses NONE, <2 layers, CLASS 1 NO VERSE; neve
+phase112_commit10_left_out_layers.test.ts | C10-11 (WALL-17702 A.5, A.6 & E / \#5950 P5 & P6 hardening): SIDE NOT READABLE, stray strings skipped, P5 fabr
+phase114_commit10_enforcers_grants_nonentry.test.ts | C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing entry excluded from entries while deba
+phase114_commit10_enforcers_grants_nonentry.test.ts | C10B-8 (WALL-17733 items 1-3): printed LY_OBJ form parses & passes hasValidDecisionLayers across all 7 JSON pl
+phase124_f2_l2_not_laid_and_noverse.test.ts | F2-2 (WALL-17891 \#3 + WALL-17895 + WALL-17896 \#2): plain-English [L2], 5 stored forms, 3 stored Greek lines,
+phase124_f2_l2_not_laid_and_noverse.test.ts | F2-3 (WALL-17884 \#3b): opt-in allowNoVerse accepts [L1] NO VERSE ONLY for E-SYN with real round quote + tag, 
+phase125_close_enforcer_links.test.ts | CEL-2 (WALL-17887 \#1 + WALL-17891 \#2): [LINKS] layer checks across Defender & Challenger and all git-tracked
+phase126_noverse_and_grants_links.test.ts | NVGL-2 (WALL-17897 \#2 + WALL-17900 \#2 a-e): two-layer NO VERSE check in hasValidDecisionLayers, hasValidGran
+phase126_noverse_and_grants_links.test.ts | NVGL-3 (WALL-17897 \#3 + WALL-17900 \#3): Grants [LINKS] parsed via coerceLinksToObject for every shown layer,
+phase126_noverse_and_grants_links.test.ts | NVGL-4 (WALL-17938 F1 + F2): inner quote marks, whole-word containment symmetry, and NO VERSE missing [L3] lin
+phase128_open_list_cleanup.test.ts | OLC-1 (WALL-17928): [L2] KJV-word exclusion prevents English words beside Strongs (house/numbered) from passin
+phase88_phase2_slice_a_readers.test.ts | P88-10 (ITEM 8 & WALL-16901 E): Shared executeFullAssumeCheck without Round 4 runs four-layer checks, format r
+phase95b_l4_240_130_writer_split.test.ts | P95b-5 (W4 Test d + C3): Same 200-char [L4] FAILS for every enforcer / Central Enforcer / Final Oversight chec
+
+WHY EACH OF C STILL FAILS
+LR-4, C10b-4: a grant line whose [L1] is the mark NO VERSE is now without its layer. Ruled 19:13 CST 12-24.
+C10-3, C10B-8, NVGL-2, NVGL-4, F2-3: the test hands in NO VERSE and expects it to pass. Same.
+C10-11: a prose beginning "No verse ..." on a decision whose [L2] is a mark. Same.
+F2-2, OLC-1, P95b-5: an enforcer's agreement without an [L2], or with an English word as [L2], was let through as "not at issue". Now [L2] absent, held.
+P88-10: the assume check whose line reads "[L2] none" was taken. Same.
+CEL-2, NVGL-3: a link was required from every layer shown; now links from two different lower layers are enough (his words: "To argue, you need to argue from 2 of those lower layers").

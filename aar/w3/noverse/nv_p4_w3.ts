@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs';
+const E = 'supabase/functions/debate-engine-ts';
+const R = await import(`../wt_nv/${E}/core/readers_layers_rule.ts`);
+const P = await import(`../wt_nv/${E}/core/panel_pipeline.ts`);
+const stored = JSON.parse(readFileSync(new URL('./stored.json', import.meta.url), 'utf8'));
+const runs = JSON.parse(readFileSync(new URL('../cel/runs.json', import.meta.url), 'utf8'));
+const s = stored.find((x: any) => x.rt === '1evc50lz'); const rt: string = runs.find((x: any) => x.rt.endsWith('1evc50lz')).rounds;
+const ents = [...s.grants.after_r2.entries, ...s.grants.after_r3.entries].filter((e: any) => e.quote && e.quote.split(' ').length >= 7 && rt.includes(e.quote));
+const A = ents[0], B = ents.find((e: any) => e !== A && !e.quote.includes(A.quote) && !A.quote.includes(e.quote));
+console.log('A:', JSON.stringify(A.quote)); console.log('B:', JSON.stringify(B.quote));
+const lk = { l1: 'These words give the grant.', l3: 'These words confirm it.' };
+const t = (l1: string, l3: string) => R.hasValidDecisionLayers({ l1, l2: 'NOT LAID', l3, links: lk, l4: 'The grant stands as written.' }, true);
+console.log('A then B:', t(`NO VERSE [CR2] "${A.quote}"`, `[CR2] "${B.quote}"`), '| B then A:', t(`NO VERSE [CR2] "${B.quote}"`, `[CR2] "${A.quote}"`));
+console.log('distinct fn A,B:', R.areDistinctNoVerseQuotes([A.quote], [B.quote]), 'B,A:', R.areDistinctNoVerseQuotes([B.quote], [A.quote]));
+// synthesis d with the verse in the map
+const s78 = stored.find((x: any) => x.rt === 'pcaba481'); const rt78: string = runs.find((x: any) => x.rt.endsWith('pcaba481')).rounds;
+const e = [...s78.grants.after_r2.entries].find((x: any) => x.quote.split(' ').length >= 7 && rt78.includes(x.quote));
+const verse = 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;';
+const map = new Map([['acts 2:30', verse]]);
+const note = `[L1] NO VERSE [${e.round}] "${e.quote}" | [L2] NOT LAID | [L3] Acts 2:30 "${verse}" | [L4] The grant stands as written.`;
+const r1 = P.checkEnforcerFourLayerSubstance(note, 'E-SYN', rt78, map, { allowNoVerse: true });
+console.log('synthesis d with the verse in the list:', r1.ok ? 'PASS' : 'HELD ' + r1.reason, '| verse stands in rounds:', rt78.includes('Acts 2:30'));
+const r2 = P.checkEnforcerFourLayerSubstance(`[L1] NO VERSE [${e.round}] "${e.quote}" | [L2] NOT LAID | [L4] The grant stands as written.`, 'E-SYN', rt78, map, { allowNoVerse: true });
+console.log('synthesis, NO VERSE with no L3 at all:', r2.ok ? 'PASS' : 'HELD ' + r2.reason);
+const r3 = P.checkEnforcerFourLayerSubstance(note, 'E-SYN', rt78, map, { allowNoVerse: false });
+console.log('synthesis d, NO VERSE not allowed:', r3.ok ? 'PASS' : 'HELD');

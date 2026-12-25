@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og03_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "af5ca91993a2319c",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Matthew 1:18 'before they came together, she was found with child of the Holy Ghost' with Galatians 4:4 'made of a woman' still routes Acts 2:30 Davidic flesh through Mary if Joseph-father answer is supposed.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\",\"l2\":\"G3751 ὀσφῦς osphŷs: the loin (externally), i.e. the hip; internally (by extension) procreative power\",\"l3\":\"Matthew 1:18: Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost. Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\",\"links\":{\"l1\":\"Acts 2:30, with David named just before, says Christ according to the flesh is of the fruit of David's loins.\",\"l2\":\"Loins/fruit denotes procreative flesh descent, not legal title alone.\",\"l3\":\"Matthew identifies Mary as his mother and places conception before Joseph came together, of the Holy Ghost; Galatians says made of a woman, routing Davidic flesh through Mary.\"},\"l4\":\"SHOWN: Acts plus Matthew and Galatians route Davidic flesh through Mary, with no need for Challenger's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 11513,
+    "completion_tokens": 10569,
+    "cached_tokens": 11508,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003723,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:18:38.854Z"
+}

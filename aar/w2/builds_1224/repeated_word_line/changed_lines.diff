@@ -1,0 +1,184 @@
+diff --git a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+index 9e99253bf..f8075b56a 100644
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -3211,10 +3211,26 @@ export function extractWordFormTargets(
+   return { refs: [...refsByKey.values()], pairs: [...pairsByKey.values()] };
+ }
+ 
++/** WALL-18242: `<ref> <number>, word <n>` head of a line for a word that stands more than once in its verse. */
++const REPEATED_WORD_FORM_HEAD_RE = /^(.+ [GH]\d+), word (\d+)(?= \(|:)/;
++
++/** Orders word-form lines as text, and repeated words of one verse by their place in the verse (3 before 11). */
++export function compareWordFormLines(a: string, b: string): number {
++  const ma = REPEATED_WORD_FORM_HEAD_RE.exec(a);
++  const mb = REPEATED_WORD_FORM_HEAD_RE.exec(b);
++  const byHead = (ma ? ma[1] : a).localeCompare(mb ? mb[1] : b);
++  if (byHead !== 0) return byHead;
++  const byPlace = (ma ? Number(ma[2]) : 0) - (mb ? Number(mb[2]) : 0);
++  return byPlace !== 0 ? byPlace : a.localeCompare(b);
++}
++
+ /**
+  * Circular Step Draft 5 (`97926f155` s3A): formats decoded word-form lines from `original_words`
+  * rows using `formatWordFormLine` (`core/morph_decoder.ts`), e.g.:
+  *   "Matthew 1:18 G4905: verb, second aorist, active, infinitive (V-2AAN)"
++ * WALL-18242: where the same number stands more than once in the verse, each place prints its own
++ * line with `word_position` and `transliteration` copied from the row, e.g.:
++ *   "Matthew 1:16 G1080, word 3 (egennhsen): verb, aorist, active, indicative, third person, singular (V-AAI-3S)"
+  */
+ export function buildWordFormLinesFromOriginalWords(
+   pairs: WordFormTargetPair[],
+@@ -3222,33 +3238,47 @@ export function buildWordFormLinesFromOriginalWords(
+ ): string[] {
+   if (!pairs.length || !owRows.length) return [];
+   const morphsByKey = new Map<string, string[]>();
++  const placesByKey = new Map<string, Map<number, { translit: string; morph: string }>>();
+   for (const row of owRows) {
+     const book = e4lCanonDbBook(String(row?.book || '')) || String(row?.book || '').trim();
+     const ch = Number(row?.chapter);
+     const vs = Number(row?.verse);
+     const sn = normUnnumberedStrong(row?.strongs_number);
+     const morph = String(row?.morph || '').trim();
+-    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !sn || !morph) continue;
++    if (!book || !Number.isInteger(ch) || !Number.isInteger(vs) || !sn) continue;
+     const key = `${book} ${ch}:${vs}|${sn}`;
++    const place = Number(row?.word_position);
++    if (Number.isInteger(place) && place > 0) {
++      const places = placesByKey.get(key) || new Map<number, { translit: string; morph: string }>();
++      if (!places.has(place)) places.set(place, { translit: String(row?.transliteration || '').trim(), morph });
++      placesByKey.set(key, places);
++    }
++    if (!morph) continue;
+     const arr = morphsByKey.get(key) || [];
+     if (!arr.includes(morph)) arr.push(morph);
+     morphsByKey.set(key, arr);
+   }
+   const outSet = new Set<string>();
+   const out: string[] = [];
++  const push = (line: string | null) => {
++    if (line && !outSet.has(line)) {
++      outSet.add(line);
++      out.push(line);
++    }
++  };
+   for (const p of pairs) {
+     const key = `${p.ref.key}|${p.strongs_number}`;
+-    const morphs = morphsByKey.get(key);
+-    if (!morphs || morphs.length === 0) continue;
+-    for (const m of morphs) {
+-      const line = formatWordFormLine(p.ref.key, p.strongs_number, m);
+-      if (line && !outSet.has(line)) {
+-        outSet.add(line);
+-        out.push(line);
++    const places = placesByKey.get(key);
++    if (places && places.size > 1) {
++      for (const [place, w] of places) {
++        const head = `${p.strongs_number}, word ${place}${w.translit ? ` (${w.translit})` : ''}`;
++        push(formatWordFormLine(p.ref.key, head, w.morph));
+       }
++      continue;
+     }
++    for (const m of morphsByKey.get(key) || []) push(formatWordFormLine(p.ref.key, p.strongs_number, m));
+   }
+-  return out.sort((a, b) => a.localeCompare(b));
++  return out.sort(compareWordFormLines);
+ }
+ 
+ /**
+diff --git a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+index 371d3ab21..4f301befc 100644
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -18,6 +18,7 @@ import {
+   buildUserPromptP5Response,
+   buildUserPromptStep1,
+   buildWordFormLinesFromOriginalWords,
++  compareWordFormLines,
+   circularStepDraft5Enabled,
+   classifyOrder7SortItemLayers,
+   computePhase2ConcedeCounts,
+@@ -263,7 +264,7 @@ export async function resolveDashboardLexiconSheet(
+         wordFormLines.push(clean);
+       }
+     }
+-    wordFormLines.sort((a, b) => a.localeCompare(b));
++    wordFormLines.sort(compareWordFormLines);
+   }
+ 
+   const cpWithAdded = attachUnnumberedAddedToCp(cp, unnumberedAdded, wordFormLines);
+diff --git a/supabase/functions/debate-engine-ts/tests/phase137_circular_step_d5.test.ts b/supabase/functions/debate-engine-ts/tests/phase137_circular_step_d5.test.ts
+index f070e08aa..c11fee568 100644
+--- a/supabase/functions/debate-engine-ts/tests/phase137_circular_step_d5.test.ts
++++ b/supabase/functions/debate-engine-ts/tests/phase137_circular_step_d5.test.ts
+@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
+ import {
+   buildDashboardLexiconSheet,
+   buildWordFormLinesFromOriginalWords,
++  compareWordFormLines,
+   CIRCULAR_STEP_D5_CLASS1_RULE,
+   CIRCULAR_STEP_D5_CLASS2_3B_I,
+   CIRCULAR_STEP_D5_CLASS2_3B_II,
+@@ -364,3 +365,62 @@ test('P137-5: Real Run 73 checkpoint (import.meta.url) extracts symmetric [L2] w
+   assert.ok(keys.has('Luke 1:34|G1097'), 'Run 73 Challenger Luke 1:34 G1097');
+   assert.ok(keys.has('Matthew 1:20|G1080'), 'Run 73 Challenger Matthew 1:20 G1080');
+ });
++
++test('P137-W2: WALL-18242 a word that stands more than once in a verse prints each place, in verse order', async () => {
++  const pair = (book: string, chapter: number, verse: number, sn: string) => ({
++    ref: { book, chapter, verse, key: `${book} ${chapter}:${verse}` },
++    strongs_number: sn,
++  });
++  // Rows copied from original_words on 2026-12-24.
++  const mt = [
++    { book: 'Matthew', chapter: 1, verse: 16, word_position: 11, transliteration: 'egennhqh', strongs_number: 'G1080', morph: 'V-API-3S tvm=5681' },
++    { book: 'Matthew', chapter: 1, verse: 16, word_position: 3, transliteration: 'egennhsen', strongs_number: 'G1080', morph: 'V-AAI-3S tvm=5656' },
++  ];
++  const w3 = 'Matthew 1:16 G1080, word 3 (egennhsen): verb, aorist, active, indicative, third person, singular (V-AAI-3S)';
++  const w11 = 'Matthew 1:16 G1080, word 11 (egennhqh): verb, aorist, passive, indicative, third person, singular (V-API-3S)';
++  assert.deepEqual(buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 16, 'G1080')], mt), [w3, w11]);
++  assert.deepEqual([w11, w3].sort(compareWordFormLines), [w3, w11]);
++
++  // Hebrew, same form at two places: two lines each, in verse order.
++  const is = [2, 3, 4, 5].map(n => ({
++    book: 'Isaiah', chapter: 28, verse: 10, word_position: n,
++    transliteration: n % 2 ? 'la./Tzav' : 'tzav', strongs_number: 'H6673',
++    morph: n % 2 ? `HR/Ncmsa dstrong=H9005/{H6673} hw=#0${n}` : `HNcmsa dstrong={H6673} hw=#0${n}`,
++  }));
++  const isLines = buildWordFormLinesFromOriginalWords([pair('Isaiah', 28, 10, 'H6673')], is);
++  assert.deepEqual(
++    isLines.map(l => l.split(': ')[0]),
++    [
++      'Isaiah 28:10 H6673, word 2 (tzav)',
++      'Isaiah 28:10 H6673, word 3 (la./Tzav)',
++      'Isaiah 28:10 H6673, word 4 (tzav)',
++      'Isaiah 28:10 H6673, word 5 (la./Tzav)',
++    ],
++  );
++
++  // One place only: the line stays as it was, with or without word_position in the row.
++  const single = { book: 'Matthew', chapter: 1, verse: 18, strongs_number: 'G4905', morph: 'V-2AAN tvm=1' };
++  const plain = ['Matthew 1:18 G4905: verb, second aorist, active, infinitive (V-2AAN)'];
++  assert.deepEqual(buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 18, 'G4905')], [single]), plain);
++  assert.deepEqual(
++    buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 18, 'G4905')], [{ ...single, word_position: 13, transliteration: 'sunelqein' }]),
++    plain,
++  );
++  // The same row served twice is one place, not two.
++  const twice = { ...single, word_position: 13, transliteration: 'sunelqein' };
++  assert.deepEqual(buildWordFormLinesFromOriginalWords([pair('Matthew', 1, 18, 'G4905')], [twice, twice]), plain);
++
++  // The stage keeps the same order and both sides read the same lines.
++  for (const round of ['CR1', 'DR1']) {
++    await withEnvAsync({ CIRCULAR_STEP_DRAFT5_ENABLED: 'true' }, async () => {
++      const rounds = { [round]: '[L1] Matthew 1:16 "And Jacob begat Joseph"\n[L2] Matthew 1:16 gennao (G1080): "begat".' };
++      const resolved = await resolveDashboardLexiconSheet(
++        makeMinimalCheckpoint(rounds),
++        { db: { readOriginalWords: async () => mt, readKjvWordMap: async () => [], readLexiconWords: async () => [] } } as unknown as OrchestratorTransports,
++        2,
++      );
++      assert.deepEqual(resolved.wordFormLines, [w3, w11]);
++      assert.ok(resolved.lex.text.includes(`${w3}\n${w11}`));
++    });
++  }
++});

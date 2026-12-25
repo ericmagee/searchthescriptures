@@ -1,0 +1,20 @@
+const SP=process.argv[2];const m=await import(`${SP}/sc/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts`);
+const card={l1_verse:'Romans 1:3',l2_lexicon:{strong:'NONE',served_gloss_check:'NOT_AT_ISSUE',served_gloss_snippet:null},l3_support:'NONE_CITED',l4_footing:{tagged_l4:false,lower_layers_shown:1,presupposes_final_answer:false,disputed_ground_used:null},establishment:'x'};
+const E=(o={})=>({run:'t',side:'DEFENDER',round:'CR2',quote:'the flesh of David can therefore reach him through his mother alone',class:'CLASS 2',opened_round:'CR2',status_at_close:'OPEN',curing_quote:null,card,reason:'',...o});
+const show=(t:string,l:any[])=>console.log(t,JSON.stringify(l.map(e=>[e.num,e.round,e.status,e.dispute_kind,e.count,e.entered_after_round])));
+const rs:any={CR2:'## D2\nthe flesh of David can therefore reach him through his mother alone.\n',CR3:'nothing here'};
+const cured={status_at_close:'CURED',curing_quote:'I withdraw it'};
+let L=m.matchDualReaderEntries([E(cured)],[E(cured)],[],2,rs,null);show('R2 both cured',L);
+show('R3 both read the same CR2 line, cured again',m.matchDualReaderEntries([E(cured)],[E(cured)],L,3,rs,null));
+show('R3 GLM cured, Luna open on same CR2 line',m.matchDualReaderEntries([E(cured)],[E()],L,3,rs,null));
+show('R3 both OPEN on same CR2 line, not laid again',m.matchDualReaderEntries([E()],[E()],L,3,rs,null));
+show('R3 only Luna OPEN on same CR2 line',m.matchDualReaderEntries([],[E()],L,3,rs,null));
+// lexicon weak
+const lex='H5959 almah: a lass (as veiled or private); damsel, maid, virgin\nG4690 sperma: something sown, i.e. seed (including the male "sperm"); issue, seed';
+const e3:any={num:1,side:'DEFENDER',round:'CR2',entered_after_round:2,line_pos_in_round:0,link_id:'D3',quote:'The word sense is a maid.',class:'CLASS 3',card,status:'OPEN',dispute_kind:null,count:1,laid_in_rounds:['CR2'],laid_quotes:['The word sense is a maid.']};
+const P=(q:string)=>({num:1,laid_again:'NO',laid_quote:null,response:'ANSWERED',layers_round:null,response_quote:q,carries:'c',why:''});
+const t=(n:string,r3:string,q:string)=>show(n,m.applyP5ResponseUpdates([e3],[P(q)],[P(q)],3,{CR2:'x',CR3:r3},lex));
+t('lex real','H5959 "a lass (as veiled or private); damsel, maid, virgin" is the entry.','H5959 "a lass (as veiled or private); damsel, maid, virgin"');
+t('lex one word, round never cites entry','The seed of David is spoken of here.','G4690 "seed"');
+t('lex quote not in round','I say so.','H5959 "a lass (as veiled or private); damsel, maid, virgin"');
+t('unserved gloss','G9999 "a thing" ','G9999 "a thing"');

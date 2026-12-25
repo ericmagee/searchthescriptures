@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og19_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "2538d97a87cd2cc9",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"No. No law was given before Moses; before Sinai God spoke single commands to single men.\",\"other\":\"NO LONGER LEADS: 'Get thee out of thy country, and from thy kindred' and 'Take now thy son, thine only [son] Isaac' show commands spoken to him alone but, with the other side supposed, do not show they were no standing law.\",\"part\":\"were no standing law\",\"layers\":{\"l1\":\"Genesis 26:5: \\\"Because that Abraham obeyed my voice, and kept my charge, my commandments, my statutes, and my laws.\\\"\",\"l2\":\"my commandments — H4687 מִצְוָה mitsvâh: a command, whether human or divine (collectively, the Law); (which was) commanded(-ment), law, ordinance, precept; my laws — H8451 תּוֹרָה tôwrâh: a precept or statute, especially the Decalogue or Pentateuch; law.\",\"l3\":\"Genesis 12:1: \\\"Now the LORD had said unto Abram, Get thee out of thy country, and from thy kindred, and from thy father's house, unto a land that I will shew thee:\\\" Genesis 22:2: \\\"And he said, Take now thy son, thine only [son] Isaac, whom thou lovest, and get thee into the land of Moriah; and offer him there for a burnt offering upon one of the mountains which I will tell thee of.\\\"\",\"links\":{\"l1\":\"Genesis 26:5 says Abraham obeyed my voice and kept my commandments, statutes, and laws; it does not say they were no standing law.\",\"l2\":\"The glosses allow a command collectively as the Law and a statute/law; they do not limit these to single non-standing commands.\",\"l3\":\"Genesis 12:1 and 22:2 show singular commands spoken to Abram/Abraham, but neither says they exhaust what he kept or that no standing law existed.\"},\"l4\":\"NOT SHOWN: rows show single commands spoken to him, not that they were no standing law without Challenger's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 9480,
+    "completion_tokens": 13914,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005369,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:37:35.275Z"
+}

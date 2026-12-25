@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og17_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f8ab418c45bbbc13",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 calls Mary “a virgin espoused to a man”; Luke 1:35 says “the angel answered and said unto her, The Holy Ghost shall come upon thee.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G846 αὐτός autós: from the particle (perhaps akin to the base of ἀήρ through the idea of a baffling wind) (backward); the reflexive pronoun self, used (alone or in the comparative ἑαυτοῦ) of the third person , and (with the proper personal pronoun) of the other persons:--her, it(-self), one, the other, (mine) own, said, (self-), the) same, ((him-, my-, thy- )self, (your-)selves, she, that, their(-s), them(-selves), there(-at, - by, -in, -into, -of, -on, -with), they, (these) things, this (man), those, together, very, which. Compare αὑτοῦ. Acts 2:30: personal pronoun, genitive, singular, masculine (P-GSM); Luke 1:35: personal pronoun, dative, singular, feminine (P-DSF).\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\\nLuke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Acts 2:30 affirms Christ’s descent from David according to the flesh; it does not itself establish the stated fact.\",\"l2\":\"The supplied range for αὐτός includes “her”; its feminine form in Luke 1:35 refers to the person addressed, whose identity is established by the context.\",\"l3\":\"Luke 1:27 identifies Mary as a virgin espoused to a man. Luke 1:35 records the angel’s words to her; the supplied context identifies her as Mary.\"},\"l4\":\"SHOWN: The rows, read in context, identify the angel’s addressee as the virgin espoused to a man.\"}}",
+  "usage": {
+    "prompt_tokens": 10369,
+    "completion_tokens": 1340,
+    "cached_tokens": 10366,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007221,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:32:55.851Z"
+}

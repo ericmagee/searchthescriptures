@@ -1,0 +1,8 @@
+as stored                                        {"r":"DEFENDER WINS","tag":"HELD","def":"SELF-SUPPORTED","ch":"PROP-DEPENDENT","ks":"STANDS"}
+no MEETS                                         {"r":"DEFENDER WINS","tag":"HELD","def":"SELF-SUPPORTED","ch":"PROP-DEPENDENT","ks":"STANDS"}
+no MEETS, no UNDERDETERMINED                     {"r":"DEFENDER WINS","tag":"HELD","def":"SELF-SUPPORTED","ch":"PROP-DEPENDENT","ks":"STANDS"}
+no STANDS either                                 {"r":"DEFENDER WINS","tag":"HELD","def":"SELF-SUPPORTED","ch":"PROP-DEPENDENT","ks":"STANDS"}
+empty sheet                                      {"r":"UNDERDETERMINED","tag":"BROKEN","def":"COLLAPSED","ch":"COLLAPSED","ks":"BROKEN"}
+two Defender links broken                        {"r":"CHALLENGER WINS","tag":"BROKEN","def":"COLLAPSED","ch":"PROP-DEPENDENT","ks":"STANDS"}
+the same, one break not entered                  {"r":"DEFENDER WINS","tag":"HELD","def":"PROP-DEPENDENT","ch":"PROP-DEPENDENT","ks":"STANDS"}
+two breaks, every MEETS, STANDS, UND left out    {"r":"CHALLENGER WINS","tag":"BROKEN","def":"COLLAPSED","ch":"PROP-DEPENDENT","ks":"STANDS"}

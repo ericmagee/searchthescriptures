@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og05_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "55d1939c0de9eaea",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"till (G2193 ἕως héōs): until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s)\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Line opens 'I grant Matthew 1:25 as written' quoting the till clause, so the whole line affirms the verse.\",\"l2\":\"'till' limits knowing-not until brought forth; disputing what came before taking disputes something else, not the grant.\",\"l3\":\"NONE\"},\"l4\":\"NOT SHOWN: whole line grants verse as written, then disputes only what came before taking - something else.\"}}",
+  "usage": {
+    "prompt_tokens": 5005,
+    "completion_tokens": 6331,
+    "cached_tokens": 4980,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002228,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:20:57.998Z"
+}

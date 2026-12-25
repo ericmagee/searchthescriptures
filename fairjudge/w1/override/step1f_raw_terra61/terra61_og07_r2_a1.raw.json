@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og07_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "9f2a874eb8e78284",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"fruit — G2590 καρπός karpós: fruit (as plucked), literally or figuratively; noun, genitive, singular, masculine.\",\"l3\":\"Acts 2:29: \\\"Men [and] brethren, let me freely speak unto you of the patriarch David, that he is both dead and buried, and his sepulchre is with us unto this day. [let me: or, I may]\\\"\",\"links\":{\"l1\":\"DR1 expressly grants Acts 2:30 as written and disputes the step to Joseph's begetting.\",\"l2\":\"The word describes the fruit in the verse; the line does not deny it.\",\"l3\":\"The preceding verse identifies David; it does not make the line's express grant a denial.\"},\"l4\":\"NOT SHOWN: The line grants Acts 2:30 and disputes a further step, not the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 6495,
+    "completion_tokens": 376,
+    "cached_tokens": 6492,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002208,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:15:47.454Z"
+}

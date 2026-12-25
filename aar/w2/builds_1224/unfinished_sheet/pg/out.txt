@@ -1,0 +1,24 @@
+live today  c371d3ecdc4bb6ee3673cb2d66fcccf6
+after apply 2275294b870ffab6e5caf51dbd632758
+reverted    c371d3ecdc4bb6ee3673cb2d66fcccf6
+missing layers rows unchanged by the change: True 19
+unfinished sheet rows act as missing layers rows after it: True
+        PARTIAL/DEFENDER WINS + PARTIAL/DEFENDER WINS: DEFENDER PREVAILS | 2-0 (1 not counted: debate rule)
+        HELD/DEFENDER WINS + HELD/DEFENDER WINS: DEFENDER PREVAILS | 2-0 (1 not counted: debate rule)
+CHANGED PARTIAL/DEFENDER WINS + PARTIAL/CHALLENGER WINS: UNDERDETERMINED | 1-1 (1 not counted: debate rule)  ->  UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+        HELD/DEFENDER WINS + BROKEN/CHALLENGER WINS: UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+CHANGED PARTIAL/DEFENDER WINS + PARTIAL/UNDERDETERMINED: UNDERDETERMINED | 1-0-1 (1 not counted: debate rule)  ->  UNGRADED — REVIEW | 1-0-1 (1 not counted: debate rule)
+        HELD/DEFENDER WINS + PARTIAL/UNDERDETERMINED: UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+CHANGED PARTIAL/CHALLENGER WINS + PARTIAL/DEFENDER WINS: UNDERDETERMINED | 1-1 (1 not counted: debate rule)  ->  UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+        BROKEN/CHALLENGER WINS + HELD/DEFENDER WINS: UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+        PARTIAL/CHALLENGER WINS + PARTIAL/CHALLENGER WINS: CHALLENGER PREVAILS | 2-0 (1 not counted: debate rule)
+        BROKEN/CHALLENGER WINS + BROKEN/CHALLENGER WINS: CHALLENGER PREVAILS | 2-0 (1 not counted: debate rule)
+CHANGED PARTIAL/CHALLENGER WINS + PARTIAL/UNDERDETERMINED: UNDERDETERMINED | 0-1-1 (1 not counted: debate rule)  ->  UNGRADED — REVIEW | 0-1-1 (1 not counted: debate rule)
+        BROKEN/CHALLENGER WINS + PARTIAL/UNDERDETERMINED: UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+CHANGED PARTIAL/UNDERDETERMINED + PARTIAL/DEFENDER WINS: UNDERDETERMINED | 1-0-1 (1 not counted: debate rule)  ->  UNGRADED — REVIEW | 1-0-1 (1 not counted: debate rule)
+        PARTIAL/UNDERDETERMINED + HELD/DEFENDER WINS: UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+CHANGED PARTIAL/UNDERDETERMINED + PARTIAL/CHALLENGER WINS: UNDERDETERMINED | 0-1-1 (1 not counted: debate rule)  ->  UNGRADED — REVIEW | 0-1-1 (1 not counted: debate rule)
+        PARTIAL/UNDERDETERMINED + BROKEN/CHALLENGER WINS: UNGRADED — REVIEW | 1-1 (1 not counted: debate rule)
+        PARTIAL/UNDERDETERMINED + PARTIAL/UNDERDETERMINED: UNDERDETERMINED | 0-0-2 (1 not counted: debate rule)
+        one judge left: UNGRADED — REVIEW | 1-0 (2 not counted: debate rule)
+        none left out, three judges D D C: DEFENDER PREVAILS | 2-1

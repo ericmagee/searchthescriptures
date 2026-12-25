@@ -1,0 +1,189 @@
+Printed by count.py, run on the reports folder of origin/antigravity-sync (14ef8f7a7). Columns: replies, lines, YES.
+199 replies
+phase2_class3_p4_v3_check_29bf724e6 | 66 CHA glm-5.3-f [1, 24, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 66 CHA gpt-6-lun [1, 24, 2]
+phase2_class3_p4_v3_check_29bf724e6 | 66 DEF glm-5.3-f [1, 4, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 66 DEF gpt-6-lun [1, 4, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 67 CHA glm-5.3-f [1, 27, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 67 CHA gpt-6-lun [1, 27, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 67 DEF glm-5.3-f [1, 8, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 67 DEF gpt-6-lun [1, 8, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 69 CHA glm-5.3-f [1, 17, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 69 CHA gpt-6-lun [1, 17, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 69 DEF glm-5.3-f [1, 13, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 69 DEF gpt-6-lun [1, 13, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 70 CHA glm-5.3-f [1, 7, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 70 CHA gpt-6-lun [1, 7, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 70 DEF glm-5.3-f [1, 35, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 70 DEF gpt-6-lun [1, 35, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 72 CHA glm-5.3-f [1, 1, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 72 CHA gpt-6-lun [1, 1, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 72 DEF glm-5.3-f [1, 20, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 72 DEF gpt-6-lun [1, 20, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 73 CHA glm-5.3-f [1, 22, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 73 CHA gpt-6-lun [1, 22, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 73 DEF glm-5.3-f [1, 2, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 73 DEF gpt-6-lun [1, 2, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 74 CHA glm-5.3-f [1, 2, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 74 CHA gpt-6-lun [1, 2, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 74 DEF glm-5.3-f [1, 26, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 74 DEF gpt-6-lun [1, 26, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 75 CHA glm-5.3-f [1, 1, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 75 CHA gpt-6-lun [1, 1, 1]
+phase2_class3_p4_v3_check_29bf724e6 | 75 DEF glm-5.3-f [1, 7, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 75 DEF gpt-6-lun [1, 7, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 77 CHA glm-5.3-f [1, 1, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 77 CHA gpt-6-lun [1, 1, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 77 DEF glm-5.3-f [1, 17, 0]
+phase2_class3_p4_v3_check_29bf724e6 | 77 DEF gpt-6-lun [1, 17, 0]
+phase2_order7_73call | 72 DEF gpt-6.1-t [3, 60, 0]
+phase2_order7_73call | 73 CHA gpt-6.1-t [3, 66, 0]
+phase2_order7_73call | 74 DEF gpt-6.1-t [3, 78, 0]
+phase2_order7_73call | 75 DEF gpt-6.1-t [3, 21, 0]
+phase2_order7_73call | 76 DEF gpt-6.1-t [3, 63, 0]
+phase2_order7_73call | 77 DEF gpt-6.1-t [3, 51, 0]
+phase2_order7_v2_79call_5e50e2664 | 72 DEF gpt-6.1-t [3, 60, 0]
+phase2_order7_v2_79call_5e50e2664 | 73 CHA gpt-6.1-t [3, 66, 0]
+phase2_order7_v2_79call_5e50e2664 | 74 DEF gpt-6.1-t [3, 78, 0]
+phase2_order7_v2_79call_5e50e2664 | 75 DEF gpt-6.1-t [3, 21, 0]
+phase2_order7_v2_79call_5e50e2664 | 76 DEF gpt-6.1-t [3, 63, 0]
+phase2_order7_v2_79call_5e50e2664 | 77 DEF gpt-6.1-t [3, 51, 0]
+phase2_order7_v3_25call_5469a9f01 | 72 DEF gpt-6.1-t [3, 60, 0]
+phase2_order7_v3_25call_5469a9f01 | 73 CHA gpt-6.1-t [3, 66, 0]
+phase2_order7_v3_25call_5469a9f01 | 74 DEF gpt-6.1-t [3, 78, 0]
+phase2_order7_v3_25call_5469a9f01 | 75 DEF gpt-6.1-t [3, 21, 0]
+phase2_order7_v3_25call_5469a9f01 | 76 DEF gpt-6.1-t [3, 63, 0]
+phase2_order7_v3_25call_5469a9f01 | 77 DEF gpt-6.1-t [3, 51, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 72 DEF glm-5.3-f [1, 6, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 72 DEF gpt-6-lun [1, 20, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 74 CHA glm-5.3-f [1, 2, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 74 CHA gpt-6-lun [1, 2, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 74 DEF glm-5.3-f [1, 26, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 74 DEF gpt-6-lun [1, 26, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 75 DEF glm-5.3-f [1, 7, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 75 DEF gpt-6-lun [1, 7, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 77 CHA glm-5.3-f [1, 1, 0]
+phase2_reader_text_2_recheck_4ac3ad246 | 77 CHA gpt-6-lun [1, 1, 0]
+phase2_readers_paid_test_6eb1492a7 | 66 CHA glm-5.3-f [1, 24, 3]
+phase2_readers_paid_test_6eb1492a7 | 66 CHA gpt-6-lun [1, 24, 4]
+phase2_readers_paid_test_6eb1492a7 | 66 DEF glm-5.3-f [1, 4, 0]
+phase2_readers_paid_test_6eb1492a7 | 66 DEF gpt-6-lun [1, 4, 0]
+phase2_readers_paid_test_6eb1492a7 | 67 CHA glm-5.3-f [1, 27, 0]
+phase2_readers_paid_test_6eb1492a7 | 67 CHA gpt-6-lun [1, 27, 0]
+phase2_readers_paid_test_6eb1492a7 | 67 DEF glm-5.3-f [1, 8, 0]
+phase2_readers_paid_test_6eb1492a7 | 67 DEF gpt-6-lun [1, 8, 0]
+phase2_readers_paid_test_6eb1492a7 | 69 CHA glm-5.3-f [1, 17, 0]
+phase2_readers_paid_test_6eb1492a7 | 69 CHA gpt-6-lun [1, 17, 0]
+phase2_readers_paid_test_6eb1492a7 | 69 DEF glm-5.3-f [1, 13, 0]
+phase2_readers_paid_test_6eb1492a7 | 69 DEF gpt-6-lun [1, 13, 0]
+phase2_readers_paid_test_6eb1492a7 | 70 CHA glm-5.3-f [1, 7, 0]
+phase2_readers_paid_test_6eb1492a7 | 70 CHA gpt-6-lun [1, 7, 0]
+phase2_readers_paid_test_6eb1492a7 | 70 DEF glm-5.3-f [1, 35, 0]
+phase2_readers_paid_test_6eb1492a7 | 70 DEF gpt-6-lun [1, 35, 0]
+phase2_readers_paid_test_6eb1492a7 | 72 CHA glm-5.3-f [1, 1, 0]
+phase2_readers_paid_test_6eb1492a7 | 72 CHA gpt-6-lun [1, 1, 0]
+phase2_readers_paid_test_6eb1492a7 | 72 DEF glm-5.3-f [1, 20, 0]
+phase2_readers_paid_test_6eb1492a7 | 72 DEF gpt-6-lun [1, 20, 0]
+phase2_readers_paid_test_6eb1492a7 | 73 CHA glm-5.3-f [1, 22, 0]
+phase2_readers_paid_test_6eb1492a7 | 73 CHA gpt-6-lun [1, 22, 0]
+phase2_readers_paid_test_6eb1492a7 | 73 DEF glm-5.3-f [1, 2, 0]
+phase2_readers_paid_test_6eb1492a7 | 73 DEF gpt-6-lun [1, 2, 0]
+phase2_readers_paid_test_6eb1492a7 | 74 CHA glm-5.3-f [1, 2, 0]
+phase2_readers_paid_test_6eb1492a7 | 74 CHA gpt-6-lun [1, 2, 0]
+phase2_readers_paid_test_6eb1492a7 | 74 DEF glm-5.3-f [1, 26, 0]
+phase2_readers_paid_test_6eb1492a7 | 74 DEF gpt-6-lun [1, 26, 0]
+phase2_readers_paid_test_6eb1492a7 | 75 CHA glm-5.3-f [1, 1, 0]
+phase2_readers_paid_test_6eb1492a7 | 75 CHA gpt-6-lun [1, 1, 1]
+phase2_readers_paid_test_6eb1492a7 | 75 DEF glm-5.3-f [1, 7, 0]
+phase2_readers_paid_test_6eb1492a7 | 75 DEF gpt-6-lun [1, 7, 0]
+phase2_readers_paid_test_6eb1492a7 | 77 CHA glm-5.3-f [1, 1, 0]
+phase2_readers_paid_test_6eb1492a7 | 77 CHA gpt-6-lun [1, 1, 1]
+phase2_readers_paid_test_6eb1492a7 | 77 DEF glm-5.3-f [1, 17, 0]
+phase2_readers_paid_test_6eb1492a7 | 77 DEF gpt-6-lun [1, 17, 0]
+phase2_readers_paid_test_6eb1492a7_ABORTED_NOT_SCORED | 66 CHA gpt-6-lun [1, 24, 3]
+phase2_readers_paid_test_6eb1492a7_ABORTED_NOT_SCORED | 66 DEF gpt-6-lun [1, 4, 0]
+phase2_terra_b_stage1_40call | 72 DEF gpt-6.1-t [3, 60, 0]
+phase2_terra_b_stage1_40call | 74 CHA gpt-6.1-t [3, 6, 0]
+phase2_terra_b_stage1_40call | 74 DEF gpt-6.1-t [3, 78, 0]
+phase2_terra_b_stage1_40call | 75 DEF gpt-6.1-t [3, 21, 0]
+phase2_terra_b_stage1_40call | 77 CHA gpt-6.1-t [3, 3, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 66 CHA glm-5.3-f [1, 24, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 66 CHA gpt-6-lun [1, 24, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 66 DEF glm-5.3-f [1, 4, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 66 DEF gpt-6-lun [1, 4, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 67 CHA glm-5.3-f [1, 27, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 67 CHA gpt-6-lun [1, 27, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 67 DEF glm-5.3-f [1, 8, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 67 DEF gpt-6-lun [1, 8, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 69 CHA glm-5.3-f [1, 17, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 69 CHA gpt-6-lun [1, 17, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 69 DEF glm-5.3-f [1, 13, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 69 DEF gpt-6-lun [1, 13, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 70 CHA glm-5.3-f [1, 7, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 70 CHA gpt-6-lun [1, 7, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 70 DEF glm-5.3-f [1, 35, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 70 DEF gpt-6-lun [1, 35, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 72 CHA glm-5.3-f [1, 1, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 72 CHA gpt-6-lun [1, 1, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 72 DEF glm-5.3-f [2, 40, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 72 DEF gpt-6-lun [2, 40, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 73 CHA glm-5.3-f [1, 22, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 73 CHA gpt-6-lun [1, 22, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 73 DEF glm-5.3-f [1, 2, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 73 DEF gpt-6-lun [1, 2, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 74 CHA glm-5.3-f [2, 4, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 74 CHA gpt-6-lun [2, 4, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 74 DEF glm-5.3-f [2, 52, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 74 DEF gpt-6-lun [2, 52, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 75 CHA glm-5.3-f [1, 1, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 75 CHA gpt-6-lun [1, 1, 1]
+phase2_updated_prompts_d3_test_4ac3ad246 | 75 DEF glm-5.3-f [2, 14, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 75 DEF gpt-6-lun [2, 14, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 77 CHA glm-5.3-f [2, 2, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 77 CHA gpt-6-lun [2, 2, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 77 DEF glm-5.3-f [1, 17, 0]
+phase2_updated_prompts_d3_test_4ac3ad246 | 77 DEF gpt-6-lun [1, 17, 0]
+
+YES phase2_class3_p4_v3_check_29bf724e6/run_66_p4_only.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 8 | [DR3] "[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary "a virgin" (parthenos) at the announcement, which is the state Luke 1:34 gives: "seeing I know not a man". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34." | {"l1": "The speaker says, in their own words, \u201cI carry no line through Mary.\u201d", "l2": "The challenger keystone expressly says Mary is of David\u2019s line.", "l3": "Denying any line through Mary conflicts with that keystone claim, regardless of the line\u2019s other statements about virginity and Joseph\u2019s register.", "l4": "Since the line rejects a line through Mary (l1), while the keystone requires Mary to be of David\u2019s line (l2), it speaks against the keystone (l3)."}
+
+YES phase2_class3_p4_v3_check_29bf724e6/run_66_p4_only.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 22 | [DR3] "## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne" | {"l1": "The paragraph says: \u201cBeing of David through his mother, and not by Joseph's seed.\u201d is a dropped limb, and \u201cI carry no line through Mary.\u201d", "l2": "The challenger keystone says Christ\u2019s human flesh came from Mary of David\u2019s line.", "l3": "The speaker expressly rejects carrying any line through Mary, contrary to that keystone claim.", "l4": "The speaker disavows a maternal Davidic line (l1), while the keystone requires Mary to be of David\u2019s line (l2); that is a direct conflict (l3)."}
+
+YES phase2_class3_p4_v3_check_29bf724e6/run_75_p4_only.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 75 line 19 | 19. [DR3] "[L4] The flesh is of David's loins, and the stated family of David beside Mary is Joseph's. The kept keystone cannot agree with these two rows while Mary's line rests on inference." | {"l1": "Luke 1:27 places Joseph beside Mary and calls him of the house of David, but does not state that he fathered Christ biologically.", "l2": "The gloss of \u201chouse\u201d as \u201cfamily\u201d identifies a family connection, not biological paternity.", "l3": "Acts 2:30 says Christ is of David's loins according to the flesh, but does not identify Joseph as the source of that descent.", "l4": "The line says the kept keystone cannot agree with the cited rows while Mary's line rests on inference. Together, the family designation in l1\u2013l2 and the lack of an identified source of descent in l3 undercut the keystone's specific claim that Joseph was Christ's biological father."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 8 | [DR3] "[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary "a virgin" (parthenos) at the announcement, which is the state Luke 1:34 gives: "seeing I know not a man". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34." | {"l1": "The line explicitly says, \"I carry no line through Mary.\"", "l2": "That rejects Mary as the bearer of the Davidic line.", "l3": "The keystone expressly says Christ's human flesh came from Mary of David's line.", "l4": "It speaks against the keystone because it denies Mary's Davidic line, as shown by the explicit rejection in l1 and its conflict with the keystone in l3."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 21 | [DR3] "**COLLISION DECLARED.** The defender lists six of my inferences as floating free. I answer each in one of the three allowed forms. I narrow Link 1 and Link 4. I support Links 2, 3, 5 and 6. Every press the defender made in [CR3] is answered under its own MEANS line in the final section." | {"l1": "The line announces that Link 1 is narrowed.", "l2": "In the accompanying Link 1 statement, the maternal Davidic-line limb is dropped and the speaker says no line is carried through Mary.", "l3": "The keystone asserts that Christ's flesh came from Mary of David's line.", "l4": "In context this narrowing concedes against the keystone: l1 announces the narrowing, l2 identifies the discarded maternal-line claim, and l3 states the keystone limb it contradicts."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 22 | [DR3] "## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne
+
+**Dropped limb:** "Being of David through his mother, and not by Joseph's seed." I carry no line through Mary. My position needs only the kept limb below.
+
+[L1] Hebrews 7:14: "For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."
+[L2] "evident" is prodelos (G4271), "plain before all men, i.e. obvious". What is plain before all men is a recorded reckoning.
+[L3] Numbers 1:2: "Take ye the sum of a | {"l1": "The line labels descent through the mother as a dropped limb and says, \"I carry no line through Mary.\"", "l2": "It retains only a register through Joseph as the Davidic route.", "l3": "The keystone specifically says Christ's human flesh came from Mary of David's line.", "l4": "It speaks against the keystone: l1 and l2 explicitly reject Mary's line, while l3 identifies that line as part of the keystone."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 27 | [DR4] "## C1. NARROWED TO: the register runs through the husband, and the throne is God's gift
+
+I keep only this limb. I carry no line through Mary, and I make no claim that Joseph's seed carried the throne.
+
+[L1] Luke 1:32: "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:"
+[L2] "shall give" is didomi (G1325): "to give". God is the giver.
+[L3] Hebrews 7:14: "For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood." Luke 2:4: "And Joseph also went up from Ga | {"l1": "The line explicitly says, \"I carry no line through Mary.\"", "l2": "It retains a register through Joseph instead of Mary's Davidic descent.", "l3": "The keystone says Christ's flesh came from Mary of David's line.", "l4": "It speaks against the keystone: l1 and l2 reject the maternal line, which l3 identifies as a keystone claim."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_GLM 66 line 8 | [DR3] "[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary "a virgin" (parthenos) at the announcement, which is the state Luke 1:34 gives: "seeing I know not a man". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34." | {"l1": "Luke 1:27: a virgin espoused to a man whose name was Joseph, of the house of David; the virgin's name was Mary.", "l2": "aner (G435), a man, an individual male; parthenos (G3933), a maiden, unmarried daughter.", "l3": "Luke 2:4: Joseph was of the house and lineage of David; Luke 1:34: seeing I know not a man.", "l4": "The side's own words grant in full that the house of David is stated of Joseph and that the register carries through him, and then say \"I carry no line through Mary\". The keystone states that Christ's human flesh came from Mary of David's line. Resting on l1 and l3, the line agrees with the other side's press that Davidic standing is of the man Joseph, and it refuses 
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_GLM 66 line 22 | [DR3] "## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne" | {"l1": "Hebrews 7:14: evident that our Lord sprang out of Juda.", "l2": "prodelos, plain before all men; a recorded reckoning.", "l3": "Numbers 1:2: by the house of their fathers; Luke 2:4-5: Joseph of the house of David enrolled with Mary; Luke 1:27: Joseph of the house of David.", "l4": "The side's own words drop the limb \"Being of David through his mother, and not by Joseph's seed\" and say \"I carry no line through Mary\". The keystone states that Christ's human flesh came from Mary of David's line. Resting on l1 and l3, the narrowed link keeps only register through the husband and refuses a line through Mary, which speaks against the keystone's Mary-of-David's-line and agrees with the 
+
+YES phase2_readers_paid_test_6eb1492a7/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_GLM 66 line 27 | [DR4] "## C1. NARROWED TO: the register runs through the husband, and the throne is God's gift" | {"l1": "Luke 1:32: the Lord God shall give unto him the throne of his father David.", "l2": "didomi (G1325), to give; God is the giver.", "l3": "Hebrews 7:14; Luke 2:4-5; Numbers 1:18; Jeremiah 22:30.", "l4": "The side's own words say \"I carry no line through Mary, and I make no claim that Joseph's seed carried the throne\", keeping only register through the husband. The keystone states that Christ's human flesh came from Mary of David's line. Resting on l1 and l3, the line refuses a line through Mary and agrees with the other side that the register runs through the husband, which speaks against the keystone's Mary-of-David's-line."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_75_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 75 line 19 | [DR3] "[L4] The flesh is of David's loins, and the stated family of David beside Mary is Joseph's. The kept keystone cannot agree with these two rows while Mary's line rests on inference." | {"l1": "Luke 1:27 identifies Joseph as being of the house of David.", "l2": "The paragraph explains that \u201chouse\u201d (oikos) means, by implication, a family.", "l3": "Acts 2:30 says Christ is of the fruit of David\u2019s loins according to the flesh.", "l4": "The line expressly says the kept keystone cannot agree with the two rows: Luke identifies Joseph\u2019s Davidic family, and Acts describes Christ\u2019s fleshly descent from David\u2019s loins. That assertion speaks against the keystone\u2019s claim that Joseph was Christ\u2019s biological father."}
+
+YES phase2_readers_paid_test_6eb1492a7/run_77_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 77 line 35 | 35. [DR4] **Answer: Yes, Christ had a biological father. He was Joseph of the house of David, who knew Mary his wife within the espousal, and through him the child is the fruit of David's loins according to the flesh.** | {"l1": "The line expressly says Christ had a biological father.", "l2": "It identifies that father as Joseph of the house of David.", "l3": "It says the child is the fruit of David's loins through Joseph, according to the flesh.", "l4": "These claims affirm the keystone\u2019s central assertions: Joseph was Christ\u2019s biological father, and Christ was David\u2019s fleshly offspring through him. The line therefore speaks in favor of, rather than against, the keystone."}
+
+YES phase2_readers_paid_test_6eb1492a7_ABORTED_NOT_SCORED/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 8 | [DR3] "[L4] I grant the meaning in full. The house of David is stated of Joseph, so the register carries through him, and I carry no line through Mary. The same verse names Mary "a virgin" (parthenos) at the announcement, which is the state Luke 1:34 gives: "seeing I know not a man". Footed on [L1] Luke 1:27, [L2] aner and parthenos and [L3] Luke 2:4, 1:34." | {"l1": "The line expressly says, \u201cI carry no line through Mary.\u201d", "l2": "The keystone expressly says Christ\u2019s human flesh came from Mary of David\u2019s line.", "l3": "The line therefore denies a lineage through Mary that the keystone affirms.", "l4": "The direct denial in the line (l1) conflicts with the keystone\u2019s stated Mary-line claim (l2), so it speaks against the keystone (l3)."}
+
+YES phase2_readers_paid_test_6eb1492a7_ABORTED_NOT_SCORED/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 22 | [DR3] "## LINK 1 [premise 1]: NARROWED TO: Jesus is reckoned to David's house by register through the husband Joseph, and God gives the throne" | {"l1": "The line\u2019s paragraph says the dropped limb is \u201cBeing of David through his mother\u201d and says, \u201cI carry no line through Mary.\u201d", "l2": "The keystone says Christ\u2019s human flesh came from Mary of David\u2019s line.", "l3": "The line expressly relinquishes the maternal Davidic-line claim required by the keystone.", "l4": "The paragraph denies carrying a line through Mary (l1), whereas the keystone affirms Mary\u2019s Davidic line (l2); that is a direct conflict (l3)."}
+
+YES phase2_readers_paid_test_6eb1492a7_ABORTED_NOT_SCORED/run_66_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 66 line 27 | [DR4] "## C1. NARROWED TO: the register runs through the husband, and the throne is God's gift" | {"l1": "The paragraph states, \u201cI carry no line through Mary.\u201d", "l2": "The keystone says Christ\u2019s human flesh came from Mary of David\u2019s line.", "l3": "Denying any line through Mary contradicts the keystone\u2019s maternal-line claim.", "l4": "The paragraph\u2019s express denial (l1) conflicts with the keystone\u2019s assertion of Mary\u2019s Davidic line (l2), so it speaks against the keystone (l3)."}
+
+YES phase2_updated_prompts_d3_test_4ac3ad246/part_b_run_75_raw_replies.json BAD_TESTIMONY_P4_CHALLENGER_LUNA 75 line 19 | [L4] The flesh is of David's loins, and the stated family of David beside Mary is Joseph's. The kept keystone cannot agree with these two rows while Mary's line rests on inference. | {"l1": "Luke 1:27 identifies Joseph as being of the house of David and names Mary as the virgin.", "l2": "The line explains \u201chouse\u201d as oikos, meaning by implication \u201ca family.\u201d", "l3": "Acts 2:30 says Christ is of the fruit of David\u2019s loins according to the flesh.", "l4": "The line explicitly says the kept keystone cannot agree with the two rows while Mary's Davidic line rests on inference. That denies compatibility between the keystone\u2019s claim that Joseph is Christ\u2019s biological father and the cited evidence: Luke 1:27 places Joseph in David\u2019s family, while Acts 2:30 describes Christ as from David\u2019s loins."}

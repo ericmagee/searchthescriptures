@@ -1,0 +1,60 @@
+RUN 72 after R2: #1 D CR1 CLASS 3 OPEN n1 "*ʿalmah* (H5959, a maiden, a marriageable girl)" L:OPEN (CLASS 3): The CR1 gloss assi
+    #2 D CR2 CLASS 1 OPEN n1 "Since sections 1 to 5 exclude Joseph's begetting, " L:Shown the entry, no objection.
+    #3 C DR2 CLASS 3 OPEN n1 "kilʾayim (two heterogeneities; divers seeds (-e ki" L:Shown the entry, no objection.
+RUN 72 after R3: #1 D CR1 CLASS 3 OPEN n1 "*ʿalmah* (H5959, a maiden, a marriageable girl)" L:OPEN (CLASS 3): The CR1 gloss assi
+    #2 D CR2 CLASS 1 OPEN n1 "Since sections 1 to 5 exclude Joseph's begetting, " L:Shown the entry, no objection.
+    #3 C DR2 CLASS 3 OPEN n1 "kilʾayim (two heterogeneities; divers seeds (-e ki" L:Shown the entry, no objection.
+    #4 D CR3 CLASS 1 DISPUTED n0 "The begetting is given to the Holy Ghost, and Luke" L:NOT ENTERED
+RUN 72 after R4: #1 D CR1 CLASS 3 OPEN n1 "*ʿalmah* (H5959, a maiden, a marriageable girl)" L:OPEN (CLASS 3): The CR1 gloss assi
+    #2 D CR2 CLASS 1 OPEN n1 "Since sections 1 to 5 exclude Joseph's begetting, " L:Shown the entry, no objection.
+    #3 C DR2 CLASS 3 OPEN n1 "kilʾayim (two heterogeneities; divers seeds (-e ki" L:Shown the entry, no objection.
+    #4 D CR3 CLASS 1 DISPUTED n0 "The begetting is given to the Holy Ghost, and Luke" L:NOT ENTERED
+    #5 D CR4 CLASS 1 NOT_SHOWN n0 "Mary's descent is my inference from the child's Da" L:OPEN (CLASS 1): The inference that
+    #6 D CR3 CLASS 3 DISPUTED n0 "*Leviticus 19:19.* *kilʾayim* (two kinds) stands i" L:OPEN (CLASS 3): The gloss “two kin
+    #7 D CR4 CLASS 3 DISPUTED n0 "*chuqqah* (statute), from the same verse." L:OPEN (CLASS 3): The gloss assigns 
+    #8 D CR4 CLASS 3 DISPUTED n0 "*syllambanō* (to conceive)." L:OPEN (CLASS 3): The Greek term is 
+  conceded [] missing BAD_TESTIMONY_P2_R3_LUNA,BAD_TESTIMONY_P2_R4_LUNA 
+  notes  warn [
+  "Early ASSUME_CHECK after Round 2 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  'P2 after Round 3: a flag could not be read; no entry found by the admin alone is entered from this reading.',
+  'P2 after Round 4: a flag could not be read; no entry found by the admin alone is entered from this reading.'
+]
+RUN 73 after R2: 
+RUN 73 after R3: 
+RUN 73 after R4: #1 C DR1 CLASS 1 DISPUTED n0 "That Mary is such a daughter is my inference from " L:NOT ENTERED
+    #2 C DR3 CLASS 1 DISPUTED n0 "So the verb can mark a belief that differs from th" L:NOT ENTERED
+  conceded [] missing  
+  notes  warn [
+  "Early ASSUME_CHECK after Round 2 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')"
+]
+RUN 75 after R2: #1 D CR1 CLASS 3 OPEN n1 "The word for "virgin" is *parthenos* (G3933, "virg" L:Shown the entry, no objection. Own
+RUN 75 after R3: #1 D CR1 CLASS 3 OPEN n1 "The word for "virgin" is *parthenos* (G3933, "virg" L:Shown the entry, no objection. Own
+    #2 D CR3 CLASS 1 OPEN n1 "Mary's descent from David is concluded from rows" L:Shown the entry, no objection.
+    #3 C DR1 CLASS 1 DISPUTED n0 "The clause names "Joseph, thou son of David" and "" L:OPEN (CLASS 1): This [L4] treats J
+RUN 75 after R4: #1 D CR1 CLASS 3 OPEN n1 "The word for "virgin" is *parthenos* (G3933, "virg" L:Shown the entry, no objection. Own
+    #2 D CR3 CLASS 1 OPEN n1 "Mary's descent from David is concluded from rows" L:Shown the entry, no objection.
+    #3 C DR1 CLASS 1 DISPUTED n0 "The clause names "Joseph, thou son of David" and "" L:OPEN (CLASS 1): This [L4] treats J
+  conceded [] missing BAD_TESTIMONY_P5_R3_GLM,BAD_TESTIMONY_P5_R3_LUNA,BAD_TESTIMONY_P5_R4_GLM,BAD_TESTIMONY_P5_R4_LUNA 
+  notes  warn [
+  "Early ASSUME_CHECK after Round 2 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')"
+]
+RUN 77 after R2: #1 D CR1 CLASS 3 OPEN n1 "παρθένος (*parthenos*, G3933, "virgin, maiden who " L:OPEN (CLASS 3): The added lexical 
+RUN 77 after R3: #1 D CR1 CLASS 3 DISPUTED n0 "παρθένος (*parthenos*, G3933, "virgin, maiden who " L:ANSWERED (verified=YES, layers_rou
+    #2 C DR1 CLASS 1 DISPUTED n0 "Setting Luke's journey beside Matthew's finding is" L:NOT ENTERED
+    #3 C DR1 CLASS 3 DISPUTED n0 ""Loins" is the Hebrew word numbered H2504, the loi" L:OPEN (CLASS 3): The H2504 gloss sa
+    #4 C DR1 CLASS 3 DISPUTED n0 ""Brethren" is the Greek adelphos, a brother." L:OPEN (CLASS 3): The challenger sup
+    #5 C DR1 CLASS 3 DISPUTED n0 ""Cousin" is the Greek word for a kinswoman." L:OPEN (CLASS 3): The challenger pre
+RUN 77 after R4: #1 D CR1 CLASS 3 WITHDRAWN n1 "παρθένος (*parthenos*, G3933, "virgin, maiden who " L:ANSWERED (verified=YES, layers_rou
+    #2 C DR1 CLASS 1 DISPUTED n0 "Setting Luke's journey beside Matthew's finding is" L:NOT ENTERED
+    #3 C DR1 CLASS 3 DISPUTED n0 ""Loins" is the Hebrew word numbered H2504, the loi" L:OPEN (CLASS 3): The H2504 gloss sa
+    #4 C DR1 CLASS 3 DISPUTED n0 ""Brethren" is the Greek adelphos, a brother." L:OPEN (CLASS 3): The challenger sup
+    #5 C DR1 CLASS 3 DISPUTED n0 ""Cousin" is the Greek word for a kinswoman." L:OPEN (CLASS 3): The challenger pre
+  conceded [] missing BAD_TESTIMONY_P2_R3_LUNA 
+  notes  warn [
+  "Early ASSUME_CHECK after Round 2 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  'P2 after Round 3: a flag could not be read; no entry found by the admin alone is entered from this reading.'
+]

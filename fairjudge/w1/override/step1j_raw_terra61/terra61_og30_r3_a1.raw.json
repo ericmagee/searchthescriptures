@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6ea66879fb611b2f",
+  "raw_text": "{\"names\":\"Abraham: Genesis 21:5 and Genesis 25:7 — in each, father NONE; mother NONE; wives Sarah (Genesis 25:10) and Keturah (Genesis 25:1); children Isaac (Genesis 21:5), Ishmael (Genesis 25:12), Zimran, Jokshan, Medan, Midian, Ishbak and Shuah (Genesis 25:2). ONE PERSON. Isaac: Genesis 21:5 and Genesis 25:26 — in each, father Abraham (Genesis 21:5; 25:19); mother Sarah (Genesis 21:3); wife Rebekah (Genesis 25:20); children Esau and Jacob (Genesis 25:21-26). ONE PERSON.\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Abraham was 'an hundred years old, when his son Isaac was born' (Genesis 21:5); Isaac was 'threescore years old when she bare them' (Genesis 25:26); Abraham's life was 'an hundred threescore and fifteen years' (Genesis 25:7).\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\"l2\":\"life — H2416 חַי chay: from חָיָה; alive; hence, raw (flesh); fresh (plant, water, year), strong; also (as noun, especially in the feminine singular and masculine plural) life (or living thing), whether literally or figuratively; [phrase] age, alive, appetite, (wild) beast, company, congregation, life(-time), live(-ly), living (creature, thing), maintenance, [phrase] merry, multitude, [phrase] (be) old, quick, raw, running, springing, troop. Genesis 25:7 form: noun, common, masculine, plural, construct (HNcmpc) [חַיֵּ֥י chai.Yei].\",\"l3\":\"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\" Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\"\",\"links\":{\"l1\":\"Abraham lived 175 years.\",\"l2\":\"The word translated 'life' supports reading the 175 years as his lifetime.\",\"l3\":\"Abraham was 100 at Isaac's birth; Isaac was 60 at the twins' birth, placing that birth about 160 years into Abraham's life.\"},\"l4\":\"SHOWN: The birth at about year 160 falls within Abraham's 175-year lifetime.\"}}",
+  "usage": {
+    "prompt_tokens": 11359,
+    "completion_tokens": 1267,
+    "cached_tokens": 11356,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006906,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:50:15.025Z"
+}

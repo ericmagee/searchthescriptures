@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og01_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "9b414a5a041b7fe2",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G3543 νομίζω nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont.\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"links\":{\"l1\":\"Luke's 'being (as was supposed) the son of Joseph' presents the sonship as a supposition to be identified.\",\"l2\":\"νομίζω glossed 'to deem or regard -- suppose, think' matches 'took Jesus for', i.e. deemed him, the son of Joseph.\",\"l3\":\"John's row has the speakers themselves say 'son of Joseph, whose father and mother we know', directly stating that taking.\"},\"l4\":\"SHOWN: John 6:42 people's own words call him son of Joseph and claim they know his father, stating the fact.\"}}",
+  "usage": {
+    "prompt_tokens": 7518,
+    "completion_tokens": 8536,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003514,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:14:36.115Z"
+}

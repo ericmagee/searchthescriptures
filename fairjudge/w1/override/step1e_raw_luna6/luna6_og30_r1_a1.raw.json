@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og30_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "fb5c6dbd99f0e038",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"Arithmetic and age progression: 100 + 60 = 160; compare 160 with Abraham's 175 years lived.\",\"other\":\"STILL LEADS: Genesis 21:5 says Abraham was 100 when Isaac was born; Genesis 25:26 says Isaac was 60 when she bare the twins; Genesis 25:7 says Abraham lived 175 years.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 25:8: \\\"Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.\\\"\",\"l2\":\"וַ/יָּ֧מָת (H4191) — “to die (literally or figuratively)”; “(be) dead.”\",\"l3\":\"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\" Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\" Genesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\"links\":{\"l1\":\"Genesis 25:8 states that Abraham died; with the stated 175 years lived, it marks a completed lifespan.\",\"l2\":\"The word states death, establishing the endpoint whose lifespan is compared with his age at the twins' birth.\",\"l3\":\"Genesis 21:5 gives Abraham's age as 100 at Isaac's birth; Genesis 25:26 gives Isaac's age as 60 at the twins' birth; Genesis 25:7 gives Abraham's lifespan as 175 years. Together these yield age 160 at the twins' birth, within 175.\"},\"l4\":\"SHOWN: the rows yield age 160 at the twins' birth, within Abraham's 175 years lived.\"}}",
+  "usage": {
+    "prompt_tokens": 10206,
+    "completion_tokens": 2409,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002225,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:11:24.813Z"
+}

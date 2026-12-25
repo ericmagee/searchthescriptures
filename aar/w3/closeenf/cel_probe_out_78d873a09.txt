@@ -1,0 +1,12 @@
+house                  null map: HELD | empty map: HELD | run 77 verses: PASS 
+numbered               null map: PASS | empty map: PASS | run 77 verses: PASS 
+house (H1004), no L2   null map: HELD | empty map: HELD | run 77 verses: HELD [LINKS] names a Hebrew or Greek word that [L2] does not show
+gennao                 null map: HELD | empty map: HELD | run 77 verses: HELD [LINKS] names a Hebrew or Greek word that [L2] does not show
+sperma                 null map: HELD | empty map: HELD | run 77 verses: HELD [LINKS] names a Hebrew or Greek word that [L2] does not show
+oikos                  null map: HELD | empty map: HELD | run 77 verses: HELD [LINKS] names a Hebrew or Greek word that [L2] does not show
+plain                  null map: PASS | empty map: PASS | run 77 verses: PASS 
+held with null map 39 almah anatello aner apoluo bethulah christos dikaios dio echo ek eperchomai episkiazo gar gennao ginomai ginosko harah heurisko house ishshah kata lakach lathra metecho nomizo oikos osphys paradeigmatizo parthenos pater pneuma prin prodelos sperma synerchomai thelo yada yalad yarek
+held with run 77 verses 38 almah anatello aner apoluo bethulah christos dikaios dio echo ek eperchomai episkiazo gar gennao ginomai ginosko harah heurisko ishshah kata lakach lathra metecho nomizo oikos osphys paradeigmatizo parthenos pater pneuma prin prodelos sperma synerchomai thelo yada yalad yarek
+dropped by the map: house
+SRC>>  1:18: "And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls." [L4] Th
+plain side quotes: pass 13 held 0

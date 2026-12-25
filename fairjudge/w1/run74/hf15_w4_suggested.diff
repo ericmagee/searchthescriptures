@@ -1,0 +1,124 @@
+--- ../h/vercel-dashboard/engine/orchestrator/stages_rounds.ts	2026-12-22 14:29:56.000000000 +0000
++++ ../hf/vercel-dashboard/engine/orchestrator/stages_rounds.ts	2026-12-22 14:50:54.792649076 +0000
+@@ -1673,7 +1673,8 @@
+     if (layerSegs.length > 1) {
+       const matchedSeg = [...layerSegs]
+         .reverse()
+-        .find(seg => Boolean(matchGrantTrigger(stripQuotesForGrantCheck(seg))));
++        .find(seg => GRANT_SENTENCE_RE.test(stripQuotesForGrantCheck(seg))) ||
++        [...layerSegs].reverse().find(seg => Boolean(matchGrantTrigger(stripQuotesForGrantCheck(seg))));
+       if (matchedSeg) {
+         candidate = matchedSeg;
+       }
+@@ -7720,6 +7721,8 @@
+       c,
+     );
+   };
++  const isListItemLine = (l: string): boolean =>
++    /^(?:[-*\u2022]\s|[*_]*\(?(?:\d{1,2}|[ivx]{1,4})[.)][*_]*\s)/i.test(String(l || '').trim()) && !isTaggedAnyLayerLine(l);
+   const extractL4FromLines = (lines: string[], startIdx: number): string | null => {
+     for (let i = Math.max(0, startIdx); i < lines.length; i++) {
+       const ln = lines[i];
+@@ -7729,7 +7732,16 @@
+         .replace(/[*_`]+/g, '')
+         .replace(/^[-*\u2022>\s]*\[L4\]\s*:?\s*/i, '')
+         .trim();
+-      if (inlineBody.length >= 4) return ln;
++      const ownWords = inlineBody
++        .replace(/"[^\n]*"|\u201c[^\n]*\u201d/g, ' ')
++        .replace(/\[[^\]\n]*\]/g, ' ')
++        .replace(/\b(?:the\s+)?(?:challenger|defender|opponent)\s+(?:wrote|writes|says|said)\b/gi, ' ')
++        .replace(/[^A-Za-z]+/g, ' ')
++        .trim();
++      const isOppQuoteOnly = /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(inlineBody) && ownWords.length < 12;
++      if (isOppQuoteOnly && lines.slice(i + 1).some(isTaggedL4Line)) continue;
++      const isLeadIn = /:$/.test(inlineBody) || isListItemLine(lines[i + 1] || '');
++      if (inlineBody.length >= 4 && !isLeadIn && !isOppQuoteOnly) return ln;
+       // Standalone `**[L4]**` header line followed by prose on the next line(s): join body lines
+       // so `l4Text` carries actual substantive reading prose rather than a bare `[L4]` marker.
+       const bodyParts: string[] = [];
+@@ -7739,6 +7751,7 @@
+         if (bodyParts.join(' ').length >= 260) break;
+       }
+       if (bodyParts.length > 0) return `${ln} ${bodyParts.join(' ')}`;
++      if (inlineBody.length >= 4 && !isOppQuoteOnly) return ln;
+     }
+     return null;
+   };
+@@ -7750,7 +7763,18 @@
+     isTheirs: (t: string) => boolean,
+   ): string | null => {
+     const inBlock = extractL4FromLines(lines, Math.max(0, hitIdx));
+-    if (inBlock) return inBlock;
++    const withList = (t: string, from: number): string => {
++      let out = t;
++      for (let j = from; j < Math.min(blocks.length, from + 6) && out.length < 260; j++) {
++        const nb = blocks[j];
++        if (!nb || isTheirs(nb) || isBlockSectionBoundary(nb, false)) break;
++        const first = nb.split(/\r?\n/)[0];
++        if (!isListItemLine(first) && !(j === from && /:$/.test(t.replace(/[*_`]+/g, '').trim()) && !isTaggedAnyLayerLine(first))) break;
++        out += ` ${nb.replace(/\s*\n\s*/g, ' ')}`;
++      }
++      return out;
++    };
++    if (inBlock) return isTaggedL4Line(lines[lines.length - 1]) ? withList(inBlock, blockIdx + 1) : inBlock;
+     // Wave BJ Hotfix 15 (`BUG-TS74-1` / `WALL-16495` Points 3-5): when a debater separates
+     // `**[L1]**`/`**[L3]**` (or a bare `ANSWER:` heading) from `**[L4]**` by blank line(s),
+     // inspect immediately following sibling blocks until a new section/answer/opponent boundary.
+@@ -7763,7 +7787,7 @@
+       if (isBlockSectionBoundary(nb, startedOnHeading)) break;
+       const nbLines = nb.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+       const l4 = extractL4FromLines(nbLines, 0);
+-      if (l4) return l4;
++      if (l4) return isTaggedL4Line(nbLines[nbLines.length - 1]) ? withList(l4, j + 1) : l4;
+     }
+     return null;
+   };
+@@ -7878,22 +7902,32 @@
+           //     equality, or closing `[L4]` already standing verbatim in a non-opponent earlier block).
+           const ePure = extractPureVerseQuote(earlierEx.fullText);
+           const cPure = extractPureVerseQuote(entry.closeFull);
+-          if (ePure && cPure && (ePure === cPure || ePure.includes(cPure) || cPure.includes(ePure))) {
+-            break;
+-          }
++          if (cPure) break;
++          if (ePure) continue;
+           const eFullNorm = norm(stripCecMarker(earlierEx.fullText));
+           const cFullNorm = norm(stripCecMarker(entry.closeFull));
+           const eL4Norm = earlierEx.l4Text ? norm(stripCecMarker(earlierEx.l4Text)) : '';
+           const cL4Norm = entry.closeL4 ? norm(stripCecMarker(entry.closeL4)) : '';
++          // The debater's own words on the verse line, beside the quotation and the [L4].
++          const ownOf = (full: string, l4: string | null): string =>
++            norm(
++              (l4 ? full.replace(l4, ' ') : full)
++                .replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' ')
++                .replace(/\[[^\]\n]*\]/g, ' ')
++                .replace(/(?:[1-3]\s?)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\.?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?/g, ' '),
++            );
++          const eOwn = ownOf(earlierEx.fullText, earlierEx.l4Text);
++          const cOwn = ownOf(entry.closeFull, entry.closeL4);
++          const noNewOwnWords = cOwn.length < 8 || cOwn === eOwn;
+           const identicalProse =
+             (eFullNorm.length >= 10 && eFullNorm === cFullNorm) ||
+-            (eL4Norm.length >= 10 && eL4Norm === cL4Norm) ||
+-            (cL4Norm.length >= 25 &&
++            (noNewOwnWords && eL4Norm.length >= 10 && eL4Norm === cL4Norm) ||
++            (noNewOwnWords && cL4Norm.length >= 25 &&
+               earlierBlocksAll.some(b => !isTheirs(b) && norm(b).includes(cL4Norm)));
+           if (identicalProse) {
+             break;
+           }
+-          const pairKey = `${norm(earlierSnippet)}||${norm(entry.close)}`;
++          const pairKey = eL4Norm && cL4Norm ? `${sp.P}||${eL4Norm}||${cL4Norm}||${cOwn.length < 8 ? '' : `${eOwn}||${cOwn}`}` : `${norm(earlierSnippet)}||${norm(entry.close)}`;
+           if (seenRevPairs.has(pairKey)) break;
+           seenRevPairs.add(pairKey);
+           cands.push({
+@@ -8372,7 +8406,7 @@
+     } else {
+       quotedHits = findQuotedRoundLines(s, sideKeys, 6);
+     }
+-    const mergeLimit = bulletLines.length > 0 ? Math.min(36, Math.max(12, quotedHits.length + 4)) : 12;
++    const mergeLimit = bulletLines.length > 0 ? Math.min(42, Math.max(12, quotedHits.length + 12)) : 12;
+     const merged: string[] = [];
+     for (const ln of [...quotedHits, ...baseList]) {
+       if (!merged.includes(ln)) {

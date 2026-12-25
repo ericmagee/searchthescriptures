@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og12_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "b54384edcaa89486",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Verse is quoted only as the Challenger lays it, not affirmed by Defender.\",\"l2\":\"'made of a woman' with γυνή is in Challenger's reported sentence, distanced by Defender.\",\"l3\":\"No other row; whole line shows non-grant.\"},\"l4\":\"SHOWN: line reports Challenger's use and says it does not grant Galatians 4:4, so it does not affirm it.\"}}",
+  "usage": {
+    "prompt_tokens": 5251,
+    "completion_tokens": 5411,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002097,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:26:51.911Z"
+}

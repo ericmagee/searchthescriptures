@@ -1,0 +1,5 @@
+fam map bedrock openrouter bedrock
+URL https://bedrock-runtime.us-east-1.amazonaws.com/model/global.amazon.ergo-1.0/converse
+HDR {"content-type":"application/json","authorization":"Bearer tok"}
+BODY {"system":[{"text":"SYS RULES"},{"cachePoint":{"type":"default"}}],"messages":[{"role":"user","content":[{"text":"U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 U1 "},{"cachePoint":{"type":"default"}}]},{"role":"assistant","content":[{"text":"A1"}]},{"role":"user","content":[{"text":"U2"}]}],"inferenceConfig":{"maxTokens":131072,"temperature":0}}
+RESP {"text":"VERDICT ok","pt":1100,"ct":20,"fin":"stop","cc":{"stage":"PANEL_JUDGING","model":"amazon/ergo-1.0","prompt_tokens":1100,"completion_tokens":20,"cost_usd":0,"n":"PANEL_JUDGING","k":0,"m":"amazon/ergo-1.0","f":"other","i":100,"o":20,"cr":1000,"w5":0,"response_id":null,"elapsed_ms":1}}

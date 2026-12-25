@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og17_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "fd3a0b2fe189e1a6",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"A second lower layer with a shown link to the fact; the rows themselves are L3.\",\"other\":\"STILL LEADS: Luke 1:35 says “unto her”; Luke 1:27 says “To a virgin espoused to a man whose name was Joseph” and names Mary.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"“loins” — G3751 ὀσφῦς osphŷs: the loin (externally), i.e. the hip; internally (by extension) procreative power.\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Acts 2:30 does not identify the woman or state her status.\",\"l2\":\"The gloss of “loins” does not link Acts 2:30 to the woman's identity or status.\",\"l3\":\"Together the rows lead to the fact, but provide only L3 support.\"},\"l4\":\"NOT SHOWN: the inference rests on L3 alone; no second lower layer has a shown link to the fact.\"}}",
+  "usage": {
+    "prompt_tokens": 10436,
+    "completion_tokens": 4263,
+    "cached_tokens": 10433,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002184,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:02:03.127Z"
+}

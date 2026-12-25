@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og17_r3_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "dc794d261dcf7c48",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: even supposing Joseph was the biological father, Luke 1:27 still calls her \\\"a virgin espoused to a man whose name was Joseph\\\" and Luke 1:35 still says to her, \\\"The Holy Ghost shall come upon thee\\\".\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs \\\"loins\\\": the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"It frames the fleshly seed whose channel is disputed, but does not name the woman.\",\"l2\":\"Loins/procreative power leaves the intermediary unnamed; it neither supplies nor contradicts the rows.\",\"l3\":\"Her in Luke 1:35 is Mary in sequence; Luke 1:27 calls Mary a virgin espoused to a man.\"},\"l4\":\"SHOWN: together the rows address Mary and call her virgin espoused to a man; this holds even under the other answer.\"}}",
+  "usage": {
+    "prompt_tokens": 10523,
+    "completion_tokens": 7298,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003291,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:34:18.436Z"
+}

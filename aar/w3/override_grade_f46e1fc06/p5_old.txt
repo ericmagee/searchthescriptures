@@ -1,0 +1,112 @@
+## old LIVE_OFF
+B3 judge a3a8877d has fact field rule: false
+B3 central_enforcer b2db8f0e has fact field rule: false
+B3 final_oversight b3d5574b has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none
+## old WF_ONLY
+B3 judge 4319751a has fact field rule: false
+B3 central_enforcer 3834b8cc has fact field rule: false
+B3 final_oversight b0fe5625 has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none
+## old FACT_ON
+B3 judge a3a8877d has fact field rule: false
+B3 central_enforcer b2db8f0e has fact field rule: false
+B3 final_oversight b3d5574b has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none
+## old FACT_NO_LAYERS
+B3 judge a3a8877d has fact field rule: false
+B3 central_enforcer b2db8f0e has fact field rule: false
+B3 final_oversight b3d5574b has fact field rule: false
+OUT spark stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT spark agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL spark none
+OUT sol stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT sol agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL sol none
+OUT chatgpt stored fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_then_override fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_then_agree fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_flag_missing fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_held fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt override_with_fact fe75c986 DEFENDER WINS PROP-DEPENDENT chal conceded 1
+OUT chatgpt agree_only 83b08bde DEFENDER WINS COLLAPSED chal conceded 2
+VAL chatgpt none

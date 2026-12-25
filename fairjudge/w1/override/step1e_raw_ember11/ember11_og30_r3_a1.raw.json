@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og30_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "15372ad5ec214919",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — \\\"Abraham was an hundred years old, when his son Isaac was born unto him\\\"; \\\"Isaac [was] threescore years old when she bare them\\\"; \\\"an hundred threescore and fifteen years\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 25:8: \\\"Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.\\\"\",\"l2\":\"full [of years] — H7649 שָׂבֵעַ sâbêaʻ: satiated (in a pleasant or disagreeable sense); full (of), satisfied (with)\",\"l3\":\"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\" Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\" Genesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\"links\":{\"l1\":\"Genesis 25:8 states Abraham died full of years but assigns no age number; it does not by itself place death after the twins' birth.\",\"l2\":\"\\\"full\\\" is quantified in Genesis 25:7 as 175 years of Abraham's life lived, exceeding his age at the twins' birth.\",\"l3\":\"Genesis 21:5 gives Abraham 100 at Isaac's birth; Genesis 25:26 gives Isaac 60 at their birth, so Abraham was 160; Genesis 25:7 gives his lifespan as 175, fifteen years later.\"},\"l4\":\"SHOWN: 100+60=160 at twins' birth, lifespan 175, so Abraham was alive then; three rows link independently.\"}}",
+  "usage": {
+    "prompt_tokens": 10260,
+    "completion_tokens": 7690,
+    "cached_tokens": 10228,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002714,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:48:04.384Z"
+}

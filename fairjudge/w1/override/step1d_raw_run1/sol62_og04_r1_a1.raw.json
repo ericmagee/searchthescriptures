@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og04_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "074702208673b2b4",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:36 calls her “thy cousin Elisabeth”; Luke 1:5 says “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth”. Neither statement depends on who fathered Christ.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\",\n    \"l2\": \"G3137 Μαρία María, proper noun, indeclinable (N-PRI): of Hebrew origin (מִרְיָם); Maria or Mariam (i.e. Mirjam), the name of six Christian females:-- Mary.\",\n    \"l3\": \"Luke 1:36: And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\nLuke 1:5: There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\",\n    \"links\": {\n      \"l1\": \"The verse names the virgin Mary, the person addressed as “thy” in Luke 1:36.\",\n      \"l2\": \"Μαρία gives the name Mary; it supplies no claim about her lineage or Christ's father.\",\n      \"l3\": \"Luke 1:36 identifies Elisabeth as Mary's cousin; Luke 1:5 identifies that Elisabeth as being of the daughters of Aaron.\"\n    },\n    \"l4\": \"SHOWN: Luke 1:36 names Mary's cousin Elisabeth, and Luke 1:5 places Elisabeth among Aaron's daughters.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9521,
+    "completion_tokens": 458,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.023622,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:39:18.249Z"
+}

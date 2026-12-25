@@ -1,0 +1,1 @@
+[{"old": "\n## 1. What the engine is", "new": "\n## 1. What the engine is\n- WHICH ENGINE RUNS: debates run in the TypeScript engine `debate-engine-ts` (section 19); the n8n flow below is the backup, at the revision section 19 names. The rest of this manual describes the n8n flow unless a line names the TypeScript engine."}]

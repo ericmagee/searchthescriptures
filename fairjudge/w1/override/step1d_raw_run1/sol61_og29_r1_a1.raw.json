@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og29_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "8c2f5427a2cda0d3",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"l2\": \"Joseph — G2501 Ἰωσήφ Iōsḗph: of Hebrew origin (יוֹסֵף); Joseph, the name of seven Israelites:--Joseph. Form: proper noun, indeclinable (N-PRI).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The whole [DR2] line expressly says, \\\"I grant Luke 2:4 as written\\\"; its opening report of the Defender's citation does not cancel that grant.\",\n      \"l2\": \"Joseph identifies whom the verse describes. The line grants that description and disputes its bearing on \\\"the flesh of the child\\\", not the verse itself.\",\n      \"l3\": \"No other supporting row is supplied; the READ WITH IT verses are expressly not laid by the side.\"\n    },\n    \"l4\": \"NOT SHOWN: \\\"I grant Luke 2:4 as written\\\" affirms the verse; the line disputes what it establishes about the child.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5747,
+    "completion_tokens": 414,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.015634,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T20:03:03.253Z"
+}

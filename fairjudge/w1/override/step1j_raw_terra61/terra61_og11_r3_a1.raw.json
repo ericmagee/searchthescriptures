@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0266ff66c2d7ca7c",
+  "raw_text": "{\"names\":\"NOT ASKED\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"father: G3962 πατήρ patḗr; noun, nominative, singular, masculine (N-NSM). A \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"Luke 2:43: \\\"And when they had fulfilled the days, as they returned, the child Jesus tarried behind in Jerusalem; and Joseph and his mother knew not [of it].\\\"\",\"links\":{\"l1\":\"The verse is the one discussed in the line, but the line says, \\\"I do not grant Luke 2:48 at this link.\\\"\",\"l2\":\"The range of \\\"father\\\" does not change the line's express refusal to grant the verse at this link.\",\"l3\":\"The supporting verse supplies context about Joseph and Jesus' mother; it does not alter what the line says about its use of Luke 2:48.\"},\"l4\":\"SHOWN: The line reports the Defender's use and expressly does not grant the verse at this link.\"}}",
+  "usage": {
+    "prompt_tokens": 6177,
+    "completion_tokens": 467,
+    "cached_tokens": 6174,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002647,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:41:32.334Z"
+}

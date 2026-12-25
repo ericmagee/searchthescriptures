@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og22_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0a52aa16d8e0065c",
+  "raw_text": "{\"names\":\"NOT ASKED\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"knew — G1097 γινώσκω ginṓskō: to \\\"know\\\" in a great variety of applications and with many implications; verb, imperfect, active, indicative, third person, singular.\",\"l3\":\"Matthew 1:24: \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\"links\":{\"l1\":\"The line quotes part of this verse as what the Challenger lays.\",\"l2\":\"The quoted word is part of the reported verse; its presence does not itself make the report an affirmation.\",\"l3\":\"The line identifies the order of Matthew 1:18 and 1:24 as the basis of its answer, without granting Matthew 1:25.\"},\"l4\":\"SHOWN: The line reports the Challenger's use of the verse and does not itself affirm it.\"}}",
+  "usage": {
+    "prompt_tokens": 5135,
+    "completion_tokens": 392,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007095,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:46:25.051Z"
+}

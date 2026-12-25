@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og26_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d148e95f5423082a",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Defender's answer to the topic: Christ had a biological father, Joseph.\",\"other\":\"NO LONGER LEADS: “Joseph her husband” and “the fruit of thy womb” do not establish that Joseph begot the child.\",\"part\":\"was begotten by Joseph\",\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"“husband”: G435 ἀνήρ anḗr, noun, nominative, singular, masculine; a man (properly as an individual male):--fellow, husband, man, sir.\",\"l3\":\"Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Joseph is called her husband, but the verse does not say he begot the child.\",\"l2\":\"The gloss includes “husband”; it does not establish that a husband begot a particular child.\",\"l3\":\"The verse speaks of the fruit of her womb, but does not identify Joseph as its father.\"},\"l4\":\"NOT SHOWN: The rows identify her husband and the fruit of her womb, but do not lead to Joseph having begotten the child.\"}}",
+  "usage": {
+    "prompt_tokens": 8491,
+    "completion_tokens": 386,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.010421,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:23:29.523Z"
+}

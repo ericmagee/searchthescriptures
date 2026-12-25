@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og05_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "e80b923bc2069e30",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"l2\": \"G3756 οὐ ou: absolute negative adverb; no or not.\",\n    \"l3\": \"Matthew 1:24: \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\n    \"links\": {\n      \"l1\": \"The line explicitly grants Matthew 1:25 as written.\",\n      \"l2\": \"The line quotes the verse's negative, \\\"knew her not,\\\" without denying it.\",\n      \"l3\": \"The preceding verse describes the taking; the line disputes what came before it.\"\n    },\n    \"l4\": \"NOT SHOWN: The line grants the verse and disputes what came before the taking.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4961,
+    "completion_tokens": 592,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007921,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:15:06.907Z"
+}

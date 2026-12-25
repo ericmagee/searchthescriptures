@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6b36c7e071568ae2",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.\",\n  \"other\": \"NO LONGER LEADS: “made of a woman” and “that holy thing which shall be born of thee” do not exclude a biological father.\",\n  \"part\": \"alone\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Galatians 4:4: noun, genitive, singular, feminine (N-GSF) [γυνή gunaikov]\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"links\": {\n      \"l1\": \"The Son was made of a woman; the verse does not say of her alone.\",\n      \"l2\": \"“Woman” identifies the one of whom he was made, but its gloss does not establish exclusivity.\",\n      \"l3\": \"The verse describes the Holy Ghost coming upon her and the child being born of her; it does not exclude a biological father.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows support origin from the woman, but not the additional claim that his flesh came of her alone.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10431,
+    "completion_tokens": 556,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013211,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:23:52.076Z"
+}

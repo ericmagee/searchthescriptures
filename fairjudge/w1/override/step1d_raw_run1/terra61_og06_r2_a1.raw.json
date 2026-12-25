@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og06_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "7c1d20f02272d40b",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 says \\\"a virgin espoused to a man whose name was Joseph\\\" and \\\"the virgin's name [was] Mary\\\"; Luke 1:34 says \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"\\\"knew\\\" — G1097 γινώσκω ginṓskō: a prolonged form of a primary verb; to \\\"know\\\" (absolutely) in a great variety of applications and with many implications (as follow, with others not thus clearly expressed):--allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Matthew 1:25 form: verb, imperfect, active, indicative, third person, singular (V-IAI-3S) [γινώσκω eginwsken].\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\" Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"The affirmed verse says \\\"knew her not\\\"; it does not itself state Mary's espousal or her words.\",\"l2\":\"The supplied gloss gives the range of \\\"knew\\\"; the same word G1097 is supplied for Mary's \\\"know\\\" in Luke 1:34.\",\"l3\":\"Luke 1:27 identifies Mary as espoused to Joseph; Luke 1:34 gives her statement that she knows not a man.\"},\"l4\":\"SHOWN: The two Luke rows give both parts of the fact without assuming either side's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 7990,
+    "completion_tokens": 877,
+    "cached_tokens": 7987,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004787,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:27:06.660Z"
+}

@@ -1,0 +1,350 @@
+diff -urN a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts	2026-12-23 21:00:01.990592630 +0000
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts	2026-12-23 21:00:02.003493146 +0000
+@@ -573,7 +573,8 @@
+   line_num: number;
+   round: BadTestimonyRoundKey;
+   line: string;
+-  row_ref: string;
++  /** Every row named in the other side's keystone, in its order; the readers do not say which one the line affirms. */
++  other_keystone_rows: string[];
+   facts: string[];
+   terra_c_fact: string;
+   terra_d_fact: string;
+@@ -3429,7 +3430,9 @@
+                 ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+                 : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+             lines.push(
+-              `This line affirms as that side's own position what ${jl.row_ref} says, a row laid in the other side's keystone. ${factSentence}`,
++              `This line affirms as that side's own position what a row laid in the other side's keystone says. ${
++                (jl.other_keystone_rows || []).length > 0 ? `Rows named there: ${jl.other_keystone_rows.join('; ')}. ` : ''
++              }${factSentence}`,
+             );
+             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
+             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+@@ -8916,19 +8919,6 @@
+   };
+ }
+ 
+-function extractOrder7RowRef(cLayers: Order7FourLayers, dLayers: Order7FourLayers): string {
+-  const fmt = (r: { book: string; chapter: number; verse: number } | undefined): string =>
+-    r ? `${r.book} ${r.chapter}:${r.verse}` : '';
+-  const cRefs = extractAllCanonicalKjvRefs(cLayers.l1 || '');
+-  const dRefs = extractAllCanonicalKjvRefs(dLayers.l1 || '');
+-  const firstC = fmt(cRefs[0]) || fmt(extractAllCanonicalKjvRefs(cLayers.l3 || '')[0]);
+-  const firstD = fmt(dRefs[0]) || fmt(extractAllCanonicalKjvRefs(dLayers.l3 || '')[0]);
+-  if (firstC && firstD) {
+-    return firstC.toLowerCase() === firstD.toLowerCase() ? firstC : `${firstC} / ${firstD}`;
+-  }
+-  return firstC || firstD || 'the quoted row';
+-}
+-
+ export function evaluateOrder7KeystoneJoin(params: {
+   side: BadTestimonySide;
+   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
+@@ -8939,6 +8929,7 @@
+   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+   terraCItems: Order7KeystoneItem[];
+   terraDItems: Order7KeystoneItem[];
++  otherKeystoneRows?: string[];
+ }): {
+   sideState: Order7KeystoneSideState;
+   decision: Phase2KeystoneConcedeDecision | null;
+@@ -9026,7 +9017,7 @@
+         line_num: cl.num,
+         round: cl.round,
+         line: cl.quote,
+-        row_ref: extractOrder7RowRef(cLayers, dLayers),
++        other_keystone_rows: [...(params.otherKeystoneRows || [])],
+         facts,
+         terra_c_fact: cJoin.factText,
+         terra_d_fact: dJoin.factText,
+diff -urN a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts	2026-12-23 21:00:02.066592635 +0000
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts	2026-12-23 21:00:02.077644485 +0000
+@@ -2227,7 +2227,7 @@
+ // (WALL-17293..17303)
+ // ============================================================================
+ 
+-async function signSingleOrder7Reader(params: {
++async function signSingleOrder7ReaderOnce(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+   cfg: BadTestimonyDashboardConfig;
+@@ -2265,6 +2265,16 @@
+   }
+ }
+ 
++/** A lost or unaccepted signing is asked once more, when the step still has time for it. */
++async function signSingleOrder7Reader(
++  params: Parameters<typeof signSingleOrder7ReaderOnce>[0],
++): Promise<{ accepted: boolean; reply: string }> {
++  const first = await signSingleOrder7ReaderOnce(params);
++  if (first.accepted || params.stepDeadlineMs - Date.now() < 30_000) return first;
++  const second = await signSingleOrder7ReaderOnce(params);
++  return second.accepted || !first.reply ? second : first;
++}
++
+ export async function ensureOrder7PostureSigned(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+@@ -2273,12 +2283,13 @@
+   addedCosts: CallCostEntry[];
+   stepDeadlineMs?: number;
+ }): Promise<Order7PostureSignState> {
+-  if (params.prevDash?.order7_posture) {
+-    return params.prevDash.order7_posture;
++  const stored = params.prevDash?.order7_posture;
++  if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
++    return stored;
+   }
+   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+   const [cSign, dSign] = await Promise.all([
+-    signSingleOrder7Reader({
++    stored?.terra_c_accepted ? { accepted: true, reply: stored.terra_c_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2286,7 +2297,7 @@
+       addedCosts: params.addedCosts,
+       stepDeadlineMs: effectiveDeadlineMs,
+     }),
+-    signSingleOrder7Reader({
++    stored?.terra_d_accepted ? { accepted: true, reply: stored.terra_d_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2489,7 +2500,7 @@
+   const sidesToAsk = keystoneGrantsEntries.filter(
+     ke => (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+   );
+-  if (sidesToAsk.length > 0 && !order7Posture) {
++  if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
+     order7Posture = await ensureOrder7PostureSigned({
+       cp,
+       transports,
+@@ -2635,6 +2646,7 @@
+         terraDStatus: dRes.record.attempt_status,
+         terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [],
+         terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [],
++        otherKeystoneRows: otherRefs.map(r => r.ref),
+       });
+ 
+       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3: resolve whole KJV [L1] verse(s) cited by either
+diff -urN a/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts b/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts
+--- a/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts	2026-12-23 21:00:02.130592638 +0000
++++ b/supabase/functions/debate-engine-ts/tests/phase96_order7_keystone_concede.test.ts	2026-12-23 21:00:02.140294148 +0000
+@@ -28,6 +28,7 @@
+   type BadTestimonyDashboardState,
+ } from '../core/bad_testimony_dashboard.ts';
+ import {
++  ensureOrder7PostureSigned,
+   stageBadTestimonyDashboard,
+   stageBadTestimonyDashboardStep2,
+   stagePhase2ReadingsStep1,
+@@ -370,7 +371,12 @@
+   assert.ok(page.includes(`[${lineRom.round}] "${lineRom.quote}"\n`));
+   assert.ok(
+     page.includes(
+-      'This line affirms as that side\'s own position what Romans 1:3 says, a row laid in the other side\'s keystone. To hold it beside its own keystone, that side takes for granted: "Mary is of David\'s seed". Two checks found no row that side quoted that states it.',
++      'This line affirms as that side\'s own position what a row laid in the other side\'s keystone says. ',
++    ),
++  );
++  assert.ok(
++    page.includes(
++      'To hold it beside its own keystone, that side takes for granted: "Mary is of David\'s seed". Two checks found no row that side quoted that states it.',
+     ),
+   );
+   assert.ok(page.includes('First reading: [L1] Romans 1:3'));
+@@ -1296,6 +1302,31 @@
+   );
+ });
+ 
++test('O7-14 (W1): the page names the rows of the OTHER keystone and never calls a row of the line\'s own paragraph one of them (stored Run 73, line 17, Genesis 24:60)', () => {
++  const { entries, defEntry, lines } = getDefenderCandidateLines();
++  const layers = { l1: '[DR1] Genesis 24:60: "let thy seed possess the gate of those which hate them."', l2: 'zera (H2233)', l3: '[DR1] Romans 1:3: "made of the seed of David according to the flesh"', l4: 'The line affirms L3 and infers fact 1.' };
++  const items = parseOrder7KeystoneReply({
++    items: [{ num: lines[0].num, answer: 'NO', grants: 'YES', fact: 1, line: lines[0].quote, layers }],
++  });
++  const run = (otherKeystoneRows?: string[]): string => {
++    const ev = evaluateOrder7KeystoneJoin({
++      side: 'DEFENDER', keystoneEntry: defEntry, candidateLines: lines, lineFacts: ['Mary descends from David'], rounds: SAMPLE_ROUNDS,
++      terraCStatus: 'OK', terraDStatus: 'OK', terraCItems: items, terraDItems: items, otherKeystoneRows,
++    });
++    const { entered_conceded_links } = computePhase2ConcedeCounts([], [ev.decision!], { order7KeystoneConcedeEnabled: true });
++    return formatDashboardPartABlock({
++      enabled: true, zero_verdict_authority: true, status: 'COMPLETED', prompts_status: 'PART_A_APPROVED_PART_B_PENDING',
++      config: resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, order7KeystoneConcedeEnabled: true }),
++      keystone_grants_entries: entries, final_entries: [], warnings: [], sign_offs: [], phase2_ledger: [],
++      phase2_entered_conceded: entered_conceded_links, order7_keystone: { DEFENDER: ev.sideState }, completed_at: '2026-12-23',
++    } as unknown as BadTestimonyDashboardState, 'judge');
++  };
++  const page = run(['Romans 1:3', '2 Samuel 7:12']);
++  assert.ok(page.includes('what a row laid in the other side\'s keystone says. Rows named there: Romans 1:3; 2 Samuel 7:12. To hold it beside its own keystone, that side takes for granted: "Mary descends from David".'));
++  assert.equal(page.includes('Genesis 24:60 says'), false);
++  assert.equal(run().includes('Rows named there'), false);
++});
++
+ test('O7-13 (W1 WALL-17334 #2 + W4 WALL-17337 #5 + W3 WALL-17338 #3): code appends whole KJV [L1] verse(s) under joined readings without altering reader text, adds nothing when no ref given, and fetches missing [L1] refs via readVersesByRefs', async () => {
+   const { entries, lines } = getDefenderCandidateLines();
+   const lineRom = lines.find(l => l.quote.includes('Romans 1:3')) || lines[0];
+@@ -1413,3 +1444,26 @@
+   );
+   assert.ok(entries.length >= 2);
+ });
++
++test('O7-15 (W1): a lost signing is asked once more; a stored signing that was not accepted is asked again, an accepted one is not', async () => {
++  const seen: string[] = [];
++  let failC = 1;
++  const t = makeMockTransports(async req => {
++    seen.push(String(req.seat));
++    if (req.seat === 'terra-C' && failC-- > 0) throw new Error('lost');
++    return { text: READER_POSTURE_ACCEPT_LINE };
++  });
++  const cfg = resolveBadTestimonyDashboardConfig({ enabled: true, partAEnabled: true, order7KeystoneConcedeEnabled: true });
++  const base = { cp: makeOrder7Cp({ order7Enabled: true }), transports: t, cfg, addedCosts: [] };
++  const first = await ensureOrder7PostureSigned(base);
++  assert.deepEqual([first.terra_c_accepted, first.terra_d_accepted], [true, true]);
++  assert.deepEqual([...seen].sort(), ['terra-C', 'terra-C', 'terra-D']);
++  seen.length = 0;
++  const again = await ensureOrder7PostureSigned({
++    ...base,
++    prevDash: { order7_posture: { terra_c_accepted: false, terra_c_reply: '', terra_d_accepted: true, terra_d_reply: 'kept' } } as unknown as BadTestimonyDashboardState,
++  });
++  assert.deepEqual(seen, ['terra-C']);
++  assert.equal(again.terra_c_accepted, true);
++  assert.equal(again.terra_d_reply, 'kept');
++});
+diff -urN a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts	2026-12-23 21:00:02.198592642 +0000
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts	2026-12-23 21:00:02.208749212 +0000
+@@ -573,7 +573,8 @@
+   line_num: number;
+   round: BadTestimonyRoundKey;
+   line: string;
+-  row_ref: string;
++  /** Every row named in the other side's keystone, in its order; the readers do not say which one the line affirms. */
++  other_keystone_rows: string[];
+   facts: string[];
+   terra_c_fact: string;
+   terra_d_fact: string;
+@@ -3429,7 +3430,9 @@
+                 ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+                 : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+             lines.push(
+-              `This line affirms as that side's own position what ${jl.row_ref} says, a row laid in the other side's keystone. ${factSentence}`,
++              `This line affirms as that side's own position what a row laid in the other side's keystone says. ${
++                (jl.other_keystone_rows || []).length > 0 ? `Rows named there: ${jl.other_keystone_rows.join('; ')}. ` : ''
++              }${factSentence}`,
+             );
+             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
+             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
+@@ -8916,19 +8919,6 @@
+   };
+ }
+ 
+-function extractOrder7RowRef(cLayers: Order7FourLayers, dLayers: Order7FourLayers): string {
+-  const fmt = (r: { book: string; chapter: number; verse: number } | undefined): string =>
+-    r ? `${r.book} ${r.chapter}:${r.verse}` : '';
+-  const cRefs = extractAllCanonicalKjvRefs(cLayers.l1 || '');
+-  const dRefs = extractAllCanonicalKjvRefs(dLayers.l1 || '');
+-  const firstC = fmt(cRefs[0]) || fmt(extractAllCanonicalKjvRefs(cLayers.l3 || '')[0]);
+-  const firstD = fmt(dRefs[0]) || fmt(extractAllCanonicalKjvRefs(dLayers.l3 || '')[0]);
+-  if (firstC && firstD) {
+-    return firstC.toLowerCase() === firstD.toLowerCase() ? firstC : `${firstC} / ${firstD}`;
+-  }
+-  return firstC || firstD || 'the quoted row';
+-}
+-
+ export function evaluateOrder7KeystoneJoin(params: {
+   side: BadTestimonySide;
+   keystoneEntry: BadTestimonyKeystoneGrantsEntry;
+@@ -8939,6 +8929,7 @@
+   terraDStatus: 'OK' | 'NO_RESULT' | 'SKIPPED';
+   terraCItems: Order7KeystoneItem[];
+   terraDItems: Order7KeystoneItem[];
++  otherKeystoneRows?: string[];
+ }): {
+   sideState: Order7KeystoneSideState;
+   decision: Phase2KeystoneConcedeDecision | null;
+@@ -9026,7 +9017,7 @@
+         line_num: cl.num,
+         round: cl.round,
+         line: cl.quote,
+-        row_ref: extractOrder7RowRef(cLayers, dLayers),
++        other_keystone_rows: [...(params.otherKeystoneRows || [])],
+         facts,
+         terra_c_fact: cJoin.factText,
+         terra_d_fact: dJoin.factText,
+diff -urN a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts
+--- a/vercel-dashboard/engine/orchestrator/stages_dashboard.ts	2026-12-23 21:00:02.262592646 +0000
++++ b/vercel-dashboard/engine/orchestrator/stages_dashboard.ts	2026-12-23 21:00:02.272428134 +0000
+@@ -2227,7 +2227,7 @@
+ // (WALL-17293..17303)
+ // ============================================================================
+ 
+-async function signSingleOrder7Reader(params: {
++async function signSingleOrder7ReaderOnce(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+   cfg: BadTestimonyDashboardConfig;
+@@ -2265,6 +2265,16 @@
+   }
+ }
+ 
++/** A lost or unaccepted signing is asked once more, when the step still has time for it. */
++async function signSingleOrder7Reader(
++  params: Parameters<typeof signSingleOrder7ReaderOnce>[0],
++): Promise<{ accepted: boolean; reply: string }> {
++  const first = await signSingleOrder7ReaderOnce(params);
++  if (first.accepted || params.stepDeadlineMs - Date.now() < 30_000) return first;
++  const second = await signSingleOrder7ReaderOnce(params);
++  return second.accepted || !first.reply ? second : first;
++}
++
+ export async function ensureOrder7PostureSigned(params: {
+   cp: DebateCheckpoint;
+   transports: OrchestratorTransports;
+@@ -2273,12 +2283,13 @@
+   addedCosts: CallCostEntry[];
+   stepDeadlineMs?: number;
+ }): Promise<Order7PostureSignState> {
+-  if (params.prevDash?.order7_posture) {
+-    return params.prevDash.order7_posture;
++  const stored = params.prevDash?.order7_posture;
++  if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
++    return stored;
+   }
+   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+   const [cSign, dSign] = await Promise.all([
+-    signSingleOrder7Reader({
++    stored?.terra_c_accepted ? { accepted: true, reply: stored.terra_c_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2286,7 +2297,7 @@
+       addedCosts: params.addedCosts,
+       stepDeadlineMs: effectiveDeadlineMs,
+     }),
+-    signSingleOrder7Reader({
++    stored?.terra_d_accepted ? { accepted: true, reply: stored.terra_d_reply } : signSingleOrder7Reader({
+       cp: params.cp,
+       transports: params.transports,
+       cfg: params.cfg,
+@@ -2489,7 +2500,7 @@
+   const sidesToAsk = keystoneGrantsEntries.filter(
+     ke => (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+   );
+-  if (sidesToAsk.length > 0 && !order7Posture) {
++  if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
+     order7Posture = await ensureOrder7PostureSigned({
+       cp,
+       transports,
+@@ -2635,6 +2646,7 @@
+         terraDStatus: dRes.record.attempt_status,
+         terraCItems: cRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(cRes.parsedObj) : [],
+         terraDItems: dRes.record.attempt_status === 'OK' ? parseOrder7KeystoneReply(dRes.parsedObj) : [],
++        otherKeystoneRows: otherRefs.map(r => r.ref),
+       });
+ 
+       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3: resolve whole KJV [L1] verse(s) cited by either

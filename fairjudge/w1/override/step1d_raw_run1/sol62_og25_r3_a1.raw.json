@@ -1,0 +1,19 @@
+{
+  "tag": "sol62_og25_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.2-sol",
+  "request_sha256_16": "3ee777f4307800f9",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\n    \"l2\": \"G4271 πρόδηλος pródēlos (\\\"evident\\\"): from πρό and δῆλος; plain before all men, i.e. obvious:--evident, manifest (open) beforehand. Adjective, nominative, singular, neuter (A-NSN).\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"[DR3] explicitly says, \\\"I do not grant the Defender's row Hebrews 7:14.\\\" The rest of the line names other verses as its basis and does not grant Hebrews 7:14.\",\n      \"l2\": \"\\\"Evident\\\" expresses what the verse asserts, not what [DR3] grants. The finding turns on the line's express refusal, not on a distinction in the gloss.\",\n      \"l3\": \"No other verse is needed to decide whether the line grants Hebrews 7:14.\"\n    },\n    \"l4\": \"SHOWN: The line expressly declines to grant Hebrews 7:14 and does not affirm it elsewhere in the same line.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5381,
+    "completion_tokens": 419,
+    "cached_tokens": 5378,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004734,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:46:38.863Z"
+}

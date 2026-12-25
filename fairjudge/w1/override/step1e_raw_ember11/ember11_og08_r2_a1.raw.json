@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og08_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "5791eb30ed0d8168",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"ἀνήρ anḗr G435 (Matthew 1:19): a man (properly as an individual male):--fellow, husband, man, sir\",\"l3\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"links\":{\"l1\":\"Matthew 1:18 names Mary espoused to Joseph and calls her she found with child, supplying the antecedent for her in Matthew 1:19.\",\"l2\":\"The word ἀνήρ is glossed husband, so Joseph her husband predicates husband of Joseph toward her.\",\"l3\":\"Matthew 1:19 repeats her for the same woman, being minded to put her away, and names Joseph her husband.\"},\"l4\":\"SHOWN: Matthew 1:19 calls Joseph her husband; her is Mary in Matthew 1:18, so every part is stated.\"}}",
+  "usage": {
+    "prompt_tokens": 7718,
+    "completion_tokens": 10339,
+    "cached_tokens": 7668,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003637,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:23:36.848Z"
+}

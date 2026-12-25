@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og29_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "85a193b9d687b64e",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"l2\": \"house — G3624 οἶκος oîkos: a dwelling, literally or figuratively; by implication, a family, literally or figuratively; home, house(-hold), temple. Noun, genitive, singular, masculine.\",\n    \"l3\": \"Luke 2:3: \\\"And all went to be taxed, every one into his own city. [taxed: or, enrolled]\\\"\",\n    \"links\": {\n      \"l1\": \"The verse identifies Joseph as of David's house and lineage.\",\n      \"l2\": \"The gloss gives the range of 'house'; it does not decide whether the line grants the verse.\",\n      \"l3\": \"The preceding verse supplies the setting of the taxing.\"\n    },\n    \"l4\": \"NOT SHOWN: The line reports the citation but also says, 'I grant Luke 2:4 as written.'\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5745,
+    "completion_tokens": 438,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007935,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:24:31.213Z"
+}

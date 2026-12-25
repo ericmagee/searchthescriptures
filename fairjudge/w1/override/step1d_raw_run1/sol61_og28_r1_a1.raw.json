@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og28_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "8ba1154f75f683b5",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"\\\"found\\\" — G2147 εὑρίσκω: to find (literally or figuratively): find, get, obtain, perceive, see; aorist, passive, indicative, third person, singular.\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The whole [CR2] line expressly affirms this verse: \\\"I grant Matthew 1:18 as written\\\".\",\n      \"l2\": \"\\\"it dates the finding and not the begetting\\\" disputes the verse's application to begetting, not its affirmation.\",\n      \"l3\": \"No other supporting row is supplied; the READ WITH IT verses do not establish whether [CR2] grants the verse.\"\n    },\n    \"l4\": \"NOT SHOWN: The line reports the Challenger's use but also explicitly grants the verse; it disputes what the verse dates.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6290,
+    "completion_tokens": 351,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.01609,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T20:02:41.300Z"
+}

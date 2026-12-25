@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og04_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "3e895a16262939bd",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:36 says “thy cousin Elisabeth” and “who was called barren”; Luke 1:5 says “his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.” Luke 1:7 identifies Zacharias’s wife Elisabeth as barren.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\",\n    \"l2\": \"G4773 συγγενής syngenḗs: from σύν and γένος; a relative (by blood); by extension, a fellow countryman:--cousin, kin(-sfolk, -sman). Luke 1:36: adjective, nominative, singular, feminine (A-NSF) [συγγενής suggenhv].\",\n    \"l3\": \"Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\n    \"links\": {\n      \"l1\": \"The angel calls Elisabeth “thy cousin” when speaking to Mary and identifies Elisabeth as the one called barren.\",\n      \"l2\": \"The supplied gloss includes “cousin,” the word used in Luke 1:36.\",\n      \"l3\": \"Luke 1:5 names Zacharias’s wife Elisabeth and says she was of Aaron’s daughters. Read with Luke 1:7, she shares the condition of barrenness with the Elisabeth in Luke 1:36.\"\n    },\n    \"l4\": \"SHOWN: The rows link Mary’s cousin Elisabeth to Zacharias’s wife, who was of Aaron’s daughters.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10201,
+    "completion_tokens": 613,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013266,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:55:50.231Z"
+}

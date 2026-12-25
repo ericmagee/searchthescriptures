@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og28_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "d18a2a9d74520ff3",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"came together - G4905 synérchomai: to convene, depart in company with, associate with, or (specially), cohabit (conjugally): come (together)\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line grants Matthew 1:18 as written, affirming it while disputing only the Challenger's use against Joseph's begetting.\",\"l2\":\"The quoted phrase is 'before they came together'; affirmation turns on the line granting the verse containing it.\",\"l3\":\"No other row weighed.\"},\"l4\":\"NOT SHOWN: line also says 'I grant Matthew 1:18 as written', so it affirms the verse and disputes only its use.\"}}",
+  "usage": {
+    "prompt_tokens": 6313,
+    "completion_tokens": 6923,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.0027,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:45:54.013Z"
+}

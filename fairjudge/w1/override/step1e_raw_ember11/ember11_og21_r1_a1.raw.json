@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og21_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "21a795a27757abf2",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"G3004 λέγω légō (said): say(-ing, on), shew, speak, tell, utter\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse is the people's reported saying; the whole line accepts it ('reads as the Defender quotes it, and I accept it: the people say') before contesting only its settling who begat him.\",\"l2\":\"'Said' marks reported speech by the people, so accepting the verse accepts that they said it, not that their saying settles begatting.\",\"l3\":\"NONE: no other row weighed; decision rests on the whole single line read against L1 and L2.\"},\"l4\":\"NOT SHOWN: line grants people's saying in John 6:42, contests only that it settles who begat him; affirms verse, disputes use.\"}}",
+  "usage": {
+    "prompt_tokens": 5871,
+    "completion_tokens": 12429,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004597,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:39:34.885Z"
+}

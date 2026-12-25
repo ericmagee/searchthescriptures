@@ -1,0 +1,386 @@
+--- /dev/shm/orig/run_weigh_first_d8_test.ts	2026-12-24 18:59:50.992819300 +0000
++++ /dev/shm/wfrun/run_weigh_first_d8b_test.ts	2026-12-24 19:07:06.121145806 +0000
+@@ -2,7 +2,22 @@
+ /**
+  * Weigh First Draft 8 Paid Test Runner (`WALL-18105`, operator approved up to `$3.00`)
+  *
+- * Exact 4-judge sequence (stop-on-fail via `--only <slot>` or full sequence):
++ * W1 CHANGES (operator card 12:54 CST 12-24, "Continue, check the live words first"; WALL-18220, 18222):
++ *   C1. New first slot `terra_r73_live`: Terra 6.1 on stored Run 73 with weigh first OFF, with the settings
++ *       stored in Run 78 (RUN78_DASHBOARD) and the switches that are ON today (LIVE_SWITCHES). Under those
++ *       settings live code asks a judge twice (acknowledgment and statement, then the grades), so this slot
++ *       walks the live stages to `PANEL_P6_AUDIT` and stops there (the audit is asked of other models).
++ *   C2. `terra_r73` (draft 8) is done (14ef8f7a7, $0.186476) and is refused in live mode.
++ *   C3. A sheet that is not whole is recorded and does not stop the test. A live start takes ONE slot
++ *       (`--only`), because a judge that fails the words stops the test and only the two counting seats say so.
++ *       `spark_r73` and `spark_r77` need `--count-post <WALL id>` naming the count that lets them start.
++ *   C4. Spent money is read, not typed: PRIOR_TEST_USD plus every booked cost in the raw folder.
++ *   C5. `--replay <file.json>`: free walk of one slot on stored replies, no network, own folder.
++ *   C7. A judge's quoted verses are checked against the whole `kjv_verses` table, read from a file. The earlier
++ *       script handed the engine no verse at all here.
++ *   C6. `--dump-prompts <dir>`: writes each built request, to compare two engine commits.
++ *
++ * Earlier 4-judge sequence (AG):
+  *   1. `terra_r73`: `openai/gpt-6.1-terra` on stored Run 73 (`inputs/ts73/checkpoint.json`)
+  *   2. `sol_r73`:   `openai/gpt-6.1-sol`   on stored Run 73 (`inputs/ts73/checkpoint.json`)
+  *   3. `spark_r73`: `meta/muse-spark-1.3`  on stored Run 73 (`inputs/ts73/checkpoint.json`)
+@@ -30,11 +45,54 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { pathToFileURL } from 'node:url';
++import zlib from 'node:zlib';
+ 
+ // Explicitly enable Weigh First Draft 8 switch & keep unrelated switches clean.
+-process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED = 'true';
+-process.env.JUDGES_LAYERS_RULE_ENABLED = 'true';
+-process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = 'false';
++const DRAFT8_SWITCHES: Record<string, string> = {
++  JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
++  JUDGES_LAYERS_RULE_ENABLED: 'true',
++  OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
++};
++// C1: the switches as they stand on the live deployment 6ec7bebc9 (the one list, 12-24).
++const LIVE_SWITCHES: Record<string, string> = {
++  JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'false',
++  OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
++  JUDGES_LAYERS_RULE_ENABLED: 'true',
++  READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true',
++  TEMP_LAYER_STATEMENTS_ENABLED: 'true',
++  ADMIN_STANDS_BY_NO_OBJECTION_ENABLED: 'true',
++  ORDER7_KEYSTONE_CONCEDE_ENABLED: 'true',
++  ORDER7_LAYERS_ENFORCEMENT_ENABLED: 'true',
++  JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
++  LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'false',
++  COMMIT12_GROUND_A_DRAFT5_ENABLED: 'false',
++  CLASS2_LINK_QUESTION_ENABLED: 'false',
++};
++// C1: booleans of bad_testimony_dashboard.config as stored in Run 78 (ODV1-my0tazdb-pcaba481).
++const RUN78_DASHBOARD = {
++  enabled: true,
++  partAEnabled: true,
++  partBEnabled: false,
++  readingsEnabled: true,
++  statementEnabled: true,
++  studentViewEnabled: true,
++  enforceSignOffRetry: false,
++  acknowledgmentEnabled: true,
++  concedeByCountEnabled: true,
++  debatersEntriesEnabled: true,
++  violationStatementsEnabled: true,
++  order7KeystoneConcedeEnabled: true,
++  statementHeldAgainstGradesEnabled: true,
++};
++/** $ already spent on this test before this script: Terra 6.1 on Run 73, draft 8 (14ef8f7a7). */
++const PRIOR_TEST_USD = 0.186476;
++const KJV_FILE_MD5 = '1c10cf00fa2db6b3d524f9227fb2f1ac';
++
++function applySwitches(live: boolean) {
++  for (const k of new Set([...Object.keys(DRAFT8_SWITCHES), ...Object.keys(LIVE_SWITCHES)])) delete process.env[k];
++  Object.assign(process.env, live ? LIVE_SWITCHES : DRAFT8_SWITCHES);
++}
++applySwitches(false);
+ 
+ const DEFAULT_WORKSPACE = 'c:/Users/ericm/My Drive/Claude.ai/Debate_Engine';
+ const DEFAULT_WT =
+@@ -67,14 +125,23 @@
+ const transportsMod = await import(pathToFileURL(path.join(ENGINE_ROOT, 'orchestrator/transports.ts')).href);
+ const vercelAdapterMod = await import(pathToFileURL(path.join(WT_ROOT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
+ 
+-const { stagePanelBuild, stagePanelJudging, stagePanelCuring } = stagesPanelMod;
+-const { createLiveLlmTransport } = transportsMod;
++const {
++  stagePanelBuild,
++  stagePanelJudging,
++  stagePanelCall1SendBack,
++  stagePanelJudgingCall2,
++  stagePanelCuring,
++} = stagesPanelMod;
++const { createLiveLlmTransport, expandSheetCompanionRefs } = transportsMod;
+ const { createNodeLongTimeoutFetch } = vercelAdapterMod;
+ 
+-const OUT_DIR = path.join(WORKSPACE, 'reports/weigh_first_d8_raw');
++const REPLAY_FILE = getArgValue(process.argv, '--replay');
++const OUT_DIR = REPLAY_FILE
++  ? fs.mkdtempSync(path.join(WORKSPACE, 'replay_'))
++  : path.join(WORKSPACE, 'reports/weigh_first_d8b_raw');
+ const DEFAULT_MAX_BUDGET_USD = 3.0;
+ 
+-type SlotKey = 'terra_r73' | 'sol_r73' | 'spark_r73' | 'spark_r77';
++type SlotKey = 'terra_r73_live' | 'terra_r73' | 'sol_r73' | 'spark_r73' | 'spark_r77';
+ 
+ interface SlotSpec {
+   slot: SlotKey;
+@@ -82,10 +149,12 @@
+   seat: 'chatgpt' | 'sol' | 'spark';
+   model: string;
+   fam: 'openai' | 'meta';
++  live?: boolean;
+ }
+ 
+ // Exact WALL-18105 order. Per-call S1 worst-case bounds are computed dynamically via estimateMaxCallUsd.
+ const SLOT_ORDER: SlotSpec[] = [
++  { slot: 'terra_r73_live', cpKey: 'ts73', seat: 'chatgpt', model: 'openai/gpt-6.1-terra', fam: 'openai', live: true },
+   { slot: 'terra_r73', cpKey: 'ts73', seat: 'chatgpt', model: 'openai/gpt-6.1-terra', fam: 'openai' },
+   { slot: 'sol_r73', cpKey: 'ts73', seat: 'sol', model: 'openai/gpt-6.1-sol', fam: 'openai' },
+   { slot: 'spark_r73', cpKey: 'ts73', seat: 'spark', model: 'meta/muse-spark-1.3', fam: 'meta' },
+@@ -234,6 +303,7 @@
+ }
+ 
+ function prepareSlotCheckpoint(spec: SlotSpec) {
++  applySwitches(spec.live === true);
+   const cpPath = path.join(WORKSPACE, `inputs/${spec.cpKey}/checkpoint.json`);
+   const raw = JSON.parse(fs.readFileSync(cpPath, 'utf8'));
+   const srcCp = raw.checkpoint || raw;
+@@ -247,7 +317,7 @@
+       judges_layers_rule: { enabled: true },
+       // Keep single-call test form clean for Runs 73 & 77 (6ec7bebc9 enforces MISSING_ITEM unconditionally).
+       bad_testimony_dashboard:
+-        spec.cpKey === 'ts77'
++        spec.live ? { ...RUN78_DASHBOARD } : spec.cpKey === 'ts77'
+           ? {
+               enabled: true,
+               partAEnabled: true,
+@@ -287,6 +357,14 @@
+     .join('\n');
+   const laidRowsByVerseCount = (builtMsgsText.match(/"laid_rows_by_verse"/g) || []).length;
+   const defenderLaidRowsCount = (builtMsgsText.match(/"defender_laid_rows"/g) || []).length;
++  if (spec.live) {
++    // Live words: nothing of weigh first may be in the request; the first call asks for the acknowledgment and the statement.
++    assert(!builtMsgsText.includes('WEIGH FIRST'), `${spec.slot}: weigh first text found with the switch OFF`);
++    assert.equal(laidRowsByVerseCount + defenderLaidRowsCount, 0, `${spec.slot}: weigh first rows found with the switch OFF`);
++    assert(builtMsgsText.includes('dashboard_acknowledgment'), `${spec.slot}: no acknowledgment asked in the first call`);
++    assert(builtMsgsText.includes('"statement"'), `${spec.slot}: no statement asked in the first call`);
++    return built;
++  }
+   const expectedDefenderLaidRows = spec.cpKey === 'ts73' ? 51 : 47;
+   assert.equal(
+     laidRowsByVerseCount,
+@@ -301,6 +379,60 @@
+   return built;
+ }
+ 
++/** C7: the engine checks a judge's quoted verses against `kjv_verses`; this reads the same rows from a file (md5 checked). */
++const KJV_ROWS = new Map<string, { book: string; chapter: number; verse: number; text: string }>();
++{
++  const buf = zlib.gunzipSync(fs.readFileSync(path.join(WORKSPACE, 'inputs/kjv_verses.json.gz')));
++  assert.equal(crypto.createHash('md5').update(buf).digest('hex'), KJV_FILE_MD5, 'kjv_verses.json.gz is not the exported table');
++  for (const [book, chapter, verse, text] of JSON.parse(buf.toString('utf8')) as Array<[string, number, number, string]>) {
++    KJV_ROWS.set(`${book} ${chapter}:${verse}`, { book, chapter, verse, text });
++  }
++}
++function readKjvRows(refs: Array<{ book: string; chapter: number; verse: number }>) {
++  return expandSheetCompanionRefs(refs)
++    .map((x: { book: string; chapter: number; verse: number }) => KJV_ROWS.get(`${x.book} ${x.chapter}:${x.verse}`))
++    .filter(Boolean);
++}
++
++/** C4: booked cost of every raw file already in the folder, except those of the slot being started (they are reused and counted there). */
++function bookedInFolder(exceptSlot: string | null): number {
++  if (!fs.existsSync(OUT_DIR)) return 0;
++  let sum = 0;
++  for (const f of fs.readdirSync(OUT_DIR)) {
++    if (!f.endsWith('.raw.json')) continue;
++    const d = JSON.parse(fs.readFileSync(path.join(OUT_DIR, f), 'utf8')) as { slot?: string; booked_usd?: unknown };
++    if (d.slot === exceptSlot) continue;
++    assert(typeof d.booked_usd === 'number' && Number.isFinite(d.booked_usd), `${f}: no booked cost`);
++    sum += d.booked_usd;
++  }
++  return Number(sum.toFixed(6));
++}
++
++/** C3: items of the checklist that carry a grade in the sheet as merged by the engine. Numbers only, no verdicts. */
++function sheetItems(cp: Record<string, any>) {
++  const j = (cp.panel_judgments || [])[0] || {};
++  const led = j.verdict_ledger || {};
++  const cl = cp.canonical_checklist || {};
++  const graded = (arr: any[], key: string) =>
++    new Set((arr || []).filter(x => String(x?.[key] ?? '').trim()).map(x => String(x.id).trim().toUpperCase())).size;
++  const got = {
++    links: graded(led.links, 'status'),
++    answer_checks: graded(led.answer_checks, 'grade'),
++    collisions: graded(led.collisions, 'grade'),
++  };
++  const want = {
++    links: (cl.defender_links || []).length + (cl.challenger_links || []).length,
++    answer_checks: (cl.pressed_verses || []).length,
++    collisions: (cl.collisions || []).length,
++  };
++  return {
++    got,
++    want,
++    whole: want.links > 0 && (['links', 'answer_checks', 'collisions'] as const).every(k => got[k] === want[k]),
++    removed: j.removed === true,
++  };
++}
++
+ function checkUpfrontBudget(totalSpentUsd: number, nextCallMaxUsd: number, capUsd: number) {
+   const projectedUsd = Number((totalSpentUsd + nextCallMaxUsd).toFixed(6));
+   return { allowed: projectedUsd <= capUsd, totalSpentUsd, nextCallMaxUsd, projectedUsd, capUsd };
+@@ -405,8 +537,20 @@
+   const isPreflightOnly = process.argv.includes('--preflight-only');
+   assert(!(isLive && isPreflightOnly), 'Cannot combine --live and --preflight-only.');
+   const maxBudgetUsd = Number(getArgValue(process.argv, '--cap') || DEFAULT_MAX_BUDGET_USD);
+-  const priorSpentUsd = Number(getArgValue(process.argv, '--prior-spent') || 0);
+   const onlySlot = getArgValue(process.argv, '--only') as SlotKey | null;
++  const priorSpentUsd = REPLAY_FILE ? 0 : Number((PRIOR_TEST_USD + bookedInFolder(onlySlot)).toFixed(6));
++  const countPost = getArgValue(process.argv, '--count-post');
++  assert(!(REPLAY_FILE && (isLive || isPreflightOnly)), 'Cannot combine --replay with --live or --preflight-only.');
++  assert(!REPLAY_FILE || onlySlot, '--replay needs --only <slot>.');
++  if (isLive) {
++    assert(maxBudgetUsd <= DEFAULT_MAX_BUDGET_USD, 'The operator allowed $3.00 in all.');
++    assert(onlySlot, 'A live start takes one slot: --only <slot> (C3).');
++    assert(onlySlot !== 'terra_r73', 'terra_r73 is done (14ef8f7a7) and is not run again (C2).');
++    assert(EXPECTED_SHA, 'A live start names the graded commit: --expected-sha <sha>.');
++    if (onlySlot === 'spark_r73' || onlySlot === 'spark_r77') {
++      assert(/^\d{5}$/.test(String(countPost || '')), `${onlySlot} needs --count-post <WALL id> (C3).`);
++    }
++  }
+   assert(Number.isFinite(maxBudgetUsd) && maxBudgetUsd > 0, 'Invalid --cap');
+   assert(Number.isFinite(priorSpentUsd) && priorSpentUsd >= 0, 'Invalid --prior-spent');
+ 
+@@ -416,9 +560,14 @@
+   assert(selected.length > 0, `Unknown --only slot: ${String(onlySlot)}`);
+ 
+   // Dry-run rebuild + upfront guard self-tests across all selected slots.
++  const dumpDir = getArgValue(process.argv, '--dump-prompts');
+   const builtChecks = selected.map(spec => {
+     const cp = prepareSlotCheckpoint(spec);
+     const msgs = cp.panel_prompts?.[0]?.messages || [];
++    if (dumpDir) {
++      fs.mkdirSync(dumpDir, { recursive: true });
++      fs.writeFileSync(path.join(dumpDir, `${spec.slot}.json`), JSON.stringify(msgs, null, 1), 'utf8');
++    }
+     const sys = String(msgs.find((m: { role: string }) => m.role === 'system')?.content || '');
+     const msgsText = msgs.map((m: { content?: unknown }) => String(m?.content || '')).join('\n');
+     const maxTokens = Number(cp.seats?.judges?.[0]?.max_tokens || 64_000);
+@@ -434,6 +583,10 @@
+       sys_bytes: Buffer.byteLength(sys, 'utf8'),
+       max_tokens: maxTokens,
+       has_weigh_first_text: hasWeighFirst,
++      messages_sha256_16: sha256_16(JSON.stringify(msgs)),
++      switches: spec.live ? LIVE_SWITCHES : DRAFT8_SWITCHES,
++      dashboard_settings: spec.live ? RUN78_DASHBOARD : cp.request?.bad_testimony_dashboard,
++      ...(spec.live ? { limit: 'Run 73 is older than the dashboard: no positions page and no entries are served.' } : {}),
+       laid_rows_by_verse_count: (msgsText.match(/"laid_rows_by_verse"/g) || []).length,
+       defender_laid_rows_count: (msgsText.match(/"defender_laid_rows"/g) || []).length,
+       s1_max_1st_usd: s1Max1st,
+@@ -455,14 +608,10 @@
+   );
+ 
+   const manifest = {
+-    mode: isPreflightOnly ? 'PREFLIGHT_ONLY' : isLive ? 'LIVE' : 'DRY_RUN',
++    mode: isPreflightOnly ? 'PREFLIGHT_ONLY' : isLive ? 'LIVE' : REPLAY_FILE ? 'REPLAY' : 'DRY_RUN',
++    count_post: countPost,
+     wt_root: WT_ROOT,
+     engine_sha: ENGINE_SHA,
+-    switches: {
+-      JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true',
+-      JUDGES_LAYERS_RULE_ENABLED: 'true',
+-      OVERRIDE_KEYSTONE_FACT_ENABLED: 'false',
+-    },
+     cap_usd: maxBudgetUsd,
+     prior_spent_usd: priorSpentUsd,
+     selected_order: selected.map(s => s.slot),
+@@ -481,15 +630,15 @@
+     paid_calls_made: 0,
+   };
+ 
+-  if (!isLive && !isPreflightOnly) {
++  if (!isLive && !isPreflightOnly && !REPLAY_FILE) {
+     console.log(JSON.stringify(manifest, null, 2));
+     return;
+   }
+ 
+-  const keys = resolveApiKeys();
++  const keys = REPLAY_FILE ? { openaiKey: '', openaiUrl: '', metaKey: '', metaUrl: '' } : resolveApiKeys();
+   const needOpenAi = selected.some(s => s.fam === 'openai');
+   const needMeta = selected.some(s => s.fam === 'meta');
+-  const preflight = await Promise.all([
++  const preflight = REPLAY_FILE ? [] : await Promise.all([
+     ...(needOpenAi ? [preflightProvider('openai', keys.openaiKey, keys.openaiUrl)] : []),
+     ...(needMeta ? [preflightProvider('meta', keys.metaKey, keys.metaUrl)] : []),
+   ]);
+@@ -500,7 +649,16 @@
+   }
+ 
+   fs.mkdirSync(OUT_DIR, { recursive: true });
+-  const rawTransport = buildLiveTransport(keys, createNodeLongTimeoutFetch());
++  // C5: stored replies in order; the last one is not repeated, so a call too many is an error.
++  const replayTexts: string[] = REPLAY_FILE ? JSON.parse(fs.readFileSync(REPLAY_FILE, 'utf8')) : [];
++  const rawTransport = REPLAY_FILE
++    ? {
++        async call(_req: Record<string, unknown>) {
++          assert(replayTexts.length > 0, 'REPLAY: the engine asked for one more reply than the file holds');
++          return { text: String(replayTexts.shift()), prompt_tokens: 1, completion_tokens: 1, finish_reason: 'stop' };
++        },
++      }
++    : buildLiveTransport(keys, createNodeLongTimeoutFetch());
+ 
+   const state = {
+     runSpentUsd: 0,
+@@ -523,6 +681,7 @@
+           assertNoReasoningKeys(req, `llm.call(${String(req.stage || '?')})`);
+           const stage = String(req.stage || 'UNKNOWN').replace(/[^A-Za-z0-9_.-]/g, '_');
+           const reqMaxTokens = Number(req.max_tokens || 64_000);
++          if (spec.live) assert(!JSON.stringify(req.messages || []).includes('WEIGH FIRST'), `${spec.slot}: weigh first text in a request`);
+           // S1 (W4 WALL-18131/18143): price the call at full req.max_tokens (not a lower estimate).
+           const nextMax = estimateMaxCallUsd(spec.model, req.messages, reqMaxTokens);
+           const seq = ++slotSeq;
+@@ -530,6 +689,7 @@
+           const tag = `wfd8_${spec.slot}_${String(seq).padStart(2, '0')}_${stage}`;
+           const rawFile = path.join(OUT_DIR, `${tag}.raw.json`);
+ 
++          if (dumpDir) fs.writeFileSync(path.join(dumpDir, `${tag}.json`), JSON.stringify(req.messages || [], null, 1), 'utf8');
+           // S3 (W4 WALL-18131/18143): never re-call or overwrite an existing paid raw file; count its cost as spent.
+           if (fs.existsSync(rawFile)) {
+             const existing = JSON.parse(fs.readFileSync(rawFile, 'utf8')) as Record<string, unknown>;
+@@ -703,18 +863,30 @@
+           return res;
+         },
+       },
+-      db: { async readVersesByRefs() { return []; } },
++      db: { async readVersesByRefs(refs: Array<{ book: string; chapter: number; verse: number }>) { return readKjvRows(refs); } },
+     };
+ 
+     try {
+       let cp = prepareSlotCheckpoint(spec);
+       const trace = ['PANEL_BUILD', 'PANEL_JUDGING'];
+       cp = await stagePanelJudging(cp, transports);
+-      if (cp.stage_cursor === 'PANEL_CURING') {
+-        trace.push('PANEL_CURING');
+-        cp = await stagePanelCuring(cp, transports);
++      // C1: the live stages of one judge, in the order of orchestrator/runner.ts, up to the end of the send-back.
++      for (let step = 0; step < 6; step++) {
++        const cur = String(cp.stage_cursor);
++        if (cur === 'PANEL_CALL1_SENDBACK') cp = await stagePanelCall1SendBack(cp, transports);
++        else if (cur === 'PANEL_JUDGING_CALL2') cp = await stagePanelJudgingCall2(cp, transports);
++        else if (cur === 'PANEL_CURING') cp = await stagePanelCuring(cp, transports);
++        else break;
++        trace.push(cur);
++        if (cur === 'PANEL_CURING') break;
+       }
+-      slotsExecuted.push({ slot: spec.slot, cursor_trace: trace, final_cursor: cp.stage_cursor });
++      slotsExecuted.push({
++        slot: spec.slot,
++        cursor_trace: trace,
++        final_cursor: cp.stage_cursor,
++        engine_error: cp.error ?? null,
++        sheet_items: sheetItems(cp),
++      });
+     } catch (err) {
+       runError = err instanceof Error ? err.message : String(err);
+       slotsExecuted.push({ slot: spec.slot, error: runError });
+@@ -724,11 +896,11 @@
+ 
+   const summary = {
+     ...manifest,
+-    mode: 'LIVE',
++    mode: REPLAY_FILE ? 'REPLAY' : 'LIVE',
+     preflight,
+     slots_executed: slotsExecuted,
+     total_calls: state.calls.length,
+-    paid_calls_made: state.calls.length,
++    paid_calls_made: REPLAY_FILE ? 0 : state.calls.length,
+     run_spent_usd: state.runSpentUsd,
+     cumulative_usd: Number((priorSpentUsd + state.runSpentUsd).toFixed(6)),
+     aborted_reason: state.fatalAbort,

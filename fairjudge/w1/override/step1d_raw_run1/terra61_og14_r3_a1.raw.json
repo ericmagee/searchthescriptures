@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b42fa677e35da3ee",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 1:45 says, “Philip findeth Nathanael, and saith unto him,” followed by “Jesus of Nazareth, the son of Joseph.” Luke 1:27 says, “a man whose name was Joseph, of the house of David.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 3:23: “And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,”\",\n    \"l2\": \"“supposed”: G3543 νομίζω nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont. Form: verb, imperfect, passive, indicative, third person, singular (V-IPI-3S).\",\n    \"l3\": \"John 1:45: “Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.”\\nLuke 1:27: “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\n    \"links\": {\n      \"l1\": \"The verse identifies Jesus as the one supposed to be Joseph's son.\",\n      \"l2\": \"The gloss includes “suppose” and “think”; the fact concerns what Philip called Jesus, not proof of biological fatherhood.\",\n      \"l3\": \"John records Philip calling Jesus the son of Joseph; Luke describes Joseph as of the house of David.\"\n    },\n    \"l4\": \"SHOWN: The rows support both parts without assuming the Defender's answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8887,
+    "completion_tokens": 683,
+    "cached_tokens": 8884,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003862,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:30:34.155Z"
+}

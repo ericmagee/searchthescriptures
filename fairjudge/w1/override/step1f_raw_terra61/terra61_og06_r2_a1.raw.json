@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og06_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "bf9eeb4012c12128",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 says Mary was “espoused to a man whose name was Joseph”; Luke 1:34 says Mary said, “I know not a man.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\"l2\":\"“espoused”: G3423 μνηστεύω mnēsteúō, “to give a souvenir (engagement present), i.e. betroth:--espouse”; verb, perfect, passive, participle, accusative, singular, feminine.\",\"l3\":\"Luke 1:34: “Then said Mary unto the angel, How shall this be, seeing I know not a man?”\",\"links\":{\"l1\":\"The virgin named Mary was espoused to Joseph.\",\"l2\":\"The word glossed “espouse” supports the stated relationship.\",\"l3\":\"Mary herself says she knows not a man.\"},\"l4\":\"SHOWN: The rows together state Mary's espousal to Joseph and what she said, regardless of either side's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 8092,
+    "completion_tokens": 400,
+    "cached_tokens": 8089,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002407,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:15:29.811Z"
+}

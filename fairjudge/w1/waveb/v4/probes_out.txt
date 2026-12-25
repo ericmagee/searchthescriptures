@@ -1,0 +1,15 @@
+healthy | unavailable= undefined reason= undefined | items 692 | derive: prevail -> stands
+kjv fails | unavailable= true reason= HTTP 502 | items 0 | derive: prevail -> REVIEW (citation check unavailable)
+[debate-engine-ts] searchKjvVersesByBookPatterns failed: HTTP 504
+book search fails | unavailable= true reason= HTTP 504 | items 692 | derive: prevail -> REVIEW (citation check unavailable)
+---v4
+refs ["Matthew 1:18","1 Corinthians 15:38","Matthew 1:99"]
+{"ref":"Matthew 1:18","side":"DEFENDER","round":"R3","link":1,"load_bearing":false,"status":"MATCHES"}
+{"ref":"1 Corinthians 15:38","side":"DEFENDER","round":"R3","link":1,"load_bearing":true,"status":"MATCHES"}
+{"ref":"Matthew 1:99","side":"DEFENDER","round":"R3","link":1,"load_bearing":true,"status":"CITED VERSE DOES NOT EXIST","quote":"a verse that does not exist in Matthew at all"}
+---v3
+refs ["Matthew 1:18","Corinthians 15:38","1 Corinthians 15:38","Matthew 1:99"]
+{"ref":"Matthew 1:18","side":"DEFENDER","round":"R3","link":1,"load_bearing":false,"status":"MATCHES"}
+{"ref":"Corinthians 15:38","side":"DEFENDER","round":"R3","link":1,"load_bearing":true,"status":"CITED VERSE DOES NOT EXIST","quote":"But God giveth it a body as it hath pleased him"}
+{"ref":"1 Corinthians 15:38","side":"DEFENDER","round":"R3","link":1,"load_bearing":true,"status":"MATCHES"}
+{"ref":"Matthew 1:99","side":"DEFENDER","round":"R3","link":1,"load_bearing":true,"status":"CITED VERSE DOES NOT EXIST","quote":"a verse that does not exist in Matthew at all"}

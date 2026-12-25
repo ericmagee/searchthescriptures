@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og25_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d840f0dbfb626936",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"NONE — the decision does not turn on a word of the verse.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Hebrews 7:14 is the verse the line explicitly does not grant.\",\"l2\":\"No verse-word gloss is needed to read the line's refusal.\",\"l3\":\"No other row is needed to read the line.\"},\"l4\":\"SHOWN: The whole line says it does not grant Hebrews 7:14 and does not elsewhere grant it.\"}}",
+  "usage": {
+    "prompt_tokens": 5280,
+    "completion_tokens": 297,
+    "cached_tokens": 5277,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001752,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:35:39.838Z"
+}

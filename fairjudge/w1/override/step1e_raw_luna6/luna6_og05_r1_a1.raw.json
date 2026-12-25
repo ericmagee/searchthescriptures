@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og05_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "f79b15d498bb32de",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"“knew” — G1097 γινώσκω: “know” (also allow, be aware of, feel, perceive, understand).\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says, “I grant Matthew 1:25 as written,” so it affirms the verse.\",\"l2\":\"“Knew” is the word the line grants; the line disputes what came before, not this verse’s statement.\",\"l3\":\"No other row is needed for the LINE ground.\"},\"l4\":\"NOT SHOWN: the line expressly grants the verse and disputes something else.\"}}",
+  "usage": {
+    "prompt_tokens": 4926,
+    "completion_tokens": 693,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000839,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:51:09.314Z"
+}

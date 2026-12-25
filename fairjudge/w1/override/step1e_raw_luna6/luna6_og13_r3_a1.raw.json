@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og13_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "7635387185166821",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Challenger's own answer: Christ's Davidic descent according to the flesh came through Mary.\",\"other\":\"NO LONGER LEADS — Acts 2:30 says Christ would be raised “of the fruit of his loins, according to the flesh”; Matthew 1:18 says Mary was “with child of the Holy Ghost.” Neither row says that the Davidic descent came through Mary.\",\"part\":\"that Mary is of the house of David\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"“loins” — G3751 ὀσφῦς osphŷs: the loin (externally), i.e. the hip; internally (by extension) procreative power.\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Acts 2:30 gives Christ's fleshly descent from David's loins, but does not identify Mary as the route of that descent.\",\"l2\":\"“Loins” concerns procreative descent or power; it does not identify Mary or establish her Davidic ancestry.\",\"l3\":\"These rows speak of a woman, Mary's womb, and Mary's conception, but none states that Mary is of David's house.\"},\"l4\":\"NOT SHOWN: no row links Christ's Davidic descent to Mary without the Challenger's own answer.\"}}",
+  "usage": {
+    "prompt_tokens": 13086,
+    "completion_tokens": 1935,
+    "cached_tokens": 13083,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001033,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:57:30.099Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og11_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "730877ae2f9f6281",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\n    \"l2\": \"father — G3962 πατήρ patḗr: a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Form: noun, nominative, singular, masculine. Its sense does not decide whether the entered line affirms the verse.\",\n    \"l3\": \"NONE\",\n    \"links\": {\n      \"l1\": \"The whole entered line reports the Defender's use of Luke 2:48 and expressly declines to grant it: \\\"I do not grant Luke 2:48 at this link. I quoted it only to state what the Defender rests on, and I rest nothing on it here.\\\"\",\n      \"l2\": \"Neither the word \\\"father\\\" nor its supplied range overrides the line's explicit non-affirmation. No interpretation of fatherhood is needed for this LINE ground.\",\n      \"l3\": \"No other supporting row is supplied. The LINE ground is established by the entered line's own words, not by an inference about Mary's meaning.\"\n    },\n    \"l4\": \"SHOWN: The line only reports the Defender's use and explicitly does not grant the verse; it nowhere also grants it.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5902,
+    "completion_tokens": 431,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.016114,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:53:47.712Z"
+}

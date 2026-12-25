@@ -1,0 +1,10 @@
+JSON   new form: L1 line, L3 second line, both links                  true
+JSON   new form: L1 line, L3 verse, both links                        true
+JSON   ONE line only, in L1                                           true
+JSON   L1 bare NO VERSE, one line in L3                               true
+JSON   same line in L1 and L3                                         true
+GRANTS new form, labelled links                                       true
+GRANTS ONE line only, in L1                                           true
+GRANTS verse and L3 verse, ONE sentence for all links                 true
+GRANTS verse and L3 verse, link of L1 only                            true
+GRANTS links read by the shared reader: {"l1":"Its words grant the point.","l3":"It is the claim that is granted."}

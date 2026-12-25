@@ -1,0 +1,30 @@
+{
+  "tag": "sheet_terra_03_PANEL_CALL1_SENDBACK_V2",
+  "seq": 3,
+  "slot": "terra",
+  "cp_key": "ts73",
+  "stage": "PANEL_CALL1_SENDBACK_V2",
+  "seat": "chatgpt",
+  "model": "openai/gpt-6.1-terra",
+  "max_tokens": 64000,
+  "next_call_max_usd": 0.547075,
+  "booked_usd": 0.013816,
+  "cost_source": "rate_table",
+  "projected_total_usd": 0.790634,
+  "messages_sha256_16": "0fb22bc7c9adc734",
+  "messages_bytes": 598939,
+  "usage": {
+    "model_key": "gpt-6.1-terra",
+    "prompt_tokens_total": 177614,
+    "uncached_input_tokens": 1990,
+    "cache_read_tokens": 175624,
+    "output_tokens": 609,
+    "reasoning_tokens": 166,
+    "elapsed_ms": 8266,
+    "finish_reason": "stop",
+    "cost_usd": 0.013816
+  },
+  "cumulative_usd": 0.257375,
+  "raw_text": "{\n  \"violation_answers\": [\n    {\n      \"num\": 1,\n      \"answer\": \"CORRECTED\",\n      \"words\": \"I keep the weakest point and correct its passed_over field: 27, 28: no concession; 29: reasserted; 30: distinct uses of 'of'; 32: chosen; 33: less central; 34: conception footing. For 29, [DR3] says: \\\"My [DR1] sentence stands word for word: \\\"Joseph's stated part is to name the child, and by that he owns him in his house.\\\"\\\" For 33, [DR3] says: \\\"That fits a man who took the child to be another's.\\\" For 34, [DR3] says: \\\"the conception verses show that it does so for begetting at 3:23.\\\"\",\n      \"layers\": {\n        \"l1\": \"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n        \"l2\": \"sperma (G4690), genitive singular neuter: something sown, seed, including male sperm; offspring; figuratively a remnant kept for planting.\",\n        \"l3\": \"Galatians 4:4 \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"; Genesis 46:7 \\\"His sons, and his sons' sons with him, his daughters, and his sons' daughters, and all his seed brought he with him into Egypt.\\\"\",\n        \"links\": {\n          \"l1\": \"Christ is called David's seed according to the flesh.\",\n          \"l3\": \"The Son is made of a woman, and Jacob's seed includes daughters.\"\n        },\n        \"l4\": \"These layers do not independently select Mary as the Davidic route over the disputed paternal route.\"\n      }\n    }\n  ],\n  \"dashboard_acknowledgment\": [],\n  \"statement\": []\n}",
+  "at": "2026-12-25T02:53:43.746Z"
+}

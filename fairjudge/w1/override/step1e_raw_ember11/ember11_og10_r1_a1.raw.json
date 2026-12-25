@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og10_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "5802d540825d8ff8",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'before they came together, she was found with child of the Holy Ghost' (Matthew 1:18) and 'made of a woman' (Galatians 4:4) leave Mary's flesh-source role in the rows' own words even if Joseph's fatherhood is supposed for gaps.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs — loins: 'the loin; internally (by extension) procreative power'\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"Acts 2:30 requires Christ according to the flesh of the fruit of David's loins: bodily Davidic descent.\",\"l2\":\"Loins as procreative power makes the descent bodily, not merely legal.\",\"l3\":\"Matthew 1:18, Matthew 1:23 and Galatians 4:4 make Mary the sole human source of Christ's flesh, before Joseph came together.\"},\"l4\":\"SHOWN: Acts Davidic flesh + Mary sole mother before Joseph together entail Mary Davidic, needing no side answer.\"}}",
+  "usage": {
+    "prompt_tokens": 13489,
+    "completion_tokens": 10543,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00447,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:25:19.949Z"
+}

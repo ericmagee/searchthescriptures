@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og19_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0ca0028741c924be",
+  "raw_text": "{\"names\":\"Abram (Genesis 12:1) and Abraham (Genesis 22:1–2): H85 identifies Abraham as the later name of Abram. Genesis 12:1 and READ WITH IT: man who begot him NONE; mother NONE; wife Sarai (Genesis 12:5); child NONE. Genesis 22:2 and READ WITH IT: man who begot him NONE; mother NONE; wife NONE; child Isaac (Genesis 22:2). ONE PERSON.\",\"answer\":\"NOT SHOWN\",\"needs\":\"The side's answer that no law was given before Moses and that before Sinai God spoke single commands to single men, plus the identification of these examples as accounting for the commandments Abraham kept.\",\"other\":\"NO LONGER LEADS. Genesis 12:1 says, \\\"Get thee out of thy country\\\"; Genesis 22:2 says, \\\"Take now thy son, thine only [son] Isaac\\\". Neither says these examples account for all the commandments Abraham kept or exclude standing law.\",\"part\":\"were spoken to him alone and were no standing law\",\"layers\":{\"l1\":\"Genesis 12:1: \\\"Now the LORD had said unto Abram, Get thee out of thy country, and from thy kindred, and from thy father's house, unto a land that I will shew thee:\\\"\",\"l2\":\"\\\"Get\\\" — H1980 הָלַךְ hâlak: akin to יָלַךְ; a primitive root; to walk (in a great variety of applications, literally and figuratively); (all) along, apace, behave (self), come, (on) continually, be conversant, depart, [phrase] be eased, enter, exercise (self), [phrase] follow, forth, forward, get, go (about, abroad, along, away, forward, on, out, up and down), [phrase] greater, grow, be wont to haunt, lead, march, [idiom] more and more, move (self), needs, on, pass (away), be at the point, quite, run (along), [phrase] send, speedily, spread, still, surely, [idiom] tale-bearer, [phrase] travel(-ler), walk (abroad, on, to and fro, up and down, to places), wander, wax, (way-) faring man, [idiom] be weak, whirl. Form: verb, Qal, imperative, second person, masculine, singular (HVqv2ms).\",\"l3\":\"Genesis 22:2: \\\"And he said, Take now thy son, thine only [son] Isaac, whom thou lovest, and get thee into the land of Moriah; and offer him there for a burnt offering upon one of the mountains which I will tell thee of.\\\"\",\"links\":{\"l1\":\"The LORD directs Abram to leave for a land he will show him; the row does not say this accounts for all the commandments Abraham kept.\",\"l2\":\"The imperative form supports a direction addressed to Abram, but neither its form nor its gloss excludes standing law.\",\"l3\":\"This is another particular direction; it does not say the commandments Abraham kept were all of this kind or that there was no standing law.\"},\"l4\":\"NOT SHOWN: two particular commands do not establish exclusivity or the absence of standing law.\"}}",
+  "usage": {
+    "prompt_tokens": 10956,
+    "completion_tokens": 1588,
+    "cached_tokens": 10953,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008491,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:45:18.539Z"
+}

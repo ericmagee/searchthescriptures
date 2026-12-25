@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "8a32285013962382",
+  "raw_text": "{\n  \"names\": \"NO NAME JOINED\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The side's answer that Christ had no biological father, to exclude a paternal source of his flesh.\",\n  \"other\": \"NO LONGER LEADS. Galatians 4:4 says 'made of a woman'; Luke 1:35 says 'that holy thing which shall be born of thee'. Neither excludes a biological father.\",\n  \"part\": \"alone\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"woman: G1135 γυνή gynḗ, noun, genitive, singular, feminine (N-GSF). 'probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman.'\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"links\": {\n      \"l1\": \"The Son was made of a woman, but the verse does not say of a woman alone.\",\n      \"l2\": \"The word identifies a woman; its gloss does not exclude a biological father.\",\n      \"l3\": \"The angel says the holy thing shall be born of her and describes the Holy Ghost coming upon her, but does not exclude a biological father.\"\n    },\n    \"l4\": \"NOT SHOWN: the rows support birth of Mary, but do not establish that his flesh came of her alone.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11571,
+    "completion_tokens": 568,
+    "cached_tokens": 11568,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003421,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:48:43.623Z"
+}

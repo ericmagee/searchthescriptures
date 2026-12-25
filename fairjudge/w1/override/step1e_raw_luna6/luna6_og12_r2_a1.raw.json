@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og12_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "be2ea0bca79aa4d1",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"“made of a woman” — G1135 γυνή: “a woman; specially, a wife.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line quotes this verse but explicitly says it does not grant it.\",\"l2\":\"“That is the Challenger's sentence and not mine” and “I do not grant Galatians 4:4 at this link” identify the quotation as reported use, not affirmation.\",\"l3\":\"No other row is supplied or needed to decide whether this line affirms the verse.\"},\"l4\":\"SHOWN: the line reports the verse's use and expressly disclaims granting or relying on it.\"}}",
+  "usage": {
+    "prompt_tokens": 5173,
+    "completion_tokens": 870,
+    "cached_tokens": 5170,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000461,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:56:25.476Z"
+}

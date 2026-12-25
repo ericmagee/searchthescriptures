@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og29_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "5acb29a8c9af714b",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"l2\":\"G3624 οἶκος oîkos: of uncertain affinity; a dwelling (more or less extensive, literal or figurative); by implication, a family (more or less related, literally or figuratively):--home, house(-hold), temple. Luke 2:4: noun, genitive, singular, masculine (N-GSM) [οἶκος oikou]\",\"l3\":\"Luke 2:5: \\\"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\\\"\",\"links\":{\"l1\":\"The line reports the Defender's citation but also says, \\\"I grant Luke 2:4 as written.\\\"\",\"l2\":\"The gloss concerns the verse's word for house; it does not change the line's express grant of the verse.\",\"l3\":\"The next verse supplies context about Mary and the child but does not undo the express grant.\"},\"l4\":\"NOT SHOWN: The line grants the verse as written while disputing what it gives about the child.\"}}",
+  "usage": {
+    "prompt_tokens": 6132,
+    "completion_tokens": 422,
+    "cached_tokens": 6129,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002419,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:07:18.255Z"
+}

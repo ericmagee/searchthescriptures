@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og15_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "34f9c4097dd04d43",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Matthew 1:18 says \\\"before they came together, she was found with child\\\"; Matthew 1:25 says \\\"knew her not till she had brought forth her firstborn son.\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"\\\"father\\\" — G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Noun, nominative, singular, masculine (N-NSM).\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\\nMatthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"links\":{\"l1\":\"The verse reports his mother's words, including \\\"thy father and I.\\\"\",\"l2\":\"The supplied range for \\\"father\\\" includes literal and figurative uses; it does not negate the stated events.\",\"l3\":\"Matthew 1:18 states the first part of the fact; Matthew 1:25 states the second.\"},\"l4\":\"SHOWN: Both parts are stated in the rows, even when the other side's answer is supposed.\"}}",
+  "usage": {
+    "prompt_tokens": 10540,
+    "completion_tokens": 564,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.01336,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:30:42.193Z"
+}

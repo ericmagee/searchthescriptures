@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og31_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "a82f610ff5936b8f",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"Methuselah lived after he begat Lamech seven hundred eighty and two years\\\"; \\\"Lamech lived an hundred eighty and two years, and begat a son\\\"; \\\"he called his name Noah\\\"; \\\"Noah was five hundred years old\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 5:27: \\\"And all the days of Methuselah were nine hundred sixty and nine years: and he died.\\\"\",\"l2\":\"died - H4191 מוּת mûwth: to die (literally or figuratively); causatively, to kill\",\"l3\":\"Genesis 5:26: \\\"And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]\\\" Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\" Genesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\" Genesis 5:32: \\\"And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.\\\"\",\"links\":{\"l1\":\"Genesis 5:27 states total lifespan ending in death, not death before Noah was 500.\",\"l2\":\"'died' marks the end after the counted days; it does not itself place that end at Noah age 500.\",\"l3\":\"182 to Noah's birth plus 500 = 682 years after Lamech, within Methuselah's 782 years lived after Lamech.\"},\"l4\":\"SHOWN: 182+500=682 < 782 years lived after Lamech, so alive at Noah 500; no side answer assumed.\"}}",
+  "usage": {
+    "prompt_tokens": 10509,
+    "completion_tokens": 6499,
+    "cached_tokens": 10484,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002297,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:48:56.784Z"
+}

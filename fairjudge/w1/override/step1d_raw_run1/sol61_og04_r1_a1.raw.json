@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og04_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "e61c4d412727e253",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:36 says \\\"thy cousin Elisabeth\\\"; Luke 1:5 says \\\"his wife [was] of the daughters of Aaron, and her name [was] Elisabeth\\\". These relationships remain stated when the other side's answer is supposed.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"l2\": \"\\\"Mary\\\": G3137 Μαρία María: of Hebrew origin (מִרְיָם); Maria or Mariam (i.e. Mirjam), the name of six Christian females:-- Mary. Form: proper noun, indeclinable (N-PRI).\",\n    \"l3\": \"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\"\\nLuke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\n    \"links\": {\n      \"l1\": \"Names the virgin Mary; the supplied speaking context identifies her as the person addressed by \\\"thy\\\" in Luke 1:36.\",\n      \"l2\": \"The supplied name gloss identifies Mary without adding any claim about her ancestry or Christ's biological father.\",\n      \"l3\": \"Luke 1:36 identifies Elisabeth as Mary's cousin; Luke 1:5 identifies Elisabeth as of Aaron's daughters. Together they establish the whole fact independently of either topic answer.\"\n    },\n    \"l4\": \"SHOWN: The named Mary in L1 and the cousin and ancestry statements in L3 establish the fact without either topic answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9524,
+    "completion_tokens": 587,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.024918,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:50:26.804Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og12_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "eb0b3ad03d383dfe",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"woman — G1135 γυνή gynḗ: a woman; specially, a wife; noun, genitive, singular, feminine.\",\"l3\":\"Galatians 4:3: \\\"Even so we, when we were children, were in bondage under the elements of the world: [elements: or, rudiments]\\\"\",\"links\":{\"l1\":\"The line identifies this verse as the one the Challenger lays; it does not grant it.\",\"l2\":\"The gloss of “woman” does not change the line's explicit refusal to grant the verse at this link.\",\"l3\":\"The preceding verse supplies context but does not make the line affirm Galatians 4:4.\"},\"l4\":\"SHOWN: The line reports the Challenger's use and explicitly does not grant the verse at this link.\"}}",
+  "usage": {
+    "prompt_tokens": 5208,
+    "completion_tokens": 388,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007148,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:17:38.358Z"
+}

@@ -1,0 +1,1158 @@
+diff --git a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+index cb84972..2a6508d 100644
+--- a/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts
+@@ -6812,10 +6812,10 @@ function expectedGradesForWeakestFault(
+ }
+ 
+ const KEEP_OR_STAND_POINT_RE =
+-  /\b(?:i\s+keep|keep(?:ing)?\s+my\s+point|my\s+point\s+stands|point\s+stands|point\s+still\s+stands|still\s+stands|stands?\s+as\s+written|i\s+stand\s+by|stand\s+by\s+my\s+point|not\s+taken\s+back|do\s+not\s+take\s+back|don't\s+take\s+back|cannot\s+take\s+back|i\s+maintain|maintain\s+my\s+point)\b/i;
++  /\b(?:(?:i\s+)?(?:keep(?:ing)?|maintain|stand\s+by)\s+(?:it|(?:my|this|the)\s+(?:\w+\s+)?(?:point|statement|finding))|(?:point|statement|finding)\s+(?:still\s+)?stands|not\s+taken\s+back|(?:do\s+not|don't|cannot|can't|will\s+not|won't|nothing\s+to)\s+(?:take|withdraw|retract)(?:\s+(?:it|my\s+point|this\s+point|the\s+point))?(?:\s+back)?|missed\s+no(?:thing|\s+(?:words|line)))\b/i;
+ 
+ const EXPLICIT_TAKEBACK_PHRASE_RE =
+-  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s+(?:quote|line|words|passage|text|statement|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
++  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s*:?\s*(?:\[|(?:the\s+)?(?:quote|line|words|passage|text|statement)|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
+ 
+ /**
+  * M-2 + Rev 2 #9: extracts a taken-back quote from a Call 2 `statement_answers` entry, supporting
+@@ -6823,6 +6823,26 @@ const EXPLICIT_TAKEBACK_PHRASE_RE =
+  * Rejects keep/stand phrasing (e.g. `"My point stands. [CR1] \"...\""`) on ALL fields and requires
+  * explicit take-back phrasing when falling back to `l4`/`l1`.
+  */
++/** The judge's own words with every quoted span taken out, so a word of the record is not read as the judge's. */
++function outsideQuotes(s: string): string {
++  return String(s || '').replace(/["\u201C][^"\u201D]*["\u201D]/g, ' ');
++}
++
++/** S4: a point is taken back only by quoting the words of the record, with the round tag. */
++export function takenBackWordsQuoteRecord(
++  words: string | null | undefined,
++  rounds?: Record<string, string | null | undefined>,
++): boolean {
++  const s = String(words || '');
++  if (KEEP_OR_STAND_POINT_RE.test(outsideQuotes(s))) return false;
++  for (const m of s.matchAll(/\[(CR[1-4]|DR[1-4])\]\s*["\u201C]([^"\u201D]{8,})["\u201D]/gi)) {
++    const r = normalizeOverlapText(String(rounds?.[m[1].toUpperCase()] || ''));
++    const q = normalizeOverlapText(m[2]);
++    if (r && q && r.includes(q)) return true;
++  }
++  return false;
++}
++
+ export function extractTakenBackQuoteFromStatementAnswer(
+   sa: JudgeStatementAnswer | undefined,
+   rounds?: Record<string, string | null | undefined>,
+@@ -6830,13 +6850,13 @@ export function extractTakenBackQuoteFromStatementAnswer(
+   if (!sa) return null;
+   const l4Text = String(sa.layers?.l4 || '').trim();
+   const l1Text = String(sa.layers?.l1 || '').trim();
+-  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(l4Text) || KEEP_OR_STAND_POINT_RE.test(l1Text);
++  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(outsideQuotes(l4Text)) || KEEP_OR_STAND_POINT_RE.test(outsideQuotes(l1Text));
+   const anyExplicitTakeBack =
+     EXPLICIT_TAKEBACK_PHRASE_RE.test(l4Text) || EXPLICIT_TAKEBACK_PHRASE_RE.test(l1Text);
+   const verifyCandidate = (raw: string, requireExplicitTakeBack: boolean): string | null => {
+     const s = String(raw || '').trim();
+     if (!s) return null;
+-    if (KEEP_OR_STAND_POINT_RE.test(s) || anyKeepOrStand) return null;
++    if (KEEP_OR_STAND_POINT_RE.test(outsideQuotes(s)) || anyKeepOrStand) return null;
+     if (requireExplicitTakeBack && !EXPLICIT_TAKEBACK_PHRASE_RE.test(s) && !anyExplicitTakeBack) return null;
+     const tagM = s.match(/\[(CR[1-4]|DR[1-4])\]/i);
+     if (!tagM) return null;
+@@ -6916,7 +6936,7 @@ export function findStatementVsGradePartings(
+         code: 'INTERNAL_CONTRADICTION',
+         phase2_part: 'S4',
+         reason:
+-          `${side} WEAKEST (LINK ${linkId}): Your signed statement named fault ${wk.fault} in LINK ${linkId}, and you graded LINK ${linkId} ${lnk.status} without taking your point back. ` +
++          `${side} WEAKEST. YOUR SIGNED STATEMENT: [${wk.round}] "${wk.line}" | ${linkId} | ${wk.fault} | l4: ${wk.layers?.l4 || 'NONE'} | YOUR GRADE: LINK ${linkId} ${lnk.status}${lnk.reason ? ` | "${lnk.reason}"` : ''}. ` +
+           `WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ` +
+           `A point is taken back only by quoting the words of the record that you missed, whole with the round tag.`,
+       });
+@@ -7019,7 +7039,7 @@ export function checkJudgeCodeViolations(params: {
+       // silently bypass enforcement, even when fault === 'NONE' (e.g. id === 'LINK 3').
+       const why = PHASE2_V3_STEP2_CODE_VIOLATION
+         .replace('<id>', () => linkId)
+-        .replace('<the fault, in plain words>', () => 'the link id is not in the checklist');
++        .replace('<the fault, in plain words>', () => 'naming a link that neither side declared');
+       out.push({
+         num: nextNum++,
+         seat: params.seat,
+@@ -7028,7 +7048,7 @@ export function checkJudgeCodeViolations(params: {
+         commitment: 9,
+         commitment_sentence: COMMITMENT_9_SENTENCE,
+         own_words: `[${wk.round}] "${wk.line}" (id=${linkId}, fault=${wk.fault || 'NONE'})`,
+-        what_it_did: `named undeclared link ${linkId} on ${side} WEAKEST`,
++        what_it_did: why,
+         why_breaks_rule: why,
+         layers: wk.layers || null,
+         item_id: linkId,
+@@ -7208,7 +7228,7 @@ export function checkJudgeCodeViolations(params: {
+       commitment: 9,
+       commitment_sentence: COMMITMENT_9_SENTENCE,
+       own_words: `${def.item_id}: ${plainFault}`,
+-      what_it_did: `${def.item_id} left with unresolved fault (${def.code})`,
++      what_it_did: why,
+       why_breaks_rule: why,
+       layers: null,
+       item_id: def.item_id,
+@@ -7279,7 +7299,9 @@ export function formatJudgeRecordS7(
+   // B-8b (Draft 11 V2/V4): a reading-based (P6) violation enters THE JUDGE'S RECORD ONLY when
+   // Final Oversight explicitly marks it `UPHELD` (never when `oversight_verdict` is null/unreviewed).
+   const onRecord = (violations || []).filter(
+-    v => v.source === 'CODE' || v.oversight_verdict === 'UPHELD',
++    v =>
++      (v.source === 'CODE' || v.oversight_verdict === 'UPHELD') &&
++      v.judge_action !== 'NOT REACHED (TRANSPORT ERROR)',
+   );
+   const corrected = onRecord.filter(v => v.judge_action === 'CORRECTED IT').length;
+   const answered = onRecord.filter(v => v.judge_action === 'ANSWERED').length;
+diff --git a/supabase/functions/debate-engine-ts/core/verdict_ledger.ts b/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
+index 774c028..93992ac 100644
+--- a/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
++++ b/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
+@@ -2867,14 +2867,12 @@ export function deriveSeatOutcome(
+       broken_lines_flag: 'DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN',
+     };
+   }
+-  // B-7b: guard all-UNREADABLE non-empty sheets so an unreadable sheet NEVER derives `0v0 -> DEFENDER WINS`,
+-  // while preserving valid empty-array ledgers (`phase68` N2).
++  // An empty sheet and a sheet with nothing readable both fail closed: neither derives `0v0 -> DEFENDER WINS`.
+   const ansArr = Array.isArray(ledger.answer_checks) ? ledger.answer_checks : [];
+-  const totalItems = ledger.links.length + ledger.collisions.length + ansArr.length;
+   const readableLinksCount = ledger.links.filter(l => l && l.status !== 'UNREADABLE').length;
+   const readableColsCount = ledger.collisions.filter(c => c && c.grade !== 'UNREADABLE').length;
+   const readableAnsCount = ansArr.filter(a => a && a.grade !== 'UNREADABLE').length;
+-  if (totalItems > 0 && readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
++  if (readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
+     return {
+       verdict_tag: 'BROKEN',
+       result_word: 'UNDERDETERMINED',
+diff --git a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+index 62e0ba5..d83f260 100644
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+@@ -6,6 +6,7 @@ import {
+   buildStatementPageMeta,
+   buildUserPromptP6Audit,
+   checkJudgeCodeViolations,
++  takenBackWordsQuoteRecord,
+   collectPageNumberedItems,
+   computeJudgeAckDisagreementsForOversight,
+   dedupP6AgainstCodeViolations,
+@@ -1644,7 +1645,7 @@ async function parseAndValidateWaveBjPass1(
+             item_id: `${pt.side}_${pt.point}`,
+             code: 'MISSING_FOUR_PARTS',
+             phase2_part: 'S4',
+-            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires one entry for each of your four points with id, grade, and layers.`,
++            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) One entry for each of your four points: \`side\`, \`point\`, \`id\`, \`grade\`, the grade you gave the link the point bears on, and \`layers\`.`,
+           });
+           continue;
+         }
+@@ -1844,6 +1845,7 @@ async function runWaveBjStep2RetryInFreshStep(
+       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
+       const rT0 = Date.now();
+       let retryRaw = '';
++      let retryCallFailed = false;
+       let ledger: VerdictLedger | null = null;
+       let defects: LedgerDefect[] = [];
+       let engineFaults: string[] = [];
+@@ -1965,7 +1967,7 @@ async function runWaveBjStep2RetryInFreshStep(
+                   item_id: `${pt.side}_${pt.point}`,
+                   code: 'MISSING_FOUR_PARTS',
+                   phase2_part: 'S4',
+-                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires one entry for each of your four points with id, grade, and layers.`,
++                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) One entry for each of your four points: \`side\`, \`point\`, \`id\`, \`grade\`, the grade you gave the link the point bears on, and \`layers\`.`,
+                 });
+                 continue;
+               }
+@@ -1989,6 +1991,7 @@ async function runWaveBjStep2RetryInFreshStep(
+       } catch (err) {
+         const msg = err instanceof Error ? err.message : String(err);
+         costs.push(toFailedCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, Date.now() - rT0, msg));
++        retryCallFailed = true;
+         defects = [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS', reason: `Step 2 retry transport error: ${msg}` }];
+       }
+ 
+@@ -2161,7 +2164,8 @@ async function runWaveBjStep2RetryInFreshStep(
+         return preservePhase2OutcomeFields({
+           ...built,
+           step2_retry_raw_text: retryRaw || null,
+-          phase2_unresolved_step2_defects: defects,
++          // A retry that never reached the judge is logged above, and nothing is charged for it.
++          phase2_unresolved_step2_defects: retryCallFailed ? [] : defects,
+           drv_uncured: defects.length,
+         });
+       }
+@@ -6957,8 +6961,8 @@ function buildCall1Pass2CodeViolations(
+       commitment_sentence: COMMITMENT_9_TEXT,
+       own_words: entry
+         ? `Line ${ad.num}: against=${entry.against}${entry.reason ? ` reason="${entry.reason}"` : ''}${entry.line ? ` line="${entry.line}"` : ''}`
+-        : `Line ${ad.num}: ${plainFault}`,
+-      what_it_did: `left line ${ad.num} faulty after one send-back`,
++        : `(no acknowledgment entry for line ${ad.num})`,
++      what_it_did: why,
+       why_breaks_rule: why,
+       layers: entry?.layers || null,
+       item_id: `LINE_${ad.num}`,
+@@ -6990,10 +6994,10 @@ function buildCall1Pass2CodeViolations(
+       commitment_sentence: COMMITMENT_9_TEXT,
+       own_words: existingEntry
+         ? `${slotLabel}: [${existingEntry.round}] "${existingEntry.line}"`
+-        : `${slotLabel}: ${plainFault}`,
++        : `(no statement entry for ${slotLabel})`,
+       what_it_did: isActuallyMissing
+         ? `left ${slotLabel} unanswered`
+-        : `left ${slotLabel} faulty after one send-back`,
++        : why,
+       why_breaks_rule: why,
+       layers: existingEntry?.layers || null,
+       item_id: sd.slot,
+@@ -7039,7 +7043,10 @@ export async function stagePanelCall1SendBack(
+       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+       let prompt = '';
+       let pass2IssuedViols: Phase2ViolationStatement[] = [];
+-      if (passNum === 1) {
++      // A judge whose first send-back call failed never saw it: it gets that first send-back now.
++      const seatPass: 1 | 2 = passNum === 2 && (j.phase2_call1_sendback_pass || 0) < 1 ? 1 : passNum;
++      if (seatPass === 2 && !dashCfg.violationStatementsEnabled) return j;
++      if (seatPass === 1) {
+         prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5Active, dashCfg);
+       } else {
+         pass2IssuedViols = buildCall1Pass2CodeViolations(j, cp);
+@@ -7062,7 +7069,7 @@ export async function stagePanelCall1SendBack(
+       let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
+ 
+       try {
+-        const stageName = passNum === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2';
++        const stageName = seatPass === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2';
+         const res = await transports.llm.call({
+           stage: stageName,
+           seat: j.seat,
+@@ -7097,7 +7104,7 @@ export async function stagePanelCall1SendBack(
+         callErrMsg = err instanceof Error ? err.message : String(err);
+         addedCosts.push(
+           toFailedCallCostEntry(
+-            passNum === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2',
++            seatPass === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2',
+             j.seat,
+             j.api_model,
+             Date.now() - t0,
+@@ -7162,7 +7169,7 @@ export async function stagePanelCall1SendBack(
+       // B-6b + Rev 2 Item 5(c): persist Call 1 Pass 2 (V2) `violation_answers` & V1 violations into
+       // `phase2_judge_violations` ONLY when the LLM call did NOT fail with a transport error!
+       let persistedCall1Viols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
+-      if (passNum === 2 && pass2IssuedViols.length > 0 && !callFailed) {
++      if (seatPass === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+         const parsedC1V2 = parseJudgeViolationAnswersJson(
+           replyText,
+           cp.canonical_checklist,
+@@ -7186,7 +7193,7 @@ export async function stagePanelCall1SendBack(
+             return {
+               ...v,
+               call1_settled: true,
+-              judge_action: itemResolved ? 'CORRECTED IT' : 'ANSWERED',
++              judge_action: itemResolved ? 'CORRECTED IT' : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+               judge_answer_words: a.words || undefined,
+             };
+           }
+@@ -7194,7 +7201,9 @@ export async function stagePanelCall1SendBack(
+             return {
+               ...v,
+               call1_settled: true,
+-              judge_action: 'TOOK BACK ITS POINT',
++              judge_action: takenBackWordsQuoteRecord(a.words, cp.rounds)
++                ? 'TOOK BACK ITS POINT'
++                : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+               judge_answer_words: a.words || undefined,
+             };
+           }
+@@ -7216,14 +7225,14 @@ export async function stagePanelCall1SendBack(
+         seat_role: 'panel',
+         judge_model: j.api_model,
+         kind: 'sendback',
+-        rule: passNum === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
++        rule: seatPass === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
+         item: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
+         cure_status: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
+         cure_reason: callFailed
+-          ? `Call 1 pass ${passNum} transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`
++          ? `Call 1 pass ${seatPass} transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`
+           : remainingFaults.length === 0
+-            ? `Call 1 pass ${passNum} send-back resolved all faults`
+-            : `Call 1 pass ${passNum} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
++            ? `Call 1 pass ${seatPass} send-back resolved all faults`
++            : `Call 1 pass ${seatPass} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
+         prompt_sent: prompt.slice(0, 4000),
+         full_reply: replyText.slice(0, 4000),
+         at: new Date().toISOString(),
+@@ -7239,7 +7248,7 @@ export async function stagePanelCall1SendBack(
+         phase2_call1_ack: mergedAck,
+         phase2_call1_ack_missing: ackVal.missing_nums,
+         phase2_call1_ack_defects: ackVal.defects,
+-        phase2_call1_sendback_pass: passNum,
++        phase2_call1_sendback_pass: callFailed ? j.phase2_call1_sendback_pass || 0 : seatPass,
+         phase2_call1_pending_faults: remainingFaults,
+         ...(persistedCall1Viols ? { phase2_violations: persistedCall1Viols } : {}),
+       };
+@@ -7247,7 +7256,14 @@ export async function stagePanelCall1SendBack(
+   );
+ 
+   const stillFaulty = updatedOutcomes.some(j => (j.phase2_call1_pending_faults?.length || 0) > 0);
+-  const needPass2 = passNum === 1 && stillFaulty && dashCfg.violationStatementsEnabled;
++  const firstSendBackFailed = updatedOutcomes.some(
++    j =>
++      !j.removed &&
++      j.verdict_tag === 'PENDING_CALL2' &&
++      (j.phase2_call1_pending_faults?.length || 0) > 0 &&
++      (j.phase2_call1_sendback_pass || 0) < 1,
++  );
++  const needPass2 = passNum === 1 && stillFaulty && (dashCfg.violationStatementsEnabled || firstSendBackFailed);
+ 
+   const ackBySeat: Record<string, JudgeAcknowledgmentItem[]> = {
+     ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}),
+@@ -7600,7 +7616,7 @@ export async function stagePanelP6Audit(
+         j.verdict_ledger.statement ||
+         [];
+       const missingAckNums =
+-        j.phase2_call1_ack_missing ||
++        j.phase2_call1_sendback_pass === 0 ? [] : j.phase2_call1_ack_missing ||
+         cp.bad_testimony_dashboard?.phase2_judge_ack_missing?.[j.seat] ||
+         [];
+       const enteredConceded = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
+@@ -7893,27 +7909,28 @@ async function applyV2ViolationReplyToSeat(
+   let workingLedger: VerdictLedger = cloneLedger(j.verdict_ledger!);
+   const landedIds = new Set<string>();
+   const landedStmtSlots = new Set<string>();
++  let remainingStep2Keys: string[] = [];
+ 
+   // Filter incoming updates strictly to charged items (Item 6c)
+   const chargedLinks = (parsedV2?.links || []).filter(item => {
+-    const idUp = String(item.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(item.id);
+     return Boolean(idUp && item.status !== 'UNREADABLE' && allChargedIds.has(idUp));
+   });
+   const chargedAnsChecks = (parsedV2?.answer_checks || []).filter(item => {
+-    const idUp = String(item.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(item.id);
+     return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
+   });
+   const chargedCollisions = (parsedV2?.collisions || []).filter(item => {
+-    const idUp = String(item.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(item.id);
+     return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
+   });
+   const chargedConcedes = (parsedV2?.concede_answers || []).filter(ca => {
+-    const idUp = String(ca?.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(ca?.id);
+     return Boolean(idUp && allChargedIds.has(idUp));
+   });
+   const chargedStmtAns = (parsedV2?.statement_answers || []).filter(sa => {
+     const sk = `${sa.side}|${sa.point}`;
+-    const idUp = String(sa.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(sa.id || '');
+     return allChargedStmtSlots.has(sk) || (Boolean(idUp) && allChargedIds.has(idUp));
+   });
+ 
+@@ -7958,10 +7975,10 @@ async function applyV2ViolationReplyToSeat(
+     };
+ 
+     for (const item of chargedLinks) {
+-      const idUp = item.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(item.id);
+       tryAcceptUpdate(
+         cand => {
+-          const target = cand.links.find(l => l.id.toUpperCase() === idUp);
++          const target = cand.links.find(l => normLinkTargetId(l.id) === idUp);
+           if (!target) return false;
+           const changed =
+             target.status !== item.status ||
+@@ -7978,10 +7995,10 @@ async function applyV2ViolationReplyToSeat(
+     }
+ 
+     for (const item of chargedAnsChecks) {
+-      const idUp = item.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(item.id);
+       tryAcceptUpdate(
+         cand => {
+-          const target = cand.answer_checks.find(a => a.id.toUpperCase() === idUp);
++          const target = cand.answer_checks.find(a => normLinkTargetId(a.id) === idUp);
+           if (!target) return false;
+           const changed =
+             target.grade !== item.grade ||
+@@ -7998,10 +8015,10 @@ async function applyV2ViolationReplyToSeat(
+     }
+ 
+     for (const item of chargedCollisions) {
+-      const idUp = item.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(item.id);
+       tryAcceptUpdate(
+         cand => {
+-          const target = cand.collisions.find(c => c.id.toUpperCase() === idUp);
++          const target = cand.collisions.find(c => normLinkTargetId(c.id) === idUp);
+           if (!target) return false;
+           const changed =
+             target.grade !== item.grade ||
+@@ -8024,12 +8041,12 @@ async function applyV2ViolationReplyToSeat(
+     }
+ 
+     for (const ca of chargedConcedes) {
+-      const idUp = ca.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(ca.id);
+       tryAcceptUpdate(
+         cand => {
+-          const merged = new Map((cand.concede_answers || []).map(x => [x.id.trim().toUpperCase(), x]));
++          const merged = new Map((cand.concede_answers || []).map(x => [normLinkTargetId(x.id), x]));
+           if (JSON.stringify(merged.get(idUp)) === JSON.stringify(ca)) return false;
+-          merged.set(idUp, ca);
++          merged.set(idUp, { ...ca, id: merged.get(idUp)?.id ?? idUp });
+           cand.concede_answers = Array.from(merged.values());
+           return true;
+         },
+@@ -8055,7 +8072,7 @@ async function applyV2ViolationReplyToSeat(
+               cp.bad_testimony_dashboard,
+               'judge',
+             );
+-            if (cv.defects.some(d => d.link_id.toUpperCase() === idUp)) return false;
++            if (cv.defects.some(d => normLinkTargetId(d.link_id) === idUp)) return false;
+           }
+           return true;
+         },
+@@ -8064,7 +8081,7 @@ async function applyV2ViolationReplyToSeat(
+ 
+     for (const sa of chargedStmtAns) {
+       const sk = `${sa.side}|${sa.point}`;
+-      const idUp = String(sa.id || '').trim().toUpperCase();
++      const idUp = normLinkTargetId(sa.id || '');
+       tryAcceptUpdate(
+         cand => {
+           const merged = new Map((cand.statement_answers || []).map(x => [`${x.side}|${x.point}`, x]));
+@@ -8087,29 +8104,56 @@ async function applyV2ViolationReplyToSeat(
+         },
+       );
+     }
++    remainingStep2Keys = validateJudgeLedger(
++      workingLedger,
++      cp.rounds,
++      kjvCheck,
++      cp.canonical_checklist,
++      valOpts,
++    ).defects.map(d => `step2_${d.code.toLowerCase()}|${d.item_id.toUpperCase()}`);
+   }
+ 
++  // A violation is corrected or taken back only where the same check no longer finds it.
++  const recheckKey = (v: Phase2ViolationStatement): string => `${v.kind}|${String(v.item_id || '').toUpperCase()}`;
++  const stillStanding = new Set([
++    ...remainingStep2Keys,
++    ...checkJudgeCodeViolations({
++      seat: j.seat,
++      ledger: workingLedger,
++      sealedStatement: sealedStmt,
++      enteredConcededLinks: dashCfg.concedeByCountEnabled
++        ? cp.bad_testimony_dashboard?.phase2_entered_conceded || []
++        : [],
++      rounds: cp.rounds,
++    }).map(recheckKey),
++  ]);
++
+   // Item 6(b): set CORRECTED IT ONLY when THIS violation's charged item/slot actually landed!
+   const updatedCall2Viols: Phase2ViolationStatement[] = activeCall2Viols.map(v => {
+     const a = ansByNum.get(v.num);
++    const targets = chargedTargetsForViolation(v);
++    const thisViolCorrected =
++      !stillStanding.has(recheckKey(v)) &&
++      (Array.from(targets.ids).some(id => landedIds.has(id)) ||
++        Array.from(targets.stmtSlots).some(sk => landedStmtSlots.has(sk)));
+     if (!a) {
+-      return { ...v, judge_action: 'DID NOT ANSWER' };
++      // The judge changed its sheet and left the answer list empty: the change itself is the answer.
++      return { ...v, judge_action: thisViolCorrected ? 'CORRECTED IT' : 'DID NOT ANSWER' };
+     }
+     if (a.answer === 'CORRECTED') {
+-      const targets = chargedTargetsForViolation(v);
+-      const thisViolCorrected =
+-        Array.from(targets.ids).some(id => landedIds.has(id)) ||
+-        Array.from(targets.stmtSlots).some(sk => landedStmtSlots.has(sk));
+       return {
+         ...v,
+-        judge_action: thisViolCorrected ? 'CORRECTED IT' : 'ANSWERED',
++        judge_action: thisViolCorrected ? 'CORRECTED IT' : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+         judge_answer_words: a.words || undefined,
+       };
+     }
+     if (a.answer === 'TAKEN BACK') {
+       return {
+         ...v,
+-        judge_action: 'TOOK BACK ITS POINT',
++        judge_action: takenBackWordsQuoteRecord(a.words, cp.rounds) ||
++          (landedStmtSlots.size > 0 && v.kind === 'statement_fault_grade_mismatch' && !stillStanding.has(recheckKey(v)))
++          ? 'TOOK BACK ITS POINT'
++          : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+         judge_answer_words: a.words || undefined,
+       };
+     }
+@@ -14264,7 +14308,9 @@ export async function stageAltCure(
+           const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+           let prompt = '';
+           let pass2IssuedViols: Phase2ViolationStatement[] = [];
+-          if (passNum === 1) {
++          const seatPass: 1 | 2 = passNum === 2 && (j.phase2_call1_sendback_pass || 0) < 1 ? 1 : passNum;
++          if (seatPass === 2 && !altDashCfg.violationStatementsEnabled) return j;
++          if (seatPass === 1) {
+             prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5ActiveAlt, altDashCfg);
+           } else {
+             pass2IssuedViols = buildCall1Pass2CodeViolations(j, cp);
+@@ -14280,7 +14326,7 @@ export async function stageAltCure(
+           let callErrMsg = '';
+           let mergedAck: JudgeAcknowledgmentItem[] = [...(j.phase2_call1_ack || [])];
+           let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
+-          const stageName = passNum === 1 ? `${active.stage_name}_CALL1_A4` : `${active.stage_name}_CALL1_V2`;
++          const stageName = seatPass === 1 ? `${active.stage_name}_CALL1_A4` : `${active.stage_name}_CALL1_V2`;
+           try {
+             const res = await transports.llm.call({
+               stage: stageName,
+@@ -14340,7 +14386,7 @@ export async function stageAltCure(
+             ...stmtVal.defects.map(sd => formatPhase2Call1StmtDefectLine(sd)),
+           ];
+           let persistedViols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
+-          if (passNum === 2 && pass2IssuedViols.length > 0 && !callFailed) {
++          if (seatPass === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+             const parsedC1V2 = parseJudgeViolationAnswersJson(
+               replyText,
+               cp.canonical_checklist,
+@@ -14357,8 +14403,8 @@ export async function stageAltCure(
+                   ? !stillSlots.has(v.item_id)
+                   : remainingFaults.length === 0;
+               if (!a) return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : ('DID NOT ANSWER' as const) };
+-              if (a.answer === 'CORRECTED') return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : ('ANSWERED' as const), judge_answer_words: a.words || undefined };
+-              if (a.answer === 'TAKEN BACK') return { ...v, call1_settled: true, judge_action: 'TOOK BACK ITS POINT' as const, judge_answer_words: a.words || undefined };
++              if (a.answer === 'CORRECTED') return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words || undefined };
++              if (a.answer === 'TAKEN BACK') return { ...v, call1_settled: true, judge_action: takenBackWordsQuoteRecord(a.words, cp.rounds) ? ('TOOK BACK ITS POINT' as const) : a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words || undefined };
+               return { ...v, call1_settled: true, judge_action: a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words.trim() || undefined };
+             });
+             persistedViols = [...(violMapAlt[j.seat] || []), ...resolved].map((v, i) => ({ ...v, num: i + 1 }));
+@@ -14370,12 +14416,12 @@ export async function stageAltCure(
+             seat_role: 'alternate',
+             judge_model: j.api_model,
+             kind: 'sendback',
+-            rule: passNum === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
++            rule: seatPass === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
+             item: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
+             cure_status: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
+             cure_reason: callFailed
+-              ? `Alt Call 1 pass ${passNum} transport error: ${callErrMsg.slice(0, 240)}`
+-              : `Alt Call 1 pass ${passNum} remaining=${remainingFaults.length}`,
++              ? `Alt Call 1 pass ${seatPass} transport error: ${callErrMsg.slice(0, 240)}`
++              : `Alt Call 1 pass ${seatPass} remaining=${remainingFaults.length}`,
+             at: new Date().toISOString(),
+           });
+           const finalThread = replyText.trim() ? [...msgs, { role: 'assistant', content: replyText }] : baseThread;
+@@ -14387,14 +14433,20 @@ export async function stageAltCure(
+             phase2_call1_ack: mergedAck,
+             phase2_call1_ack_missing: ackVal.missing_nums,
+             phase2_call1_ack_defects: ackVal.defects,
+-            phase2_call1_sendback_pass: passNum,
++            phase2_call1_sendback_pass: callFailed ? j.phase2_call1_sendback_pass || 0 : seatPass,
+             phase2_call1_pending_faults: remainingFaults,
+             ...(persistedViols ? { phase2_violations: persistedViols } : {}),
+           };
+         }),
+       );
+       const stillFaulty = updatedOutcomes.some(o => !o.removed && (o.phase2_call1_pending_faults?.length || 0) > 0);
+-      const needV2 = passNum === 1 && stillFaulty && altDashCfg.violationStatementsEnabled;
++      const firstSendBackFailed = updatedOutcomes.some(
++        o =>
++          !o.removed &&
++          (o.phase2_call1_pending_faults?.length || 0) > 0 &&
++          (o.phase2_call1_sendback_pass || 0) < 1,
++      );
++      const needV2 = passNum === 1 && stillFaulty && (altDashCfg.violationStatementsEnabled || firstSendBackFailed);
+       const ackBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}) };
+       const missingBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_ack_missing || {}) };
+       const sealedBySeat = { ...(cp.bad_testimony_dashboard?.phase2_sealed_statements || {}) };
+@@ -14607,7 +14659,7 @@ export async function stageAltCure(
+           j.verdict_ledger.statement ||
+           [];
+         const missingAckNums =
+-          j.phase2_call1_ack_missing ||
++          j.phase2_call1_sendback_pass === 0 ? [] : j.phase2_call1_ack_missing ||
+           cp.bad_testimony_dashboard?.phase2_judge_ack_missing?.[j.seat] ||
+           [];
+         const enteredConceded = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
+diff --git a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+index cb84972..2a6508d 100644
+--- a/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
++++ b/vercel-dashboard/engine/core/bad_testimony_dashboard.ts
+@@ -6812,10 +6812,10 @@ function expectedGradesForWeakestFault(
+ }
+ 
+ const KEEP_OR_STAND_POINT_RE =
+-  /\b(?:i\s+keep|keep(?:ing)?\s+my\s+point|my\s+point\s+stands|point\s+stands|point\s+still\s+stands|still\s+stands|stands?\s+as\s+written|i\s+stand\s+by|stand\s+by\s+my\s+point|not\s+taken\s+back|do\s+not\s+take\s+back|don't\s+take\s+back|cannot\s+take\s+back|i\s+maintain|maintain\s+my\s+point)\b/i;
++  /\b(?:(?:i\s+)?(?:keep(?:ing)?|maintain|stand\s+by)\s+(?:it|(?:my|this|the)\s+(?:\w+\s+)?(?:point|statement|finding))|(?:point|statement|finding)\s+(?:still\s+)?stands|not\s+taken\s+back|(?:do\s+not|don't|cannot|can't|will\s+not|won't|nothing\s+to)\s+(?:take|withdraw|retract)(?:\s+(?:it|my\s+point|this\s+point|the\s+point))?(?:\s+back)?|missed\s+no(?:thing|\s+(?:words|line)))\b/i;
+ 
+ const EXPLICIT_TAKEBACK_PHRASE_RE =
+-  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s+(?:quote|line|words|passage|text|statement|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
++  /\b(?:take\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taken\s+back|took\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+|this\s+(?:\w+\s+)?point\s+|the\s+(?:\w+\s+)?point\s+)?back|taking\s+(?:it\s+|my\s+(?:\w+\s+)?point\s+)?back|withdraw(?:n|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|retract(?:ed|ing)?\s+(?:my\s+|this\s+|the\s+)?(?:\w+\s+)?point|(?:i\s+)?missed\s*:?\s*(?:\[|(?:the\s+)?(?:quote|line|words|passage|text|statement)|in\s+\[)|words\s+(?:i|that\s+i)\s+missed)\b/i;
+ 
+ /**
+  * M-2 + Rev 2 #9: extracts a taken-back quote from a Call 2 `statement_answers` entry, supporting
+@@ -6823,6 +6823,26 @@ const EXPLICIT_TAKEBACK_PHRASE_RE =
+  * Rejects keep/stand phrasing (e.g. `"My point stands. [CR1] \"...\""`) on ALL fields and requires
+  * explicit take-back phrasing when falling back to `l4`/`l1`.
+  */
++/** The judge's own words with every quoted span taken out, so a word of the record is not read as the judge's. */
++function outsideQuotes(s: string): string {
++  return String(s || '').replace(/["\u201C][^"\u201D]*["\u201D]/g, ' ');
++}
++
++/** S4: a point is taken back only by quoting the words of the record, with the round tag. */
++export function takenBackWordsQuoteRecord(
++  words: string | null | undefined,
++  rounds?: Record<string, string | null | undefined>,
++): boolean {
++  const s = String(words || '');
++  if (KEEP_OR_STAND_POINT_RE.test(outsideQuotes(s))) return false;
++  for (const m of s.matchAll(/\[(CR[1-4]|DR[1-4])\]\s*["\u201C]([^"\u201D]{8,})["\u201D]/gi)) {
++    const r = normalizeOverlapText(String(rounds?.[m[1].toUpperCase()] || ''));
++    const q = normalizeOverlapText(m[2]);
++    if (r && q && r.includes(q)) return true;
++  }
++  return false;
++}
++
+ export function extractTakenBackQuoteFromStatementAnswer(
+   sa: JudgeStatementAnswer | undefined,
+   rounds?: Record<string, string | null | undefined>,
+@@ -6830,13 +6850,13 @@ export function extractTakenBackQuoteFromStatementAnswer(
+   if (!sa) return null;
+   const l4Text = String(sa.layers?.l4 || '').trim();
+   const l1Text = String(sa.layers?.l1 || '').trim();
+-  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(l4Text) || KEEP_OR_STAND_POINT_RE.test(l1Text);
++  const anyKeepOrStand = KEEP_OR_STAND_POINT_RE.test(outsideQuotes(l4Text)) || KEEP_OR_STAND_POINT_RE.test(outsideQuotes(l1Text));
+   const anyExplicitTakeBack =
+     EXPLICIT_TAKEBACK_PHRASE_RE.test(l4Text) || EXPLICIT_TAKEBACK_PHRASE_RE.test(l1Text);
+   const verifyCandidate = (raw: string, requireExplicitTakeBack: boolean): string | null => {
+     const s = String(raw || '').trim();
+     if (!s) return null;
+-    if (KEEP_OR_STAND_POINT_RE.test(s) || anyKeepOrStand) return null;
++    if (KEEP_OR_STAND_POINT_RE.test(outsideQuotes(s)) || anyKeepOrStand) return null;
+     if (requireExplicitTakeBack && !EXPLICIT_TAKEBACK_PHRASE_RE.test(s) && !anyExplicitTakeBack) return null;
+     const tagM = s.match(/\[(CR[1-4]|DR[1-4])\]/i);
+     if (!tagM) return null;
+@@ -6916,7 +6936,7 @@ export function findStatementVsGradePartings(
+         code: 'INTERNAL_CONTRADICTION',
+         phase2_part: 'S4',
+         reason:
+-          `${side} WEAKEST (LINK ${linkId}): Your signed statement named fault ${wk.fault} in LINK ${linkId}, and you graded LINK ${linkId} ${lnk.status} without taking your point back. ` +
++          `${side} WEAKEST. YOUR SIGNED STATEMENT: [${wk.round}] "${wk.line}" | ${linkId} | ${wk.fault} | l4: ${wk.layers?.l4 || 'NONE'} | YOUR GRADE: LINK ${linkId} ${lnk.status}${lnk.reason ? ` | "${lnk.reason}"` : ''}. ` +
+           `WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ` +
+           `A point is taken back only by quoting the words of the record that you missed, whole with the round tag.`,
+       });
+@@ -7019,7 +7039,7 @@ export function checkJudgeCodeViolations(params: {
+       // silently bypass enforcement, even when fault === 'NONE' (e.g. id === 'LINK 3').
+       const why = PHASE2_V3_STEP2_CODE_VIOLATION
+         .replace('<id>', () => linkId)
+-        .replace('<the fault, in plain words>', () => 'the link id is not in the checklist');
++        .replace('<the fault, in plain words>', () => 'naming a link that neither side declared');
+       out.push({
+         num: nextNum++,
+         seat: params.seat,
+@@ -7028,7 +7048,7 @@ export function checkJudgeCodeViolations(params: {
+         commitment: 9,
+         commitment_sentence: COMMITMENT_9_SENTENCE,
+         own_words: `[${wk.round}] "${wk.line}" (id=${linkId}, fault=${wk.fault || 'NONE'})`,
+-        what_it_did: `named undeclared link ${linkId} on ${side} WEAKEST`,
++        what_it_did: why,
+         why_breaks_rule: why,
+         layers: wk.layers || null,
+         item_id: linkId,
+@@ -7208,7 +7228,7 @@ export function checkJudgeCodeViolations(params: {
+       commitment: 9,
+       commitment_sentence: COMMITMENT_9_SENTENCE,
+       own_words: `${def.item_id}: ${plainFault}`,
+-      what_it_did: `${def.item_id} left with unresolved fault (${def.code})`,
++      what_it_did: why,
+       why_breaks_rule: why,
+       layers: null,
+       item_id: def.item_id,
+@@ -7279,7 +7299,9 @@ export function formatJudgeRecordS7(
+   // B-8b (Draft 11 V2/V4): a reading-based (P6) violation enters THE JUDGE'S RECORD ONLY when
+   // Final Oversight explicitly marks it `UPHELD` (never when `oversight_verdict` is null/unreviewed).
+   const onRecord = (violations || []).filter(
+-    v => v.source === 'CODE' || v.oversight_verdict === 'UPHELD',
++    v =>
++      (v.source === 'CODE' || v.oversight_verdict === 'UPHELD') &&
++      v.judge_action !== 'NOT REACHED (TRANSPORT ERROR)',
+   );
+   const corrected = onRecord.filter(v => v.judge_action === 'CORRECTED IT').length;
+   const answered = onRecord.filter(v => v.judge_action === 'ANSWERED').length;
+diff --git a/vercel-dashboard/engine/core/verdict_ledger.ts b/vercel-dashboard/engine/core/verdict_ledger.ts
+index 774c028..93992ac 100644
+--- a/vercel-dashboard/engine/core/verdict_ledger.ts
++++ b/vercel-dashboard/engine/core/verdict_ledger.ts
+@@ -2867,14 +2867,12 @@ export function deriveSeatOutcome(
+       broken_lines_flag: 'DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN',
+     };
+   }
+-  // B-7b: guard all-UNREADABLE non-empty sheets so an unreadable sheet NEVER derives `0v0 -> DEFENDER WINS`,
+-  // while preserving valid empty-array ledgers (`phase68` N2).
++  // An empty sheet and a sheet with nothing readable both fail closed: neither derives `0v0 -> DEFENDER WINS`.
+   const ansArr = Array.isArray(ledger.answer_checks) ? ledger.answer_checks : [];
+-  const totalItems = ledger.links.length + ledger.collisions.length + ansArr.length;
+   const readableLinksCount = ledger.links.filter(l => l && l.status !== 'UNREADABLE').length;
+   const readableColsCount = ledger.collisions.filter(c => c && c.grade !== 'UNREADABLE').length;
+   const readableAnsCount = ansArr.filter(a => a && a.grade !== 'UNREADABLE').length;
+-  if (totalItems > 0 && readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
++  if (readableLinksCount === 0 && readableColsCount === 0 && readableAnsCount === 0) {
+     return {
+       verdict_tag: 'BROKEN',
+       result_word: 'UNDERDETERMINED',
+diff --git a/vercel-dashboard/engine/orchestrator/stages_panel.ts b/vercel-dashboard/engine/orchestrator/stages_panel.ts
+index 62e0ba5..d83f260 100644
+--- a/vercel-dashboard/engine/orchestrator/stages_panel.ts
++++ b/vercel-dashboard/engine/orchestrator/stages_panel.ts
+@@ -6,6 +6,7 @@ import {
+   buildStatementPageMeta,
+   buildUserPromptP6Audit,
+   checkJudgeCodeViolations,
++  takenBackWordsQuoteRecord,
+   collectPageNumberedItems,
+   computeJudgeAckDisagreementsForOversight,
+   dedupP6AgainstCodeViolations,
+@@ -1644,7 +1645,7 @@ async function parseAndValidateWaveBjPass1(
+             item_id: `${pt.side}_${pt.point}`,
+             code: 'MISSING_FOUR_PARTS',
+             phase2_part: 'S4',
+-            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires one entry for each of your four points with id, grade, and layers.`,
++            reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) One entry for each of your four points: \`side\`, \`point\`, \`id\`, \`grade\`, the grade you gave the link the point bears on, and \`layers\`.`,
+           });
+           continue;
+         }
+@@ -1844,6 +1845,7 @@ async function runWaveBjStep2RetryInFreshStep(
+       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
+       const rT0 = Date.now();
+       let retryRaw = '';
++      let retryCallFailed = false;
+       let ledger: VerdictLedger | null = null;
+       let defects: LedgerDefect[] = [];
+       let engineFaults: string[] = [];
+@@ -1965,7 +1967,7 @@ async function runWaveBjStep2RetryInFreshStep(
+                   item_id: `${pt.side}_${pt.point}`,
+                   code: 'MISSING_FOUR_PARTS',
+                   phase2_part: 'S4',
+-                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) requires one entry for each of your four points with id, grade, and layers.`,
++                  reason: `${pt.side} ${pt.point} (${pt.id || 'link'}): THE ANSWER TO MY OWN STATEMENT (statement_answers) One entry for each of your four points: \`side\`, \`point\`, \`id\`, \`grade\`, the grade you gave the link the point bears on, and \`layers\`.`,
+                 });
+                 continue;
+               }
+@@ -1989,6 +1991,7 @@ async function runWaveBjStep2RetryInFreshStep(
+       } catch (err) {
+         const msg = err instanceof Error ? err.message : String(err);
+         costs.push(toFailedCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, Date.now() - rT0, msg));
++        retryCallFailed = true;
+         defects = [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS', reason: `Step 2 retry transport error: ${msg}` }];
+       }
+ 
+@@ -2161,7 +2164,8 @@ async function runWaveBjStep2RetryInFreshStep(
+         return preservePhase2OutcomeFields({
+           ...built,
+           step2_retry_raw_text: retryRaw || null,
+-          phase2_unresolved_step2_defects: defects,
++          // A retry that never reached the judge is logged above, and nothing is charged for it.
++          phase2_unresolved_step2_defects: retryCallFailed ? [] : defects,
+           drv_uncured: defects.length,
+         });
+       }
+@@ -6957,8 +6961,8 @@ function buildCall1Pass2CodeViolations(
+       commitment_sentence: COMMITMENT_9_TEXT,
+       own_words: entry
+         ? `Line ${ad.num}: against=${entry.against}${entry.reason ? ` reason="${entry.reason}"` : ''}${entry.line ? ` line="${entry.line}"` : ''}`
+-        : `Line ${ad.num}: ${plainFault}`,
+-      what_it_did: `left line ${ad.num} faulty after one send-back`,
++        : `(no acknowledgment entry for line ${ad.num})`,
++      what_it_did: why,
+       why_breaks_rule: why,
+       layers: entry?.layers || null,
+       item_id: `LINE_${ad.num}`,
+@@ -6990,10 +6994,10 @@ function buildCall1Pass2CodeViolations(
+       commitment_sentence: COMMITMENT_9_TEXT,
+       own_words: existingEntry
+         ? `${slotLabel}: [${existingEntry.round}] "${existingEntry.line}"`
+-        : `${slotLabel}: ${plainFault}`,
++        : `(no statement entry for ${slotLabel})`,
+       what_it_did: isActuallyMissing
+         ? `left ${slotLabel} unanswered`
+-        : `left ${slotLabel} faulty after one send-back`,
++        : why,
+       why_breaks_rule: why,
+       layers: existingEntry?.layers || null,
+       item_id: sd.slot,
+@@ -7039,7 +7043,10 @@ export async function stagePanelCall1SendBack(
+       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+       let prompt = '';
+       let pass2IssuedViols: Phase2ViolationStatement[] = [];
+-      if (passNum === 1) {
++      // A judge whose first send-back call failed never saw it: it gets that first send-back now.
++      const seatPass: 1 | 2 = passNum === 2 && (j.phase2_call1_sendback_pass || 0) < 1 ? 1 : passNum;
++      if (seatPass === 2 && !dashCfg.violationStatementsEnabled) return j;
++      if (seatPass === 1) {
+         prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5Active, dashCfg);
+       } else {
+         pass2IssuedViols = buildCall1Pass2CodeViolations(j, cp);
+@@ -7062,7 +7069,7 @@ export async function stagePanelCall1SendBack(
+       let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
+ 
+       try {
+-        const stageName = passNum === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2';
++        const stageName = seatPass === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2';
+         const res = await transports.llm.call({
+           stage: stageName,
+           seat: j.seat,
+@@ -7097,7 +7104,7 @@ export async function stagePanelCall1SendBack(
+         callErrMsg = err instanceof Error ? err.message : String(err);
+         addedCosts.push(
+           toFailedCallCostEntry(
+-            passNum === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2',
++            seatPass === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2',
+             j.seat,
+             j.api_model,
+             Date.now() - t0,
+@@ -7162,7 +7169,7 @@ export async function stagePanelCall1SendBack(
+       // B-6b + Rev 2 Item 5(c): persist Call 1 Pass 2 (V2) `violation_answers` & V1 violations into
+       // `phase2_judge_violations` ONLY when the LLM call did NOT fail with a transport error!
+       let persistedCall1Viols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
+-      if (passNum === 2 && pass2IssuedViols.length > 0 && !callFailed) {
++      if (seatPass === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+         const parsedC1V2 = parseJudgeViolationAnswersJson(
+           replyText,
+           cp.canonical_checklist,
+@@ -7186,7 +7193,7 @@ export async function stagePanelCall1SendBack(
+             return {
+               ...v,
+               call1_settled: true,
+-              judge_action: itemResolved ? 'CORRECTED IT' : 'ANSWERED',
++              judge_action: itemResolved ? 'CORRECTED IT' : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+               judge_answer_words: a.words || undefined,
+             };
+           }
+@@ -7194,7 +7201,9 @@ export async function stagePanelCall1SendBack(
+             return {
+               ...v,
+               call1_settled: true,
+-              judge_action: 'TOOK BACK ITS POINT',
++              judge_action: takenBackWordsQuoteRecord(a.words, cp.rounds)
++                ? 'TOOK BACK ITS POINT'
++                : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+               judge_answer_words: a.words || undefined,
+             };
+           }
+@@ -7216,14 +7225,14 @@ export async function stagePanelCall1SendBack(
+         seat_role: 'panel',
+         judge_model: j.api_model,
+         kind: 'sendback',
+-        rule: passNum === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
++        rule: seatPass === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
+         item: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
+         cure_status: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
+         cure_reason: callFailed
+-          ? `Call 1 pass ${passNum} transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`
++          ? `Call 1 pass ${seatPass} transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`
+           : remainingFaults.length === 0
+-            ? `Call 1 pass ${passNum} send-back resolved all faults`
+-            : `Call 1 pass ${passNum} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
++            ? `Call 1 pass ${seatPass} send-back resolved all faults`
++            : `Call 1 pass ${seatPass} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
+         prompt_sent: prompt.slice(0, 4000),
+         full_reply: replyText.slice(0, 4000),
+         at: new Date().toISOString(),
+@@ -7239,7 +7248,7 @@ export async function stagePanelCall1SendBack(
+         phase2_call1_ack: mergedAck,
+         phase2_call1_ack_missing: ackVal.missing_nums,
+         phase2_call1_ack_defects: ackVal.defects,
+-        phase2_call1_sendback_pass: passNum,
++        phase2_call1_sendback_pass: callFailed ? j.phase2_call1_sendback_pass || 0 : seatPass,
+         phase2_call1_pending_faults: remainingFaults,
+         ...(persistedCall1Viols ? { phase2_violations: persistedCall1Viols } : {}),
+       };
+@@ -7247,7 +7256,14 @@ export async function stagePanelCall1SendBack(
+   );
+ 
+   const stillFaulty = updatedOutcomes.some(j => (j.phase2_call1_pending_faults?.length || 0) > 0);
+-  const needPass2 = passNum === 1 && stillFaulty && dashCfg.violationStatementsEnabled;
++  const firstSendBackFailed = updatedOutcomes.some(
++    j =>
++      !j.removed &&
++      j.verdict_tag === 'PENDING_CALL2' &&
++      (j.phase2_call1_pending_faults?.length || 0) > 0 &&
++      (j.phase2_call1_sendback_pass || 0) < 1,
++  );
++  const needPass2 = passNum === 1 && stillFaulty && (dashCfg.violationStatementsEnabled || firstSendBackFailed);
+ 
+   const ackBySeat: Record<string, JudgeAcknowledgmentItem[]> = {
+     ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}),
+@@ -7600,7 +7616,7 @@ export async function stagePanelP6Audit(
+         j.verdict_ledger.statement ||
+         [];
+       const missingAckNums =
+-        j.phase2_call1_ack_missing ||
++        j.phase2_call1_sendback_pass === 0 ? [] : j.phase2_call1_ack_missing ||
+         cp.bad_testimony_dashboard?.phase2_judge_ack_missing?.[j.seat] ||
+         [];
+       const enteredConceded = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
+@@ -7893,27 +7909,28 @@ async function applyV2ViolationReplyToSeat(
+   let workingLedger: VerdictLedger = cloneLedger(j.verdict_ledger!);
+   const landedIds = new Set<string>();
+   const landedStmtSlots = new Set<string>();
++  let remainingStep2Keys: string[] = [];
+ 
+   // Filter incoming updates strictly to charged items (Item 6c)
+   const chargedLinks = (parsedV2?.links || []).filter(item => {
+-    const idUp = String(item.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(item.id);
+     return Boolean(idUp && item.status !== 'UNREADABLE' && allChargedIds.has(idUp));
+   });
+   const chargedAnsChecks = (parsedV2?.answer_checks || []).filter(item => {
+-    const idUp = String(item.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(item.id);
+     return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
+   });
+   const chargedCollisions = (parsedV2?.collisions || []).filter(item => {
+-    const idUp = String(item.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(item.id);
+     return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
+   });
+   const chargedConcedes = (parsedV2?.concede_answers || []).filter(ca => {
+-    const idUp = String(ca?.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(ca?.id);
+     return Boolean(idUp && allChargedIds.has(idUp));
+   });
+   const chargedStmtAns = (parsedV2?.statement_answers || []).filter(sa => {
+     const sk = `${sa.side}|${sa.point}`;
+-    const idUp = String(sa.id || '').trim().toUpperCase();
++    const idUp = normLinkTargetId(sa.id || '');
+     return allChargedStmtSlots.has(sk) || (Boolean(idUp) && allChargedIds.has(idUp));
+   });
+ 
+@@ -7958,10 +7975,10 @@ async function applyV2ViolationReplyToSeat(
+     };
+ 
+     for (const item of chargedLinks) {
+-      const idUp = item.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(item.id);
+       tryAcceptUpdate(
+         cand => {
+-          const target = cand.links.find(l => l.id.toUpperCase() === idUp);
++          const target = cand.links.find(l => normLinkTargetId(l.id) === idUp);
+           if (!target) return false;
+           const changed =
+             target.status !== item.status ||
+@@ -7978,10 +7995,10 @@ async function applyV2ViolationReplyToSeat(
+     }
+ 
+     for (const item of chargedAnsChecks) {
+-      const idUp = item.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(item.id);
+       tryAcceptUpdate(
+         cand => {
+-          const target = cand.answer_checks.find(a => a.id.toUpperCase() === idUp);
++          const target = cand.answer_checks.find(a => normLinkTargetId(a.id) === idUp);
+           if (!target) return false;
+           const changed =
+             target.grade !== item.grade ||
+@@ -7998,10 +8015,10 @@ async function applyV2ViolationReplyToSeat(
+     }
+ 
+     for (const item of chargedCollisions) {
+-      const idUp = item.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(item.id);
+       tryAcceptUpdate(
+         cand => {
+-          const target = cand.collisions.find(c => c.id.toUpperCase() === idUp);
++          const target = cand.collisions.find(c => normLinkTargetId(c.id) === idUp);
+           if (!target) return false;
+           const changed =
+             target.grade !== item.grade ||
+@@ -8024,12 +8041,12 @@ async function applyV2ViolationReplyToSeat(
+     }
+ 
+     for (const ca of chargedConcedes) {
+-      const idUp = ca.id.trim().toUpperCase();
++      const idUp = normLinkTargetId(ca.id);
+       tryAcceptUpdate(
+         cand => {
+-          const merged = new Map((cand.concede_answers || []).map(x => [x.id.trim().toUpperCase(), x]));
++          const merged = new Map((cand.concede_answers || []).map(x => [normLinkTargetId(x.id), x]));
+           if (JSON.stringify(merged.get(idUp)) === JSON.stringify(ca)) return false;
+-          merged.set(idUp, ca);
++          merged.set(idUp, { ...ca, id: merged.get(idUp)?.id ?? idUp });
+           cand.concede_answers = Array.from(merged.values());
+           return true;
+         },
+@@ -8055,7 +8072,7 @@ async function applyV2ViolationReplyToSeat(
+               cp.bad_testimony_dashboard,
+               'judge',
+             );
+-            if (cv.defects.some(d => d.link_id.toUpperCase() === idUp)) return false;
++            if (cv.defects.some(d => normLinkTargetId(d.link_id) === idUp)) return false;
+           }
+           return true;
+         },
+@@ -8064,7 +8081,7 @@ async function applyV2ViolationReplyToSeat(
+ 
+     for (const sa of chargedStmtAns) {
+       const sk = `${sa.side}|${sa.point}`;
+-      const idUp = String(sa.id || '').trim().toUpperCase();
++      const idUp = normLinkTargetId(sa.id || '');
+       tryAcceptUpdate(
+         cand => {
+           const merged = new Map((cand.statement_answers || []).map(x => [`${x.side}|${x.point}`, x]));
+@@ -8087,29 +8104,56 @@ async function applyV2ViolationReplyToSeat(
+         },
+       );
+     }
++    remainingStep2Keys = validateJudgeLedger(
++      workingLedger,
++      cp.rounds,
++      kjvCheck,
++      cp.canonical_checklist,
++      valOpts,
++    ).defects.map(d => `step2_${d.code.toLowerCase()}|${d.item_id.toUpperCase()}`);
+   }
+ 
++  // A violation is corrected or taken back only where the same check no longer finds it.
++  const recheckKey = (v: Phase2ViolationStatement): string => `${v.kind}|${String(v.item_id || '').toUpperCase()}`;
++  const stillStanding = new Set([
++    ...remainingStep2Keys,
++    ...checkJudgeCodeViolations({
++      seat: j.seat,
++      ledger: workingLedger,
++      sealedStatement: sealedStmt,
++      enteredConcededLinks: dashCfg.concedeByCountEnabled
++        ? cp.bad_testimony_dashboard?.phase2_entered_conceded || []
++        : [],
++      rounds: cp.rounds,
++    }).map(recheckKey),
++  ]);
++
+   // Item 6(b): set CORRECTED IT ONLY when THIS violation's charged item/slot actually landed!
+   const updatedCall2Viols: Phase2ViolationStatement[] = activeCall2Viols.map(v => {
+     const a = ansByNum.get(v.num);
++    const targets = chargedTargetsForViolation(v);
++    const thisViolCorrected =
++      !stillStanding.has(recheckKey(v)) &&
++      (Array.from(targets.ids).some(id => landedIds.has(id)) ||
++        Array.from(targets.stmtSlots).some(sk => landedStmtSlots.has(sk)));
+     if (!a) {
+-      return { ...v, judge_action: 'DID NOT ANSWER' };
++      // The judge changed its sheet and left the answer list empty: the change itself is the answer.
++      return { ...v, judge_action: thisViolCorrected ? 'CORRECTED IT' : 'DID NOT ANSWER' };
+     }
+     if (a.answer === 'CORRECTED') {
+-      const targets = chargedTargetsForViolation(v);
+-      const thisViolCorrected =
+-        Array.from(targets.ids).some(id => landedIds.has(id)) ||
+-        Array.from(targets.stmtSlots).some(sk => landedStmtSlots.has(sk));
+       return {
+         ...v,
+-        judge_action: thisViolCorrected ? 'CORRECTED IT' : 'ANSWERED',
++        judge_action: thisViolCorrected ? 'CORRECTED IT' : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+         judge_answer_words: a.words || undefined,
+       };
+     }
+     if (a.answer === 'TAKEN BACK') {
+       return {
+         ...v,
+-        judge_action: 'TOOK BACK ITS POINT',
++        judge_action: takenBackWordsQuoteRecord(a.words, cp.rounds) ||
++          (landedStmtSlots.size > 0 && v.kind === 'statement_fault_grade_mismatch' && !stillStanding.has(recheckKey(v)))
++          ? 'TOOK BACK ITS POINT'
++          : a.words.trim() ? 'ANSWERED' : 'DID NOT ANSWER',
+         judge_answer_words: a.words || undefined,
+       };
+     }
+@@ -14264,7 +14308,9 @@ export async function stageAltCure(
+           const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
+           let prompt = '';
+           let pass2IssuedViols: Phase2ViolationStatement[] = [];
+-          if (passNum === 1) {
++          const seatPass: 1 | 2 = passNum === 2 && (j.phase2_call1_sendback_pass || 0) < 1 ? 1 : passNum;
++          if (seatPass === 2 && !altDashCfg.violationStatementsEnabled) return j;
++          if (seatPass === 1) {
+             prompt = buildPhase2Call1SendBackPrompt(j.phase2_call1_pending_faults, n5ActiveAlt, altDashCfg);
+           } else {
+             pass2IssuedViols = buildCall1Pass2CodeViolations(j, cp);
+@@ -14280,7 +14326,7 @@ export async function stageAltCure(
+           let callErrMsg = '';
+           let mergedAck: JudgeAcknowledgmentItem[] = [...(j.phase2_call1_ack || [])];
+           let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
+-          const stageName = passNum === 1 ? `${active.stage_name}_CALL1_A4` : `${active.stage_name}_CALL1_V2`;
++          const stageName = seatPass === 1 ? `${active.stage_name}_CALL1_A4` : `${active.stage_name}_CALL1_V2`;
+           try {
+             const res = await transports.llm.call({
+               stage: stageName,
+@@ -14340,7 +14386,7 @@ export async function stageAltCure(
+             ...stmtVal.defects.map(sd => formatPhase2Call1StmtDefectLine(sd)),
+           ];
+           let persistedViols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
+-          if (passNum === 2 && pass2IssuedViols.length > 0 && !callFailed) {
++          if (seatPass === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+             const parsedC1V2 = parseJudgeViolationAnswersJson(
+               replyText,
+               cp.canonical_checklist,
+@@ -14357,8 +14403,8 @@ export async function stageAltCure(
+                   ? !stillSlots.has(v.item_id)
+                   : remainingFaults.length === 0;
+               if (!a) return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : ('DID NOT ANSWER' as const) };
+-              if (a.answer === 'CORRECTED') return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : ('ANSWERED' as const), judge_answer_words: a.words || undefined };
+-              if (a.answer === 'TAKEN BACK') return { ...v, call1_settled: true, judge_action: 'TOOK BACK ITS POINT' as const, judge_answer_words: a.words || undefined };
++              if (a.answer === 'CORRECTED') return { ...v, call1_settled: true, judge_action: itemResolved ? ('CORRECTED IT' as const) : a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words || undefined };
++              if (a.answer === 'TAKEN BACK') return { ...v, call1_settled: true, judge_action: takenBackWordsQuoteRecord(a.words, cp.rounds) ? ('TOOK BACK ITS POINT' as const) : a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words || undefined };
+               return { ...v, call1_settled: true, judge_action: a.words.trim() ? ('ANSWERED' as const) : ('DID NOT ANSWER' as const), judge_answer_words: a.words.trim() || undefined };
+             });
+             persistedViols = [...(violMapAlt[j.seat] || []), ...resolved].map((v, i) => ({ ...v, num: i + 1 }));
+@@ -14370,12 +14416,12 @@ export async function stageAltCure(
+             seat_role: 'alternate',
+             judge_model: j.api_model,
+             kind: 'sendback',
+-            rule: passNum === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
++            rule: seatPass === 1 ? 'PHASE2-CALL1-A4' : 'PHASE2-CALL1-V2',
+             item: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : `${remainingFaults.length}_REMAINING`,
+             cure_status: callFailed ? 'TRANSPORT_ERROR' : remainingFaults.length === 0 ? 'PASS' : 'RECORD-ONLY',
+             cure_reason: callFailed
+-              ? `Alt Call 1 pass ${passNum} transport error: ${callErrMsg.slice(0, 240)}`
+-              : `Alt Call 1 pass ${passNum} remaining=${remainingFaults.length}`,
++              ? `Alt Call 1 pass ${seatPass} transport error: ${callErrMsg.slice(0, 240)}`
++              : `Alt Call 1 pass ${seatPass} remaining=${remainingFaults.length}`,
+             at: new Date().toISOString(),
+           });
+           const finalThread = replyText.trim() ? [...msgs, { role: 'assistant', content: replyText }] : baseThread;
+@@ -14387,14 +14433,20 @@ export async function stageAltCure(
+             phase2_call1_ack: mergedAck,
+             phase2_call1_ack_missing: ackVal.missing_nums,
+             phase2_call1_ack_defects: ackVal.defects,
+-            phase2_call1_sendback_pass: passNum,
++            phase2_call1_sendback_pass: callFailed ? j.phase2_call1_sendback_pass || 0 : seatPass,
+             phase2_call1_pending_faults: remainingFaults,
+             ...(persistedViols ? { phase2_violations: persistedViols } : {}),
+           };
+         }),
+       );
+       const stillFaulty = updatedOutcomes.some(o => !o.removed && (o.phase2_call1_pending_faults?.length || 0) > 0);
+-      const needV2 = passNum === 1 && stillFaulty && altDashCfg.violationStatementsEnabled;
++      const firstSendBackFailed = updatedOutcomes.some(
++        o =>
++          !o.removed &&
++          (o.phase2_call1_pending_faults?.length || 0) > 0 &&
++          (o.phase2_call1_sendback_pass || 0) < 1,
++      );
++      const needV2 = passNum === 1 && stillFaulty && (altDashCfg.violationStatementsEnabled || firstSendBackFailed);
+       const ackBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_acknowledgments || {}) };
+       const missingBySeat = { ...(cp.bad_testimony_dashboard?.phase2_judge_ack_missing || {}) };
+       const sealedBySeat = { ...(cp.bad_testimony_dashboard?.phase2_sealed_statements || {}) };
+@@ -14607,7 +14659,7 @@ export async function stageAltCure(
+           j.verdict_ledger.statement ||
+           [];
+         const missingAckNums =
+-          j.phase2_call1_ack_missing ||
++          j.phase2_call1_sendback_pass === 0 ? [] : j.phase2_call1_ack_missing ||
+           cp.bad_testimony_dashboard?.phase2_judge_ack_missing?.[j.seat] ||
+           [];
+         const enteredConceded = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];

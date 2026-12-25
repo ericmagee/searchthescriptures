@@ -1,0 +1,83 @@
+16c16
+<  *        (`max(1, v-10)..v-1`, excluding verses already laid/affirmed in the case) from `kjv_verses`.
+---
+>  *        (`max(1, v-10)..v-1`) and, since draft 6, up to 10 following in the chapter, excluding verses already laid/affirmed in the case) from `kjv_verses`.
+29c29
+<  *      DB rows (`inputs/override_v2_step1b_word_rows.json` or `SUPABASE_URL` + key) and strictly
+---
+>  *      DB rows (`inputs/override_v2_step1g_word_rows.json` or `SUPABASE_URL` + key) and strictly
+71c71
+< const EXPECTED_DRAFT5_MD5 = '65d74a78f9732b4c387e10faeac62502';
+---
+> const EXPECTED_DRAFT6_MD5 = 'cc0d8cc7f14aa03c2b6f241f51cfac15';
+83,84c83,84
+< const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1b_word_rows.json');
+< const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1f_raw');
+---
+> const DEFAULT_WORD_ROWS_PATH = path.join(WORKSPACE, 'inputs/override_v2_step1g_word_rows.json');
+> const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1g_raw');
+87a88
+> const FOLLOWING_VERSE_WINDOW = 10; // draft 6: a row can end in the middle of its sentence (Luke 2:4 and 2:5)
+94c95
+< // STEP 1F: the words of draft 5 (d5_change file, section B), the same 31 cases, Terra 6.1 alone, with its limits of step 1d.
+---
+> // STEP 1G: the words of draft 6 and up to ten verses after each row as well as before, the same 31 cases, Terra 6.1 alone, with its limits of step 1d.
+266,267c267,268
+<   for (const [from, to] of DRAFT5_CHANGES) {
+<     assert.equal(out.split(from).length - 1, 1, `Draft 5 change not found once: ${from.slice(0, 60)}`);
+---
+>   for (const [from, to] of DRAFT6_CHANGES) {
+>     assert.equal(out.split(from).length - 1, 1, `Draft 6 change not found once: ${from.slice(0, 60)}`);
+270c271
+<   assert.equal(md5Hex(out), EXPECTED_DRAFT5_MD5, `Draft 5 MD5 mismatch: got ${md5Hex(out)}`);
+---
+>   assert.equal(md5Hex(out), EXPECTED_DRAFT6_MD5, `Draft 6 MD5 mismatch: got ${md5Hex(out)}`);
+274c275
+< const DRAFT5_CHANGES: Array<[string, string]> = [
+---
+> const DRAFT6_CHANGES: Array<[string, string]> = [
+281a283,284
+>   // Draft 6 (Wall 18415 C 5, W4 18417 A 4, W3 18418 item 4 a): one sentence, found once.
+>   ['no part of the fact rests on them.', 'no part of the fact rests on them. Two rows that give one name speak of one person where the rows, with the verses read with them, give that name the same kin, house, town or condition, and nothing in them shows that these two rows speak of two persons. The same name alone does not join them.'],
+382a386,389
+> // Last verse of each chapter in the cases, from kjv_verses, 19:36 CST 2026-12-24.
+> const CHAPTER_LAST_VERSE: Record<string, number> = {"Acts 2": 47, "John 1": 51, "John 6": 71, "Luke 1": 80, "Luke 2": 52, "Luke 3": 38, "Romans 1": 32, "Romans 5": 21, "Genesis 4": 26, "Genesis 5": 32, "Hebrews 7": 28, "Matthew 1": 25, "Genesis 12": 20, "Genesis 21": 34, "Genesis 22": 24, "Genesis 25": 34, "Genesis 26": 35, "Galatians 4": 31};
+> 
+> // Since draft 6: up to ten verses before AND up to ten after each row (the name is kept from step 1f).
+392a400,407
+>     // Draft 6: the verses after the row as well, never past the end of its chapter.
+>     const last = CHAPTER_LAST_VERSE[`${p.book} ${p.chapter}`];
+>     assert(Number.isInteger(last) && last >= p.verse, `No last verse known for ${p.book} ${p.chapter}`);
+>     for (let v = p.verse + 1; v <= Math.min(last, p.verse + FOLLOWING_VERSE_WINDOW); v++) {
+>       const refStr = normRef(p.book, p.chapter, v);
+>       if (excludeSet && excludeSet.has(refStr)) continue;
+>       if (!out.has(refStr)) out.set(refStr, { book: p.book, chapter: p.chapter, verse: v });
+>     }
+621c636
+<     return { text: '(none in same chapter before verse 1)', verseCount: 0, refs: [] };
+---
+>     return { text: '(none in the same chapter)', verseCount: 0, refs: [] };
+1082c1097,1104
+<     assert(!rwi19.refs.some(r => r.startsWith('Genesis 12:')), 'OG19 Genesis 12:1 has 0 preceding verses in chapter 12');
+---
+>     assert(rwi19.refs.filter(r => r.startsWith('Genesis 12:')).length === 10 && !rwi19.refs.includes('Genesis 12:1'), 'OG19 Genesis 12:1 has none before it and ten after it');
+>   }
+>   // 6c. Draft 6: the verses after a row are served, no laid verse, nothing past the end of the chapter.
+>   const og16 = cases.find(c => c.id === 'OG16');
+>   if (og16) {
+>     const rwi16 = buildReadWithItBlockForCase(og16, bundle);
+>     assert(rwi16.refs.includes('Luke 2:3') && rwi16.refs.includes('Luke 2:5') && rwi16.refs.includes('Luke 2:14') && !rwi16.refs.includes('Luke 2:15'), 'OG16 READ WITH IT must run to Luke 2:14, with Luke 2:5');
+>     for (const r of collectCaseTargetRefs(og16)) assert(!rwi16.refs.includes(r), `OG16 READ WITH IT must exclude laid verse ${r}`);
+1217a1240,1251
+>   }
+> 
+>   // Free: write each case's READ WITH IT verses to a file, for the counters (Wall 18417 A 5). No call is made.
+>   const printServed = getArgValue(argv, '--print-served');
+>   if (printServed) {
+>     assert(!isLive, '--print-served is for the free walk only');
+>     const served = casesToRun.map(c => {
+>       const rwi = buildReadWithItBlockForCase(c, bundle);
+>       const up = buildCaseUserPrompt(c, buildWordSheetForCase(c, bundle).text, rwi.text);
+>       return `## ${c.id} | GROUND ${c.ground} | FACT: ${c.fact}\nROWS LAID: ${collectCaseTargetRefs(c).join('; ')}\nREQUEST: ${up.length} characters\nREAD WITH IT (${rwi.verseCount} verses):\n${rwi.text}\n`;
+>     });
+>     fs.writeFileSync(path.resolve(printServed), served.join('\n'));

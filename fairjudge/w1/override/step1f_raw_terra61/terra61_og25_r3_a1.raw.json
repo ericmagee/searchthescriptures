@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og25_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "befa8a3a2bbbd1ab",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"G393 ἀνατέλλω anatéllō: to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up.\",\"l3\":\"Hebrews 7:13: \\\"For he of whom these things are spoken pertaineth to another tribe, of which no man gave attendance at the altar.\\\"\",\"links\":{\"l1\":\"The line expressly says it does not grant Hebrews 7:14.\",\"l2\":\"“Sprang” is part of the verse; the line does not grant it.\",\"l3\":\"The preceding verse supplies context but does not change what the line says.\"},\"l4\":\"SHOWN: The line expressly does not grant the verse and does not also affirm it.\"}}",
+  "usage": {
+    "prompt_tokens": 5382,
+    "completion_tokens": 312,
+    "cached_tokens": 5379,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001832,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:23:24.235Z"
+}

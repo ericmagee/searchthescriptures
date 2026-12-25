@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og09_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f0a2c4d2413dc4ff",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The Defender's answer that Joseph was Christ's biological father, and a basis for placing Joseph's knowing of Mary between the angel's word and her departure.\",\n  \"other\": \"NO LONGER LEADS: Luke 1:31 says \\\"thou shalt conceive in thy womb\\\"; Luke 1:39 says \\\"Mary arose in those days, and went into the hill country with haste\\\". Neither establishes that Joseph knew Mary.\",\n  \"part\": \"Joseph knew Mary between the angel's word and her going to Elisabeth\",\n  \"layers\": {\n    \"l1\": \"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\",\n    \"l2\": \"G4815 συλλαμβάνω syllambánō: from σύν and λαμβάνω; to clasp, i.e. seize (arrest, capture); specially, to conceive (literally or figuratively); by implication, to aid:--catch, conceive, help, take. Form: verb, future, middle deponent, indicative, second person, singular (V-FDI-2S).\",\n    \"l3\": \"Luke 1:39: \\\"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\\\"\",\n    \"links\": {\n      \"l1\": \"The angel speaks of a future conception, but does not identify Joseph as its cause or place it before Mary's departure.\",\n      \"l2\": \"The future form concerns conception; its gloss does not identify a father or establish Joseph's knowing of Mary.\",\n      \"l3\": \"Mary's journey is reported, but the verse does not state that Joseph knew her before it.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows do not establish Joseph's knowing of Mary or place it in the claimed interval.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8326,
+    "completion_tokens": 821,
+    "cached_tokens": 8323,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004524,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:16:31.164Z"
+}

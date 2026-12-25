@@ -1,0 +1,19 @@
+{
+  "tag": "sol61_og08_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-sol",
+  "request_sha256_16": "1420af522c443eda",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"“espoused”: G3423 μνηστεύω mnēsteúō: from a derivative of μνάομαι; to give a souvenir (engagement present), i.e. betroth:--espouse. Form: verb, aorist, passive, participle, genitive, singular, feminine (V-APP-GSF).\",\n    \"l3\": \"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\n    \"links\": {\n      \"l1\": \"The affirmed verse names Mary and Joseph and places the finding with child before they came together.\",\n      \"l2\": \"“Espoused” describes Mary's relation to Joseph; the direct statement of the fact comes from Matthew 1:19.\",\n      \"l3\": \"“Then Joseph her husband” directly names Joseph as Mary's husband. The rest of the verse does not retract that description.\"\n    },\n    \"l4\": \"SHOWN: Matthew 1:19 directly states the fact in “Then Joseph her husband”; no inference about biological fatherhood is needed.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 7708,
+    "completion_tokens": 398,
+    "cached_tokens": 7705,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004757,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:52:32.476Z"
+}

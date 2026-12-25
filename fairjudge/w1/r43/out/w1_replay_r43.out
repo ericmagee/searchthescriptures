@@ -1,0 +1,22 @@
+45137 CONFIRMED rows: 18
+64601 X1 DEFENDER LINK 3 | base {"conf":["D3"],"rows":["CONFIRMED"]} | cand SAME
+64602 X2 DEFENDER LINK 3 | base {"conf":["D3"],"rows":["CONFIRMED"]} | cand SAME
+64657 X1 DEFENDER LINK 3 | base {"conf":["D3"],"rows":["CONFIRMED"]} | cand SAME
+64658 X2 DEFENDER LINK 3 | base {"conf":["D3"],"rows":["CONFIRMED"]} | cand SAME
+64722 X66 CHALLENGER LINK 4 | base {"conf":["C4"],"rows":["CONFIRMED"]} | cand SAME
+64732 NEW CHALLENGER LINK 4 | base {"conf":["C4"],"rows":["CONFIRMED"]} | cand SAME
+64733 NEW CHALLENGER LINK 5 | base {"conf":["C5"],"rows":["CONFIRMED"]} | cand {"conf":[],"rows":["NOT CONFIRMED (cross-link mismatch)"]}
+64734 NEW CHALLENGER LINK 5 | base {"conf":["C5"],"rows":["CONFIRMED"]} | cand {"conf":[],"rows":["NOT CONFIRMED (cross-link mismatch)"]}
+64735 NEW CHALLENGER LINK 6 | base {"conf":["C6"],"rows":["CONFIRMED"]} | cand SAME
+64745 X66 CHALLENGER LINK 4 | base {"conf":["C4"],"rows":["CONFIRMED"]} | cand SAME
+64755 NEW CHALLENGER LINK 4 | base {"conf":["C4"],"rows":["CONFIRMED"]} | cand SAME
+64756 NEW CHALLENGER LINK 5 | base {"conf":["C5"],"rows":["CONFIRMED"]} | cand {"conf":[],"rows":["NOT CONFIRMED (cross-link mismatch)"]}
+64757 NEW CHALLENGER LINK 5 | base {"conf":["C5"],"rows":["CONFIRMED"]} | cand {"conf":[],"rows":["NOT CONFIRMED (cross-link mismatch)"]}
+64758 NEW CHALLENGER LINK 6 | base {"conf":["C6"],"rows":["CONFIRMED"]} | cand SAME
+64761 NEW CHALLENGER LINK 4 JCR | base [["CHALLENGER",4,"CONFIRMED"]] | cand SAME
+64762 NEW CHALLENGER LINK 5 JCR | base [["CHALLENGER",5,"CONFIRMED"]] | cand [["CHALLENGER",5,"NOT CONFIRMED (cross-link mismatch)"]]
+64765 NEW CHALLENGER LINK 4 JCR | base [["CHALLENGER",4,"CONFIRMED"]] | cand SAME
+64766 NEW CHALLENGER LINK 5 JCR | base [["CHALLENGER",5,"CONFIRMED"]] | cand [["CHALLENGER",5,"NOT CONFIRMED (cross-link mismatch)"]]
+DEF 45081 CR3 LINK 3 heading vs D4 close | base {"conf":["D4"],"rows":["CONFIRMED"]} | v2 {"conf":[],"rows":["NOT CONFIRMED (cross-link mismatch)"]}
+CHAL 45081 DR3 LINK 4 heading vs C2 close | base {"conf":["C2"],"rows":["CONFIRMED"]} | v2 {"conf":[],"rows":["NOT CONFIRMED (cross-link mismatch)"]}
+64733 with NARROWED heading (45137 text) | base {"conf":[],"rows":["NOT CONFIRMED (form)"]} | v2 {"conf":[],"rows":["NOT CONFIRMED (form)"]}

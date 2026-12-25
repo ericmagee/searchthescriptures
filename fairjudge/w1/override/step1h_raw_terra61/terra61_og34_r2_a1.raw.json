@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og34_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "0095794712f3b2a4",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 4:19 says “Lamech took unto him two wives” and names Adah and Zillah; Genesis 5:28–29 says Lamech “begat a son” and “called his name Noah.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 4:19: \\\"And Lamech took unto him two wives: the name of the one [was] Adah, and the name of the other Zillah.\\\"\",\n    \"l2\": \"Lamech: H3929 לֶמֶךְ Lemek: from an unused root of uncertain meaning; Lemek, the name of two antediluvian patriarchs; Lamech. Proper noun, masculine (HNpm).\",\n    \"l3\": \"Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\"\\nGenesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\"\",\n    \"links\": {\n      \"l1\": \"Genesis 4:19 says Lamech took two wives, Adah and Zillah.\",\n      \"l2\": \"Lamech is the name in both Genesis 4:19 and Genesis 5:28. Under the supplied rule, the rows speak of one person unless a row shows two.\",\n      \"l3\": \"Genesis 5:28–29 says Lamech begat a son and called him Noah.\"\n    },\n    \"l4\": \"SHOWN: The rows identify Lamech as Noah's father and say he took Adah and Zillah as wives.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9162,
+    "completion_tokens": 624,
+    "cached_tokens": 9159,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003581,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:32:05.609Z"
+}

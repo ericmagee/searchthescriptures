@@ -1,0 +1,24 @@
+D1 not laid again                              | D D1 CORRECTED_BY_SIDE c=0
+D2 laid again R3                               | D D1 OPEN c=1
+D3 luna lists R1 and R3                        | D D1 OPEN c=1 ; D D1 DISPUTED c=0
+D4 luna R3 other class                         | D D1 CORRECTED_BY_SIDE c=0 ; D D1 DISPUTED c=0
+D5 luna R3 already closed                      | D D1 CORRECTED_BY_SIDE c=0
+D6 luna quote not in the rounds                | D D1 CORRECTED_BY_SIDE c=0 ; D null DISPUTED c=0
+D7 luna quote empty                            | D D1 CORRECTED_BY_SIDE c=0 ; D null DISPUTED c=0
+D8 cure null                                   | D D1 OPEN c=1
+D9 WITHDRAW (no revised entry)                 | D D1 OPEN c=1
+C1 not laid again                              | C null CORRECTED_BY_SIDE c=0
+C2 laid again R3                               | C null CORRECTED_BY_SIDE c=0 ; C C1 DISPUTED c=0
+C3 luna lists R1 and R3                        | C null CORRECTED_BY_SIDE c=0 ; C C1 DISPUTED c=0
+C4 luna R3 other class                         | C null CORRECTED_BY_SIDE c=0 ; C C1 DISPUTED c=0
+C5 luna R3 already closed                      | C null CORRECTED_BY_SIDE c=0
+C6 luna quote not in the rounds                | C null CORRECTED_BY_SIDE c=0 ; C null DISPUTED c=0
+C7 luna quote empty                            | C null CORRECTED_BY_SIDE c=0 ; C null DISPUTED c=0
+C8 cure null                                   | C null OPEN c=1
+C9 WITHDRAW (no revised entry)                 | C null OPEN c=1
+S1 same round, luna line AFTER the cure        | D D1 OPEN c=1 ; D D1 DISPUTED c=0
+S2 same round, luna line BEFORE the cure       | D D1 CORRECTED_BY_SIDE c=0 ; D D1 DISPUTED c=0
+O1 other LINK open in R3                       | D D1 CORRECTED_BY_SIDE c=0 ; D D2 DISPUTED c=0
+O2 other SIDE open in R3                       | D D1 CORRECTED_BY_SIDE c=0 ; C C1 DISPUTED c=0
+D1 same link, DIFFERENT step open in R3        | D D2 OPEN c=1 ; D D2 DISPUTED c=0
+D2 same link, different step open in R1        | D D2 CORRECTED_BY_SIDE c=0 ; D D2 DISPUTED c=0

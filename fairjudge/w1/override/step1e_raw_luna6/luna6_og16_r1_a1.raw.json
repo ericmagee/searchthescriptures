@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og16_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "5f607bfc877cfa52",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 6:42 calls Jesus “the son of Joseph”; Luke 2:4 says Joseph “was of the house and lineage of David.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"“before” — prior, sooner (G4250).\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\" Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"links\":{\"l1\":\"The entered line expressly grants Matthew 1:18 as written.\",\"l2\":\"“Before” gives the timing stated in the verse; it does not undo the line’s express grant.\",\"l3\":\"John identifies Joseph as the man called Jesus’ father; Luke gives that Joseph’s house and lineage as David’s.\"},\"l4\":\"SHOWN: John names Joseph as the known father; Luke says Joseph was of David’s house and lineage.\"}}",
+  "usage": {
+    "prompt_tokens": 10981,
+    "completion_tokens": 2050,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002123,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:59:15.755Z"
+}

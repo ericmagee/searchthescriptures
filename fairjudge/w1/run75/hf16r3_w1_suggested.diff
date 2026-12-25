@@ -1,0 +1,57 @@
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts
+@@ -7955,9 +7955,16 @@
+       const fullText = attachL4 ? `${baseText} ${l4Text}` : baseText;
+       let snippet: string;
+       if (attachL4 && fullText.length > 600) {
+-        const l4Part = l4Text!.slice(0, 260);
++        // a line that states a narrowing, drop or grant is sent whole; the [L4] takes the room left
++        const statesChange =
++          baseText.length <= 600 &&
++          (/\bNARROWED\s+TO\b/i.test(baseText) ||
++            /\b(?:I|we)\s+(?:drop|withdraw|concede|grant|narrow|retract)\b/i.test(baseText));
++        const l4Part = l4Text!.slice(0, statesChange ? Math.max(0, Math.min(260, 599 - baseText.length)) : 260);
+         const verseBudget = Math.max(240, 600 - l4Part.length - 1);
+-        snippet = `${sliceFromVerseSentence(baseText, verseKey, verseBudget)} ${l4Part}`;
++        snippet = statesChange
++          ? `${baseText} ${l4Part}`.trim()
++          : `${sliceFromVerseSentence(baseText, verseKey, verseBudget)} ${l4Part}`;
+       } else {
+         snippet = sliceFromVerseSentence(fullText, verseKey, 600);
+       }
+@@ -8417,6 +8424,7 @@
+     keys: Array<keyof DebateCheckpoint['rounds']>,
+     maxHits = 6,
+     side?: 'DEFENDER' | 'CHALLENGER',
++    listQuote = false,
+   ): string[] => {
+     const quotes: string[] = [];
+     for (const qm of sentence.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
+@@ -8478,14 +8486,14 @@
+           if (inExcludedSection && isOwnStructHeading) {
+             inExcludedSection = false;
+           }
+-          if (inExcludedSection) continue;
+-          if (isSynOpponentGrantQuoteLine(headingStripped)) continue;
++          if (inExcludedSection && !listQuote) continue;
++          if (!listQuote && isSynOpponentGrantQuoteLine(headingStripped)) continue;
+           if (c.length < 12) continue;
+           const nc = normQuoteSearch(c);
+           if (nc.includes(q)) {
+             // Wave BJ Hotfix 16 (`BUG-TS75-4` / W4 Bug 5): never misattribute an opponent-quoted
+             // grant (`[CR4] "..."` inside `DR4`) as this side's own grant line.
+-            if (oppTagRe && oppTagRe.test(c)) {
++            if (!listQuote && oppTagRe && oppTagRe.test(c)) {
+               const withoutOppQuotes = c.replace(
+                 /\[\s*(?:CR|DR)[1-4]\s*\]\s*(?:"[^"\n]*"|\u201c[^\u201d\n]*\u201d)/gi,
+                 ' ',
+@@ -8628,7 +8636,8 @@
+       }
+       quotedHits = collected;
+     } else {
+-      quotedHits = findQuotedRoundLines(s, sideKeys, 6, side);
++      // a sentence about the side's OPPONENT'S GRANTS list is shown the list line it quotes
++      quotedHits = findQuotedRoundLines(s, sideKeys, 6, side, /\bOPPONENT['\u2019]?S\s+GRANTS\b/i.test(s));
+     }
+     // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F6`): reserve at least 12 trailing slots for
+     // `baseList` (bounded at 42 total) so existing narrowings, limb drops, and grants from

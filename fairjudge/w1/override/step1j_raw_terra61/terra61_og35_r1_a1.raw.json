@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og35_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "410a84b20e023594",
+  "raw_text": "{\n  \"names\": \"Joseph: Matthew 1:16—begotten by Jacob; mother NONE; wife Mary; child NONE. Luke 3:23—begetter NONE; Heli is named in 'which was [the son] of Heli'; mother NONE; wife NONE; child Jesus, as supposed. John 6:42—begetter NONE; mother not named; wife NONE; child Jesus, in the speakers' question. ONE PERSON. Jesus: Matthew 1:16—begetter NONE; mother Mary (Matthew 1:16, 1:18); wife NONE; child NONE. Luke 3:23—begetter NONE; Joseph named as father 'as was supposed'; mother NONE; wife NONE; child NONE. John 6:42—begetter NONE; Joseph named as father in the speakers' question; mother not named; wife NONE; child NONE. ONE PERSON.\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Matthew 1:16 says 'Jacob begat Joseph the husband of Mary'; Luke 3:23 says 'being (as was supposed) the son of Joseph'; John 6:42 says 'Is not this Jesus, the son of Joseph, whose father and mother we know?' The name-joining rule applies even when the other side's answer is supposed.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\n    \"l2\": \"begat — G1080 γεννάω gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring. Matthew 1:16 form: verb, aorist, active, indicative, third person, singular (V-AAI-3S).\",\n    \"l3\": \"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\\nJohn 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"links\": {\n      \"l1\": \"Jacob begat Joseph, Mary's husband; Mary is named in connection with Jesus' birth.\",\n      \"l2\": \"The word's range includes begetting and does not displace the row's statement that Jacob begat Joseph.\",\n      \"l3\": \"Luke reports Jesus' supposed sonship to Joseph; John reports the speakers calling Jesus Joseph's son. Under the given name-joining rule, these rows join the Joseph and Jesus named in Matthew.\"\n    },\n    \"l4\": \"SHOWN: The joined rows identify the people's Joseph as Mary's husband, whom Jacob begat.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10247,
+    "completion_tokens": 1873,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.019612,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:29:40.393Z"
+}

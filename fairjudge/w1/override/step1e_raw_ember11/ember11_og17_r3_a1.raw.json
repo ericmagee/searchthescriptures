@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og17_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "b221db6f768ef920",
+  "raw_text": "",
+  "usage": {
+    "prompt_tokens": 10502,
+    "completion_tokens": 16000,
+    "cached_tokens": 10484,
+    "call_cost": 0,
+    "finish_reason": "length",
+    "http_status": null
+  },
+  "booked_usd": 0.005622,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:33:58.802Z"
+}

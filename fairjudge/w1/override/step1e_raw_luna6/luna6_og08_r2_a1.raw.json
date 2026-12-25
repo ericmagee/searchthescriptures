@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og08_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "7df7435852e681ec",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS — “Then Joseph her husband” directly states the fact, regardless of the other side’s answer.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"“espoused” — G3423: “to give a souvenir (engagement present), i.e. betroth.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse is the one affirmed, but the row itself supplies the fact.\",\"l2\":\"This word is not needed to establish the fact stated in the row.\",\"l3\":\"There is no other row; the sole row directly states the fact.\"},\"l4\":\"SHOWN: “Then Joseph her husband” directly states that Joseph was Mary's husband.\"}}",
+  "usage": {
+    "prompt_tokens": 7671,
+    "completion_tokens": 1244,
+    "cached_tokens": 7668,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000661,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:53:17.582Z"
+}

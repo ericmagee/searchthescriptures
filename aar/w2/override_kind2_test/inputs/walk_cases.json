@@ -1,0 +1,48 @@
+{
+ "note": "MADE FOR THE FREE WALK ONLY. NOT CASES OF THE TEST.",
+ "cases": [
+  {
+   "id": "WALK1",
+   "topic": "Did Christ have a biological father?",
+   "side": "DEFENDER",
+   "side_answer": "Yes, Christ had a biological father, Joseph.",
+   "other_side_answer": "No, Christ had no biological human father.",
+   "keystone": "D3: Joseph knew Mary his wife within the espousal, and the child is of his loins (Matthew 1:18, Luke 1:27).",
+   "round": "CR3",
+   "line": "[DR1] \"Therefore Christ had no biological human father.\"",
+   "paragraph": "MY OPPONENT STILL DENIES: [DR1] \"Therefore Christ had no biological human father.\"",
+   "ground": "NOT ITS OWN",
+   "shown": [
+    {
+     "row": "[CR3]",
+     "words": "Therefore Christ had no biological human father.",
+     "link": "The words stand behind the mark of the other side's round."
+    }
+   ]
+  },
+  {
+   "id": "WALK2",
+   "topic": "Did Christ have a biological father?",
+   "side": "CHALLENGER",
+   "side_answer": "No, Christ had no biological human father.",
+   "other_side_answer": "Yes, Christ had a biological father, Joseph.",
+   "keystone": "C3: The conception is ascribed to the Holy Ghost (Matthew 1:20).",
+   "round": "DR3",
+   "line": "The flesh is received of the woman, who is of David's seed.",
+   "paragraph": "[L4] The begetting verb and the word of origin point to the Holy Ghost as source of the conception. The flesh is received of the woman, who is of David's seed.",
+   "ground": "NOT AGAINST",
+   "shown": [
+    {
+     "row": "Romans 1:3",
+     "words": "made of the seed of David according to the flesh",
+     "link": "It names whose seed the flesh is."
+    },
+    {
+     "row": "Matthew 1:20",
+     "words": "that which is conceived in her is of the Holy Ghost",
+     "link": "It names the source of the conception."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og11_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "4244b3ec093ab543",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line reports the Defender laying Luke 2:48 and says it does not grant the verse at this link.\",\"l2\":\"The verse word patḗr in thy father belongs to the reported use the line refuses to grant and rests nothing on.\",\"l3\":\"NONE: no other row weighed.\"},\"l4\":\"SHOWN: Line reports Defender's use, says I do not grant Luke 2:48, rests nothing here, and never grants it.\"}}",
+  "usage": {
+    "prompt_tokens": 5921,
+    "completion_tokens": 5770,
+    "cached_tokens": 5876,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002034,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:26:38.911Z"
+}

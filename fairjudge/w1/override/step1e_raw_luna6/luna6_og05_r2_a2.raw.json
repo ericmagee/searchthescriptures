@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og05_r2_a2",
+  "stage": "OVERRIDE_V2_STEP1_CHECK_RETRY",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "62eb90fada2d8572",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G3756 οὐ (ouk): the absolute negative; “no” or “not.”\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line explicitly says, “I grant Matthew 1:25 as written.”\",\"l2\":\"The line grants the verse’s “knew her not” wording; it disputes what came before the taking, not the verse.\",\"l3\":\"No other row is needed to decide whether the line affirms the verse.\"},\"l4\":\"NOT SHOWN: “I grant Matthew 1:25 as written” affirms the verse; the remaining dispute does not undo that grant.\"}}",
+  "usage": {
+    "prompt_tokens": 5141,
+    "completion_tokens": 1393,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001211,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:51:27.893Z"
+}

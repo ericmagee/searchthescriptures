@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og30_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "15372ad5ec214919",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'Abraham was an hundred years old, when his son Isaac was born unto him'; 'Isaac [was] threescore years old when she bare them'; 'an hundred threescore and fifteen years'\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 25:8: Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.\",\"l2\":\"died H4191 mûwth: to die (literally or figuratively); causatively, to kill\",\"l3\":\"Genesis 21:5: And Abraham was an hundred years old, when his son Isaac was born unto him. Genesis 25:26: And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them. Genesis 25:7: And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\",\"links\":{\"l1\":\"Genesis 25:8 marks Abraham death but gives no numerical age or timing relative to the twins birth.\",\"l2\":\"Die is the endpoint of the lifespan counted in Genesis 25:7, so he was alive before that endpoint.\",\"l3\":\"100 at Isaac birth plus 60 at twins birth equals 160, while total life is 175, fifteen years beyond.\"},\"l4\":\"SHOWN: 100+60=160 at twins birth; total life 175, so alive then without side answer.\"}}",
+  "usage": {
+    "prompt_tokens": 10260,
+    "completion_tokens": 7500,
+    "cached_tokens": 10228,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002648,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:47:46.002Z"
+}

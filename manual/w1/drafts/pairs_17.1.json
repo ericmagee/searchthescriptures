@@ -1,0 +1,6 @@
+[
+ {
+  "old": "  - pkgGCP: K-G3 and K-S3 cure-step counts stay; K-C counts are not taken off.\n",
+  "new": "  - pkgGCP: K-G3 and K-S3 cure-step counts stay.\n"
+ }
+]

@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og07_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "285af1e9cf6e35dd",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"NOT ASKED: the LINE test turns on the line’s explicit grant, not an original-word gloss.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"DR1 says, \\\"I grant Acts 2:30 ... as written.\\\"\",\"l2\":\"The words \\\"I grant Acts 2:30 ... as written\\\" decide whether the line affirms the verse.\",\"l3\":\"No other row is needed for the LINE test.\"},\"l4\":\"NOT SHOWN: DR1 expressly grants Acts 2:30 as written.\"}}",
+  "usage": {
+    "prompt_tokens": 6460,
+    "completion_tokens": 1001,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001146,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T23:52:38.554Z"
+}

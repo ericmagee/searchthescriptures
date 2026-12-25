@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og20_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1f68b533196ca80b",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō, “know”: to know in a great variety of applications; allow, be aware of, feel, have knowledge, perceive, be resolved, can speak, be sure, understand. Present, active, indicative, first person, singular.\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\",\"links\":{\"l1\":\"The line says Luke 1:34 “stands as written” and quotes Mary's words.\",\"l2\":\"The line disputes how far Mary's words reach, not that she said them.\",\"l3\":\"The verse speaks of a future conception; the line disputes the temporal reach of Mary's words.\"},\"l4\":\"NOT SHOWN: The line affirms the verse and disputes the reach of Mary's words.\"}}",
+  "usage": {
+    "prompt_tokens": 4802,
+    "completion_tokens": 400,
+    "cached_tokens": 4799,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002243,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:21:58.230Z"
+}

@@ -1,0 +1,64 @@
+{
+ "02.0": [
+  {
+   "old": "`accept_probe`, `cure_trial_resend`, `e_one_enabled`, `engine_service_url`, `lazy_accept`, `ply_resend`,",
+   "new": "`accept_probe`, `assume_enforce`, `cure_trial_resend`, `e_one_enabled`, `engine_service_url`, `layb_resend`, `lazy_accept`, `ply_resend`,"
+  }
+ ],
+ "03.0": [
+  {
+   "old": "`cure_trial_resend` is false unless sent true (when it is not true, `Panel Cure Needed?` calls a cure only for an item outside the trial-rule list, and records the skipped items);",
+   "new": "`cure_trial_resend` is false unless sent true (when it is not true, `Panel Cure Needed?` calls a cure only for an item outside the trial-rule list, every cure call (panel, single judge, alternate and second alternate) asks only the LIVE and silent items and is not made when there are none, and the skipped items are recorded; Revision 45 Trim A, §9); `layb_resend` is false unless sent true (when it is not true, layer points alone re-call no round in the seven B Build nodes: the round passes as \"pkgLAYB telemetry only (layb_resend=false)\"; Revision 45 Trim C, §6); `assume_enforce` is false unless sent true (when it is not true, E-ASSUME is record-only: nothing is sent back and no seat is removed for it; Revision 45 Trim D2, §9);"
+  }
+ ],
+ "06.0": [
+  {
+   "old": "`BAR.check`, `LAY.check`, and `ASK 628` (missing close `ANSWER` lines on `D4B`) still trigger re-call as before. Setting `ply_resend: true` re-enables PLY-driven re-calls.",
+   "new": "`BAR.check` and `ASK 628` (missing close `ANSWER` lines on `D4B`) still trigger re-call as before; `LAY.check` does so only when `layb_resend` is true (Revision 45, next entry). Setting `ply_resend: true` re-enables PLY-driven re-calls.\n- LAYER POINTS ALONE RE-CALL NO ROUND (Revision 45 Trim C; `layb_resend`, default `false`; `C1B Build`, `D2B Build`, `C2B Build`, `D3B Build`, `C3B Build`, `D4B Build`, `C4B Build`): each of the seven B Build nodes still runs `LAY.check` and stores `lay_check`. When `Init Seats.layb_resend !== true` and layer points are the round's only finding, the round passes with the why \"pkgLAYB telemetry only (layb_resend=false)\" and is not re-called. A round re-called for another cause (barred sentences; PIN on `C2B`; pressed verses with no ANSWER line on `D4B`; PLY on `D3B` and `D4B` when `ply_resend` is true) is re-called as before, and its note still carries the LAY note and its why the layer count. Setting `layb_resend: true` restores the layer re-call. Status: live and UNEXERCISED until a run."
+  }
+ ],
+ "09.0": [
+  {
+   "old": "- A PANEL SEAT WITH ONLY TRIAL ITEMS GETS NO CURE CALL (`cure_trial_resend`, Init Seats; Panel Cure Needed?, Panel Cure Build 1 to 3, Panel Cure Normalize 1 to 3, Panel Cure Check): unless the run sends `cure_trial_resend:true`, Panel Cure Needed? goes on only when some panel seat holds an item of a rule that is not TRIAL, and Panel Cure Build makes no cure call for a panel seat that holds no LIVE item and no silent item: the skip reads \"trial-only items (0 enforced K- defects; cure_trial_resend=false)\", with `trial_only_skip` set and each item marked `trial_skipped`. Panel Cure Normalize gives each such item UNCURED, and Panel Cure Check writes a cure row for it whose reason begins \"TRIAL rule (skipped LLM cure under cure_trial_resend=false; it removes no seat)\". The single judge and the alternates are asked either way. With `cure_trial_resend:true` the TRIAL-only items are asked. Status: live and UNEXERCISED until a run.",
+   "new": "- NO CURE CALL ASKS A TRIAL ITEM (`cure_trial_resend`, Init Seats; widened from the panel to every cure path by Revision 45 Trim A; Panel Cure Needed?, Panel Cure Build 1 to 3, Cure Build, Alternate Cure Build and the child's R2 Alternate Cure Build, their Cure Normalize nodes, Panel Cure Check, Cure Check and the two Alternate Merge Seat nodes): unless the run sends `cure_trial_resend:true`, Panel Cure Needed? goes on only when some panel seat holds an item of a rule that is not TRIAL. Each cure builder (panel, single judge, alternate, second alternate) marks every item that is neither LIVE nor silent `trial_skipped` and puts only the LIVE and silent items in the cure ask and its quoted lines; the cure carries `trial_stripped` when an item was left out. A seat that holds no LIVE item and no silent item gets no cure call: the skip reads \"trial-only items (0 enforced K- defects; cure_trial_resend=false)\", with `trial_only_skip` and `trial_stripped` set. Cure Normalize and the alternate Cure Normalize nodes carry `trial_stripped` onto the reply (LIB 2000 and 2002 today). The cure reader gives each such item UNCURED with \"skipped LLM cure under cure_trial_resend=false (0 enforced K- defects)\" (LIB 1056), the follow-up (fumAsk2024, LIB 1956 and 1957) does not ask about it, and its cure row's reason begins \"TRIAL rule (skipped LLM cure under cure_trial_resend=false; it removes no seat)\". A skipped item is not silent and adds nothing to `drv_uncured`. With `cure_trial_resend:true` every item is asked, as before Revision 45. Status: live and UNEXERCISED until a run."
+  },
+  {
+   "old": "LIVE: an uncured item counts in `drv_uncured`. TRIAL: the item is sent in the cure, answered and logged; an uncured TRIAL item removes no seat. SILENCE COUNTS: an item of any rule, TRIAL included, that gets no written response at all counts in `drv_uncured` like a LIVE item;",
+   "new": "Since Revision 45 (Trim D) K-W and K-CMT are TRIAL; the LIVE rules `ENF_STATUS` names are K-V, K-F, K-S3 and K-CON, and a rule it does not name counts as LIVE. LIVE: an uncured item counts in `drv_uncured`. TRIAL: the item is logged, and sent in the cure only when the run sends `cure_trial_resend:true` (NO CURE CALL ASKS A TRIAL ITEM, above); an uncured TRIAL item removes no seat. SILENCE COUNTS: an item of any rule, TRIAL included, that is asked and gets no written response at all counts in `drv_uncured` like a LIVE item (a TRIAL item the cure did not ask is not silent);"
+  }
+ ],
+ "09.1": [
+  {
+   "old": "One call to the enforcer model (RS.enforcer; sol62, §10) reads every panel judge's K-W and K-S3 answer.",
+   "new": "One call to the enforcer model (RS.enforcer; sol62, §10) reads every panel judge's K-S3 answer. Since Revision 45 (Trim D) Enforcer Build takes only K-S3 rows (with none it skips: \"no K-S3 item was asked (K-W is TRIAL)\"), and the alternates' check (eakHas2024 and the rows of LIB 3208, Alt and R2 Alt Judge Enforcer Build) reads K-S3 only, so the K-W forms below are not read while K-W is TRIAL."
+  }
+ ],
+ "09.3": [
+  {
+   "old": "Today this is no longer a trial: E-ASSUME is ENFORCED (pkgACX, ASK 531).",
+   "new": "From ASK 531 to Revision 45 E-ASSUME was ENFORCED (pkgACX). Since Revision 45 (Trim D2) it is record-only unless the run sends `assume_enforce:true`: Assume Check still runs, and Assume Check Record writes each item \"ITEM (TRIAL)\" with \"RECORD-ONLY TRIAL (pkgACX, Rev 45 Trim D2): nothing is sent back and no seat is removed.\"; Send Back Build adds no E-ASSUME item (LIB 3564), and no AUDIT v65 line is written or counted (LIB 3565). With `assume_enforce:true` and the M524 marker the ENFORCED path that follows runs as before."
+  }
+ ],
+ "11.1": [
+  {
+   "old": "Changes 5a (RANGE) and 5b (pkgBKC, same fact) are included.",
+   "new": "Changes 5a (RANGE) and 5b (pkgBKC, same fact) are included. Since Revision 45 (Trim D2) the item is sent back only when the run sends `assume_enforce:true` (§9, ASSUMPTION CHARGE CHECK)."
+  },
+  {
+   "old": "Status: the layer send-back is shown by runs (the D3B and D4B why reads \"<n> layer point(s)\").",
+   "new": "Status: the layer send-back is shown by runs (the D3B and D4B why reads \"<n> layer point(s)\"). Since Revision 45 (Trim C) layer points alone re-call no round unless the run sends `layb_resend:true` (§6)."
+  }
+ ],
+ "11.2": [
+  {
+   "old": "resends the round when there is a layer point even if no barred sentence was found,",
+   "new": "resends the round when there is a layer point even if no barred sentence was found (since Revision 45, only when the run sends `layb_resend:true`; §6),"
+  }
+ ],
+ "09.8": [
+  {
+   "old": "    - Limits: TRIAL, record-only: it counts nothing and removes no seat; a pair named only as background is still read if it is of the keystone's own D. Status today: no stored judgment carries the third finding: not shown by a run.\n",
+   "new": "    - Limits: TRIAL, record-only: it counts nothing and removes no seat; a pair named only as background is still read if it is of the keystone's own D. Status today: no stored judgment carries the third finding: not shown by a run.\n  - REVISION 45, TRIMS A, C AND D (Antigravity package v2, commit 35076a3a, graded PASS Wall 14394; live Main bd392e5a, W4 readback MATCH Wall 14396; Trim B was dropped, so Close Enforcer Build is unchanged):\n    - What changed: three run flags in Init Seats, each false unless sent true: `cure_trial_resend` (Trim A, widened), `layb_resend` (Trim C, new) and `assume_enforce` (Trim D2, new). True restores the behaviour before Revision 45 for that run.\n    - Trim A: no cure call asks a TRIAL item, on every cure path (§9, NO CURE CALL ASKS A TRIAL ITEM).\n    - Trim C: layer points alone re-call no round in the seven B Build nodes (§6, LAYER POINTS ALONE RE-CALL NO ROUND).\n    - Trim D1: K-W and K-CMT are TRIAL in `ENF_STATUS` (LIB 514); their AUDIT v30, v31 and v33 marks (LIB 2215, 2237 and 2244) read \"TRIAL rule: recorded only; ... it removes no seat\"; Panel Cure Needed? lists both among the trial rules; Enforcer Build and the alternates' enforcer check read K-S3 only (§9, LIVE AND TRIAL and THE ENFORCER).\n    - Trim D2: E-ASSUME is record-only unless `assume_enforce` is true (§9, ASSUMPTION CHARGE CHECK); the gate stands at LIB 2784, 2788, 2803, 2929, 2947, 3564 and 3565 and in Assume Check Record.\n    - Scope: 12 Main nodes (Init Seats, Panel Cure Needed?, Enforcer Build, the seven B Build nodes, Shared Library, Assume Check Record), 23 library lines, MAP entries of Cure Build, Alternate Cure Build and R2 Alternate Cure Build (LIB 515 to 519 added); no connection change; the child unchanged. Library sha bf39932f99f46a2c. Per-trim revert files stand in the package (revert_trim_a.json, revert_trim_c.json, revert_trim_d.json).\n    - Why: cost (Antigravity's AAR of run 45417). Trim B (no LLM call at the Close Enforcer) was dropped because the closing-contradiction breaks it would have stopped counting are found only by that call (Wall 14386 to 14391).\n    - Status: live and UNEXERCISED until a run.\n"
+  }
+ ]
+}

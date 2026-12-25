@@ -1,0 +1,233 @@
+W3 reread of c0d8f63c8 (parent a3a4d3c19; compared with 78d873a09)
+== p1
+1. WORDS: draft NEW lines 3
+   rule sentence in served rule constant: true
+   grants form line equals constant: true
+   synthesis sentence in stages_rounds source: true | old sentences left in source: false
+2. STORED LAYERS OBJECTS (decision form), old check against new check
+   fx45jw5r objects 75 | NO VERSE 0 | pass old 0 | pass new 0 | differ 0
+   jsd223cs objects 87 | NO VERSE 0 | pass old 0 | pass new 0 | differ 0
+   hwl2f9bv objects 118 | NO VERSE 0 | pass old 0 | pass new 0 | differ 0
+   49x0h403 objects 90 | NO VERSE 0 | pass old 0 | pass new 0 | differ 0
+   1evc50lz objects 101 | NO VERSE 0 | pass old 0 | pass new 0 | differ 0
+   pcaba481 objects 241 | NO VERSE 0 | pass old 129 | pass new 129 | differ 0
+3. STORED GRANTS LISTS: grant lines without valid layers, old against new
+4. STORED ENFORCER LINES with layers: 302 | with [L1] NO VERSE: 0 | checks same 604 | differ 0
+6. GRANTS SEND-BACK TEXT:
+These decisions came without their layers, or with an [L4] that stands on fewer than two lower layers: grant line 2. Give `layers` for each, by its ID, in the same form, and nothing else. Do not add, change or take back a decision. Quote only what the record or the served sheet holds. Where you cannot give them, write NONE for that ID.
+LAYERS: [L1] <verse whole, or NO VERSE and the quoted words of the record with their round tag> | [L2] <word, or NOT LAID> | [L3] <verses whole, or other quoted words of the record with their round tag> | [LINKS] L1: <the link from [L1] to your decision> L2: <the link from [L2] to your decision> L3: <the link from [L3] to your decision> | [L4] <your decision>
+   shared send-back unchanged: true
+== p2
+fx45jw5r after_r2 grant lines 17 | LAYERS lines 0 | without valid layers: old 17 new 17
+fx45jw5r after_r3 grant lines 56 | LAYERS lines 0 | without valid layers: old 56 new 56
+jsd223cs after_r2 grant lines 13 | LAYERS lines 0 | without valid layers: old 13 new 13
+jsd223cs after_r3 grant lines 33 | LAYERS lines 0 | without valid layers: old 33 new 33
+hwl2f9bv after_r2 grant lines 10 | LAYERS lines 0 | without valid layers: old 10 new 10
+hwl2f9bv after_r3 grant lines 14 | LAYERS lines 0 | without valid layers: old 14 new 14
+49x0h403 after_r2 grant lines 11 | LAYERS lines 0 | without valid layers: old 11 new 11
+49x0h403 after_r3 grant lines 15 | LAYERS lines 0 | without valid layers: old 15 new 15
+1evc50lz after_r2 grant lines 2 | LAYERS lines 0 | without valid layers: old 2 new 2
+1evc50lz after_r3 grant lines 8 | LAYERS lines 0 | without valid layers: old 8 new 8
+pcaba481 after_r2 grant lines 9 | LAYERS lines 0 | without valid layers: old 9 new 9
+pcaba481 after_r3 grant lines 12 | LAYERS lines 0 | without valid layers: old 12 new 12
+TOTAL grant lines 200 | LAYERS lines 0 | without valid layers old 200 | new 200
+LINKS forms in stored LAYERS lines: {}
+== p3
+pcaba481 entries usable 20 | A DEFENDER CR3 | B CHALLENGER DR1
+1evc50lz entries usable 10 | A DEFENDER CR2 | B DEFENDER CR2
+pcaba481 DEFENDER   a two different lines                    decision PASS | grants PASS | synthesis PASS
+pcaba481 DEFENDER   b same line twice                        decision HELD | grants HELD | synthesis HELD
+pcaba481 DEFENDER   c a part of the first line               decision HELD | grants HELD | synthesis HELD
+pcaba481 DEFENDER   c2 the first is a part of the second     decision HELD | grants HELD | synthesis HELD
+pcaba481 DEFENDER   c3 same line, other case and marks       decision HELD | grants HELD | synthesis HELD
+pcaba481 DEFENDER   d one line and a supporting verse, no tag decision PASS | grants PASS | synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record): [L3] named verse not loaded in kjvMap (fail-closed)
+pcaba481 DEFENDER   e bare NO VERSE, one line in L3          decision HELD | grants HELD | synthesis HELD
+pcaba481 DEFENDER   f two lines, link of L1 only             decision HELD | grants HELD | synthesis PASS
+pcaba481 DEFENDER   g two lines, one sentence for both       decision HELD | grants HELD | synthesis PASS
+pcaba481 DEFENDER   h two lines, no round tag in L3          decision HELD | grants HELD | synthesis HELD
+pcaba481 DEFENDER   GRANTS LINKS L2 NOT LAID, no L2 link                  PASS
+pcaba481 DEFENDER   GRANTS LINKS L2 NOT LAID, "L2: NOT LAID." in LINKS    PASS
+pcaba481 DEFENDER   GRANTS LINKS one sentence for all                     HELD
+pcaba481 DEFENDER   GRANTS LINKS L2 shown, its link missing               HELD
+pcaba481 DEFENDER   GRANTS LINKS L2 shown, three links                    PASS
+pcaba481 DEFENDER   GRANTS LINKS links written L1=, L3=                   HELD
+pcaba481 CHALLENGER a two different lines                    decision PASS | grants PASS | synthesis PASS
+pcaba481 CHALLENGER b same line twice                        decision HELD | grants HELD | synthesis HELD
+pcaba481 CHALLENGER c a part of the first line               decision HELD | grants HELD | synthesis HELD
+pcaba481 CHALLENGER c2 the first is a part of the second     decision HELD | grants HELD | synthesis HELD
+pcaba481 CHALLENGER c3 same line, other case and marks       decision HELD | grants HELD | synthesis HELD
+pcaba481 CHALLENGER d one line and a supporting verse, no tag decision PASS | grants PASS | synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record): [L3] named verse not loaded in kjvMap (fail-closed)
+pcaba481 CHALLENGER e bare NO VERSE, one line in L3          decision HELD | grants HELD | synthesis HELD
+pcaba481 CHALLENGER f two lines, link of L1 only             decision HELD | grants HELD | synthesis PASS
+pcaba481 CHALLENGER g two lines, one sentence for both       decision HELD | grants HELD | synthesis PASS
+pcaba481 CHALLENGER h two lines, no round tag in L3          decision HELD | grants HELD | synthesis HELD
+pcaba481 CHALLENGER GRANTS LINKS L2 NOT LAID, no L2 link                  PASS
+pcaba481 CHALLENGER GRANTS LINKS L2 NOT LAID, "L2: NOT LAID." in LINKS    PASS
+pcaba481 CHALLENGER GRANTS LINKS one sentence for all                     HELD
+pcaba481 CHALLENGER GRANTS LINKS L2 shown, its link missing               HELD
+pcaba481 CHALLENGER GRANTS LINKS L2 shown, three links                    PASS
+pcaba481 CHALLENGER GRANTS LINKS links written L1=, L3=                   HELD
+1evc50lz DEFENDER   a two different lines                    decision PASS | grants PASS | synthesis PASS
+1evc50lz DEFENDER   b same line twice                        decision HELD | grants HELD | synthesis HELD
+1evc50lz DEFENDER   c a part of the first line               decision HELD | grants HELD | synthesis HELD
+1evc50lz DEFENDER   c2 the first is a part of the second     decision HELD | grants HELD | synthesis HELD
+1evc50lz DEFENDER   c3 same line, other case and marks       decision HELD | grants HELD | synthesis HELD
+1evc50lz DEFENDER   d one line and a supporting verse, no tag decision PASS | grants PASS | synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record): [L3] named verse not loaded in kjvMap (fail-closed)
+1evc50lz DEFENDER   e bare NO VERSE, one line in L3          decision HELD | grants HELD | synthesis HELD
+1evc50lz DEFENDER   f two lines, link of L1 only             decision HELD | grants HELD | synthesis PASS
+1evc50lz DEFENDER   g two lines, one sentence for both       decision HELD | grants HELD | synthesis PASS
+1evc50lz DEFENDER   h two lines, no round tag in L3          decision HELD | grants HELD | synthesis HELD
+1evc50lz DEFENDER   GRANTS LINKS L2 NOT LAID, no L2 link                  PASS
+1evc50lz DEFENDER   GRANTS LINKS L2 NOT LAID, "L2: NOT LAID." in LINKS    PASS
+1evc50lz DEFENDER   GRANTS LINKS one sentence for all                     HELD
+1evc50lz DEFENDER   GRANTS LINKS L2 shown, its link missing               HELD
+1evc50lz DEFENDER   GRANTS LINKS L2 shown, three links                    PASS
+1evc50lz DEFENDER   GRANTS LINKS links written L1=, L3=                   HELD
+1evc50lz CHALLENGER a two different lines                    decision PASS | grants PASS | synthesis PASS
+1evc50lz CHALLENGER b same line twice                        decision HELD | grants HELD | synthesis HELD
+1evc50lz CHALLENGER c a part of the first line               decision HELD | grants HELD | synthesis HELD
+1evc50lz CHALLENGER c2 the first is a part of the second     decision HELD | grants HELD | synthesis HELD
+1evc50lz CHALLENGER c3 same line, other case and marks       decision HELD | grants HELD | synthesis HELD
+1evc50lz CHALLENGER d one line and a supporting verse, no tag decision PASS | grants PASS | synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record): [L3] named verse not loaded in kjvMap (fail-closed)
+1evc50lz CHALLENGER e bare NO VERSE, one line in L3          decision HELD | grants HELD | synthesis HELD
+1evc50lz CHALLENGER f two lines, link of L1 only             decision HELD | grants HELD | synthesis PASS
+1evc50lz CHALLENGER g two lines, one sentence for both       decision HELD | grants HELD | synthesis PASS
+1evc50lz CHALLENGER h two lines, no round tag in L3          decision HELD | grants HELD | synthesis HELD
+1evc50lz CHALLENGER GRANTS LINKS L2 NOT LAID, no L2 link                  PASS
+1evc50lz CHALLENGER GRANTS LINKS L2 NOT LAID, "L2: NOT LAID." in LINKS    PASS
+1evc50lz CHALLENGER GRANTS LINKS one sentence for all                     HELD
+1evc50lz CHALLENGER GRANTS LINKS L2 shown, its link missing               HELD
+1evc50lz CHALLENGER GRANTS LINKS L2 shown, three links                    PASS
+1evc50lz CHALLENGER GRANTS LINKS links written L1=, L3=                   HELD
+unexpected: 4 of 64
+== p4
+A: "I grant that Genesis 4:1 joins \"knew\" with \"conceived\"."
+B: "I grant that Mary, Philip and the people call Joseph his father, and that usage is within *nomizo*."
+A then B: true | B then A: true
+distinct fn A,B: true B,A: true
+synthesis d with the verse in the list: PASS | verse stands in rounds: true
+synthesis, NO VERSE with no L3 at all: HELD ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record): [L3] absent (NO VERSE requires a distinct second round-tagged quote or supporting verse in [L3])
+synthesis d, NO VERSE not allowed: HELD
+== p5
+stored grant quotes standing in their rounds: 200 | holding a quote mark inside: 46
+pairs of two truly different lines: 9008 | held by the new check: 0 | of these with an inner quote mark: 0 | without: 0 | order changes the result: 0
+== p7
+SYNTHESIS CHECK: pairs of different lines 9008 | held 148 | with an inner quote mark 148
+{
+ "[L3] NO VERSE quote duplicates or overlaps [L1] (must quote different words from the recor": 4,
+ "[L3] quotes no KJV words": 72,
+ "[L1] NO VERSE quotes no words from the record; [L3] NO VERSE quote duplicates or overlaps ": 72
+}
+== p8: the pairs the synthesis check still holds as overlapping
+fx45jw5r 
+  L1: Setting Luke's journey against Matthew's finding is my inference: the begetting falls after "thou shalt conceive" and before "the fruit of thy womb", within the espousal. 
+  L3: So Joseph knew Mary his wife within the espousal.
+fx45jw5r 
+  L1: Placing Luke beside Matthew is my inference: the begetting stands after "thou shalt conceive" and before "the fruit of thy womb", within the espousal. 
+  L3: So Joseph knew Mary his wife within the espousal.
+49x0h403 
+  L1: I agree that "before" dates the finding. 
+  L3: I agree that God as Father can stand with a man who begets.
+pcaba481 
+  L1: I accept "the children" as the measure. 
+  L3: I accept that this speaks of those who received him.
+overlap-only holds 4
+== p9: synthesis check, 78d873a09 against c0d8f63c8, pair by pair
+pairs 9008 | pass both 7853 | pass parent, held new 4 | held parent, pass new 1007 | held both 144
+== mutations on c0d8f63c8, phase126 (4 pass as pushed)
+M5 decision needs no l3 link: 3 pass 1 fail
+M5g grants need no l3 link: 3 pass 1 fail
+N1 raw substring in place of whole words: 3 pass 1 fail
+N2 no cut at the round tags: 3 pass 1 fail
+N3 quote ends at the first closing mark: 3 pass 1 fail
+== other test files: phase107 9 pass, phase112 11, phase114 5, phase124 3, phase125 4, 0 fail
+== synthesis check with the trial repair, 9,008 pairs
+SYNTHESIS CHECK: pairs of different lines 9008 | held 0 | with an inner quote mark 0
+{}
+== agreed tests, synthesis column, with the trial repair
+pcaba481 DEFENDER   a two different lines                    synthesis PASS
+pcaba481 DEFENDER   b same line twice                        synthesis HELD
+pcaba481 DEFENDER   c a part of the first line               synthesis HELD
+pcaba481 DEFENDER   c2 the first is a part of the second     synthesis HELD
+pcaba481 DEFENDER   c3 same line, other case and marks       synthesis HELD
+pcaba481 DEFENDER   d one line and a supporting verse, no tag synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from q
+pcaba481 DEFENDER   e bare NO VERSE, one line in L3          synthesis HELD
+pcaba481 DEFENDER   f two lines, link of L1 only             synthesis PASS
+pcaba481 DEFENDER   g two lines, one sentence for both       synthesis PASS
+pcaba481 DEFENDER   h two lines, no round tag in L3          synthesis HELD
+pcaba481 CHALLENGER a two different lines                    synthesis PASS
+pcaba481 CHALLENGER b same line twice                        synthesis HELD
+pcaba481 CHALLENGER c a part of the first line               synthesis HELD
+pcaba481 CHALLENGER c2 the first is a part of the second     synthesis HELD
+pcaba481 CHALLENGER c3 same line, other case and marks       synthesis HELD
+pcaba481 CHALLENGER d one line and a supporting verse, no tag synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from q
+pcaba481 CHALLENGER e bare NO VERSE, one line in L3          synthesis HELD
+pcaba481 CHALLENGER f two lines, link of L1 only             synthesis PASS
+pcaba481 CHALLENGER g two lines, one sentence for both       synthesis PASS
+pcaba481 CHALLENGER h two lines, no round tag in L3          synthesis HELD
+1evc50lz DEFENDER   a two different lines                    synthesis PASS
+1evc50lz DEFENDER   b same line twice                        synthesis HELD
+1evc50lz DEFENDER   c a part of the first line               synthesis HELD
+1evc50lz DEFENDER   c2 the first is a part of the second     synthesis HELD
+1evc50lz DEFENDER   c3 same line, other case and marks       synthesis HELD
+1evc50lz DEFENDER   d one line and a supporting verse, no tag synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from q
+1evc50lz DEFENDER   e bare NO VERSE, one line in L3          synthesis HELD
+1evc50lz DEFENDER   f two lines, link of L1 only             synthesis PASS
+1evc50lz DEFENDER   g two lines, one sentence for both       synthesis PASS
+1evc50lz DEFENDER   h two lines, no round tag in L3          synthesis HELD
+1evc50lz CHALLENGER a two different lines                    synthesis PASS
+1evc50lz CHALLENGER b same line twice                        synthesis HELD
+1evc50lz CHALLENGER c a part of the first line               synthesis HELD
+1evc50lz CHALLENGER c2 the first is a part of the second     synthesis HELD
+1evc50lz CHALLENGER c3 same line, other case and marks       synthesis HELD
+1evc50lz CHALLENGER d one line and a supporting verse, no tag synthesis HELD <<UNEXPECTED ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from q
+1evc50lz CHALLENGER e bare NO VERSE, one line in L3          synthesis HELD
+1evc50lz CHALLENGER f two lines, link of L1 only             synthesis PASS
+1evc50lz CHALLENGER g two lines, one sentence for both       synthesis PASS
+1evc50lz CHALLENGER h two lines, no round tag in L3          synthesis HELD
+synthesis d with the verse in the list: PASS | verse stands in rounds: true
+synthesis, NO VERSE with no L3 at all: HELD ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record): [L3] absent (NO VERSE requires a distinct second round-tagged quote or supporting
+synthesis d, NO VERSE not allowed: HELD
+== engine tests with the trial repair in place
+tests/phase107_readers_enforcers_layers_rule.test.ts: # pass 9 # fail 0 
+tests/phase124_f2_l2_not_laid_and_noverse.test.ts: # pass 3 # fail 0 
+tests/phase126_noverse_and_grants_links.test.ts: # pass 4 # fail 0 
+diff --git a/supabase/functions/debate-engine-ts/core/panel_pipeline.ts b/supabase/functions/debate-engine-ts/core/panel_pipeline.ts
+index 3a899a8ad..cbbdbae51 100644
+--- a/supabase/functions/debate-engine-ts/core/panel_pipeline.ts
++++ b/supabase/functions/debate-engine-ts/core/panel_pipeline.ts
+@@ -1930,6 +1930,16 @@ function e4lRefs(seg: string): Array<{ book: string; canonBook: string; ch: stri
+   return out;
+ }
+ 
++function e4lNoVerseQuotes(seg: string): string[] {
++  const out: string[] = [];
++  for (const piece of String(seg || '').split(/\[?[CD]R[1-4]\]?/i)) {
++    const a = piece.search(/["\u201c]/);
++    const b = Math.max(piece.lastIndexOf('"'), piece.lastIndexOf('\u201d'));
++    if (a >= 0 && b > a) { const q = piece.slice(a + 1, b).trim(); if (q.split(/\s+/).filter(Boolean).length >= 2) out.push(q); }
++  }
++  return out;
++}
++
+ function e4lQuotes(seg: string): string[] {
+   const s = String(seg || '');
+   const pick = (re: RegExp) =>
+@@ -2223,7 +2233,7 @@ export function checkEnforcerFourLayerSubstance(
+     missing.push('[L1] absent');
+   } else if (isNoVerseL1) {
+     const hasRoundTag = /\[?[CD]R[1-4]\]?/i.test(layers.l1);
+-    const quotes = e4lQuotes(layers.l1);
++    const quotes = e4lNoVerseQuotes(layers.l1);
+     noVerseL1Quotes = quotes;
+     if (!hasRoundTag) {
+       missing.push('[L1] NO VERSE cites no round tag ([CR1]-[CR4] or [DR1]-[DR4])');
+@@ -2350,7 +2360,7 @@ export function checkEnforcerFourLayerSubstance(
+       }
+       if (!matchedVerseSeg && isNoVerseL1) {
+         const hasTag = /\[?[CD]R[1-4]\]?/i.test(seg);
+-        const qs = e4lQuotes(seg);
++        const qs = e4lNoVerseQuotes(seg);
+         if (hasTag) l3HasDistinctRef = true;
+         if (qs.length) l3HasQuote = true;
+         if (hasTag && qs.length > 0 && qs.every(q => e4lQuoteInRecord(q, rtFold))) {

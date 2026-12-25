@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og22_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "93667b5652769267",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G2193 ἕως héōs: of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s)\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse is introduced only as what 'The Challenger lays', in a report of the other side's use.\",\"l2\":\"'till' is inside that attributed quotation; no own-voice grant of the verse follows in the whole line.\",\"l3\":\"NONE\"},\"l4\":\"SHOWN: whole line only reports Challenger's lay/reading and points to 1:18/1:24; it does not grant 1:25.\"}}",
+  "usage": {
+    "prompt_tokens": 5025,
+    "completion_tokens": 6985,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002632,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:40:19.775Z"
+}

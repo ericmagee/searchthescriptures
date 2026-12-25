@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og20_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "c468de19eb89cc56",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOT ASKED\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: to \\\"know\\\" (absolutely) in a great variety of applications and with many implications: allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The line says Luke 1:34 \\\"stands as written\\\" and quotes Mary’s words; it affirms the verse.\",\"l2\":\"G1097 is the word rendered \\\"know\\\" in the quoted verse; its gloss does not make the line deny the verse.\",\"l3\":\"There are no other rows.\"},\"l4\":\"The line affirms the verse as written and disputes only whether her words reach beyond that hour.\"}}",
+  "usage": {
+    "prompt_tokens": 4767,
+    "completion_tokens": 941,
+    "cached_tokens": 4764,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000495,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:04:46.039Z"
+}

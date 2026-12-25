@@ -1,0 +1,4 @@
+A_no_verse {"ok":false,"missing":["[L1] names no Book Ch:V","[L1] named verse not loaded in kjvMap (fail-closed)","[L2] cites no Strongs number or lexical term standing in the record","[L3] names no distinct Book Ch:V from the record"]}
+B_with_verses {"ok":false,"missing":["[L2] cites no Strongs number or lexical term standing in the record"]}
+C_l2_none {"ok":true,"missing":[]}
+D_l2_notlaid_long {"ok":false,"missing":["[L2] cites no Strongs number or lexical term standing in the record"]}

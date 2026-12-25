@@ -1,0 +1,59 @@
+control: L1 quote altered { changed: 168, ok: 0 } {"[L1] quoted words do not stand in the named KJV verse":168}
+control: L3 removed { changed: 168, ok: 0 } {"[L3] absent (single-verse override prohibited)":168}
+bracketed names inside LINKS { changed: 168, ok: 168 } {}
+links on L4 side { changed: 168, ok: 168 } {}
+L2 set to NOT LAID { changed: 168, ok: 168 } {}
+L2 set to none { changed: 168, ok: 164 } {"[L2] cites no Strongs number or lexical term standing in the record":4}
+{
+  lines: 168,
+  parsed: 168,
+  unparsed: 0,
+  okA: 168,
+  okB: 168,
+  same: 168,
+  diff: 0,
+  linkbad: 0
+}
+[] []
+stored lines with a LINKS place 0
+noPlace null
+none null
+onlyL1 {"l1":"it says seed."}
+comma {"l1":"as","l3":"the seed is one."}
+br {"l1":"the seed is one.","l3":"the oath is one."}
+semi {"l1":"the seed is one","l2":"the word is one","l3":"the oath is one"}
+--- NOT LAID by run
+NOT LAID ODV1-mxy7iqtm-fx45jw5r lineOK true wordAtIssue OK true record holds the words false
+NOT LAID ODV1-mxyoeg3i-jsd223cs lineOK true wordAtIssue OK true record holds the words false
+NOT LAID ODV1-mxyva4gp-hwl2f9bv lineOK true wordAtIssue OK true record holds the words false
+NOT LAID ODV1-mxz3q8a0-49x0h403 lineOK true wordAtIssue OK true record holds the words false
+NOT LAID ODV1-mxzhlofw-1evc50lz lineOK true wordAtIssue OK true record holds the words false
+NOT LAID ODV1-my0tazdb-pcaba481 lineOK true wordAtIssue OK true record holds the words false
+NOT LAID -- no Greek is laid ODV1-mxy7iqtm-fx45jw5r lineOK true wordAtIssue OK true record holds the words false
+NOT LAID -- no Greek is laid ODV1-mxyoeg3i-jsd223cs lineOK true wordAtIssue OK true record holds the words false
+NOT LAID -- no Greek is laid ODV1-mxyva4gp-hwl2f9bv lineOK true wordAtIssue OK true record holds the words false
+NOT LAID -- no Greek is laid ODV1-mxz3q8a0-49x0h403 lineOK true wordAtIssue OK true record holds the words false
+NOT LAID -- no Greek is laid ODV1-mxzhlofw-1evc50lz lineOK true wordAtIssue OK true record holds the words false
+NOT LAID -- no Greek is laid ODV1-my0tazdb-pcaba481 lineOK true wordAtIssue OK true record holds the words false
+none ODV1-mxy7iqtm-fx45jw5r lineOK true wordAtIssue OK false record holds the words false
+none ODV1-mxyoeg3i-jsd223cs lineOK true wordAtIssue OK false record holds the words false
+none ODV1-mxyva4gp-hwl2f9bv lineOK true wordAtIssue OK false record holds the words false
+none ODV1-mxz3q8a0-49x0h403 lineOK true wordAtIssue OK false record holds the words false
+none ODV1-mxzhlofw-1evc50lz lineOK true wordAtIssue OK false record holds the words false
+none ODV1-my0tazdb-pcaba481 lineOK true wordAtIssue OK false record holds the words false
+=== cause
+times the word laid stands in the rounds {
+  'ODV1-mxy7iqtm-fx45jw5r': 5,
+  'ODV1-mxyoeg3i-jsd223cs': 4,
+  'ODV1-mxyva4gp-hwl2f9bv': 3,
+  'ODV1-mxz3q8a0-49x0h403': 5,
+  'ODV1-mxzhlofw-1evc50lz': 1,
+  'ODV1-my0tazdb-pcaba481': 1
+}
+same rounds, the word laid taken out: ["[L2] cites no Strongs number or lexical term standing in the record"]
+all missing links: []
+noL2 missing links: [ 'l2' ]
+L2none missing links: [ 'l2' ]
+oneSentence missing links: [ 'l1', 'l2', 'l3' ]
+empty missing links: [ 'l1', 'l2', 'l3' ]
+no place at all [ 'l1', 'l2', 'l3' ] | L2 NOT LAID with L1, L3 links []

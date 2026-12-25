@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og33_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b6c774adcd07d26d",
+  "raw_text": "{\n  \"names\": \"Judas: John 13:26 names Judas Iscariot, [the son] of Simon; father: Simon, John 13:26; mother: NONE; husband or wife: NONE; child: NONE. John 14:22 names Judas, not Iscariot; father: NONE; mother: NONE; husband or wife: NONE; child: NONE. TWO PERSONS.\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Identifying the Judas called 'not Iscariot' with Judas Iscariot, contrary to John 14:22. The side's answer that Judas Iscariot was still there does not establish that identity.\",\n  \"other\": \"NO LONGER LEADS — John 13:26 names 'Judas Iscariot'; John 14:22 names the questioner 'Judas ... not Iscariot'. The rows do not lead to the fact even with the side's answer supposed.\",\n  \"part\": \"that Judas Iscariot asked Jesus how he would manifest himself to them and not to the world\",\n  \"layers\": {\n    \"l1\": \"John 14:22: \\\"Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?\\\"\",\n    \"l2\": \"John 14:22 G3756: οὐ ou, particle, negative (PRT-N) [οὐ ouc]; a primary word; the absolute negative (compare μή) adverb; no or not:--+ long, nay, neither, never, no (X man), none, (can-)not, + nothing, + special, un(-worthy), when, + without, + yet but. See also οὐ μή, μῆκος.\",\n    \"l3\": \"John 13:26: \\\"Jesus answered, He it is, to whom I shall give a sop, when I have dipped [it]. And when he had dipped the sop, he gave [it] to Judas Iscariot, [the son] of Simon. [sop: or, morsel]\\\"\",\n    \"links\": {\n      \"l1\": \"The question is asked by Judas, expressly identified as not Iscariot.\",\n      \"l2\": \"The negative supports reading 'not Iscariot' as a distinction, not an identification.\",\n      \"l3\": \"The recipient of the sop is expressly identified as Judas Iscariot.\"\n    },\n    \"l4\": \"NOT SHOWN: the questioner is Judas not Iscariot, while the sop recipient is Judas Iscariot.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8532,
+    "completion_tokens": 1025,
+    "cached_tokens": 8529,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005554,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:28:30.485Z"
+}

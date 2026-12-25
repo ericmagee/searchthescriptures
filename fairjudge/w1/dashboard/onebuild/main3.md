@@ -1,0 +1,203 @@
+# Phase II of the Bad Testimony Dashboard: the design. Draft 3 (W1, for the Claude team)
+
+NOT APPROVED. For W3, W4 and AG to mark, then to the operator with the exact wording. Authorizes nothing.
+His orders: 21:02 CST "i want claude to build the design Phase II", "not build ... design"; 21:03 CST "Claude will lead the design". AG builds this as written.
+Three parts: ONE, how it works. TWO, every word a model will read. THREE, notes for AG.
+
+# PART ONE. HOW IT WORKS
+
+**In one paragraph.** Two reader models check both sides after Rounds 2, 3 and 4. A line both of them find faulty is entered as bad testimony, in a written form with the four layers. The side sees its own entry and has its next round to answer it. Each side is allowed two for the whole debate. The third concedes the link it stands on, and the system does the counting, not the judges. Every judge must answer every numbered line on the page in writing, and must write AGREE or OVERRIDE on every concede. A judge that stays silent lifts nothing.
+
+## 1. The order of events
+
+| When | What happens | Who does it |
+|---|---|---|
+| Round 1 | Both debaters have the rule and the allowance of two | the rules they are given |
+| After Round 2 | First reading of both sides. Entries made. Each side is shown its own | GLM and Luna; code |
+| Round 3 | Each side answers its entries | the debaters |
+| After Round 3 | Were they answered? Were they laid again? New lines read. Count updated. Each side is shown its own | GLM and Luna; code |
+| Round 4 | Each side answers again, with verses already laid | the debaters |
+| After Round 4 | Last check of the answers. Words against a side's own keystone read. Final count | GLM and Luna; code |
+| Judging | The page. The acknowledgment, line by line. AGREE or OVERRIDE on each concede. Then the statement and the grades | three judges |
+| Review | The Central Enforcer and Final Oversight acknowledge the page and check each AGREE and OVERRIDE | as they check a grade now |
+| Students | Each entry shows on the debate's page as it is made. A full report closes the transcript | code |
+
+## 2. The count
+
+1. A line is ENTERED only when both readers, each alone, find it. It counts one.
+2. ANSWERED: the side shows the two lower layers the line stands on. The entry is cleared and counts nothing. This protects a true line that the readers entered by mistake.
+3. WITHDRAWN or narrowed: it still counts one, and never more. This is the honest mistake he allows two of.
+4. Laid again after the side was shown it, with no answer: one more for each round.
+5. The third count, and each after it, concedes the link the line stands on.
+6. No link is conceded by an entry the side was not shown with a round left to answer it. An entry first found after Round 4 is printed and marked NOT SHOWN.
+7. A side whose own words speak against its own keystone, or agree with the other side against it, has conceded it at once. The allowance does not cover that.
+8. Where the readers differ, the line is DISPUTED. It is shown and never counts.
+
+Example, Run 75, the defender: [CR2] "David's flesh can therefore reach him through his mother, with no man begetting." It takes the defender's own answer as its ground. How it would count, had this rule been in force. Entered after Round 2: one. Laid again in Round 3 with no answer: two. Laid again in Round 4 with no answer: three, and its link is conceded. Withdrawn in Round 3 instead: one, and the link stands. Answered in Round 3 with two lower layers that are not the defender's own answer: none.
+
+## 3. His orders, and where each one is met
+
+| # | His words (CST, 12-22 unless marked) | Met by |
+|---|---|---|
+| 1 | 20:43 "i told everyone to have the judges to acknowledge the dashboard report [" | A1 to A5 |
+| 2 | 15:30 "written statement.. stating the strong and weak points of each"; 15:33 "it needs to be supported with the FTP layers." | LIVE since 19:55 |
+| 3 | 15:30 "Anything exceeding 1 or 2 ... will count as a concede against your link."; 15:33 "for the entire debate"; 16:09 "the two agreed to 2.  That's the nbr" | B1 |
+| 4 | 10:49 "do have a formated document they must right to estabilish the claim (and include the usage of the FTP Layers were warranted)?" | D1, P1 |
+| 5 | 10:57 "this will give the backup teeth to [FLAG]"; "it works both ways"; "self correcting mech like send-backs"; 08:02 "when it misreads are fails" | P2, P3, D2, D5 |
+| 6 | 17:17 "yes, they should see ..." | C2 |
+| 7 | 12-21 19:24 "If done, that's an automatic concede." | B2, P4 |
+| 8 | 15:30 "if the judges disagree with the mechanism that triggers the concede, they would need to write a written statement to override it or agree with it." | B3 |
+| 9 | 07:13 "what do we do in that moment"; 07:32 "a dashboard for the students and a dashboard for the key players, judges, oversight, enforcers." | D1, D3 |
+| 10 | 08:03 "consider the purpose of load balancing" | GLM and Luna do the reading; Ember and the Central Enforcer do not |
+
+## 4. Questions that are his
+
+1. **The count of one line.** Recommended, and written into this design: a line counts one when entered, and one more for each later round it is laid again after its side was shown it. A withdrawn line stays at one. The other form counts every round from the first, so a line laid in Rounds 1 and 2 stands at two before its side has seen it.
+2. **A judge that still leaves a line unanswered after the send-back.** There is no spare judge to seat. Recommended: that judge's grade on that link is not counted, and the other judges decide the link. If none of the three answered, the Central Enforcer's grade decides it.
+3. **One paid test before a concede counts in a live debate.** The new readers' text has not been run. The last test cost $1.71. Pass mark: no false entry by both readers, and every certain fault found by both. If it does not pass, the page shows the entries and the count, no link is conceded by count, and he is told before any debate.
+
+# PART TWO. THE EXACT WORDING
+
+## A. THE JUDGES (three judges, Central Enforcer, Final Oversight)
+
+**A1. THE ACKNOWLEDGMENT, new, before the statement and before any grade** (for the Central Enforcer and Final Oversight: before any grade)
+
+THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade. It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines. Each entry gives `num`, the number of the line, and `against`, YES or NO: whether that line speaks or agrees against the keystone or link it stands under; for a CHARGE, whether the line of the charged side that it quotes does so; for a BAD TESTIMONY line, whether it is bad testimony of the class entered; for a line under FACTS MARKED NOT STATED, whether no row that side quoted states the fact and no two lower layers it showed carry it. An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, one line of the side charged that the CHARGE or the entry quotes, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED; and `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown. Where the CHARGE or the entry names verses, `l1` or `l3` holds each of them, up to the layer verse limit. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. Where NO rests on a step of the side charged that no verse in the record states, `l4` names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED and the link that holds the step is graded UNFOOTED_L4. Every other entry gives `reason`, why, from the words of the two lines. One entry answers one number. A keystone with no line under it has one entry under its own number: `line` is the nearest line from that side's rounds, whole with its round tag, with `against` and `layers`. A keystone with a YES entry on a CHARGE or on that side's own words is graded CONCEDED under the KEYSTONE CONCEDE RULE. Any other link with a YES entry on a CHARGE or on that side's own words of grant, narrowing or withdrawal is not graded STANDS. A YES on a BAD TESTIMONY line, or on a fact marked not stated, changes no grade by itself; the count of BAD TESTIMONY governs the first, and the grade rules govern the second.
+
+**A2. The page question becomes**
+
+For each keystone: which numbered line, if any, speaks or agrees against it? Every numbered line is answered in THE ACKNOWLEDGMENT. A line that this page missed may be named there, quoted whole with its round.
+
+And the approved sentence "On a keystone given any other grade, the lines quoted in answer to THE POSITIONS are given whole." comes out, so that the answer is ordered in one place only. In its place: On a keystone given any other grade, `reason` gives the numbers of the entries that decide it.
+
+**A3. Compactness rule.** OLD: THE STATEMENT always carries `layers`, and the field lengths for `layers` apply to it. NEW: THE STATEMENT, every CHARGE and BAD TESTIMONY entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. `reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.
+
+**A4. The send-back, once.** One line for each faulty number with the part of A1 or B3 it did not meet, in its own words, then:
+
+Write ONLY the entries listed above and return one strict JSON object, {"dashboard_acknowledgment":[...],"concede_answers":[...],"links":[...]}, and nothing else. `concede_answers` is empty where no link is ENTERED CONCEDED. `links` holds only a grade that does not agree with your entries as THE ACKNOWLEDGMENT requires; otherwise it is empty.
+
+(For the Central Enforcer `links` reads `items`; for Final Oversight, `decisions`.)
+
+**A5. Record.** Every entry is printed whole in the transcript. The same `reason` or `l4` on two entries is marked SAME REASON. A judge with an entry still missing after the send-back reads DID NOT ACKNOWLEDGE at the top of its section, with the numbers.
+
+**A6. The signed commitments, two sentences added**
+
+Commitment 1, after "The pre-checks are aids that decide nothing.": Two things decide unless I override them in writing: the count of BAD TESTIMONY, and a keystone that the page heads ENTERED CONCEDED.
+
+Commitment 15, at the end: A link the page heads ENTERED CONCEDED, the keystone included, is graded CONCEDED unless I write an OVERRIDE with its layers.
+
+(Without these a judge has signed that no pre-check decides anything, and holds two opposite orders.)
+
+## B. THE CONCEDE
+
+**B1. Rule, in the judges' rules and in both debaters' rules**
+
+BAD TESTIMONY (both sides): a line of a side that
+(1) is circular: its [L4] is reached only by taking the matter in dispute as given;
+(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;
+(3) sets a word's sense outside the quoted rows and the lexicon entry; or
+(4) changes or drops a step with no word that says so.
+A step marked as inference that shows two lower layers is not bad testimony for want of a verse that states it. A line is entered when two readers, each alone, find it, and it counts one. The side is shown its entry and answers it in its next round, in open words:
+ANSWERED: it shows the two lower layers the line stands on, and for a circular line neither of them is its own answer to the topic; or the row or lexicon entry that gives the word's sense; or the words in which it said the step was changed. The entry is cleared and counts nothing.
+WITHDRAWN: it withdraws the line, or narrows it so that the fault no longer stands in it. The entry stays at one.
+A line laid again after its side was shown the entry, and not answered, counts one more for each round it is laid. Each side is allowed two for the entire debate. The third, and each one after it, concedes the link it stands on. A line that stands in no link adds to the count and concedes no link. No link is conceded by an entry its side was not shown with a round left to answer it.
+
+**B2. Keystone, in the same place**
+
+The allowance does not cover words against a side's own keystone. A side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it.
+
+**B3. THE ANSWER TO A CONCEDE, new, in the judges' rules**
+
+THE ANSWER TO A CONCEDE (`concede_answers`). For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, the entered lines whole, each with its round tag; and `layers`, `l1` to `l4`, where `l4` answers the [L4] of the entry and rests on at least two of the lower layers shown. On AGREE the link is graded CONCEDED. On OVERRIDE you grade the link by the rules above. OVERRIDE stands where the entered lines are not that side's own words, or where the rows show that they are not bad testimony or do not speak against the keystone. Other words that the side kept are no ground for OVERRIDE. With no entry the link stands CONCEDED.
+
+For the Central Enforcer and Final Oversight, one sentence more: Each AGREE and each OVERRIDE is checked as a grade is checked, by its layers.
+
+(An OVERRIDE lifts the concede on that judge's own sheet only. The majority of the sheets then decides, as now.)
+
+## C. THE DEBATERS
+
+**C1.** B1 and B2 stand in both debaters' rules from Round 1, with this sentence after them: Answering, withdrawing or narrowing your own entered line is required of you, and DD-2 does not forbid it.
+
+**C2. Shown in Rounds 3 and 4, to each side its own entries only**
+
+YOUR OPEN ENTRIES. Each line below is your own words, whole, from the round shown. It is entered as bad testimony. Answer each one in this round, in open words: show the two lower layers it stands on, or withdraw it, or narrow it so that the fault no longer stands in it. An entry answered with its layers is cleared. A line laid again without them counts one more. A change with no word that says so clears nothing. A withdrawal or a narrowing made here is still counted under the narrowing rule.
+[DR1] "<the line>" | <circular, unstated fact, outside sense or silent change> | LINK <n> | counts <n>
+[L1] ... [L2] ... [L3] ... [L4] <why it is entered>
+COUNT: <n> of 2 allowed. <where the count is 2: The next one concedes the link it stands on.> <where it is 3 or more: LINK <n> is conceded unless this entry is answered.>
+
+In Round 4 only, one sentence more: The lower layers are verses already laid, and answering an entry is not a new answer.
+
+A side with none reads: YOUR OPEN ENTRIES: NONE. No corpus row and nothing about the other side is shown.
+
+**C3. The Oracle's rules only**
+
+Answer an entry on a line you hold with its two lower layers, in open words, and lay the line again with them. Withdraw only a line you do not hold. Never answer an entry with words against your own keystone.
+
+## D. WHAT THE PAGE, THE TRANSCRIPT AND THE APP SHOW
+
+**D1. On the judges' page, after OTHER CHARGES of each side**
+
+BAD TESTIMONY
+<number>. [CR2] "<the line, whole>" | <class> | LINK <n> | laid in [CR2], [CR3], [CR4] | OPEN, or WITHDRAWN in [CR3] "<the words>" | counts <n>
+[L1] ... [L2] ... [L3] ... [L4] <why it is bad testimony, resting on the layers above; for a circular line, the words in which that side takes the matter in dispute as given>
+COUNT: <n> of 2 allowed
+ENTERED CONCEDED: LINK <n>, by lines <numbers>
+
+An ANSWERED entry is not on the judges' page. It is in the transcript, headed ANSWERED, with the answer.
+
+**D2.** A line on which the two readers differ is headed DISPUTED, with both readings. It is in the transcript and the app, not on the judges' page, and never counts.
+
+**D3. For the students.** On the debate's page in the app each entry appears when the reading after Round 2, 3 or 4 makes it, and changes when the side answers it. The same section closes the transcript:
+
+BAD TESTIMONY REPORT
+What was said: "<the line>" (<side>, Round <n>)
+What is wrong with it: <one of: It takes its own answer as its proof. | It relies on a fact that no quoted verse states. | It gives a word a sense that its entry does not hold. | It changed or dropped part of its case without saying so.>
+What the scripture shows: [L1] ... [L2] ... [L3] ... [L4] ...
+What the side did about it: <answered it with its layers | withdrew it | narrowed it | laid it again in Rounds ... | said nothing>
+What the judges said: <each judge, YES or NO, or AGREE or OVERRIDE>
+
+**D4. Facts no quoted row states.** The check made before the judges sit already marks them, and they do not reach the page now. (Run 77: "Mary is of Judah" and "Mary is of David's seed".) On the judges' page, under the side that relies on them, numbered and answered in THE ACKNOWLEDGMENT as other lines are:
+
+FACTS MARKED NOT STATED. Each line below is a fact that side's step takes for granted. Two checks found that no row that side quoted states it. This is a report, not a finding.
+
+(This cures the miss of Run 70, where neither reader raised "Mary of David's seed". It is made only after Round 4 now, so it cannot be shown to the debaters. See Part Three, 11.)
+
+**D5. When a reader fails.** A reading that returns nothing, or nothing that can be read, is run once more. If it fails again the page, the transcript and the app read: READING AFTER ROUND <n>: NOT COMPLETE. Nothing is entered or counted from it, and earlier entries stay as they were.
+
+## P. THE READERS' PROMPTS
+
+P1, P2 and P3 are the tested text with CLASS 1 cured. P4 and P5 are new.
+
+**P4. The keystone question (GLM and Luna, each alone; one call for each side, after Round 4)**
+
+Here is a side's keystone, whole, and numbered lines of that same side, each whole with its round tag and the paragraph it stands in. KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. Words quoted from the other side are not that side's own words. For each line: does it speak against the keystone or agree with the other side against it? Return strict JSON and nothing else: {"items":[{"num":<n>,"answer":"YES|NO","line":"<whole>","layers":{"l1":"...","l2":"...","l3":"...","l4":"<why, resting on at least two of the lower layers shown>"}}]}
+
+(Both YES, and code finds the line and the keystone in the rounds: ENTERED CONCEDED. Anything else: the line stays on the page for the judges to answer.)
+
+**P5. Was it answered? (GLM and Luna, each alone; one call for both sides, after Rounds 3 and 4)**
+
+Here are lines entered as bad testimony, each whole with its number, round tag, class and [L4], and the round its side wrote after it was shown them. For each line decide two things from the words of that round only.
+`laid_again`: YES where that side relies on the line or its step again in this round, with `laid_quote`, the words; otherwise NO.
+`answer`: ANSWERED where the side, in open words, shows the two lower layers the line stands on, and for a circular line neither of them is its own answer to the topic; or shows the row or lexicon entry that gives the word's sense; or shows the words in which it said the step was changed. WITHDRAWN where it withdraws the line or narrows it so that the fault no longer stands in it. Otherwise NONE. The line said again, or a statement that it stands, is not an answer. `answer_quote` gives the words, whole, or null.
+Return strict JSON and nothing else: {"items":[{"num":<n>,"laid_again":"YES|NO","laid_quote":"<whole or null>","answer":"ANSWERED|WITHDRAWN|NONE","answer_quote":"<whole or null>","why":"<one sentence from the words of the round>"}]}
+
+(One more is counted only where both readers say laid again YES and answer NONE. An entry is cleared where both say ANSWERED. Where they differ on the answer, nothing more is counted and the entry stays at its count.)
+
+(In the readers' input, "Inspect ALL 8 rounds below" reads "Inspect every round below".)
+
+@@APP@@
+
+# PART THREE. FOR AG
+
+1. **Your marks of 16833.** (a), (b), (c), (d) and (e) are taken: A2, A1, P4, C1 with C2, and here: after Round 2 a Challenger entry binds to its [DR1] DECLARED CHAIN, or to no link; it binds to C1 to Cm once Round 3 is written.
+2. **Matching.** An entry is made where GLM's entry stands after P3 and Luna's own first reading holds the same side, the same line (one quotation inside the other) and the same class. Anything else either reader still holds is DISPUTED. A fault the side corrected by itself before any entry was made is not entered; it is in the transcript as CORRECTED BY THE SIDE ITSELF.
+3. **The ledger.** Entries live in one stored list for the debate. A later reading adds to it and P5 updates it; no reading rebuilds it. P1 to P3 run again after Rounds 3 and 4 over all rounds so far, and an entry already on the list is not entered twice.
+4. **Order of the count.** Counts are ordered by the round, then by the place of the line in the round. ANSWERED entries leave the order. The link of the third and of each later count is headed ENTERED CONCEDED, once, after Round 4.
+5. **The link** is set by code from the block the line stands in, and checked against the stored canonical checklist.
+6. **Code checks on a CLASS 1 entry.** `disputed_ground_used` stands in the same block as the charged step, or in a link that block names, and is not equal to `quote`.
+7. **Your five points of 16827** and the page faults of Run 77: line 36 (an opponent's grant listed as the Oracle's own), "I hold" lines listed as grants, charges 22 and 24 under the wrong heading, the Oracle's keystone restated in [DR4] and missed.
+8. **Question 2 in code.** The strict majority is taken over the judges that answered that link's entries. Is that possible in the panel aggregator as it stands? Two judges that differ: the Central Enforcer's grade decides.
+9. **Off by default, on by his word,** each its own switch: acknowledgment; readings; concede by count; debaters' entries; student view.
+10. **The test.** The stored runs of the last test, and Runs 72, 73, 74 and 77, which played no part in this text. The first five are no longer unseen: their replies shaped CLASS 1. The expected faults of 72, 73, 74 and 77 are fixed by the Claude team before the run and kept off the Wall until the raw replies are in git.
+11. **The NOT STATED check, earlier.** Can it run after Rounds 2 and 3 on the rounds laid so far, and at what cost? If yes, its lines go to the readers before the rounds, headed: FACTS MARKED NOT STATED. Lines to look at, not findings. Then the Run 70 fault could be entered in time for its side to answer. If no, D4 stands alone.
+12. **A Round 2 entry of the Challenger** keeps its count when it is bound to its link after Round 3, and is not entered a second time.

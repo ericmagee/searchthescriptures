@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og27_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "283f75e793b234a0",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'made of a woman' and 'that holy thing which shall be born of thee,' with Luke's whole 'The Holy Ghost shall come upon thee' and 'overshadow thee,' still lead to Mary alone even against the Joseph-father supposition\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: 'And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?'\",\"l2\":\"G3962 πατήρ patḗr: a 'father' (literally or figuratively, near or more remote):--father, parent\",\"l3\":\"Galatians 4:4: 'But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,' Luke 1:35: 'And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.'\",\"links\":{\"l1\":\"John states the known son-of-Joseph/father claim that a Mary-alone origin is used to escape.\",\"l2\":\"πατήρ identifies the father claim at issue in 'whose father and mother we know.'\",\"l3\":\"Galatians gives the Son made of a woman; Luke gives the holy thing born of thee under Holy Ghost overshadowing and no man source; together they lead to Mary as sole human source.\"},\"l4\":\"SHOWN: two rows together—made of a woman and born of thee by overshadowing—lead to flesh of Mary alone.\"}}",
+  "usage": {
+    "prompt_tokens": 10438,
+    "completion_tokens": 15366,
+    "cached_tokens": 10356,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005405,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:45:01.433Z"
+}

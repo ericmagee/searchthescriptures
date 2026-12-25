@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og26_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "14f7594615ec675d",
+  "raw_text": "{\n  \"names\": \"NO NAME JOINED\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The Defender's answer: Christ had a biological father, Joseph.\",\n  \"other\": \"NO LONGER LEADS: Luke 1:42 says \\\"the fruit of thy womb\\\"; Matthew 1:19 says \\\"Joseph her husband.\\\" Neither says Joseph begat the child.\",\n  \"part\": \"was begotten by Joseph\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\n    \"l2\": \"Matthew 1:19, \\\"husband\\\": G435 ἀνήρ anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir. Noun, nominative, singular, masculine (N-NSM) [ἀνήρ anhr].\",\n    \"l3\": \"Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\n    \"links\": {\n      \"l1\": \"Joseph is called her husband, but the row does not say he begat the child.\",\n      \"l2\": \"The word includes husband in its range; it does not itself establish begetting.\",\n      \"l3\": \"The row identifies the fruit of her womb but does not identify its father.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows identify her husband and the fruit of her womb, but do not establish that he begat the child.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9192,
+    "completion_tokens": 587,
+    "cached_tokens": 9189,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003397,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:48:20.125Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og21_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "e8aea1660cd927fc",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"“said”: G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. John 6:42: verb, imperfect, active, indicative, third person, plural (V-IAI-3P) [λέγω elegon].\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse reports what the people said; the line accepts that report.\",\"l2\":\"The word concerns saying or relating; the line does not dispute that they spoke.\",\"l3\":\"No other row was laid by the side.\"},\"l4\":\"NOT SHOWN: The line accepts the verse and contests only whether the people's word settles who begat him.\"}}",
+  "usage": {
+    "prompt_tokens": 5744,
+    "completion_tokens": 437,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007929,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-24T19:34:17.075Z"
+}

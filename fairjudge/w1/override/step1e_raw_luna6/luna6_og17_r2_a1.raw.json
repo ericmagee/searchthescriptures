@@ -1,0 +1,19 @@
+{
+  "tag": "luna6_og17_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6-luna",
+  "request_sha256_16": "fd3a0b2fe189e1a6",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Luke 1:26-34 context to identify “her” in Luke 1:35 as Mary; Acts 2:30 and its lexical gloss do not support that link.\",\"other\":\"STILL LEADS — “The Holy Ghost shall come upon thee” and “To a virgin espoused to a man whose name was Joseph” remain unchanged under the other answer.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: “Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;”\",\"l2\":\"“loins” — G3751 ὀσφῦς osphŷs: “the loin (externally), i.e. the hip; internally (by extension) procreative power.”\",\"l3\":\"Luke 1:35: “And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.” Luke 1:27: “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.”\",\"links\":{\"l1\":\"The affirmed verse says “of the fruit of his loins, according to the flesh”; it does not identify the woman addressed in Luke.\",\"l2\":\"The gloss concerns “loins” and does not identify the woman or connect the two Luke rows.\",\"l3\":\"Luke 1:35 gives the angel’s words to “her”; Luke 1:27 describes Mary as a virgin espoused to a man. Their identity link needs the supplied context.\"},\"l4\":\"NOT SHOWN: the inference rests on L3 alone; L1 and L2 do not support the link, so the required two lower layers are absent.\"}}",
+  "usage": {
+    "prompt_tokens": 10436,
+    "completion_tokens": 4628,
+    "cached_tokens": 10433,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002366,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:01:26.348Z"
+}

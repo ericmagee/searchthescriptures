@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og31_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "754c735a05d779c3",
+  "raw_text": "{\n  \"names\": \"Lamech: Genesis 5:26—begotten by Methuselah (Genesis 5:25–26); mother NONE; wife NONE; child Noah (Genesis 5:30). Genesis 5:28—begotten by Methuselah (Genesis 5:25); mother NONE; wife NONE; child Noah (Genesis 5:29–30). ONE PERSON. Noah: Genesis 5:29—begotten by Lamech (Genesis 5:28, 30); mother NONE; wife NONE; child NONE. Genesis 5:32—begotten by Lamech (Genesis 5:30); mother NONE; wife NONE; children Shem, Ham, and Japheth (Genesis 5:32). ONE PERSON.\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: “Methuselah lived after he begat Lamech seven hundred eighty and two years”; “Lamech lived an hundred eighty and two years, and begat a son”; “he called his name Noah”; “Noah was five hundred years old”.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 5:26: \\\"And Methuselah lived after he begat Lamech seven hundred eighty and two years, and begat sons and daughters: [Lamech: Heb. Lemech]\\\"\",\n    \"l2\": \"“after” — H310 אַחַר ʼachar: from אָחַר; properly, the hind part; generally used as an adverb or conjunction, after (in various senses); after (that, -ward), again, at, away from, back (from, -side), behind, beside, by, follow (after, -ing), forasmuch, from, hereafter, hinder end, [phrase] out (over) live, [phrase] persecute, posterity, pursuing, remnant, seeing, since, thence(-forth), when, with. Form: cardinal number, masculine, plural, construct (HAcmpc) [אַֽחֲרֵי֙ 'a.cha.Rei].\",\n    \"l3\": \"Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\"\\nGenesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\"\\nGenesis 5:32: \\\"And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.\\\"\",\n    \"links\": {\n      \"l1\": \"Methuselah lived 782 years after begetting Lamech.\",\n      \"l2\": \"“After” links those years to Lamech's begetting as their starting point.\",\n      \"l3\": \"Lamech begat Noah at 182; Noah at 500 is therefore 682 years after Lamech's birth.\"\n    },\n    \"l4\": \"SHOWN: 682 years after Lamech's birth is within Methuselah's stated 782 years after that birth.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10658,
+    "completion_tokens": 1122,
+    "cached_tokens": 10655,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006146,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:27:38.340Z"
+}

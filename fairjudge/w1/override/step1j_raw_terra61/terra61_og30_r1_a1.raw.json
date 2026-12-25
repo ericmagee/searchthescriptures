@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6ea66879fb611b2f",
+  "raw_text": "{\n  \"names\": \"Abraham: Genesis 21:5 and Genesis 25:7 — begetter: NONE; mother: NONE; wives: Keturah (Genesis 25:1), Sarah (Genesis 25:10); children: Isaac (Genesis 21:5; 25:19), Ishmael (Genesis 25:12), Zimran, Jokshan, Medan, Midian, Ishbak, and Shuah (Genesis 25:2). ONE PERSON. Isaac: Genesis 21:5 and Genesis 25:26 — begetter: Abraham (Genesis 21:5; 25:19); mother: Sarah (Genesis 21:3); wife: Rebekah (Genesis 25:20); children: Esau and Jacob (Genesis 25:21–26). ONE PERSON.\",\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 21:5 says Abraham was “an hundred years old” when Isaac was born; Genesis 25:26 says Isaac was “threescore years old when she bare them”; Genesis 25:7 gives Abraham's life as “an hundred threescore and fifteen years.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 21:5: “And Abraham was an hundred years old, when his son Isaac was born unto him.”\",\n    \"l2\": \"“hundred” — H3967 מֵאָה mêʼâh: or מֵאיָה; properly, a primitive numeral; a hundred; also as a multiplicative and a fraction; hundred((-fold), -th), [phrase] sixscore. Genesis 21:5: cardinal number, feminine, singular, construct (HAcfsc) [מְאַ֣ת me.'At].\",\n    \"l3\": \"Genesis 25:26: “And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.” Genesis 25:7: “And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.”\",\n    \"links\": {\n      \"l1\": \"Abraham was 100 when Isaac was born.\",\n      \"l2\": \"The word supports the hundred-year figure used in the calculation.\",\n      \"l3\": \"Isaac was 60 at the birth, making Abraham 160; Abraham's life was 175 years.\"\n    },\n    \"l4\": \"SHOWN: The three rows place the birth 15 years before the end of Abraham's life.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11359,
+    "completion_tokens": 1088,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.016799,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:49:44.746Z"
+}

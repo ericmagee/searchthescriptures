@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og15_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "c5be0147fd145807",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'before they came together, she was found with child' and 'knew her not till she had brought forth her firstborn son'\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"links\":{\"l1\":\"The line grants Luke 2:48 as written, including 'thy father and I'; the fact would escape a biological reading of that wording.\",\"l2\":\"patḗr is glossed literally or figuratively, so the escape turns on the timing fact in the rows, not on the word alone.\",\"l3\":\"Matthew 1:18 states found with child before they came together; Matthew 1:25 states knew her not till she had brought forth her firstborn son.\"},\"l4\":\"SHOWN: both rows state the parts in their own words; NOTHING needed, and they still lead under the other answer.\"}}",
+  "usage": {
+    "prompt_tokens": 10638,
+    "completion_tokens": 6991,
+    "cached_tokens": 10612,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00247,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:30:28.237Z"
+}

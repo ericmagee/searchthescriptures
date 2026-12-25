@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og17_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "cbc35e7c2cf2d4c5",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Luke 1:35 says “the angel answered and said unto her, The Holy Ghost shall come upon thee”; Luke 1:27 says “a virgin espoused to a man” and names her Mary.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"l2\": \"G32 ἄγγελος ángelos: from (probably derived from ἄγω; compare ἀγέλη) (to bring tidings); a messenger; especially an \\\"angel\\\"; by implication, a pastor:--angel, messenger. Luke 1:35: noun, nominative, singular, masculine (N-NSM) [ἄγγελος aggelov]\",\n    \"l3\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"The angel says the quoted words to her.\",\n      \"l2\": \"The word identifies the speaker as the angel.\",\n      \"l3\": \"The row identifies Mary as a virgin espoused to a man. The surrounding verses identify her as the angel's addressee.\"\n    },\n    \"l4\": \"SHOWN: The two rows identify the angel's addressee and describe her, without requiring either side's answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10471,
+    "completion_tokens": 649,
+    "cached_tokens": 10468,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003771,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:20:25.048Z"
+}

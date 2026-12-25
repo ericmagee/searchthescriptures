@@ -1,0 +1,15 @@
+bound DR1 {"link_id":"C4","line_pos":3984}
+bound DR3 {"link_id":"C4","line_pos":3589}
+-- switch OFF; GLM withdrew (what happened)
+1 DEFENDER CLASS 3 CR1 D1 DISPUTED ENTRY_MISMATCH 0 | *karpos* (G2590, "fruit, produce")
+2 CHALLENGER CLASS 1 DR3 C4 DISPUTED ENTRY_MISMATCH 0 | The human source of flesh these rows leave is his mother, so I infer that David's line cam
+-- switch OFF; GLM kept
+1 DEFENDER CLASS 3 CR1 D1 DISPUTED ENTRY_MISMATCH 0 | *karpos* (G2590, "fruit, produce")
+2 CHALLENGER CLASS 1 DR1 C4 DISPUTED ENTRY_MISMATCH 0 | Since he is David's fruit, and Links 1 to 3 place his conception in a virgin by the Holy G
+3 CHALLENGER CLASS 1 DR3 C4 DISPUTED ENTRY_MISMATCH 0 | The human source of flesh these rows leave is his mother, so I infer that David's line cam
+-- switch 1; GLM withdrew (what happened)
+1 DEFENDER CLASS 3 CR1 D1 DISPUTED ENTRY_MISMATCH 0 | *karpos* (G2590, "fruit, produce")
+2 CHALLENGER CLASS 1 DR1 C4 NOT_SHOWN  0 | Since he is David's fruit, and Links 1 to 3 place his conception in a virgin by the Holy G
+-- switch 1; GLM kept
+1 DEFENDER CLASS 3 CR1 D1 DISPUTED ENTRY_MISMATCH 0 | *karpos* (G2590, "fruit, produce")
+2 CHALLENGER CLASS 1 DR1 C4 NOT_SHOWN  0 | Since he is David's fruit, and Links 1 to 3 place his conception in a virgin by the Holy G
