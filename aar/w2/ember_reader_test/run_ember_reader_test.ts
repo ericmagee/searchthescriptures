@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * PAID TEST: CAN EMBER 1.1 DO THE WORK OF THE FIRST DASHBOARD READER, WHICH GLM 5.3 DOES NOW? (Wall 18849, 18852)
+ * PAID TEST: CAN ANOTHER MODEL DO THE WORK OF THE FIRST DASHBOARD READER, WHICH GLM 5.3 DOES NOW? (Wall 18849, 18852,
+ * 18856) The model is named at the start: --reader ember (Ember 1.1) or --reader sol61 (Sol 6.1). Below, "the reader".
  * One process is one trial of one stored debate, on the live engine: the reading after Rounds 2, 3 and 4 as the engine
- * runs it, each step built from Ember 1.1's own replies, with Luna 6 asked fresh as the second reader; then the audit of
+ * runs it, each step built from the reader's own replies, with Luna 6 asked fresh as the second reader; then the audit of
  * the three judges' stored sheets, where Luna 6's stored replies stand, because that request does not depend on the
  * first reader. GLM 5.3 is never called. Not asked again: the facts check (its stored result is handed in) and the sort
  * and question of the keystones, which are not work of this reader.
@@ -50,12 +51,20 @@ const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const { createLiveLlmTransport } = await load('orchestrator/transports.ts');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
-const EMBER = 'muse-ember-1.1';
-/** The most words Ember 1.1 may write in its other work in the engine. */
-const EMBER_MAX_TOKENS = 64000;
+/** The most words are the limit each model has in its other work in the engine. */
+const READERS: Record<string, { model: string; fam: string; max: number }> = {
+  ember: { model: 'muse-ember-1.1', fam: 'meta', max: 64000 },
+  sol61: { model: 'gpt-6.1-sol', fam: 'openai', max: 128000 },
+};
+const READER_NAME = arg('--reader') || '';
+const READER = READERS[READER_NAME];
+assert(READER, '--reader ember|sol61');
+/** Without the judges' sheets: the readings after the rounds only. */
+const SHEETS = !process.argv.includes('--no-sheets');
 /** Dollars for a million tokens, table model_prices, read 08:5x CST 12-25. */
 const PRICES: Array<[RegExp, { input: number; cache: number; output: number }]> = [
   [/^(?:meta\/)?muse-ember-1\.1$/, { input: 0.07, cache: 0.002, output: 0.35 }],
+  [/^(?:openai\/)?gpt-6\.1-sol$/, { input: 2, cache: 0.1, output: 10 }],
   [/^(?:openai\/)?gpt-6-luna$/, { input: 0.1, cache: 0.005, output: 0.5 }],
 ];
 const gz = (f: string) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs', f))).toString('utf8'));
@@ -107,8 +116,8 @@ const sent = new Map<string, number>();
 async function main() {
   const key = (...names: string[]) => names.map(n => (process.env[n] || '').trim()).find(Boolean) || '';
   if (LIVE) {
-    assert(key('META_API_KEY', 'META_API'), 'No Meta key here: Ember 1.1 cannot be asked. Nothing was paid.');
-    assert(key('OPENAI_API_KEY'), 'No OpenAI key here: Luna 6 cannot be asked. Nothing was paid.');
+    assert(READER.fam !== 'meta' || key('META_API_KEY', 'META_API'), 'No Meta key here: Ember 1.1 cannot be asked. Nothing was paid.');
+    assert(key('OPENAI_API_KEY'), 'No OpenAI key here: Luna 6 and Sol 6.1 cannot be asked. Nothing was paid.');
     fs.mkdirSync(OUT, { recursive: true });
   }
   const live = LIVE ? createLiveLlmTransport({
@@ -127,11 +136,11 @@ async function main() {
     const price = PRICES.find(([re]) => re.test(String(req.model)))?.[1];
     assert(price, `No price for ${req.model}, so it is not called.`);
     // The names of the steps in the engine say GLM; the model that is asked stands beside them.
-    const first = req.model === EMBER;
+    const first = req.model === READER.model;
     assert.equal(first, !/LUNA|LINK_Q/.test(stage), `${stage} went to ${req.model}`);
     const text = req.messages.map((m: any) => String(m.content || '')).join('\n');
     const id = crypto.createHash('sha256').update(JSON.stringify([req.model, stage, req.messages])).digest('hex').slice(0, 10);
-    const base1 = `${DEBATE}_t${TRIAL}_${stage.replace(/[^\w.-]/g, '_')}_${String(req.seat || '').replace(/[^\w.-]/g, '_')}_${id}`;
+    const base1 = `${READER_NAME}_${DEBATE}_t${TRIAL}_${stage.replace(/[^\w.-]/g, '_')}_${String(req.seat || '').replace(/[^\w.-]/g, '_')}_${id}`;
     const nth = (sent.get(base1) || 0) + 1;
     sent.set(base1, nth);
     const tag = nth === 1 ? base1 : `${base1}_try${nth}`;
@@ -177,17 +186,17 @@ async function main() {
     }
   } } } as any);
 
-  const config = { ...dash.config, adminModel: EMBER, adminFam: 'meta', adminMaxTokens: EMBER_MAX_TOKENS };
+  const config = { ...dash.config, adminModel: READER.model, adminFam: READER.fam, adminMaxTokens: READER.max };
   let cp: any = {
-    ...base, run_token: `EMBER-READER-${DEBATE}-T${TRIAL}`, call_costs: [], enforcer_log: [], panel_judgments: [], assume_check: input.assume_check,
+    ...base, run_token: `FIRST-READER-${READER_NAME}-${DEBATE}-T${TRIAL}`, call_costs: [], enforcer_log: [], panel_judgments: [], assume_check: input.assume_check,
     request: { ...base.request, bad_testimony_dashboard: config },
   };
   if (!LIVE && !WALK) {
-    console.log(JSON.stringify({ mode: 'BUILD ONLY', engine_sha: SHA, builds: BUILDS.length, debate: DEBATE, trial: TRIAL, facts: FACTS, booked_usd: booked() }, null, 1));
+    console.log(JSON.stringify({ mode: 'BUILD ONLY', engine_sha: SHA, reader: READER.model, builds: BUILDS.length, debate: DEBATE, trial: TRIAL, facts: FACTS, booked_usd: booked() }, null, 1));
     return;
   }
-  // Ember 1.1 signs the readers' agreement itself, as the first reader does at the start of a debate.
-  const signed = await acceptReaderPostureForSeat(cp, 'btd_admin', EMBER, 'meta', EMBER_MAX_TOKENS, undefined, transports);
+  // The reader signs the readers' agreement itself, as the first reader does at the start of a debate.
+  const signed = await acceptReaderPostureForSeat(cp, 'btd_admin', READER.model, READER.fam, READER.max, undefined, transports);
   cp.reader_posture_exchanges = { ...input.reader_posture_exchanges, btd_admin: signed.exchange };
 
   const roundNo = (r: string) => Number(String(r).slice(-1));
@@ -212,12 +221,12 @@ async function main() {
   }
   // The judges' sheets with the page as the judges had it.
   let audit: any = { ...cp, panel_judgments: judges, stage_cursor: 'PANEL_P6_AUDIT', bad_testimony_dashboard: { ...dash, config, warnings: [], phase2_reading_notes: [], phase2_p6_audited_seats: [], phase2_p6_audit_records: {}, phase2_judge_violations: {} } };
-  for (let i = 0; i < 6 && !stopped && audit.stage_cursor === 'PANEL_P6_AUDIT'; i++) audit = await stagePanelP6Audit(audit, transports);
+  for (let i = 0; SHEETS && i < 6 && !stopped && audit.stage_cursor === 'PANEL_P6_AUDIT'; i++) audit = await stagePanelP6Audit(audit, transports);
 
   const d = cp.bad_testimony_dashboard;
   const list = (xs: any[]) => (xs || []).map((e: any) => ({ side: e.side, round: e.round, class: e.class, quote: e.quote, why: e.reject_reason ?? e.reason_code ?? undefined }));
   const report = {
-    mode: LIVE ? 'LIVE' : 'WALK', engine_sha: SHA, debate: DEBATE, trial: TRIAL, stopped, booked_usd: booked(),
+    mode: LIVE ? 'LIVE' : 'WALK', engine_sha: SHA, reader: READER.model, debate: DEBATE, trial: TRIAL, stopped, booked_usd: booked(),
     signed: { status: signed.exchange.status, placed: signed.exchange.placed, faults: signed.exchange.faults },
     ledgers,
     first_reader: Object.fromEntries(Object.entries(d.phase2_readings_by_round || {}).map(([r, v]: any) => [r, {
@@ -230,13 +239,13 @@ async function main() {
     word_file_lacks: { verses: [...lacks.verses], numbers: [...lacks.numbers] },
     notes: d.phase2_reading_notes, refused: d.phase2_refusal_notes, warnings: [...(d.warnings || []), ...(audit.bad_testimony_dashboard.warnings || [])], calls,
   };
-  fs.writeFileSync(path.join(OUT, `report_${DEBATE}_t${TRIAL}.json`), JSON.stringify(report, null, 1));
+  fs.writeFileSync(path.join(OUT, `report_${READER_NAME}_${DEBATE}_t${TRIAL}.json`), JSON.stringify(report, null, 1));
   if (WALK) {
     const line = (e: any) => `${e.num} ${e.side} ${e.round} ${e.class} ${e.status} ${e.quote}`;
     assert.deepEqual(ledgers.after_round_4.map(line), dash.phase2_ledger.map(line), 'The walk with the stored replies must end with the entries of the debate.');
-    assert(Object.values(report.sheets).length === judges.length && Object.entries(report.sheets).every(([seat, s]: any) => s.first_reader_ok === dash.phase2_p6_audit_records[seat].glm.parsed_ok), 'Every sheet reads as it read in the debate.');
+    if (SHEETS) assert(Object.values(report.sheets).length === judges.length && Object.entries(report.sheets).every(([seat, s]: any) => s.first_reader_ok === dash.phase2_p6_audit_records[seat].glm.parsed_ok), 'Every sheet reads as it read in the debate.');
   }
-  console.log(JSON.stringify({ mode: report.mode, debate: DEBATE, trial: TRIAL, stopped, booked_usd: report.booked_usd, signed: report.signed, ledger: ledgers.after_round_4.map((e: any) => `${e.num} ${e.side} ${e.round} ${e.class} ${e.status}`), sheets: report.sheets, lacks: report.word_file_lacks, calls: calls.length, no_stored_reply: calls.filter(c => c.no_stored_reply).map(c => c.tag), warnings: report.warnings }, null, 1));
+  console.log(JSON.stringify({ mode: report.mode, reader: READER.model, debate: DEBATE, trial: TRIAL, stopped, booked_usd: report.booked_usd, signed: report.signed, ledger: ledgers.after_round_4.map((e: any) => `${e.num} ${e.side} ${e.round} ${e.class} ${e.status}`), sheets: report.sheets, lacks: report.word_file_lacks, calls: calls.length, no_stored_reply: calls.filter(c => c.no_stored_reply).map(c => c.tag), warnings: report.warnings }, null, 1));
   console.log(`Written: ${OUT}`);
 }
 main().catch(err => { console.error('FATAL:', err instanceof Error ? err.message : String(err)); process.exit(1); });
