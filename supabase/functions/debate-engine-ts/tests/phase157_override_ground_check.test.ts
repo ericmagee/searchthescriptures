@@ -357,6 +357,7 @@ function makeCleanLedger(concedeAnswers: JudgeConcedeAnswer[]): VerdictLedger {
 
 const ON = {
   OVERRIDE_KEYSTONE_FACT_ENABLED: 'true',
+  OVERRIDE_TWO_APPROVERS_ENABLED: undefined,
   JUDGES_LAYERS_RULE_ENABLED: 'true',
   JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: undefined,
   READERS_ENFORCERS_LAYERS_RULE_ENABLED: undefined,

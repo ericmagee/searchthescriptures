@@ -23,9 +23,10 @@ import {
   versesOfOverride,
 } from '../core/override_ground_checker.ts';
 import type { OverridePostureTurnCache, OverrideRole } from '../core/override_ground_checker.ts';
-import { extractAllCanonicalKjvRefs, overrideKeystoneFactEnabled } from '../core/panel_pipeline.ts';
+import { extractAllCanonicalKjvRefs, overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, LedgerDefect } from '../core/verdict_ledger.ts';
 import { normalizeOverrideFact } from '../core/verdict_ledger.ts';
+import { approveOverrides, NO_TIME } from './override_approval.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, LlmCallRequest, LlmCallResponse, LlmTransport, OrchestratorTransports, VerseRow } from './types.ts';
 
@@ -63,6 +64,7 @@ export function withFacts(
   dash: BadTestimonyDashboardState | null | undefined,
 ): EnteredConcededLinkRef[] {
   if (!overrideKeystoneFactEnabled()) return entered;
+  if (overrideTwoApproversEnabled()) return entered.map(ec => ({ ...ec, two_approvers: true }));
   return entered.map(ec => {
     const facts = factsOf(ec, dash);
     return facts.length > 0 ? { ...ec, facts } : ec;
@@ -87,13 +89,13 @@ export interface OverrideCheckParams {
 
 /** A check starts only with this much of the step left; else it waits for the next one. */
 const CHECK_TIME_MS = 120_000;
-const NO_TIME = 'no time was left in the step';
 const ranOut = (why: string | undefined): boolean => why === NO_TIME || /step_deadline_exceeded/i.test(why || '');
 
 /** Checks each OVERRIDE that has no status yet. A defect is an answer that goes back to its seat. */
 export async function checkOverrides(p: OverrideCheckParams): Promise<{ answers: JudgeConcedeAnswer[]; defects: ConcedeAnswerDefect[] }> {
   const answers = p.answers || [];
   if (!overrideKeystoneFactEnabled()) return { answers, defects: [] };
+  if (overrideTwoApproversEnabled()) return approveOverrides(p);
   const entered = new Map((p.dash?.phase2_entered_conceded || []).map(ec => [idOf(ec.id), ec]));
   const postures: OverridePostureTurnCache = new Map();
   const defects: ConcedeAnswerDefect[] = [];

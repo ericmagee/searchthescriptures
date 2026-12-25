@@ -23,8 +23,9 @@ import {
   L4_LAYER_DEFINITION_RULE,
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
+import { OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_RULE } from '../core/override_approval.ts';
 import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
-import { overrideKeystoneFactEnabled } from '../core/panel_pipeline.ts';
+import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
@@ -297,6 +298,11 @@ export const PHASE2_A6_COMMITMENT1_ADD =
   'Two things decide unless I override them in writing: the count of BAD TESTIMONY, and a keystone that the page heads ENTERED CONCEDED.';
 export const PHASE2_A6_COMMITMENT15_ADD =
   'A link the page heads ENTERED CONCEDED, the keystone included, is graded CONCEDED unless I write an OVERRIDE with its layers.';
+/** The same two, where an OVERRIDE needs both approvals (W1 19175 B; W4 19176 C). */
+export const TWO_APPROVERS_COMMITMENT1_ADD =
+  'Two things decide unless I override them in writing and the Dashboard admin and the Enforcer both approve the override: the count of BAD TESTIMONY, and a keystone that the page heads ENTERED CONCEDED.';
+export const TWO_APPROVERS_COMMITMENT15_ADD =
+  'A link the page heads ENTERED CONCEDED, the keystone included, is graded CONCEDED unless I write an OVERRIDE with the layers for each line that it lifts, and the Dashboard admin and the Enforcer both approve it.';
 export const PHASE2_A6_COMMITMENT9_OLD =
   'is answered only in the plain lines that request gives, one per item, and never in JSON.';
 export const PHASE2_A6_COMMITMENT9_NEW =
@@ -339,11 +345,11 @@ function applyPhase2CommitmentEdits(
   if (concedeByCountEnabled) {
     const c1Anchor = 'The pre-checks are aids that decide nothing.';
     if (out.includes(c1Anchor)) {
-      out = out.replace(c1Anchor, `${c1Anchor} ${PHASE2_A6_COMMITMENT1_ADD}`);
+      out = out.replace(c1Anchor, `${c1Anchor} ${overrideTwoApproversEnabled() ? TWO_APPROVERS_COMMITMENT1_ADD : PHASE2_A6_COMMITMENT1_ADD}`);
     }
     const c15Anchor = 'this is a concession, not a broken link. This binds both sides alike.';
     if (out.includes(c15Anchor)) {
-      out = out.replace(c15Anchor, `${c15Anchor} ${PHASE2_A6_COMMITMENT15_ADD}`);
+      out = out.replace(c15Anchor, `${c15Anchor} ${overrideTwoApproversEnabled() ? TWO_APPROVERS_COMMITMENT15_ADD : PHASE2_A6_COMMITMENT15_ADD}`);
     }
   }
   if (concedeByCountEnabled || acknowledgmentEnabled || statementHeldAgainstGradesEnabled) {
@@ -1713,7 +1719,9 @@ export const KEYSTONE_OVERRIDE_WORDS = [
 ].join('\n');
 
 export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
-  const keystoneWords = overrideKeystoneFactEnabled()
+  const keystoneWords = overrideTwoApproversEnabled()
+    ? OVERRIDE_LINES_RULE
+    : overrideKeystoneFactEnabled()
     ? KEYSTONE_OVERRIDE_WORDS
     : judgesWeighFirstOverrideEnabled()
       ? OVERRIDE_KEYSTONE_DRAFT2_RULE
@@ -1745,7 +1753,8 @@ const B3_ACK_PART =
 const B3_COUNT_PART =
   'OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer.';
 const B3_KEYSTONE_OVERRIDE_PART = OVERRIDE_KEYSTONE_DRAFT2_RULE;
-const overrideFields = (): string => (overrideKeystoneFactEnabled() ? `${OVERRIDE_V2_REPLY_FORM_FIELDS},` : '');
+const overrideFields = (): string =>
+  overrideTwoApproversEnabled() ? `${OVERRIDE_COUNTS_FORM},` : overrideKeystoneFactEnabled() ? `${OVERRIDE_V2_REPLY_FORM_FIELDS},` : '';
 
 export function formatPhase2ConcedeDefectLine(
   d: ConcedeAnswerDefect,
@@ -1761,7 +1770,7 @@ export function formatPhase2ConcedeDefectLine(
     : B3_ENTRY_PART;
   // An answer that is missing goes back with the rule of the OVERRIDE (draft 4 of its words, section 2).
   if (d.code === 'MISSING_CONCEDE_ANSWER' && overrideKeystoneFactEnabled()) {
-    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${KEYSTONE_OVERRIDE_WORDS}`;
+    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? OVERRIDE_LINES_RULE : KEYSTONE_OVERRIDE_WORDS}`;
   }
   const clause =
     d.code === 'MISSING_CONCEDE_ANSWER'
@@ -2573,7 +2582,7 @@ export function buildFinalOversightMessages(
       // What a check came to stays off this page: Final Oversight answers from the rounds.
       JSON.stringify(
         phase2Opts.judgeConcedeAnswersBySeat,
-        (k, v) => (/^override_(?:ground_|entered_by)/.test(k) ? undefined : v),
+        (k, v) => (/^(?:override_(?:ground_|entered_by)|outcome$|note$|checks$)/.test(k) ? undefined : v),
         2,
       ),
     );

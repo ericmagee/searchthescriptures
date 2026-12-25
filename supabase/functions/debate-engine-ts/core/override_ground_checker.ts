@@ -49,7 +49,13 @@ export type OverrideRole = 'judge' | 'central_enforcer' | 'final_oversight';
 
 const CHECKER = { fam: 'openai', model: 'gpt-6.1-terra' } as const;
 export const OVERRIDE_CHECKERS = ['terra-A', 'terra-B'] as const;
-const NAMES: Record<string, string> = { 'gpt-6.1-terra': 'Terra 6.1', 'gpt-6.1-sol': 'Sol 6.1', 'gpt-6.2-sol': 'Sol 6.2' };
+const NAMES: Record<string, string> = {
+  'gpt-6.1-terra': 'Terra 6.1',
+  'gpt-6.1-sol': 'Sol 6.1',
+  'gpt-6.2-sol': 'Sol 6.2',
+  'glm-5.3-flashx-legal': 'GLM 5.3 FlashX Legal',
+  'gpt-6-luna': 'Luna 6',
+};
 /** The name of a model as the operator reads it. */
 export const modelName = (id: string): string => NAMES[id.split('/').pop()!.toLowerCase()] || id;
 
@@ -91,7 +97,7 @@ function canonRefStr(r: { book: string; chapter: number; verse: number }): strin
   return `${b} ${r.chapter}:${r.verse}`;
 }
 
-function stripOuterQuotesAndTrim(s: string): string {
+export function stripOuterQuotesAndTrim(s: string): string {
   let out = String(s || '')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
@@ -110,7 +116,7 @@ function stripOuterQuotesAndTrim(s: string): string {
  * ignores case, straight/curly quotes, KJV translator-supplied brackets `[...]`, and boundary/collapse spaces,
  * while preserving exact contiguous word sequence (so two far sentences joined fail, FA14).
  */
-function normalizeSection2Containment(s: string): string {
+export function normalizeSection2Containment(s: string): string {
   return String(s || '')
     .replace(/\[([^\]:]+)\]/g, '$1')
     .replace(/[\u2018\u2019\u2032`]/g, "'")
@@ -329,11 +335,11 @@ export function validateKeystoneOverrideFormV2(input: OverrideFormV2Input): {
 // Section 4: the send-backs
 // ---------------------------------------------------------------------------
 
-const closingSentences = (role: OverrideRole): string =>
+export const closingSentences = (role: OverrideRole): string =>
   role === 'judge'
     ? 'Your vote stays your own. If your answer to this message is an OVERRIDE whose ground is still not shown, it does not undo the concede on your sheet.'
     : 'If your answer to this message is an OVERRIDE whose ground is still not shown, it is not entered, and the concede stands.';
-const withoutStop = (s: string | undefined, none: string): string => String(s || '').trim().replace(/\.+$/, '') || none;
+export const withoutStop = (s: string | undefined, none: string): string => String(s || '').trim().replace(/\.+$/, '') || none;
 
 /** The reason of each checker that refused; two that say the same are said once. */
 export function formatOverrideGroundNotShownSendBackLine(params: {
@@ -387,13 +393,13 @@ export interface OverrideRows {
 
 const READ_WITH_IT = 10;
 type Ref = { book: string; chapter: number; verse: number };
-const refOf = (r: Ref | Row): string => canonRefStr({ book: String(r.book), chapter: Number(r.chapter), verse: Number(r.verse) });
-const refsIn = (s: string): Ref[] => extractAllCanonicalKjvRefs(s).map(r => ({ book: e4lCanonDbBook(r.book) || r.book, chapter: r.chapter, verse: r.verse }));
+export const refOf = (r: Ref | Row): string => canonRefStr({ book: String(r.book), chapter: Number(r.chapter), verse: Number(r.verse) });
+export const refsIn = (s: string): Ref[] => extractAllCanonicalKjvRefs(s).map(r => ({ book: e4lCanonDbBook(r.book) || r.book, chapter: r.chapter, verse: r.verse }));
 const strongs = (raw: unknown): string => String(raw || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
 const joined = (...parts: unknown[]): string => parts.map(p => String(p || '').trim()).filter(Boolean).join(' ');
 
 /** Up to ten verses before and ten after each verse served, in its chapter. */
-function aroundOf(verses: string[]): Ref[] {
+export function aroundOf(verses: string[]): Ref[] {
   const served = new Set(verses);
   const out = new Map<string, Ref>();
   for (const r of verses.flatMap(refsIn)) {
@@ -405,7 +411,7 @@ function aroundOf(verses: string[]): Ref[] {
   return [...out.values()].sort((a, b) => a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse);
 }
 
-function wordSheetOf(verses: string[], rows: OverrideRows): string {
+export function wordSheetOf(verses: string[], rows: OverrideRows): string {
   const lexicon = new Map<string, Row>();
   for (const l of rows.lexicon_words) if (strongs(l.strongs_number) && !lexicon.has(strongs(l.strongs_number))) lexicon.set(strongs(l.strongs_number), l);
   const seen = new Set<string>();
@@ -494,9 +500,9 @@ export async function readOverrideRows(verses: string[], db: OrchestratorTranspo
 // ---------------------------------------------------------------------------
 
 const MARKED = /^(?:NOT\s+LAID|NONE|N\/A|NULL|NOT\s+(?:APPLICABLE|GIVEN|PROVIDED|SUPPLIED|CITED|NEEDED|REQUIRED)|NO\s+(?:WORD|ORIGINAL|LEXICON|L2))\b/i;
-const askAgain = (missing: string[]): string => `MISSING FROM YOUR ANSWER: ${missing.join('; ')}. Answer again, whole, in the same form.`;
+export const askAgain = (missing: string[]): string => `MISSING FROM YOUR ANSWER: ${missing.join('; ')}. Answer again, whole, in the same form.`;
 
-function objectIn(raw: string): Row | null {
+export function objectIn(raw: string): Row | null {
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const t = (fenced ? fenced[1] : raw).trim();
   for (const s of [t, t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)]) {
@@ -609,69 +615,103 @@ export interface OverrideCheckCalls {
   onCall?: (stage: string, seat: string, model: string, elapsedMs: number, res: LlmCallResponse | null, error?: string) => void;
 }
 
+/** One who is asked: his seat, his model, and the room and the time his model needs. */
+export interface Asked {
+  seat: string;
+  fam: LlmCallRequest['fam'];
+  model: string;
+  max_tokens: number;
+  posture_max_tokens: number;
+  timeout_ms: number;
+  temperature?: number;
+  stream?: boolean;
+}
+export const terraAs = (seat: string): Asked => ({
+  seat, fam: CHECKER.fam, model: CHECKER.model, max_tokens: 4096, posture_max_tokens: 2048, timeout_ms: 180_000,
+});
+
 /** One request. A call that fails is an empty reply. */
-async function ask(c: OverrideCheckCalls, seat: string, stage: string, messages: Turn[], json: boolean): Promise<{ text: string; error?: string }> {
+async function ask(c: OverrideCheckCalls, who: Asked, stage: string, messages: Turn[], json: boolean): Promise<{ text: string; error?: string }> {
   const at = Date.now();
+  const { seat, fam, model } = who;
+  const stream = who.stream ? { stream: true, stream_options: { include_usage: true } } : {};
   const req: LlmCallRequest = {
-    fam: CHECKER.fam,
-    model: CHECKER.model,
+    fam,
+    model,
     stage,
     seat,
-    max_tokens: json ? 4096 : 2048,
-    timeout_ms: 180_000,
+    max_tokens: json ? who.max_tokens : who.posture_max_tokens,
+    timeout_ms: who.timeout_ms,
+    ...(who.temperature !== undefined ? { temperature: who.temperature } : {}),
     ...(c.stepDeadlineMs ? { stepDeadlineMs: c.stepDeadlineMs } : {}),
     cache_key: `${c.runToken}:override_check:${seat}`,
     conv_id: `${c.runToken}:override_check:${seat}`,
     messages,
-    ...(json ? { extra_body: { response_format: { type: 'json_object' } } } : {}),
+    ...(json || who.stream ? { extra_body: { ...(json ? { response_format: { type: 'json_object' } } : {}), ...stream } } : {}),
   };
   try {
     const res = await c.llm.call(req);
-    c.onCall?.(stage, seat, CHECKER.model, Date.now() - at, res);
+    c.onCall?.(stage, seat, model, Date.now() - at, res);
     return { text: String(res.text || '') };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    c.onCall?.(stage, seat, CHECKER.model, Date.now() - at, null, error);
+    c.onCall?.(stage, seat, model, Date.now() - at, null, error);
     return { text: '', error };
   }
 }
 
-function signedPosture(c: OverrideCheckCalls, seat: string): Promise<Turn[]> {
-  const before = c.postures.get(seat);
+function signedPosture(c: OverrideCheckCalls, who: Asked): Promise<Turn[]> {
+  // Two models may take one place, the second where the first gives no answer: each signs for itself.
+  const key = `${who.seat}|${who.model}`;
+  const before = c.postures.get(key);
   if (before) return before;
   const signing = (async (): Promise<Turn[]> => {
     const turn: Turn = { role: 'user', content: c.posturePrompt };
     for (const tag of ['POSTURE', 'POSTURE_RETRY']) {
-      const { text } = await ask(c, seat, `${c.stage}_${tag}`, [turn], false);
+      const { text } = await ask(c, who, `${c.stage}_${tag}`, [turn], false);
       if (c.isPostureAccepted(text)) return [turn, { role: 'assistant', content: text }];
     }
     return [];
   })();
-  c.postures.set(seat, signing);
+  c.postures.set(key, signing);
   return signing;
 }
 
-/** One checker, asked once and once more where its reply is missing, unfinished or parts with itself. */
-async function askChecker(c: OverrideCheckCalls, seat: string, o: OverrideCase, rows: OverrideRows): Promise<OverrideGroundCheckRecord> {
+/** A question as it is put: the rule, the case, and how the reply is read. */
+export interface OverrideQuestion {
+  system: string;
+  text: string;
+  read: (raw: string) => ReturnType<typeof readOverrideCheckReply>;
+}
+
+/** The question on a ground for a named fact, as it passed its paid test. */
+export function factQuestion(o: OverrideCase, rows: OverrideRows): OverrideQuestion {
   const { text, held } = buildOverrideCheckUserPrompt(o, rows);
-  const posture = await signedPosture(c, seat);
+  return { system: OVERRIDE_CHECK_SYSTEM_PROMPT, text, read: raw => readOverrideCheckReply(raw, o.ground, o.shown, held) };
+}
+
+/** One checker, asked once and once more where its reply is missing, unfinished or parts with itself. */
+export async function askChecker(c: OverrideCheckCalls, who: Asked, q: OverrideQuestion): Promise<OverrideGroundCheckRecord> {
+  const { text } = q;
+  const record = { checker_seat: who.seat, checker_model: who.model };
+  const posture = await signedPosture(c, who);
   const question: Turn = { role: 'user', content: text };
   const head: Turn[] = [
-    { role: 'system', content: posture.length > 0 ? OVERRIDE_CHECK_SYSTEM_PROMPT : `${c.posturePrompt}\n\n${OVERRIDE_CHECK_SYSTEM_PROMPT}` },
+    { role: 'system', content: posture.length > 0 ? q.system : `${c.posturePrompt}\n\n${q.system}` },
     ...posture,
   ];
   let messages = [...head, question];
   let why = '';
   for (const tag of ['ASK', 'ASK_AGAIN']) {
-    const reply = await ask(c, seat, `${c.stage}_${tag}`, messages, true);
-    const read = readOverrideCheckReply(reply.text, o.ground, o.shown, held);
-    if (read.sendBack === null) return { checker_seat: seat, checker_model: CHECKER.model, ...read.record };
+    const reply = await ask(c, who, `${c.stage}_${tag}`, messages, true);
+    const read = q.read(reply.text);
+    if (read.sendBack === null) return { ...record, ...read.record };
     why = reply.error || (reply.text.trim() ? read.sendBack : 'the reply was empty');
     messages = reply.text.trim()
       ? [...head, question, { role: 'assistant', content: reply.text }, { role: 'user', content: read.sendBack }]
       : [...head, { role: 'user', content: `${text}\n\n${read.sendBack}` }];
   }
-  return { checker_seat: seat, checker_model: CHECKER.model, answer: 'NOT CHECKED', reason: why };
+  return { ...record, answer: 'NOT CHECKED', reason: why };
 }
 
 /** SHOWN by both: the override stands. One refusal: it goes back. Else it was not checked, and the concede stands. */
@@ -690,7 +730,7 @@ export async function checkOverrideGround(
   let checks: OverrideGroundCheckRecord[];
   try {
     const rows = await readOverrideRows(o.verses, db);
-    checks = await Promise.all(OVERRIDE_CHECKERS.map(seat => askChecker(c, seat, o, rows)));
+    checks = await Promise.all(OVERRIDE_CHECKERS.map(seat => askChecker(c, terraAs(seat), factQuestion(o, rows))));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     checks = OVERRIDE_CHECKERS.map(seat => ({ checker_seat: seat, checker_model: CHECKER.model, answer: 'NOT CHECKED', reason }));

@@ -25,6 +25,7 @@ import {
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
   type CanonicalKjvRefSpan,
+  overrideTwoApproversEnabled,
 } from './panel_pipeline.ts';
 import {
   coerceLinksToObject,
@@ -258,8 +259,25 @@ export interface OverrideGroundCheckRecord {
   /** ROWS only: the second reading of the rows, and the names by which two rows are joined. */
   other?: string;
   names?: string;
+  /** A counted line: what the entry says is wrong with it. A side's own words: what the keystone and the line affirm. */
+  fault?: string;
+  affirms?: string;
   layers?: FourLayers;
   reason?: string;
+}
+
+/** One entered line that an OVERRIDE lifts, with its own ground and its own four layers. */
+export interface OverrideLineItem {
+  num: number;
+  line: string;
+  fact?: string | string[];
+  ground?: string;
+  shown?: OverrideShownEntry[];
+  layers?: FourLayers;
+  /** Written by code: APPROVED only where the Dashboard admin and the Enforcer both found the ground shown. */
+  outcome?: 'APPROVED' | 'REFUSED' | 'NO ANSWER';
+  note?: string;
+  checks?: OverrideGroundCheckRecord[];
 }
 
 export interface JudgeConcedeAnswer {
@@ -270,6 +288,8 @@ export interface JudgeConcedeAnswer {
   ground?: string;
   /** Override Words Draft 2 (`7cbe224f1` s1): verses or entered-line words & link showing the ground. */
   shown?: OverrideShownEntry[];
+  /** With two approvers: one item for each entered line that the OVERRIDE lifts. */
+  counts?: OverrideLineItem[];
   lines?: string[];
   layers?: FourLayers;
   not_entered_no_layers?: boolean;
@@ -300,11 +320,17 @@ export interface EnteredConcededLinkRef {
   page_line_nums?: number[];
   /** The facts that the entry names, where its overrides are checked: an OVERRIDE counts only with GROUND SHOWN. */
   facts?: string[];
+  /** An OVERRIDE of this entry counts only with both approvals, of whatever kind the entry is. */
+  two_approvers?: boolean;
 }
 
-/** Whether an OVERRIDE undoes the concede, by what its check came to. One with no status is of a time before the check. */
+/**
+ * Whether an OVERRIDE undoes the concede, by what its check came to. One with no status is of a time before the check;
+ * where two approvers are asked, no status means that no one approved it, and the concede stands.
+ */
 export function overrideStands(ca: Pick<JudgeConcedeAnswer, 'override_ground_status'>): boolean {
   const s = ca.override_ground_status;
+  if (overrideTwoApproversEnabled()) return s === 'GROUND SHOWN';
   return !s || s === 'GROUND SHOWN' || s.startsWith('NO CHECK IS BUILT');
 }
 
@@ -312,6 +338,9 @@ export function overrideStands(ca: Pick<JudgeConcedeAnswer, 'override_ground_sta
 export function formatOverrideOutcome(ca: JudgeConcedeAnswer): string {
   if (ca.answer !== 'OVERRIDE' || !ca.override_ground_status) return '';
   const quoted = (v: string): string => `"${v.trim().replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
+  const said = (c: OverrideGroundCheckRecord): string =>
+    `${c.checker_name || c.checker_seat}: ${c.answer === 'SHOWN' ? 'APPROVED' : c.answer === 'NOT SHOWN' ? 'REFUSED' : 'NO ANSWER'}` +
+    `${c.layers ? `, [L1] ${c.layers.l1} [L2] ${c.layers.l2} [L3] ${c.layers.l3} [L4] ${c.layers.l4}` : c.reason ? `, ${c.reason}` : ''}`;
   return [
     `${ca.override_ground_status}${overrideStands(ca) ? '' : ': THE CONCEDE STANDS'}`,
     ca.override_ground_note,
@@ -319,6 +348,14 @@ export function formatOverrideOutcome(ca: JudgeConcedeAnswer): string {
     ca.fact ? `fact: ${[ca.fact].flat().map(quoted).join(' and ')}` : '',
     ca.ground ? `ground: ${ca.ground}` : '',
     ...(ca.shown || []).map(s => `shown: ${s.row} ${quoted(s.words)}: ${s.link}`),
+    ...(ca.counts || []).flatMap(i => [
+      `line ${i.num} ${quoted(i.line)}: ${i.outcome || 'NO ANSWER'}${i.note ? ` (${i.note})` : ''}`,
+      ...(i.fact ? [`fact: ${[i.fact].flat().map(quoted).join(' and ')}`] : []),
+      ...(i.ground ? [`ground: ${i.ground}`] : []),
+      ...(i.shown || []).map(s => `shown: ${s.row} ${quoted(s.words)}: ${s.link}`),
+      ...(i.layers?.l4 ? [`the judge's [L4]: ${i.layers.l4}`] : []),
+      ...(i.checks || []).map(said),
+    ]),
     ...(ca.override_ground_checks || []).map(
       c => `checked by ${c.checker_name || c.checker_seat}: ${c.answer}${c.layers?.l4 ? `, [L4] ${c.layers.l4}` : c.reason ? `, ${c.reason}` : ''}`,
     ),
@@ -1598,6 +1635,36 @@ export function parseAcknowledgmentArray(rawArr: unknown): JudgeAcknowledgmentIt
   return out;
 }
 
+function parseOverrideShown(raw: unknown): OverrideShownEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+  return raw
+    .filter((s): s is Record<string, unknown> => Boolean(s) && typeof s === 'object' && !Array.isArray(s))
+    .map(s => ({ row: text(s.row), words: text(s.words), link: text(s.link) }));
+}
+
+/** The items of an OVERRIDE, one for each line. What came of an item is written by code, so it is not read here. */
+function parseOverrideCounts(raw: unknown): OverrideLineItem[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: OverrideLineItem[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) continue;
+    const it = r as Record<string, unknown>;
+    const facts = [it.fact].flat().map(f => String(f ?? '').trim()).filter(Boolean);
+    const shown = parseOverrideShown(it.shown);
+    const layers = parseLayersRecord(it.layers);
+    out.push({
+      num: Number.parseInt(String(it.num ?? '').replace(/[^\d]+/g, ''), 10) || 0,
+      line: String(it.line ?? '').trim(),
+      ...(facts.length > 0 ? { fact: facts.length === 1 ? facts[0] : facts } : {}),
+      ...(typeof it.ground === 'string' && it.ground.trim() ? { ground: it.ground.trim() } : {}),
+      ...(shown ? { shown } : {}),
+      ...(layers ? { layers } : {}),
+    });
+  }
+  return out;
+}
+
 export function parseConcedeAnswersArray(
   rawArr: unknown,
   parseDefects?: LedgerDefect[],
@@ -1636,19 +1703,8 @@ export function parseConcedeAnswersArray(
       const gUp = gRaw.toUpperCase();
       groundVal = gUp === 'ROW' || gUp === 'ROWS' || gUp === 'LINE' ? gUp : gRaw;
     }
-    let shownVal: OverrideShownEntry[] | undefined;
-    if (Array.isArray(it.shown)) {
-      shownVal = [];
-      for (const sItem of it.shown) {
-        if (!sItem || typeof sItem !== 'object' || Array.isArray(sItem)) continue;
-        const sr = sItem as Record<string, unknown>;
-        shownVal.push({
-          row: typeof sr.row === 'string' ? sr.row.trim() : '',
-          words: typeof sr.words === 'string' ? sr.words.trim() : '',
-          link: typeof sr.link === 'string' ? sr.link.trim() : '',
-        });
-      }
-    }
+    const shownVal = parseOverrideShown(it.shown);
+    const countsVal = parseOverrideCounts(it.counts);
     const ly = parseLayersRecord(it.layers);
     out.push({
       id,
@@ -1656,6 +1712,7 @@ export function parseConcedeAnswersArray(
       ...(factVal !== undefined ? { fact: factVal } : {}),
       ...(groundVal !== undefined ? { ground: groundVal } : {}),
       ...(shownVal !== undefined ? { shown: shownVal } : {}),
+      ...(countsVal !== undefined ? { counts: countsVal } : {}),
       ...(linesArr && linesArr.length > 0 ? { lines: linesArr } : {}),
       ...(ly ? { layers: ly } : {}),
     });
@@ -3995,7 +4052,7 @@ export function concedesThatStand(
   answers: JudgeConcedeAnswer[] | null | undefined,
 ): Set<string> {
   const idOf = (x: { id?: unknown }): string => String(x.id ?? '').trim().toUpperCase();
-  const withFacts = new Set((entered || []).filter(ec => (ec.facts || []).length > 0).map(idOf));
+  const withFacts = new Set((entered || []).filter(ec => ec.two_approvers || (ec.facts || []).length > 0).map(idOf));
   const lifted = new Set(
     (answers || [])
       .filter(ca => ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers))

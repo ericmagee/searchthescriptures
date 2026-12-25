@@ -594,7 +594,7 @@ test('Slice (d) T3: D3 Student Report covers all 4 classes, ANSWERED no-fault, m
       verdict_ledger: {
         links: [],
         collisions: [],
-        concede_answers: [{ id: 'C2', answer: 'OVERRIDE', lines: ['[DR3] "Challenger silent drop."'], layers: { l1: 'a', l2: 'b', l3: 'c', l4: 'd' } }],
+        concede_answers: [{ id: 'C2', answer: 'OVERRIDE', override_ground_status: 'GROUND SHOWN', lines: ['[DR3] "Challenger silent drop."'], layers: { l1: 'a', l2: 'b', l3: 'c', l4: 'd' } }],
       },
     } as unknown as JudgeSeatOutcome,
     {
@@ -605,7 +605,7 @@ test('Slice (d) T3: D3 Student Report covers all 4 classes, ANSWERED no-fault, m
       verdict_ledger: {
         links: [],
         collisions: [],
-        concede_answers: [{ id: 'C2', answer: 'OVERRIDE', lines: ['[DR3] "Challenger silent drop."'], layers: { l1: 'a', l2: 'b', l3: 'c', l4: 'd' } }],
+        concede_answers: [{ id: 'C2', answer: 'OVERRIDE', override_ground_status: 'GROUND SHOWN', lines: ['[DR3] "Challenger silent drop."'], layers: { l1: 'a', l2: 'b', l3: 'c', l4: 'd' } }],
       },
     } as unknown as JudgeSeatOutcome,
     {

@@ -39,8 +39,11 @@ import {
   PHASE2_A6_COMMITMENT15_ADD,
   PHASE2_A6_COMMITMENT9_NEW,
   PHASE2_A6_COMMITMENT9_OLD,
+  TWO_APPROVERS_COMMITMENT1_ADD,
+  TWO_APPROVERS_COMMITMENT15_ADD,
   POSTURE_PART2,
 } from '../prompts/panel_prompts.ts';
+import { overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 
 function md5Lf(text: string): string {
   return createHash('md5').update(text.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
@@ -244,6 +247,10 @@ test('Slice (c) Test 2: A6 Commitments 1/9/15 + S6 Commitment 4 land in exact Co
     }),
   );
 
+  // With two approvers for an OVERRIDE the same two places hold the sentences that name both approvals.
+  const two = overrideTwoApproversEnabled();
+  const c1Add = two ? TWO_APPROVERS_COMMITMENT1_ADD : PHASE2_A6_COMMITMENT1_ADD;
+  const c15Add = two ? TWO_APPROVERS_COMMITMENT15_ADD : PHASE2_A6_COMMITMENT15_ADD;
   // Verify A6_COMMITMENT15_ADD lands inside Commitment 15 (strictly NOT Commitment 14!)
   for (const [label, patched] of [
     ['POSTURE_PART2', getPhase2CommitmentsText(true, true, true)],
@@ -252,13 +259,13 @@ test('Slice (c) Test 2: A6 Commitments 1/9/15 + S6 Commitment 4 land in exact Co
     const idxC14 = patched.indexOf('### Commitment 14.');
     const idxC15 = patched.indexOf('### Commitment 15.');
     const idxC16 = patched.indexOf('### Commitment 16.');
-    const idxA6C15 = patched.indexOf(PHASE2_A6_COMMITMENT15_ADD);
+    const idxA6C15 = patched.indexOf(c15Add);
     assert.ok(idxC14 > 0 && idxC15 > idxC14 && idxC16 > idxC15, `${label}: missing Commitment 14/15/16 headings`);
     assert.ok(
       idxA6C15 > idxC15 && idxA6C15 < idxC16,
       `${label}: A6_COMMITMENT15_ADD must land inside Commitment 15 (not Commitment 14)`,
     );
-    assert.ok(patched.includes(PHASE2_A6_COMMITMENT1_ADD), `${label}: missing A6 Commitment 1`);
+    assert.ok(patched.includes(c1Add), `${label}: missing A6 Commitment 1`);
     assert.ok(patched.includes(PHASE2_A6_COMMITMENT9_NEW), `${label}: missing A6 Commitment 9`);
     assert.equal(patched.includes(PHASE2_A6_COMMITMENT9_OLD), false, `${label}: old Commitment 9 still present`);
   }
@@ -271,13 +278,13 @@ test('Slice (c) Test 2: A6 Commitments 1/9/15 + S6 Commitment 4 land in exact Co
   };
   const jeOff = buildJudgeEnforcerMessages(rounds, 'ITEM 1');
   const jeOn = buildJudgeEnforcerMessages(rounds, 'ITEM 1', null, onFlags);
-  assert.equal(jeOff[0].content.includes(PHASE2_A6_COMMITMENT15_ADD), false);
-  assert.ok(jeOn[0].content.includes(PHASE2_A6_COMMITMENT15_ADD));
+  assert.equal(jeOff[0].content.includes(c15Add), false);
+  assert.ok(jeOn[0].content.includes(c15Add));
 
   const fuOff = buildEnforcerFollowupMessages('ITEM K1');
   const fuOn = buildEnforcerFollowupMessages('ITEM K1', onFlags);
-  assert.equal(fuOff[0].content.includes(PHASE2_A6_COMMITMENT1_ADD), false);
-  assert.ok(fuOn[0].content.includes(PHASE2_A6_COMMITMENT1_ADD));
+  assert.equal(fuOff[0].content.includes(c1Add), false);
+  assert.ok(fuOn[0].content.includes(c1Add));
 
   const rrOff = buildRereadMessages(rounds, 'ITEM R1');
   const rrOn = buildRereadMessages(rounds, 'ITEM R1', onFlags);

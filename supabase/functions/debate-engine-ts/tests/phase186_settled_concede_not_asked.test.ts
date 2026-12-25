@@ -30,12 +30,12 @@ test('the Enforcer\'s CONCEDED is still put to a judge that graded otherwise', (
 });
 
 test('a valid OVERRIDE, or one whose check still waits, is sent as today', () => {
-  const over = (o: object) => [{ id: 'D2', answer: 'OVERRIDE', layers: L, ...o }, { id: 'C2', answer: 'AGREE', layers: L }];
+  const over = (o: object) => [{ id: 'D2', answer: 'OVERRIDE', layers: L, override_ground_status: 'GROUND SHOWN', ...o }, { id: 'C2', answer: 'AGREE', layers: L }];
   assert.deepEqual(sent(ledger('STANDS', over({})), 'NARROWED_SPARED'), ['D1', 'D2', 'C1']);
   assert.deepEqual(sent(ledger('STANDS', over({ layers: null })), 'NARROWED_SPARED'), ['D1', 'C1'], 'without layers it lifts nothing');
-  assert.deepEqual(sent(ledger('STANDS', over({ layers: null, override_waits: { for: 'CHECK' } })), 'NARROWED_SPARED'), ['D1', 'D2', 'C1']);
+  assert.deepEqual(sent(ledger('STANDS', over({ layers: null, override_ground_status: undefined, override_waits: { for: 'CHECK' } })), 'NARROWED_SPARED'), ['D1', 'D2', 'C1']);
   const facts: any[] = [{ ...entered[0], facts: ['a fact'] }];
-  assert.deepEqual([...concedesThatStand(facts, over({}) as any)], ['D2']);
+  assert.deepEqual([...concedesThatStand(facts, over({ override_ground_status: undefined }) as any)], ['D2']);
   assert.deepEqual([...concedesThatStand(facts, over({ override_ground_status: 'GROUND SHOWN' }) as any)], []);
 });
 

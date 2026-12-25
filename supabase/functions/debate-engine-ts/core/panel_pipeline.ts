@@ -9870,6 +9870,15 @@ export function overrideKeystoneFactEnabled(env?: Record<string, string | undefi
   return /^(?:1|true|yes|on)$/i.test(String(e?.OVERRIDE_KEYSTONE_FACT_ENABLED ?? '').trim());
 }
 
+/**
+ * An OVERRIDE lifts a concede, of any kind, only where the Dashboard admin and the Enforcer both approve it, line by line
+ * (the operator, 16:27 CST 12-25; Wall 19170 C). It takes the place of the check above.
+ */
+export function overrideTwoApproversEnabled(env?: Record<string, string | undefined>): boolean {
+  const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return overrideKeystoneFactEnabled(e) && /^(?:1|true|yes|on)$/i.test(String(e?.OVERRIDE_TWO_APPROVERS_ENABLED ?? '').trim());
+}
+
 export interface LaidRowsAtVerseResult {
   pressed_refs: string[];
   laid: string[];

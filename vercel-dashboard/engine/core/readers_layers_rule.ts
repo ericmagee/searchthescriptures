@@ -222,6 +222,20 @@ const OVERSIGHT_CONCEDE_V2_SIMPLE_EDIT: [string, string] = [
   `"concede_answers":[{"id":"D2",${LY},"answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."]}]`,
 ];
 
+/** With one item for each line, the same edits by the fields that stand between the answer and its lines. */
+const withLayersFirst = (prompt: string, anchor: string, tails: string[]): [string, string] | null => {
+  const from = prompt.indexOf(`${anchor}"answer":"AGREE|OVERRIDE","counts":[`);
+  const to = from < 0 ? -1 : prompt.indexOf('"lines":["[CR2] ..."]', from);
+  const tail = tails.find(t => to > 0 && prompt.startsWith(t, to));
+  if (!tail) return null;
+  const old = prompt.slice(from, to) + tail;
+  return [old, `${anchor}${LY},${prompt.slice(from + anchor.length, to)}"lines":["[CR2] ..."]}`];
+};
+const CONCEDE_TAILS = [
+  '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}',
+  '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}',
+];
+
 const CENTRAL_ENFORCER_EDITS: Array<[string, string]> = [
   [
     '\nYou are the CENTRAL ENFORCER (`E-CENTRAL-REF`).',
@@ -315,6 +329,10 @@ export function applyReadersLayersRule(
   if (place === 'CENTRAL_ENFORCER') {
     if (prompt.includes(CENTRAL_ENFORCER_CONCEDE_EDIT[0])) edits.push(CENTRAL_ENFORCER_CONCEDE_EDIT);
     else if (prompt.includes(CENTRAL_ENFORCER_CONCEDE_V2_EDIT[0])) edits.push(CENTRAL_ENFORCER_CONCEDE_V2_EDIT);
+  }
+  if (place === 'OVERSIGHT' || place === 'CENTRAL_ENFORCER') {
+    const counts = withLayersFirst(prompt, '"concede_answers":[{"id":"D2",', CONCEDE_TAILS);
+    if (counts) edits.push(counts);
   }
   for (const [from, to] of edits) {
     const parts = out.split(from);

@@ -1,0 +1,339 @@
+/** The two approvers of an OVERRIDE, line by line, and what follows from their answers (Wall 19170 C, 19176 B). */
+import {
+  checkReaderPostureReply,
+  collectPageNumberedItems,
+  extractEnclosingBlock,
+  extractSideAnswerToTopicInOwnWords,
+  getEffectiveReaderPosturePrompt,
+} from '../core/bad_testimony_dashboard.ts';
+import type { ConcedeAnswerDefect } from '../core/bad_testimony_dashboard.ts';
+import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from '../core/cure.ts';
+import {
+  countLifted,
+  itemDefects,
+  itemOf,
+  laterAnswerTo,
+  lineQuestion,
+  OVERRIDE_LINES_RULE,
+  shortLine,
+} from '../core/override_approval.ts';
+import type { EnteredLine } from '../core/override_approval.ts';
+import {
+  askChecker,
+  closingSentences,
+  factQuestion,
+  modelName,
+  normalizeOverrideGround,
+  OVERRIDE_GROUND_NOT_CHECKED_LABEL,
+  OVERRIDE_GROUND_NOT_SHOWN_LABEL,
+  OVERRIDE_GROUND_SHOWN_LABEL,
+  readOverrideRows,
+  refOf,
+  refsIn,
+  terraAs,
+  versesOfOverride,
+} from '../core/override_ground_checker.ts';
+import type { Asked, OverrideCheckCalls, OverrideQuestion } from '../core/override_ground_checker.ts';
+import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
+import { hasFourValidLayers } from '../core/verdict_ledger.ts';
+import type { EnteredConcededLinkRef, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideLineItem } from '../core/verdict_ledger.ts';
+import type { OverrideCheckParams } from './override_check.ts';
+import { resolveEnforcerFailoverChain } from './stages_panel.ts';
+import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
+import type { VerseRow } from './types.ts';
+
+const idOf = (s: unknown): string => String(s || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+const ROUND_OF = (tag: string): number => Number(tag.slice(-1)) || 99;
+/** Asked together, both approvers answer within this time; GLM is the slower. Else the check waits for its own step. */
+const APPROVAL_TIME_MS = 330_000;
+export const NO_TIME = 'no time was left in the step';
+const ranOut = (why: string | undefined): boolean => why === NO_TIME || /step_deadline_exceeded/i.test(why || '');
+
+interface EntryOf { ec: EnteredConcededLinkRef; keystone: EnteredLine[]; counted: EnteredLine[]; total: number }
+
+/** What is entered on a link: the lines of a keystone's own words, and the lines that make its side's count. */
+export function entryOf(ec: EnteredConcededLinkRef, dash: OverrideCheckParams['dash']): EntryOf {
+  const page = dash ? collectPageNumberedItems(dash) : { all_items: [], bt_page_num_by_ledger_num: undefined };
+  const byCount = ec.source === 'COUNT' || (ec.line_nums || []).length > 0;
+  const ownWords = ec.source === 'KEYSTONE_SELF_CONCEDE' || (ec.page_line_nums || []).length > 0;
+  const o7 = dash?.order7_keystone?.[ec.side];
+  const mine = <T extends { keystone_id: string }>(xs: T[] | undefined): T[] =>
+    o7?.status === 'COMPLETED' ? (xs || []).filter(x => idOf(x.keystone_id) === idOf(ec.id)) : [];
+  const keystone = new Map<number, EnteredLine>();
+  if (ownWords) {
+    for (const j of mine(o7?.joined_lines)) {
+      const at = keystone.get(j.line_num);
+      if (at) at.facts.push(...j.facts.filter(f => !at.facts.includes(f)));
+      else keystone.set(j.line_num, { kind: 'FACT', num: j.line_num, round: j.round, places: [{ round: j.round, quote: j.line }], facts: [...j.facts], row: j.row_ref });
+    }
+    for (const o of mine(o7?.own_words_lines)) {
+      if (!keystone.has(o.line_num)) keystone.set(o.line_num, { kind: 'OWN_WORDS', num: o.line_num, round: o.round, places: [{ round: o.round, quote: o.line }], facts: [] });
+    }
+    for (const n of ec.page_line_nums || []) {
+      const it = keystone.has(n) ? undefined : page.all_items.find(i => i.num === n);
+      if (it) keystone.set(n, { kind: 'OWN_WORDS', num: n, round: /\b[CD]R[1-4]\b/.exec(it.text)?.[0] || '', places: [{ round: '', quote: it.text }], facts: [] });
+    }
+  }
+  const NOT_COUNTED = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE'];
+  const counted = byCount
+    ? (dash?.phase2_ledger || [])
+        .filter(e => e.side === ec.side && e.count > 0 && !NOT_COUNTED.includes(e.status))
+        .map((e): EnteredLine => {
+          const laid = e.laid_sightings?.length
+            ? e.laid_sightings.map(s => ({ round: s.round as string, quote: s.quote }))
+            : (e.laid_quotes || []).map((q, i) => ({ round: (e.laid_in_rounds?.[i] || e.round) as string, quote: q }));
+          return {
+            kind: 'COUNT', num: page.bt_page_num_by_ledger_num?.get(e.num) ?? e.num, round: e.round, facts: [],
+            places: laid.length > 0 ? laid : [{ round: e.round, quote: e.quote }],
+            ledger_num: e.num, cls: e.class, reason: e.card?.establishment, count: Math.floor(e.count), shown_after: e.entered_after_round,
+            answered: e.response_quote ? `${e.response_round ? `[${e.response_round}] ` : ''}${e.response_quote}` : undefined,
+          };
+        })
+    : [];
+  return { ec, keystone: [...keystone.values()], counted, total: counted.reduce((n, l) => n + (l.count || 0), 0) };
+}
+
+/** The two places of a line, each with those who may fill it: the second is asked only where the first gives no answer. */
+function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: string; asked: Asked[] }> {
+  const cfg = p.dash?.config;
+  const admin: Asked[] =
+    line.kind !== 'COUNT'
+      ? [terraAs('terra-A')]
+      : [
+          {
+            seat: 'btd_admin', fam: cfg?.adminFam || 'zai', model: cfg?.adminModel || 'glm-5.3-flashx-legal', max_tokens: 65_536, posture_max_tokens: 16_384,
+            timeout_ms: 300_000, temperature: cfg?.adminTemperature ?? 0, stream: (cfg?.adminFam || 'zai') === 'zai',
+          },
+          { seat: 'btd_backup', fam: cfg?.backupFam || 'openai', model: cfg?.backupModel || 'gpt-6-luna', max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 180_000 },
+        ];
+  const enf = resolveEnforcerFailoverChain(p.cp)[0] || p.cp.seats?.enforcer || p.cp.seats?.enforcer2;
+  return [
+    { place: 'Dashboard admin', asked: admin },
+    { place: 'Enforcer', asked: enf ? [{ seat: enf.seat, fam: enf.fam, model: enf.api_model, max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 300_000 }] : [] },
+  ];
+}
+
+/** The keystone of a side, whole, as the page prints it. */
+const keystoneOf = (p: OverrideCheckParams, side: string): string => p.dash?.keystone_grants_entries?.find(k => k.side === side)?.keystone_line || '';
+
+const core = (i: OverrideLineItem): string => JSON.stringify([i.line, i.fact, i.ground, i.shown, i.layers]);
+
+/** Whether the concede falls: every line of a keystone's own words lifted, and a count brought to two or fewer. */
+function falls(ca: JudgeConcedeAnswer, e: EntryOf, answers: JudgeConcedeAnswer[], entries: Map<string, EntryOf>): boolean {
+  const lifted = (x: JudgeConcedeAnswer, l: EnteredLine, all: EnteredLine[]): OverrideLineItem | undefined => {
+    const i = itemOf(x.counts || [], l, all);
+    return i?.outcome === 'APPROVED' ? i : undefined;
+  };
+  const all = [...e.keystone, ...e.counted];
+  if (all.length === 0 || !e.keystone.every(l => lifted(ca, l, all))) return false;
+  if (e.counted.length === 0) return true;
+  if (!e.counted.some(l => lifted(ca, l, all))) return false;
+  return e.total - takenOff(e, answers, entries, i => i.outcome === 'APPROVED') <= 2;
+}
+/** What the overrides of one judge take off the count of a side; a line lifted in two answers is taken off once. */
+function takenOff(e: EntryOf, answers: JudgeConcedeAnswer[], entries: Map<string, EntryOf>, by: (i: OverrideLineItem) => boolean): number {
+  return e.counted.reduce((sum, l) => {
+    const each = answers.map(x => {
+      const own = entries.get(idOf(x.id));
+      const i = x.answer === 'OVERRIDE' && own?.ec.side === e.ec.side ? itemOf(x.counts || [], l, [...own.keystone, ...own.counted]) : undefined;
+      return i && by(i) ? countLifted(i, l) : 0;
+    });
+    return sum + Math.max(0, ...each);
+  }, 0);
+}
+
+export async function approveOverrides(p: OverrideCheckParams): Promise<{ answers: JudgeConcedeAnswer[]; defects: ConcedeAnswerDefect[] }> {
+  const given = p.answers || [];
+  const entries = new Map((p.dash?.phase2_entered_conceded || []).map(ec => [idOf(ec.id), entryOf(ec, p.dash)]));
+  const open = (ca: JudgeConcedeAnswer): boolean =>
+    ca.answer === 'OVERRIDE' && entries.has(idOf(ca.id)) && (!ca.override_ground_status || (p.waited === true && ca.override_waits?.for === 'CHECK'));
+  if (!given.some(open)) return { answers: given, defects: [] };
+  const linesOf = (e: EntryOf): EnteredLine[] => [...e.keystone, ...e.counted];
+  // An item approved before the send-back stays approved also where the second answer does not repeat it.
+  const answers = given.map(ca => {
+    if (!open(ca) || !p.before) return ca;
+    const all = linesOf(entries.get(idOf(ca.id))!);
+    const kept = all.flatMap(l => {
+      const old = itemOf(p.before!.find(b => idOf(b.id) === idOf(ca.id) && b.answer === 'OVERRIDE')?.counts || [], l, all);
+      return old?.outcome === 'APPROVED' && !itemOf(ca.counts || [], l, all) ? [old] : [];
+    });
+    return kept.length > 0 ? { ...ca, counts: [...(ca.counts || []), ...kept] } : ca;
+  });
+  const defects: ConcedeAnswerDefect[] = [];
+  const db = p.transports.db;
+  const rounds = p.cp.rounds as Record<string, string | null | undefined>;
+  const maxL4 = p.role === 'judge' ? JUDGE_L4_MAX_CHARS : L4_MAX_CHARS;
+
+  // The verses that the items and their lines name, read once.
+  const todo = answers.filter(open).flatMap(ca => {
+    const e = entries.get(idOf(ca.id))!;
+    return linesOf(e).flatMap(line => {
+      const item = itemOf(ca.counts || [], line, linesOf(e));
+      return item ? [{ ca, e, line, item, blocks: line.places.map(q => `[${q.round}] ${extractEnclosingBlock(String(rounds[q.round] || ''), q.quote) || q.quote}`) }] : [];
+    });
+  });
+  const refs = [...new Map(todo.flatMap(t => refsIn([...(t.item.shown || []).map(s => s.row), t.line.row || '', ...t.blocks].join('\n'))).map(r => [refOf(r), r])).values()];
+  let laid: VerseRow[] = [];
+  let unread = '';
+  try {
+    const read = (): Promise<VerseRow[]> => db.readVersesByRefs!(refs);
+    if (refs.length > 0) laid = await read().catch(read);
+  } catch (err) {
+    unread = `the verses could not be read: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  const kjvTextByRef = Object.fromEntries(laid.filter(r => r.text).map(r => [refOf(r as unknown as Record<string, unknown>), String(r.text)]));
+
+  // 1. The form of each item. An item approved before the send-back, and given again unchanged, is not asked again.
+  const lacks = new Map<OverrideLineItem, string[]>();
+  const settled = new Map<OverrideLineItem, OverrideLineItem>();
+  for (const t of todo) {
+    const before = [...(p.before || []), ...answers].flatMap(x => (idOf(x.id) === idOf(t.ca.id) ? x.counts || [] : [])).find(i => i.outcome === 'APPROVED' && core(i) === core(t.item));
+    if (before) settled.set(t.item, { ...t.item, outcome: 'APPROVED', checks: before.checks });
+    else if (!unread) {
+      const keystone = keystoneOf(p, t.e.ec.side);
+      const layersOk = hasFourValidLayers(t.item.layers, { requireLinks: true }) && String(t.item.layers?.l4 || '').trim().length <= maxL4;
+      const d = itemDefects(t.item, t.line, { rounds, keystone, kjvTextByRef, layersOk, maxL4 });
+      if (d.length > 0) lacks.set(t.item, d);
+    }
+  }
+  /** What an answer lacks before anyone is asked: an item for a line of the keystone, or enough of them for the count. */
+  const lacksOf = (ca: JudgeConcedeAnswer): string[] => {
+    const e = entries.get(idOf(ca.id))!;
+    const all = linesOf(e);
+    const out = todo.filter(t => t.ca === ca && lacks.has(t.item)).map(t => `${shortLine(t.line)}: ${lacks.get(t.item)!.join(' ')}`);
+    out.push(...e.keystone.filter(l => !itemOf(ca.counts || [], l, all)).map(l => `\`counts\` has no item for ${shortLine(l)}.`));
+    if (e.counted.length > 0) {
+      const left = e.total - takenOff(e, answers, entries, () => true);
+      if (!e.counted.some(l => itemOf(ca.counts || [], l, all))) out.push('`counts` has no item for a line that makes the count.');
+      else if (left > 2) out.push(`With every item of \`counts\` taken off, the count of ${e.ec.side} is ${left}, which is more than two.`);
+    }
+    return out;
+  };
+  const faults = new Map(answers.filter(open).map(ca => [ca, unread ? [] : lacksOf(ca)]));
+
+  // 2. The two approvers, every line at once, where the answer is whole in form.
+  const toAsk = todo.filter(t => !settled.has(t.item) && faults.get(t.ca)!.length === 0);
+  const noTime = !p.waited && Boolean(p.stepDeadlineMs) && Date.now() > p.stepDeadlineMs! - APPROVAL_TIME_MS;
+  if (toAsk.length > 0 && !noTime && !unread) {
+    const calls: OverrideCheckCalls = {
+      runToken: p.cp.run_token,
+      stage: `${p.stage}_OVERRIDE_CHECK`,
+      llm: p.transports.llm,
+      posturePrompt: getEffectiveReaderPosturePrompt(true, []),
+      isPostureAccepted: raw => checkReaderPostureReply(raw).placed,
+      postures: new Map(),
+      stepDeadlineMs: p.stepDeadlineMs,
+      onCall: (stage, seat, model, ms, res, error) =>
+        p.costs.push(res ? toCallCostEntry(stage, seat, model, res) : toFailedCallCostEntry(stage, seat, model, ms, error || '')),
+    };
+    const answerOf = (side: 'DEFENDER' | 'CHALLENGER'): string => extractSideAnswerToTopicInOwnWords(side, p.cp.rounds, p.cp.canonical_checklist);
+    const questionOf = async (t: (typeof todo)[number]): Promise<OverrideQuestion> => {
+      const side = t.e.ec.side;
+      const head = { topic: p.cp.request.topic, side, sideAnswer: answerOf(side), otherSideAnswer: answerOf(side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER') };
+      if (t.line.kind === 'FACT') {
+        const ground = normalizeOverrideGround(t.item.ground)!;
+        const enteredLine = `[${t.line.round}] ${t.line.places[0].quote}`;
+        const shown = (t.item.shown || []).map(s => {
+          const names = extractAllCanonicalKjvRefs(s.row);
+          const row = ground === 'LINE' ? `[${t.line.round}]` : names.length === 1 ? `${names[0].book} ${names[0].chapter}:${names[0].verse}` : s.row.trim();
+          return { ...s, row };
+        });
+        const o = { ...head, enteredLine, facts: t.line.facts, ground, shown, ...versesOfOverride([t.line.row || ''], ground, shown) };
+        return factQuestion(o, await readOverrideRows(o.verses, db));
+      }
+      const named = [...new Set(refsIn([...(t.item.shown || []).map(s => s.row), ...t.blocks].join('\n')).map(refOf))].filter(r => kjvTextByRef[r]);
+      const own = Object.keys(rounds).filter(k => k.startsWith(side === 'DEFENDER' ? 'CR' : 'DR') && rounds[k]).sort();
+      const shownAfter = t.line.shown_after || 0;
+      const answered = t.line.kind === 'COUNT' ? laterAnswerTo(t.line, own.filter(k => ROUND_OF(k) > shownAfter).map(k => [k, String(rounds[k])])) : '';
+      // The rule of these two classes reads the rounds before the entry; the others are read from the block.
+      const before = /^CLASS [24]$/.test(t.line.cls || '') ? own.filter(k => ROUND_OF(k) <= shownAfter).map(k => (String(rounds[k]).trimStart().startsWith(`[${k}]`) ? String(rounds[k]) : `[${k}]\n${rounds[k]}`)) : [];
+      const keystone = keystoneOf(p, side) || head.sideAnswer;
+      const rows = named.length > 0 ? await readOverrideRows(named, db) : { kjv: [], original_words: [], lexicon_words: [] };
+      return lineQuestion({ ...head, keystone, line: t.line, item: t.item, blocks: t.blocks, answered, before, verses: named }, rows);
+    };
+    const judgeModel = p.model.split('/').pop();
+    // One line lifted in two answers with the same item is asked once.
+    const asked = new Map<string, Promise<OverrideGroundCheckRecord[]>>();
+    await Promise.all(
+      toAsk.map(async t => {
+        const key = `${t.line.kind}|${t.line.num}|${core(t.item)}`;
+        const ask = async (): Promise<OverrideGroundCheckRecord[]> => {
+          const places = approversOf(p, t.line);
+          const named = (c: OverrideGroundCheckRecord, place: string): OverrideGroundCheckRecord => ({
+            ...c,
+            checker_name: `${place}, ${modelName(c.checker_model)}${judgeModel === c.checker_model ? ' (same model as this seat, separate instance)' : ''}`,
+          });
+          let q: OverrideQuestion;
+          try {
+            q = await questionOf(t);
+          } catch (err) {
+            const reason = err instanceof Error ? err.message : String(err);
+            return places.map(({ place, asked: a }) => named({ checker_seat: a[0]?.seat || place, checker_model: a[0]?.model || 'NONE', answer: 'NOT CHECKED', reason }, place));
+          }
+          return Promise.all(
+            places.map(async ({ place, asked: who }) => {
+              let last: OverrideGroundCheckRecord = { checker_seat: place, checker_model: 'NONE', answer: 'NOT CHECKED', reason: 'no model is seated' };
+              for (const w of who) {
+                last = await askChecker(calls, w, q);
+                if (last.answer !== 'NOT CHECKED') break;
+              }
+              return named(last, place);
+            }),
+          );
+        };
+        if (!asked.has(key)) asked.set(key, ask());
+        const checks = await asked.get(key)!;
+        const outcome = checks.some(c => c.answer === 'NOT SHOWN') ? 'REFUSED' : checks.length === 2 && checks.every(c => c.answer === 'SHOWN') ? 'APPROVED' : 'NO ANSWER';
+        settled.set(t.item, { ...t.item, outcome, checks });
+      }),
+    );
+  }
+
+  // 3. What follows. One refusal or a fault of form goes back once; without two approvals the concede stands.
+  const enteredBy = (e: EntryOf): string =>
+    [
+      ...(e.keystone.length > 0 ? [`${modelName(p.dash?.config?.order7Model || '')}, two readings`] : []),
+      ...(e.counted.length > 0 ? [`${modelName(p.dash?.config?.adminModel || '')} and ${modelName(p.dash?.config?.backupModel || '')}`] : []),
+    ].join('; ');
+  const handled = new Set<string>();
+  let out = answers.map((ca): JudgeConcedeAnswer => {
+    if (!open(ca)) return ca;
+    handled.add(idOf(ca.id));
+    const e = entries.get(idOf(ca.id))!;
+    const fault = faults.get(ca)!;
+    const counts = (ca.counts || []).map((i): OverrideLineItem => settled.get(i) || { ...i, outcome: 'NO ANSWER', ...(lacks.has(i) ? { note: lacks.get(i)!.join(' ') } : {}) });
+    const next: JudgeConcedeAnswer = { ...ca, counts, override_entered_by: enteredBy(e), override_waits: undefined, override_ground_note: undefined, override_ground_status: OVERRIDE_GROUND_NOT_SHOWN_LABEL };
+    if (fault.length > 0) return { ...next, override_ground_note: fault.join(' ') };
+    const mine = toAsk.filter(t => t.ca === ca);
+    const late = mine.length > 0 && (noTime || (!p.waited && mine.some(t => settled.get(t.item)?.checks?.some(c => c.answer === 'NOT CHECKED' && ranOut(c.reason)))));
+    if (late && !unread) {
+      const sent_back = Boolean(p.before) || ca.override_waits?.sent_back === true;
+      return { ...next, override_ground_status: OVERRIDE_GROUND_NOT_CHECKED_LABEL, override_ground_note: NO_TIME, override_waits: { for: 'CHECK', sent_back } };
+    }
+    return counts.some(i => i.outcome === 'REFUSED') ? next : { ...next, override_ground_status: OVERRIDE_GROUND_NOT_CHECKED_LABEL, ...(unread ? { override_ground_note: unread } : {}) };
+  });
+  // The count is one count for all the overrides of this seat, so each is read again with what the others lifted.
+  out = out.map(ca => {
+    const e = entries.get(idOf(ca.id));
+    if (ca.answer !== 'OVERRIDE' || !e || ca.override_waits || !falls(ca, e, out, entries)) return ca;
+    return { ...ca, override_ground_status: OVERRIDE_GROUND_SHOWN_LABEL, override_ground_note: undefined };
+  });
+  for (const ca of out) {
+    if (!handled.has(idOf(ca.id)) || ca.override_ground_status !== OVERRIDE_GROUND_NOT_SHOWN_LABEL) continue;
+    const id = idOf(ca.id);
+    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${OVERRIDE_LINES_RULE}\n${closingSentences(p.role)}`;
+    if (ca.override_ground_note) {
+      defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: ca.override_ground_note, send_line: `LINK ${id}: your OVERRIDE is not complete. ${ca.override_ground_note} ${again}` });
+      continue;
+    }
+    const all = linesOf(entries.get(id)!);
+    const refused = all.flatMap(l => {
+      const i = itemOf(ca.counts || [], l, all);
+      if (i?.outcome !== 'REFUSED') return [];
+      const said = i.checks!.filter(c => c.answer === 'NOT SHOWN').map(c => `${c.checker_name!.split(',')[0]}: [L1] ${c.layers!.l1} [L2] ${c.layers!.l2} [L3] ${c.layers!.l3} [L4] ${c.layers!.l4}`);
+      return [`${shortLine(l)}: the ground is not shown. ${said.join(' ')}`];
+    });
+    defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: refused.join(' '), send_line: `LINK ${id}: your OVERRIDE is not approved. ${refused.join('\n')}\n${again}` });
+  }
+  return { answers: out, defects };
+}
