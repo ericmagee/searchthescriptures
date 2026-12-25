@@ -1,7 +1,7 @@
 /**
  * Three checks before a step is entered as circular, the answer NOT CIRCULAR, and one step counted once until its side
  * has been shown the entry. Words: W1, Wall 18570 part C, the end of check (2) as in Wall 18575 part C. The same for
- * both sides and both readers. Check (3) asks two answers, and code draws its YES or NO from them (Wall 18674 C). Operator, 00:47 CST 12-25: "Yes, this once, then run".
+ * both sides and both readers. Check (3) asks two answers, and code draws its YES or NO from them (Wall 18674 C, 18680 A). Operator, 00:47 CST 12-25: "Yes, this once, then run".
  */
 const on = (name: string, env?: Record<string, string | undefined>): boolean => {
   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
@@ -15,7 +15,7 @@ export const THREE_CHECKS_RULE =
   'THREE CHECKS, filled in before any CLASS 1 entry. The step is circular only where all three are YES. One NO, and there is no entry. Each answer shows its four layers.\n' +
   '(1) REASON QUOTED. The words that the side gives as the reason for the step are copied, with the round tag.\n' +
   "(2) KIND OF STEP. ANSWER is that side's yes or no to the topic. ACT is an act by which that yes or no is true; who did it, with whom and when belong to the act. FURTHER FACT is any other fact. For a FURTHER FACT, YES. For an ANSWER or an ACT, YES only where the quoted reason is that yes or no itself, and `answer_words` copies those words from the reason. Where the reason is a row, or a reading of a row, NO. Where the reason gives a row, or a reading of a row, as well, set the answer's words aside and judge by the row: NO.\n" +
-  "(3) THE ROWS FALL SHORT. Two answers. `topic_open`: with the topic left open, do the rows laid, read together, lead to the step? `answer_settled`: with that side's yes or no added to those rows as settled, do they lead to it? The check is YES only where the first answer is NO and the second is YES. That no row states the step in so many words is no reason for NO at the first.";
+  "(3) THE ROWS FALL SHORT. Two answers. `topic_open`: with the topic left open, do the rows laid, read together, lead to the step? `answer_settled`: with that side's yes or no added to those rows as settled, do they lead to it? The check is YES only where the first answer is NO and the second is YES. None of these is by itself a reason for NO at the first: that no row states the step in so many words; that the other side reads the rows otherwise; that the rows tell like cases and not this one.";
 
 /** C 2, the send-back. */
 export const MISSED_CLASS1_RULE =
