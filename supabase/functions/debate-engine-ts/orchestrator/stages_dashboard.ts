@@ -1,5 +1,6 @@
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
+import { linkFieldFor } from '../core/reader_link.ts';
 import {
   applyBackupReaderSystemAdditions,
   applyClass2LinkQuestionDecisionsToLedger,
@@ -2772,7 +2773,7 @@ export async function stagePhase2ReadingsStep1(
             temperature: cfg.adminTemperature,
             timeoutMs: cfg.adminTimeoutMs,
             stream: cfg.adminFam === 'zai',
-            systemPrompt: prompts.step1SystemPrompt,
+            systemPrompt: linkFieldFor(prompts.step1SystemPrompt, afterRound),
             userPrompt: p1UserPrompt,
             requiredArrayKey: 'entries',
             maxAttempts: 1,
@@ -2797,7 +2798,7 @@ export async function stagePhase2ReadingsStep1(
             temperature: null,
             timeoutMs: cfg.backupTimeoutMs,
             stream: false,
-            systemPrompt: prompts.step1SystemPrompt,
+            systemPrompt: linkFieldFor(prompts.step1SystemPrompt, afterRound),
             userPrompt: p1UserPrompt,
             requiredArrayKey: 'entries',
             maxAttempts: 1,

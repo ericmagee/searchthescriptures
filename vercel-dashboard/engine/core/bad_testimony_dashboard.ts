@@ -20,6 +20,7 @@ import {
 } from './circular_checks.ts';
 import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
+import { declaredLinksBlock, linkOf, linkOfTwo, linkSaid, withLinkField } from './reader_link.ts';
 import { bindsNoGrade } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
@@ -864,6 +865,8 @@ export interface BadTestimonyEntry {
   from_missed_class1_flag_id?: string | null;
   /** The three checks of a CLASS 1 entry (Wall 18570 C 1). */
   circular_checks?: CircularChecks;
+  /** The link whose own step the line is, as the reader said it: an id, or NONE (Wall 18687 B). */
+  link_said?: string;
   /** The reader's own number of the entry, and the number of the earlier entry whose step this is (Wall 18570 C 4). */
   entry_num?: number;
   repeats?: number;
@@ -1770,10 +1773,13 @@ export function resolveBadTestimonyPrompts(
   const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
     ? {
         ...linkQuestionPrompts,
-        step1SystemPrompt: readerPromptWithChecks(linkQuestionPrompts.step1SystemPrompt, 'P1'),
+        step1SystemPrompt: withLinkField(readerPromptWithChecks(linkQuestionPrompts.step1SystemPrompt, 'P1'), '"reason":"<brief 1-sentence summary>"'),
         backupAuditSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.backupAuditSystemPrompt, 'P2'),
         adminSendBackSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.adminSendBackSystemPrompt, 'P3'),
-        responseP5Prompt: responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), CIRCULAR_STEP_D5_CLASS1_RULE),
+        responseP5Prompt: withLinkField(
+          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), CIRCULAR_STEP_D5_CLASS1_RULE),
+          '"why":"<one sentence from the words of the round>"',
+        ),
       }
     : linkQuestionPrompts;
   return {
@@ -3727,6 +3733,7 @@ export function buildUserPromptStep1(
   if (opts?.ledger) {
     parts.push(...earlierEntriesBlock(opts.ledger.filter(enteredByBoth), Math.max(0, ...opts.ledger.map(e => e.num))));
   }
+  parts.push(...declaredLinksBlock(cp.rounds, opts?.maxRound));
   parts.push(
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
@@ -3783,7 +3790,7 @@ export function buildUserPromptP5Response(
   rounds: Record<string, string | undefined>,
   servedLexiconText?: string,
 ): string {
-  const parts: string[] = [`EVALUATING RESPONSES AFTER ROUND ${afterRound}:`, ''];
+  const parts: string[] = [`EVALUATING RESPONSES AFTER ROUND ${afterRound}:`, '', ...declaredLinksBlock(rounds, afterRound)];
   if (servedLexiconText && servedLexiconText.trim()) {
     parts.push('SERVED LEXICON SHEET:');
     parts.push(servedLexiconText.trim());
@@ -3899,6 +3906,7 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
       why: typeof r.why === 'string' ? r.why.trim() : '',
       ...(resp === 'NOT CIRCULAR' ? { check: checkNamed(r.check) } : {}),
+      ...(linkSaid(r.link) ? { link_said: linkSaid(r.link)! } : {}),
       ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
     });
   }
@@ -4567,6 +4575,7 @@ export function validateCardsDeterministic(
       ...(circularChecksEnabled() && cls === 'CLASS 1' && parseCircularChecks(e.circular_checks)
         ? { circular_checks: parseCircularChecks(e.circular_checks)! }
         : {}),
+      ...(linkSaid(e.link_said ?? e.link) ? { link_said: linkSaid(e.link_said ?? e.link)! } : {}),
       ...(oneStepCountsOnceEnabled() && numberOf(e.entry_num ?? e.num) !== null ? { entry_num: numberOf(e.entry_num ?? e.num)! } : {}),
       ...(oneStepCountsOnceEnabled() && numberOf(e.repeats) !== null ? { repeats: numberOf(e.repeats)! } : {}),
       step1_idx: idx,
@@ -4772,6 +4781,7 @@ export function mergeStep2Decisions(
         ...dec.updated_entry,
         ...(updLayers ? { layers: updLayers } : {}),
         ...(entry.circular_checks && !dec.updated_entry.circular_checks ? { circular_checks: entry.circular_checks } : {}),
+        ...(entry.link_said ? { link_said: entry.link_said } : {}),
         ...(oneStepCountsOnceEnabled() ? { entry_num: entry.entry_num, repeats: entry.repeats } : {}),
         orig_step1_idx: entry.step1_idx,
       });
@@ -6705,6 +6715,8 @@ export interface Phase2LedgerEntry {
   link_id: string | null;
   /** Item 1 (`WALL-16899`): true once a Challenger entry has been bound against DR3 C1..Cm. */
   bound_from_dr3?: boolean;
+  /** The link that the readers named, kept beside `link_id` also where the two differ (Wall 18690 D). */
+  link_said?: string;
   quote: string;
   class: BadTestimonyClass;
   card: BadTestimonyClaimCard;
@@ -7004,6 +7016,7 @@ export interface Phase2P5ResponseItem {
   response: 'ANSWERED' | 'LAYERS SHOWN' | 'WITHDRAWN' | 'NARROWED' | 'NOT CIRCULAR' | 'NONE';
   /** With NOT CIRCULAR: the check that is NO. */
   check?: string | null;
+  link_said?: string;
   layers_round: string | null;
   response_quote: string | null;
   carries: string | null;
@@ -7874,6 +7887,25 @@ function mergeLaidSightings(
   return { laid_in_rounds, laid_quotes, laid_line_positions, laid_sightings };
 }
 
+/** The link of a reader's entry: the one it named, else the one found by the place of the line. */
+function boundOf(
+  e: BadTestimonyEntry,
+  rounds: Record<string, string | null | undefined>,
+  checklist: CanonicalChecklist,
+): { link_id: string | null; line_pos: number } {
+  const found = resolveLinkIdForQuotedLine(e.side, e.round, e.quote, rounds, checklist);
+  return { ...found, link_id: linkOf(e.side, e.round, e.link_said, found.link_id, checklist, rounds) };
+}
+
+/** Both readers' entries of one line carry one link: the same word, or the word of the one that gave it; where they differ, neither. */
+function oneLinkForTwins(entries: BadTestimonyEntry[], others: BadTestimonyEntry[]): BadTestimonyEntry[] {
+  return entries.map(e => {
+    const twin = others.find(o => o.side === e.side && o.class === e.class && quotesContainEachOther(e.quote, o.quote));
+    if (!twin || twin.link_said === e.link_said) return e;
+    return { ...e, link_said: linkOfTwo(e.link_said, twin.link_said) ?? undefined };
+  });
+}
+
 /**
  * Commit 9 (`WALL-17515 item (a)` / `WALL-17546`): returns true when an OPEN blind P1 GLM
  * entry already independently matches a blind Luna OPEN entry (same reading OR prior
@@ -7890,7 +7922,7 @@ function isEntryAlreadyDualSoloAgreed(
 ): boolean {
   if (!isOpenCloseState(entry.status_at_close)) return false;
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
-  const gBound = resolveLinkIdForQuotedLine(entry.side, entry.round, entry.quote, rounds, effectiveChecklist);
+  const gBound = boundOf(entry, rounds, effectiveChecklist);
   const gLinkId = normCanonicalLinkId(gBound.link_id);
 
   for (const l of lunaFirstReading) {
@@ -7898,7 +7930,7 @@ function isEntryAlreadyDualSoloAgreed(
     if (l.side !== entry.side || l.class !== entry.class) continue;
     if (quotesContainEachOther(entry.quote, l.quote)) return true;
     if (gLinkId) {
-      const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+      const lBound = boundOf(l, rounds, effectiveChecklist);
       if (normCanonicalLinkId(lBound.link_id) === gLinkId) return true;
     }
   }
@@ -7934,16 +7966,19 @@ function isEntryAlreadyDualSoloAgreed(
  * and neither reader's later objection or send-back withdrawal takes it off.
  */
 export function matchDualReaderEntries(
-  glmStanding: BadTestimonyEntry[],
-  lunaFirstReading: BadTestimonyEntry[],
+  glmEntries: BadTestimonyEntry[],
+  lunaEntries: BadTestimonyEntry[],
   existingLedger: Phase2LedgerEntry[],
   afterRound: 2 | 3 | 4,
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
   backupReview?: Phase2BackupReviewResult | null,
   backupObjectedLines?: ReadonlyArray<{ side: BadTestimonySide; quote: string }> | null,
-  glmBlindStep1?: BadTestimonyEntry[] | null,
+  glmBlindEntries?: BadTestimonyEntry[] | null,
 ): Phase2LedgerEntry[] {
+  const glmStanding = oneLinkForTwins(glmEntries, lunaEntries);
+  const lunaFirstReading = oneLinkForTwins(lunaEntries, glmEntries);
+  const glmBlindStep1 = glmBlindEntries ? oneLinkForTwins(glmBlindEntries, lunaEntries) : glmBlindEntries;
   const dualStepMatchEnabled = dualReaderCrossRoundAgreementEnabled();
   const effectiveChecklist = resolveEffectiveCanonicalChecklist(rounds, checklist);
   const ledger: Phase2LedgerEntry[] = existingLedger.map(e => ({
@@ -8088,7 +8123,7 @@ export function matchDualReaderEntries(
     // the same step listed by the second reader (Luna); if that side laid the step again after the
     // cure, the entry stays OPEN (count 1) instead of CORRECTED_BY_SIDE (count 0).
     const isStepLaidAgainAfterCure = (c: BadTestimonyEntry): boolean => {
-      const cBound = resolveLinkIdForQuotedLine(c.side, c.round, c.quote, rounds, effectiveChecklist);
+      const cBound = boundOf(c, rounds, effectiveChecklist);
       const cLinkId = normCanonicalLinkId(cBound.link_id);
       return lunaFirstReading.some(l => {
         if (l.side !== c.side || l.class !== c.class || !isOpenCloseState(l.status_at_close)) {
@@ -8096,7 +8131,7 @@ export function matchDualReaderEntries(
         }
         let sameStep = quotesContainEachOther(c.quote, l.quote);
         if (!sameStep && cLinkId) {
-          const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+          const lBound = boundOf(l, rounds, effectiveChecklist);
           sameStep = normCanonicalLinkId(lBound.link_id) === cLinkId;
         }
         if (!sameStep) return false;
@@ -8142,13 +8177,13 @@ export function matchDualReaderEntries(
         if (exactLunaIdx >= 0) {
           curedConsumedLunaIdxs.add(exactLunaIdx);
         } else {
-          const cBound = resolveLinkIdForQuotedLine(curedRev.side, curedRev.round, curedRev.quote, rounds, effectiveChecklist);
+          const cBound = boundOf(curedRev, rounds, effectiveChecklist);
           const cLinkId = normCanonicalLinkId(cBound.link_id);
           if (cLinkId) {
             const stepLunaIdx = lunaFirstReading.findIndex((l, idx) => {
               if (curedConsumedLunaIdxs.has(idx)) return false;
               if (l.side !== curedRev.side || l.class !== curedRev.class || !isOpenCloseState(l.status_at_close)) return false;
-              const lBound = resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+              const lBound = boundOf(l, rounds, effectiveChecklist);
               return normCanonicalLinkId(lBound.link_id) === cLinkId;
             });
             if (stepLunaIdx >= 0) curedConsumedLunaIdxs.add(stepLunaIdx);
@@ -8166,7 +8201,7 @@ export function matchDualReaderEntries(
       if (!isEntryAlreadyDualSoloAgreed(b, remainingLunaForRestore, ledger, afterRound, rounds, effectiveChecklist)) {
         continue;
       }
-      const bBound = resolveLinkIdForQuotedLine(b.side, b.round, b.quote, rounds, effectiveChecklist);
+      const bBound = boundOf(b, rounds, effectiveChecklist);
       const bLinkId = normCanonicalLinkId(bBound.link_id);
       const bStep1Idx = typeof b.step1_idx === 'number' ? b.step1_idx : null;
       if (bStep1Idx !== null) {
@@ -8180,7 +8215,7 @@ export function matchDualReaderEntries(
         if (bStep1Idx !== null && e.orig_step1_idx === bStep1Idx) return true;
         if (quotesContainEachOther(e.quote, b.quote)) return true;
         if (bLinkId) {
-          const eBound = resolveLinkIdForQuotedLine(e.side, e.round, e.quote, rounds, effectiveChecklist);
+          const eBound = boundOf(e, rounds, effectiveChecklist);
           if (normCanonicalLinkId(eBound.link_id) === bLinkId) return true;
         }
         return false;
@@ -8200,7 +8235,7 @@ export function matchDualReaderEntries(
   // Pre-compute Luna link bindings and reserve exact-quote matches when Commit 9 switch is ON
   // so a cross-quote/cross-round step match never steals a Luna entry with an exact-quote twin.
   const lunaBounds = dualStepMatchEnabled
-    ? lunaFirstReading.map(l => resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist))
+    ? lunaFirstReading.map(l => boundOf(l, rounds, effectiveChecklist))
     : [];
   const exactQuoteReservedLunaIdxs = new Set<number>();
   if (dualStepMatchEnabled) {
@@ -8221,7 +8256,7 @@ export function matchDualReaderEntries(
   }
 
   for (const g of effectiveGlmStanding) {
-    const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, rounds, effectiveChecklist);
+    const bound = boundOf(g, rounds, effectiveChecklist);
     const gLinkId = normCanonicalLinkId(bound.link_id);
     if (isAlreadyEntered(g.side, g.round, g.quote, isOpenCloseState(g.status_at_close))) continue;
 
@@ -8661,7 +8696,7 @@ export function matchDualReaderEntries(
     if (!isOpenCloseState(l.status_at_close)) continue;
     const bound = dualStepMatchEnabled
       ? lunaBounds[i]
-      : resolveLinkIdForQuotedLine(l.side, l.round, l.quote, rounds, effectiveChecklist);
+      : boundOf(l, rounds, effectiveChecklist);
     const lLinkId = normCanonicalLinkId(bound.link_id);
     if (isAlreadyEntered(l.side, l.round, l.quote, true)) continue;
 
@@ -8739,6 +8774,10 @@ export function matchDualReaderEntries(
     });
   }
 
+  for (const e of ledger) {
+    const said = [...glmStanding, ...lunaFirstReading].find(x => x.side === e.side && x.round === e.round && x.quote === e.quote)?.link_said;
+    if (said && !e.link_said) e.link_said = said;
+  }
   return withOneStepCountedOnce(ledger, existingLedger, [...glmStanding, ...(glmBlindStep1 || [])], lunaFirstReading);
 }
 
@@ -8816,6 +8855,7 @@ export function applyP5ResponseUpdates(
 ): Phase2LedgerEntry[] {
   const glmByNum = new Map(glmResponses.map(r => [r.num, r]));
   const lunaByNum = new Map(lunaResponses.map(r => [r.num, r]));
+  const declared = extractCanonicalChecklist(rounds);
 
   const normalizeRoundKey = (raw: string | null | undefined): BadTestimonyRoundKey | null => {
     const rk = String(raw || '').replace(/[\[\]\s]/g, '').toUpperCase() as BadTestimonyRoundKey;
@@ -8980,6 +9020,14 @@ export function applyP5ResponseUpdates(
     const g = glmByNum.get(e.num);
     const l = lunaByNum.get(e.num);
     if (!g || !l) return e;
+
+    // An entry made before the links had the judges' numbers takes the link that the readers name now.
+    const said = linkOfTwo(g.link_said, l.link_said);
+    if (said) {
+      e.link_said = said;
+      e.link_id = linkOf(e.side, e.round, said, e.link_id, declared, rounds);
+      if (e.side === 'CHALLENGER') e.bound_from_dr3 = true;
+    }
 
     const roundTag = `${e.side === 'DEFENDER' ? 'CR' : 'DR'}${afterRound}` as BadTestimonyRoundKey;
     const checkLinkQuestionCure = (
@@ -13387,7 +13435,7 @@ export function applyClass2LinkQuestionDecisionsToLedger(params: {
     );
     if (alreadyEntered) continue;
 
-    const bound = resolveLinkIdForQuotedLine(g.side, g.round, g.quote, params.rounds, effectiveChecklist);
+    const bound = boundOf(g, params.rounds, effectiveChecklist);
     const isNotShown = params.afterRound === 4;
     // WALL-18060 limit c) (Plan D cure check): if marked CURED with a verified later quoted line
     // standing in a later round, record as CORRECTED_BY_SIDE (count 0); otherwise unverified CURED
