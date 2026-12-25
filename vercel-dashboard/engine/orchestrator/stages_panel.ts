@@ -209,6 +209,8 @@ import {
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
   concedesThatStand,
+  enforcerItemsWithoutGrade,
+  takeEnforcerGrades,
   applyTempLayerStatementReply,
   completeExactKjvExcerptsInLedger,
   countNotEnteredNoLayers,
@@ -5569,7 +5571,8 @@ async function runWaveBjCentralEnforcer(
           concede_answers: obj.concede_answers,
         };
         ceLayersMissingAfter = listDecisionsWithoutLayers(ceLayersObj, ceLayersOpts);
-        if (leftOutLayersConsequenceEnabled() && ceLayersMissingAfter.length > 0) {
+        const noGrade = enforcerItemsWithoutGrade(obj.items);
+        if (leftOutLayersConsequenceEnabled() && (ceLayersMissingAfter.length > 0 || noGrade.length > 0)) {
           const outOfTime = Boolean(stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000);
           if (outOfTime) {
             ceLayersSendBackFailed = true;
@@ -5591,7 +5594,14 @@ async function runWaveBjCentralEnforcer(
                   ...msgs,
                   { role: 'assistant', content: res.text },
                   ...lastWordsTurns,
-                  { role: 'user', content: buildLayersSendBackPrompt(ceLayersMissingAfter) + blankLayersLine(ceLayersObj, ceLayersMissingAfter) },
+                  { role: 'user', content: [
+                    ...(ceLayersMissingAfter.length > 0
+                      ? [buildLayersSendBackPrompt(ceLayersMissingAfter) + blankLayersLine(ceLayersObj, ceLayersMissingAfter)]
+                      : []),
+                    ...(noGrade.length > 0
+                      ? [`${noGrade.map(x => x.line).join('\n')}\nGive \`grade\` for each: {"items":[{"id":"${noGrade[0].id}","grade":"..."}]}`]
+                      : []),
+                  ].join('\n\n') },
                 ],
               });
               newCosts.push(
@@ -5606,6 +5616,10 @@ async function runWaveBjCentralEnforcer(
                   `layers_sendback=HELD_SEND_BACK_CALL_FAILED(${lsbTruncated ? `truncated:${String(lsbFr)}` : 'unparseable'})`,
                 );
               } else {
+                if (noGrade.length > 0) {
+                  obj.items = takeEnforcerGrades(obj.items as unknown[], lsbObj, noGrade.map(x => x.id));
+                  ceLayersObj = { ...ceLayersObj, items: obj.items };
+                }
                 const merged = mergeLayersSendBackReply(ceLayersObj, lsbObj, ceLayersMissingAfter, ceLayersOpts);
                 ceLayersObj = merged.mergedObj;
                 ceLayersMissingAfter = merged.stillMissingIds;
@@ -5828,6 +5842,8 @@ async function runWaveBjCentralEnforcer(
           };
         })
         .filter(x => Boolean(x.id) && Boolean(x.grade));
+      const ungraded = enforcerItemsWithoutGrade(obj?.items);
+      if (ungraded.length > 0) filterNotes.push(`grade_not_readable=[${ungraded.map(x => x.id).join(',')}]`);
       const filteredRef = filterCentralEnforcerReference(mappedRaw, checklist);
       refTable = { items: filteredRef.items };
       if (filteredRef.droppedInvalidEnums.length > 0) {

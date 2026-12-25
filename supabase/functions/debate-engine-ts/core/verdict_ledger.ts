@@ -4836,6 +4836,52 @@ export function normalizeWaveBjGradeByKind(
   return null;
 }
 
+const ENFORCER_GRADES_ALLOWED: Record<EnforcerReferenceItem['kind'], [string, string]> = {
+  link: ['link status', 'STANDS, NARROWED_SPARED, CONCEDED, UNFOOTED_L4'],
+  answer_check: ['answer grade', 'MEETS, MISSES, UNANSWERED'],
+  collision: ['collision grade', 'STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED'],
+};
+
+/** What an Enforcer's item is, by its `kind`, or by its ID where `kind` holds something else. */
+function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenceItem['kind'] {
+  const k = String(kindRaw || '').trim().toLowerCase();
+  if (k === 'link' || k === 'answer_check' || k === 'collision') return k;
+  return /^(?:[DC]\d+|CK)$/i.test(id) ? 'link' : /^V\d+$/i.test(id) ? 'answer_check' : 'collision';
+}
+
+function enforcerItemGrade(id: string, kind: EnforcerReferenceItem['kind'], grade: unknown): string | null {
+  const g = normalizeWaveBjGradeByKind(kind, grade);
+  return g && (id.toUpperCase() !== 'CK' || g === 'STANDS' || g === 'CONCEDED') ? g : null;
+}
+
+/** The Enforcer's items whose grade cannot be read, each with the line that a judge gets for the same fault (Wall 18994, 6 a). */
+export function enforcerItemsWithoutGrade(items: unknown): Array<{ id: string; line: string }> {
+  return (Array.isArray(items) ? items : []).flatMap(x => {
+    const id = String(x?.id || '').trim();
+    if (!id) return [];
+    const kind = enforcerItemKind(id, x.kind);
+    if (enforcerItemGrade(id, kind, x.grade)) return [];
+    const [name, allowed] = ENFORCER_GRADES_ALLOWED[kind];
+    return [{ id, line: `Unrecognized ${name} "${String(x.grade ?? '')}" on ${id} (allowed: ${id.toUpperCase() === 'CK' ? 'STANDS, CONCEDED' : allowed})` }];
+  });
+}
+
+/** Takes from the reply the grades of the items asked for, and nothing else; an item is left as it was where none can be read. */
+export function takeEnforcerGrades(items: unknown[], reply: Record<string, unknown> | null, asked: string[]): unknown[] {
+  const wanted = new Set(asked.map(x => x.toUpperCase()));
+  const given = Array.isArray(reply?.items) ? (reply.items as Array<Record<string, unknown> | null>) : [];
+  return items.map(x => {
+    const it = x as Record<string, unknown> | null;
+    const id = String(it?.id || '').trim();
+    if (!wanted.has(id.toUpperCase())) return x;
+    const kind = enforcerItemKind(id, it?.kind);
+    const answers = given.filter(g => String(g?.id || '').trim().toUpperCase() === id.toUpperCase());
+    const grades = new Set(answers.map(g => enforcerItemGrade(id, kind, g?.grade)));
+    const [grade] = grades;
+    return grades.size === 1 && grade ? { ...it, kind, grade } : x;
+  });
+}
+
 /**
  * Wave BJ Hotfix 2 (`v0.73.2`): validates `E-CENTRAL-REF` items by `kind` and quarantines
  * self-contradictory pairs (`link = NARROWED_SPARED` + collision breaking that same link)
@@ -4854,17 +4900,9 @@ export function filterCentralEnforcerReference(
   for (const it of rawItems || []) {
     const id = String(it?.id || '').trim();
     if (!id) continue;
-    const kindRaw = String(it?.kind || '').trim().toLowerCase();
-    const kind: EnforcerReferenceItem['kind'] =
-      kindRaw === 'link' || kindRaw === 'answer_check' || kindRaw === 'collision'
-        ? kindRaw
-        : /^(?:[DC]\d+|CK)$/i.test(id)
-          ? 'link'
-          : /^V\d+$/i.test(id)
-            ? 'answer_check'
-            : 'collision';
-    const normGrade = normalizeWaveBjGradeByKind(kind, it.grade);
-    if (!normGrade || (id.toUpperCase() === 'CK' && normGrade !== 'STANDS' && normGrade !== 'CONCEDED')) {
+    const kind = enforcerItemKind(id, it.kind);
+    const normGrade = enforcerItemGrade(id, kind, it.grade);
+    if (!normGrade) {
       droppedInvalidEnums.push(`${id}:${kind}:${String(it.grade || '')}`);
       continue;
     }
