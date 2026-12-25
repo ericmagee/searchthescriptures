@@ -1,0 +1,13 @@
+{
+ "tag": "posture_D_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "befaf4af1022dd421d578d8c262dd31f",
+ "raw_text": "R1. I will use only the permitted text, served sheet, definitions, and rules.\nR2. I will read each line whole in its block and with its supporting rows.\nR3. I will apply the four-layer requirements and their stated limits.\nR4. I will copy quotations accurately and will not fill gaps or invent details.\nR5. I will charge or clear faults only under the rules given.\nR6. I will apply the same scrutiny to both sides.\nR7. I will state no verdict or preference.\nR8. I will decide between readers by the supplied words and rules.\nR9. I will answer every required item in the requested form.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+ "input": 1520,
+ "cached": 1517,
+ "output": 207,
+ "finish_reason": "stop",
+ "usd": 0.00111385,
+ "error": null
+}

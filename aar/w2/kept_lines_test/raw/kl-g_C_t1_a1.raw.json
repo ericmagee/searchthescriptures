@@ -1,0 +1,13 @@
+{
+ "tag": "kl-g_C_t1_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "c7fd7f45fe5192ac44f8a68dabb013e2",
+ "raw_text": "{\"needs\":\"NO\",\"fact\":\"NONE\",\"person\":\"NONE\",\"of\":\"NONE\",\"statements\":[],\"rows\":[\"John 14:28\",\"John 10:30\"],\"layers\":{\"l1\":\"John 14:28: \\\"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\\\"\",\"l2\":\"G3173 mégas, adjective, nominative, singular, masculine, comparative. G3173 mégas: great 144, loud 32, greatest 2, high 2, large 2, thing 2, day 1, exceedingly 1, mighty 1, one 1, ones 1, sore 1, strong 1, things 1, voice 1, years 1\",\"l3\":\"John 10:30: \\\"I and [my] Father are one.\\\"\",\"links\":{\"l1\":\"John 14:28 is a row kept in its own words.\",\"l2\":\"The served sheet identifies the comparative form behind the row’s “greater” without adding a fact to the kept line.\",\"l3\":\"John 10:30 is also a row kept in its own words.\"},\"l4\":\"NO: both statements are rows in the rows’ own words.\"}}",
+ "input": 3898,
+ "cached": 0,
+ "output": 434,
+ "finish_reason": "stop",
+ "usd": 0.006068,
+ "error": null
+}

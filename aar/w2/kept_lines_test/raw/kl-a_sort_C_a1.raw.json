@@ -1,0 +1,13 @@
+{
+ "tag": "kl-a_sort_C_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "f5bc481e36ef5f65bda0dce11461fc4b",
+ "raw_text": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"No rows or lower layers are laid.\"},{\"num\":2,\"sort\":\"OTHER\",\"person\":\"Christ\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"l4\":\"NOT LAID\"},\"note\":\"The fact concerns how seed reaches Christ; no rows or lower layers are laid.\"}]}",
+ "input": 2276,
+ "cached": 0,
+ "output": 385,
+ "finish_reason": "stop",
+ "usd": 0.004201,
+ "error": null
+}

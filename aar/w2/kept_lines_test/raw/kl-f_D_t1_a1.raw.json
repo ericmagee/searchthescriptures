@@ -1,0 +1,13 @@
+{
+ "tag": "kl-f_D_t1_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "f168c60f825864b58d0f4846a69be88c",
+ "raw_text": "{\n  \"needs\": \"NO\",\n  \"fact\": \"NONE\",\n  \"person\": \"NONE\",\n  \"of\": \"NONE\",\n  \"statements\": [],\n  \"rows\": [\"Luke 2:4\", \"Matthew 1:20\", \"Acts 2:30\"],\n  \"layers\": {\n    \"l1\": \"Luke 2:4 \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"l2\": \"G3965 patriá, noun, genitive, singular, feminine: family 1, kindreds 1, lineage 1.\",\n    \"l3\": \"Matthew 1:20 \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\" Acts 2:30 \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"links\": {\n      \"l1\": \"Luke 2:4 states Joseph's house and lineage are David's.\",\n      \"l2\": \"The sheet gives patriá as the word behind lineage, with the renderings family, kindreds and lineage.\",\n      \"l3\": \"Matthew 1:20 addresses Joseph as David's son, while Acts 2:30 speaks of Christ as fruit of David's loins.\"\n    },\n    \"l4\": \"NO: Joseph's Davidic lineage is stated in the rows, and his alleged biological fatherhood is affirmed in CR4.\"\n  }\n}",
+ "input": 97852,
+ "cached": 0,
+ "output": 768,
+ "finish_reason": "stop",
+ "usd": 0.101692,
+ "error": null
+}

@@ -1,0 +1,13 @@
+{
+ "tag": "kl-c_sort_C_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "5c0235e0137d9958de5a97212a50973e",
+ "raw_text": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"NOT LAID\",\"l2\":\"NOT LAID\",\"l3\":\"NOT LAID\",\"links\":{},\"l4\":\"NOT LAID\"},\"note\":\"No row or lower layers are laid for this fact.\"}]}",
+ "input": 2255,
+ "cached": 0,
+ "output": 123,
+ "finish_reason": "stop",
+ "usd": 0.00287,
+ "error": null
+}

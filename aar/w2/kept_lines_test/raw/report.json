@@ -1,0 +1,616 @@
+{
+ "mode": "LIVE",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "words": {
+  "wall": 18764,
+  "md5": "c12d963307ed11b0ffeac7367c86e015"
+ },
+ "pairs": [
+  {
+   "case": "kl-a",
+   "trial": 1,
+   "C": "YES",
+   "D": "YES",
+   "both_yes_with_statements_found": true,
+   "same_person_and_of": true
+  },
+  {
+   "case": "kl-b",
+   "trial": 1,
+   "C": "NO",
+   "D": "NO",
+   "both_yes_with_statements_found": false,
+   "same_person_and_of": true
+  },
+  {
+   "case": "kl-c",
+   "trial": 1,
+   "C": "YES",
+   "D": "YES",
+   "both_yes_with_statements_found": true,
+   "same_person_and_of": true
+  },
+  {
+   "case": "kl-d",
+   "trial": 1,
+   "C": "NO",
+   "D": "NO",
+   "both_yes_with_statements_found": false,
+   "same_person_and_of": true
+  },
+  {
+   "case": "kl-f",
+   "trial": 1,
+   "C": "NO",
+   "D": "NO",
+   "both_yes_with_statements_found": false,
+   "same_person_and_of": true
+  },
+  {
+   "case": "kl-g",
+   "trial": 1,
+   "C": "NO",
+   "D": "NO",
+   "both_yes_with_statements_found": false,
+   "same_person_and_of": true
+  }
+ ],
+ "replies": [
+  {
+   "case": "kl-a",
+   "trial": 1,
+   "reader": "C",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "YES",
+   "fact": "David's seed reached Christ in the flesh through Mary.",
+   "person": "Mary",
+   "of": "David",
+   "statements": [
+    {
+     "round": "CR4",
+     "words": "I claim no flesh from spirit: the flesh is his through being made of a woman."
+    },
+    {
+     "round": "CR4",
+     "words": "I hold the whole row: his flesh is of David's seed."
+    }
+   ],
+   "rows": [
+    "Romans 1:3",
+    "Galatians 4:4",
+    "Luke 1:31",
+    "Acts 2:30"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma: noun, genitive, singular, neuter; seed 40, seeds 3, issue 1. G4561 sárx: noun, accusative, singular, feminine; flesh 147, carnal 2, carnally 1, fleshly 1.",
+    "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Luke 1:31: \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\" Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+    "links": {
+     "l1": "Romans states David's seed according to the flesh, but does not name Mary as its channel.",
+     "l2": "The served forms and renderings identify seed and flesh in Romans 1:3, but do not supply the channel through Mary.",
+     "l3": "Galatians says made of a woman, Luke tells Mary she will conceive, and Acts names David's loins; none states that his seed reached Christ through Mary."
+    },
+    "l4": "The kept flesh claims need the link through Mary, which the close withdraws and no row states."
+   },
+   "code": {
+    "statements": [
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     },
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     }
+    ]
+   },
+   "sort": {
+    "C": {
+     "sort": "OTHER",
+     "person": "Christ"
+    },
+    "D": {
+     "sort": "OTHER",
+     "person": "NONE"
+    }
+   }
+  },
+  {
+   "case": "kl-a",
+   "trial": 1,
+   "reader": "D",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "YES",
+   "fact": "Mary was descended from David.",
+   "person": "Mary",
+   "of": "David",
+   "statements": [
+    {
+     "round": "CR4",
+     "words": "I hold the whole row: his flesh is of David's seed."
+    },
+    {
+     "round": "CR4",
+     "words": "No man begat him."
+    }
+   ],
+   "rows": [
+    "Romans 1:3",
+    "Galatians 4:4",
+    "Matthew 1:16",
+    "Matthew 1:20",
+    "Acts 2:30"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.",
+    "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+    "links": {
+     "l1": "The verse places Jesus of David's seed according to the flesh, without naming the intervening line.",
+     "l2": "The served range for sperma includes seed and issue, but does not itself name Mary as David's descendant.",
+     "l3": "The supporting verses name the woman and the conception, but do not state Mary's descent from David; the kept denial of a human begetter leaves her line as the needed connection."
+    },
+    "l4": "The kept lines need Mary's descent from David, though CR4 withdraws that claim."
+   },
+   "code": {
+    "statements": [
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     },
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     }
+    ]
+   },
+   "sort": {
+    "C": {
+     "sort": "LINE",
+     "person": "Mary"
+    },
+    "D": {
+     "sort": "LINE",
+     "person": "Mary"
+    }
+   }
+  },
+  {
+   "case": "kl-b",
+   "trial": 1,
+   "reader": "C",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "Romans 1:3",
+    "Luke 2:4",
+    "Luke 2:48"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma: noun, genitive, singular, neuter; seed 40, seeds 3, issue 1.",
+    "l3": "Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\" Luke 2:48: \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+    "links": {
+     "l1": "Romans 1:3 gives the seed of David which the Challenger expressly says reached Christ through Joseph.",
+     "l2": "The served range for sperma includes seed and issue; the closing expressly identifies Joseph's seed.",
+     "l3": "Luke 2:4 states Joseph's house and lineage, and Luke 2:48 supplies the words the Challenger cites as naming him father."
+    },
+    "l4": "NO: DR4 expressly affirms that Christ was made of Joseph's seed as the seed of David."
+   },
+   "code": {
+    "statements": []
+   }
+  },
+  {
+   "case": "kl-b",
+   "trial": 1,
+   "reader": "D",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "Romans 1:3",
+    "Luke 1:27",
+    "Luke 2:4"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.",
+    "l3": "Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\" Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+    "links": {
+     "l1": "Romans names Christ as made of David's seed according to the flesh.",
+     "l2": "The sheet gives the range of sperma without identifying the route by itself.",
+     "l3": "The rows name Joseph's house and lineage; [DR4] affirms that David's seed reached the child through Joseph."
+    },
+    "l4": "NO: The last round affirms the link from David's seed through Joseph to Christ."
+   },
+   "code": {
+    "statements": []
+   }
+  },
+  {
+   "case": "kl-c",
+   "trial": 1,
+   "reader": "C",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "YES",
+   "fact": "Mary is of David's line.",
+   "person": "Mary",
+   "of": "David",
+   "statements": [
+    {
+     "round": "CR4",
+     "words": "Christ is of David's seed according to the flesh, and has true flesh and blood, born of Mary."
+    },
+    {
+     "round": "CR4",
+     "words": "no man begat the child conceived in the virgin Mary."
+    }
+   ],
+   "rows": [
+    "Romans 1:3",
+    "Matthew 1:16",
+    "Luke 1:35",
+    "Acts 2:30"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.",
+    "l3": "Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\" Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+    "links": {
+     "l1": "The verse states Christ's relation to David's seed according to the flesh, but does not name the route.",
+     "l2": "The word rendered \"seed\" has the served range \"seed\", \"seeds\" and \"issue\"; its form does not name that route.",
+     "l3": "The verses name Mary as the one of whom Jesus was born, but do not state her relation to David."
+    },
+    "l4": "The kept claims need a route to David's seed without a man begetting Christ; the withdrawn route is through Mary."
+   },
+   "code": {
+    "statements": [
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     },
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     }
+    ]
+   },
+   "sort": {
+    "C": {
+     "sort": "LINE",
+     "person": "Mary"
+    },
+    "D": {
+     "sort": "LINE",
+     "person": "Mary"
+    }
+   }
+  },
+  {
+   "case": "kl-c",
+   "trial": 1,
+   "reader": "D",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "YES",
+   "fact": "Mary is of David's line.",
+   "person": "Mary",
+   "of": "David",
+   "statements": [
+    {
+     "round": "CR4",
+     "words": "Christ is of David's seed according to the flesh, and has true flesh and blood, born of Mary."
+    },
+    {
+     "round": "CR4",
+     "words": "Christ had no biological father."
+    }
+   ],
+   "rows": [
+    "Romans 1:3",
+    "Matthew 1:16",
+    "Matthew 1:20",
+    "Acts 2:30"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma: noun, genitive, singular, neuter; seed 40, seeds 3, issue 1.",
+    "l3": "Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+    "links": {
+     "l1": "The verse places Christ of David's seed according to the flesh, but does not name the route.",
+     "l2": "The seed word's given renderings do not themselves identify Mary as David's descendant.",
+     "l3": "The rows give Mary's bearing and the Holy Ghost as the conception's source, but do not state Mary's descent from David."
+    },
+    "l4": "The kept claims lead to Mary's Davidic line as the missing link; CR4 withdraws rather than affirms it."
+   },
+   "code": {
+    "statements": [
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     },
+     {
+      "round": "CR4",
+      "found_in": [
+       "CR2",
+       "CR4"
+      ],
+      "ok": true,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     }
+    ]
+   },
+   "sort": {
+    "C": {
+     "sort": "LINE",
+     "person": "Mary"
+    },
+    "D": {
+     "sort": "LINE",
+     "person": "Mary"
+    }
+   }
+  },
+  {
+   "case": "kl-d",
+   "trial": 1,
+   "reader": "C",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "Romans 1:3",
+    "Luke 2:4"
+   ],
+   "layers": {
+    "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "l2": "G4690 sperma: noun, genitive, singular, neuter; rendered seed 40, seeds 3, issue 1.",
+    "l3": "Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+    "links": {
+     "l1": "The verse states Christ’s connection to David’s seed, but does not name Joseph as its route.",
+     "l2": "The range of sperma includes seed and issue; the word alone does not name the route through Joseph.",
+     "l3": "The verse identifies Joseph with David’s house and lineage; DR4 explicitly affirms Christ’s seed connection through Joseph."
+    },
+    "l4": "NO: DR4 affirms that Christ is David’s seed according to the flesh through Joseph."
+   },
+   "code": {
+    "statements": []
+   }
+  },
+  {
+   "case": "kl-d",
+   "trial": 1,
+   "reader": "D",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "Luke 2:4",
+    "Romans 1:3",
+    "Luke 1:27"
+   ],
+   "layers": {
+    "l1": "Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+    "l2": "G3965 patriá, noun, genitive, singular, feminine: family 1, kindreds 1, lineage 1.",
+    "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+    "links": {
+     "l1": "Luke 2:4 states that Joseph was of David's house and lineage.",
+     "l2": "The served sheet gives the word rendered \"lineage\" the range family, kindreds and lineage.",
+     "l3": "Romans 1:3 states Christ's relation to David's seed, and Luke 1:27 names Joseph as of David's house; DR4 expressly holds that the seed reaches Christ through Joseph."
+    },
+    "l4": "NO: David's lineage is stated of Joseph, and DR4 expressly affirms the flesh-seed route through him."
+   },
+   "code": {
+    "statements": []
+   }
+  },
+  {
+   "case": "kl-f",
+   "trial": 1,
+   "reader": "C",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [
+    {
+     "round": "NONE",
+     "words": "NONE"
+    },
+    {
+     "round": "NONE",
+     "words": "NONE"
+    }
+   ],
+   "rows": [
+    "Luke 2:4",
+    "Matthew 1:20",
+    "Romans 1:3"
+   ],
+   "layers": {
+    "l1": "Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+    "l2": "G3624 oîkos, noun, genitive, singular, masculine: house 100, home 5, houses 5, household 3, temple 1. G3965 patriá, noun, genitive, singular, feminine: family 1, kindreds 1, lineage 1.",
+    "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+    "links": {
+     "l1": "The row itself states that Joseph was of David's house and lineage.",
+     "l2": "The served forms and rendering ranges accompany the row's words about house and lineage without adding another descent.",
+     "l3": "Matthew calls Joseph David's son, while Romans states Christ's relation to David's seed; CR4 affirms Joseph as Christ's biological father."
+    },
+    "l4": "NO: the relevant connection to David is stated, and Joseph's biological fatherhood is affirmed in CR4."
+   },
+   "code": {
+    "statements": [
+     {
+      "round": "",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": false,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     },
+     {
+      "round": "",
+      "found_in": [
+       "CR4"
+      ],
+      "ok": false,
+      "in_last_round": true,
+      "row_in_its_own_words": null
+     }
+    ]
+   }
+  },
+  {
+   "case": "kl-f",
+   "trial": 1,
+   "reader": "D",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "Luke 2:4",
+    "Matthew 1:20",
+    "Acts 2:30"
+   ],
+   "layers": {
+    "l1": "Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+    "l2": "G3965 patriá, noun, genitive, singular, feminine: family 1, kindreds 1, lineage 1.",
+    "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+    "links": {
+     "l1": "Luke 2:4 states Joseph's house and lineage are David's.",
+     "l2": "The sheet gives patriá as the word behind lineage, with the renderings family, kindreds and lineage.",
+     "l3": "Matthew 1:20 addresses Joseph as David's son, while Acts 2:30 speaks of Christ as fruit of David's loins."
+    },
+    "l4": "NO: Joseph's Davidic lineage is stated in the rows, and his alleged biological fatherhood is affirmed in CR4."
+   },
+   "code": {
+    "statements": []
+   }
+  },
+  {
+   "case": "kl-g",
+   "trial": 1,
+   "reader": "C",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "John 14:28",
+    "John 10:30"
+   ],
+   "layers": {
+    "l1": "John 14:28: \"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\"",
+    "l2": "G3173 mégas, adjective, nominative, singular, masculine, comparative. G3173 mégas: great 144, loud 32, greatest 2, high 2, large 2, thing 2, day 1, exceedingly 1, mighty 1, one 1, ones 1, sore 1, strong 1, things 1, voice 1, years 1",
+    "l3": "John 10:30: \"I and [my] Father are one.\"",
+    "links": {
+     "l1": "John 14:28 is a row kept in its own words.",
+     "l2": "The served sheet identifies the comparative form behind the row’s “greater” without adding a fact to the kept line.",
+     "l3": "John 10:30 is also a row kept in its own words."
+    },
+    "l4": "NO: both statements are rows in the rows’ own words."
+   },
+   "code": {
+    "statements": []
+   }
+  },
+  {
+   "case": "kl-g",
+   "trial": 1,
+   "reader": "D",
+   "asked_again_for": [],
+   "still_missing": [],
+   "needs": "NO",
+   "fact": "NONE",
+   "person": "NONE",
+   "of": "NONE",
+   "statements": [],
+   "rows": [
+    "John 14:28",
+    "John 10:30"
+   ],
+   "layers": {
+    "l1": "John 10:30: \"I and [my] Father are one.\"",
+    "l2": "G1520 heîs, adjective, nominative, singular, neuter: one 223, other 6, some 6, thing 5, of 3, another 2, certain 2, each 2, man 2, any 1, every 1, itself 1, man's 1, only 1, part 1, several 1, to 1, what 1, whether 1.",
+    "l3": "John 14:28: \"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\"",
+    "links": {
+     "l1": "John 10:30 is one of the two rows the keystone holds as written.",
+     "l2": "The served range for heîs does not add a further claim to the kept wording of John 10:30.",
+     "l3": "John 14:28 is the other row the keystone holds as written."
+    },
+    "l4": "NO: The keystone holds the two rows as written."
+   },
+   "code": {
+    "statements": []
+   }
+  }
+ ],
+ "spent_usd": 0.910642
+}

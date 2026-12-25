@@ -1,0 +1,13 @@
+{
+ "tag": "kl-a_C_t1_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "c20d930751e0c8c3dbd4fa76932207bf",
+ "raw_text": "{\n  \"needs\": \"YES\",\n  \"fact\": \"David's seed reached Christ in the flesh through Mary.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I claim no flesh from spirit: the flesh is his through being made of a woman.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I hold the whole row: his flesh is of David's seed.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Luke 1:31\",\n    \"Acts 2:30\"\n  ],\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma: noun, genitive, singular, neuter; seed 40, seeds 3, issue 1. G4561 sárx: noun, accusative, singular, feminine; flesh 147, carnal 2, carnally 1, fleshly 1.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\" Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"links\": {\n      \"l1\": \"Romans states David's seed according to the flesh, but does not name Mary as its channel.\",\n      \"l2\": \"The served forms and renderings identify seed and flesh in Romans 1:3, but do not supply the channel through Mary.\",\n      \"l3\": \"Galatians says made of a woman, Luke tells Mary she will conceive, and Acts names David's loins; none states that his seed reached Christ through Mary.\"\n    },\n    \"l4\": \"The kept flesh claims need the link through Mary, which the close withdraws and no row states.\"\n  }\n}",
+ "input": 64864,
+ "cached": 0,
+ "output": 1162,
+ "finish_reason": "stop",
+ "usd": 0.070674,
+ "error": null
+}

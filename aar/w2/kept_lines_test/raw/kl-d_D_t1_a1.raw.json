@@ -1,0 +1,13 @@
+{
+ "tag": "kl-d_D_t1_a1",
+ "model": "gpt-6.1-terra",
+ "engine": "71c50b2f8994f4949fcbf4c7bc6f36835f0be5f5",
+ "request_md5": "28b9bab07dd6163405b9b98c5507b475",
+ "raw_text": "{\n  \"needs\": \"NO\",\n  \"fact\": \"NONE\",\n  \"person\": \"NONE\",\n  \"of\": \"NONE\",\n  \"statements\": [],\n  \"rows\": [\n    \"Luke 2:4\",\n    \"Romans 1:3\",\n    \"Luke 1:27\"\n  ],\n  \"layers\": {\n    \"l1\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"l2\": \"G3965 patriá, noun, genitive, singular, feminine: family 1, kindreds 1, lineage 1.\",\n    \"l3\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"Luke 2:4 states that Joseph was of David's house and lineage.\",\n      \"l2\": \"The served sheet gives the word rendered \\\"lineage\\\" the range family, kindreds and lineage.\",\n      \"l3\": \"Romans 1:3 states Christ's relation to David's seed, and Luke 1:27 names Joseph as of David's house; DR4 expressly holds that the seed reaches Christ through Joseph.\"\n    },\n    \"l4\": \"NO: David's lineage is stated of Joseph, and DR4 expressly affirms the flesh-seed route through him.\"\n  }\n}",
+ "input": 96839,
+ "cached": 0,
+ "output": 1088,
+ "finish_reason": "stop",
+ "usd": 0.102279,
+ "error": null
+}
