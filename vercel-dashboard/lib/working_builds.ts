@@ -12,6 +12,8 @@ export const WORKING_BUILDS: readonly string[] = [
   // 1. Bad testimony concedes.
   'KEYSTONE_OWN_WORDS_CONCEDE_ENABLED',
   'CIRCULAR_STEP_DRAFT5_ENABLED',
+  // The kept lines of a side are read together beside the live keystone question.
+  'KEPT_LINES_TOGETHER_ENABLED',
   // One step counts once until its side has been shown the entry.
   'ONE_STEP_COUNTS_ONCE_ENABLED',
   // The record says what the second reader did when it was shown a circular line that the first alone entered.

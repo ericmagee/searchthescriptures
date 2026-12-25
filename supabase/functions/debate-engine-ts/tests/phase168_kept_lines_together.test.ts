@@ -128,10 +128,10 @@ async function run(a: Answers) {
   return { dash: out.bad_testimony_dashboard!, calls };
 }
 
-test('P168-1 OFF: nothing is asked, nothing is stored, and the build is not among the working ones', () =>
+test('P168-1 OFF: nothing is asked, nothing is stored; the build is among the working ones', () =>
   withSwitches(false, async () => {
     assert.equal(keptLinesTogetherEnabled(), false);
-    assert.equal((WORKING_BUILDS as readonly string[]).includes('KEPT_LINES_TOGETHER_ENABLED'), false);
+    assert.equal((WORKING_BUILDS as readonly string[]).includes('KEPT_LINES_TOGETHER_ENABLED'), true);
     const { dash, calls } = await run({ kept: side => yes(side) });
     assert.ok(calls.every(c => !/KEPT_LINES/.test(c.stage)));
     assert.equal(dash.phase2_entered_conceded!.length, 0);
