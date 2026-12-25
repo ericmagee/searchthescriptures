@@ -423,7 +423,8 @@ export function buildPressedWitnessLedger(
     const list = entries.filter(e => e.side === side);
     if (!list.length) return `${heading}\n(none)`;
     const lines = list.map(e => {
-      const linkStr = e.link != null ? ` (LINK ${e.link})` : '';
+      // The Defender numbers its premises by its own order, not by the Challenger's links: no link number is printed for them.
+      const linkStr = side === 'DEFENDER' && e.link != null ? ` (LINK ${e.link})` : '';
       const statusStr =
         e.status === 'OVER CAP'
           ? 'OVER CAP -- not a witness (ruling 393)'
