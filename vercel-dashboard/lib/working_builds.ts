@@ -52,6 +52,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.
   'SIGNOFF_READS_STORED_ANSWERS_ENABLED',
+  // Where a side withdrew the answer it had laid at a verse, each judge is asked again what that side still lays there.
+  'WITHDRAWN_ANSWER_AT_COLLISION_ENABLED',
+  // A grade changed at Reconsideration names the words of the round that decide it.
+  'RECON_ANSWERS_SHOWN_ENABLED',
 ];
 
 /**
