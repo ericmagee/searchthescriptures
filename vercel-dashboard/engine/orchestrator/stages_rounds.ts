@@ -78,7 +78,8 @@ import {
   stripStrongGlossParenRefs,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
-import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
+import { pressWordQuestionEnabled, runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
+import { pressSenseFaults, pressSenseNote, withoutPressSense } from '../core/press_word.ts';
 import {
   injectDebaterPostureMessages,
   injectWriterPostureMessages,
@@ -9502,6 +9503,21 @@ async function callCloseGroupWithRetry(
  * (`ASSUME_CHECK_FORMAT_RETRY` / `ASSUME_CHECK_COPY2_FORMAT_RETRY`), `E-ASSUME`/`E-PRESS`
  * `enforcer_log` & `acx_log` rows, and `vp4CodeMatches` `press_vq` verification!
  */
+/** The four-layer check of a press line and, with `PRESS_WORD_QUESTION_ENABLED`, of its SENSE field. */
+export function checkPressLine(
+  reason: string,
+  pressedRef: string,
+  roundsText: string,
+  kjvMap: Parameters<typeof checkEnforcerFourLayerSubstance>[3],
+  opts: { verdict: string; flaggedLine: string },
+): { ok: boolean; reason: string } {
+  const wordOn = pressWordQuestionEnabled();
+  const layers = checkEnforcerFourLayerSubstance(wordOn ? withoutPressSense(reason) : reason, 'E-PRESS', roundsText, kjvMap, opts);
+  const faults = wordOn ? pressSenseFaults(opts.verdict, reason, pressedRef, roundsText) : [];
+  if (faults.length === 0) return layers;
+  return { ok: false, reason: [...(layers.ok ? [] : [layers.reason]), ...faults].join('; ') };
+}
+
 export async function executeFullAssumeCheck(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -9642,7 +9658,7 @@ export async function executeFullAssumeCheck(
         String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
         Number(p.n) === Number(pc.premise_num),
     );
-    const chk = checkEnforcerFourLayerSubstance(String(pc.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+    const chk = checkPressLine(String(pc.reason || ''), refStr, acxRoundsText, acxKjvMap, {
       verdict: String(pc.status || ''),
       flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
     });
@@ -9677,7 +9693,7 @@ export async function executeFullAssumeCheck(
         String(p.side || '').toUpperCase() === String(pc2.side || '').toUpperCase() &&
         Number(p.n) === Number(pc2.premise_num),
     );
-    const chk2 = checkEnforcerFourLayerSubstance(String(pc2.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+    const chk2 = checkPressLine(String(pc2.reason || ''), refStr, acxRoundsText, acxKjvMap, {
       verdict: String(pc2.status || ''),
       flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
     });
@@ -9797,7 +9813,7 @@ export async function executeFullAssumeCheck(
             String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
             Number(p.n) === Number(rep.premise_num),
         );
-        const rChk = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+        const rChk = checkPressLine(String(rep.reason || ''), refStr, acxRoundsText, acxKjvMap, {
           verdict: String(rep.status || ''),
           flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
         });
@@ -9853,7 +9869,7 @@ export async function executeFullAssumeCheck(
             String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
             Number(p.n) === Number(rep.premise_num),
         );
-        const rChk2 = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+        const rChk2 = checkPressLine(String(rep.reason || ''), String(rep.ref || ''), acxRoundsText, acxKjvMap, {
           verdict: String(rep.status || ''),
           flaggedLine: `${String(rep.ref || '')} ${matchingPress?.means || ''}`,
         });
@@ -10003,14 +10019,14 @@ export async function executeFullAssumeCheck(
         String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
         Number(p.n) === Number(pc.premise_num),
     );
-    const reasonQuotes = [...reasonStr.matchAll(/["\u201c]([^"\u201d]{4,160})["\u201d]/g)].map(m => m[1]);
+    const reasonQuotes = [...(pressWordQuestionEnabled() ? withoutPressSense(reasonStr) : reasonStr).matchAll(/["\u201c]([^"\u201d]{4,160})["\u201d]/g)].map(m => m[1]);
     const quoteInVq = reasonQuotes.length > 0 && reasonQuotes.some(q => acrHas(vqs, q));
     const meansInVq = matchingPress?.means ? vp4CodeMatches(matchingPress.means, pressVqList) : false;
     const pressVqOk = quoteInVq || meansInVq || String(pc.status || '') === 'NO READ';
     pc.press_vq = pressVqOk;
     const pressChk =
       String(pc.status || '') !== 'NO READ'
-        ? checkEnforcerFourLayerSubstance(reasonStr, 'E-PRESS', acxRoundsText, acxKjvMap, {
+        ? checkPressLine(reasonStr, refStr, acxRoundsText, acxKjvMap, {
             verdict: String(pc.status || ''),
             flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
           })
@@ -10027,7 +10043,7 @@ export async function executeFullAssumeCheck(
       cure_status: String(pc.status),
       cure_reason: !pressChk.ok
         ? `ENFORCER HELD (E-4L E-PRESS): ${pressChk.reason} -- ${reasonStr}`
-        : `${reasonStr}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
+        : `${reasonStr}${pressWordQuestionEnabled() ? pressSenseNote(reasonStr, refStr) : ''}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
     });
   }
 

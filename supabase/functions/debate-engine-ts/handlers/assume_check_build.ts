@@ -1,5 +1,6 @@
 import { ContractError } from '../core/contracts.ts';
 import { splitPressedWithBody } from '../core/panel_artifacts.ts';
+import { PRESS_WORD_REPLY_ENTRY, PRESS_WORD_REPLY_NOTE, PRESS_WORD_RULE } from '../core/press_word.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 
 const VP4_STOP = new Set([
@@ -38,8 +39,8 @@ function withoutRepeats(lines: string[]): string[] {
 }
 /** No word line of a pressed verse is cut from the press check's list. Default OFF. */
 export const pressedVerseLinesKeptEnabled = (): boolean => switchOn('PRESSED_VERSE_LINES_KEPT_ENABLED');
-/** The word lines that THE WORD question of the press check needs (words W1 draft 4). Default OFF. */
-export const pressWordLinesEnabled = (): boolean => switchOn('PRESS_WORD_QUESTION_ENABLED');
+/** THE WORD question of the press check, with the word lines it needs (words W1 draft 4). Default OFF. */
+export const pressWordQuestionEnabled = (): boolean => switchOn('PRESS_WORD_QUESTION_ENABLED');
 
 export interface RoundSet {
   gr1?: string | null;
@@ -650,7 +651,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
 
       // The words of a pressed verse in the other verses quoted in Rounds 1 to 3, by the same number, both sides alike.
       const sameWordLines: string[] = [];
-      if (pressWordLinesEnabled() && presses.length > 0 && pressedCodes.size > 0) {
+      if (pressWordQuestionEnabled() && presses.length > 0 && pressedCodes.size > 0) {
         const quotedRefs = new Set(
           [...vp524Case.DEFENDER, ...vp524Case.CHALLENGER].map(v => v.ref.toLowerCase().replace(/\s+/g, ' ').trim()),
         );
@@ -669,7 +670,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
 
       // With either switch ON the limit of 80 falls on the glosses alone: no line of a pressed verse is cut.
       const entries =
-        pressedVerseLinesKeptEnabled() || pressWordLinesEnabled()
+        pressedVerseLinesKeptEnabled() || pressWordQuestionEnabled()
           ? [...[...glossByCode.values()].slice(0, 80), ...withoutRepeats([...verseLines, ...sameWordLines])]
           : [...glossByCode.values(), ...verseLines].slice(0, 80);
       if (!entries.length) return '';
@@ -697,16 +698,20 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
           .join('') +
         l2Section;
     } else {
+      const wordOn = pressWordQuestionEnabled();
+      const senseEntry = wordOn ? ` ${PRESS_WORD_REPLY_ENTRY}` : '';
       const PFT =
         ASSUME_CHECK_PROMPT.replace('Your one task: ', 'You have two tasks. TASK 1, ASSUME-CHECK: ').replace(
           'Reply with one line per fact and nothing else:\n',
           'ASSUME-CHECK reply, one line per fact:\n',
         ) +
-        '\n\nTASK 2, PRESS-CHECK. Each press below was listed under PRESSED WITH against a side: a verse, its words and the MEANS the lister gave it. A press must have a premise behind it; a verse pressed without one is not a witness. For each press: do the verse words quoted in the record, by either side in Constructive through Link Examination (both lists at the end, read together), state each fact the press\'s MEANS needs to reach the link? One verse or many read together; no count of verses decides it. Read only the words given to you. Bring no doctrine, no training knowledge and no verse that is not quoted. A side\'s own sentences are not scripture; only quoted verse words count.\nFOOTED: quoted verse words state each fact the MEANS needs. Quote them word for word, with their reference.\nNOT FOOTED: a fact the MEANS needs is stated by no quoted verse words. Name that fact.\nFOUR-LAYER REQUIREMENT: Every FOOTED and NOT FOOTED line MUST carry [L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] Inference: ' + CHAPTER2_LAYER4_RULE_VERBATIM + ' Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ' +
+        '\n\nTASK 2, PRESS-CHECK. Each press below was listed under PRESSED WITH against a side: a verse, its words and the MEANS the lister gave it. A press must have a premise behind it; a verse pressed without one is not a witness. For each press: do the verse words quoted in the record, by either side in Constructive through Link Examination (both lists at the end, read together), state each fact the press\'s MEANS needs to reach the link? One verse or many read together; no count of verses decides it. Read only the words given to you. Bring no doctrine, no training knowledge and no verse that is not quoted. A side\'s own sentences are not scripture; only quoted verse words count.\nFOOTED: quoted verse words state each fact the MEANS needs. Quote them word for word, with their reference.\nNOT FOOTED: a fact the MEANS needs is stated by no quoted verse words. Name that fact.\n' +
+        (wordOn ? PRESS_WORD_RULE + '\n' : '') +
+        'FOUR-LAYER REQUIREMENT: Every FOOTED and NOT FOOTED line MUST carry [L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] Inference: ' + CHAPTER2_LAYER4_RULE_VERBATIM + ' Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ' +
         BARRED_L4_PHRASES_TEXT +
         ' ([L4]: never restating the evidentiary bar.)\nPRESS-CHECK reply, one line per press:\n' +
-        'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- FOOTED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
-        'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- NOT FOOTED -- FACT "<the fact no quoted verse states>" -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\nReply with the ASSUME-CHECK lines first, then the PRESS-CHECK lines, and nothing else.';
+        'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- FOOTED' + senseEntry + ' -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
+        'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- NOT FOOTED -- FACT "<the fact no quoted verse states>"' + senseEntry + ' -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' + (wordOn ? PRESS_WORD_REPLY_NOTE + '\n' : '') + '\nReply with the ASSUME-CHECK lines first, then the PRESS-CHECK lines, and nothing else.';
       user =
         applyEnforcerL2LineIfEnabled(PFT) +
         '\n\n' +

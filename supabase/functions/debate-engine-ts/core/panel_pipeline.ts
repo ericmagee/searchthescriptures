@@ -1888,7 +1888,7 @@ export function extractFourLayerVerseRefs(
   return out;
 }
 
-function e4lFold(s: string): string {
+export function e4lFold(s: string): string {
   return String(s || '')
     .toLowerCase()
     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
@@ -1942,7 +1942,7 @@ function e4lQuotes(seg: string): string[] {
 }
 
 /** A quote stands in the record when every ellipsis-separated part (folded) is a substring of it. */
-function e4lQuoteInRecord(q: string, rtFold: string): boolean {
+export function e4lQuoteInRecord(q: string, rtFold: string): boolean {
   const parts = String(q || '')
     .split(/\.{3}|\u2026/)
     .map(p => e4lFold(p))
