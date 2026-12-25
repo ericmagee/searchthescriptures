@@ -18,3 +18,54 @@ export function enteredConcedeStands(
   const id = linkId.trim().toUpperCase();
   return (entered || []).some(e => e.id.trim().toUpperCase() === id);
 }
+
+const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+const roundNo = (tag: string): number => Number(tag.replace(/\D/g, '')) || 0;
+
+/**
+ * The quotes that stand after "I withdraw" in the sentence it opens. None is given where that sentence or the next one
+ * holds "nothing", "not", "never" or "refuse" outside a quote (Wall 18616 B): a doubtful line is left out, never charged.
+ */
+function withdrawnQuotes(text: string): string[] {
+  const quotes: string[] = [];
+  const masked = text.replace(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g, (_m, q: string) => {
+    quotes.push(q);
+    return `\u0001${quotes.length - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`;
+  });
+  const sentences = masked.replace(/\*+/g, '').split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(x => x.trim()).filter(Boolean);
+  const refused = (x: string | undefined): boolean => /\b(?:nothing|not|never|refuse[ds]?|cannot|none)\b|n['\u2019]t\b/i.test(x || '');
+  return sentences.flatMap((x, i) => {
+    const w = x.match(/^(?:(?:and|so|therefore),?\s+)?I\s+(?:also\s+|now\s+|therefore\s+)?withdraw\b(.*)$/is);
+    if (!w || refused(x) || refused(sentences[i + 1])) return [];
+    return [...w[1].matchAll(/\u0001(\d+)\u0002/g)].map(m => quotes[Number(m[1])]);
+  });
+}
+
+/**
+ * R5, information only: the latest line of a side, in a later round, that withdraws and quotes five words or more of the
+ * line its keystone was entered on. The entry stands on its own line; this one concedes nothing.
+ */
+export function latestWithdrawalOf<G extends { num: number; round: string; quote: string }>(
+  line: { round: string; line: string },
+  ownLines: G[] | null | undefined,
+): G | null {
+  if (!on('KEYSTONE_LATEST_WITHDRAWAL_ENABLED')) return null;
+  const entered = ` ${plain(line.line)} `;
+  const hits = (ownLines || []).filter(
+    g =>
+      roundNo(g.round) > roundNo(line.round) &&
+      withdrawnQuotes(g.quote).some(m => {
+        const q = plain(m);
+        return q.split(' ').length >= 5 && entered.includes(` ${q} `);
+      }),
+  );
+  return hits.sort((a, b) => roundNo(b.round) - roundNo(a.round) || b.num - a.num)[0] || null;
+}
+
+export const withdrawalLine = (g: { num: number; round: string; quote: string }): string =>
+  `FOR INFORMATION, line ${g.num}: that side later wrote of these words. [${g.round}] "${g.quote}"`;
+
+/** R10: the numbers a judge answered in its first request. The sign-off record read only the judge's last reply. */
+export function storedAnswerNums(acks: Array<{ num: number }> | null | undefined): number[] {
+  return on('SIGNOFF_READS_STORED_ANSWERS_ENABLED') ? (acks || []).map(a => a.num).filter(n => Number.isFinite(n)) : [];
+}

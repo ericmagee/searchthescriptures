@@ -1015,6 +1015,8 @@ export function evaluateDashboardSignOffInitial(
     stage: string;
     firstReplyText: string;
     scope?: BadTestimonySignOffScope;
+    /** Numbers answered in an earlier request of the same judge. */
+    storedNums?: number[];
   },
 ): BadTestimonyDashboardState | null {
   if (!state || !state.enabled) return state ?? null;
@@ -1028,6 +1030,7 @@ export function evaluateDashboardSignOffInitial(
     state,
     false,
     scope,
+    params.storedNums,
   );
   return recordDashboardSignOff(state, firstRecord);
 }

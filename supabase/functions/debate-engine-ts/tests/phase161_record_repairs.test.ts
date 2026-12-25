@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { checkJudgeCodeViolations, findStatementVsGradePartings } from '../core/bad_testimony_dashboard.ts';
+import { checkJudgeCodeViolations, extractDashboardSignOffFromReply, findStatementVsGradePartings } from '../core/bad_testimony_dashboard.ts';
+import { latestWithdrawalOf, storedAnswerNums, withdrawalLine } from '../core/record_repairs.ts';
 
 const SIDES = [
   { side: 'DEFENDER' as const, p: 'D', other: 'CHALLENGER' as const, q: 'C' },
@@ -42,4 +43,59 @@ test('RR-1: a link entered conceded and graded CONCEDED is no violation; without
     withSwitch('ENTERED_CONCEDE_SETTLES_FAULT_ENABLED', 'false', () =>
       assert.deepEqual(kinds('CONCEDED', entered), ['statement_fault_grade_mismatch', 'one_fault_two_measures']));
   }
+});
+
+test('RR-2: the latest line that withdraws and quotes the entered line is named; an earlier one, a grant, or another line is not', () => {
+  for (const r of ['CR', 'DR']) {
+    const entered = { round: `${r}3`, line: 'It is sonship to David, which by my inference comes through Mary (Luke 1:42).' };
+    const g = (num: number, n: number, quote: string) => ({ num, round: `${r}${n}`, quote });
+    const quoteIt = 'I also withdraw "which by my inference comes through Mary".';
+    withSwitch('KEYSTONE_LATEST_WITHDRAWAL_ENABLED', 'true', () => {
+      assert.equal(latestWithdrawalOf(entered, [g(2, 2, quoteIt), g(9, 4, quoteIt), g(11, 4, 'I grant "which by my inference comes through Mary".')])?.num, 9);
+      assert.equal(latestWithdrawalOf(entered, [g(2, 2, quoteIt)]), null);
+      assert.equal(latestWithdrawalOf(entered, [g(9, 4, 'I withdraw "her words reach any man at all".'), g(10, 4, 'I withdraw "Mary".')]), null);
+    });
+    // Wall 18616 B: a refusal, a withdrawal of other words, and a request of the other side are named by none.
+    const words = '"which by my inference comes through Mary"';
+    withSwitch('KEYSTONE_LATEST_WITHDRAWAL_ENABLED', 'true', () => {
+      for (const no of [
+        `I withdraw nothing: ${words} stands.`,
+        `I withdraw "A maid knows no man". I keep ${words}.`,
+        `I withdraw "A maid knows no man." I keep ${words}.`,
+        `You ask that I withdraw ${words}. I refuse.`,
+        `You ask that I withdraw ${words}. It stands on two rows.`,
+        `${words} is what I hold. I withdraw "A maid knows no man".`,
+        `I withdraw ${words}? I do not.`,
+      ]) assert.equal(latestWithdrawalOf(entered, [g(9, 4, no)]), null, no);
+      const yes = `**[${r}3] "This is my inference that Mary is of David's line." I withdraw it.** I also withdraw what hangs on it: "So David's seed reaches him through her" and ${words}. I withdraw as well the route through a mother that I offered in [${r}2]. I will not lay any of them again.`;
+      const hit = latestWithdrawalOf(entered, [g(10, 4, yes)]);
+      assert.equal(hit?.num, 10);
+      assert.ok(withdrawalLine(hit!).startsWith('FOR INFORMATION, line 10: that side later wrote of these words. ['));
+      assert.doesNotMatch(withdrawalLine(g(10, 4, 'x')), /withdr/);
+    });
+    withSwitch('KEYSTONE_LATEST_WITHDRAWAL_ENABLED', 'false', () => assert.equal(latestWithdrawalOf(entered, [g(9, 4, quoteIt)]), null));
+  }
+});
+
+test('RR-3: a charge answered in the first request is not written as passed over; one that was not answered still is', () => {
+  const charge = (num: number, quote: string) => ({ num, round: 'DR2', rounds: ['DR2'], quote, verified_source_lines: [] });
+  for (const side of ['DEFENDER', 'CHALLENGER']) {
+    const state: any = {
+      enabled: true, final_entries: [],
+      config: { partAEnabled: true, partAKeystonePrompt: 'x', keystoneQuestionPrompt: 'x', signOffRetryPrompt: '' },
+      keystone_grants_entries: [{
+        side, keystone_id: 'D5', keystone_num: 1, keystone_line: 'k', grants: [], other_side_called_grants: [],
+        later_restated_keystone_lines: [], other_link_charges: [],
+        opponent_contradiction_charges: [charge(23, 'the first charge of the other side in whole words'), charge(24, 'the second charge of the other side in whole words')],
+      }],
+    };
+    const read = (nums: number[]) => extractDashboardSignOffFromReply('{"links":[]}', 'sol', 'blind_judge', 'm', 'PANEL_JUDGING', state, false, 'PART_A', nums);
+    if (read([]).required_entry_ids.length === 0) assert.fail('the fixture must require both charges');
+    assert.deepEqual(read([]).missing_entry_ids, ['CHARGE 23', 'CHARGE 24']);
+    assert.deepEqual(read([23]).missing_entry_ids, ['CHARGE 24']);
+    const both = read([23, 24]);
+    assert.deepEqual([both.status, both.missing_entry_ids, both.passed_over_lines], ['SIGNED_OFF', [], []]);
+  }
+  withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'true', () => assert.deepEqual(storedAnswerNums([{ num: 23 }]), [23]));
+  withSwitch('SIGNOFF_READS_STORED_ANSWERS_ENABLED', 'false', () => assert.deepEqual(storedAnswerNums([{ num: 23 }]), []));
 });
