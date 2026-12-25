@@ -141,6 +141,10 @@ const claimOf = (line: string): string =>
 const SMALL = new Set('a an and are as at by for from had has have he her him his i in is it its me my of on or our she so that the their them they this to was were which who whom with'.split(' '));
 const content = (s: string): string[] => words(s).filter(w => !SMALL.has(w));
 
+const DENIES = /\b(?:not|no|never|neither|nor|none|without)\b/i;
+/** Where one of two sentences denies and the other does not, they are not the same (Wall 18786 B). */
+const oneDenies = (a: string, b: string): boolean => DENIES.test(a) !== DENIES.test(b);
+
 /** The keystone, or its conclusion as that side last said it: three words of it on end, or no content word that it lacks. */
 export function saysTheKeystone(quote: string, ke: Pick<BadTestimonyKeystoneGrantsEntry, 'keystone_line' | 'later_restated_keystone_lines'>): boolean {
   const q = content(claimOf(quote));
@@ -148,7 +152,7 @@ export function saysTheKeystone(quote: string, ke: Pick<BadTestimonyKeystoneGran
   return [ke.keystone_line, ...(ke.later_restated_keystone_lines || []).map(r => r.line)].some(l => {
     const k = claimOf(l);
     const held = new Set(content(k));
-    if (q.length >= 2 && q.every(w => held.has(w))) return true;
+    if (q.length >= 2 && !oneDenies(claimOf(quote), k) && q.every(w => held.has(w))) return true;
     const w = words(claimOf(quote));
     const text = joined(k);
     return w.some((_, i) => i + 3 <= w.length && w.slice(i, i + 3).some(x => /^(?:no|not|yes)$/.test(x)) && text.includes(` ${w.slice(i, i + 3).join(' ')} `));
@@ -161,14 +165,13 @@ export function isDeclaredLink(quote: string, claims: string[]): boolean {
   if (q.length === 0) return false;
   return claims.some(c => {
     const held = content(claimOf(c));
-    if (held.length === 0) return false;
+    if (held.length === 0 || oneDenies(claimOf(quote), claimOf(c))) return false;
     const inClaim = q.filter(w => held.includes(w)).length;
     const inQuote = held.filter(w => q.includes(w)).length;
     return inClaim === q.length || inQuote === held.length;
   });
 }
 
-const DENIES = /\b(?:not|no|never|neither|nor|none|without)\b/i;
 const same = (a: string, b: string): boolean => Boolean(joined(a).trim()) && joined(a) === joined(b);
 
 export interface KeptLinesReading {
@@ -214,7 +217,7 @@ export function readKeptLines(params: {
     notes.push(`${side}: the two readers name another person or another house; nothing entered.`);
     return none('NOT_AGREED');
   }
-  if (DENIES.test(c.fact) !== DENIES.test(d.fact)) {
+  if (oneDenies(c.fact, d.fact)) {
     notes.push(`${side}: one of the two facts denies and the other does not; nothing entered.`);
     return none('NOT_AGREED');
   }
