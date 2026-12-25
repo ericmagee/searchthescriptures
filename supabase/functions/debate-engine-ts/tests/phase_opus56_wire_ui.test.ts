@@ -3,7 +3,7 @@
  *
  * Verifies:
  * 1. `odv1.js` `odMName`, `ODV1_ENG`, `ODV1_PICK` render Opus 5.6 / Sonnet 5.6 cleanly;
- *    `patch.js` & `index.html` cache-bust to `v=20261221b`.
+ *    `patch.js` & `index.html` cache-bust to `v=20261224a`.
  * 2. `applyProviderWireRules` strips `temperature` on Anthropic Claude 5.x (`claude-opus-5-6`,
  *    `claude-sonnet-5-6`) while preserving `max_tokens` and emitting 0 reasoning/thinking/effort fields.
  * 3. `tools/preflight_providers.mjs` targets `claude-opus-5-6` and `claude-sonnet-5-6`.
@@ -53,8 +53,8 @@ assert.equal(odEng('sonnet'), 'Sonnet 5.6');
 assert.equal(odEng('claude'), 'Sonnet 5.6');
 assert.ok(ODV1_PICK.some(([k, v]) => k === 'opus' && v === 'Opus 5.6'));
 assert.ok(ODV1_PICK.some(([k, v]) => k === 'claude' && v === 'Sonnet 5.6'));
-assert.ok(patchSrc.includes('/odv1.js?v=20261221b'));
-assert.ok(indexSrc.includes('/patch.js?v=20261221b'));
+assert.ok(patchSrc.includes('/odv1.js?v=20261224a'));
+assert.ok(indexSrc.includes('/patch.js?v=20261224a'));
 
 for (const [rawModel, wireModel] of [
   ['claude-opus-5-6', 'claude-opus-5-6'],
