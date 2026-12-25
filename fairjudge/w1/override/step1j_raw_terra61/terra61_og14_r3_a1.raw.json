@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "967e56fb2c6448cd",
+  "raw_text": "{\"names\":\"Joseph: John 1:45 — man said to have begotten him: NONE; mother: NONE; husband or wife: NONE; child: Jesus, called his son (John 1:45). Luke 1:27 — man said to have begotten him: NONE; mother: NONE; husband or wife: NONE; child: NONE. Mary is named as the virgin espoused to him (Luke 1:27). ONE PERSON.\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 1:45 says Philip ‘saith unto him’ and calls Jesus ‘the son of Joseph’; Luke 1:27 says ‘a man whose name was Joseph, of the house of David’.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\",\"l2\":\"John 1:45 G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. Form: verb, present, active, indicative, third person, singular (V-PAI-3S) [λέγω legei].\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Philip says to Nathanael, ‘Jesus of Nazareth, the son of Joseph’.\",\"l2\":\"The word rendered ‘saith’ supports identifying the words as Philip's speech; it does not settle biological parentage.\",\"l3\":\"The row identifies Joseph as of the house of David. The name rule joins him to the Joseph in John 1:45.\"},\"l4\":\"SHOWN: Philip's words and Joseph's house are stated, without requiring the defender's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 10311,
+    "completion_tokens": 1087,
+    "cached_tokens": 10308,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005953,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:26:11.753Z"
+}

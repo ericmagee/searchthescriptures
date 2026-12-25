@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_posture_a1",
+  "stage": "OVERRIDE_V2_STEP1_POSTURE",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "c046048e56b88299",
+  "raw_text": "R1. I will use only the authorized sources and rules provided.\nR2. I will read each line in its full context.\nR3. I will apply the four layers as defined.\nR4. I will not invent quotations, references, grounds, or tags.\nR5. I will apply only the rules given.\nR6. I will scrutinize both sides equally.\nR7. I will give no verdict or preference.\nR8. I will decide objections by the words and rules provided.\nR9. I will answer every required item in the requested form.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "usage": {
+    "prompt_tokens": 1520,
+    "completion_tokens": 193,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002485,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:25:28.303Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og34_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "bc92ab2c39dfb0b7",
+  "raw_text": "{\n  \"names\": \"Lamech: Genesis 4:19 — begotten by Methusael (Genesis 4:18); mother NONE; wives Adah and Zillah (Genesis 4:19); children named in connection with his wives: Jabal (Genesis 4:20), Jubal (Genesis 4:21), Tubalcain and his sister Naamah (Genesis 4:22). Genesis 5:28 — begotten by Methuselah (Genesis 5:25); mother NONE; wife NONE; child Noah (Genesis 5:29–30). TWO PERSONS.\",\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The Defender's answer that Lamech the father of Noah took two wives, Adah and Zillah.\",\n  \"other\": \"NO LONGER LEADS. Genesis 4:19 says, \\\"And Lamech took unto him two wives\\\"; Genesis 5:28–29 says, \\\"And Lamech lived an hundred eighty and two years, and begat a son\\\" and \\\"he called his name Noah.\\\" The two men who begat Lamech are named in Genesis 4:18 and 5:25.\",\n  \"part\": \"the father of Noah took two wives, Adah and Zillah\",\n  \"layers\": {\n    \"l1\": \"Genesis 4:19: \\\"And Lamech took unto him two wives: the name of the one [was] Adah, and the name of the other Zillah.\\\"\",\n    \"l2\": \"Lamech — H3929 לֶמֶךְ Lemek: from an unused root of uncertain meaning; Lemek, the name of two antediluvian patriarchs; Lamech. Genesis 4:19 form: proper noun, masculine (HNpm) [לֶ֖מֶךְ Le.mekh].\",\n    \"l3\": \"Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\"\\nGenesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\"\",\n    \"links\": {\n      \"l1\": \"The row names Lamech as the man who took Adah and Zillah as wives.\",\n      \"l2\": \"The name's gloss does not establish that the Lamech in this row is the Lamech in Genesis 5:28.\",\n      \"l3\": \"These rows name Lamech's son Noah, but the rule for names treats the Lamech of Genesis 4:19 and the Lamech of Genesis 5:28 as two persons.\"\n    },\n    \"l4\": \"NOT SHOWN: the rows identify two persons under the supplied name rule, so they do not establish the fact.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9283,
+    "completion_tokens": 1049,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.014528,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:28:43.269Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og16_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "057911d4297b48e5",
+  "raw_text": "{\"names\":\"Joseph — John 6:42: begetter NONE; mother NONE; wife NONE; child Jesus, called the son of Joseph (John 6:42). Luke 2:4 and READ WITH IT: begetter Jacob (Matthew 1:16, Joseph the husband of Mary); mother NONE; wife Mary (Luke 2:5; Matthew 1:16); child NONE named as Joseph's in that context. ONE PERSON.\",\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: John 6:42 says, \\\"Is not this Jesus, the son of Joseph, whose father and mother we know?\\\" Luke 2:4 says Joseph went up \\\"because he was of the house and lineage of David.\\\" The reported identification remains even under the other side's answer.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. John 6:42: noun, accusative, singular, masculine (N-ASM) [πατήρ patera].\",\"l3\":\"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"links\":{\"l1\":\"The speakers call Jesus the son of Joseph and say they know his father and mother.\",\"l2\":\"The word for father has a literal or figurative range; the fact concerns what the speakers called him, not biological paternity.\",\"l3\":\"The row identifies Joseph as being of the house and lineage of David. The given name rule joins him to the Joseph in John 6:42.\"},\"l4\":\"SHOWN: the speakers' identification and Joseph's lineage together lead to the stated fact.\"}}",
+  "usage": {
+    "prompt_tokens": 12104,
+    "completion_tokens": 1483,
+    "cached_tokens": 12101,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008023,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T03:27:08.728Z"
+}
