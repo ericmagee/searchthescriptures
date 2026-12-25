@@ -1,0 +1,79 @@
+{
+ "tag": "made_t3_KEPT_LINES_DEFENDER_TERRA_D",
+ "stage": "KEPT_LINES_DEFENDER_TERRA_D",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "3a814b8067a665900b53c10c569ecf68",
+ "request_chars": 14316,
+ "usd": 0.007143,
+ "reply": {
+  "text": "{\n  \"needs\": \"NO\",\n  \"fact\": \"NONE\",\n  \"person\": \"NONE\",\n  \"of\": \"NONE\",\n  \"statements\": [],\n  \"rows\": [\"John 14:28\", \"John 10:30\"],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"John 14:28: \\\"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\\\"\",\n    \"l2\": \"G3173 mégas, adjective, nominative, singular, masculine, comparative. G3173 mégas: great 144, loud 32, greatest 2, high 2, large 2, thing 2, day 1, exceedingly 1, mighty 1, one 1, ones 1, sore 1, strong 1, things 1, voice 1, years 1\",\n    \"l3\": \"John 10:30: \\\"I and [my] Father are one.\\\"\",\n    \"links\": {\n      \"l1\": \"John 14:28 is quoted as a row and is kept in its own words.\",\n      \"l2\": \"The sheet gives the comparative form behind the primary row without adding a further claim to it.\",\n      \"l3\": \"John 10:30 is likewise quoted as a row and kept in its own words.\"\n    },\n    \"l4\": \"The kept lines hold both rows as written; they do not require an unstated fact.\"\n  }\n}",
+  "raw": {
+   "id": "chatcmpl-Ez2FUMJTF1BYIJWl0ufb4FgzSC1mG",
+   "object": "chat.completion",
+   "created": 1798215360,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"needs\": \"NO\",\n  \"fact\": \"NONE\",\n  \"person\": \"NONE\",\n  \"of\": \"NONE\",\n  \"statements\": [],\n  \"rows\": [\"John 14:28\", \"John 10:30\"],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"John 14:28: \\\"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\\\"\",\n    \"l2\": \"G3173 mégas, adjective, nominative, singular, masculine, comparative. G3173 mégas: great 144, loud 32, greatest 2, high 2, large 2, thing 2, day 1, exceedingly 1, mighty 1, one 1, ones 1, sore 1, strong 1, things 1, voice 1, years 1\",\n    \"l3\": \"John 10:30: \\\"I and [my] Father are one.\\\"\",\n    \"links\": {\n      \"l1\": \"John 14:28 is quoted as a row and is kept in its own words.\",\n      \"l2\": \"The sheet gives the comparative form behind the primary row without adding a further claim to it.\",\n      \"l3\": \"John 10:30 is likewise quoted as a row and kept in its own words.\"\n    },\n    \"l4\": \"The kept lines hold both rows as written; they do not require an unstated fact.\"\n  }\n}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 4013,
+    "completion_tokens": 626,
+    "total_tokens": 4639,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 4010,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 250,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 4013,
+  "completion_tokens": 626,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 250,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez2FUMJTF1BYIJWl0ufb4FgzSC1mG",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "KEPT_LINES_DEFENDER_TERRA_D",
+   "seat": "terra-D",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 4013,
+   "completion_tokens": 626,
+   "cost_usd": 0,
+   "n": "KEPT_LINES_DEFENDER_TERRA_D",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 4013,
+   "o": 626,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez2FUMJTF1BYIJWl0ufb4FgzSC1mG",
+   "elapsed_ms": 7921,
+   "finish_reason": "stop",
+   "reasoning_tokens": 250
+  }
+ }
+}

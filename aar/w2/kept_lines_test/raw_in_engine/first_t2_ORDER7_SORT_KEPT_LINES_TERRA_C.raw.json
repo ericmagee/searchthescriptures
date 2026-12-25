@@ -1,0 +1,79 @@
+{
+ "tag": "first_t2_ORDER7_SORT_KEPT_LINES_TERRA_C",
+ "stage": "ORDER7_SORT_KEPT_LINES_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "ca67c697994da7ae1c375d6c8bdd22e0",
+ "request_chars": 9967,
+ "usd": 0.004787,
+ "reply": {
+  "text": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"links\":{\"l1\":\"The row names Joseph as of David's house and names Mary, but does not say Mary is of David's seed.\",\"l2\":\"NOT LAID\",\"l3\":\"The row says Christ was made of David's seed, not that Mary is of David's seed.\"},\"l4\":\"The rows identify Joseph's house and Christ's seed, but do not state that Mary is of David's seed.\"},\"note\":\"NONE\"}]}",
+  "raw": {
+   "id": "chatcmpl-Ez24r8MCcxX2uWoJsoGd9U7TI8TmB",
+   "object": "chat.completion",
+   "created": 1798214701,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"links\":{\"l1\":\"The row names Joseph as of David's house and names Mary, but does not say Mary is of David's seed.\",\"l2\":\"NOT LAID\",\"l3\":\"The row says Christ was made of David's seed, not that Mary is of David's seed.\"},\"l4\":\"The rows identify Joseph's house and Christ's seed, but do not state that Mary is of David's seed.\"},\"note\":\"NONE\"}]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 2427,
+    "completion_tokens": 472,
+    "total_tokens": 2899,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 2424,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 269,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 2427,
+  "completion_tokens": 472,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 269,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez24r8MCcxX2uWoJsoGd9U7TI8TmB",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "ORDER7_SORT_KEPT_LINES_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 2427,
+   "completion_tokens": 472,
+   "cost_usd": 0,
+   "n": "ORDER7_SORT_KEPT_LINES_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 2427,
+   "o": 472,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez24r8MCcxX2uWoJsoGd9U7TI8TmB",
+   "elapsed_ms": 6375,
+   "finish_reason": "stop",
+   "reasoning_tokens": 269
+  }
+ }
+}

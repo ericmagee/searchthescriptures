@@ -1,0 +1,79 @@
+{
+ "tag": "second_t1_ORDER7_SORT_TERRA_D",
+ "stage": "ORDER7_SORT_TERRA_D",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "49fb4b081a79abc74a4453c47d94136c",
+ "request_chars": 9868,
+ "usd": 0.004727,
+ "reply": {
+  "text": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma, genitive singular neuter noun; something sown, seed including male sperm, offspring or issue, figuratively a remnant kept for planting\",\"l3\":\"Luke 1:42 \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"; Matthew 1:20 \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"links\":{\"l1\":\"Romans says Jesus Christ was made of David's seed, not that Mary was.\",\"l2\":\"The served range gives meanings for sperma but does not state Mary's line.\",\"l3\":\"Luke speaks of the fruit of Mary's womb, and Matthew calls Joseph son of David; neither states that Mary is of David's seed.\"},\"l4\":\"The rows speak of Christ's seed and Mary's womb, but do not state that Mary is of David's seed.\"},\"note\":\"NONE\"}]}",
+  "raw": {
+   "id": "chatcmpl-Ez20TddIHZYHuOem0VeTfW5uckXRK",
+   "object": "chat.completion",
+   "created": 1798214429,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma, genitive singular neuter noun; something sown, seed including male sperm, offspring or issue, figuratively a remnant kept for planting\",\"l3\":\"Luke 1:42 \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"; Matthew 1:20 \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"links\":{\"l1\":\"Romans says Jesus Christ was made of David's seed, not that Mary was.\",\"l2\":\"The served range gives meanings for sperma but does not state Mary's line.\",\"l3\":\"Luke speaks of the fruit of Mary's womb, and Matthew calls Joseph son of David; neither states that Mary is of David's seed.\"},\"l4\":\"The rows speak of Christ's seed and Mary's womb, but do not state that Mary is of David's seed.\"},\"note\":\"NONE\"}]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 2422,
+    "completion_tokens": 461,
+    "total_tokens": 2883,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 2419,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 145,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 2422,
+  "completion_tokens": 461,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 145,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez20TddIHZYHuOem0VeTfW5uckXRK",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "seat": "terra-D",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 2422,
+   "completion_tokens": 461,
+   "cost_usd": 0,
+   "n": "ORDER7_SORT_TERRA_D",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 2422,
+   "o": 461,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez20TddIHZYHuOem0VeTfW5uckXRK",
+   "elapsed_ms": 6214,
+   "finish_reason": "stop",
+   "reasoning_tokens": 145
+  }
+ }
+}

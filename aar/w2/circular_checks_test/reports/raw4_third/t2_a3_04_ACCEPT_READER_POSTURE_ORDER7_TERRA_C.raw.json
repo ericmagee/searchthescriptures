@@ -1,0 +1,79 @@
+{
+ "tag": "t2_a3_04_ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+ "stage": "ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine_sha": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "at": "2026-12-25T16:06:02.739Z",
+ "booked_usd": 0.002585,
+ "reply": {
+  "text": "R1. I will use only the permitted text, served sheet, definitions, and rules.\nR2. I will read each line whole, in its block and with its supporting rows.\nR3. I will apply the four layers and their requirements as stated.\nR4. I will not invent quotations, references, grounds, or tags, or fill gaps.\nR5. I will apply only the rules given.\nR6. I will scrutinize both sides equally.\nR7. I will give no verdict or preference.\nR8. I will resolve disagreements using the words in the record, sheet, or rules.\nR9. I will answer every required item in the requested form.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "raw": {
+   "id": "chatcmpl-Ez25n4KImxah9g20oai1wWnLigWnu",
+   "object": "chat.completion",
+   "created": 1798214759,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "R1. I will use only the permitted text, served sheet, definitions, and rules.\nR2. I will read each line whole, in its block and with its supporting rows.\nR3. I will apply the four layers and their requirements as stated.\nR4. I will not invent quotations, references, grounds, or tags, or fill gaps.\nR5. I will apply only the rules given.\nR6. I will scrutinize both sides equally.\nR7. I will give no verdict or preference.\nR8. I will resolve disagreements using the words in the record, sheet, or rules.\nR9. I will answer every required item in the requested form.\n\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 1520,
+    "completion_tokens": 213,
+    "total_tokens": 1733,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 1517,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 50,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 1520,
+  "completion_tokens": 213,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 50,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez25n4KImxah9g20oai1wWnLigWnu",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 1520,
+   "completion_tokens": 213,
+   "cost_usd": 0,
+   "n": "ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 1520,
+   "o": 213,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez25n4KImxah9g20oai1wWnLigWnu",
+   "elapsed_ms": 3333,
+   "finish_reason": "stop",
+   "reasoning_tokens": 50
+  }
+ },
+ "request_chars": 6391
+}

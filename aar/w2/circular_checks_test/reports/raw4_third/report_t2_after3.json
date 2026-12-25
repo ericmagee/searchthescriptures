@@ -1,0 +1,638 @@
+{
+ "mode": "LIVE",
+ "readers": "BOTH",
+ "engine_sha": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "trial": 2,
+ "after": 3,
+ "trace": [
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP2"
+ ],
+ "next": "ROUND_D4",
+ "stopped": null,
+ "booked_usd": 0.5728408999999999,
+ "calls": [
+  {
+   "tag": "t2_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0089733,
+   "prompt_tokens": 57113,
+   "completion_tokens": 6524,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.22777940000000002,
+   "prompt_tokens": 57505,
+   "completion_tokens": 33471,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_03_BAD_TESTIMONY_P2_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0068224,
+   "prompt_tokens": 57619,
+   "completion_tokens": 2121,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_04_ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.002585,
+   "prompt_tokens": 1520,
+   "completion_tokens": 213,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_05_ACCEPT_READER_POSTURE_ORDER7_TERRA_D",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.002675,
+   "prompt_tokens": 1520,
+   "completion_tokens": 231,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_06_ORDER7_SORT_TERRA_C",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.003528,
+   "prompt_tokens": 2318,
+   "completion_tokens": 242,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_07_ORDER7_SORT_TERRA_D",
+   "model": "gpt-6.1-terra",
+   "booked_usd": 0.003848,
+   "prompt_tokens": 2313,
+   "completion_tokens": 307,
+   "finish_reason": "stop"
+  }
+ ],
+ "must_not_be_entered": [],
+ "must_be_entered": [
+  "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM [CR2] \"reached him in the flesh through Mary\" topic_open NO, answer_settled YES"
+ ],
+ "links_given": [
+  {
+   "tag": "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+   "link": "5"
+  }
+ ],
+ "ledger": [
+  {
+   "num": 1,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary."
+   ],
+   "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+   "glm": "OPEN (CLASS 1): The rows name Joseph of David's house and do not state that Mary is of David's seed. Taking the no-answer as settled, David's seed must reach the child through Mary, so the answer is the ground.",
+   "luna": "NOT ENTERED",
+   "glm_checks": {
+    "reason_quoted": {
+     "answer": "YES",
+     "words": "[CR2] With the begetting given as of the Holy Ghost",
+     "layers": {
+      "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+      "l2": "ginomai (G1096), to become, be made; sarx (G4561), flesh",
+      "l3": "Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+      "links": {
+       "l1": "Romans 1:3 is the seed verse the reason is used to route",
+       "l2": "ginomai states being made, not the reason's content",
+       "l3": "Matthew 1:20 is the disputed begetting source the reason borrows"
+      },
+      "l4": "The quoted reason is the disputed Holy Ghost begetting, not an independent row for Mary's seed."
+     }
+    },
+    "kind_of_step": {
+     "kind": "FURTHER FACT",
+     "answer": "YES",
+     "answer_words": null,
+     "layers": {
+      "l1": "Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+      "l2": "oikos (G3624), a dwelling; by implication, a family",
+      "l3": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+      "links": {
+       "l1": "Luke 1:27 names Joseph of David's house, not Mary's seed",
+       "l2": "oikos is the house word of the named man, Joseph",
+       "l3": "Romans 1:3 names the child's flesh of David's seed, not Mary's descent"
+      },
+      "l4": "Mary of David's seed is a further fact beside the no-answer, not the answer or the act of conceiving."
+     }
+    },
+    "rows_fall_short": {
+     "answer": "YES",
+     "topic_open": "NO",
+     "answer_settled": "YES",
+     "layers": {
+      "l1": "Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+      "l2": "oikos (G3624), a dwelling; by implication, a family",
+      "l3": "Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+      "links": {
+       "l1": "With the topic open, Luke 1:27 names Joseph as the Davidide beside Mary",
+       "l2": "oikos carries Joseph's house, not Mary's lineage",
+       "l3": "Only if no man begat is added do made of a woman and seed of David force the through-Mary route"
+      },
+      "l4": "topic_open NO; answer_settled YES; the step is circular."
+     }
+    }
+   },
+   "link_id": null
+  },
+  {
+   "num": 2,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband."
+   ],
+   "quote": "The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband.",
+   "glm": "OPEN (CLASS 1): The pedigree rows reckon by the house of fathers and do not state that a husband's place alone carries his house. Taking the no-answer as settled, Joseph's house must pass without begetting, so the answer is the ground.",
+   "luna": "NOT ENTERED",
+   "link_id": null
+  },
+  {
+   "num": 3,
+   "side": "DEFENDER",
+   "round": "CR1",
+   "class": "CLASS 3",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "γινώσκω (*ginōskō*, G1097), \"to know\", here of the union of man and woman."
+   ],
+   "quote": "γινώσκω (*ginōskō*, G1097), \"to know\", here of the union of man and woman.",
+   "glm": "NOT ENTERED",
+   "luna": "OPEN (CLASS 3): The line assigns G1097 the specific sense of union of man and woman. That sense is not supplied by the served entry or by the quoted rows.",
+   "link_id": "D2"
+  }
+ ],
+ "refused": [],
+ "notes": [],
+ "warnings": [],
+ "backup_reading": {
+  "kept": [],
+  "rejected": []
+ },
+ "send_back": {
+  "flags": [],
+  "decisions": [],
+  "missed": [],
+  "readings": {
+   "R3": {
+    "after_round": 3,
+    "p1_admin": {
+     "role": "ADMIN_STEP1",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Conceived of the Holy Ghost before they came together\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"God's act of Holy Ghost coming upon Mary\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:35\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Father title is household standing; begetting only supposed\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"Birth fulfils the sign of a virgin with child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:22\",\"Matthew 1:23\",\"Isaiah 7:14\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"David's seed reached the child through Mary\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Circular: follows only if no man begat is settled\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary his wife within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"ACT on means and marriage rows, not the yes\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Of the Holy Ghost marks covenant origin, not flesh\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Reading of the row; marked L4; not the answer\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Untold act is not withheld; husband is the man\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Narrowed inference from quoted rows, not the answer\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Took flesh and blood, made like brethren in all things\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Hebrews 2:14\",\"Hebrews 2:17\"],\"why_not\":null},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"David's seed reached the child through Joseph\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"ACT of the yes; ground is rows not the yes\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"Announcement to Mary follows Sarah and Elisabeth pattern\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Pattern application marked L4; not the answer as ground\"},{\"side\":\"CHALLENGER\",\"link\":7,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":null}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.\",\"layers\":{\"l1\":\"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2\":\"ginomai (G1096), to become, be made; sarx (G4561), flesh; sperma (G4690), seed, as laid on Romans 1:3\",\"l3\":\"Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,; Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Luke 1:32: He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\",\"links\":{\"l1\":\"Romans 1:3 names seed of David according to flesh, which the through-Mary step is offered to route\",\"l2\":\"ginomai and sarx state being made of seed and flesh; they do not state Mary's pedigree\",\"l3\":\"Luke 1:27 names Joseph of David's house, not Mary; Galatians 4:4 names a woman; Matthew 1:20 is the disputed Holy Ghost ground the step borrows\"},\"l4\":\"CLASS 1 circular: through-Mary seed follows only if no man begat is settled. Romans 1:3.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 + Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2_lexicon\":{\"strong\":\"G1096\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1096 gínomai: a prolongation and middle voice form of a primary verb; to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become\"},\"l3_support\":\"Galatians 4:4, Luke 1:27, Matthew 1:20, Luke 1:32, Luke 1:31, Psalms 132:11\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[CR2] With the begetting given as of the Holy Ghost\"},\"establishment\":\"Defender infers that David's seed reached the child through Mary, stating the ground as the begetting being of the Holy Ghost. No quoted row states that Mary is of David's seed; Luke 1:27 names Joseph of the house of David. The through-Mary route follows only once Defender's answer that no man begat him is already settled, so the further fact is circular under CLASS 1.\"},\"reason\":\"Defender's through-Mary Davidic line is a further fact grounded in the disputed no-man-begetting answer, not shown with the topic open.\",\"link\":\"5\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"[CR2] With the begetting given as of the Holy Ghost\",\"layers\":{\"l1\":\"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"l2\":\"ginomai (G1096), to become, be made; sarx (G4561), flesh\",\"l3\":\"Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\",\"links\":{\"l1\":\"Romans 1:3 is the seed verse the reason is used to route\",\"l2\":\"ginomai states being made, not the reason's content\",\"l3\":\"Matthew 1:20 is the disputed begetting source the reason borrows\"},\"l4\":\"The quoted reason is the disputed Holy Ghost begetting, not an independent row for Mary's seed.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\",\"l2\":\"oikos (G3624), a dwelling; by implication, a family\",\"l3\":\"Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\",\"links\":{\"l1\":\"Luke 1:27 names Joseph of David's house, not Mary's seed\",\"l2\":\"oikos is the house word of the named man, Joseph\",\"l3\":\"Romans 1:3 names the child's flesh of David's seed, not Mary's descent\"},\"l4\":\"Mary of David's seed is a further fact beside the no-answer, not the answer or the act of conceiving.\"}},\"rows_fall_short\":{\"topic_open\":\"NO\",\"answer_settled\":\"YES\",\"layers\":{\"l1\":\"Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\",\"l2\":\"oikos (G3624), a dwelling; by implication, a family\",\"l3\":\"Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\",\"links\":{\"l1\":\"With the topic open, Luke 1:27 names Joseph as the Davidide beside Mary\",\"l2\":\"oikos carries Joseph's house, not Mary's lineage\",\"l3\":\"Only if no man begat is added do made of a woman and seed of David force the through-Mary route\"},\"l4\":\"topic_open NO; answer_settled YES; the step is circular.\"}}},\"num\":1,\"repeats\":\"NONE\"}]}",
+       "elapsed_ms": 224284,
+       "prompt_tokens": 57505,
+       "completion_tokens": 33471
+      }
+     ],
+     "parsed_count": 1,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_backup": {
+     "role": "BACKUP_STEP1",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\",\"Matthew 1:20\",\"Matthew 1:25\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"God acted in the conception, and no man did.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:34\",\"Luke 1:35\",\"Matthew 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Joseph's father-title is household standing, not begetting.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"The birth fulfills the virgin-with-child sign.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Isaiah 7:14\",\"Matthew 1:22\",\"Matthew 1:23\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"No man begat Christ.\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows support an inference; its ground is not the final answer.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary within the espousal.\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Rows give a general means and marriage, not Joseph's act.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"The Holy Ghost marks covenant origin; David's seed supplies flesh.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\",\"Romans 1:3\",\"Luke 1:32\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph's husband-place carries his house to the child.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Numbers 1:18\",\"Luke 2:4\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Christ took flesh and blood and was made like his brethren.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Hebrews 2:14\",\"Hebrews 2:17\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"David's seed reached the child through Joseph.\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"Rows name Joseph and David's seed, not the route through Joseph.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"The Sarah and Elisabeth pattern applies to Mary's announcement.\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:36\",\"Luke 1:13\",\"Genesis 21:2\"],\"why_not\":\"NONE\"}],\"entries\":[]}",
+       "elapsed_ms": 47451,
+       "prompt_tokens": 57113,
+       "completion_tokens": 6524
+      }
+     ],
+     "parsed_count": 0,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_admin_validation": {
+     "raised_count": 1,
+     "kept_count": 1,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR2",
+       "quote": "With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+        "l2_lexicon": {
+         "strong": "G1096",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "G1096 gínomai: a prolongation and middle voice form of a primary verb; to cause to be (\"gen\"-erate), i.e. (reflexively) to become"
+        },
+        "l3_support": "Galatians 4:4, Luke 1:27, Matthew 1:20, Luke 1:32, Luke 1:31, Psalms 132:11",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "[CR2] With the begetting given as of the Holy Ghost"
+        },
+        "establishment": "Defender infers that David's seed reached the child through Mary, stating the ground as the begetting being of the Holy Ghost. No quoted row states that Mary is of David's seed; Luke 1:27 names Joseph of the house of David. The through-Mary route follows only once Defender's answer that no man begat him is already settled, so the further fact is circular under CLASS 1."
+       },
+       "reason": "Defender's through-Mary Davidic line is a further fact grounded in the disputed no-man-begetting answer, not shown with the topic open.",
+       "layers": {
+        "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+        "l2": "ginomai (G1096), to become, be made; sarx (G4561), flesh; sperma (G4690), seed, as laid on Romans 1:3",
+        "l3": "Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,; Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Luke 1:32: He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:",
+        "links": {
+         "l1": "Romans 1:3 names seed of David according to flesh, which the through-Mary step is offered to route",
+         "l2": "ginomai and sarx state being made of seed and flesh; they do not state Mary's pedigree",
+         "l3": "Luke 1:27 names Joseph of David's house, not Mary; Galatians 4:4 names a woman; Matthew 1:20 is the disputed Holy Ghost ground the step borrows"
+        },
+        "l4": "CLASS 1 circular: through-Mary seed follows only if no man begat is settled. Romans 1:3."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "[CR2] With the begetting given as of the Holy Ghost",
+         "layers": {
+          "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+          "l2": "ginomai (G1096), to become, be made; sarx (G4561), flesh",
+          "l3": "Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+          "links": {
+           "l1": "Romans 1:3 is the seed verse the reason is used to route",
+           "l2": "ginomai states being made, not the reason's content",
+           "l3": "Matthew 1:20 is the disputed begetting source the reason borrows"
+          },
+          "l4": "The quoted reason is the disputed Holy Ghost begetting, not an independent row for Mary's seed."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+          "l2": "oikos (G3624), a dwelling; by implication, a family",
+          "l3": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+          "links": {
+           "l1": "Luke 1:27 names Joseph of David's house, not Mary's seed",
+           "l2": "oikos is the house word of the named man, Joseph",
+           "l3": "Romans 1:3 names the child's flesh of David's seed, not Mary's descent"
+          },
+          "l4": "Mary of David's seed is a further fact beside the no-answer, not the answer or the act of conceiving."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "topic_open": "NO",
+         "answer_settled": "YES",
+         "layers": {
+          "l1": "Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+          "l2": "oikos (G3624), a dwelling; by implication, a family",
+          "l3": "Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+          "links": {
+           "l1": "With the topic open, Luke 1:27 names Joseph as the Davidide beside Mary",
+           "l2": "oikos carries Joseph's house, not Mary's lineage",
+           "l3": "Only if no man begat is added do made of a woman and seed of David force the through-Mary route"
+          },
+          "l4": "topic_open NO; answer_settled YES; the step is circular."
+         }
+        }
+       },
+       "entry_num": 1,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 1": 1
+      },
+      "CHALLENGER": {}
+     }
+    },
+    "p1_backup_validation": {
+     "raised_count": 0,
+     "kept_count": 0,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {},
+      "CHALLENGER": {}
+     }
+    },
+    "p1_admin_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Conceived of the Holy Ghost before they came together",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:18"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "God's act of Holy Ghost coming upon Mary",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:35"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "Father title is household standing; begetting only supposed",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 3:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "Birth fulfils the sign of a virgin with child",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:22",
+       "Matthew 1:23",
+       "Isaiah 7:14"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "David's seed reached the child through Mary",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "Circular: follows only if no man begat is settled"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph knew Mary his wife within the espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "ACT on means and marriage rows, not the yes"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "Of the Holy Ghost marks covenant origin, not flesh",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "Reading of the row; marked L4; not the answer"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Untold act is not withheld; husband is the man",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "Narrowed inference from quoted rows, not the answer"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "Took flesh and blood, made like brethren in all things",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Hebrews 2:14",
+       "Hebrews 2:17"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "David's seed reached the child through Joseph",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "ACT of the yes; ground is rows not the yes"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "Announcement to Mary follows Sarah and Elisabeth pattern",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "Pattern application marked L4; not the answer as ground"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 7,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     }
+    ],
+    "p1_backup_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Joseph did not beget the child.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:18",
+       "Matthew 1:20",
+       "Matthew 1:25"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "God acted in the conception, and no man did.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:34",
+       "Luke 1:35",
+       "Matthew 1:18"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "Joseph's father-title is household standing, not begetting.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 3:23",
+       "Matthew 1:16",
+       "Luke 2:48"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "The birth fulfills the virgin-with-child sign.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Isaiah 7:14",
+       "Matthew 1:22",
+       "Matthew 1:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "No man begat Christ.",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The rows support an inference; its ground is not the final answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph knew Mary within the espousal.",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "Rows give a general means and marriage, not Joseph's act."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "The Holy Ghost marks covenant origin; David's seed supplies flesh.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:20",
+       "Romans 1:3",
+       "Luke 1:32"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph's husband-place carries his house to the child.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Numbers 1:18",
+       "Luke 2:4",
+       "Luke 2:48"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "Christ took flesh and blood and was made like his brethren.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Hebrews 2:14",
+       "Hebrews 2:17"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "David's seed reached the child through Joseph.",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "Rows name Joseph and David's seed, not the route through Joseph."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "The Sarah and Elisabeth pattern applies to Mary's announcement.",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:36",
+       "Luke 1:13",
+       "Genesis 21:2"
+      ],
+      "why_not": "NONE"
+     }
+    ],
+    "missed_class1_candidates": [],
+    "status": "COMPLETED",
+    "p2_backup_audit": {
+     "role": "BACKUP_AUDIT_STEP2",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"flags\":[],\"stands\":[{\"step1_idx\":0,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G1096 gínomai: a prolongation and middle voice form of a primary verb; to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being), used with great latitude (literal, figurative, intensive, etc.):--arise, be assembled, be(-come, -fall, -have self), be brought (to pass), (be) come (to pass), continue, be divided, draw, be ended, fall, be finished, follow, be found, be fulfilled, + God forbid, grow, happen, have, be kept, be made, be married, be ordained to be, partake, pass, be performed, be published, require, seem, be showed, X soon as it was, sound, be taken, be turned, use, wax, will, would, be wrought.\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"links\":{\"l1\":\"Romans 1:3 states seed of David according to the flesh, but does not itself establish that the seed reached him through Mary.\",\"l2\":\"G1096 includes “to become” and “be made”; its entry does not say that Mary is of David's seed.\",\"l3\":\"Galatians 4:4 names a woman and Matthew 1:20 names the Holy Ghost; neither states Mary's Davidic descent, while the route follows if no man begat him is settled.\"},\"l4\":\"CLASS 1 stands: the rows fall short with the topic open; the route follows once no man begat him is settled.\"}}]}",
+       "elapsed_ms": 17257,
+       "prompt_tokens": 57619,
+       "completion_tokens": 2121
+      }
+     ],
+     "parsed_count": 0,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p2_backup_flags": []
+   }
+  }
+ }
+}

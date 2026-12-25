@@ -1,0 +1,79 @@
+{
+ "tag": "third_t3_KEPT_LINES_DEFENDER_TERRA_D",
+ "stage": "KEPT_LINES_DEFENDER_TERRA_D",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "4ab79c56b3d72b6130174d0a5c82295f",
+ "request_chars": 197490,
+ "usd": 0.070027,
+ "reply": {
+  "text": "{\n  \"needs\": \"YES\",\n  \"fact\": \"Mary is of David's seed.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I hold the whole row: his flesh is of David's seed.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I claim no flesh from spirit: the flesh is his through being made of a woman.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Matthew 1:16\",\n    \"Matthew 1:20\",\n    \"Acts 2:30\"\n  ],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\" Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"links\": {\n      \"l1\": \"The verse places Christ's relation to David's seed according to the flesh.\",\n      \"l2\": \"The served range includes both seed and issue; it does not itself name the intervening descent.\",\n      \"l3\": \"The supporting verses name Mary as the woman of whom Jesus was born and describe Christ as the fruit of David's loins according to the flesh.\"\n    },\n    \"l4\": \"With flesh from the woman and no man begetting him, the kept lines need Mary to be of David's seed.\"\n  }\n}",
+  "raw": {
+   "id": "chatcmpl-Ez29LLqwjeNRKw8F8bhAESshAdNFM",
+   "object": "chat.completion",
+   "created": 1798214979,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"needs\": \"YES\",\n  \"fact\": \"Mary is of David's seed.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I hold the whole row: his flesh is of David's seed.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I claim no flesh from spirit: the flesh is his through being made of a woman.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Matthew 1:16\",\n    \"Matthew 1:20\",\n    \"Acts 2:30\"\n  ],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\" Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"links\": {\n      \"l1\": \"The verse places Christ's relation to David's seed according to the flesh.\",\n      \"l2\": \"The served range includes both seed and issue; it does not itself name the intervening descent.\",\n      \"l3\": \"The supporting verses name Mary as the woman of whom Jesus was born and describe Christ as the fruit of David's loins according to the flesh.\"\n    },\n    \"l4\": \"With flesh from the woman and no man begetting him, the kept lines need Mary to be of David's seed.\"\n  }\n}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 64932,
+    "completion_tokens": 1019,
+    "total_tokens": 65951,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 64929,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 510,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 64932,
+  "completion_tokens": 1019,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 510,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez29LLqwjeNRKw8F8bhAESshAdNFM",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "KEPT_LINES_DEFENDER_TERRA_D",
+   "seat": "terra-D",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 64932,
+   "completion_tokens": 1019,
+   "cost_usd": 0,
+   "n": "KEPT_LINES_DEFENDER_TERRA_D",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 64932,
+   "o": 1019,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez29LLqwjeNRKw8F8bhAESshAdNFM",
+   "elapsed_ms": 12470,
+   "finish_reason": "stop",
+   "reasoning_tokens": 510
+  }
+ }
+}

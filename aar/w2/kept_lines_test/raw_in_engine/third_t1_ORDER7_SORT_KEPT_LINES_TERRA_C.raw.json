@@ -1,0 +1,79 @@
+{
+ "tag": "third_t1_ORDER7_SORT_KEPT_LINES_TERRA_C",
+ "stage": "ORDER7_SORT_KEPT_LINES_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "652446619e2fcfaef97cae636db5696c",
+ "request_chars": 10204,
+ "usd": 0.005368,
+ "reply": {
+  "text": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"Matthew 1:16 \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"links\":{\"l1\":\"The row connects Mary with Jesus’ birth, but does not state her line.\",\"l2\":\"NOT LAID\",\"l3\":\"The row says Jesus Christ was made of David’s seed, not that Mary was of that seed.\"},\"l4\":\"The rows connect Mary to Jesus and Jesus to David’s seed, without stating that Mary is of that seed.\"},\"note\":\"NONE\"}]}",
+  "raw": {
+   "id": "chatcmpl-Ez1wzoQPtTTiUZpdNxDolqqZNZ3M5",
+   "object": "chat.completion",
+   "created": 1798214213,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"items\":[{\"num\":1,\"sort\":\"LINE\",\"person\":\"Mary\",\"layers\":{\"l1\":\"Matthew 1:16 \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\"l2\":\"NOT LAID\",\"l3\":\"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"links\":{\"l1\":\"The row connects Mary with Jesus’ birth, but does not state her line.\",\"l2\":\"NOT LAID\",\"l3\":\"The row says Jesus Christ was made of David’s seed, not that Mary was of that seed.\"},\"l4\":\"The rows connect Mary to Jesus and Jesus to David’s seed, without stating that Mary is of that seed.\"},\"note\":\"NONE\"}]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 2498,
+    "completion_tokens": 574,
+    "total_tokens": 3072,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 2495,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 390,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 2498,
+  "completion_tokens": 574,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 390,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez1wzoQPtTTiUZpdNxDolqqZNZ3M5",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "ORDER7_SORT_KEPT_LINES_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 2498,
+   "completion_tokens": 574,
+   "cost_usd": 0,
+   "n": "ORDER7_SORT_KEPT_LINES_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 2498,
+   "o": 574,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez1wzoQPtTTiUZpdNxDolqqZNZ3M5",
+   "elapsed_ms": 7458,
+   "finish_reason": "stop",
+   "reasoning_tokens": 390
+  }
+ }
+}

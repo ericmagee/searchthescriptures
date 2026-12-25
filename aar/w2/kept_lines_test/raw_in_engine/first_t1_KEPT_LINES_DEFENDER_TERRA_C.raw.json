@@ -1,0 +1,79 @@
+{
+ "tag": "first_t1_KEPT_LINES_DEFENDER_TERRA_C",
+ "stage": "KEPT_LINES_DEFENDER_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "769f02f5f7f38a7e9050a7e7bbcca2cc",
+ "request_chars": 219700,
+ "usd": 0.078697,
+ "reply": {
+  "text": "{\n  \"needs\": \"YES\",\n  \"fact\": \"Mary is of David's seed.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"What stands is what I granted: Christ is of David's seed according to the flesh, and has true flesh and blood, born of Mary.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"No, Christ did not have a biological father, for no man begat him.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Matthew 1:16\",\n    \"Luke 1:27\",\n    \"Acts 2:30\"\n  ],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma: noun, genitive, singular, neuter; seed 40, seeds 3, issue 1. CR3 gives: \\\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\\\".\",\n    \"l3\": \"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\" Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"links\": {\n      \"l1\": \"Romans states Christ's connection to David's seed according to the flesh, but does not name Mary as the connection.\",\n      \"l2\": \"The range of sperma includes seed and offspring; it does not itself name the person through whom David's seed reaches Christ.\",\n      \"l3\": \"Matthew gives Jesus' birth of Mary, Luke places Joseph in David's house, and Acts speaks of David's loins; with no man as begetter, the kept lines require the fleshly connection through Mary.\"\n    },\n    \"l4\": \"The kept claims require Mary to be of David's seed, a connection withdrawn in CR4 and not stated by a row.\"\n  }\n}",
+  "raw": {
+   "id": "chatcmpl-Ez1ycksVQ4RzaA9dwZHYjpA4WYmup",
+   "object": "chat.completion",
+   "created": 1798214314,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"needs\": \"YES\",\n  \"fact\": \"Mary is of David's seed.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"What stands is what I granted: Christ is of David's seed according to the flesh, and has true flesh and blood, born of Mary.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"No, Christ did not have a biological father, for no man begat him.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Matthew 1:16\",\n    \"Luke 1:27\",\n    \"Acts 2:30\"\n  ],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma: noun, genitive, singular, neuter; seed 40, seeds 3, issue 1. CR3 gives: \\\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\\\".\",\n    \"l3\": \"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\" Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"links\": {\n      \"l1\": \"Romans states Christ's connection to David's seed according to the flesh, but does not name Mary as the connection.\",\n      \"l2\": \"The range of sperma includes seed and offspring; it does not itself name the person through whom David's seed reaches Christ.\",\n      \"l3\": \"Matthew gives Jesus' birth of Mary, Luke places Joseph in David's house, and Acts speaks of David's loins; with no man as begetter, the kept lines require the fleshly connection through Mary.\"\n    },\n    \"l4\": \"The kept claims require Mary to be of David's seed, a connection withdrawn in CR4 and not stated by a row.\"\n  }\n}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 72912,
+    "completion_tokens": 1157,
+    "total_tokens": 74069,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 72909,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 581,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 72912,
+  "completion_tokens": 1157,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 581,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez1ycksVQ4RzaA9dwZHYjpA4WYmup",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "KEPT_LINES_DEFENDER_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 72912,
+   "completion_tokens": 1157,
+   "cost_usd": 0,
+   "n": "KEPT_LINES_DEFENDER_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 72912,
+   "o": 1157,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez1ycksVQ4RzaA9dwZHYjpA4WYmup",
+   "elapsed_ms": 14238,
+   "finish_reason": "stop",
+   "reasoning_tokens": 581
+  }
+ }
+}

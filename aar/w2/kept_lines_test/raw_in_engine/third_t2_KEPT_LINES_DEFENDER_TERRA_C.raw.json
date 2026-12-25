@@ -1,0 +1,79 @@
+{
+ "tag": "third_t2_KEPT_LINES_DEFENDER_TERRA_C",
+ "stage": "KEPT_LINES_DEFENDER_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "3ce90e7da893d554fa4863aa985cec10",
+ "request_chars": 197502,
+ "usd": 0.071108,
+ "reply": {
+  "text": "{\n  \"needs\": \"YES\",\n  \"fact\": \"Mary is of the seed of David.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I claim no flesh from spirit: the flesh is his through being made of a woman.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I hold the whole row: his flesh is of David's seed.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Matthew 1:16\",\n    \"Matthew 1:20\"\n  ],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\" Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\n    \"links\": {\n      \"l1\": \"The verse gives Christ's fleshly relation to David's seed, but does not name Mary.\",\n      \"l2\": \"The served range renders sperma as seed, seeds or issue; its form does not name the woman through whom the seed came.\",\n      \"l3\": \"The verses say Christ was made of a woman and born of Mary, and name Joseph as son of David, but do not state Mary's descent.\"\n    },\n    \"l4\": \"The kept claims connect David's seed and Christ's flesh through the woman, requiring Mary to be of David's seed.\"\n  }\n}",
+  "raw": {
+   "id": "chatcmpl-Ez231Z5eXi0tahkG6bCio4TY7malk",
+   "object": "chat.completion",
+   "created": 1798214587,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"needs\": \"YES\",\n  \"fact\": \"Mary is of the seed of David.\",\n  \"person\": \"Mary\",\n  \"of\": \"David\",\n  \"statements\": [\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I claim no flesh from spirit: the flesh is his through being made of a woman.\"\n    },\n    {\n      \"round\": \"CR4\",\n      \"words\": \"I hold the whole row: his flesh is of David's seed.\"\n    }\n  ],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Matthew 1:16\",\n    \"Matthew 1:20\"\n  ],\n  \"affirmed\": {\n    \"round\": \"NONE\",\n    \"words\": \"NONE\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\" Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\n    \"links\": {\n      \"l1\": \"The verse gives Christ's fleshly relation to David's seed, but does not name Mary.\",\n      \"l2\": \"The served range renders sperma as seed, seeds or issue; its form does not name the woman through whom the seed came.\",\n      \"l3\": \"The verses say Christ was made of a woman and born of Mary, and name Joseph as son of David, but do not state Mary's descent.\"\n    },\n    \"l4\": \"The kept claims connect David's seed and Christ's flesh through the woman, requiring Mary to be of David's seed.\"\n  }\n}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 64928,
+    "completion_tokens": 1236,
+    "total_tokens": 66164,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 64925,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 696,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 64928,
+  "completion_tokens": 1236,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 696,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez231Z5eXi0tahkG6bCio4TY7malk",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "KEPT_LINES_DEFENDER_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 64928,
+   "completion_tokens": 1236,
+   "cost_usd": 0,
+   "n": "KEPT_LINES_DEFENDER_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 64928,
+   "o": 1236,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez231Z5eXi0tahkG6bCio4TY7malk",
+   "elapsed_ms": 14879,
+   "finish_reason": "stop",
+   "reasoning_tokens": 696
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "tag": "second_t2_KEPT_LINES_CHALLENGER_TERRA_C",
+ "stage": "KEPT_LINES_CHALLENGER_TERRA_C",
+ "model": "gpt-6.1-terra",
+ "engine": "addc76bda2e0c2640c584502dad10004cbe7fa45",
+ "request_md5": "79f2230f778c4aba3b46d1d5c13bb3fb",
+ "request_chars": 222706,
+ "usd": 0.075645,
+ "reply": {
+  "text": "{\n  \"needs\": \"NO\",\n  \"fact\": \"NONE\",\n  \"person\": \"NONE\",\n  \"of\": \"NONE\",\n  \"statements\": [],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Luke 1:42\"\n  ],\n  \"affirmed\": {\n    \"round\": \"DR4\",\n    \"words\": \"Her descent from David is my marked inference from these rows.\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.\",\n    \"l3\": \"Galatians 4:4 \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42 \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\n    \"links\": {\n      \"l1\": \"Romans states that Christ was made of David's seed according to the flesh.\",\n      \"l2\": \"The sheet gives the range of sperma, the word behind “seed” in Romans 1:3.\",\n      \"l3\": \"Galatians says he was made of a woman, and Luke calls him the fruit of Mary's womb.\"\n    },\n    \"l4\": \"NO: DR4 expressly affirms Mary's descent from David as an inference.\"\n  }\n}",
+  "raw": {
+   "id": "chatcmpl-Ez26WZB8k4pWTat91faPoeZeC3r7o",
+   "object": "chat.completion",
+   "created": 1798214804,
+   "model": "gpt-6.1-terra",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"needs\": \"NO\",\n  \"fact\": \"NONE\",\n  \"person\": \"NONE\",\n  \"of\": \"NONE\",\n  \"statements\": [],\n  \"rows\": [\n    \"Romans 1:3\",\n    \"Galatians 4:4\",\n    \"Luke 1:42\"\n  ],\n  \"affirmed\": {\n    \"round\": \"DR4\",\n    \"words\": \"Her descent from David is my marked inference from these rows.\"\n  },\n  \"layers\": {\n    \"l1\": \"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\n    \"l2\": \"G4690 sperma, noun, genitive, singular, neuter: seed 40, seeds 3, issue 1.\",\n    \"l3\": \"Galatians 4:4 \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42 \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\n    \"links\": {\n      \"l1\": \"Romans states that Christ was made of David's seed according to the flesh.\",\n      \"l2\": \"The sheet gives the range of sperma, the word behind “seed” in Romans 1:3.\",\n      \"l3\": \"Galatians says he was made of a woman, and Luke calls him the fruit of Mary's womb.\"\n    },\n    \"l4\": \"NO: DR4 expressly affirms Mary's descent from David as an inference.\"\n  }\n}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 72495,
+    "completion_tokens": 630,
+    "total_tokens": 73125,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 72492,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 253,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 72495,
+  "completion_tokens": 630,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 253,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-Ez26WZB8k4pWTat91faPoeZeC3r7o",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "KEPT_LINES_CHALLENGER_TERRA_C",
+   "seat": "terra-C",
+   "model": "gpt-6.1-terra",
+   "prompt_tokens": 72495,
+   "completion_tokens": 630,
+   "cost_usd": 0,
+   "n": "KEPT_LINES_CHALLENGER_TERRA_C",
+   "k": 0,
+   "m": "gpt-6.1-terra",
+   "f": "openai",
+   "i": 72495,
+   "o": 630,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-Ez26WZB8k4pWTat91faPoeZeC3r7o",
+   "elapsed_ms": 8202,
+   "finish_reason": "stop",
+   "reasoning_tokens": 253
+  }
+ }
+}
