@@ -1,3 +1,4 @@
+import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
   blankLayersLine,
@@ -1826,6 +1827,29 @@ function buildWaveBjSeatOutcome(
   };
 }
 
+function mendedLog(
+  cp: DebateCheckpoint,
+  seatCfg: ModelSeatConfig,
+  role: JudgeSeatOutcome['role'],
+  marks: Parameters<typeof mendedLine>[0],
+  asGiven: string,
+  at: string,
+): EnforcerLogEntry {
+  return {
+    run_token: cp.run_token,
+    seat: seatCfg.seat,
+    seat_role: role === 'panel' || role === 'reserve' ? 'panel' : 'alternate',
+    judge_model: seatCfg.api_model,
+    kind: 'enforcer_check',
+    rule: 'STEP2-VALIDATE',
+    item: 'CLOSING_MARK_MENDED',
+    cure_status: 'RECORD-ONLY',
+    cure_reason: mendedLine(marks),
+    ...cutEnforcerLogReply(asGiven),
+    at,
+  };
+}
+
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`): Pass-1 parse & mechanical Step-2 validation ONLY (`0` retry LLM calls!).
  * Clean pass -> derives & renders; recoverable Step-2/JSON defect -> checkpoints `step2_pending_defects`
@@ -1835,7 +1859,7 @@ export async function parseAndValidateWaveBjPass1(
   cp: DebateCheckpoint,
   seatCfg: ModelSeatConfig,
   role: JudgeSeatOutcome['role'],
-  rawText: string,
+  rawReply: string,
   baseMsgs: Array<{ role: string; content: string }>,
   transports: OrchestratorTransports,
   stageLabel: string,
@@ -1847,16 +1871,24 @@ export async function parseAndValidateWaveBjPass1(
   | { mode: 'wave_bj'; ok: true; outcome: JudgeSeatOutcome; logs: EnforcerLogEntry[] }
   | { mode: 'wave_bj'; ok: false; outcome: JudgeSeatOutcome; reason: string; logs: EnforcerLogEntry[] }
 > {
-  if (isLegacyMockJudgeReply(rawText)) {
+  if (isLegacyMockJudgeReply(rawReply)) {
     return { mode: 'legacy' };
   }
   const t0 = Date.now();
+  // A sheet that falls for a wrong closing mark alone is read mended; what follows, the judge's own thread too, holds that text.
+  const mend = isTruncatedFinishReason(finishReason)
+    ? { text: rawReply, marks: [] }
+    : readWholeSheet(rawReply, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), { noDefaultGradeOnInvalid: true });
+  const rawText = mend.text;
+  const asGiven = mend.marks.length > 0 ? { raw_reply_as_given: rawReply } : {};
   const thread: Array<{ role: string; content: string }> = [
     ...baseMsgs,
     { role: 'assistant', content: rawText },
   ];
   const logs: EnforcerLogEntry[] = [];
   const nowIso = new Date().toISOString();
+
+  if (mend.marks.length > 0) logs.push(mendedLog(cp, seatCfg, role, mend.marks, rawReply, nowIso));
 
   // WALL-17400 #4(d) + WALL-17395 #1(a)-(b): cut-reply guard. A truncated Pass-1 reply
   // (`length`/`max_tokens`/`max_output_tokens`/`incomplete`) is refused as a PENDING DEFECT
@@ -2000,7 +2032,7 @@ export async function parseAndValidateWaveBjPass1(
       })
     : {
         valid: false,
-        defects: [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON' }],
+        defects: [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: unreadableSheetReason(rawText, 'Malformed VerdictLedger JSON') }],
         engine_faults: [] as string[],
       };
 
@@ -2156,7 +2188,7 @@ export async function parseAndValidateWaveBjPass1(
       mode: 'wave_bj',
       ok: true,
       logs,
-      outcome: buildWaveBjSeatOutcome(cp, seatCfg, role, ledger, thread, finishReason, stmtMeta),
+      outcome: { ...buildWaveBjSeatOutcome(cp, seatCfg, role, ledger, thread, finishReason, stmtMeta), ...asGiven },
     };
   }
 
@@ -2204,6 +2236,7 @@ export async function parseAndValidateWaveBjPass1(
       derived_outcome: null,
       step2_pending_defects: validation.defects,
       conversation_messages: thread,
+      ...asGiven,
       ...(pass1Statement !== null ? { judge_statement: pass1Statement } : {}),
     },
   };
@@ -2451,6 +2484,22 @@ function carryCall1Fields(
   };
 }
 
+/** The replies of a judge that lost its seat, whole and as given, kept with the debate (Wall 18698 B 3, 18700 A). */
+function withRemovedReplies(cp: DebateCheckpoint, stage: string, removed: Array<JudgeSeatOutcome | null>): Pick<DebateCheckpoint, 'removed_judge_replies'> {
+  const more = removed
+    .filter((j): j is JudgeSeatOutcome => Boolean(j?.removed && (j.raw_text || j.step2_retry_raw_text)))
+    .map(j => ({
+      seat: j.seat,
+      model: j.api_model,
+      stage,
+      reason: j.removed_reason || '',
+      first_reply: j.raw_reply_as_given || j.raw_text || '',
+      last_reply: j.retry_reply_as_given || j.step2_retry_raw_text || null,
+      at: new Date().toISOString(),
+    }));
+  return more.length > 0 ? { removed_judge_replies: [...(cp.removed_judge_replies || []), ...more] } : {};
+}
+
 /**
  * Wave BJ Hotfix 1 (`v0.73.1`): executes 1 bounded Step-2 retry in its OWN fresh `720s` step
  * for any seat with `step2_pending_defects`, preserving `step2_retry_raw_text`, `call_costs`, and `enforcer_log`.
@@ -2521,6 +2570,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       let retryFinishReason: string | null = null;
       let retryTruncatedReason: string | null = null;
       let retryCallFailed = false;
+      let retryAsGivenKept: { raw_reply_as_given?: string; retry_reply_as_given?: string } = j.raw_reply_as_given ? { raw_reply_as_given: j.raw_reply_as_given } : {};
       let ledger: VerdictLedger | null = null;
       let defects: LedgerDefect[] = [];
       let engineFaults: string[] = [];
@@ -2548,9 +2598,16 @@ export async function runWaveBjStep2RetryInFreshStep(
           ledger = null;
           defects = [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS', reason: retryTruncatedReason }];
         } else {
-        let parsedRetry = parseJudgeLedgerJson(retryRaw, checklist, {
+        const retryAsGiven = retryRaw;
+        const mend = readWholeSheet(retryRaw, checklist, {
           noDefaultGradeOnInvalid: dashCfg.violationStatementsEnabled || unfinishedSheetOn,
         });
+        let parsedRetry = mend.ledger;
+        if (mend.marks.length > 0) {
+          retryRaw = mend.text;
+          retryAsGivenKept = { ...retryAsGivenKept, retry_reply_as_given: retryAsGiven };
+          logs.push(mendedLog(cp, seatCfg, j.role, mend.marks, retryAsGiven, new Date().toISOString()));
+        }
         // B-6c & B-7a (Draft 11 V3 / Part Three #21): ALWAYS merge partial/full retry replies onto the
         // judge's prior readable ledger per-item so (a) partial Call-2 A4 replies NEVER wipe answer_checks,
         // collisions, or untouched links, and (b) any UNREADABLE/omitted item leaves the judge's earlier
@@ -2620,7 +2677,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             })
           : {
               valid: false,
-              defects: [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: 'Malformed VerdictLedger JSON on Step 2 retry' }],
+              defects: [{ item_id: 'LEDGER', code: 'MISSING_FOUR_PARTS' as const, reason: unreadableSheetReason(retryRaw, 'Malformed VerdictLedger JSON on Step 2 retry') }],
               engine_faults: [] as string[],
             };
         defects = [...val.defects];
@@ -2803,7 +2860,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             finalThread,
             retryFinishReason || j.finish_reason,
           );
-          return preservePhase2OutcomeFields({ ...built, step2_retry_raw_text: retryRaw });
+          return preservePhase2OutcomeFields({ ...built, step2_retry_raw_text: retryRaw, ...retryAsGivenKept });
         }
         const priorStmt =
           cp.bad_testimony_dashboard?.phase2_sealed_statements?.[seatCfg.seat] ??
@@ -2869,7 +2926,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           retryFinishReason || j.finish_reason,
           stmtMeta,
         );
-        return preservePhase2OutcomeFields({ ...built, step2_retry_raw_text: retryRaw });
+        return preservePhase2OutcomeFields({ ...built, step2_retry_raw_text: retryRaw, ...retryAsGivenKept });
       }
 
       // Draft 11 V3 / Part Three #21: when `violationStatementsEnabled=true` and the judge's sheet
@@ -3013,6 +3070,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         ...j,
         raw_text: j.raw_text,
         step2_retry_raw_text: retryRaw || null,
+        ...retryAsGivenKept,
         finish_reason: retryFinishReason || j.finish_reason || null,
         verdict_tag: 'UNPARSED',
         framework_verdict: 'UNPARSED',
@@ -13025,6 +13083,7 @@ export async function stagePanelCuring(
         return {
           ...cp,
           ...curingDashPatch,
+          ...withRemovedReplies(cp, 'PANEL_CURING', step2.updatedOutcomes),
           panel_judgments: cleanSeats,
           call_costs: mergedCosts,
           enforcer_log: mergedLogs,

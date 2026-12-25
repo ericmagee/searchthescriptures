@@ -1290,3 +1290,58 @@ test('P100-W2: a seated spare whose layers send-back is done goes to its second 
   assert.equal(stages.filter(s => s.endsWith('_V2')).length, 0, 'the statement step must not run after the layers send-back');
   assert.ok(stages.some(s => s.includes('SECOND')), `second judging must be called: ${stages.join(', ')}`);
 });
+
+test('P100-W3: one closing mark too many costs no judge its seat; a sheet that stays unreadable goes back with the place, and both replies are kept (Wall 18698)', async () => {
+  const names = ['JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED', 'JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED'];
+  const was = names.map(n => process.env[n]);
+  names.forEach(n => (process.env[n] = 'true'));
+  try {
+    const whole = JSON.stringify(makeCleanLedgerObjectLinks());
+    const at = whole.indexOf('}],"answer_checks"');
+    assert.ok(at > 0);
+    const surplus = `${whole.slice(0, at)}}${whole.slice(at)}`;
+    const broken = whole.replace('"side":"DEFENDER",', '"side":"DEFENDER"');
+    const seatCfg = { seat: 'meta', fam: 'meta', api_model: 'meta-muse-spark-1.3', active: true };
+    const cp = makeTestCheckpoint([], { judgesLayersEnabled: true });
+    cp.canonical_checklist = {
+      defender_links: [
+        { id: 'D1', side: 'DEFENDER', num: 1, is_keystone: false, claim: 'a' },
+        { id: 'D2', side: 'DEFENDER', num: 2, is_keystone: true, claim: 'b' },
+      ],
+      challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, is_keystone: false, claim: 'c' }],
+      pressed_verses: [{ id: 'V1', side: 'DEFENDER', verse: 'Luke 1:34', round: 'CR2' }],
+      collisions: [{ id: 'P1', def_link: 'D1', chal_link: null, point: 'Luke 1:34' }],
+    };
+    const base = [{ role: 'user', content: 'Judge user prompt' }];
+    const asked: string[] = [];
+    const answer = (text: string) => makeMockTransports(req => (asked.push(String(req.messages[req.messages.length - 1].content)), text));
+
+    const read = await parseAndValidateWaveBjPass1(cp, seatCfg, 'panel', surplus, base, answer(''), 'PANEL_JUDGING', 'stop');
+    assert.equal(read.mode, 'wave_bj');
+    if (read.mode !== 'wave_bj') return;
+    assert.equal(read.outcome.verdict_tag, 'HELD');
+    assert.equal(read.outcome.raw_reply_as_given, surplus);
+    assert.equal(read.outcome.raw_text.includes(surplus), false);
+    const line = read.logs.find(l => l.item === 'CLOSING_MARK_MENDED');
+    assert.ok(line?.cure_reason?.startsWith('CLOSING MARK MENDED BY CODE: } TAKEN OUT at links, item C1'), line?.cure_reason);
+
+    const cut = await parseAndValidateWaveBjPass1(cp, seatCfg, 'panel', surplus, base, answer(''), 'PANEL_JUDGING', 'length');
+    assert.equal(cut.mode === 'wave_bj' && cut.outcome.verdict_ledger, null, 'a cut reply is not mended');
+
+    const first = await parseAndValidateWaveBjPass1(cp, seatCfg, 'panel', broken, base, answer(''), 'PANEL_JUDGING', 'stop');
+    assert.ok(first.mode === 'wave_bj' && first.outcome.step2_pending_defects?.length);
+    if (first.mode !== 'wave_bj') return;
+    const curing = { ...cp, panel_judgments: [first.outcome], stage_cursor: 'PANEL_CURING' as const };
+    curing.seats!.alternates = [{ seat: 'spare', fam: 'openai', api_model: 'gpt-6.1-sol', active: true }];
+    const mended = await stagePanelCuring(curing, answer(surplus));
+    assert.ok(asked[0].includes('The first fault is in "links", item D1'), asked[0].slice(0, 900));
+    assert.equal(mended.panel_judgments[0]?.retry_reply_as_given, surplus);
+    assert.equal(mended.removed_judge_replies, undefined);
+
+    const lost = await stagePanelCuring({ ...curing, panel_judgments: [first.outcome] }, answer(broken));
+    assert.equal(lost.stage_cursor, 'PANEL_RESERVE_SUB');
+    assert.deepEqual(lost.removed_judge_replies?.map(r => [r.seat, r.first_reply, r.last_reply]), [['meta', broken, broken]]);
+  } finally {
+    names.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i])));
+  }
+});

@@ -416,6 +416,9 @@ export interface JudgeSeatOutcome {
   /** Wave BJ Hotfix 1 (`v0.73.1`): decoupled Step-2 defects pending retry in a fresh `720s` step + preserved retry raw text. */
   step2_pending_defects?: LedgerDefect[] | null;
   step2_retry_raw_text?: string | null;
+  /** The whole reply as the judge gave it, where code set a closing mark right (Wall 18700 A). */
+  raw_reply_as_given?: string;
+  retry_reply_as_given?: string;
   /** Step 2 (`WALL-16719` / `WALL-16732`): Phase I Statement parsed & retried independently (never disqualifies or alters grades). */
   judge_statement?: JudgeStatementEntry[] | null;
   statement_defects?: StatementDefect[] | null;
@@ -731,6 +734,8 @@ export interface DebateCheckpoint {
   early_alternate?: EarlyAlternateRecord | null;
   judge_contradiction_confirmed?: Array<Record<string, unknown>>;
   panel_judgments: JudgeSeatOutcome[];
+  /** Every whole reply of a judge that lost its seat over its sheet (Wall 18698 B 3). */
+  removed_judge_replies?: Array<{ seat: string; model: string; stage: string; reason: string; first_reply: string; last_reply: string | null; at: string }>;
   pending_panel_sub?: PendingPanelSub | null;
   pending_sendback_results?: PendingSendbackSeatResult[] | null;
   pending_late_gate?: PendingLateGateSeat[] | null;

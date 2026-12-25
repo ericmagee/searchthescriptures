@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { firstFault, mendClosingMarks, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
+
+const layers = { l1: 'Genesis 4:1 "And Adam knew }}] his wife"', l2: 'knew (H3045) "to {know"', l3: 'Genesis 4:17', links: { l1: 'a', l2: 'b', l3: 'c' }, l4: 'd' };
+const linksLast = { l1: 'v', l2: 'w', l3: 'x', l4: 'd', links: { l1: 'a', l2: 'b', l3: 'c' } };
+const SHEET = {
+  concede_answers: [{ id: 'D5', answer: 'OVERRIDE', lines: [1], fact: 'f', ground: 'ROW', shown: [{ row: 'Genesis 4:1', words: 'knew', link: 'g' }], layers: linksLast }],
+  statement_answers: [{ side: 'DEFENDER', point: 'STRONGEST', id: 'D1', grade: 'STANDS', layers }],
+  links: [{ id: 'D1', side: 'DEFENDER', status: 'STANDS', reason: 'r', layers }, { id: 'C1', side: 'CHALLENGER', status: 'CONCEDED', layers }],
+  answer_checks: [{ id: 'V1', side: 'DEFENDER', verse: 'Genesis 4:1', grade: 'MISSES', layers }],
+  collisions: [{ id: 'P1', def_link: 'D1', chal_link: null, verse: 'Genesis 4:1', layers, grade: 'STANDS', reason: 'r' }],
+};
+const CHECKLIST = {
+  defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, is_keystone: true, claim: 'a' }],
+  challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, is_keystone: true, claim: 'b' }],
+  pressed_verses: [{ id: 'V1', side: 'DEFENDER', verse: 'Genesis 4:1', round: 'DR2' }],
+  collisions: [{ id: 'P1', def_link: 'D1', chal_link: null, point: 'Genesis 4:1' }],
+} as never;
+const TEXT = JSON.stringify(SHEET);
+const same = (t: string | undefined) => assert.deepEqual(JSON.parse(String(t)), SHEET);
+/** Every closing mark of the sheet that is not inside a quote. */
+const places = (): number[] => {
+  const ends: Array<{ end: number; mark: boolean; item: number }> = [];
+  assert.equal(firstFault(TEXT, ends), null);
+  return ends.filter(e => e.mark).map(e => e.end - 1);
+};
+function withSwitches<T>(on: boolean, fn: () => T): T {
+  const names = ['JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED', 'JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED'];
+  const was = names.map(n => process.env[n]);
+  names.forEach(n => (on ? (process.env[n] = 'true') : delete process.env[n]));
+  try { return fn(); } finally { names.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i]))); }
+}
+
+test('SM-1: one mark too many, one missing or one of the wrong kind, at every place, gives the same sheet back or none', () => {
+  for (const p of places()) {
+    const c = TEXT[p];
+    for (const bad of [TEXT.slice(0, p) + c + TEXT.slice(p), TEXT.slice(0, p) + TEXT.slice(p + 1), TEXT.slice(0, p) + (c === '}' ? ']' : '}') + TEXT.slice(p + 1)]) {
+      const m = mendClosingMarks(bad);
+      if (m) same(m.text);
+    }
+  }
+  const p = TEXT.indexOf('}],"statement_answers"');
+  const spark = mendClosingMarks(`${TEXT.slice(0, p)}}${TEXT.slice(p)}`);
+  same(spark?.text);
+  assert.deepEqual([spark!.marks.length, spark!.marks[0].change, spark!.marks[0].mark, spark!.marks[0].list, spark!.marks[0].item], [1, 'TAKEN OUT', '}', 'concede_answers', 'D5']);
+});
+
+test('SM-2: two mendings that read whole with different content: neither is used', () => {
+  // The lost mark can stand after the 1 or after the 2: [[1],[2]] or [[1,[2]]].
+  assert.equal(mendClosingMarks('{"concede_answers":[{"id":"D5","lines":[[1,[2]]}],"links":[]}'), null);
+});
+
+test('SM-3: a fault that is no closing mark, and a sheet with an item left out, are not mended; without the switch nothing is', () => {
+  const p = TEXT.indexOf('}],"statement_answers"');
+  const bad = `${TEXT.slice(0, p)}}${TEXT.slice(p)}`;
+  withSwitches(true, () => {
+    assert.equal(readWholeSheet(bad, CHECKLIST).marks.length, 1);
+    assert.equal(readWholeSheet(`\`\`\`json\n${bad}\n\`\`\``, CHECKLIST).ledger?.links.length, 2);
+    assert.equal(readWholeSheet(TEXT, CHECKLIST).text, TEXT);
+    assert.equal(readWholeSheet(bad.replace('"id":"C1",', ''), CHECKLIST).ledger, null, 'no number on an item');
+    const short = JSON.stringify({ ...SHEET, answer_checks: [] });
+    const q = short.indexOf('}],"statement_answers"');
+    assert.equal(readWholeSheet(`${short.slice(0, q)}}${short.slice(q)}`, CHECKLIST).ledger, null, 'an item without a grade');
+    assert.equal(mendClosingMarks(TEXT.replace('"id":"D1",', '"id":"D1"')), null, 'a comma left out');
+    assert.equal(mendClosingMarks(TEXT.replace('"reason":"r"', '"reason":"r"r"')), null, 'a mark inside the words');
+  });
+  withSwitches(false, () => assert.equal(readWholeSheet(bad, CHECKLIST).ledger, null));
+});
+
+test('SM-4: the send-back names the list, the item and the ten characters before the fault', () => {
+  const at = TEXT.indexOf(',"status":"CONCEDED"');
+  const bad = `${TEXT.slice(0, at)}${TEXT.slice(at + 1)}`;
+  withSwitches(true, () => {
+    const why = unreadableSheetReason(bad, 'BEFORE');
+    assert.ok(why.includes('"links", item C1') && why.endsWith(bad.slice(at - 10, at)), why);
+  });
+  withSwitches(false, () => assert.equal(unreadableSheetReason(bad, 'BEFORE'), 'BEFORE'));
+});

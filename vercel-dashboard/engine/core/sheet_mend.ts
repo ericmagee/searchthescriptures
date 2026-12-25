@@ -1,0 +1,209 @@
+/**
+ * A judge's whole sheet that falls for one wrong closing mark (Wall 18698 B, 18699 A, 18700 A). On 12-25 Spark 1.3 lost
+ * its seat because one `}` too many stood after its first concede answer, in the first reply and again in the second.
+ *
+ * Code takes out or adds closing marks only, `}` and `]`, never inside a quote, and only near the fault. The mended sheet
+ * is used only if one content alone comes out, every key stands where the form has it, and every checklist item is graded.
+ * In every other case the judge is asked, and the send-back names the place.
+ */
+import { findUngradedChecklistItems, parseJudgeLedgerJson } from './verdict_ledger.ts';
+import type { CanonicalChecklist, ParseJudgeLedgerOptions, VerdictLedger } from './verdict_ledger.ts';
+
+type Env = Record<string, string | undefined>;
+const isOn = (name: string): boolean =>
+  /^(?:1|true|yes|on)$/i.test(String(((globalThis as { process?: { env?: Env } }).process?.env || {})[name] ?? '').trim());
+export const sheetMendEnabled = (): boolean => isOn('JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED');
+export const faultPlaceNamedEnabled = (): boolean => isOn('JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED');
+
+const LISTS = ['concede_answers', 'statement_answers', 'violation_answers', 'links', 'answer_checks', 'collisions', 'statement', 'dashboard_acknowledgment'];
+/** The keys of a row under `shown`, the one list of objects that an item holds. */
+const SHOWN = ['row', 'words', 'link'];
+const LAYER = /^l[1-4]$/;
+const MOST_MARKS = 2;
+/** About three seconds on the longest stored sheet; past it the judge is asked. */
+const MOST_READINGS = 1500;
+
+export interface SheetFault {
+  /** SYNTAX: no JSON here. PLACE: JSON, but a key stands where the form of the sheet does not have it. */
+  kind: 'SYNTAX' | 'PLACE';
+  pos: number;
+  list: string | null;
+  item: string | null;
+  /** Where the item that holds the fault, or the last one before it, begins. */
+  from: number;
+}
+
+type Kind = 'ROOT' | 'LIST' | 'ITEM' | 'LAYERS' | 'LINKS' | 'OTHER';
+interface Frame { open: '{' | '['; kind: Kind; wants: 'KEY' | 'COLON' | 'VALUE' | 'NEXT'; key: string; keys: Set<string>; empty: boolean }
+
+const STRING = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
+const PLAIN = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
+
+function keyFits(f: Frame, key: string): boolean {
+  if (f.keys.has(key)) return false;
+  if (f.kind === 'ROOT') return LISTS.includes(key);
+  if (f.kind === 'LAYERS') return LAYER.test(key) || key === 'links';
+  if (f.kind === 'LINKS') return /^l[1-3]$/.test(key);
+  if (f.kind === 'OTHER') return SHOWN.includes(key);
+  return !LAYER.test(key) && !LISTS.includes(key) && !SHOWN.slice(0, 1).includes(key);
+}
+
+/** The first fault of a sheet, or null. `ends` collects where each value and closing mark near the fault ends. */
+export function firstFault(text: string, ends?: Array<{ end: number; mark: boolean; item: number }>): SheetFault | null {
+  const stack: Frame[] = [];
+  let i = 0;
+  let list: string | null = null;
+  let item: string | null = null;
+  let from = 0;
+  let done = false;
+  const fault = (kind: SheetFault['kind'], pos: number): SheetFault => ({ kind, pos, list, item, from });
+  const valueEnded = (end: number, mark: boolean): void => {
+    ends?.push({ end, mark, item: from });
+    if (stack.length === 0) done = true;
+    else stack[stack.length - 1].wants = 'NEXT';
+  };
+  for (;;) {
+    while (i < text.length && /\s/.test(text[i])) i++;
+    if (i >= text.length) return done ? null : fault('SYNTAX', i);
+    if (done) return fault('SYNTAX', i);
+    const c = text[i];
+    const f = stack[stack.length - 1];
+    if (c === '}' || c === ']') {
+      const fits = f && f.open === (c === '}' ? '{' : '[') && (f.wants === 'NEXT' || (f.empty && f.wants === (c === '}' ? 'KEY' : 'VALUE')));
+      if (!fits) return fault('SYNTAX', i);
+      if (f.kind === 'ITEM' && !['id', 'num', 'point'].some(k => f.keys.has(k))) return fault('PLACE', i);
+      stack.pop();
+      i++;
+      valueEnded(i, true);
+      continue;
+    }
+    if (f?.wants === 'NEXT') {
+      if (c !== ',') return fault('SYNTAX', i);
+      f.wants = f.open === '{' ? 'KEY' : 'VALUE';
+      f.empty = false;
+      i++;
+      continue;
+    }
+    if (f?.wants === 'COLON') {
+      if (c !== ':') return fault('SYNTAX', i);
+      f.wants = 'VALUE';
+      i++;
+      continue;
+    }
+    if (f?.wants === 'KEY') {
+      STRING.lastIndex = i;
+      const m = STRING.exec(text);
+      if (!m) return fault('SYNTAX', i);
+      const key = JSON.parse(m[0]) as string;
+      if (!keyFits(f, key)) return fault('PLACE', i);
+      f.keys.add(key);
+      f.key = key;
+      f.empty = false;
+      f.wants = 'COLON';
+      i += m[0].length;
+      if (f.kind === 'ROOT') [list, item] = [key, null];
+      continue;
+    }
+    // A value.
+    const outer = f?.kind;
+    if (outer === 'ROOT' && c !== '[') return fault('SYNTAX', i);
+    if (outer === 'LIST' && c !== '{') return fault('SYNTAX', i);
+    if (c === '{' || c === '[') {
+      const kind: Kind = !f ? 'ROOT' : outer === 'ROOT' ? 'LIST' : outer === 'LIST' ? 'ITEM'
+        : outer === 'ITEM' && f.key === 'layers' && c === '{' ? 'LAYERS' : outer === 'LAYERS' && f.key === 'links' && c === '{' ? 'LINKS' : 'OTHER';
+      if (!f && c !== '{') return fault('SYNTAX', i);
+      if (kind === 'ITEM') [from, item] = [i, null];
+      if (f) f.empty = false;
+      stack.push({ open: c, kind, wants: c === '{' ? 'KEY' : 'VALUE', key: '', keys: new Set(), empty: true });
+      i++;
+      continue;
+    }
+    const re = c === '"' ? STRING : PLAIN;
+    re.lastIndex = i;
+    const m = re.exec(text);
+    if (!m || !f) return fault('SYNTAX', i);
+    if (outer === 'ITEM' && /^(?:id|num)$/.test(f.key)) item = m[0].replace(/"/g, '');
+    f.empty = false;
+    i += m[0].length;
+    valueEnded(i, false);
+  }
+}
+
+export interface MarkMended { change: 'TAKEN OUT' | 'ADDED'; mark: '}' | ']'; list: string | null; item: string | null; after: string }
+
+const tenBefore = (text: string, pos: number): string => text.slice(Math.max(0, pos - 10), pos);
+
+/** The sheet with its closing marks set right, or null where no mending, or more than one, reads whole. */
+export function mendClosingMarks(text: string): { text: string; marks: MarkMended[] } | null {
+  let states: Array<{ text: string; marks: MarkMended[] }> = [{ text, marks: [] }];
+  let readings = 0;
+  for (let n = 0; n < MOST_MARKS && states.length > 0; n++) {
+    const whole = new Map<string, { text: string; marks: MarkMended[] }>();
+    const next = new Map<string, { text: string; marks: MarkMended[] }>();
+    for (const s of states) {
+      const ends: Array<{ end: number; mark: boolean; item: number }> = [];
+      const f = firstFault(s.text, ends);
+      if (!f) return null;
+      const where = { list: f.list, item: f.item };
+      const near = ends.filter(e => e.end > f.from);
+      const tries: Array<{ text: string; mark: MarkMended }> = [];
+      const out = [...near.filter(e => e.mark).map(e => e.end - 1), ...(/[}\]]/.test(s.text[f.pos] || '') ? [f.pos] : [])];
+      for (const p of out) {
+        tries.push({ text: s.text.slice(0, p) + s.text.slice(p + 1), mark: { change: 'TAKEN OUT', mark: s.text[p] as '}', ...where, after: tenBefore(s.text, p) } });
+      }
+      for (const { end } of near) {
+        for (const mark of ['}', ']'] as const) {
+          tries.push({ text: s.text.slice(0, end) + mark + s.text.slice(end), mark: { change: 'ADDED', mark, ...where, after: tenBefore(s.text, end) } });
+        }
+      }
+      for (const t of tries) {
+        if (++readings > MOST_READINGS) return null;
+        const left = firstFault(t.text);
+        const made = { text: t.text, marks: [...s.marks, t.mark] };
+        if (!left) whole.set(JSON.stringify(JSON.parse(t.text)), made);
+        else if (left.kind === 'SYNTAX') next.set(t.text, made);
+      }
+    }
+    if (whole.size > 0) return whole.size === 1 ? [...whole.values()][0] : null;
+    states = [...next.values()];
+  }
+  return null;
+}
+
+/** The JSON of a reply, cut out as `parseJudgeLedgerJson` cuts it. */
+function sheetBody(raw: string): string | null {
+  let s = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) s = fence[1].trim();
+  const a = s.indexOf('{');
+  const b = s.lastIndexOf('}');
+  return a < 0 || b <= a ? null : s.slice(a, b + 1);
+}
+
+/** The whole sheet of a reply: as given, or mended (then `text` is the mended sheet), or null. */
+export function readWholeSheet(
+  raw: string,
+  checklist: CanonicalChecklist | null | undefined,
+  opts?: ParseJudgeLedgerOptions,
+): { ledger: VerdictLedger | null; text: string; marks: MarkMended[] } {
+  const ledger = parseJudgeLedgerJson(raw, checklist, opts);
+  const asGiven = { ledger, text: raw, marks: [] };
+  if (ledger || !checklist || !sheetMendEnabled()) return asGiven;
+  const body = sheetBody(raw);
+  const mended = body && mendClosingMarks(body);
+  if (!mended) return asGiven;
+  const read = parseJudgeLedgerJson(mended.text, checklist, opts);
+  if (!read || findUngradedChecklistItems(read, checklist).length > 0) return asGiven;
+  return { ledger: read, text: mended.text, marks: mended.marks };
+}
+
+export const mendedLine = (marks: MarkMended[]): string =>
+  `CLOSING MARK MENDED BY CODE: ${marks.map(m => `${m.mark} ${m.change} at ${m.list ?? 'the sheet'}${m.item ? `, item ${m.item}` : ''}, after ${m.after}`).join(' ; ')}`;
+
+/** What the send-back says of a sheet that cannot be read: the place, or the words as before. */
+export function unreadableSheetReason(raw: string, before: string): string {
+  const body = faultPlaceNamedEnabled() ? sheetBody(raw) : null;
+  const f = body ? firstFault(body) : null;
+  if (!body || !f) return before;
+  return `Your sheet could not be read as JSON. The first fault is in "${f.list ?? 'the sheet'}"${f.item ? `, item ${f.item}` : ''}, directly after these characters: ${tenBefore(body, f.pos)}`;
+}

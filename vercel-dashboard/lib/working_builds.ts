@@ -18,6 +18,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'SECOND_READER_SHOWN_LINE_ENABLED',
   // An OVERRIDE of a keystone concede is held against its own entered lines alone.
   'OVERRIDE_HELD_TO_ENTERED_LINES_ENABLED',
+  // A judge's whole sheet with a wrong closing mark is read mended, where one content alone comes out; never a word or a grade.
+  'JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED',
+  // A sheet that cannot be read goes back with the place of the fault.
+  'JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED',
   // A link entered conceded and graded CONCEDED is no violation, whatever fault the judge named in it.
   'ENTERED_CONCEDE_SETTLES_FAULT_ENABLED',
   // A keystone entry also names, for information, the later line in which that side withdrew its words.
