@@ -132,6 +132,12 @@ const FULL_LUKE_1_34 =
 const FULL_MATT_1_25 =
   'Matthew 1:25 "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."';
 
+/** Two layers of the side's own words, as a judge names them since data integrity is asked for. */
+const restsOn = (l1: string, l3: string) => [
+  { tag: 'L1', words: l1, leads_to: 'These words lead to the claim of the link.' },
+  { tag: 'L3', words: l3, leads_to: 'These words bear the same claim out.' },
+];
+
 function makeCleanLedgerObjectLinks(): VerdictLedger {
   return {
     links: [
@@ -139,6 +145,7 @@ function makeCleanLedgerObjectLinks(): VerdictLedger {
         id: 'D1',
         side: 'DEFENDER',
         status: 'STANDS',
+        rests_on: restsOn('before they came together', 'found with child'),
         layers: {
           l1: FULL_MATT_1_18,
           l2: 'synerchomai (G4905) -- come together',
@@ -157,6 +164,7 @@ function makeCleanLedgerObjectLinks(): VerdictLedger {
         status: 'STANDS',
         is_keystone: true,
         reason: 'Romans 1:3 and Hebrews 7:14 remain open.',
+        rests_on: restsOn('seed of David', 'according to the flesh'),
         layers: {
           l1: FULL_ROM_1_3,
           l2: 'NOT LAID',
@@ -172,6 +180,7 @@ function makeCleanLedgerObjectLinks(): VerdictLedger {
         id: 'C1',
         side: 'CHALLENGER',
         status: 'STANDS',
+        rests_on: restsOn('How shall this be', 'I know not a man'),
         layers: {
           l1: FULL_LUKE_1_34,
           l2: 'NOT LAID',

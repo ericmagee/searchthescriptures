@@ -17,10 +17,14 @@ import {
 } from '../core/panel_pipeline.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import { commit12GroundADraft5Enabled } from '../prompts/panel_prompts.ts';
+import { dataIntegrityEnabled, integrityWords } from '../core/data_integrity.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
+
+/** The reader guide says of the layers what the judges were told. */
+const reportWords = (t: string): string => (dataIntegrityEnabled() ? integrityWords(t) : t);
 
 export interface FormatDebateMarkdownOptions {
   modelPrices?: Array<Record<string, unknown>> | null;
@@ -830,7 +834,7 @@ export function formatDebateMarkdown(
       '- **[L1] The KJV verse:** the verse itself, quoted whole and exact from the 1611 KJV.',
       '- **[L2] Source language:** the original Hebrew or Greek word behind the English.',
       '- **[L3] Cross-reference:** what the rest of scripture says.',
-      `- **[L4] Inference:** ${CHAPTER2_LAYER4_RULE_VERBATIM}`,
+      reportWords(`- **[L4] Inference:** ${CHAPTER2_LAYER4_RULE_VERBATIM}`),
     ].join('\n'),
     '**How the case is judged.** To win, the challenger must collapse the defender\'s chain, the linked argument the defender builds for the topic. Defeating one isolated verse or term does not collapse the chain. A link fails when the other side shows from the text that the link cannot agree with the meaning of a verse pressed against it (with its layers) and its side shows no fit, or when the link is left without footing, conceded, or narrowed past the second valid narrowing. One failed non-keystone link leaves a side PROP-DEPENDENT (and the defender still wins if its keystone stands); a side\'s chain collapses only when 2 or more links fail, or when its keystone fails or is conceded. No one verse need state the contrary.',
     '**The link round and close rounds.** The challenger ends its second round ([DR2]), and the defender ends its link round ([CR3]), by listing up to six of the other side\'s inferences that it says have no footing. Each side then answers every item on the list against it in Round 3 ([CR3] for Defender, [DR3] for Challenger), showing the verses and layers it rests on or conceding that it has no footing. Round 4 gives each side a close ([CR4] for Defender, [DR4] for Challenger): no new verses may be introduced in Close (any verse not already cited in Rounds 1 to 3 is marked NEW IN CLOSE and is not counted), and the Defender\'s close answers witnesses still pressed against its chain without grading or pressing Challenger links.',
@@ -844,9 +848,11 @@ export function formatDebateMarkdown(
     '**One rulebook.** Every panel judge applies these same rules, and each adverse or contested ruling is checked against the 1611 KJV and the debate record.',
     '**What else decides a link.**',
     [
-      commit12GroundADraft5Enabled()
-        ? `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.`
-        : '- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when it asserts a conclusion with no layer footing or fewer than two lower layers exhibited, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.',
+      reportWords(
+        commit12GroundADraft5Enabled()
+          ? `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.`
+          : '- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when it asserts a conclusion with no layer footing or fewer than two lower layers exhibited, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.',
+      ),
       '- **CONCEDED.** A link is graded CONCEDED when that side explicitly surrenders the link, replaces its Round 1 claim with a different claim under the same link number, or enters its own grant of a fact that a Round 1 position sentence of that link needs with no kept words carrying it.',
       '- **NARROWING vs. REWRITE.** A narrowing touches at most one Round 1 position sentence of a link (a dropped Round 1 step counts as a changed sentence) and is NARROWED_SPARED only when the kept words by themselves still carry that touched sentence. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is graded CONCEDED. Up to two valid narrowings are spared; each narrowing after the second counts as a failed link.',
       '- **VERSE CITATION (whole-verse rule).** A verse counts as evidence, footing, a witness, or an answer only when its book, chapter, and verse are stated and the exact 1611 KJV wording is written whole. Paraphrased, misquoted, or unreferenced text does not count.',

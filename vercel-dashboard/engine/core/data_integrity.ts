@@ -16,12 +16,18 @@ export function dataIntegrityEnabled(env?: Record<string, string | undefined>): 
   return fourLayersRequired(e) && /^(?:1|true|yes|on)$/i.test(String(e.LAYERS_DATA_INTEGRITY_ENABLED ?? '').trim());
 }
 
+/** Wall 18497 A 3, 18500 item 4: the record holds no original word for the Apocrypha. */
+export const NO_L2_FOR_APOCRYPHA =
+  'Where the [L1] is an Apocrypha verse, no [L2] is asked for, since the record holds no original word there.';
+
 /** C 1: ground (a) for UNFOOTED_L4, both sides alike. */
 export const INTEGRITY_GROUND_A =
-  "(a) the [L4] fails one of two tests. STRUCTURE: [L1], [L2] and [L3] are all given for it, in the block that states it, in another block of the same side for that link (its section, or an ANSWER that names the link), or in the block its PROVEN IN names. INTEGRITY: at least two of them support it. A layer supports the [L4] when its quoted words, by the link that side shows from them, lead to it. A layer whose words do not bear on the [L4] is not counted: quote those words in `reason` and say what they do support. An [L4] that two layers support stands, though no row states it. The book's rule: \"Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.\"; or";
+  "(a) the [L4] fails one of two tests. STRUCTURE: [L1], [L2] and [L3] are all given for it, in the block that states it, in another block of the same side for that link (its section, or an ANSWER that names the link), or in the block its PROVEN IN names. " +
+  NO_L2_FOR_APOCRYPHA +
+  " INTEGRITY: at least two of them support it. A layer supports the [L4] when its quoted words, by the link that side shows from them, lead to it. A layer whose words do not bear on the [L4] is not counted: quote those words in `reason` and say what they do support. An [L4] that two layers support stands, though no row states it. The book's rule: \"Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.\"; or";
 /** C 2: the field `rests_on`. */
 export const RESTS_ON_SPEC =
-  "`rests_on`: two or more lower layers of THAT SIDE for this link. For each: `tag` (L1, L2 or L3), `words` (copied letter for letter from a block of that side for that link, or from the block its PROVEN IN names) and `leads_to` (one sentence: how those words lead to the [L4]). A link for which you cannot name two is graded UNFOOTED_L4. A link that is CONCEDED or dropped has no `rests_on`.";
+  "`rests_on`: two or more lower layers of THAT SIDE for this link. For each: `tag` (L1, L2 or L3), `words` (copied letter for letter from a block of that side for that link, or from the block its PROVEN IN names) and `leads_to` (one sentence: how those words lead to the [L4]). A link for which you cannot name two is graded UNFOOTED_L4; on CK, write NOT SHOWN in `rests_on` and keep the grade the CK rules give. A link that is CONCEDED or dropped has no `rests_on`.";
 
 /** Its place in the reply form, before the grade. */
 export const RESTS_ON_FORM = '"rests_on":[{"tag":"L1","words":"...","leads_to":"..."},{"tag":"L3","words":"...","leads_to":"..."}]';
@@ -37,7 +43,7 @@ const DEBATERS_WORDS: ReadonlyArray<readonly [string, string]> = [
   // 1 the floor, both sides (REV50 burdens)
   [
     "An [L4] counts as evidence only if it rests on -- and exhibits -- AT LEAST TWO prior layers of footing: a stating [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse, or [L3] supporting scripture(s). It must show the chain from each exhibited footing to the inference (precept upon precept, line upon line). Not all three registers are required; which two the claim leans on is the claim's own, but two is the floor. An [L4] that exhibits fewer than two prior layers floats free:",
-    "An [L4] counts as evidence only if it passes two tests. STRUCTURE: an [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse and [L3] supporting scripture(s) are all given for it, in its block, in another block of yours for the same link, or in the block it names by PROVEN IN. No layer is skipped. INTEGRITY: at least two of the three support it: the chain is shown from the quoted words of each to the inference (precept upon precept, line upon line). Which two it is argued from is the claim's own. An [L4] that fails either test floats free:",
+    "An [L4] counts as evidence only if it passes two tests. STRUCTURE: an [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse and [L3] supporting scripture(s) are all given for it, in its block, in another block of yours for the same link, or in the block it names by PROVEN IN. No layer is skipped. " + NO_L2_FOR_APOCRYPHA + " INTEGRITY: at least two of the three support it: the chain is shown from the quoted words of each to the inference (precept upon precept, line upon line). Which two it is argued from is the claim's own. An [L4] that fails either test floats free:",
   ],
   // 2 a judge's own inference
   [
@@ -47,12 +53,12 @@ const DEBATERS_WORDS: ReadonlyArray<readonly [string, string]> = [
   // 3 declared links, Challenger
   [
     "it counts as evidence only if it rests on -- and exhibits -- AT LEAST TWO prior layers of footing: a stating [L1] verse, an [L2] lexical ground, or an [L3] cross-reference, showing the chain from each exhibited footing to the inference (precept upon precept, line upon line). A link declared with fewer than two exhibited prior layers floats free.",
-    "it counts as evidence only if it passes two tests. STRUCTURE: an [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse and [L3] supporting scripture(s) are all given for it, in its block, in another block of yours for the same link, or in the block it names by PROVEN IN. No layer is skipped. INTEGRITY: at least two of the three support it: the chain is shown from the quoted words of each to the inference (precept upon precept, line upon line). A link that fails either test floats free.",
+    "it counts as evidence only if it passes two tests. STRUCTURE: an [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse and [L3] supporting scripture(s) are all given for it, in its block, in another block of yours for the same link, or in the block it names by PROVEN IN. No layer is skipped. " + NO_L2_FOR_APOCRYPHA + " INTEGRITY: at least two of the three support it: the chain is shown from the quoted words of each to the inference (precept upon precept, line upon line). A link that fails either test floats free.",
   ],
   // 4 declared links, Defender
   [
     "it counts as evidence only if it rests on -- and exhibits -- AT LEAST TWO prior layers of footing: a stating [L1] verse, an [L2] lexical ground, or an [L3] cross-reference. It must show the chain from each exhibited footing to the inference (precept upon precept, line upon line). A link declared with fewer than two exhibited prior layers floats free,",
-    "it counts as evidence only if it passes two tests. STRUCTURE: an [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse and [L3] supporting scripture(s) are all given for it, in its block, in another block of yours for the same link, or in the block it names by PROVEN IN. No layer is skipped. INTEGRITY: at least two of the three support it: the chain is shown from the quoted words of each to the inference (precept upon precept, line upon line). A link that fails either test floats free,",
+    "it counts as evidence only if it passes two tests. STRUCTURE: an [L1] verse (one scripture only), an [L2] lexical ground from that [L1] verse and [L3] supporting scripture(s) are all given for it, in its block, in another block of yours for the same link, or in the block it names by PROVEN IN. No layer is skipped. " + NO_L2_FOR_APOCRYPHA + " INTEGRITY: at least two of the three support it: the chain is shown from the quoted words of each to the inference (precept upon precept, line upon line). A link that fails either test floats free,",
   ],
   // 5 a pressed verse
   [
@@ -210,6 +216,11 @@ const JUDGES_WORDS: ReadonlyArray<readonly [string, string]> = [
     'when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted',
     'when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted',
   ],
+  // The students' report (Wall 18497 B 3 c)
+  [
+    'with no layer footing or fewer than two lower layers exhibited',
+    'with a lower layer not given or fewer than two that support it',
+  ],
   // The Central Enforcer's test of a debater's link, left as it was until the debaters' page asks for the same.
   ['`[L2]` Hebrew/Greek when at issue', '`[L2]` Hebrew/Greek'],
 ];
@@ -226,11 +237,21 @@ export function integrityWords(text: string): string {
   return out.split(both).join(CHAPTER2_LAYER4_RULE_VERBATIM).split(CHAPTER2_LAYER4_RULE_VERBATIM).join(both);
 }
 
-/** Whether some block of a round holds the verse with all three lower layers, for a press PROVEN IN that round. */
-export function blockHoldsThreeLayers(roundText: string, citesVerse: (block: string) => boolean): boolean {
+/** The books of the Apocrypha: the record holds no original word there, so no [L2] can be asked for (Wall 18497 A 3). */
+const APOCRYPHA =
+  /^(?:[12] (?:esd|macc)|baruch|bar |bel and the dragon|judith|jdt|letter of jeremiah|prayer of (?:azariah|manass)|rest of esther|sirach|susanna|tob|wisdom)/;
+
+/** Whether the first verse that a text names is of the Apocrypha. */
+export const isApocryphaVerse = (text: string): boolean => APOCRYPHA.test(extractNormalizedVerseRefs(text)[0]?.keys[0] ?? '');
+
+/** The lower layers asked for where the text of the [L1] is this. */
+const layersAsked = (l1: string): string[] => (isApocryphaVerse(l1) ? ['L1', 'L3'] : ['L1', 'L2', 'L3']);
+
+/** Whether some block of a round holds the verse with all its lower layers, for a press PROVEN IN that round. */
+export function blockHoldsThreeLayers(roundText: string, ref: string, citesVerse: (block: string) => boolean): boolean {
   return roundText
     .split(/\n(?=\s*(?:#{1,6}\s|[*_]*(?:[-\u2022]\s*)?ANSWER\s*:|\d+\.\s))/)
-    .some(b => ['L1', 'L2', 'L3'].every(t => b.includes(`[${t}]`)) && citesVerse(b));
+    .some(b => layersAsked(ref).every(t => b.includes(`[${t}]`)) && citesVerse(b));
 }
 
 export interface RestsOnEntry {
@@ -400,6 +421,8 @@ export function integrityLacks(entry: LedgerLinkEntry, rounds: Rounds, link: Can
     }
     const other = roundsOf(entry.side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER').map(r => rounds[r] || '').join('\n');
     const out: Array<ReturnType<typeof lack>> = [];
+    const words = rests.map(e => loose(e.words)).filter(w => w.trim());
+    if (words.length > 1 && new Set(words).size === 1) out.push(lack('`rests_on` gives the same words for every layer it names'));
     for (const e of rests) {
       if (!e.words) out.push(lack(`\`rests_on\` [${e.tag}] has no \`words\``));
       else if (!wordsStandIn(e.tag, e.words, text)) {
@@ -423,10 +446,13 @@ export function integrityLacks(entry: LedgerLinkEntry, rounds: Rounds, link: Can
     const tagsIn = (t: string): string[] => [...new Set([...t.matchAll(/\[?\bL(?:ayer\s*)?([123])\b\]?/gi)].map(m => `L${m[1]}`))];
     const missing = [...new Set(part.split(/[.;,]/).filter(c => NOT_GIVEN.test(c)).flatMap(tagsIn))];
     const tags = missing.length > 0 ? missing : tagsIn(part);
+    const own = blocks.filter(b => b.links.has(id.trim().toUpperCase()));
+    const asked = layersAsked((filledLayer(own, 'L1') || filledLayer(blocks, 'L1'))?.line ?? '');
     if (tags.length === 0) out.push(lack('the `reason` says that STRUCTURE fails and names no layer that is missing'));
     for (const t of tags) {
-      const found = filledLayer(blocks.filter(b => b.links.has(id.trim().toUpperCase())), t);
-      if (found) out.push(lack(`the \`reason\` says that [${t}] is not given, and a block of the ${entry.side} for this link holds it (${found.round}): ${found.line}`));
+      const found = filledLayer(own, t);
+      if (!asked.includes(t)) out.push(lack(`the \`reason\` says that [${t}] is not given. ${NO_L2_FOR_APOCRYPHA}`));
+      else if (found) out.push(lack(`the \`reason\` says that [${t}] is not given, and a block of the ${entry.side} for this link holds it (${found.round}): ${found.line}`));
     }
   }
   if (integrity) {
@@ -494,12 +520,12 @@ export function claimsLeftShort(rounds: Rounds, round: string): ShortClaim[] {
     if (OPPONENTS_WORDS.test(lines[0].replace(/^#+\s*/, ''))) continue;
     const claims = lines.filter(l => CLAIM_LINE.test(l) && l.slice(l.indexOf('[L4]') + 4).replace(/^[\s:.-]+/, '').length >= 3);
     const here = [{ round, text }];
-    if (claims.length === 0 || ['L1', 'L2', 'L3'].every(t => filledLayer(here, t))) continue;
+    if (claims.length === 0) continue;
     const links = new Set([...heading, ...claims.flatMap(l => ownLinksNamed(l, side, round, true))]);
     const named = new Set([...text.matchAll(/\[((?:CR|DR)[1-4])\]/g)].map(m => m[1]));
     const verses = versesOf(plainLine(text));
     const more = own.filter(b => [...b.links].some(id => links.has(id)) || (named.has(b.round) && [...b.verses].some(v => verses.has(v))));
-    const missing = ['L1', 'L2', 'L3'].filter(t => !filledLayer([...here, ...more], t));
+    const missing = layersAsked(filledLayer([...here, ...more], 'L1')?.line ?? '').filter(t => !filledLayer([...here, ...more], t));
     if (missing.length > 0) for (const l of claims) out.push({ kind: 'CLAIM', where: l.slice(l.indexOf('[L4]')), missing });
   }
   const pressed: LedgerSide | null = round === 'DR2' ? 'DEFENDER' : round === 'CR3' ? 'CHALLENGER' : null;
@@ -507,7 +533,7 @@ export function claimsLeftShort(rounds: Rounds, round: string): ShortClaim[] {
     for (const e of buildPressedWitnessLedger(rounds, {}).entries) {
       if (e.side !== pressed || e.status !== 'UNPROVEN') continue;
       const line = plainLine(e.line);
-      out.push({ kind: 'PRESS', where: line, missing: ['L2', 'L3'].filter(t => !line.includes(`[${t}]`)) });
+      out.push({ kind: 'PRESS', where: line, missing: layersAsked(e.ref).filter(t => t !== 'L1' && !line.includes(`[${t}]`)) });
     }
   }
   return out;
@@ -526,6 +552,7 @@ export function claimsSendBackNote(short: ShortClaim[]): string {
     'LAYERS CHECK -- computed by the system from your draft, not by a model. No layer can be skipped or omitted, and L4 must have two supporting layers.',
     claims &&
       `For each [L4] below give the missing layer in its block, in another block of yours for the same link, or in the block it names by PROVEN IN:\n${claims}`,
+    short.some(x => x.kind === 'PRESS' && isApocryphaVerse(x.where)) && NO_L2_FOR_APOCRYPHA,
     presses && `For each pressed verse below give its [L2] and its [L3] in place, or write PROVEN IN and a round that holds it in a block carrying all three lower layers:\n${presses}`,
   ]
     .filter(Boolean)

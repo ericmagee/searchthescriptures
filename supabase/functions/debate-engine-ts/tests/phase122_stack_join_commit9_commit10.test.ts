@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { LAYERS_STRUCTURE_RULE } from '../core/original_words.ts';
 import {
   matchDualReaderEntries,
   renderBadTestimonyDashboardTranscriptSection,
@@ -610,17 +611,25 @@ test('WALL-17841 #2: formatDebateMarkdown transcript guide line 846 follows comm
     `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.`;
   const commit11Line832 = `- **[L4] Inference:** ${CHAPTER2_LAYER4_RULE_VERBATIM}`;
 
-  withSwitches({ COMMIT12_GROUND_A_DRAFT5_ENABLED: undefined }, () => {
+  withSwitches({ COMMIT12_GROUND_A_DRAFT5_ENABLED: undefined, LAYERS_DATA_INTEGRITY_ENABLED: undefined }, () => {
     const mdOff = formatDebateMarkdown(cp);
     assert.ok(mdOff.includes(commit11Line832), 'Switch OFF: line 832 Commit 11 book definition must remain active');
     assert.ok(mdOff.includes(liveOffLine), 'Switch OFF: line 846 must match exact live d22cc7e2e wording');
     assert.equal(mdOff.includes(commit12OnLine), false, 'Switch OFF: line 846 must NOT print Commit 12 wording');
   });
 
-  withSwitches({ COMMIT12_GROUND_A_DRAFT5_ENABLED: 'true' }, () => {
+  withSwitches({ COMMIT12_GROUND_A_DRAFT5_ENABLED: 'true', LAYERS_DATA_INTEGRITY_ENABLED: undefined }, () => {
     const mdOn = formatDebateMarkdown(cp);
     assert.ok(mdOn.includes(commit11Line832), 'Switch ON: line 832 Commit 11 book definition must remain active');
     assert.ok(mdOn.includes(commit12OnLine), 'Switch ON: line 846 must print Commit 12 Draft 5 wording');
     assert.equal(mdOn.includes(liveOffLine), false, 'Switch ON: line 846 must NOT print old live wording');
+  });
+
+  // Data integrity: both lines say that no layer is skipped, before the rule of Chapter 2.
+  withSwitches({ COMMIT12_GROUND_A_DRAFT5_ENABLED: 'true', FOUR_LAYERS_REQUIRED_ENABLED: 'true', LAYERS_DATA_INTEGRITY_ENABLED: 'true' }, () => {
+    const md = formatDebateMarkdown(cp);
+    const both = `${LAYERS_STRUCTURE_RULE} ${CHAPTER2_LAYER4_RULE_VERBATIM}`;
+    assert.ok(md.includes(`- **[L4] Inference:** ${both}`));
+    assert.ok(md.includes(`fails the Chapter 2 rule ("${both}")`));
   });
 });

@@ -75,6 +75,9 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.equal(faults({ status: 'STANDS' }).length, 1);
       assert.equal(faults({ status: 'STANDS', rests_on: [rests[0]] }).length, 1);
       assert.equal(faults({ status: 'NARROWED_SPARED', reason: 'x', rests_on: [rests[0], { ...rests[0], words: L3 }] }).length, 1);
+      const same = faults({ status: 'STANDS', rests_on: [rests[0], { ...rests[0], tag: 'L3' }] });
+      assert.equal(same.length, 1);
+      assert.match(same[0].reason, /the same words for every layer/);
     }));
 
   test(`DI-2 ${side}: words of the other side, words of another link and invented words go back`, () =>
@@ -178,12 +181,43 @@ test('DI-11: the judges are asked for the field before the grade, and the ground
     assert.equal(integrityWords(once), once);
   }));
 
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  test(`DI-16 ${side}: where the [L1] is an Apocrypha verse, [L1] and [L3] are enough, and a missing [L2] breaks no link`, () =>
+    on(() => {
+      const { id, head, own } = SIDES[side];
+      const link = { id, side, num: 2, claim: 'She left her husband.', is_keystone: false };
+      const list: CanonicalChecklist = { defender_links: side === 'DEFENDER' ? [link] : [], challenger_links: side === 'CHALLENGER' ? [link] : [], pressed_verses: [], collisions: [] };
+      const at = (verse: string, entry: Record<string, unknown>) => {
+        const rounds = { [own]: `${head}\n\n[L1] ${verse}\n[L3] ${L3}\n[L4] She left him.\n` };
+        const ledger = parseJudgeLedgerJson(JSON.stringify({ links: [{ id, side, ...entry }], answer_checks: [], collisions: [] }), list)!;
+        return validateJudgeLedger(ledger, rounds, undefined, list).defects.filter(d => isWeighFirstFormDefect(d));
+      };
+      const sirach = 'Sirach 23:22 "Thus shall it go also with the wife that leaveth her husband"';
+      const broken = { status: 'UNFOOTED_L4', reason: 'STRUCTURE: [L2] is not given for it.' };
+      assert.deepEqual(at(sirach, { status: 'STANDS', rests_on: [{ tag: 'L1', words: sirach, leads_to: 'It tells of a wife.' }, { tag: 'L3', words: L3, leads_to: 'It bears on it.' }] }), []);
+      assert.match(at(sirach, broken)[0].reason, /no \[L2\] is asked for/);
+      assert.deepEqual(at(L1, broken), []);
+    }));
+}
+
+test('DI-15: CK is asked for its layers like any link, goes back once and keeps its grade', () =>
+  on(() => {
+    const ck = { id: 'CK', side: 'CHALLENGER' as const, num: 0, claim: 'No father is told.', is_keystone: true };
+    const list: CanonicalChecklist = { defender_links: [], challenger_links: [ck], pressed_verses: [], collisions: [] };
+    for (const rests_on of ['NOT SHOWN', undefined]) {
+      const ledger = parseJudgeLedgerJson(JSON.stringify({ links: [{ id: 'CK', side: 'CHALLENGER', status: 'STANDS', reason: 'It stands.', rests_on }], answer_checks: [], collisions: [] }), list)!;
+      const found = validateJudgeLedger(ledger, { DR1: 'CK: No father is told.' }, undefined, list).defects.filter(d => d.code === 'RESTS_ON_NOT_SHOWN');
+      assert.equal(found.length, 1);
+      assert.equal(ledger.links[0].status, 'STANDS');
+    }
+  }));
+
 test('DI-12: every row of the table finds its text in the prompts', () => {
   const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\\(["'])/g, '$1');
-  const prompts = ['../prompts/intake_prompts.ts', '../prompts/panel_prompts.ts', '../core/bad_testimony_dashboard.ts', '../orchestrator/stages_panel.ts', '../orchestrator/stages_rounds.ts'].map(read).join('\n');
+  const prompts = ['../prompts/intake_prompts.ts', '../prompts/panel_prompts.ts', '../core/bad_testimony_dashboard.ts', '../orchestrator/stages_panel.ts', '../orchestrator/stages_rounds.ts', '../orchestrator/stages_persist.ts'].map(read).join('\n');
   const table = read('../core/data_integrity.ts').split('const DEBATERS_WORDS')[1].split('export function integrityWords')[0];
   const rows = [...table.matchAll(/^  \[\n    (["'])(.*)\1,\n    (["'])(.*)\3,\n  \],/gm)].map(m => m[2].replace(/\\n/g, '\n'));
-  assert.equal(rows.length, 35);
+  assert.equal(rows.length, 36);
   for (const out of rows) assert.ok(prompts.includes(out), out);
 });
 

@@ -25,6 +25,12 @@ const VALID_LAYERS: FourLayers = {
   l4: 'Both rows place the flesh seed in David\'s loins.',
 };
 
+/** Two layers of the side's own words, as a judge names them since data integrity is asked for. */
+const restsOn = (l1: string, l3: string) => [
+  { tag: 'L1', words: l1, leads_to: 'These words lead to the claim of the link.' },
+  { tag: 'L3', words: l3, leads_to: 'These words bear the same claim out.' },
+];
+
 function makeSmallChecklist(): CanonicalChecklist {
   return {
     defender_links: [
@@ -84,8 +90,8 @@ test('CC-2 (WALL-18049 #4C / WALL-18053 #3C): Incomplete ledger with dashboard O
   const incompleteReply = JSON.stringify({
     limitation: 'This is an incomplete atomic ledger.',
     links: [
-      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, layers: VALID_LAYERS },
-      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, layers: VALID_LAYERS },
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, rests_on: restsOn('Seed of David', 'according to the flesh'), layers: VALID_LAYERS },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, rests_on: restsOn('Joseph', 'Davidic father'), layers: VALID_LAYERS },
     ],
     answer_checks: [
       { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MEETS', layers: VALID_LAYERS },
@@ -97,10 +103,10 @@ test('CC-2 (WALL-18049 #4C / WALL-18053 #3C): Incomplete ledger with dashboard O
 
   const completeReply = JSON.stringify({
     links: [
-      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, layers: VALID_LAYERS },
-      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, layers: VALID_LAYERS },
-      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: false, layers: VALID_LAYERS },
-      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, layers: VALID_LAYERS },
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, rests_on: restsOn('Seed of David', 'according to the flesh'), layers: VALID_LAYERS },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, rests_on: restsOn('Joseph', 'Davidic father'), layers: VALID_LAYERS },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: false, rests_on: restsOn('Conceived', 'of the Holy Ghost'), layers: VALID_LAYERS },
+      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, rests_on: restsOn('no human', 'biological father'), layers: VALID_LAYERS },
     ],
     answer_checks: [
       { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MEETS', layers: VALID_LAYERS },

@@ -12,7 +12,7 @@
  * Pure Web Standard TypeScript (zero node:* imports, zero raw em/en dashes, zero CRLF).
  */
 
-import { blockHoldsThreeLayers, dataIntegrityEnabled } from './data_integrity.ts';
+import { blockHoldsThreeLayers, dataIntegrityEnabled, isApocryphaVerse } from './data_integrity.ts';
 import { stripCloseRoundOpponentGrantQuotes } from './round_audit.ts';
 
 export interface PressedWitnessLedgerEntry {
@@ -365,7 +365,7 @@ export function buildPressedWitnessLedger(
         const means = mm ? mm[1].trim() : '';
         const provRef = l.match(/PROVEN\s+IN\s+\[([CD]R\d)\]/i);
         const threeLayers = dataIntegrityEnabled();
-        const hasInlineL23 = threeLayers ? /\[L2\]/i.test(l) && /\[L3\]/i.test(l) : /\[L[23]\]/i.test(l);
+        const hasInlineL23 = threeLayers ? (/\[L2\]/i.test(l) || isApocryphaVerse(ref)) && /\[L3\]/i.test(l) : /\[L[23]\]/i.test(l);
 
         let status: PressedWitnessLedgerEntry['status'] = 'UNPROVEN';
         let provenIn: string | null = null;
@@ -384,7 +384,7 @@ export function buildPressedWitnessLedger(
               '',
           );
           if (roundOrderIndex(targetRound) <= pressRoundIdx && roundCitesRef(targetText, ref) &&
-            (!threeLayers || blockHoldsThreeLayers(targetText, b => roundCitesRef(b, ref)))) {
+            (!threeLayers || blockHoldsThreeLayers(targetText, ref, b => roundCitesRef(b, ref)))) {
             status = 'PROVEN BY REFERENCE';
             provenIn = targetRound;
           } else {

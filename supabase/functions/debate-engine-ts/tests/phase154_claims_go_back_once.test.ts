@@ -131,3 +131,23 @@ test('CB-8: the report prints the layers a side laid, with no mark for the rest'
     process.env.LAYERS_DATA_INTEGRITY_ENABLED = 'false';
     assert.match(print(), /\[L2\] NOT LAID \[L3\] NOT LAID/);
   }));
+
+for (const [side, R] of SIDES) {
+  test(`CB-9 ${side}: no [L2] is asked for where the [L1] is a verse of the Apocrypha, in a claim or a press`, () =>
+    on(() => {
+      const apocrypha = '**[L1]** Sirach 23:22 "Thus shall it go also with the wife that leaveth her husband"';
+      const lacks = (l1: string, ...parts: string[]) => claimsLeftShort({ [`${R}1`]: claim(l1, ...parts, L4) }, `${R}1`).map(x => x.missing.join());
+      assert.deepEqual(lacks(apocrypha, L3), []);
+      assert.deepEqual(lacks(apocrypha), ['L3']);
+      assert.deepEqual(lacks(L1, L3), ['L2']);
+      const [round, head] = side === 'DEFENDER' ? ['CR3', "CHALLENGER'S"] : ['DR2', "DEFENDER'S"];
+      const press = (ref: string, proof: string) =>
+        claimsLeftShort({ [`${R}1`]: claim(apocrypha, L3, L4), [round]: `${head} UNSUPPORTED-L4 PREMISES:\n1. LINK 1: no wife is told.\nPRESSED WITH: ${ref} "that leaveth her husband" -- MEANS: she is a wife. ${proof}` }, round)
+          .filter(x => x.kind === 'PRESS')
+          .map(x => x.missing.join());
+      assert.deepEqual(press('Sirach 23:22', '| [L3] Matthew 1:25'), []);
+      assert.deepEqual(press('Sirach 23:22', `| PROVEN IN [${R}1]`), []);
+      assert.deepEqual(press('Sirach 23:22', ''), ['L3']);
+      assert.deepEqual(press('Matthew 1:24', '| [L3] Matthew 1:25'), ['L2']);
+    }));
+}
