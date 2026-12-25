@@ -557,6 +557,13 @@ const versesNamed = (text: string): string[] => [
   ),
 ];
 
+/** Wall 18497 A 3, 18500 item 4; operator, 20:07 CST 12-24: "no L2 to apply here." */
+export const NO_L2_FOR_APOCRYPHA =
+  'Where the [L1] is an Apocrypha verse, no [L2] is asked for, since the record holds no original word there.';
+const APOCRYPHA =
+  /^(?:[12] (?:esd|macc)|baruch|bar |bel and the dragon|judith|jdt|letter of jeremiah|prayer of (?:azariah|manass)|rest of esther|sirach|susanna|tob|wisdom)/i;
+export const isApocryphaKey = (key: string): boolean => APOCRYPHA.test(key);
+
 /**
  * The layers a decision does not give, each with what is missing. Tested is what must be there, not a list of marks
  * (W4, Wall 18426 A 1): `l1` names a verse, `l2` gives a Hebrew or Greek word of that verse, `l3` names a verse other
@@ -571,7 +578,8 @@ export function layersNotGiven(rawLayers: unknown): Array<{ layer: 'l1' | 'l2' |
   const l1Verses = versesNamed(v('l1'));
   if (!isSubstantiveLayerString(v('l1'), true)) out.push({ layer: 'l1', why: '' });
   else if (l1Verses.length === 0) out.push({ layer: 'l1', why: 'names no verse' });
-  if (!isSubstantiveLayerString(v('l2'), true)) out.push({ layer: 'l2', why: '' });
+  if (l1Verses.length > 0 && l1Verses.every(isApocryphaKey)) { /* no original word to ask for */ }
+  else if (!isSubstantiveLayerString(v('l2'), true)) out.push({ layer: 'l2', why: '' });
   else if (!givesWordOf(v('l2'), l1Verses)) out.push({ layer: 'l2', why: 'gives no Hebrew or Greek word of the `l1` verse' });
   if (!isSubstantiveLayerString(v('l3'), true)) out.push({ layer: 'l3', why: '' });
   else if (!versesNamed(v('l3')).some(k => !l1Verses.includes(k))) out.push({ layer: 'l3', why: 'names no verse other than the `l1` verse' });

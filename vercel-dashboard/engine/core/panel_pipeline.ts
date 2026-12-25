@@ -64,7 +64,7 @@ import {
 } from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
 import { givesWordOf, servedWordsOf } from './original_words.ts';
-import { areDistinctNoVerseQuotes, coerceLinksToObject, enforcerLinksEverywhereEnabled, fourLayersRequired, isSubstantiveLinkValue } from './readers_layers_rule.ts';
+import { areDistinctNoVerseQuotes, coerceLinksToObject, enforcerLinksEverywhereEnabled, fourLayersRequired, isApocryphaKey, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import {
   bnsRefuse,
   dedupNotAppliedGateItems,
@@ -2297,7 +2297,9 @@ export function checkEnforcerFourLayerSubstance(
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l4 || '')));
   const effectiveL2 = nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
   let l2Valid = false;
-  if (effectiveL2.length > 0) {
+  if (fourLayersRequired() && l1Keys.size > 0 && [...l1Keys].every(isApocryphaKey)) {
+    // The record holds no original word of an Apocrypha verse: none is asked for.
+  } else if (effectiveL2.length > 0) {
     const l2Checks = effectiveL2.map(seg => e4lClassifyL2Segment(seg, l2Record, kjvMap));
     l2Valid = l2Checks.some(c => c.valid);
     const l2NamedAnyLexical = l2Checks.some(c => c.namesLexical);

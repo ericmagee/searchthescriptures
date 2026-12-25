@@ -13,7 +13,7 @@ import {
   wordIsKnown,
 } from '../core/original_words.ts';
 import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
-import { fourLayersRequired } from '../core/readers_layers_rule.ts';
+import { fourLayersRequired, isApocryphaKey, NO_L2_FOR_APOCRYPHA } from '../core/readers_layers_rule.ts';
 import { expandVerseRangesInText } from '../core/verdict_ledger.ts';
 import type { OrchestratorTransports, VerseRef } from './types.ts';
 
@@ -80,7 +80,8 @@ export async function fourLayersMessages(messages: Msg[], db: OrchestratorTransp
   return out.map((m, i) => {
     const refs = byMessage[i];
     const sheet = refs ? servedSheet(refs.map(r => r.label), messages[i].content, wordsGiven) : '';
-    return sheet ? { ...m, content: `${m.content}\n\n${sheet}` } : m;
+    const more = [sheet, refs?.some(r => isApocryphaKey(r.key)) ? NO_L2_FOR_APOCRYPHA : ''].filter(Boolean).join('\n');
+    return more ? { ...m, content: `${m.content}\n\n${more}` } : m;
   });
 }
 
