@@ -1091,9 +1091,10 @@ export function extractCanonicalChecklist(
         }
       }
     } else {
-      // 1b/1c: CR3 premise k -> C<k> ONLY iff C<k> exists in DR3-parsed challenger_links
-      const k = e.link ?? e.premise;
-      const cand = `C${k}`;
+      // 1b/1c: CR3 premise k -> C<k> ONLY iff C<k> exists in DR3-parsed challenger_links.
+      // C<k> is the Challenger's answer to list number k. A number after LINK in that list names a
+      // link of the Challenger's own chain, not an answer, and never aims a premise (WALL-19073 B).
+      const cand = `C${e.premise}`;
       if (chalIdSet.has(cand)) {
         targetId = cand;
       } else {
