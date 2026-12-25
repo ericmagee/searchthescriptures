@@ -30,5 +30,7 @@ with the sentence of 18780 B 1 and `affirmed`, the live sort with the rows that 
 the live keystone question with the lines that the build adds. The words are taken from the engine, not from words.txt.
 Case g is set in the form of a declared chain, since the engine finds a keystone nowhere else; its two rows stand there as
 links 1 and 2. Case h (Wall 18789 C) is the plain Challenger of the second debate, which affirms the needed fact in its last round.
+For h alone the one fact that the live facts check found for that side, sorted LINE by both, is laid with its stored rows
+(Wall 18796 C); a and c get none, since they test whether the readers find it. An entry of h stands on that laid fact.
 `--walk` answers the kept lines with the stored replies of the first test; there the live question is made to grant the kept
 lines, so a walk shows the path and no finding. Live: `--live --expected-sha <sha> --cap <usd>`; replies in raw_in_engine/.

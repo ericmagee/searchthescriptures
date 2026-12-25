@@ -68,10 +68,12 @@ const TOPIC = 'Did Christ have a biological father?';
 const g = readJson(path.join(HERE, 'inputs/cases.json'));
 const caseG = (Array.isArray(g) ? g : g.cases).find((c: any) => c.id === 'kl-g');
 type Side = 'DEFENDER' | 'CHALLENGER';
-const DEBATES: Record<string, { cases: Partial<Record<Side, string>>; topic: string; input: () => any }> = {
+/** The facts that the live facts check found and both readers sorted LINE, with their stored rows. Laid for case h alone (Wall 18796 C). */
+const factsSortedLine = (sort: any, side: Side) => sort.facts.filter((f: any) => f.side === side && f.agreed_line).map((f: any) => ({ side, premise_num: f.num, fact: f.fact, reason: f.rows_laid }));
+const DEBATES: Record<string, { cases: Partial<Record<Side, string>>; topic: string; input: () => any; facts?: () => any[] }> = {
   third: { cases: { DEFENDER: 'kl-a', CHALLENGER: 'kl-b' }, topic: TOPIC, input: () => unzip('../circular_checks_test/inputs/third_debate.json.gz') },
   first: { cases: { DEFENDER: 'kl-c', CHALLENGER: 'kl-d' }, topic: TOPIC, input: () => unzip('../circular_checks_test/inputs/first_debate.json.gz') },
-  second: { cases: { DEFENDER: 'kl-f', CHALLENGER: 'kl-h' }, topic: TOPIC, input: () => unzip('../break_rule_test/inputs/second_debate.json.gz').cp },
+  second: { cases: { DEFENDER: 'kl-f', CHALLENGER: 'kl-h' }, topic: TOPIC, input: () => unzip('../break_rule_test/inputs/second_debate.json.gz').cp, facts: () => factsSortedLine(unzip('../break_rule_test/inputs/second_debate.json.gz').dash.order7_sort, 'CHALLENGER') },
   // The engine finds a keystone only in a declared chain, so the made case is set in that form, with its two rows as links 1 and 2.
   made: {
     cases: { DEFENDER: 'kl-g' }, topic: caseG.topic,
@@ -117,10 +119,10 @@ const NO_KEPT = JSON.stringify({ needs: 'NO', fact: 'NONE', person: 'NONE', of: 
 const H = 'So the human line by which David\'s seed comes to his flesh is hers.';
 const storedReply = (id: string, letter: string): string => id === 'kl-h' ? JSON.stringify({ ...JSON.parse(NO_KEPT), affirmed: { round: 'DR4', words: H } }) : readJson(path.join(HERE, `raw/${id}_${letter}_t1_a1.raw.json`)).raw_text;
 /** The words of the stored statements: on the walk alone, both readers are made to grant these lines, so that the entry is walked. */
-const keptWords = (id: string): string[] => ['C', 'D'].flatMap(l => JSON.parse(storedReply(id, l)).statements.map((s: any) => String(s.words)));
+const keptWords = (id: string): string[] => id === 'kl-h' ? [H] : ['C', 'D'].flatMap(l => JSON.parse(storedReply(id, l)).statements.map((s: any) => String(s.words)));
 const numbered = (text: string) => [...text.matchAll(/^(\d+)\. \[((?:CR|DR)[1-4])\] "(.*)"$/gm)].map(m => ({ num: Number(m[1]), round: m[2], line: m[3] }));
-const answerLines = (text: string, grants: (line: string) => boolean): string =>
-  JSON.stringify({ items: numbered(text).map(l => ({ num: l.num, answer: 'NO', grants: grants(l.line) ? 'YES' : 'NO', fact: null, line: `[${l.round}] "${l.line}"`, layers: LAYERS })) });
+const answerLines = (text: string, grants: (line: string) => boolean, fact: number | null = null): string =>
+  JSON.stringify({ items: numbered(text).map(l => ({ num: l.num, answer: 'NO', grants: grants(l.line) ? 'YES' : 'NO', fact: grants(l.line) ? fact : null, line: `[${l.round}] "${l.line}"`, layers: LAYERS })) });
 
 let spent = 0;
 let out = 0; // booked for calls that are out
@@ -161,7 +163,7 @@ function transportFor(name: string, trial: number) {
           if (stage.startsWith('KEPT_LINES_')) return made(storedReply(d.cases[side!]!, letter));
           if (stage.startsWith('ORDER7_SORT')) return made(JSON.stringify({ items: [...last.matchAll(/^FACT (\d+)\. "(.*)"$/gm)].map(m => ({ num: Number(m[1]), sort: /^Mary /.test(m[2]) ? 'LINE' : 'OTHER', person: /^Mary /.test(m[2]) ? 'Mary' : 'NONE', layers: LAYERS })) }));
           const kept = keptWords(d.cases[side!]!);
-          return made(answerLines(last, line => kept.some(w => line.includes(w))));
+          return made(answerLines(last, line => kept.some(w => line.includes(w)), d.cases[side!] === 'kl-h' ? 1 : null));
         }
         const file = path.join(OUT, `${tag}.raw.json`);
         const request_md5 = md5(JSON.stringify(req.messages));
@@ -215,7 +217,7 @@ for (let trial = 1; trial <= TRIALS && !stopped; trial++) {
     const cp: any = {
       ...input, run_token: `KEPT-LINES-${name}-T${trial}`, call_costs: [],
       request: { ...(input.request || {}), topic: d.topic },
-      assume_check: { skipped: false, advisory_only: true, both_not_stated: [], press_checks: [] },
+      assume_check: { skipped: false, advisory_only: true, both_not_stated: d.facts?.() ?? [], press_checks: [] },
     };
     const cfg = {
       ...dash.resolveBadTestimonyDashboardConfig({ enabled: true, order7KeystoneConcedeEnabled: true, order7LayersEnforcementEnabled: true }),
