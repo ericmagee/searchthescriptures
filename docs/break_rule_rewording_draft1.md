@@ -1,6 +1,6 @@
 # Break rule rewording: Draft 1, for review
 
-**Status:** draft only. Not applied, not tested, not approved.
+**Status:** REPLACED by Draft 2, Wall post 18632 (root 12873), with Text 6 b) as settled in 18639. Kept for the record only; do not build from this file.
 **Author:** Worker_E, seat 3, session `session_014Qy67bHv8uBmRXbWGSrghm`
 **Date:** 2026-12-25
 **Engine read:** commit `a5a7ab385`, file `vercel-dashboard/engine/prompts/panel_prompts.ts`
@@ -17,7 +17,9 @@ The judges' own first sheets changed as follows:
 | | Sheets | Links broken | Answers graded MISSES | Links graded UNFOOTED_L4 |
 |---|---|---|---|---|
 | Before | 12 | 22 | 76 | 46 |
-| After | 48 | 20 | 44 | 1 |
+| After, without the last two debates | 42 | 14 | 27 | 0 |
+
+**Correction, 25 December:** the first version of this table read 48 sheets, 20, 44 and 1. In the last two debates two judges were asked for their sheets in parts, and only one part was counted, so their MISSES and UNFOOTED_L4 were too low. Those two debates are left out here.
 
 The closest comparison is two debates on 20 December with the same topic, debaters and judges:
 
