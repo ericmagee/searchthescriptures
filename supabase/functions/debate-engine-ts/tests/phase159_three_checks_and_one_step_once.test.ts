@@ -68,7 +68,7 @@ const ROUNDS = { ...roundsOf('CR'), ...roundsOf('DR') };
 const checks = (over: Record<string, Record<string, unknown>> = {}) => ({
   reason_quoted: { answer: 'YES', words: REASON, layers: LAYERS, ...over.reason_quoted },
   kind_of_step: { kind: 'FURTHER FACT', answer: 'YES', answer_words: null, layers: LAYERS, ...over.kind_of_step },
-  rows_fall_short: { answer: 'YES', layers: LAYERS, ...over.rows_fall_short },
+  rows_fall_short: { topic_open: 'NO', answer_settled: 'YES', layers: LAYERS, ...over.rows_fall_short },
 });
 const card = (side: string, round: string, quote: string, more: Record<string, unknown> = {}): BadTestimonyEntry =>
   ({
@@ -117,7 +117,10 @@ test('TC-3: one NO, a check left out, or a reason from elsewhere, and there is n
       assert.match(code(null), /CLASS1_CHECK_MISSING/);
       assert.match(code({ reason_quoted: { answer: 'NO' } }), /CLASS1_CHECK_NO: REASON QUOTED/);
       assert.match(code({ kind_of_step: { answer: 'NO' } }), /CLASS1_CHECK_NO: KIND OF STEP/);
-      assert.match(code({ rows_fall_short: { answer: 'NO' } }), /CLASS1_CHECK_NO: THE ROWS FALL SHORT/);
+      for (const [topic_open, answer_settled] of [['YES', 'YES'], ['NO', 'NO'], ['YES', 'NO']]) {
+        assert.match(code({ rows_fall_short: { topic_open, answer_settled } }), /CLASS1_CHECK_NO: THE ROWS FALL SHORT/, `${topic_open}, ${answer_settled}`);
+      }
+      assert.match(code({ rows_fall_short: { topic_open: undefined, answer: 'YES' } }), /CLASS1_CHECK_MISSING/, 'a YES of the reader does not stand in for its two answers');
       assert.match(code({ rows_fall_short: { layers: null } }), /CLASS1_CHECK_WITHOUT_LAYERS/);
       assert.match(code({ reason_quoted: { words: 'The rows name the mother and her line.' } }), /CLASS1_REASON_NOT_FOUND/);
       assert.match(code({ reason_quoted: { words: STEP } }), /CLASS1_REASON_IS_THE_LINE/);

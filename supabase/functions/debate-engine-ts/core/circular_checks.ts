@@ -1,7 +1,7 @@
 /**
  * Three checks before a step is entered as circular, the answer NOT CIRCULAR, and one step counted once until its side
  * has been shown the entry. Words: W1, Wall 18570 part C, the end of check (2) as in Wall 18575 part C. The same for
- * both sides and both readers. Operator, 00:47 CST 12-25: "Yes, this once, then run".
+ * both sides and both readers. Check (3) asks two answers, and code draws its YES or NO from them (Wall 18674 C). Operator, 00:47 CST 12-25: "Yes, this once, then run".
  */
 const on = (name: string, env?: Record<string, string | undefined>): boolean => {
   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
@@ -15,7 +15,7 @@ export const THREE_CHECKS_RULE =
   'THREE CHECKS, filled in before any CLASS 1 entry. The step is circular only where all three are YES. One NO, and there is no entry. Each answer shows its four layers.\n' +
   '(1) REASON QUOTED. The words that the side gives as the reason for the step are copied, with the round tag.\n' +
   "(2) KIND OF STEP. ANSWER is that side's yes or no to the topic. ACT is an act by which that yes or no is true; who did it, with whom and when belong to the act. FURTHER FACT is any other fact. For a FURTHER FACT, YES. For an ANSWER or an ACT, YES only where the quoted reason is that yes or no itself, and `answer_words` copies those words from the reason. Where the reason is a row, or a reading of a row, NO. Where the reason gives a row, or a reading of a row, as well, set the answer's words aside and judge by the row: NO.\n" +
-  "(3) THE ROWS FALL SHORT. With the topic left open, the rows laid, read together, do not show the step, and with that side's yes or no settled it follows. That no row states the step in so many words is no reason for YES.";
+  "(3) THE ROWS FALL SHORT. Two answers. `topic_open`: with the topic left open, do the rows laid, read together, lead to the step? `answer_settled`: with that side's yes or no added to those rows as settled, do they lead to it? The check is YES only where the first answer is NO and the second is YES. That no row states the step in so many words is no reason for NO at the first.";
 
 /** C 2, the send-back. */
 export const MISSED_CLASS1_RULE =
@@ -53,7 +53,7 @@ const CHECKS_FORM =
   '"circular_checks":<null, or for CLASS 1 ' +
   `{"reason_quoted":{"answer":"YES|NO","words":"<verbatim with round tag>","layers":${LAYERS_FORM}},` +
   `"kind_of_step":{"kind":"ANSWER|ACT|FURTHER FACT","answer":"YES|NO","answer_words":"<verbatim, or null>","layers":${LAYERS_FORM}},` +
-  `"rows_fall_short":{"answer":"YES|NO","layers":${LAYERS_FORM}}}>`;
+  `"rows_fall_short":{"topic_open":"YES|NO","answer_settled":"YES|NO","layers":${LAYERS_FORM}}}>`;
 
 export const CHECK_KEYS = ['reason_quoted', 'kind_of_step', 'rows_fall_short'] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
@@ -108,7 +108,8 @@ export function responsePromptWithChecks(prompt: string, class1Rule: string): st
 export interface CircularChecks {
   reason_quoted: { answer: string; words: string; layers?: unknown };
   kind_of_step: { kind: string; answer: string; answer_words: string | null; layers?: unknown };
-  rows_fall_short: { answer: string; layers?: unknown };
+  /** `answer` is drawn by code from the two answers of the reader; empty where one of them is not given. */
+  rows_fall_short: { answer: string; topic_open: string; answer_settled: string; layers?: unknown };
 }
 
 const rec = (v: unknown): Record<string, unknown> | null =>
@@ -125,10 +126,13 @@ export function parseCircularChecks(raw: unknown): CircularChecks | null {
   const b = rec(r?.kind_of_step);
   const c = rec(r?.rows_fall_short);
   if (!a || !b || !c) return null;
+  const open = upper(c.topic_open);
+  const settled = upper(c.answer_settled);
+  const given = [open, settled].every(x => x === 'YES' || x === 'NO');
   return {
     reason_quoted: { answer: upper(a.answer), words: text(a.words), ...(a.layers ? { layers: a.layers } : {}) },
     kind_of_step: { kind: upper(b.kind).replace(/[_-]/g, ' '), answer: upper(b.answer), answer_words: text(b.answer_words) || null, ...(b.layers ? { layers: b.layers } : {}) },
-    rows_fall_short: { answer: upper(c.answer), ...(c.layers ? { layers: c.layers } : {}) },
+    rows_fall_short: { answer: !given ? '' : open === 'NO' && settled === 'YES' ? 'YES' : 'NO', topic_open: open, answer_settled: settled, ...(c.layers ? { layers: c.layers } : {}) },
   };
 }
 
@@ -213,7 +217,8 @@ const formOf = (l: unknown): string => {
 export function circularCheckLines(c: CircularChecks): string[] {
   return CHECK_KEYS.map((k, i) => {
     const said = k === 'reason_quoted' ? `"${c.reason_quoted.words}"`
-      : k === 'kind_of_step' ? `${c.kind_of_step.kind}${c.kind_of_step.answer_words ? `, "${c.kind_of_step.answer_words}"` : ''}` : '';
+      : k === 'kind_of_step' ? `${c.kind_of_step.kind}${c.kind_of_step.answer_words ? `, "${c.kind_of_step.answer_words}"` : ''}`
+      : `topic open ${c.rows_fall_short.topic_open}, answer settled ${c.rows_fall_short.answer_settled}`;
     return `(${i + 1}) ${CHECK_NAMES[k]}: ${c[k].answer}${said ? ` ${said}` : ''} | ${formOf(c[k].layers)}`;
   });
 }
