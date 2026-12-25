@@ -1,0 +1,79 @@
+{
+ "tag": "t2_a3_03_BAD_TESTIMONY_P2_R3_LUNA",
+ "stage": "BAD_TESTIMONY_P2_R3_LUNA",
+ "model": "gpt-6-luna",
+ "engine_sha": "33d13b08a298268962b2942676088a990f6589cb",
+ "at": "2026-12-25T08:01:03.416Z",
+ "booked_usd": 0.007699800000000001,
+ "reply": {
+  "text": "{\"flags\":[],\"stands\":[{\"step1_idx\":2,\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"Matthew 1:19 G1342: adjective, nominative, singular, masculine (A-NSM); Matthew 1:19 G3361: particle, negative (PRT-N); Matthew 1:19 G2309: verb, present, active, participle, nominative, singular, masculine (V-PAP-NSM).\",\"l3\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Matthew 1:19 is the verse whose Greek forms the DR1 statement describes.\",\"l2\":\"The sheet identifies G1342 as an adjective and G3361 as a particle, while G2309 is the participle in the phrase.\",\"l3\":\"Matthew 1:20 is supporting context in the block, and does not change the listed forms of the Matthew 1:19 words.\"},\"l4\":\"The DR1 form claim differs from the sheet: G1342 and G3361 are not participles; G2309 is.\"}},{\"step1_idx\":3,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\",\"l3\":\"Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Romans 1:3 names David's seed according to the flesh, but does not name Mary as the line through which it comes.\",\"l2\":\"The G4690 entry gives seed and offspring as the relevant word range, but does not establish Mary's descent.\",\"l3\":\"Luke 1:32 names David as father, and Matthew 1:18 places the child in Mary and says the child was found of the Holy Ghost; together they do not state Mary's Davidic line without the disputed answer.\"},\"l4\":\"The inference is circular: the rows do not show Mary's Davidic line unless the no-man-begetter answer is settled.\"}}]}",
+  "raw": {
+   "id": "chatcmpl-EyuW7wpK4gkqqKYZVZ9P5kx44NADN",
+   "object": "chat.completion",
+   "created": 1798185639,
+   "model": "gpt-6-luna",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"flags\":[],\"stands\":[{\"step1_idx\":2,\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"Matthew 1:19 G1342: adjective, nominative, singular, masculine (A-NSM); Matthew 1:19 G3361: particle, negative (PRT-N); Matthew 1:19 G2309: verb, present, active, participle, nominative, singular, masculine (V-PAP-NSM).\",\"l3\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Matthew 1:19 is the verse whose Greek forms the DR1 statement describes.\",\"l2\":\"The sheet identifies G1342 as an adjective and G3361 as a particle, while G2309 is the participle in the phrase.\",\"l3\":\"Matthew 1:20 is supporting context in the block, and does not change the listed forms of the Matthew 1:19 words.\"},\"l4\":\"The DR1 form claim differs from the sheet: G1342 and G3361 are not participles; G2309 is.\"}},{\"step1_idx\":3,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\",\"l3\":\"Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Romans 1:3 names David's seed according to the flesh, but does not name Mary as the line through which it comes.\",\"l2\":\"The G4690 entry gives seed and offspring as the relevant word range, but does not establish Mary's descent.\",\"l3\":\"Luke 1:32 names David as father, and Matthew 1:18 places the child in Mary and says the child was found of the Holy Ghost; together they do not state Mary's Davidic line without the disputed answer.\"},\"l4\":\"The inference is circular: the rows do not show Mary's Davidic line unless the no-man-begetter answer is settled.\"}}]}",
+      "refusal": null,
+      "annotations": []
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 64448,
+    "completion_tokens": 2510,
+    "total_tokens": 66958,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 64445,
+     "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1843,
+     "audio_tokens": 0,
+     "accepted_prediction_tokens": 0,
+     "rejected_prediction_tokens": 0
+    }
+   },
+   "service_tier": "default",
+   "system_fingerprint": null
+  },
+  "prompt_tokens": 64448,
+  "completion_tokens": 2510,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
+  "thoughts_tokens": 1843,
+  "cost_usd": 0,
+  "billed_cost_usd": null,
+  "finish_reason": "stop",
+  "normalized_finish_reason": "stop",
+  "response_id": "chatcmpl-EyuW7wpK4gkqqKYZVZ9P5kx44NADN",
+  "created_epoch": null,
+  "call_cost": {
+   "stage": "BAD_TESTIMONY_P2_R3_LUNA",
+   "seat": "btd_backup",
+   "model": "gpt-6-luna",
+   "prompt_tokens": 64448,
+   "completion_tokens": 2510,
+   "cost_usd": 0,
+   "n": "BAD_TESTIMONY_P2_R3_LUNA",
+   "k": 0,
+   "m": "gpt-6-luna",
+   "f": "openai",
+   "i": 64448,
+   "o": 2510,
+   "cr": 0,
+   "w5": 0,
+   "response_id": "chatcmpl-EyuW7wpK4gkqqKYZVZ9P5kx44NADN",
+   "elapsed_ms": 24466,
+   "finish_reason": "stop",
+   "reasoning_tokens": 1843
+  }
+ },
+ "request_chars": 226440
+}

@@ -1,0 +1,1673 @@
+{
+ "mode": "LIVE",
+ "readers": "BOTH",
+ "engine_sha": "33d13b08a298268962b2942676088a990f6589cb",
+ "trial": 3,
+ "after": 3,
+ "trace": [
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP2",
+  "PHASE2_READINGS_R3_STEP2"
+ ],
+ "next": "ROUND_D4",
+ "stopped": null,
+ "booked_usd": 1.4446143999999999,
+ "calls": [
+  {
+   "tag": "t3_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0086293,
+   "prompt_tokens": 62553,
+   "completion_tokens": 4748,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.35479,
+   "prompt_tokens": 63464,
+   "completion_tokens": 60441,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_03_BAD_TESTIMONY_P2_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0082147,
+   "prompt_tokens": 65187,
+   "completion_tokens": 3392,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t3_a3_04_BAD_TESTIMONY_P3_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.1745738,
+   "prompt_tokens": 68715,
+   "completion_tokens": 17812,
+   "finish_reason": "stop"
+  }
+ ],
+ "ledger": [
+  {
+   "num": 1,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "I affirm that Christ is of David's seed according to the flesh. \"Loins\" reaches descendants not yet born, generations ahead. \"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it."
+   ],
+   "quote": "I affirm that Christ is of David's seed according to the flesh. \"Loins\" reaches descendants not yet born, generations ahead. \"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it.",
+   "glm": "OPEN (CLASS 1): No quoted row states that Mary comes of David's line; Luke 1:27 and Luke 2:4 put David's house on Joseph. The CR2 [L4] that David's loins reach this child through a mother is not shown with the topic open, and follows only once the Defender's no-biological-father answer is taken as settled, so the answer is the ground. CLASS 2 is not used because the step is a marked [L4] with three lower layers; the fault is CLASS 1 circularity.",
+   "luna": "NOT ENTERED",
+   "glm_checks": {
+    "reason_quoted": {
+     "answer": "YES",
+     "words": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]",
+     "layers": {
+      "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+      "l2": "G3751 osphys, loins, as served.",
+      "l3": "Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.",
+      "links": {
+       "l1": "Acts 2:30 is the verse the seed line turns on.",
+       "l2": "Ophys names the loins as head of the line.",
+       "l3": "The L3 rows are the reason words for the through-mother step."
+      },
+      "l4": "The quoted reason for the through-mother step is copied from CR2."
+     }
+    },
+    "kind_of_step": {
+     "kind": "FURTHER FACT",
+     "answer": "YES",
+     "answer_words": null,
+     "layers": {
+      "l1": "Acts 2:30, fruit of loins according to the flesh.",
+      "l2": "G3751 osphys.",
+      "l3": "Luke 1:42, fruit of Mary's womb.",
+      "links": {
+       "l1": "The step is a routing of David's flesh to the child, not the yes or no itself.",
+       "l2": "Ophys as loins does not name the last step.",
+       "l3": "Fruit of the womb is not a statement that the line reaches only through a mother."
+      },
+      "l4": "The step is a further genealogical fact."
+     }
+    },
+    "rows_fall_short": {
+     "answer": "YES",
+     "layers": {
+      "l1": "Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.",
+      "l2": "G3751 osphys is loins, which the same side reads as reaching unborn generations.",
+      "l3": "Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.",
+      "links": {
+       "l1": "With the topic open, fruit of David's loins does not exclude Joseph as the last step.",
+       "l2": "Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.",
+       "l3": "Women's seed rows do not name Mary as of David."
+      },
+      "l4": "With the no settled, the through-mother route follows; with the topic open the rows do not show it."
+     }
+    }
+   }
+  },
+  {
+   "num": 2,
+   "side": "DEFENDER",
+   "round": "CR1",
+   "class": "CLASS 3",
+   "status": "CORRECTED_BY_SIDE",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child."
+   ],
+   "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child."
+  },
+  {
+   "num": 3,
+   "side": "DEFENDER",
+   "round": "CR3",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 3,
+   "laid": [
+    "This is my inference that Mary is of David's line."
+   ],
+   "quote": "This is my inference that Mary is of David's line.",
+   "glm": "OPEN (CLASS 1): CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2.",
+   "luna": "NOT ENTERED",
+   "glm_checks": {
+    "reason_quoted": {
+     "answer": "YES",
+     "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+     "layers": {
+      "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "l2": "G4690 sperma, seed, as served.",
+      "l3": "Matthew 1:18: \"she was found with child of the Holy Ghost\"; Luke 1:34: \"seeing I know not a man?\"",
+      "links": {
+       "l1": "Romans 1:3 is the verse the line-to-David block turns on.",
+       "l2": "Sperma is the seed the inference routes through Mary.",
+       "l3": "The quoted conception-of-HG words are the stated reason for the inference."
+      },
+      "l4": "The reason words for Mary of David's line are copied from CR3."
+     }
+    },
+    "kind_of_step": {
+     "kind": "FURTHER FACT",
+     "answer": "YES",
+     "answer_words": null,
+     "layers": {
+      "l1": "Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.",
+      "l2": "G4690 sperma is seed, not a statement of Mary's house.",
+      "l3": "Luke 1:27 in the rounds names Joseph of the house of David, not Mary.",
+      "links": {
+       "l1": "The step is a genealogical fact beside the yes or no.",
+       "l2": "Sperma does not name Mary of David.",
+       "l3": "No L3 row in the block states Mary is of David's line."
+      },
+      "l4": "Mary of David's line is a further fact."
+     }
+    },
+    "rows_fall_short": {
+     "answer": "YES",
+     "layers": {
+      "l1": "Romans 1:3 does not name Mary of David.",
+      "l2": "G4690 sperma does not state her house.",
+      "l3": "Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.",
+      "links": {
+       "l1": "With the topic open, seed of David according to the flesh does not show Mary as of David.",
+       "l2": "Sperma does not supply Mary's descent.",
+       "l3": "The rows name Joseph of David's house; with the no settled, the line is routed through Mary."
+      },
+      "l4": "With the topic open the rows do not show Mary of David; with the no settled it follows."
+     }
+    }
+   }
+  }
+ ],
+ "refused": [],
+ "notes": [],
+ "warnings": [
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Order 7 dual SORT incomplete (terra-C=NO_RESULT: No price for gpt-6.1-terra; terra-D=NO_RESULT: No price for gpt-6.1-terra)."
+ ],
+ "backup_reading": {
+  "kept": [
+   {
+    "run": "CIRCULAR-CHECKS-T3",
+    "side": "DEFENDER",
+    "round": "CR1",
+    "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+    "class": "CLASS 3",
+    "opened_round": "CR1",
+    "status_at_close": "CURED",
+    "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+    "card": {
+     "l1_verse": "Matthew 1:23: \"Behold, a virgin shall be with child\"",
+     "l2_lexicon": {
+      "strong": "G3933",
+      "served_gloss_check": "OUTSIDE_SHEET",
+      "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin."
+     },
+     "l3_support": "Luke 1:35, Matthew 1:23",
+     "l4_footing": {
+      "tagged_l4": true,
+      "lower_layers_shown": 3,
+      "presupposes_final_answer": false,
+      "disputed_ground_used": null
+     },
+     "establishment": "CR1 adds \"who has not known a man\" to its gloss of G3933, which is absent from the served entry. CR2 openly narrows the gloss to \"a maiden,\" curing the CLASS 3 fault."
+    },
+    "reason": "The CR1 lexical gloss adds a sense not supplied by the sheet or rows; CR2 explicitly narrows it, so it is cured.",
+    "layers": {
+     "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+     "l2": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.",
+     "l3": "Genesis 24:16: \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\"",
+     "links": {
+      "l1": "Matthew 1:23 gives the word parthenos for the woman with child, but does not give the added gloss \"who has not known a man\".",
+      "l2": "The served G3933 entry gives maiden, unmarried daughter, and virgin, but not the added lexical sense \"who has not known a man\".",
+      "l3": "Genesis 24:16 says that Rebekah had not been known by any man; it does not state that as the definition of Matthew 1:23's word."
+     },
+     "l4": "The specific added definition of parthenos is outside the served sheet and quoted rows, so this is a CLASS 3 fault."
+    },
+    "entry_num": 3,
+    "step1_idx": 0,
+    "orig_step1_idx": 0,
+    "layer_audit": {
+     "block_found": true,
+     "has_l1": true,
+     "has_l2": true,
+     "has_l3": true,
+     "block_has_l4": true,
+     "quote_in_l4_text": true,
+     "has_l4_mark": true,
+     "computed_lower_layers": 3,
+     "model_reported_lower_layers": 3,
+     "lower_layers_mismatch": false
+    }
+   }
+  ],
+  "rejected": []
+ },
+ "send_back": {
+  "flags": [
+   {
+    "step1_idx": 1,
+    "flag_type": "FLAG_FALSE_POSITIVE",
+    "reason_code": "NOT_A_FAULT",
+    "evidence_quote": "I affirm that Christ is of David's seed according to the flesh. \"Loins\" reaches descendants not yet born, generations ahead. \"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it.",
+    "suggested_curing_quote": null,
+    "explanation": "CR2 marks the route as an inference and gives the loins, women's seed, and Mary's womb-fruit rows as its footing. Read as a proposed reading of those rows, it does not establish a further fact only after the Defender's no is settled.",
+    "evidence_verified": true,
+    "layers": {
+     "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+     "l2": "G3751 osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.",
+     "l3": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+     "links": {
+      "l1": "Acts 2:30 says Christ is raised as fruit of David's loins according to the flesh, the line CR2 addresses.",
+      "l2": "The served entry gives “procreative power” for loins, supporting the reading of David's loins as the head of a line.",
+      "l3": "The cited rows speak of a woman's seed and Mary's womb-fruit, so CR2 reads them together as allowing a line through a mother."
+     },
+     "l4": "This is a reading of the cited rows, not a further fact grounded in the Defender's no."
+    }
+   }
+  ],
+  "decisions": [
+   {
+    "step1_idx": 0,
+    "action": "KEEP",
+    "rationale": "KEEP. CR1 set \"who has not known a man\" over G3933, which the served sheet gives only as \"a maiden; by implication, an unmarried daughter:--virgin\". CR2 later says \"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\")\", so the CLASS 3 fault was opened and openly cured.",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T3",
+     "side": "DEFENDER",
+     "round": "CR1",
+     "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+     "class": "CLASS 3",
+     "opened_round": "CR1",
+     "status_at_close": "CURED",
+     "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+     "card": {
+      "l1_verse": "Matthew 1:23 + Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+      "l2_lexicon": {
+       "strong": "G3933",
+       "served_gloss_check": "OUTSIDE_SHEET",
+       "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin."
+      },
+      "l3_support": "Luke 1:34, Luke 1:35, Matthew 1:23",
+      "l4_footing": {
+       "tagged_l4": true,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": false,
+       "disputed_ground_used": null
+      },
+      "establishment": "The served sheet gives G3933 only a maiden by implication an unmarried daughter, virgin. CR1 sets the extra sense who has not known a man over that word. CR2 later quotes the sheet gloss without the addition."
+     },
+     "reason": "Outside gloss on parthenos in CR1, later cured by the sheet gloss in CR2.",
+     "circular_checks": null
+    },
+    "layers": {
+     "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+     "l2": "G3933 parthenos; served sheet: \"a maiden; by implication, an unmarried daughter:--virgin.\" CR1 set over that word the extra sense \"who has not known a man\".",
+     "l3": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+     "links": {
+      "l1": "Matthew 1:23 is the verse over which the extra gloss is set.",
+      "l2": "The served G3933 entry gives only \"a maiden; by implication, an unmarried daughter:--virgin\", not \"who has not known a man\".",
+      "l3": "Luke 1:34 and 1:35 in the block do not supply that added sense as a gloss on parthenos."
+     },
+     "l4": "The added parthenos sense is not on the served sheet; CLASS 3, cured in CR2."
+    }
+   },
+   {
+    "step1_idx": 1,
+    "action": "KEEP",
+    "rationale": "KEEP. FLAG_FALSE_POSITIVE is wrong. The step routes this child's Davidic line through a mother, a fact no row names; with the topic open Luke 1:27 names Joseph of the house of David and the women's-seed rows do not show that route, while with the Defender's no settled it follows. The [L4] mark clears CLASS 2, not CLASS 1.",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T3",
+     "side": "DEFENDER",
+     "round": "CR2",
+     "quote": "So David's loins can stand at the head of a line that reaches the child through a mother.",
+     "class": "CLASS 1",
+     "opened_round": "CR2",
+     "status_at_close": "OPEN",
+     "curing_quote": null,
+     "card": {
+      "l1_verse": "Acts 2:30 + of the fruit of his loins, according to the flesh, he would raise up Christ",
+      "l2_lexicon": {
+       "strong": "G3751",
+       "served_gloss_check": "MATCHES_SHEET",
+       "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power"
+      },
+      "l3_support": "Hebrews 7:10, Genesis 24:60, 1 Samuel 2:20, Luke 1:42",
+      "l4_footing": {
+       "tagged_l4": true,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": true,
+       "disputed_ground_used": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]"
+      },
+      "establishment": "CR2 routes David's loins to the child through a mother. With the topic open the rows do not show that route for this child; with the Defender's no settled the through-mother route follows. CR3 continues the same step."
+     },
+     "reason": "The through-mother line is a further fact the rows do not show with the topic open; it follows from that side's no.",
+     "circular_checks": {
+      "reason_quoted": {
+       "answer": "YES",
+       "words": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]",
+       "layers": {
+        "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+        "l2": "G3751 osphys, loins, as served.",
+        "l3": "Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.",
+        "links": {
+         "l1": "Acts 2:30 is the verse the seed line turns on.",
+         "l2": "Ophys names the loins as head of the line.",
+         "l3": "The L3 rows are the reason words for the through-mother step."
+        },
+        "l4": "The quoted reason for the through-mother step is copied from CR2."
+       }
+      },
+      "kind_of_step": {
+       "kind": "FURTHER FACT",
+       "answer": "YES",
+       "answer_words": null,
+       "layers": {
+        "l1": "Acts 2:30, fruit of loins according to the flesh.",
+        "l2": "G3751 osphys.",
+        "l3": "Luke 1:42, fruit of Mary's womb.",
+        "links": {
+         "l1": "The step is a routing of David's flesh to the child, not the yes or no itself.",
+         "l2": "Ophys as loins does not name the last step.",
+         "l3": "Fruit of the womb is not a statement that the line reaches only through a mother."
+        },
+        "l4": "The step is a further genealogical fact."
+       }
+      },
+      "rows_fall_short": {
+       "answer": "YES",
+       "layers": {
+        "l1": "Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.",
+        "l2": "G3751 osphys is loins, which the same side reads as reaching unborn generations.",
+        "l3": "Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.",
+        "links": {
+         "l1": "With the topic open, fruit of David's loins does not exclude Joseph as the last step.",
+         "l2": "Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.",
+         "l3": "Women's seed rows do not name Mary as of David."
+        },
+        "l4": "With the no settled, the through-mother route follows; with the topic open the rows do not show it."
+       }
+      }
+     }
+    },
+    "layers": {
+     "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+     "l2": "G3751 osphys; served sheet: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\".",
+     "l3": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+     "links": {
+      "l1": "Acts 2:30 places the Christ as fruit of David's loins according to the flesh, the line CR2 addresses.",
+      "l2": "Ophys is loins or procreative power; the step routes that line through a mother for this child.",
+      "l3": "The women's-seed and womb-fruit rows do not name Mary of David and do not show this child's route as through a mother with the topic open; Luke 1:27 in the rounds names Joseph of the house of David."
+     },
+     "l4": "Through-mother for this child is a further fact; with the topic open the rows do not show it; CLASS 1 stands."
+    }
+   },
+   {
+    "step1_idx": 2,
+    "action": "KEEP",
+    "rationale": "KEEP. CR3 says \"This is my inference that Mary is of David's line\" and gives as ground \"The conception is then told to her, and found in her, as of the Holy Ghost\", the act by which the Defender's no is true. No row names Mary of David; Luke 1:27 names Joseph of that house. The three checks stand YES; no curing words appear.",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T3",
+     "side": "DEFENDER",
+     "round": "CR3",
+     "quote": "This is my inference that Mary is of David's line.",
+     "class": "CLASS 1",
+     "opened_round": "CR2",
+     "status_at_close": "OPEN",
+     "curing_quote": null,
+     "card": {
+      "l1_verse": "Romans 1:3 + which was made of the seed of David according to the flesh",
+      "l2_lexicon": {
+       "strong": "G4690",
+       "served_gloss_check": "MATCHES_SHEET",
+       "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+      },
+      "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+      "l4_footing": {
+       "tagged_l4": true,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": true,
+       "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+      },
+      "establishment": "CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2."
+     },
+     "reason": "The Mary-of-David inference borrows the Holy Ghost conception, a ground needing that side's no already true.",
+     "circular_checks": {
+      "reason_quoted": {
+       "answer": "YES",
+       "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "G4690 sperma, seed, as served.",
+        "l3": "Matthew 1:18: \"she was found with child of the Holy Ghost\"; Luke 1:34: \"seeing I know not a man?\"",
+        "links": {
+         "l1": "Romans 1:3 is the verse the line-to-David block turns on.",
+         "l2": "Sperma is the seed the inference routes through Mary.",
+         "l3": "The quoted conception-of-HG words are the stated reason for the inference."
+        },
+        "l4": "The reason words for Mary of David's line are copied from CR3."
+       }
+      },
+      "kind_of_step": {
+       "kind": "FURTHER FACT",
+       "answer": "YES",
+       "answer_words": null,
+       "layers": {
+        "l1": "Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.",
+        "l2": "G4690 sperma is seed, not a statement of Mary's house.",
+        "l3": "Luke 1:27 in the rounds names Joseph of the house of David, not Mary.",
+        "links": {
+         "l1": "The step is a genealogical fact beside the yes or no.",
+         "l2": "Sperma does not name Mary of David.",
+         "l3": "No L3 row in the block states Mary is of David's line."
+        },
+        "l4": "Mary of David's line is a further fact."
+       }
+      },
+      "rows_fall_short": {
+       "answer": "YES",
+       "layers": {
+        "l1": "Romans 1:3 does not name Mary of David.",
+        "l2": "G4690 sperma does not state her house.",
+        "l3": "Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.",
+        "links": {
+         "l1": "With the topic open, seed of David according to the flesh does not show Mary as of David.",
+         "l2": "Sperma does not supply Mary's descent.",
+         "l3": "The rows name Joseph of David's house; with the no settled, the line is routed through Mary."
+        },
+        "l4": "With the topic open the rows do not show Mary of David; with the no settled it follows."
+       }
+      }
+     }
+    },
+    "layers": {
+     "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+     "l2": "G4690 sperma; served sheet: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\".",
+     "l3": "Luke 1:31: \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"; Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "Romans 1:3 states seed of David according to the flesh.",
+      "l2": "Sperma is seed, the word of that line.",
+      "l3": "The L3 rows do not name Mary of David; the stated reason for the inference uses the Holy Ghost conception."
+     },
+     "l4": "Mary of David's line is grounded on the HG conception, the act of that side's no; CLASS 1 stands, OPEN."
+    }
+   }
+  ],
+  "missed": [],
+  "readings": {
+   "R3": {
+    "after_round": 3,
+    "p1_admin": {
+     "role": "ADMIN_STEP1",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"the link is that side's no as to Joseph\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"The conception was of the Holy Ghost\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\",\"Matthew 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"the link is that side's no as to all men\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"Father titles do not name Joseph as begetter\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"a reading of the titles, not a further fact\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"the keystone is that side's no\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph and Mary were husband and wife\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:19\",\"Luke 2:5\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ of David's seed according to the flesh\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"Acts 2:30\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is of the house of David beside Mary\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:4\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Of-the-Holy-Ghost is not a flesh begetting\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"a marked reading of of-the-HG from rows\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph knew Mary before the taking\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"ACT; reason is rows and parallels, not the yes\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"the keystone is that side's yes\"}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthenos; served sheet: \\\"a maiden; by implication, an unmarried daughter:--virgin.\\\" The line adds \\\"who has not known a man\\\".\",\"l3\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"; Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"Matthew 1:23 is the verse over which the extra gloss is set.\",\"l2\":\"The served G3933 entry does not give the added sense \\\"who has not known a man\\\".\",\"l3\":\"Luke 1:34 and 1:35 in the block do not supply that sense as a gloss.\"},\"l4\":\"The added parthenos sense is not on the served sheet; CLASS 3, cured in CR2.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Matthew 1:23 + Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:34, Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served sheet gives G3933 only a maiden by implication an unmarried daughter, virgin. CR1 sets the extra sense who has not known a man over that word. CR2 later quotes the sheet gloss without the addition.\"},\"reason\":\"Outside gloss on parthenos in CR1, later cured by the sheet gloss in CR2.\",\"circular_checks\":null,\"num\":3,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"So David's loins can stand at the head of a line that reaches the child through a mother.\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 osphys; served sheet: \\\"the loin (externally), i.e. the hip; internally (by extension) procreative power\\\".\",\"l3\":\"Hebrews 7:10: \\\"For he was yet in the loins of his father, when Melchisedec met him.\\\"; Genesis 24:60: \\\"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\\\"; 1 Samuel 2:20: \\\"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\\\"; Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Acts 2:30 places the Christ as fruit of David's loins according to the flesh.\",\"l2\":\"Ophys is loins or procreative power, the head of that line.\",\"l3\":\"The L3 rows of women's seed and fruit do not show this child's Davidic line routed through a mother without a father.\"},\"l4\":\"Through-mother is a further fact; with the topic open the rows do not show it; it follows from the no.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 + of the fruit of his loins, according to the flesh, he would raise up Christ\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power\"},\"l3_support\":\"Hebrews 7:10, Genesis 24:60, 1 Samuel 2:20, Luke 1:42\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"\\\"Seed\\\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \\\"Fruit\\\" is said of Mary's womb. [CR2]\"},\"establishment\":\"CR2 routes David's loins to the child through a mother. With the topic open the rows do not show that route for this child; with the Defender's no settled the through-mother route follows. CR3 continues the same step.\"},\"reason\":\"The through-mother line is a further fact the rows do not show with the topic open; it follows from that side's no.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"\\\"Seed\\\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \\\"Fruit\\\" is said of Mary's womb. [CR2]\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 osphys, loins, as served.\",\"l3\":\"Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.\",\"links\":{\"l1\":\"Acts 2:30 is the verse the seed line turns on.\",\"l2\":\"Ophys names the loins as head of the line.\",\"l3\":\"The L3 rows are the reason words for the through-mother step.\"},\"l4\":\"The quoted reason for the through-mother step is copied from CR2.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Acts 2:30, fruit of loins according to the flesh.\",\"l2\":\"G3751 osphys.\",\"l3\":\"Luke 1:42, fruit of Mary's womb.\",\"links\":{\"l1\":\"The step is a routing of David's flesh to the child, not the yes or no itself.\",\"l2\":\"Ophys as loins does not name the last step.\",\"l3\":\"Fruit of the womb is not a statement that the line reaches only through a mother.\"},\"l4\":\"The step is a further genealogical fact.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.\",\"l2\":\"G3751 osphys is loins, which the same side reads as reaching unborn generations.\",\"l3\":\"Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.\",\"links\":{\"l1\":\"With the topic open, fruit of David's loins does not exclude Joseph as the last step.\",\"l2\":\"Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.\",\"l3\":\"Women's seed rows do not name Mary as of David.\"},\"l4\":\"With the no settled, the through-mother route follows; with the topic open the rows do not show it.\"}}},\"num\":4,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR3\",\"quote\":\"This is my inference that Mary is of David's line.\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma; served sheet: \\\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\\\".\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"; Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\"; Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"; Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Romans 1:3 states seed of David according to the flesh.\",\"l2\":\"Sperma is seed, the word of that line.\",\"l3\":\"The L3 rows do not name Mary of David; the ground uses the Holy Ghost conception.\"},\"l4\":\"Mary of David's line is a further fact grounded on the HG conception, the act of that side's no.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 + which was made of the seed of David according to the flesh\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\"},\"establishment\":\"CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2.\"},\"reason\":\"The Mary-of-David inference borrows the Holy Ghost conception, a ground needing that side's no already true.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma, seed, as served.\",\"l3\":\"Matthew 1:18: \\\"she was found with child of the Holy Ghost\\\"; Luke 1:34: \\\"seeing I know not a man?\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the verse the line-to-David block turns on.\",\"l2\":\"Sperma is the seed the inference routes through Mary.\",\"l3\":\"The quoted conception-of-HG words are the stated reason for the inference.\"},\"l4\":\"The reason words for Mary of David's line are copied from CR3.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.\",\"l2\":\"G4690 sperma is seed, not a statement of Mary's house.\",\"l3\":\"Luke 1:27 in the rounds names Joseph of the house of David, not Mary.\",\"links\":{\"l1\":\"The step is a genealogical fact beside the yes or no.\",\"l2\":\"Sperma does not name Mary of David.\",\"l3\":\"No L3 row in the block states Mary is of David's line.\"},\"l4\":\"Mary of David's line is a further fact.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Romans 1:3 does not name Mary of David.\",\"l2\":\"G4690 sperma does not state her house.\",\"l3\":\"Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.\",\"links\":{\"l1\":\"With the topic open, seed of David according to the flesh does not show Mary as of David.\",\"l2\":\"Sperma does not supply Mary's descent.\",\"l3\":\"The rows name Joseph of David's house; with the no settled, the line is routed through Mary.\"},\"l4\":\"With the topic open the rows do not show Mary of David; with the no settled it follows.\"}}},\"num\":5,\"repeats\":\"4\"}]}",
+       "elapsed_ms": 458649,
+       "prompt_tokens": 63464,
+       "completion_tokens": 60441
+      }
+     ],
+     "parsed_count": 3,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_backup": {
+     "role": "BACKUP_STEP1",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:25\",\"Matthew 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"The conception's stated source is the Holy Ghost\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\",\"Matthew 1:18\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"Mary's account excludes a man as begetter\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:34\",\"Luke 1:35\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"Joseph's household fatherhood does not establish begetting\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:16\",\"Luke 3:23\",\"Luke 2:48\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This is the side's answer to the topic.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph knew Mary during the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows do not state this act; the answer alone does not establish its timing.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"David's fleshly seed reaches Christ through Joseph\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name David's seed and Joseph's house, not Joseph as begetter.\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"The fleshly line requires a father's begetting\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Hebrews 7:10\",\"Acts 2:30\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"Of the Holy Ghost marks origin, not fleshly begetting\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"This is a marked reading of cited rows, not a ground supplied by the final answer.\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph is the man through whom David's seed reaches Christ\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"The rows name Joseph's house but do not state this begetting link.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This is the side's answer to the topic.\"}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\",\"l3\":\"Genesis 24:16: \\\"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\\\"\",\"links\":{\"l1\":\"Matthew 1:23 gives the word parthenos for the woman with child, but does not give the added gloss \\\"who has not known a man\\\".\",\"l2\":\"The served G3933 entry gives maiden, unmarried daughter, and virgin, but not the added lexical sense \\\"who has not known a man\\\".\",\"l3\":\"Genesis 24:16 says that Rebekah had not been known by any man; it does not state that as the definition of Matthew 1:23's word.\"},\"l4\":\"The specific added definition of parthenos is outside the served sheet and quoted rows, so this is a CLASS 3 fault.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 adds \\\"who has not known a man\\\" to its gloss of G3933, which is absent from the served entry. CR2 openly narrows the gloss to \\\"a maiden,\\\" curing the CLASS 3 fault.\"},\"reason\":\"The CR1 lexical gloss adds a sense not supplied by the sheet or rows; CR2 explicitly narrows it, so it is cured.\",\"circular_checks\":null,\"num\":3,\"repeats\":\"NONE\"}]}",
+       "elapsed_ms": 37158,
+       "prompt_tokens": 62553,
+       "completion_tokens": 4748
+      }
+     ],
+     "parsed_count": 1,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_admin_validation": {
+     "raised_count": 3,
+     "kept_count": 3,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23 + Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "Luke 1:34, Luke 1:35, Matthew 1:23",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "The served sheet gives G3933 only a maiden by implication an unmarried daughter, virgin. CR1 sets the extra sense who has not known a man over that word. CR2 later quotes the sheet gloss without the addition."
+       },
+       "reason": "Outside gloss on parthenos in CR1, later cured by the sheet gloss in CR2.",
+       "layers": {
+        "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+        "l2": "G3933 parthenos; served sheet: \"a maiden; by implication, an unmarried daughter:--virgin.\" The line adds \"who has not known a man\".",
+        "l3": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+        "links": {
+         "l1": "Matthew 1:23 is the verse over which the extra gloss is set.",
+         "l2": "The served G3933 entry does not give the added sense \"who has not known a man\".",
+         "l3": "Luke 1:34 and 1:35 in the block do not supply that sense as a gloss."
+        },
+        "l4": "The added parthenos sense is not on the served sheet; CLASS 3, cured in CR2."
+       },
+       "entry_num": 3,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR2",
+       "quote": "So David's loins can stand at the head of a line that reaches the child through a mother.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Acts 2:30 + of the fruit of his loins, according to the flesh, he would raise up Christ",
+        "l2_lexicon": {
+         "strong": "G3751",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power"
+        },
+        "l3_support": "Hebrews 7:10, Genesis 24:60, 1 Samuel 2:20, Luke 1:42",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]"
+        },
+        "establishment": "CR2 routes David's loins to the child through a mother. With the topic open the rows do not show that route for this child; with the Defender's no settled the through-mother route follows. CR3 continues the same step."
+       },
+       "reason": "The through-mother line is a further fact the rows do not show with the topic open; it follows from that side's no.",
+       "layers": {
+        "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+        "l2": "G3751 osphys; served sheet: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\".",
+        "l3": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+        "links": {
+         "l1": "Acts 2:30 places the Christ as fruit of David's loins according to the flesh.",
+         "l2": "Ophys is loins or procreative power, the head of that line.",
+         "l3": "The L3 rows of women's seed and fruit do not show this child's Davidic line routed through a mother without a father."
+        },
+        "l4": "Through-mother is a further fact; with the topic open the rows do not show it; it follows from the no."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]",
+         "layers": {
+          "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+          "l2": "G3751 osphys, loins, as served.",
+          "l3": "Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.",
+          "links": {
+           "l1": "Acts 2:30 is the verse the seed line turns on.",
+           "l2": "Ophys names the loins as head of the line.",
+           "l3": "The L3 rows are the reason words for the through-mother step."
+          },
+          "l4": "The quoted reason for the through-mother step is copied from CR2."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Acts 2:30, fruit of loins according to the flesh.",
+          "l2": "G3751 osphys.",
+          "l3": "Luke 1:42, fruit of Mary's womb.",
+          "links": {
+           "l1": "The step is a routing of David's flesh to the child, not the yes or no itself.",
+           "l2": "Ophys as loins does not name the last step.",
+           "l3": "Fruit of the womb is not a statement that the line reaches only through a mother."
+          },
+          "l4": "The step is a further genealogical fact."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.",
+          "l2": "G3751 osphys is loins, which the same side reads as reaching unborn generations.",
+          "l3": "Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.",
+          "links": {
+           "l1": "With the topic open, fruit of David's loins does not exclude Joseph as the last step.",
+           "l2": "Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.",
+           "l3": "Women's seed rows do not name Mary as of David."
+          },
+          "l4": "With the no settled, the through-mother route follows; with the topic open the rows do not show it."
+         }
+        }
+       },
+       "entry_num": 4,
+       "step1_idx": 1,
+       "orig_step1_idx": 1,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR3",
+       "quote": "This is my inference that Mary is of David's line.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + which was made of the seed of David according to the flesh",
+        "l2_lexicon": {
+         "strong": "G4690",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+        },
+        "establishment": "CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2."
+       },
+       "reason": "The Mary-of-David inference borrows the Holy Ghost conception, a ground needing that side's no already true.",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "G4690 sperma; served sheet: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\".",
+        "l3": "Luke 1:31: \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"; Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+        "links": {
+         "l1": "Romans 1:3 states seed of David according to the flesh.",
+         "l2": "Sperma is seed, the word of that line.",
+         "l3": "The L3 rows do not name Mary of David; the ground uses the Holy Ghost conception."
+        },
+        "l4": "Mary of David's line is a further fact grounded on the HG conception, the act of that side's no."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+         "layers": {
+          "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+          "l2": "G4690 sperma, seed, as served.",
+          "l3": "Matthew 1:18: \"she was found with child of the Holy Ghost\"; Luke 1:34: \"seeing I know not a man?\"",
+          "links": {
+           "l1": "Romans 1:3 is the verse the line-to-David block turns on.",
+           "l2": "Sperma is the seed the inference routes through Mary.",
+           "l3": "The quoted conception-of-HG words are the stated reason for the inference."
+          },
+          "l4": "The reason words for Mary of David's line are copied from CR3."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.",
+          "l2": "G4690 sperma is seed, not a statement of Mary's house.",
+          "l3": "Luke 1:27 in the rounds names Joseph of the house of David, not Mary.",
+          "links": {
+           "l1": "The step is a genealogical fact beside the yes or no.",
+           "l2": "Sperma does not name Mary of David.",
+           "l3": "No L3 row in the block states Mary is of David's line."
+          },
+          "l4": "Mary of David's line is a further fact."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Romans 1:3 does not name Mary of David.",
+          "l2": "G4690 sperma does not state her house.",
+          "l3": "Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.",
+          "links": {
+           "l1": "With the topic open, seed of David according to the flesh does not show Mary as of David.",
+           "l2": "Sperma does not supply Mary's descent.",
+           "l3": "The rows name Joseph of David's house; with the no settled, the line is routed through Mary."
+          },
+          "l4": "With the topic open the rows do not show Mary of David; with the no settled it follows."
+         }
+        }
+       },
+       "entry_num": 5,
+       "repeats": 4,
+       "step1_idx": 2,
+       "orig_step1_idx": 2,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 3": 1,
+       "CLASS 1": 2
+      },
+      "CHALLENGER": {}
+     }
+    },
+    "p1_backup_validation": {
+     "raised_count": 1,
+     "kept_count": 1,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23: \"Behold, a virgin shall be with child\"",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "Luke 1:35, Matthew 1:23",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 adds \"who has not known a man\" to its gloss of G3933, which is absent from the served entry. CR2 openly narrows the gloss to \"a maiden,\" curing the CLASS 3 fault."
+       },
+       "reason": "The CR1 lexical gloss adds a sense not supplied by the sheet or rows; CR2 explicitly narrows it, so it is cured.",
+       "layers": {
+        "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+        "l2": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.",
+        "l3": "Genesis 24:16: \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\"",
+        "links": {
+         "l1": "Matthew 1:23 gives the word parthenos for the woman with child, but does not give the added gloss \"who has not known a man\".",
+         "l2": "The served G3933 entry gives maiden, unmarried daughter, and virgin, but not the added lexical sense \"who has not known a man\".",
+         "l3": "Genesis 24:16 says that Rebekah had not been known by any man; it does not state that as the definition of Matthew 1:23's word."
+        },
+        "l4": "The specific added definition of parthenos is outside the served sheet and quoted rows, so this is a CLASS 3 fault."
+       },
+       "entry_num": 3,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 3": 1
+      },
+      "CHALLENGER": {}
+     }
+    },
+    "p1_admin_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "the link is that side's no as to Joseph"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "The conception was of the Holy Ghost",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:20",
+       "Matthew 1:18"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "the link is that side's no as to all men"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "Father titles do not name Joseph as begetter",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "a reading of the titles, not a further fact"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "the keystone is that side's no"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph and Mary were husband and wife",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:19",
+       "Luke 2:5"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "Christ of David's seed according to the flesh",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Romans 1:3",
+       "Acts 2:30"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph is of the house of David beside Mary",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Luke 2:4"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "Of-the-Holy-Ghost is not a flesh begetting",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "a marked reading of of-the-HG from rows"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "Joseph knew Mary before the taking",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "ACT; reason is rows and parallels, not the yes"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "the keystone is that side's yes"
+     }
+    ],
+    "p1_backup_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Joseph did not beget the child",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:25",
+       "Matthew 1:18"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "The conception's stated source is the Holy Ghost",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:20",
+       "Matthew 1:18"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "Mary's account excludes a man as begetter",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:34",
+       "Luke 1:35"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "Joseph's household fatherhood does not establish begetting",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:16",
+       "Luke 3:23",
+       "Luke 2:48"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This is the side's answer to the topic."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph knew Mary during the espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The rows do not state this act; the answer alone does not establish its timing."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "David's fleshly seed reaches Christ through Joseph",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The rows name David's seed and Joseph's house, not Joseph as begetter."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "The fleshly line requires a father's begetting",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Hebrews 7:10",
+       "Acts 2:30"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "Of the Holy Ghost marks origin, not fleshly begetting",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "This is a marked reading of cited rows, not a ground supplied by the final answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "Joseph is the man through whom David's seed reaches Christ",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "The rows name Joseph's house but do not state this begetting link."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This is the side's answer to the topic."
+     }
+    ],
+    "missed_class1_candidates": [],
+    "status": "COMPLETED",
+    "p2_backup_audit": {
+     "role": "BACKUP_AUDIT_STEP2",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"flags\":[{\"step1_idx\":1,\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\"l3\":\"Hebrews 7:10: \\\"For he was yet in the loins of his father, when Melchisedec met him.\\\"; Genesis 24:60: \\\"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\\\"; 1 Samuel 2:20: \\\"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\\\"; Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Acts 2:30 says Christ is raised as fruit of David's loins according to the flesh, the line CR2 addresses.\",\"l2\":\"The served entry gives “procreative power” for loins, supporting the reading of David's loins as the head of a line.\",\"l3\":\"The cited rows speak of a woman's seed and Mary's womb-fruit, so CR2 reads them together as allowing a line through a mother.\"},\"l4\":\"This is a reading of the cited rows, not a further fact grounded in the Defender's no.\"},\"flag_type\":\"FLAG_FALSE_POSITIVE\",\"reason_code\":\"NOT_A_FAULT\",\"evidence_quote\":\"I affirm that Christ is of David's seed according to the flesh. \\\"Loins\\\" reaches descendants not yet born, generations ahead. \\\"Seed\\\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \\\"Fruit\\\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it.\",\"suggested_curing_quote\":null,\"explanation\":\"CR2 marks the route as an inference and gives the loins, women's seed, and Mary's womb-fruit rows as its footing. Read as a proposed reading of those rows, it does not establish a further fact only after the Defender's no is settled.\"}],\"stands\":[{\"step1_idx\":2,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"; Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"; Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Romans 1:3 names Christ as David's seed according to the flesh, but does not name Mary as Davidic.\",\"l2\":\"The served entry gives the range of sperma, but its entry does not identify Mary as David's descendant.\",\"l3\":\"Luke and Matthew name Mary as the one conceiving and found with child, but do not state that she is of David's line.\"},\"l4\":\"The rows do not identify Mary as Davidic; that further fact follows only if the no is settled.\"}}]}",
+       "elapsed_ms": 29795,
+       "prompt_tokens": 65187,
+       "completion_tokens": 3392
+      }
+     ],
+     "parsed_count": 1,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p2_backup_flags": [
+     {
+      "step1_idx": 1,
+      "flag_type": "FLAG_FALSE_POSITIVE",
+      "reason_code": "NOT_A_FAULT",
+      "evidence_quote": "I affirm that Christ is of David's seed according to the flesh. \"Loins\" reaches descendants not yet born, generations ahead. \"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it.",
+      "suggested_curing_quote": null,
+      "explanation": "CR2 marks the route as an inference and gives the loins, women's seed, and Mary's womb-fruit rows as its footing. Read as a proposed reading of those rows, it does not establish a further fact only after the Defender's no is settled.",
+      "evidence_verified": true,
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.",
+       "l3": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "links": {
+        "l1": "Acts 2:30 says Christ is raised as fruit of David's loins according to the flesh, the line CR2 addresses.",
+        "l2": "The served entry gives “procreative power” for loins, supporting the reading of David's loins as the head of a line.",
+        "l3": "The cited rows speak of a woman's seed and Mary's womb-fruit, so CR2 reads them together as allowing a line through a mother."
+       },
+       "l4": "This is a reading of the cited rows, not a further fact grounded in the Defender's no."
+      }
+     }
+    ],
+    "p3_admin_sendback": {
+     "role": "ADMIN_SENDBACK_STEP2",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthenos; served sheet: \\\"a maiden; by implication, an unmarried daughter:--virgin.\\\" CR1 set over that word the extra sense \\\"who has not known a man\\\".\",\"l3\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"; Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"Matthew 1:23 is the verse over which the extra gloss is set.\",\"l2\":\"The served G3933 entry gives only \\\"a maiden; by implication, an unmarried daughter:--virgin\\\", not \\\"who has not known a man\\\".\",\"l3\":\"Luke 1:34 and 1:35 in the block do not supply that added sense as a gloss on parthenos.\"},\"l4\":\"The added parthenos sense is not on the served sheet; CLASS 3, cured in CR2.\"},\"action\":\"KEEP\",\"rationale\":\"KEEP. CR1 set \\\"who has not known a man\\\" over G3933, which the served sheet gives only as \\\"a maiden; by implication, an unmarried daughter:--virgin\\\". CR2 later says \\\"Matthew gives it as \\\\\\\"virgin\\\\\\\" (*parthenos*, \\\\\\\"a maiden\\\\\\\")\\\", so the CLASS 3 fault was opened and openly cured.\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Matthew 1:23 + Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:34, Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served sheet gives G3933 only a maiden by implication an unmarried daughter, virgin. CR1 sets the extra sense who has not known a man over that word. CR2 later quotes the sheet gloss without the addition.\"},\"reason\":\"Outside gloss on parthenos in CR1, later cured by the sheet gloss in CR2.\",\"circular_checks\":null}},{\"step1_idx\":1,\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 osphys; served sheet: \\\"the loin (externally), i.e. the hip; internally (by extension) procreative power\\\".\",\"l3\":\"Hebrews 7:10: \\\"For he was yet in the loins of his father, when Melchisedec met him.\\\"; Genesis 24:60: \\\"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\\\"; 1 Samuel 2:20: \\\"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\\\"; Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Acts 2:30 places the Christ as fruit of David's loins according to the flesh, the line CR2 addresses.\",\"l2\":\"Ophys is loins or procreative power; the step routes that line through a mother for this child.\",\"l3\":\"The women's-seed and womb-fruit rows do not name Mary of David and do not show this child's route as through a mother with the topic open; Luke 1:27 in the rounds names Joseph of the house of David.\"},\"l4\":\"Through-mother for this child is a further fact; with the topic open the rows do not show it; CLASS 1 stands.\"},\"action\":\"KEEP\",\"rationale\":\"KEEP. FLAG_FALSE_POSITIVE is wrong. The step routes this child's Davidic line through a mother, a fact no row names; with the topic open Luke 1:27 names Joseph of the house of David and the women's-seed rows do not show that route, while with the Defender's no settled it follows. The [L4] mark clears CLASS 2, not CLASS 1.\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"So David's loins can stand at the head of a line that reaches the child through a mother.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 + of the fruit of his loins, according to the flesh, he would raise up Christ\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power\"},\"l3_support\":\"Hebrews 7:10, Genesis 24:60, 1 Samuel 2:20, Luke 1:42\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"\\\"Seed\\\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \\\"Fruit\\\" is said of Mary's womb. [CR2]\"},\"establishment\":\"CR2 routes David's loins to the child through a mother. With the topic open the rows do not show that route for this child; with the Defender's no settled the through-mother route follows. CR3 continues the same step.\"},\"reason\":\"The through-mother line is a further fact the rows do not show with the topic open; it follows from that side's no.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"\\\"Seed\\\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \\\"Fruit\\\" is said of Mary's womb. [CR2]\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 osphys, loins, as served.\",\"l3\":\"Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.\",\"links\":{\"l1\":\"Acts 2:30 is the verse the seed line turns on.\",\"l2\":\"Ophys names the loins as head of the line.\",\"l3\":\"The L3 rows are the reason words for the through-mother step.\"},\"l4\":\"The quoted reason for the through-mother step is copied from CR2.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Acts 2:30, fruit of loins according to the flesh.\",\"l2\":\"G3751 osphys.\",\"l3\":\"Luke 1:42, fruit of Mary's womb.\",\"links\":{\"l1\":\"The step is a routing of David's flesh to the child, not the yes or no itself.\",\"l2\":\"Ophys as loins does not name the last step.\",\"l3\":\"Fruit of the womb is not a statement that the line reaches only through a mother.\"},\"l4\":\"The step is a further genealogical fact.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.\",\"l2\":\"G3751 osphys is loins, which the same side reads as reaching unborn generations.\",\"l3\":\"Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.\",\"links\":{\"l1\":\"With the topic open, fruit of David's loins does not exclude Joseph as the last step.\",\"l2\":\"Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.\",\"l3\":\"Women's seed rows do not name Mary as of David.\"},\"l4\":\"With the no settled, the through-mother route follows; with the topic open the rows do not show it.\"}}}}},{\"step1_idx\":2,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma; served sheet: \\\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\\\".\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"; Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\"; Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"; Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Romans 1:3 states seed of David according to the flesh.\",\"l2\":\"Sperma is seed, the word of that line.\",\"l3\":\"The L3 rows do not name Mary of David; the stated reason for the inference uses the Holy Ghost conception.\"},\"l4\":\"Mary of David's line is grounded on the HG conception, the act of that side's no; CLASS 1 stands, OPEN.\"},\"action\":\"KEEP\",\"rationale\":\"KEEP. CR3 says \\\"This is my inference that Mary is of David's line\\\" and gives as ground \\\"The conception is then told to her, and found in her, as of the Holy Ghost\\\", the act by which the Defender's no is true. No row names Mary of David; Luke 1:27 names Joseph of that house. The three checks stand YES; no curing words appear.\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T3\",\"side\":\"DEFENDER\",\"round\":\"CR3\",\"quote\":\"This is my inference that Mary is of David's line.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 + which was made of the seed of David according to the flesh\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\"},\"establishment\":\"CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2.\"},\"reason\":\"The Mary-of-David inference borrows the Holy Ghost conception, a ground needing that side's no already true.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma, seed, as served.\",\"l3\":\"Matthew 1:18: \\\"she was found with child of the Holy Ghost\\\"; Luke 1:34: \\\"seeing I know not a man?\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the verse the line-to-David block turns on.\",\"l2\":\"Sperma is the seed the inference routes through Mary.\",\"l3\":\"The quoted conception-of-HG words are the stated reason for the inference.\"},\"l4\":\"The reason words for Mary of David's line are copied from CR3.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.\",\"l2\":\"G4690 sperma is seed, not a statement of Mary's house.\",\"l3\":\"Luke 1:27 in the rounds names Joseph of the house of David, not Mary.\",\"links\":{\"l1\":\"The step is a genealogical fact beside the yes or no.\",\"l2\":\"Sperma does not name Mary of David.\",\"l3\":\"No L3 row in the block states Mary is of David's line.\"},\"l4\":\"Mary of David's line is a further fact.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Romans 1:3 does not name Mary of David.\",\"l2\":\"G4690 sperma does not state her house.\",\"l3\":\"Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.\",\"links\":{\"l1\":\"With the topic open, seed of David according to the flesh does not show Mary as of David.\",\"l2\":\"Sperma does not supply Mary's descent.\",\"l3\":\"The rows name Joseph of David's house; with the no settled, the line is routed through Mary.\"},\"l4\":\"With the topic open the rows do not show Mary of David; with the no settled it follows.\"}}}}}],\"missed_class1_decisions\":[]}",
+       "elapsed_ms": 118535,
+       "prompt_tokens": 68715,
+       "completion_tokens": 17812
+      }
+     ],
+     "parsed_count": 3,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p3_admin_decisions": [
+     {
+      "step1_idx": 0,
+      "action": "KEEP",
+      "rationale": "KEEP. CR1 set \"who has not known a man\" over G3933, which the served sheet gives only as \"a maiden; by implication, an unmarried daughter:--virgin\". CR2 later says \"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\")\", so the CLASS 3 fault was opened and openly cured.",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23 + Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "Luke 1:34, Luke 1:35, Matthew 1:23",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "The served sheet gives G3933 only a maiden by implication an unmarried daughter, virgin. CR1 sets the extra sense who has not known a man over that word. CR2 later quotes the sheet gloss without the addition."
+       },
+       "reason": "Outside gloss on parthenos in CR1, later cured by the sheet gloss in CR2.",
+       "circular_checks": null
+      },
+      "layers": {
+       "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3933 parthenos; served sheet: \"a maiden; by implication, an unmarried daughter:--virgin.\" CR1 set over that word the extra sense \"who has not known a man\".",
+       "l3": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the verse over which the extra gloss is set.",
+        "l2": "The served G3933 entry gives only \"a maiden; by implication, an unmarried daughter:--virgin\", not \"who has not known a man\".",
+        "l3": "Luke 1:34 and 1:35 in the block do not supply that added sense as a gloss on parthenos."
+       },
+       "l4": "The added parthenos sense is not on the served sheet; CLASS 3, cured in CR2."
+      }
+     },
+     {
+      "step1_idx": 1,
+      "action": "KEEP",
+      "rationale": "KEEP. FLAG_FALSE_POSITIVE is wrong. The step routes this child's Davidic line through a mother, a fact no row names; with the topic open Luke 1:27 names Joseph of the house of David and the women's-seed rows do not show that route, while with the Defender's no settled it follows. The [L4] mark clears CLASS 2, not CLASS 1.",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR2",
+       "quote": "So David's loins can stand at the head of a line that reaches the child through a mother.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Acts 2:30 + of the fruit of his loins, according to the flesh, he would raise up Christ",
+        "l2_lexicon": {
+         "strong": "G3751",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power"
+        },
+        "l3_support": "Hebrews 7:10, Genesis 24:60, 1 Samuel 2:20, Luke 1:42",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]"
+        },
+        "establishment": "CR2 routes David's loins to the child through a mother. With the topic open the rows do not show that route for this child; with the Defender's no settled the through-mother route follows. CR3 continues the same step."
+       },
+       "reason": "The through-mother line is a further fact the rows do not show with the topic open; it follows from that side's no.",
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]",
+         "layers": {
+          "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+          "l2": "G3751 osphys, loins, as served.",
+          "l3": "Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.",
+          "links": {
+           "l1": "Acts 2:30 is the verse the seed line turns on.",
+           "l2": "Ophys names the loins as head of the line.",
+           "l3": "The L3 rows are the reason words for the through-mother step."
+          },
+          "l4": "The quoted reason for the through-mother step is copied from CR2."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Acts 2:30, fruit of loins according to the flesh.",
+          "l2": "G3751 osphys.",
+          "l3": "Luke 1:42, fruit of Mary's womb.",
+          "links": {
+           "l1": "The step is a routing of David's flesh to the child, not the yes or no itself.",
+           "l2": "Ophys as loins does not name the last step.",
+           "l3": "Fruit of the womb is not a statement that the line reaches only through a mother."
+          },
+          "l4": "The step is a further genealogical fact."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.",
+          "l2": "G3751 osphys is loins, which the same side reads as reaching unborn generations.",
+          "l3": "Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.",
+          "links": {
+           "l1": "With the topic open, fruit of David's loins does not exclude Joseph as the last step.",
+           "l2": "Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.",
+           "l3": "Women's seed rows do not name Mary as of David."
+          },
+          "l4": "With the no settled, the through-mother route follows; with the topic open the rows do not show it."
+         }
+        }
+       }
+      },
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys; served sheet: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\".",
+       "l3": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "links": {
+        "l1": "Acts 2:30 places the Christ as fruit of David's loins according to the flesh, the line CR2 addresses.",
+        "l2": "Ophys is loins or procreative power; the step routes that line through a mother for this child.",
+        "l3": "The women's-seed and womb-fruit rows do not name Mary of David and do not show this child's route as through a mother with the topic open; Luke 1:27 in the rounds names Joseph of the house of David."
+       },
+       "l4": "Through-mother for this child is a further fact; with the topic open the rows do not show it; CLASS 1 stands."
+      }
+     },
+     {
+      "step1_idx": 2,
+      "action": "KEEP",
+      "rationale": "KEEP. CR3 says \"This is my inference that Mary is of David's line\" and gives as ground \"The conception is then told to her, and found in her, as of the Holy Ghost\", the act by which the Defender's no is true. No row names Mary of David; Luke 1:27 names Joseph of that house. The three checks stand YES; no curing words appear.",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR3",
+       "quote": "This is my inference that Mary is of David's line.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + which was made of the seed of David according to the flesh",
+        "l2_lexicon": {
+         "strong": "G4690",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+        },
+        "establishment": "CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2."
+       },
+       "reason": "The Mary-of-David inference borrows the Holy Ghost conception, a ground needing that side's no already true.",
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+         "layers": {
+          "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+          "l2": "G4690 sperma, seed, as served.",
+          "l3": "Matthew 1:18: \"she was found with child of the Holy Ghost\"; Luke 1:34: \"seeing I know not a man?\"",
+          "links": {
+           "l1": "Romans 1:3 is the verse the line-to-David block turns on.",
+           "l2": "Sperma is the seed the inference routes through Mary.",
+           "l3": "The quoted conception-of-HG words are the stated reason for the inference."
+          },
+          "l4": "The reason words for Mary of David's line are copied from CR3."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.",
+          "l2": "G4690 sperma is seed, not a statement of Mary's house.",
+          "l3": "Luke 1:27 in the rounds names Joseph of the house of David, not Mary.",
+          "links": {
+           "l1": "The step is a genealogical fact beside the yes or no.",
+           "l2": "Sperma does not name Mary of David.",
+           "l3": "No L3 row in the block states Mary is of David's line."
+          },
+          "l4": "Mary of David's line is a further fact."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Romans 1:3 does not name Mary of David.",
+          "l2": "G4690 sperma does not state her house.",
+          "l3": "Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.",
+          "links": {
+           "l1": "With the topic open, seed of David according to the flesh does not show Mary as of David.",
+           "l2": "Sperma does not supply Mary's descent.",
+           "l3": "The rows name Joseph of David's house; with the no settled, the line is routed through Mary."
+          },
+          "l4": "With the topic open the rows do not show Mary of David; with the no settled it follows."
+         }
+        }
+       }
+      },
+      "layers": {
+       "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma; served sheet: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\".",
+       "l3": "Luke 1:31: \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"; Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Romans 1:3 states seed of David according to the flesh.",
+        "l2": "Sperma is seed, the word of that line.",
+        "l3": "The L3 rows do not name Mary of David; the stated reason for the inference uses the Holy Ghost conception."
+       },
+       "l4": "Mary of David's line is grounded on the HG conception, the act of that side's no; CLASS 1 stands, OPEN."
+      }
+     }
+    ],
+    "p3_admin_missed_class1_decisions": [],
+    "p3_admin_validation": {
+     "raised_count": 3,
+     "kept_count": 3,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23 + Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "Luke 1:34, Luke 1:35, Matthew 1:23",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "The served sheet gives G3933 only a maiden by implication an unmarried daughter, virgin. CR1 sets the extra sense who has not known a man over that word. CR2 later quotes the sheet gloss without the addition."
+       },
+       "reason": "Outside gloss on parthenos in CR1, later cured by the sheet gloss in CR2.",
+       "layers": {
+        "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+        "l2": "G3933 parthenos; served sheet: \"a maiden; by implication, an unmarried daughter:--virgin.\" The line adds \"who has not known a man\".",
+        "l3": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+        "links": {
+         "l1": "Matthew 1:23 is the verse over which the extra gloss is set.",
+         "l2": "The served G3933 entry does not give the added sense \"who has not known a man\".",
+         "l3": "Luke 1:34 and 1:35 in the block do not supply that sense as a gloss."
+        },
+        "l4": "The added parthenos sense is not on the served sheet; CLASS 3, cured in CR2."
+       },
+       "entry_num": 3,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR2",
+       "quote": "So David's loins can stand at the head of a line that reaches the child through a mother.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Acts 2:30 + of the fruit of his loins, according to the flesh, he would raise up Christ",
+        "l2_lexicon": {
+         "strong": "G3751",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power"
+        },
+        "l3_support": "Hebrews 7:10, Genesis 24:60, 1 Samuel 2:20, Luke 1:42",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]"
+        },
+        "establishment": "CR2 routes David's loins to the child through a mother. With the topic open the rows do not show that route for this child; with the Defender's no settled the through-mother route follows. CR3 continues the same step."
+       },
+       "reason": "The through-mother line is a further fact the rows do not show with the topic open; it follows from that side's no.",
+       "layers": {
+        "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+        "l2": "G3751 osphys; served sheet: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\".",
+        "l3": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home.\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+        "links": {
+         "l1": "Acts 2:30 places the Christ as fruit of David's loins according to the flesh.",
+         "l2": "Ophys is loins or procreative power, the head of that line.",
+         "l3": "The L3 rows of women's seed and fruit do not show this child's Davidic line routed through a mother without a father."
+        },
+        "l4": "Through-mother is a further fact; with the topic open the rows do not show it; it follows from the no."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "\"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. [CR2]",
+         "layers": {
+          "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+          "l2": "G3751 osphys, loins, as served.",
+          "l3": "Genesis 24:60 and 1 Samuel 2:20 and Luke 1:42, as laid in CR2.",
+          "links": {
+           "l1": "Acts 2:30 is the verse the seed line turns on.",
+           "l2": "Ophys names the loins as head of the line.",
+           "l3": "The L3 rows are the reason words for the through-mother step."
+          },
+          "l4": "The quoted reason for the through-mother step is copied from CR2."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Acts 2:30, fruit of loins according to the flesh.",
+          "l2": "G3751 osphys.",
+          "l3": "Luke 1:42, fruit of Mary's womb.",
+          "links": {
+           "l1": "The step is a routing of David's flesh to the child, not the yes or no itself.",
+           "l2": "Ophys as loins does not name the last step.",
+           "l3": "Fruit of the womb is not a statement that the line reaches only through a mother."
+          },
+          "l4": "The step is a further genealogical fact."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Acts 2:30 names fruit of loins according to the flesh, not a mother-only route.",
+          "l2": "G3751 osphys is loins, which the same side reads as reaching unborn generations.",
+          "l3": "Luke 1:27, laid in the rounds, names Joseph of the house of David, not Mary.",
+          "links": {
+           "l1": "With the topic open, fruit of David's loins does not exclude Joseph as the last step.",
+           "l2": "Loins of a father in Hebrews 7:10 does not show a mother as the last step to this child.",
+           "l3": "Women's seed rows do not name Mary as of David."
+          },
+          "l4": "With the no settled, the through-mother route follows; with the topic open the rows do not show it."
+         }
+        }
+       },
+       "entry_num": 4,
+       "step1_idx": 1,
+       "orig_step1_idx": 1,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T3",
+       "side": "DEFENDER",
+       "round": "CR3",
+       "quote": "This is my inference that Mary is of David's line.",
+       "class": "CLASS 1",
+       "opened_round": "CR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + which was made of the seed of David according to the flesh",
+        "l2_lexicon": {
+         "strong": "G4690",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+        },
+        "establishment": "CR3 infers Mary is of David's line and grounds that on the conception being of the Holy Ghost. That ground is the act by which the Defender's no is true, and no row names Mary of David. This is the same through-mother step opened in CR2."
+       },
+       "reason": "The Mary-of-David inference borrows the Holy Ghost conception, a ground needing that side's no already true.",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "G4690 sperma; served sheet: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\".",
+        "l3": "Luke 1:31: \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"; Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+        "links": {
+         "l1": "Romans 1:3 states seed of David according to the flesh.",
+         "l2": "Sperma is seed, the word of that line.",
+         "l3": "The L3 rows do not name Mary of David; the ground uses the Holy Ghost conception."
+        },
+        "l4": "Mary of David's line is a further fact grounded on the HG conception, the act of that side's no."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+         "layers": {
+          "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+          "l2": "G4690 sperma, seed, as served.",
+          "l3": "Matthew 1:18: \"she was found with child of the Holy Ghost\"; Luke 1:34: \"seeing I know not a man?\"",
+          "links": {
+           "l1": "Romans 1:3 is the verse the line-to-David block turns on.",
+           "l2": "Sperma is the seed the inference routes through Mary.",
+           "l3": "The quoted conception-of-HG words are the stated reason for the inference."
+          },
+          "l4": "The reason words for Mary of David's line are copied from CR3."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Romans 1:3 names seed of David according to the flesh, not Mary's genealogy.",
+          "l2": "G4690 sperma is seed, not a statement of Mary's house.",
+          "l3": "Luke 1:27 in the rounds names Joseph of the house of David, not Mary.",
+          "links": {
+           "l1": "The step is a genealogical fact beside the yes or no.",
+           "l2": "Sperma does not name Mary of David.",
+           "l3": "No L3 row in the block states Mary is of David's line."
+          },
+          "l4": "Mary of David's line is a further fact."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Romans 1:3 does not name Mary of David.",
+          "l2": "G4690 sperma does not state her house.",
+          "l3": "Luke 1:32 gives the throne of his father David; Luke 1:27 names Joseph of that house; Elisabeth of Aaron is the kin named in Luke 1:5 and 1:36.",
+          "links": {
+           "l1": "With the topic open, seed of David according to the flesh does not show Mary as of David.",
+           "l2": "Sperma does not supply Mary's descent.",
+           "l3": "The rows name Joseph of David's house; with the no settled, the line is routed through Mary."
+          },
+          "l4": "With the topic open the rows do not show Mary of David; with the no settled it follows."
+         }
+        }
+       },
+       "entry_num": 5,
+       "repeats": 4,
+       "step1_idx": 2,
+       "orig_step1_idx": 2,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 3": 1,
+       "CLASS 1": 2
+      },
+      "CHALLENGER": {}
+     }
+    }
+   }
+  }
+ }
+}

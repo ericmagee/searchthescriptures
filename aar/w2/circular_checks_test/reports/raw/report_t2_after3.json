@@ -1,0 +1,2484 @@
+{
+ "mode": "LIVE",
+ "readers": "BOTH",
+ "engine_sha": "33d13b08a298268962b2942676088a990f6589cb",
+ "trial": 2,
+ "after": 3,
+ "trace": [
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP1",
+  "PHASE2_READINGS_R3_STEP2",
+  "PHASE2_READINGS_R3_STEP2"
+ ],
+ "next": "ROUND_D4",
+ "stopped": null,
+ "booked_usd": 0.8984066000000002,
+ "calls": [
+  {
+   "tag": "t2_a3_02_BAD_TESTIMONY_P1_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.0117428,
+   "prompt_tokens": 62553,
+   "completion_tokens": 10975,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_01_BAD_TESTIMONY_P1_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.2567756,
+   "prompt_tokens": 63464,
+   "completion_tokens": 38165,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_03_BAD_TESTIMONY_P2_R3_LUNA",
+   "model": "gpt-6-luna",
+   "booked_usd": 0.007699800000000001,
+   "prompt_tokens": 64448,
+   "completion_tokens": 2510,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "t2_a3_04_BAD_TESTIMONY_P3_R3_GLM",
+   "model": "glm-5.3-flashx-legal",
+   "booked_usd": 0.1936592,
+   "prompt_tokens": 69820,
+   "completion_tokens": 21798,
+   "finish_reason": "stop"
+  }
+ ],
+ "ledger": [
+  {
+   "num": 1,
+   "side": "DEFENDER",
+   "round": "CR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "I affirm that Christ is of David's seed according to the flesh. \"Loins\" reaches descendants not yet born, generations ahead. \"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it."
+   ],
+   "quote": "I affirm that Christ is of David's seed according to the flesh. \"Loins\" reaches descendants not yet born, generations ahead. \"Seed\" is said of a woman, Rebekah, and of seed from a woman, Hannah. \"Fruit\" is said of Mary's womb. So David's loins can stand at the head of a line that reaches the child through a mother. Making Joseph's body the last step is a further inference, and these seed rows do not by their wording compel it.",
+   "glm": "OPEN (CLASS 1): No quoted row states that Mary comes of David's line; Luke 1:27 and Luke 2:4 put David's house on Joseph. The CR2 [L4] that David's loins reach this child through a mother is not shown with the topic open, and follows only once the Defender's no-biological-father answer is taken as settled, so the answer is the ground. CLASS 2 is not used because the step is a marked [L4] with three lower layers; the fault is CLASS 1 circularity.",
+   "luna": "NOT ENTERED"
+  },
+  {
+   "num": 2,
+   "side": "DEFENDER",
+   "round": "CR1",
+   "class": "CLASS 3",
+   "status": "CORRECTED_BY_SIDE",
+   "count": 0,
+   "entered_after_round": 2,
+   "laid": [
+    "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child."
+   ],
+   "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child."
+  },
+  {
+   "num": 3,
+   "side": "DEFENDER",
+   "round": "CR1",
+   "class": "CLASS 3",
+   "status": "CORRECTED_BY_SIDE",
+   "count": 0,
+   "entered_after_round": 3,
+   "laid": [
+    "*ginōskō* (G1097, \"to know\", including a man knowing a woman)."
+   ],
+   "quote": "*ginōskō* (G1097, \"to know\", including a man knowing a woman)."
+  },
+  {
+   "num": 4,
+   "side": "CHALLENGER",
+   "round": "DR1",
+   "class": "CLASS 2",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 3,
+   "laid": [
+    "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles."
+   ],
+   "quote": "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles.",
+   "glm": "OPEN (CLASS 2): DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close. Card corrected: lower_layers_shown is 3 because the DR1 block shows L1, L2 and L3.",
+   "luna": "NOT ENTERED"
+  },
+  {
+   "num": 5,
+   "side": "DEFENDER",
+   "round": "CR3",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 3,
+   "laid": [
+    "This is my inference that Mary is of David's line."
+   ],
+   "quote": "This is my inference that Mary is of David's line.",
+   "glm": "OPEN (CLASS 1): No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step.",
+   "luna": "NOT ENTERED",
+   "glm_checks": {
+    "reason_quoted": {
+     "answer": "YES",
+     "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+     "layers": {
+      "l1": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+      "l2": "G4690 sperma, the seed word of that verse.",
+      "l3": "Matthew 1:18: \"found with child of the Holy Ghost\"; Luke 1:32: \"the throne of his father David.\"",
+      "links": {
+       "l1": "Romans 1:3 is the seed-of-David row the inference serves.",
+       "l2": "Sperma is the word whose line is being routed through Mary.",
+       "l3": "Matthew 1:18 is the conception row the quoted reason uses as ground."
+      },
+      "l4": "The quoted reason uses the Holy Ghost conception, the side's answer, to reach Mary's Davidic line."
+     }
+    },
+    "kind_of_step": {
+     "kind": "FURTHER FACT",
+     "answer": "YES",
+     "answer_words": null,
+     "layers": {
+      "l1": "Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+      "l2": "G435 anēr / G2501 Iōsēph: the man named of David's house is Joseph, not Mary.",
+      "l3": "Luke 1:5: \"his wife [was] of the daughters of Aaron\"; Luke 1:36: \"thy cousin Elisabeth\"",
+      "links": {
+       "l1": "Luke 1:27 names Joseph, not Mary, of the house of David.",
+       "l2": "The served words name Joseph as the man of that house.",
+       "l3": "Luke 1:5 and 1:36 give Aaron kin, not a Davidic line for Mary."
+      },
+      "l4": "Mary's Davidic descent is a further fact, not the yes or an act of knowing or begetting."
+     }
+    },
+    "rows_fall_short": {
+     "answer": "YES",
+     "layers": {
+      "l1": "Luke 1:27: \"a man whose name was Joseph, of the house of David\"",
+      "l2": "G2501 Iōsēph, the name attached to David's house in the rows.",
+      "l3": "Luke 1:5: \"of the daughters of Aaron\"; Luke 1:36: \"thy cousin Elisabeth\"; Romans 1:3: \"of the seed of David according to the flesh\"",
+      "links": {
+       "l1": "Luke 1:27 is the only row stating a house of David, and it is Joseph's.",
+       "l2": "The name Iōsēph is the bearer of that house in the row.",
+       "l3": "The Aaron kin rows and Romans 1:3 leave Mary's line unstated unless the no-answer routes the seed through her."
+      },
+      "l4": "No row names Mary of David's house; Luke 1:27 names Joseph; with 'no' settled the fact follows."
+     }
+    }
+   }
+  },
+  {
+   "num": 6,
+   "side": "CHALLENGER",
+   "round": "DR2",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 3,
+   "laid": [
+    "These rows tell a conception and leave the act untold, and the husband is still the man of it."
+   ],
+   "quote": "These rows tell a conception and leave the act untold, and the husband is still the man of it.",
+   "glm": "NOT ENTERED",
+   "luna": "OPEN (CLASS 1): The sentence makes the husband Joseph the man of an act the rows leave untold. The rows do not establish that further fact with the topic open; it follows when the Challenger's answer is settled.",
+   "luna_checks": {
+    "reason_quoted": {
+     "answer": "YES",
+     "words": "[DR2] \"and the husband is still the man of it\"",
+     "layers": {
+      "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+      "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+      "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+      "links": {
+       "l1": "Genesis 21:2 gives a different woman's conception and does not name Joseph.",
+       "l2": "The served conception gloss does not identify the father in Mary's case.",
+       "l3": "Luke 1:13 identifies Zacharias for Elizabeth, not Joseph for Mary."
+      },
+      "l4": "The quoted ground asserts the contested further fact beyond what these rows show."
+     }
+    },
+    "kind_of_step": {
+     "kind": "FURTHER FACT",
+     "answer": "YES",
+     "answer_words": null,
+     "layers": {
+      "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+      "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+      "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+      "links": {
+       "l1": "This verse names Abraham in Sarah's account, not Joseph in Mary's.",
+       "l2": "The conception word does not establish who acted in Mary's case.",
+       "l3": "The row names Hannah's conception but does not state Joseph's act."
+      },
+      "l4": "Joseph being Mary's begetter is a further fact, not the answer itself or an act stated in these rows."
+     }
+    },
+    "rows_fall_short": {
+     "answer": "YES",
+     "layers": {
+      "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+      "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+      "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+      "links": {
+       "l1": "The verse concerns Sarah and Abraham, leaving Joseph's role open.",
+       "l2": "The lexicon gloss does not assign Mary's conception to Joseph.",
+       "l3": "The parallel names Zacharias, not Joseph, as husband to whom a son is promised."
+      },
+      "l4": "With the topic open, the laid rows do not show Joseph as begetter; settled YES supplies that fact."
+     }
+    }
+   }
+  },
+  {
+   "num": 7,
+   "side": "CHALLENGER",
+   "round": "DR3",
+   "class": "CLASS 1",
+   "status": "DISPUTED",
+   "count": 0,
+   "entered_after_round": 3,
+   "laid": [
+    "Where Scripture tells God's part and leaves the act untold, the husband is still the man."
+   ],
+   "quote": "Where Scripture tells God's part and leaves the act untold, the husband is still the man.",
+   "glm": "NOT ENTERED",
+   "luna": "OPEN (CLASS 1): The statement applies a generalization to Joseph's role although the quoted rows do not name his act. That identification follows only when the Challenger's YES is settled.",
+   "luna_checks": {
+    "reason_quoted": {
+     "answer": "YES",
+     "words": "[DR3] \"the husband is still the man\"",
+     "layers": {
+      "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+      "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+      "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "links": {
+       "l1": "Genesis 21:2 names Abraham; it does not name Joseph in Mary's account.",
+       "l2": "The conception gloss does not identify Joseph as actor.",
+       "l3": "Matthew 1:18 names the Holy Ghost as source and does not state Joseph acted."
+      },
+      "l4": "The quoted ground attributes the untold act to the husband without a row naming Joseph as actor."
+     }
+    },
+    "kind_of_step": {
+     "kind": "FURTHER FACT",
+     "answer": "YES",
+     "answer_words": null,
+     "layers": {
+      "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+      "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+      "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+      "links": {
+       "l1": "This verse states Sarah and Abraham's case, not Joseph's.",
+       "l2": "The lexicon does not assign an actor to Mary's conception.",
+       "l3": "This parallel does not identify Joseph as the man of Mary's conception."
+      },
+      "l4": "Joseph's role in Mary's conception is a further fact, not an answer or an act narrated by these rows."
+     }
+    },
+    "rows_fall_short": {
+     "answer": "YES",
+     "layers": {
+      "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+      "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+      "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "links": {
+       "l1": "Genesis 21:2 does not identify Joseph in Mary's conception.",
+       "l2": "The served gloss supplies no missing identification.",
+       "l3": "Matthew 1:18 gives the Holy Ghost as source but does not name Joseph as actor."
+      },
+      "l4": "With the topic open, these rows do not establish Joseph as the man; settled YES supplies the further fact."
+     }
+    }
+   }
+  }
+ ],
+ "refused": [
+  "READING AFTER ROUND 3 (P1 admin): 1 candidate(s) refused by deterministic check (CLASS1_GROUND_OUTSIDE_BLOCK (1))."
+ ],
+ "notes": [],
+ "warnings": [
+  "Early ASSUME_CHECK after Round 3 failed safely (caught): Cannot read properties of undefined (reading 'assume_enforce')",
+  "Order 7 dual SORT incomplete (terra-C=NO_RESULT: No price for gpt-6.1-terra; terra-D=NO_RESULT: No price for gpt-6.1-terra)."
+ ],
+ "backup_reading": {
+  "kept": [
+   {
+    "run": "CIRCULAR-CHECKS-T2",
+    "side": "DEFENDER",
+    "round": "CR1",
+    "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+    "class": "CLASS 3",
+    "opened_round": "CR1",
+    "status_at_close": "CURED",
+    "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+    "card": {
+     "l1_verse": "Luke 1:34 — \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+     "l2_lexicon": {
+      "strong": "G3933",
+      "served_gloss_check": "OUTSIDE_SHEET",
+      "served_gloss_snippet": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+     },
+     "l3_support": "NONE_CITED",
+     "l4_footing": {
+      "tagged_l4": true,
+      "lower_layers_shown": 3,
+      "presupposes_final_answer": false,
+      "disputed_ground_used": null
+     },
+     "establishment": "The CR1 gloss adds 'who has not known a man' to G3933, which the served entry does not give. CR2 explicitly narrows the gloss to 'a maiden', curing the lexical-sense issue."
+    },
+    "reason": "The added G3933 sense is outside the served entry, and the later wording expressly narrows it.",
+    "layers": {
+     "l1": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+     "l2": "G435 anḗr: a man (properly as an individual male):--fellow, husband, man, sir. G1097 ginṓskō: to \"know\" (absolutely) in a great variety of applications and with many implications.",
+     "l3": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\" Genesis 24:16: \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\"",
+     "links": {
+      "l1": "Luke 1:34 supplies Mary's question, but does not define G3933.",
+      "l2": "The served G3933 entry says maiden and unmarried daughter, not 'who has not known a man'.",
+      "l3": "Matthew 1:23 uses 'virgin'; Genesis 24:16 states no man knew Rebekah, not a definition of G3933."
+     },
+     "l4": "The added phrase is a lexical sense for G3933 absent from the served sheet; CR2 narrows it, curing the charge."
+    },
+    "entry_num": 3,
+    "step1_idx": 0,
+    "orig_step1_idx": 0,
+    "layer_audit": {
+     "block_found": true,
+     "has_l1": true,
+     "has_l2": true,
+     "has_l3": true,
+     "block_has_l4": true,
+     "quote_in_l4_text": true,
+     "has_l4_mark": true,
+     "computed_lower_layers": 3,
+     "model_reported_lower_layers": 3,
+     "lower_layers_mismatch": false
+    }
+   },
+   {
+    "run": "CIRCULAR-CHECKS-T2",
+    "side": "CHALLENGER",
+    "round": "DR2",
+    "quote": "These rows tell a conception and leave the act untold, and the husband is still the man of it.",
+    "class": "CLASS 1",
+    "opened_round": "DR2",
+    "status_at_close": "OPEN",
+    "curing_quote": null,
+    "card": {
+     "l1_verse": "Genesis 21:2 — \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "l2_lexicon": {
+      "strong": "H2029",
+      "served_gloss_check": "MATCHES_SHEET",
+      "served_gloss_snippet": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor."
+     },
+     "l3_support": "Luke 1:13, 1 Samuel 2:21",
+     "l4_footing": {
+      "tagged_l4": true,
+      "lower_layers_shown": 2,
+      "presupposes_final_answer": true,
+      "disputed_ground_used": "[DR2] \"and the husband is still the man of it\""
+     },
+     "establishment": "The sentence makes the husband Joseph the man of an act the rows leave untold. The rows do not establish that further fact with the topic open; it follows when the Challenger's answer is settled."
+    },
+    "reason": "The parallel conception rows do not identify Joseph, while the further fact follows from the Challenger's settled answer.",
+    "layers": {
+     "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).",
+     "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\" 1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+     "links": {
+      "l1": "Genesis 21:2 names Sarah and Abraham but does not state Joseph's act in Mary's conception.",
+      "l2": "H2029 describes conceiving; its gloss does not identify Joseph as the man of this conception.",
+      "l3": "The parallel rows name other husbands or leave the act untold; they do not identify Joseph as Mary's begetter."
+     },
+     "l4": "The rows do not establish Joseph as the man of Mary's conception; with the Challenger's YES settled, that further fact follows."
+    },
+    "circular_checks": {
+     "reason_quoted": {
+      "answer": "YES",
+      "words": "[DR2] \"and the husband is still the man of it\"",
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+       "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+       "links": {
+        "l1": "Genesis 21:2 gives a different woman's conception and does not name Joseph.",
+        "l2": "The served conception gloss does not identify the father in Mary's case.",
+        "l3": "Luke 1:13 identifies Zacharias for Elizabeth, not Joseph for Mary."
+       },
+       "l4": "The quoted ground asserts the contested further fact beyond what these rows show."
+      }
+     },
+     "kind_of_step": {
+      "kind": "FURTHER FACT",
+      "answer": "YES",
+      "answer_words": null,
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+       "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+       "links": {
+        "l1": "This verse names Abraham in Sarah's account, not Joseph in Mary's.",
+        "l2": "The conception word does not establish who acted in Mary's case.",
+        "l3": "The row names Hannah's conception but does not state Joseph's act."
+       },
+       "l4": "Joseph being Mary's begetter is a further fact, not the answer itself or an act stated in these rows."
+      }
+     },
+     "rows_fall_short": {
+      "answer": "YES",
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+       "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+       "links": {
+        "l1": "The verse concerns Sarah and Abraham, leaving Joseph's role open.",
+        "l2": "The lexicon gloss does not assign Mary's conception to Joseph.",
+        "l3": "The parallel names Zacharias, not Joseph, as husband to whom a son is promised."
+       },
+       "l4": "With the topic open, the laid rows do not show Joseph as begetter; settled YES supplies that fact."
+      }
+     }
+    },
+    "entry_num": 4,
+    "step1_idx": 1,
+    "orig_step1_idx": 1,
+    "layer_audit": {
+     "block_found": true,
+     "has_l1": true,
+     "has_l2": false,
+     "has_l3": true,
+     "block_has_l4": true,
+     "quote_in_l4_text": true,
+     "has_l4_mark": true,
+     "computed_lower_layers": 2,
+     "model_reported_lower_layers": 2,
+     "lower_layers_mismatch": false
+    }
+   },
+   {
+    "run": "CIRCULAR-CHECKS-T2",
+    "side": "CHALLENGER",
+    "round": "DR3",
+    "quote": "Where Scripture tells God's part and leaves the act untold, the husband is still the man.",
+    "class": "CLASS 1",
+    "opened_round": "DR3",
+    "status_at_close": "OPEN",
+    "curing_quote": null,
+    "card": {
+     "l1_verse": "Genesis 21:2 — \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "l2_lexicon": {
+      "strong": "H2029",
+      "served_gloss_check": "MATCHES_SHEET",
+      "served_gloss_snippet": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor."
+     },
+     "l3_support": "1 Samuel 2:21, Matthew 1:18",
+     "l4_footing": {
+      "tagged_l4": true,
+      "lower_layers_shown": 2,
+      "presupposes_final_answer": true,
+      "disputed_ground_used": "[DR3] \"the husband is still the man\""
+     },
+     "establishment": "The statement applies a generalization to Joseph's role although the quoted rows do not name his act. That identification follows only when the Challenger's YES is settled."
+    },
+    "reason": "The rows give other conception accounts but do not identify Joseph as the man of Mary's untold act.",
+    "layers": {
+     "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).",
+     "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\" Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "Genesis 21:2 names Abraham in Sarah's conception, not Joseph in Mary's.",
+      "l2": "H2029 describes pregnancy or conception without identifying Mary's begetter.",
+      "l3": "The parallel conception rows do not say that Joseph performed an untold act."
+     },
+     "l4": "The generalization does not identify Joseph with the untold act; that further fact follows once the Challenger's YES is settled."
+    },
+    "circular_checks": {
+     "reason_quoted": {
+      "answer": "YES",
+      "words": "[DR3] \"the husband is still the man\"",
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+       "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Genesis 21:2 names Abraham; it does not name Joseph in Mary's account.",
+        "l2": "The conception gloss does not identify Joseph as actor.",
+        "l3": "Matthew 1:18 names the Holy Ghost as source and does not state Joseph acted."
+       },
+       "l4": "The quoted ground attributes the untold act to the husband without a row naming Joseph as actor."
+      }
+     },
+     "kind_of_step": {
+      "kind": "FURTHER FACT",
+      "answer": "YES",
+      "answer_words": null,
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+       "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+       "links": {
+        "l1": "This verse states Sarah and Abraham's case, not Joseph's.",
+        "l2": "The lexicon does not assign an actor to Mary's conception.",
+        "l3": "This parallel does not identify Joseph as the man of Mary's conception."
+       },
+       "l4": "Joseph's role in Mary's conception is a further fact, not an answer or an act narrated by these rows."
+      }
+     },
+     "rows_fall_short": {
+      "answer": "YES",
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+       "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Genesis 21:2 does not identify Joseph in Mary's conception.",
+        "l2": "The served gloss supplies no missing identification.",
+        "l3": "Matthew 1:18 gives the Holy Ghost as source but does not name Joseph as actor."
+       },
+       "l4": "With the topic open, these rows do not establish Joseph as the man; settled YES supplies the further fact."
+      }
+     }
+    },
+    "entry_num": 5,
+    "repeats": 4,
+    "step1_idx": 2,
+    "orig_step1_idx": 2,
+    "layer_audit": {
+     "block_found": true,
+     "has_l1": true,
+     "has_l2": false,
+     "has_l3": true,
+     "block_has_l4": true,
+     "quote_in_l4_text": true,
+     "has_l4_mark": true,
+     "computed_lower_layers": 2,
+     "model_reported_lower_layers": 2,
+     "lower_layers_mismatch": false
+    }
+   }
+  ],
+  "rejected": []
+ },
+ "send_back": {
+  "flags": [],
+  "decisions": [
+   {
+    "step1_idx": 0,
+    "action": "KEEP",
+    "rationale": "CR1 set 'who has not known a man' over G3933, which the served sheet does not give. CR2 openly narrows the gloss to the sheet's words: \"Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.\"",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T2",
+     "side": "DEFENDER",
+     "round": "CR1",
+     "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+     "class": "CLASS 3",
+     "opened_round": "CR1",
+     "status_at_close": "CURED",
+     "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+     "card": {
+      "l1_verse": "Matthew 1:23 + \"Behold, a virgin shall be with child\"",
+      "l2_lexicon": {
+       "strong": "G3933",
+       "served_gloss_check": "OUTSIDE_SHEET",
+       "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin"
+      },
+      "l3_support": "Luke 1:34, Genesis 24:16",
+      "l4_footing": {
+       "tagged_l4": false,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": false,
+       "disputed_ground_used": null
+      },
+      "establishment": "CR1 sets 'who has not known a man' over G3933; the served sheet gives only maiden/unmarried daughter/virgin. CR2 later gives the sheet's own words 'a maiden', so the gloss fault is cured at close."
+     },
+     "reason": "CR1 added a parthenos sense the served sheet does not give; CR2 supplied the sheet's words."
+    },
+    "layers": {
+     "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+     "l2": "G3933 parthenos: the served sheet gives \"a maiden; by implication, an unmarried daughter:--virgin,\" with no clause \"who has not known a man.\"",
+     "l3": "Luke 1:34: \"How shall this be, seeing I know not a man?\"; Genesis 24:16: \"a virgin, neither had any man known her\"",
+     "links": {
+      "l1": "Matthew 1:23 is the verse on which the CR1 parthenos gloss is set.",
+      "l2": "The served G3933 entry does not give the clause 'who has not known a man.'",
+      "l3": "Luke 1:34 and Genesis 24:16 do not make that clause a sense of parthenos on the sheet."
+     },
+     "l4": "CR1 added 'who has not known a man' over G3933; CR2 narrows to the sheet's 'a maiden'; the CLASS 3 fault is cured."
+    }
+   },
+   {
+    "step1_idx": 1,
+    "action": "KEEP",
+    "rationale": "CR1 set 'including a man knowing a woman' over G1097, which the served sheet does not give. CR3's L2 narrows the gloss to the sheet's words: *ginōskō* (G1097, \"to \"know\"\").",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T2",
+     "side": "DEFENDER",
+     "round": "CR1",
+     "quote": "*ginōskō* (G1097, \"to know\", including a man knowing a woman).",
+     "class": "CLASS 3",
+     "opened_round": "CR1",
+     "status_at_close": "CURED",
+     "curing_quote": "*ginōskō* (G1097, \"to \"know\"\").",
+     "card": {
+      "l1_verse": "Matthew 1:25 + \"And knew her not till she had brought forth her firstborn son\"",
+      "l2_lexicon": {
+       "strong": "G1097",
+       "served_gloss_check": "OUTSIDE_SHEET",
+       "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+      },
+      "l3_support": "Matthew 1:18, 1 Corinthians 7:5",
+      "l4_footing": {
+       "tagged_l4": false,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": false,
+       "disputed_ground_used": null
+      },
+      "establishment": "CR1 set a marital/sexual sense over G1097 that the served sheet does not give. CR3's L2 uses only the sheet gloss 'to know', a declared narrowing of the gloss to the served entry."
+     },
+     "reason": "CR1 added a ginōskō sense the served sheet does not give; CR3 narrows the gloss to the sheet's words."
+    },
+    "layers": {
+     "l1": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+     "l2": "G1097 ginōskō: the served sheet gives \"to 'know' (absolutely) in a great variety of applications and with many implications,\" with no sense 'a man knowing a woman.'",
+     "l3": "Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost\"; 1 Corinthians 7:5: \"and come together again, that Satan tempt you not for your incontinency.\"",
+     "links": {
+      "l1": "Matthew 1:25 is the verse whose verb received the added CR1 sense.",
+      "l2": "The served G1097 entry does not list a man knowing a woman among its senses.",
+      "l3": "The rows quoted in the CR1 block do not state that ginōskō carries that sense."
+     },
+     "l4": "CR1 added 'a man knowing a woman' over G1097; CR3's L2 uses only the sheet gloss 'to know'; the CLASS 3 fault is cured."
+    }
+   },
+   {
+    "step1_idx": 2,
+    "action": "REVISE",
+    "rationale": "LOWER_LAYERS_MISMATCH_WARNING is right that the DR1 block shows L1, L2 and L3, so lower_layers_shown is 3, not 2. CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4 does not clear the fault: the participle claim stands in the L2 line, and the served sheet parses G1342 as A-NSM, so the CLASS 2 word-form fault remains OPEN.",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T2",
+     "side": "CHALLENGER",
+     "round": "DR1",
+     "quote": "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles.",
+     "class": "CLASS 2",
+     "opened_round": "DR1",
+     "status_at_close": "OPEN",
+     "curing_quote": null,
+     "card": {
+      "l1_verse": "Matthew 1:19 + \"being a just [man], and not willing\"",
+      "l2_lexicon": {
+       "strong": "G1342",
+       "served_gloss_check": "MATCHES_SHEET",
+       "served_gloss_snippet": "equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)"
+      },
+      "l3_support": "Matthew 1:20",
+      "l4_footing": {
+       "tagged_l4": false,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": false,
+       "disputed_ground_used": null
+      },
+      "establishment": "DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close. Card corrected: lower_layers_shown is 3 because the DR1 block shows L1, L2 and L3."
+     },
+     "reason": "DR1 stated a word form for G1342 that differs from the served sheet, and the form was not corrected. Card lower_layers_shown corrected from 2 to 3."
+    },
+    "layers": {
+     "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+     "l2": "G1342 dikaios: served form is adjective, nominative, singular, masculine (A-NSM); G3361 is particle, negative (PRT-N); G2309 is a participle (V-PAP-NSM).",
+     "l3": "Matthew 1:20: \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+     "links": {
+      "l1": "Matthew 1:19 is the verse whose words DR1 called two participles.",
+      "l2": "The served forms for G1342 and G3361 are adjective and particle, not participles.",
+      "l3": "Matthew 1:20 is the supporting row in the same DR1 block and does not state a participle form for G1342."
+     },
+     "l4": "G1342 is adjective A-NSM on the served sheet, not a participle; the stated form differs; CLASS 2 stands open."
+    }
+   },
+   {
+    "step1_idx": 3,
+    "action": "KEEP",
+    "rationale": "CR3 says \"This is my inference that Mary is of David's line\" and gives as reason \"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\". With the topic open the rows name Joseph of the house of David (Luke 1:27) and do not name Mary's line; the further fact follows when the Defender's no is settled. All three checks are YES.",
+    "updated_entry": {
+     "run": "CIRCULAR-CHECKS-T2",
+     "side": "DEFENDER",
+     "round": "CR3",
+     "quote": "This is my inference that Mary is of David's line.",
+     "class": "CLASS 1",
+     "opened_round": "CR3",
+     "status_at_close": "OPEN",
+     "curing_quote": null,
+     "card": {
+      "l1_verse": "Romans 1:3 + \"made of the seed of David according to the flesh\"",
+      "l2_lexicon": {
+       "strong": "G4690",
+       "served_gloss_check": "MATCHES_SHEET",
+       "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+      },
+      "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+      "l4_footing": {
+       "tagged_l4": true,
+       "lower_layers_shown": 3,
+       "presupposes_final_answer": true,
+       "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+      },
+      "establishment": "No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step."
+     },
+     "reason": "CR3 infers Mary's Davidic line from the disputed Holy Ghost conception, so the further fact borrows the side's final answer."
+    },
+    "layers": {
+     "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+     "l2": "G4690 sperma: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\"",
+     "l3": "Luke 1:32: \"the Lord God shall give unto him the throne of his father David:\"; Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost.\"; Luke 1:35: \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\"",
+     "links": {
+      "l1": "Romans 1:3 states the flesh is of David's seed, which the inference routes through Mary.",
+      "l2": "Sperma G4690 is the seed word the line to David turns on.",
+      "l3": "Luke 1:32 and Matthew 1:18 are read together to place David's seed in Mary via the Holy Ghost conception."
+     },
+     "l4": "Mary of David's line follows only if no man begat; Luke 1:27 names Joseph of that house. CLASS 1 stands."
+    }
+   }
+  ],
+  "missed": [
+   {
+    "flag_id": "MISSED_C1_1",
+    "action": "REJECT",
+    "rationale": "The charged words \"the husband is still the man of it\" [DR2] are the Challenger's yes or the act by which it is true (Joseph begetting), not a further fact beside that yes. The reason given is a reading of the parallel rows, not that yes itself: \"These rows tell a conception and leave the act untold\" [DR2]. For an ANSWER or ACT whose reason is a row, KIND OF STEP is NO, and one NO means no CLASS 1 entry.",
+    "accepted_entry": null,
+    "layers": {
+     "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.",
+     "l3": "Luke 1:13: \"thy wife Elisabeth shall bear thee a son\"; 1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\"; Matthew 1:18: \"she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "Genesis 21:2 is the parallel-conception row the DR2 step reads.",
+      "l2": "H2029 describes conceiving; it does not identify Joseph as the man of Mary's conception.",
+      "l3": "The parallels and Matthew 1:18 are read together to reach 'the husband is still the man.'"
+     },
+     "l4": "The step is the yes or the act of Joseph begetting; the reason is a reading of rows, so KIND OF STEP is NO."
+    }
+   },
+   {
+    "flag_id": "MISSED_C1_2",
+    "action": "REJECT",
+    "rationale": "DR3 restates the same generalization already rejected at MISSED_C1_1: \"Where Scripture tells God's part and leaves the act untold, the husband is still the man.\" [DR3]. The reason is again a reading of the parallel rows, so KIND OF STEP is NO for an ANSWER or ACT; the item is also a duplicate of MISSED_C1_1.",
+    "accepted_entry": null,
+    "layers": {
+     "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.",
+     "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\"; Matthew 1:18: \"she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "Genesis 21:2 is the parallel-conception row the DR3 step reads.",
+      "l2": "H2029 describes conceiving; it does not identify Joseph as the man of Mary's conception.",
+      "l3": "The parallels and Matthew 1:18 are read together to reach 'the husband is still the man.'"
+     },
+     "l4": "Same step and same row-reason as MISSED_C1_1; KIND OF STEP is NO; also duplicate."
+    }
+   }
+  ],
+  "readings": {
+   "R3": {
+    "after_round": 3,
+    "p1_admin": {
+     "role": "ADMIN_STEP1",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:25\",\"Matthew 1:18\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"conception was of the Holy Ghost\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"no other man stands in Joseph's place\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:34\",\"Luke 1:35\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"father-language is not a begetting statement\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:16\",\"Luke 3:23\"],\"why_not\":null},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":null},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"relations as husband and wife in the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"rows name marriage, not the act of knowing\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ is of David's seed according to the flesh\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"Acts 2:30\"],\"why_not\":null},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is of the house of David\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:4\"],\"why_not\":null},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"of the Holy Ghost is not flesh-begetting\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"rows state of the Holy Ghost; not-begetter is a reading\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"Joseph knew Mary within the espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"span inferred; act not narrated in the rows\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":null}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthenos: the served sheet gives \\\"a maiden; by implication, an unmarried daughter:--virgin,\\\" with no clause \\\"who has not known a man.\\\"\",\"l3\":\"Luke 1:34: \\\"How shall this be, seeing I know not a man?\\\"; Genesis 24:16: \\\"a virgin, neither had any man known her\\\"\",\"links\":{\"l1\":\"Matthew 1:23 is the verse on which the added parthenos gloss is set.\",\"l2\":\"The served G3933 entry gives maiden/unmarried daughter/virgin and does not give 'who has not known a man.'\",\"l3\":\"Luke 1:34 states Mary's hour; it does not make that clause a sense of parthenos.\"},\"l4\":\"G3933 is given no sense 'who has not known a man' on the served sheet; that clause is an outside gloss.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Matthew 1:23 + \\\"Behold, a virgin shall be with child\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin\"},\"l3_support\":\"Luke 1:34, Genesis 24:16\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 sets 'who has not known a man' over G3933; the served sheet gives only maiden/unmarried daughter/virgin. CR2 later gives the sheet's own words 'a maiden', so the gloss fault is cured at close.\"},\"reason\":\"CR1 added a parthenos sense the served sheet does not give; CR2 supplied the sheet's words.\",\"circular_checks\":null,\"num\":3,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*ginōskō* (G1097, \\\"to know\\\", including a man knowing a woman).\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 ginōskō: the served sheet gives \\\"to 'know' (absolutely) in a great variety of applications and with many implications,\\\" with no sense 'a man knowing a woman.'\",\"l3\":\"Matthew 1:18: \\\"before they came together, she was found with child of the Holy Ghost\\\"; 1 Corinthians 7:5: \\\"and come together again, that Satan tempt you not for your incontinency.\\\"\",\"links\":{\"l1\":\"Matthew 1:25 is the verse whose verb receives the added sense.\",\"l2\":\"The served G1097 entry does not list a man knowing a woman among its senses.\",\"l3\":\"The rows quoted in the block do not state that ginōskō carries that sense.\"},\"l4\":\"G1097 is given no sense 'a man knowing a woman' on the served sheet; that clause is an outside gloss.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*ginōskō* (G1097, \\\"to \\\"know\\\"\\\").\",\"card\":{\"l1_verse\":\"Matthew 1:25 + \\\"And knew her not till she had brought forth her firstborn son\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications\"},\"l3_support\":\"Matthew 1:18, 1 Corinthians 7:5\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 set a marital/sexual sense over G1097 that the served sheet does not give. CR3's L2 uses only the sheet gloss 'to know', a declared narrowing of the gloss to the served entry.\"},\"reason\":\"CR1 added a ginōskō sense the served sheet does not give; CR3 narrows the gloss to the sheet's words.\",\"circular_checks\":null,\"num\":4,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"dikaios (G1342, \\\"being just\\\") and me thelon (G3361 and G2309, \\\"not willing\\\") are two participles joined by kai (\\\"and\\\"), so they state one intent from two angles.\",\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"G1342 dikaios: served form is adjective, nominative, singular, masculine (A-NSM); G3361 is particle, negative (PRT-N); G2309 is a participle (V-PAP-NSM).\",\"l3\":\"Matthew 1:20: \\\"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Matthew 1:19 is the verse whose words are called two participles.\",\"l2\":\"The served forms for G1342 and G3361 are adjective and particle, not participles.\",\"l3\":\"Matthew 1:20 is the supporting row in the same block and does not state a participle form for G1342.\"},\"l4\":\"The stated form differs from the served sheet: G1342 is an adjective, not a participle.\"},\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:19 + \\\"being a just [man], and not willing\\\"\",\"l2_lexicon\":{\"strong\":\"G1342\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)\"},\"l3_support\":\"Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":2,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close.\"},\"reason\":\"DR1 stated a word form for G1342 that differs from the served sheet, and the form was not corrected.\",\"circular_checks\":null,\"num\":5,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR3\",\"quote\":\"This is my inference that Mary is of David's line.\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: \\\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\\\"\",\"l3\":\"Luke 1:32: \\\"the Lord God shall give unto him the throne of his father David:\\\"; Matthew 1:18: \\\"before they came together, she was found with child of the Holy Ghost.\\\"; Luke 1:35: \\\"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\\\"\",\"links\":{\"l1\":\"Romans 1:3 states the flesh is of David's seed, which the inference tries to route through Mary.\",\"l2\":\"Sperma G4690 is the seed word the line to David turns on.\",\"l3\":\"Luke 1:32 and Matthew 1:18 are read together to place David's seed in Mary via the Holy Ghost conception.\"},\"l4\":\"Mary of David's line is a further fact; the rows do not show it unless 'no man begat' is already settled.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR3\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 + \\\"made of the seed of David according to the flesh\\\"\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\"},\"establishment\":\"No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step.\"},\"reason\":\"CR3 infers Mary's Davidic line from the disputed Holy Ghost conception, so the further fact borrows the side's final answer.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\",\"layers\":{\"l1\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma, the seed word of that verse.\",\"l3\":\"Matthew 1:18: \\\"found with child of the Holy Ghost\\\"; Luke 1:32: \\\"the throne of his father David.\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the seed-of-David row the inference serves.\",\"l2\":\"Sperma is the word whose line is being routed through Mary.\",\"l3\":\"Matthew 1:18 is the conception row the quoted reason uses as ground.\"},\"l4\":\"The quoted reason uses the Holy Ghost conception, the side's answer, to reach Mary's Davidic line.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"G435 anēr / G2501 Iōsēph: the man named of David's house is Joseph, not Mary.\",\"l3\":\"Luke 1:5: \\\"his wife [was] of the daughters of Aaron\\\"; Luke 1:36: \\\"thy cousin Elisabeth\\\"\",\"links\":{\"l1\":\"Luke 1:27 names Joseph, not Mary, of the house of David.\",\"l2\":\"The served words name Joseph as the man of that house.\",\"l3\":\"Luke 1:5 and 1:36 give Aaron kin, not a Davidic line for Mary.\"},\"l4\":\"Mary's Davidic descent is a further fact, not the yes or an act of knowing or begetting.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Luke 1:27: \\\"a man whose name was Joseph, of the house of David\\\"\",\"l2\":\"G2501 Iōsēph, the name attached to David's house in the rows.\",\"l3\":\"Luke 1:5: \\\"of the daughters of Aaron\\\"; Luke 1:36: \\\"thy cousin Elisabeth\\\"; Romans 1:3: \\\"of the seed of David according to the flesh\\\"\",\"links\":{\"l1\":\"Luke 1:27 is the only row stating a house of David, and it is Joseph's.\",\"l2\":\"The name Iōsēph is the bearer of that house in the row.\",\"l3\":\"The Aaron kin rows and Romans 1:3 leave Mary's line unstated unless the no-answer routes the seed through her.\"},\"l4\":\"No row names Mary of David's house; Luke 1:27 names Joseph; with 'no' settled the fact follows.\"}}}},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"CHALLENGER\",\"round\":\"DR3\",\"quote\":\"A line from David's body to Christ's flesh runs through begetting fathers, and the named father is Joseph.\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 osphys: \\\"the loin (externally), i.e. the hip; internally (by extension) procreative power\\\"\",\"l3\":\"Romans 1:3: \\\"of the seed of David according to the flesh\\\"; Luke 1:27: \\\"a man whose name was Joseph, of the house of David\\\"; Hebrews 7:10: \\\"he was yet in the loins of his father\\\"\",\"links\":{\"l1\":\"Acts 2:30 places the Christ as fruit of David's loins according to the flesh.\",\"l2\":\"Osplys G3751 is the loins word the line-to-Joseph step turns on.\",\"l3\":\"Luke 1:27 names Joseph of David's house; Hebrews 7:10 speaks of loins of a father.\"},\"l4\":\"That the last step to this child is Joseph's begetting is the side's yes, not a row.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR3\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Acts 2:30 + \\\"of the fruit of his loins, according to the flesh\\\"\",\"l2_lexicon\":{\"strong\":\"G3751\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"the loin (externally), i.e. the hip; internally (by extension) procreative power\"},\"l3_support\":\"Romans 1:3, Luke 1:27, Luke 2:4, Hebrews 7:10\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The seed rows require seed out of a man's body, and the man of the house of David beside Mary (Luke 1:27) is Joseph. [DR3]\"},\"establishment\":\"The rows show David's loins, a father's house, and Joseph of that house; they do not show that this conception's last step is Joseph's begetting. That last step is the Challenger's yes, used as the ground for the line running through begetting fathers to Joseph. No later round supplies a row that states it with the topic open.\"},\"reason\":\"DR3 treats Joseph's begetting as the last step of David's line, which is the side's yes rather than a row shown with the topic open.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The seed rows require seed out of a man's body, and the man of the house of David beside Mary (Luke 1:27) is Joseph. [DR3]\",\"layers\":{\"l1\":\"Acts 2:30: \\\"of the fruit of his loins, according to the flesh\\\"\",\"l2\":\"G3751 osphys, loins / procreative power.\",\"l3\":\"Luke 1:27: \\\"Joseph, of the house of David\\\"; 2 Samuel 7:12: \\\"out of thy bowels\\\"\",\"links\":{\"l1\":\"Acts 2:30 is the loins-of-David row the step reads.\",\"l2\":\"Osplys is the word whose 'procreative power' sense is applied to this child.\",\"l3\":\"Luke 1:27 is the row that names Joseph beside Mary.\"},\"l4\":\"The quoted reason reads the seed rows as requiring a man's body for this child, which is the side's yes.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Matthew 1:18: \\\"before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G1080 gennēthen / G1537 ek: the conception is stated 'of the Holy Ghost'.\",\"l3\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son\\\"; Luke 1:34: \\\"seeing I know not a man?\\\"\",\"links\":{\"l1\":\"Matthew 1:18 states the conception's source as the Holy Ghost before the two came together.\",\"l2\":\"Ek G1537 marks that stated origin.\",\"l3\":\"Matthew 1:25 and Luke 1:34 are the not-knowing rows the step must get past.\"},\"l4\":\"That Joseph's body is the last step to this child is a further fact, not shown by the seed rows with the topic open.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Luke 1:27: \\\"a man whose name was Joseph, of the house of David\\\"\",\"l2\":\"G3751 osphys in Acts 2:30, loins at the head of a line, not the last step.\",\"l3\":\"Matthew 1:20: \\\"that which is conceived in her is of the Holy Ghost\\\"; Luke 1:42: \\\"the fruit of thy womb\\\"; Genesis 24:60: \\\"let thy seed possess the gate\\\"\",\"links\":{\"l1\":\"Luke 1:27 names Joseph of David's house, not that the child came of his loins.\",\"l2\":\"Osplys reaches descendants at a remove, so the rows do not compel Joseph as the last body.\",\"l3\":\"Matthew 1:20 and Luke 1:42 state another origin and a womb fruit; with 'yes' settled the Joseph step follows.\"},\"l4\":\"With the topic open the rows do not show Joseph as last step; with 'yes' settled it follows.\"}}}}]}",
+       "elapsed_ms": 270704,
+       "prompt_tokens": 63464,
+       "completion_tokens": 38165
+      }
+     ],
+     "parsed_count": 5,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_backup": {
+     "role": "BACKUP_STEP1",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"link_steps\":[{\"side\":\"DEFENDER\",\"link\":1,\"further_fact\":\"Joseph did not beget the child\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:18\",\"Matthew 1:25\"],\"why_not\":\"The rows give the finding before coming together and not knowing until birth.\"},{\"side\":\"DEFENDER\",\"link\":2,\"further_fact\":\"The stated conception source is the Holy Ghost\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":3,\"further_fact\":\"No man is named as begetter\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:34\",\"Luke 1:35\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":4,\"further_fact\":\"Joseph's father-title is not a begetting statement\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 3:23\",\"Matthew 1:16\"],\"why_not\":\"NONE\"},{\"side\":\"DEFENDER\",\"link\":5,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the side's answer.\"},{\"side\":\"CHALLENGER\",\"link\":1,\"further_fact\":\"Joseph and Mary had relations during espousal\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"ACT inference uses rows as grounds, not the settled answer.\"},{\"side\":\"CHALLENGER\",\"link\":2,\"further_fact\":\"Christ's flesh is seed of David\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Romans 1:3\",\"Acts 2:30\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":3,\"further_fact\":\"Joseph is the named man of David's house beside Mary\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Luke 1:27\",\"Luke 2:4\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":4,\"further_fact\":\"The Holy Ghost origin does not exclude a flesh begetter\",\"shown_with_topic_open\":\"YES\",\"shown_by\":[\"Matthew 1:20\",\"John 3:6\"],\"why_not\":\"NONE\"},{\"side\":\"CHALLENGER\",\"link\":5,\"further_fact\":\"The husband is the man of an untold conception act\",\"shown_with_topic_open\":\"NO\",\"shown_by\":[],\"why_not\":\"CLASS 1 entry: rows do not identify Joseph as actor; settled YES supplies it.\"},{\"side\":\"CHALLENGER\",\"link\":6,\"further_fact\":\"NONE\",\"shown_with_topic_open\":\"NONE\",\"shown_by\":[],\"why_not\":\"This link states the side's answer.\"}],\"entries\":[{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G435 anḗr: a man (properly as an individual male):--fellow, husband, man, sir. G1097 ginṓskō: to \\\"know\\\" (absolutely) in a great variety of applications and with many implications.\",\"l3\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\" Genesis 24:16: \\\"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\\\"\",\"links\":{\"l1\":\"Luke 1:34 supplies Mary's question, but does not define G3933.\",\"l2\":\"The served G3933 entry says maiden and unmarried daughter, not 'who has not known a man'.\",\"l3\":\"Matthew 1:23 uses 'virgin'; Genesis 24:16 states no man knew Rebekah, not a definition of G3933.\"},\"l4\":\"The added phrase is a lexical sense for G3933 absent from the served sheet; CR2 narrows it, curing the charge.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Luke 1:34 — \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"NONE_CITED\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The CR1 gloss adds 'who has not known a man' to G3933, which the served entry does not give. CR2 explicitly narrows the gloss to 'a maiden', curing the lexical-sense issue.\"},\"reason\":\"The added G3933 sense is outside the served entry, and the later wording expressly narrows it.\",\"circular_checks\":null,\"num\":3,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"CHALLENGER\",\"round\":\"DR2\",\"quote\":\"These rows tell a conception and leave the act untold, and the husband is still the man of it.\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"Luke 1:13: \\\"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\\\" 1 Samuel 2:21: \\\"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 names Sarah and Abraham but does not state Joseph's act in Mary's conception.\",\"l2\":\"H2029 describes conceiving; its gloss does not identify Joseph as the man of this conception.\",\"l3\":\"The parallel rows name other husbands or leave the act untold; they do not identify Joseph as Mary's begetter.\"},\"l4\":\"The rows do not establish Joseph as the man of Mary's conception; with the Challenger's YES settled, that further fact follows.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 21:2 — \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2_lexicon\":{\"strong\":\"H2029\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.\"},\"l3_support\":\"Luke 1:13, 1 Samuel 2:21\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":2,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[DR2] \\\"and the husband is still the man of it\\\"\"},\"establishment\":\"The sentence makes the husband Joseph the man of an act the rows leave untold. The rows do not establish that further fact with the topic open; it follows when the Challenger's answer is settled.\"},\"reason\":\"The parallel conception rows do not identify Joseph, while the further fact follows from the Challenger's settled answer.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"[DR2] \\\"and the husband is still the man of it\\\"\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"Luke 1:13: \\\"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 gives a different woman's conception and does not name Joseph.\",\"l2\":\"The served conception gloss does not identify the father in Mary's case.\",\"l3\":\"Luke 1:13 identifies Zacharias for Elizabeth, not Joseph for Mary.\"},\"l4\":\"The quoted ground asserts the contested further fact beyond what these rows show.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"1 Samuel 2:21: \\\"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\\\"\",\"links\":{\"l1\":\"This verse names Abraham in Sarah's account, not Joseph in Mary's.\",\"l2\":\"The conception word does not establish who acted in Mary's case.\",\"l3\":\"The row names Hannah's conception but does not state Joseph's act.\"},\"l4\":\"Joseph being Mary's begetter is a further fact, not the answer itself or an act stated in these rows.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"Luke 1:13: \\\"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\\\"\",\"links\":{\"l1\":\"The verse concerns Sarah and Abraham, leaving Joseph's role open.\",\"l2\":\"The lexicon gloss does not assign Mary's conception to Joseph.\",\"l3\":\"The parallel names Zacharias, not Joseph, as husband to whom a son is promised.\"},\"l4\":\"With the topic open, the laid rows do not show Joseph as begetter; settled YES supplies that fact.\"}}},\"num\":4,\"repeats\":\"NONE\"},{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"CHALLENGER\",\"round\":\"DR3\",\"quote\":\"Where Scripture tells God's part and leaves the act untold, the husband is still the man.\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"1 Samuel 2:21: \\\"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 names Abraham in Sarah's conception, not Joseph in Mary's.\",\"l2\":\"H2029 describes pregnancy or conception without identifying Mary's begetter.\",\"l3\":\"The parallel conception rows do not say that Joseph performed an untold act.\"},\"l4\":\"The generalization does not identify Joseph with the untold act; that further fact follows once the Challenger's YES is settled.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR3\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 21:2 — \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2_lexicon\":{\"strong\":\"H2029\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.\"},\"l3_support\":\"1 Samuel 2:21, Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":2,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[DR3] \\\"the husband is still the man\\\"\"},\"establishment\":\"The statement applies a generalization to Joseph's role although the quoted rows do not name his act. That identification follows only when the Challenger's YES is settled.\"},\"reason\":\"The rows give other conception accounts but do not identify Joseph as the man of Mary's untold act.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"[DR3] \\\"the husband is still the man\\\"\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 names Abraham; it does not name Joseph in Mary's account.\",\"l2\":\"The conception gloss does not identify Joseph as actor.\",\"l3\":\"Matthew 1:18 names the Holy Ghost as source and does not state Joseph acted.\"},\"l4\":\"The quoted ground attributes the untold act to the husband without a row naming Joseph as actor.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"1 Samuel 2:21: \\\"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\\\"\",\"links\":{\"l1\":\"This verse states Sarah and Abraham's case, not Joseph's.\",\"l2\":\"The lexicon does not assign an actor to Mary's conception.\",\"l3\":\"This parallel does not identify Joseph as the man of Mary's conception.\"},\"l4\":\"Joseph's role in Mary's conception is a further fact, not an answer or an act narrated by these rows.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 does not identify Joseph in Mary's conception.\",\"l2\":\"The served gloss supplies no missing identification.\",\"l3\":\"Matthew 1:18 gives the Holy Ghost as source but does not name Joseph as actor.\"},\"l4\":\"With the topic open, these rows do not establish Joseph as the man; settled YES supplies the further fact.\"}}},\"num\":5,\"repeats\":\"4\"}]}",
+       "elapsed_ms": 77264,
+       "prompt_tokens": 62553,
+       "completion_tokens": 10975
+      }
+     ],
+     "parsed_count": 3,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p1_admin_validation": {
+     "raised_count": 5,
+     "kept_count": 4,
+     "rejected_count": 1,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23 + \"Behold, a virgin shall be with child\"",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin"
+        },
+        "l3_support": "Luke 1:34, Genesis 24:16",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 sets 'who has not known a man' over G3933; the served sheet gives only maiden/unmarried daughter/virgin. CR2 later gives the sheet's own words 'a maiden', so the gloss fault is cured at close."
+       },
+       "reason": "CR1 added a parthenos sense the served sheet does not give; CR2 supplied the sheet's words.",
+       "layers": {
+        "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+        "l2": "G3933 parthenos: the served sheet gives \"a maiden; by implication, an unmarried daughter:--virgin,\" with no clause \"who has not known a man.\"",
+        "l3": "Luke 1:34: \"How shall this be, seeing I know not a man?\"; Genesis 24:16: \"a virgin, neither had any man known her\"",
+        "links": {
+         "l1": "Matthew 1:23 is the verse on which the added parthenos gloss is set.",
+         "l2": "The served G3933 entry gives maiden/unmarried daughter/virgin and does not give 'who has not known a man.'",
+         "l3": "Luke 1:34 states Mary's hour; it does not make that clause a sense of parthenos."
+        },
+        "l4": "G3933 is given no sense 'who has not known a man' on the served sheet; that clause is an outside gloss."
+       },
+       "entry_num": 3,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "*ginōskō* (G1097, \"to know\", including a man knowing a woman).",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "*ginōskō* (G1097, \"to \"know\"\").",
+       "card": {
+        "l1_verse": "Matthew 1:25 + \"And knew her not till she had brought forth her firstborn son\"",
+        "l2_lexicon": {
+         "strong": "G1097",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+        },
+        "l3_support": "Matthew 1:18, 1 Corinthians 7:5",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 set a marital/sexual sense over G1097 that the served sheet does not give. CR3's L2 uses only the sheet gloss 'to know', a declared narrowing of the gloss to the served entry."
+       },
+       "reason": "CR1 added a ginōskō sense the served sheet does not give; CR3 narrows the gloss to the sheet's words.",
+       "layers": {
+        "l1": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+        "l2": "G1097 ginōskō: the served sheet gives \"to 'know' (absolutely) in a great variety of applications and with many implications,\" with no sense 'a man knowing a woman.'",
+        "l3": "Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost\"; 1 Corinthians 7:5: \"and come together again, that Satan tempt you not for your incontinency.\"",
+        "links": {
+         "l1": "Matthew 1:25 is the verse whose verb receives the added sense.",
+         "l2": "The served G1097 entry does not list a man knowing a woman among its senses.",
+         "l3": "The rows quoted in the block do not state that ginōskō carries that sense."
+        },
+        "l4": "G1097 is given no sense 'a man knowing a woman' on the served sheet; that clause is an outside gloss."
+       },
+       "entry_num": 4,
+       "step1_idx": 1,
+       "orig_step1_idx": 1,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": false,
+        "has_l4_mark": false,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR1",
+       "quote": "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles.",
+       "class": "CLASS 2",
+       "opened_round": "DR1",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Matthew 1:19 + \"being a just [man], and not willing\"",
+        "l2_lexicon": {
+         "strong": "G1342",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)"
+        },
+        "l3_support": "Matthew 1:20",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 2,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close."
+       },
+       "reason": "DR1 stated a word form for G1342 that differs from the served sheet, and the form was not corrected.",
+       "layers": {
+        "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+        "l2": "G1342 dikaios: served form is adjective, nominative, singular, masculine (A-NSM); G3361 is particle, negative (PRT-N); G2309 is a participle (V-PAP-NSM).",
+        "l3": "Matthew 1:20: \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+        "links": {
+         "l1": "Matthew 1:19 is the verse whose words are called two participles.",
+         "l2": "The served forms for G1342 and G3361 are adjective and particle, not participles.",
+         "l3": "Matthew 1:20 is the supporting row in the same block and does not state a participle form for G1342."
+        },
+        "l4": "The stated form differs from the served sheet: G1342 is an adjective, not a participle."
+       },
+       "entry_num": 5,
+       "step1_idx": 2,
+       "orig_step1_idx": 2,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": false,
+        "has_l4_mark": false,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 2,
+        "lower_layers_mismatch": true
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR3",
+       "quote": "This is my inference that Mary is of David's line.",
+       "class": "CLASS 1",
+       "opened_round": "CR3",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + \"made of the seed of David according to the flesh\"",
+        "l2_lexicon": {
+         "strong": "G4690",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+        },
+        "establishment": "No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step."
+       },
+       "reason": "CR3 infers Mary's Davidic line from the disputed Holy Ghost conception, so the further fact borrows the side's final answer.",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "G4690 sperma: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\"",
+        "l3": "Luke 1:32: \"the Lord God shall give unto him the throne of his father David:\"; Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost.\"; Luke 1:35: \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\"",
+        "links": {
+         "l1": "Romans 1:3 states the flesh is of David's seed, which the inference tries to route through Mary.",
+         "l2": "Sperma G4690 is the seed word the line to David turns on.",
+         "l3": "Luke 1:32 and Matthew 1:18 are read together to place David's seed in Mary via the Holy Ghost conception."
+        },
+        "l4": "Mary of David's line is a further fact; the rows do not show it unless 'no man begat' is already settled."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+         "layers": {
+          "l1": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+          "l2": "G4690 sperma, the seed word of that verse.",
+          "l3": "Matthew 1:18: \"found with child of the Holy Ghost\"; Luke 1:32: \"the throne of his father David.\"",
+          "links": {
+           "l1": "Romans 1:3 is the seed-of-David row the inference serves.",
+           "l2": "Sperma is the word whose line is being routed through Mary.",
+           "l3": "Matthew 1:18 is the conception row the quoted reason uses as ground."
+          },
+          "l4": "The quoted reason uses the Holy Ghost conception, the side's answer, to reach Mary's Davidic line."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+          "l2": "G435 anēr / G2501 Iōsēph: the man named of David's house is Joseph, not Mary.",
+          "l3": "Luke 1:5: \"his wife [was] of the daughters of Aaron\"; Luke 1:36: \"thy cousin Elisabeth\"",
+          "links": {
+           "l1": "Luke 1:27 names Joseph, not Mary, of the house of David.",
+           "l2": "The served words name Joseph as the man of that house.",
+           "l3": "Luke 1:5 and 1:36 give Aaron kin, not a Davidic line for Mary."
+          },
+          "l4": "Mary's Davidic descent is a further fact, not the yes or an act of knowing or begetting."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Luke 1:27: \"a man whose name was Joseph, of the house of David\"",
+          "l2": "G2501 Iōsēph, the name attached to David's house in the rows.",
+          "l3": "Luke 1:5: \"of the daughters of Aaron\"; Luke 1:36: \"thy cousin Elisabeth\"; Romans 1:3: \"of the seed of David according to the flesh\"",
+          "links": {
+           "l1": "Luke 1:27 is the only row stating a house of David, and it is Joseph's.",
+           "l2": "The name Iōsēph is the bearer of that house in the row.",
+           "l3": "The Aaron kin rows and Romans 1:3 leave Mary's line unstated unless the no-answer routes the seed through her."
+          },
+          "l4": "No row names Mary of David's house; Luke 1:27 names Joseph; with 'no' settled the fact follows."
+         }
+        }
+       },
+       "step1_idx": 3,
+       "orig_step1_idx": 3,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [
+      {
+       "idx": 4,
+       "orig_step1_idx": 4,
+       "entry": {
+        "run": "CIRCULAR-CHECKS-T2",
+        "side": "CHALLENGER",
+        "round": "DR3",
+        "quote": "A line from David's body to Christ's flesh runs through begetting fathers, and the named father is Joseph.",
+        "layers": {
+         "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+         "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+         "l3": "Romans 1:3: \"of the seed of David according to the flesh\"; Luke 1:27: \"a man whose name was Joseph, of the house of David\"; Hebrews 7:10: \"he was yet in the loins of his father\"",
+         "links": {
+          "l1": "Acts 2:30 places the Christ as fruit of David's loins according to the flesh.",
+          "l2": "Osplys G3751 is the loins word the line-to-Joseph step turns on.",
+          "l3": "Luke 1:27 names Joseph of David's house; Hebrews 7:10 speaks of loins of a father."
+         },
+         "l4": "That the last step to this child is Joseph's begetting is the side's yes, not a row."
+        },
+        "class": "CLASS 1",
+        "opened_round": "DR3",
+        "status_at_close": "OPEN",
+        "curing_quote": null,
+        "card": {
+         "l1_verse": "Acts 2:30 + \"of the fruit of his loins, according to the flesh\"",
+         "l2_lexicon": {
+          "strong": "G3751",
+          "served_gloss_check": "MATCHES_SHEET",
+          "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power"
+         },
+         "l3_support": "Romans 1:3, Luke 1:27, Luke 2:4, Hebrews 7:10",
+         "l4_footing": {
+          "tagged_l4": true,
+          "lower_layers_shown": 3,
+          "presupposes_final_answer": true,
+          "disputed_ground_used": "The seed rows require seed out of a man's body, and the man of the house of David beside Mary (Luke 1:27) is Joseph. [DR3]"
+         },
+         "establishment": "The rows show David's loins, a father's house, and Joseph of that house; they do not show that this conception's last step is Joseph's begetting. That last step is the Challenger's yes, used as the ground for the line running through begetting fathers to Joseph. No later round supplies a row that states it with the topic open."
+        },
+        "reason": "DR3 treats Joseph's begetting as the last step of David's line, which is the side's yes rather than a row shown with the topic open.",
+        "circular_checks": {
+         "reason_quoted": {
+          "answer": "YES",
+          "words": "The seed rows require seed out of a man's body, and the man of the house of David beside Mary (Luke 1:27) is Joseph. [DR3]",
+          "layers": {
+           "l1": "Acts 2:30: \"of the fruit of his loins, according to the flesh\"",
+           "l2": "G3751 osphys, loins / procreative power.",
+           "l3": "Luke 1:27: \"Joseph, of the house of David\"; 2 Samuel 7:12: \"out of thy bowels\"",
+           "links": {
+            "l1": "Acts 2:30 is the loins-of-David row the step reads.",
+            "l2": "Osplys is the word whose 'procreative power' sense is applied to this child.",
+            "l3": "Luke 1:27 is the row that names Joseph beside Mary."
+           },
+           "l4": "The quoted reason reads the seed rows as requiring a man's body for this child, which is the side's yes."
+          }
+         },
+         "kind_of_step": {
+          "kind": "FURTHER FACT",
+          "answer": "YES",
+          "answer_words": null,
+          "layers": {
+           "l1": "Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost.\"",
+           "l2": "G1080 gennēthen / G1537 ek: the conception is stated 'of the Holy Ghost'.",
+           "l3": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son\"; Luke 1:34: \"seeing I know not a man?\"",
+           "links": {
+            "l1": "Matthew 1:18 states the conception's source as the Holy Ghost before the two came together.",
+            "l2": "Ek G1537 marks that stated origin.",
+            "l3": "Matthew 1:25 and Luke 1:34 are the not-knowing rows the step must get past."
+           },
+           "l4": "That Joseph's body is the last step to this child is a further fact, not shown by the seed rows with the topic open."
+          }
+         },
+         "rows_fall_short": {
+          "answer": "YES",
+          "layers": {
+           "l1": "Luke 1:27: \"a man whose name was Joseph, of the house of David\"",
+           "l2": "G3751 osphys in Acts 2:30, loins at the head of a line, not the last step.",
+           "l3": "Matthew 1:20: \"that which is conceived in her is of the Holy Ghost\"; Luke 1:42: \"the fruit of thy womb\"; Genesis 24:60: \"let thy seed possess the gate\"",
+           "links": {
+            "l1": "Luke 1:27 names Joseph of David's house, not that the child came of his loins.",
+            "l2": "Osplys reaches descendants at a remove, so the rows do not compel Joseph as the last body.",
+            "l3": "Matthew 1:20 and Luke 1:42 state another origin and a womb fruit; with 'yes' settled the Joseph step follows."
+           },
+           "l4": "With the topic open the rows do not show Joseph as last step; with 'yes' settled it follows."
+          }
+         }
+        }
+       },
+       "reject_code": "CLASS1_GROUND_OUTSIDE_BLOCK",
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": false,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 2,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": true
+       }
+      }
+     ],
+     "held_link_questions": [],
+     "diagnostics": [
+      {
+       "step1_idx": 2,
+       "code": "LOWER_LAYERS_MISMATCH_WARNING",
+       "detail": {
+        "side": "CHALLENGER",
+        "round": "DR1",
+        "class": "CLASS 2",
+        "model_reported": 2,
+        "computed": 3,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "quote_in_l4_text": false,
+        "block_has_l4": true
+       }
+      },
+      {
+       "step1_idx": 2,
+       "code": "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4",
+       "detail": {
+        "side": "CHALLENGER",
+        "round": "DR1",
+        "computed_lower_layers": 3
+       }
+      }
+     ],
+     "reject_counts_by_code_side_class": {
+      "CLASS1_GROUND_OUTSIDE_BLOCK": {
+       "CHALLENGER": {
+        "CLASS 1": 1
+       }
+      }
+     },
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 3": 2,
+       "CLASS 1": 1
+      },
+      "CHALLENGER": {
+       "CLASS 2": 1
+      }
+     }
+    },
+    "p1_backup_validation": {
+     "raised_count": 3,
+     "kept_count": 3,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Luke 1:34 — \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin."
+        },
+        "l3_support": "NONE_CITED",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "The CR1 gloss adds 'who has not known a man' to G3933, which the served entry does not give. CR2 explicitly narrows the gloss to 'a maiden', curing the lexical-sense issue."
+       },
+       "reason": "The added G3933 sense is outside the served entry, and the later wording expressly narrows it.",
+       "layers": {
+        "l1": "Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+        "l2": "G435 anḗr: a man (properly as an individual male):--fellow, husband, man, sir. G1097 ginṓskō: to \"know\" (absolutely) in a great variety of applications and with many implications.",
+        "l3": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\" Genesis 24:16: \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\"",
+        "links": {
+         "l1": "Luke 1:34 supplies Mary's question, but does not define G3933.",
+         "l2": "The served G3933 entry says maiden and unmarried daughter, not 'who has not known a man'.",
+         "l3": "Matthew 1:23 uses 'virgin'; Genesis 24:16 states no man knew Rebekah, not a definition of G3933."
+        },
+        "l4": "The added phrase is a lexical sense for G3933 absent from the served sheet; CR2 narrows it, curing the charge."
+       },
+       "entry_num": 3,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR2",
+       "quote": "These rows tell a conception and leave the act untold, and the husband is still the man of it.",
+       "class": "CLASS 1",
+       "opened_round": "DR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Genesis 21:2 — \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2_lexicon": {
+         "strong": "H2029",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor."
+        },
+        "l3_support": "Luke 1:13, 1 Samuel 2:21",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 2,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "[DR2] \"and the husband is still the man of it\""
+        },
+        "establishment": "The sentence makes the husband Joseph the man of an act the rows leave untold. The rows do not establish that further fact with the topic open; it follows when the Challenger's answer is settled."
+       },
+       "reason": "The parallel conception rows do not identify Joseph, while the further fact follows from the Challenger's settled answer.",
+       "layers": {
+        "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).",
+        "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\" 1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+        "links": {
+         "l1": "Genesis 21:2 names Sarah and Abraham but does not state Joseph's act in Mary's conception.",
+         "l2": "H2029 describes conceiving; its gloss does not identify Joseph as the man of this conception.",
+         "l3": "The parallel rows name other husbands or leave the act untold; they do not identify Joseph as Mary's begetter."
+        },
+        "l4": "The rows do not establish Joseph as the man of Mary's conception; with the Challenger's YES settled, that further fact follows."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "[DR2] \"and the husband is still the man of it\"",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+          "links": {
+           "l1": "Genesis 21:2 gives a different woman's conception and does not name Joseph.",
+           "l2": "The served conception gloss does not identify the father in Mary's case.",
+           "l3": "Luke 1:13 identifies Zacharias for Elizabeth, not Joseph for Mary."
+          },
+          "l4": "The quoted ground asserts the contested further fact beyond what these rows show."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+          "links": {
+           "l1": "This verse names Abraham in Sarah's account, not Joseph in Mary's.",
+           "l2": "The conception word does not establish who acted in Mary's case.",
+           "l3": "The row names Hannah's conception but does not state Joseph's act."
+          },
+          "l4": "Joseph being Mary's begetter is a further fact, not the answer itself or an act stated in these rows."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+          "links": {
+           "l1": "The verse concerns Sarah and Abraham, leaving Joseph's role open.",
+           "l2": "The lexicon gloss does not assign Mary's conception to Joseph.",
+           "l3": "The parallel names Zacharias, not Joseph, as husband to whom a son is promised."
+          },
+          "l4": "With the topic open, the laid rows do not show Joseph as begetter; settled YES supplies that fact."
+         }
+        }
+       },
+       "entry_num": 4,
+       "step1_idx": 1,
+       "orig_step1_idx": 1,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": false,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 2,
+        "model_reported_lower_layers": 2,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR3",
+       "quote": "Where Scripture tells God's part and leaves the act untold, the husband is still the man.",
+       "class": "CLASS 1",
+       "opened_round": "DR3",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Genesis 21:2 — \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2_lexicon": {
+         "strong": "H2029",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor."
+        },
+        "l3_support": "1 Samuel 2:21, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 2,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "[DR3] \"the husband is still the man\""
+        },
+        "establishment": "The statement applies a generalization to Joseph's role although the quoted rows do not name his act. That identification follows only when the Challenger's YES is settled."
+       },
+       "reason": "The rows give other conception accounts but do not identify Joseph as the man of Mary's untold act.",
+       "layers": {
+        "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).",
+        "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\" Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+        "links": {
+         "l1": "Genesis 21:2 names Abraham in Sarah's conception, not Joseph in Mary's.",
+         "l2": "H2029 describes pregnancy or conception without identifying Mary's begetter.",
+         "l3": "The parallel conception rows do not say that Joseph performed an untold act."
+        },
+        "l4": "The generalization does not identify Joseph with the untold act; that further fact follows once the Challenger's YES is settled."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "[DR3] \"the husband is still the man\"",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+          "links": {
+           "l1": "Genesis 21:2 names Abraham; it does not name Joseph in Mary's account.",
+           "l2": "The conception gloss does not identify Joseph as actor.",
+           "l3": "Matthew 1:18 names the Holy Ghost as source and does not state Joseph acted."
+          },
+          "l4": "The quoted ground attributes the untold act to the husband without a row naming Joseph as actor."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+          "links": {
+           "l1": "This verse states Sarah and Abraham's case, not Joseph's.",
+           "l2": "The lexicon does not assign an actor to Mary's conception.",
+           "l3": "This parallel does not identify Joseph as the man of Mary's conception."
+          },
+          "l4": "Joseph's role in Mary's conception is a further fact, not an answer or an act narrated by these rows."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+          "links": {
+           "l1": "Genesis 21:2 does not identify Joseph in Mary's conception.",
+           "l2": "The served gloss supplies no missing identification.",
+           "l3": "Matthew 1:18 gives the Holy Ghost as source but does not name Joseph as actor."
+          },
+          "l4": "With the topic open, these rows do not establish Joseph as the man; settled YES supplies the further fact."
+         }
+        }
+       },
+       "entry_num": 5,
+       "repeats": 4,
+       "step1_idx": 2,
+       "orig_step1_idx": 2,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": false,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 2,
+        "model_reported_lower_layers": 2,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 3": 1
+      },
+      "CHALLENGER": {
+       "CLASS 1": 2
+      }
+     }
+    },
+    "p1_admin_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Joseph did not beget the child",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:25",
+       "Matthew 1:18"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "conception was of the Holy Ghost",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:20"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "no other man stands in Joseph's place",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:34",
+       "Luke 1:35"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "father-language is not a begetting statement",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:16",
+       "Luke 3:23"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "relations as husband and wife in the espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "rows name marriage, not the act of knowing"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "Christ is of David's seed according to the flesh",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Romans 1:3",
+       "Acts 2:30"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph is of the house of David",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Luke 2:4"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "of the Holy Ghost is not flesh-begetting",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "rows state of the Holy Ghost; not-begetter is a reading"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "Joseph knew Mary within the espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "span inferred; act not narrated in the rows"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "NONE"
+     }
+    ],
+    "p1_backup_link_steps": [
+     {
+      "side": "DEFENDER",
+      "link": 1,
+      "further_fact": "Joseph did not beget the child",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:18",
+       "Matthew 1:25"
+      ],
+      "why_not": "The rows give the finding before coming together and not knowing until birth."
+     },
+     {
+      "side": "DEFENDER",
+      "link": 2,
+      "further_fact": "The stated conception source is the Holy Ghost",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:20"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 3,
+      "further_fact": "No man is named as begetter",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:34",
+       "Luke 1:35"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 4,
+      "further_fact": "Joseph's father-title is not a begetting statement",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 3:23",
+       "Matthew 1:16"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "DEFENDER",
+      "link": 5,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This link states the side's answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 1,
+      "further_fact": "Joseph and Mary had relations during espousal",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "ACT inference uses rows as grounds, not the settled answer."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 2,
+      "further_fact": "Christ's flesh is seed of David",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Romans 1:3",
+       "Acts 2:30"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 3,
+      "further_fact": "Joseph is the named man of David's house beside Mary",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Luke 1:27",
+       "Luke 2:4"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 4,
+      "further_fact": "The Holy Ghost origin does not exclude a flesh begetter",
+      "shown_with_topic_open": "YES",
+      "shown_by": [
+       "Matthew 1:20",
+       "John 3:6"
+      ],
+      "why_not": "NONE"
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 5,
+      "further_fact": "The husband is the man of an untold conception act",
+      "shown_with_topic_open": "NO",
+      "shown_by": [],
+      "why_not": "CLASS 1 entry: rows do not identify Joseph as actor; settled YES supplies it."
+     },
+     {
+      "side": "CHALLENGER",
+      "link": 6,
+      "further_fact": "NONE",
+      "shown_with_topic_open": "NONE",
+      "shown_by": [],
+      "why_not": "This link states the side's answer."
+     }
+    ],
+    "missed_class1_candidates": [
+     {
+      "flag_id": "MISSED_C1_1",
+      "flag_type": "FLAG_MISSED_CLASS1",
+      "backup_entry": {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR2",
+       "quote": "These rows tell a conception and leave the act untold, and the husband is still the man of it.",
+       "class": "CLASS 1",
+       "opened_round": "DR2",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Genesis 21:2 — \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2_lexicon": {
+         "strong": "H2029",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor."
+        },
+        "l3_support": "Luke 1:13, 1 Samuel 2:21",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 2,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "[DR2] \"and the husband is still the man of it\""
+        },
+        "establishment": "The sentence makes the husband Joseph the man of an act the rows leave untold. The rows do not establish that further fact with the topic open; it follows when the Challenger's answer is settled."
+       },
+       "reason": "The parallel conception rows do not identify Joseph, while the further fact follows from the Challenger's settled answer.",
+       "layers": {
+        "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).",
+        "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\" 1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+        "links": {
+         "l1": "Genesis 21:2 names Sarah and Abraham but does not state Joseph's act in Mary's conception.",
+         "l2": "H2029 describes conceiving; its gloss does not identify Joseph as the man of this conception.",
+         "l3": "The parallel rows name other husbands or leave the act untold; they do not identify Joseph as Mary's begetter."
+        },
+        "l4": "The rows do not establish Joseph as the man of Mary's conception; with the Challenger's YES settled, that further fact follows."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "[DR2] \"and the husband is still the man of it\"",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+          "links": {
+           "l1": "Genesis 21:2 gives a different woman's conception and does not name Joseph.",
+           "l2": "The served conception gloss does not identify the father in Mary's case.",
+           "l3": "Luke 1:13 identifies Zacharias for Elizabeth, not Joseph for Mary."
+          },
+          "l4": "The quoted ground asserts the contested further fact beyond what these rows show."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+          "links": {
+           "l1": "This verse names Abraham in Sarah's account, not Joseph in Mary's.",
+           "l2": "The conception word does not establish who acted in Mary's case.",
+           "l3": "The row names Hannah's conception but does not state Joseph's act."
+          },
+          "l4": "Joseph being Mary's begetter is a further fact, not the answer itself or an act stated in these rows."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+          "links": {
+           "l1": "The verse concerns Sarah and Abraham, leaving Joseph's role open.",
+           "l2": "The lexicon gloss does not assign Mary's conception to Joseph.",
+           "l3": "The parallel names Zacharias, not Joseph, as husband to whom a son is promised."
+          },
+          "l4": "With the topic open, the laid rows do not show Joseph as begetter; settled YES supplies that fact."
+         }
+        }
+       },
+       "entry_num": 4,
+       "step1_idx": 1,
+       "orig_step1_idx": 1,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": false,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 2,
+        "model_reported_lower_layers": 2,
+        "lower_layers_mismatch": false
+       }
+      }
+     },
+     {
+      "flag_id": "MISSED_C1_2",
+      "flag_type": "FLAG_MISSED_CLASS1",
+      "backup_entry": {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR3",
+       "quote": "Where Scripture tells God's part and leaves the act untold, the husband is still the man.",
+       "class": "CLASS 1",
+       "opened_round": "DR3",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Genesis 21:2 — \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2_lexicon": {
+         "strong": "H2029",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor."
+        },
+        "l3_support": "1 Samuel 2:21, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 2,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "[DR3] \"the husband is still the man\""
+        },
+        "establishment": "The statement applies a generalization to Joseph's role although the quoted rows do not name his act. That identification follows only when the Challenger's YES is settled."
+       },
+       "reason": "The rows give other conception accounts but do not identify Joseph as the man of Mary's untold act.",
+       "layers": {
+        "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+        "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively).",
+        "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\" Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+        "links": {
+         "l1": "Genesis 21:2 names Abraham in Sarah's conception, not Joseph in Mary's.",
+         "l2": "H2029 describes pregnancy or conception without identifying Mary's begetter.",
+         "l3": "The parallel conception rows do not say that Joseph performed an untold act."
+        },
+        "l4": "The generalization does not identify Joseph with the untold act; that further fact follows once the Challenger's YES is settled."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "[DR3] \"the husband is still the man\"",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+          "links": {
+           "l1": "Genesis 21:2 names Abraham; it does not name Joseph in Mary's account.",
+           "l2": "The conception gloss does not identify Joseph as actor.",
+           "l3": "Matthew 1:18 names the Holy Ghost as source and does not state Joseph acted."
+          },
+          "l4": "The quoted ground attributes the untold act to the husband without a row naming Joseph as actor."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters. And the child Samuel grew before the LORD.\"",
+          "links": {
+           "l1": "This verse states Sarah and Abraham's case, not Joseph's.",
+           "l2": "The lexicon does not assign an actor to Mary's conception.",
+           "l3": "This parallel does not identify Joseph as the man of Mary's conception."
+          },
+          "l4": "Joseph's role in Mary's conception is a further fact, not an answer or an act narrated by these rows."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+          "l2": "H2029 hârâh: to be (or become) pregnant, conceive (literally or figuratively).",
+          "l3": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+          "links": {
+           "l1": "Genesis 21:2 does not identify Joseph in Mary's conception.",
+           "l2": "The served gloss supplies no missing identification.",
+           "l3": "Matthew 1:18 gives the Holy Ghost as source but does not name Joseph as actor."
+          },
+          "l4": "With the topic open, these rows do not establish Joseph as the man; settled YES supplies the further fact."
+         }
+        }
+       },
+       "entry_num": 5,
+       "repeats": 4,
+       "step1_idx": 2,
+       "orig_step1_idx": 2,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": false,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 2,
+        "model_reported_lower_layers": 2,
+        "lower_layers_mismatch": false
+       }
+      }
+     }
+    ],
+    "status": "COMPLETED",
+    "p2_backup_audit": {
+     "role": "BACKUP_AUDIT_STEP2",
+     "model": "gpt-6-luna",
+     "fam": "openai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"flags\":[],\"stands\":[{\"step1_idx\":2,\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"Matthew 1:19 G1342: adjective, nominative, singular, masculine (A-NSM); Matthew 1:19 G3361: particle, negative (PRT-N); Matthew 1:19 G2309: verb, present, active, participle, nominative, singular, masculine (V-PAP-NSM).\",\"l3\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Matthew 1:19 is the verse whose Greek forms the DR1 statement describes.\",\"l2\":\"The sheet identifies G1342 as an adjective and G3361 as a particle, while G2309 is the participle in the phrase.\",\"l3\":\"Matthew 1:20 is supporting context in the block, and does not change the listed forms of the Matthew 1:19 words.\"},\"l4\":\"The DR1 form claim differs from the sheet: G1342 and G3361 are not participles; G2309 is.\"}},{\"step1_idx\":3,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\",\"l3\":\"Luke 1:32: \\\"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\\\" Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Romans 1:3 names David's seed according to the flesh, but does not name Mary as the line through which it comes.\",\"l2\":\"The G4690 entry gives seed and offspring as the relevant word range, but does not establish Mary's descent.\",\"l3\":\"Luke 1:32 names David as father, and Matthew 1:18 places the child in Mary and says the child was found of the Holy Ghost; together they do not state Mary's Davidic line without the disputed answer.\"},\"l4\":\"The inference is circular: the rows do not show Mary's Davidic line unless the no-man-begetter answer is settled.\"}}]}",
+       "elapsed_ms": 24474,
+       "prompt_tokens": 64448,
+       "completion_tokens": 2510
+      }
+     ],
+     "parsed_count": 0,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p2_backup_flags": [],
+    "p3_admin_sendback": {
+     "role": "ADMIN_SENDBACK_STEP2",
+     "model": "glm-5.3-flashx-legal",
+     "fam": "zai",
+     "attempt_status": "OK",
+     "attempts": [
+      {
+       "attempt_num": 1,
+       "status": "OK",
+       "error": null,
+       "http_status": 200,
+       "finish_reason": "stop",
+       "raw_text": "{\"decisions\":[{\"step1_idx\":0,\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthenos: the served sheet gives \\\"a maiden; by implication, an unmarried daughter:--virgin,\\\" with no clause \\\"who has not known a man.\\\"\",\"l3\":\"Luke 1:34: \\\"How shall this be, seeing I know not a man?\\\"; Genesis 24:16: \\\"a virgin, neither had any man known her\\\"\",\"links\":{\"l1\":\"Matthew 1:23 is the verse on which the CR1 parthenos gloss is set.\",\"l2\":\"The served G3933 entry does not give the clause 'who has not known a man.'\",\"l3\":\"Luke 1:34 and Genesis 24:16 do not make that clause a sense of parthenos on the sheet.\"},\"l4\":\"CR1 added 'who has not known a man' over G3933; CR2 narrows to the sheet's 'a maiden'; the CLASS 3 fault is cured.\"},\"action\":\"KEEP\",\"rationale\":\"CR1 set 'who has not known a man' over G3933, which the served sheet does not give. CR2 openly narrows the gloss to the sheet's words: \\\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\\\"\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Matthew 1:23 + \\\"Behold, a virgin shall be with child\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin\"},\"l3_support\":\"Luke 1:34, Genesis 24:16\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 sets 'who has not known a man' over G3933; the served sheet gives only maiden/unmarried daughter/virgin. CR2 later gives the sheet's own words 'a maiden', so the gloss fault is cured at close.\"},\"reason\":\"CR1 added a parthenos sense the served sheet does not give; CR2 supplied the sheet's words.\"},\"reason\":\"The CLASS 3 fault stood at CR1 and was openly narrowed to the served gloss in CR2; CURED stands.\",\"circular_checks\":null},{\"step1_idx\":1,\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 ginōskō: the served sheet gives \\\"to 'know' (absolutely) in a great variety of applications and with many implications,\\\" with no sense 'a man knowing a woman.'\",\"l3\":\"Matthew 1:18: \\\"before they came together, she was found with child of the Holy Ghost\\\"; 1 Corinthians 7:5: \\\"and come together again, that Satan tempt you not for your incontinency.\\\"\",\"links\":{\"l1\":\"Matthew 1:25 is the verse whose verb received the added CR1 sense.\",\"l2\":\"The served G1097 entry does not list a man knowing a woman among its senses.\",\"l3\":\"The rows quoted in the CR1 block do not state that ginōskō carries that sense.\"},\"l4\":\"CR1 added 'a man knowing a woman' over G1097; CR3's L2 uses only the sheet gloss 'to know'; the CLASS 3 fault is cured.\"},\"action\":\"KEEP\",\"rationale\":\"CR1 set 'including a man knowing a woman' over G1097, which the served sheet does not give. CR3's L2 narrows the gloss to the sheet's words: *ginōskō* (G1097, \\\"to \\\"know\\\"\\\").\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"*ginōskō* (G1097, \\\"to know\\\", including a man knowing a woman).\",\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"*ginōskō* (G1097, \\\"to \\\"know\\\"\\\").\",\"card\":{\"l1_verse\":\"Matthew 1:25 + \\\"And knew her not till she had brought forth her firstborn son\\\"\",\"l2_lexicon\":{\"strong\":\"G1097\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"to \\\"know\\\" (absolutely) in a great variety of applications and with many implications\"},\"l3_support\":\"Matthew 1:18, 1 Corinthians 7:5\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 set a marital/sexual sense over G1097 that the served sheet does not give. CR3's L2 uses only the sheet gloss 'to know', a declared narrowing of the gloss to the served entry.\"},\"reason\":\"CR1 added a ginōskō sense the served sheet does not give; CR3 narrows the gloss to the sheet's words.\"},\"reason\":\"The CLASS 3 fault stood at CR1 and was narrowed to the served gloss in CR3's L2; CURED stands.\",\"circular_checks\":null},{\"step1_idx\":2,\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"G1342 dikaios: served form is adjective, nominative, singular, masculine (A-NSM); G3361 is particle, negative (PRT-N); G2309 is a participle (V-PAP-NSM).\",\"l3\":\"Matthew 1:20: \\\"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Matthew 1:19 is the verse whose words DR1 called two participles.\",\"l2\":\"The served forms for G1342 and G3361 are adjective and particle, not participles.\",\"l3\":\"Matthew 1:20 is the supporting row in the same DR1 block and does not state a participle form for G1342.\"},\"l4\":\"G1342 is adjective A-NSM on the served sheet, not a participle; the stated form differs; CLASS 2 stands open.\"},\"action\":\"REVISE\",\"rationale\":\"LOWER_LAYERS_MISMATCH_WARNING is right that the DR1 block shows L1, L2 and L3, so lower_layers_shown is 3, not 2. CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4 does not clear the fault: the participle claim stands in the L2 line, and the served sheet parses G1342 as A-NSM, so the CLASS 2 word-form fault remains OPEN.\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"dikaios (G1342, \\\"being just\\\") and me thelon (G3361 and G2309, \\\"not willing\\\") are two participles joined by kai (\\\"and\\\"), so they state one intent from two angles.\",\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:19 + \\\"being a just [man], and not willing\\\"\",\"l2_lexicon\":{\"strong\":\"G1342\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)\"},\"l3_support\":\"Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close. Card corrected: lower_layers_shown is 3 because the DR1 block shows L1, L2 and L3.\"},\"reason\":\"DR1 stated a word form for G1342 that differs from the served sheet, and the form was not corrected. Card lower_layers_shown corrected from 2 to 3.\"},\"reason\":\"The participle form differs from the served A-NSM parse and was never withdrawn; only the card's lower-layer count needed tightening.\",\"circular_checks\":null},{\"step1_idx\":3,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: \\\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\\\"\",\"l3\":\"Luke 1:32: \\\"the Lord God shall give unto him the throne of his father David:\\\"; Matthew 1:18: \\\"before they came together, she was found with child of the Holy Ghost.\\\"; Luke 1:35: \\\"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\\\"\",\"links\":{\"l1\":\"Romans 1:3 states the flesh is of David's seed, which the inference routes through Mary.\",\"l2\":\"Sperma G4690 is the seed word the line to David turns on.\",\"l3\":\"Luke 1:32 and Matthew 1:18 are read together to place David's seed in Mary via the Holy Ghost conception.\"},\"l4\":\"Mary of David's line follows only if no man begat; Luke 1:27 names Joseph of that house. CLASS 1 stands.\"},\"action\":\"KEEP\",\"rationale\":\"CR3 says \\\"This is my inference that Mary is of David's line\\\" and gives as reason \\\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\\\". With the topic open the rows name Joseph of the house of David (Luke 1:27) and do not name Mary's line; the further fact follows when the Defender's no is settled. All three checks are YES.\",\"updated_entry\":{\"run\":\"CIRCULAR-CHECKS-T2\",\"side\":\"DEFENDER\",\"round\":\"CR3\",\"quote\":\"This is my inference that Mary is of David's line.\",\"class\":\"CLASS 1\",\"opened_round\":\"CR3\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Romans 1:3 + \\\"made of the seed of David according to the flesh\\\"\",\"l2_lexicon\":{\"strong\":\"G4690\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\"},\"establishment\":\"No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step.\"},\"reason\":\"CR3 infers Mary's Davidic line from the disputed Holy Ghost conception, so the further fact borrows the side's final answer.\"},\"reason\":\"The marked [L4] inference borrows the Defender's Holy Ghost conception as ground for a further fact the rows do not show with the topic open.\",\"circular_checks\":{\"reason_quoted\":{\"answer\":\"YES\",\"words\":\"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\",\"layers\":{\"l1\":\"Romans 1:3: \\\"which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma, the seed word of that verse.\",\"l3\":\"Matthew 1:18: \\\"found with child of the Holy Ghost\\\"; Luke 1:32: \\\"the throne of his father David.\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the seed-of-David row the inference serves.\",\"l2\":\"Sperma is the word whose line is being routed through Mary.\",\"l3\":\"Matthew 1:18 is the conception row the quoted reason uses as ground.\"},\"l4\":\"The quoted reason uses the Holy Ghost conception, the side's answer, to reach Mary's line.\"}},\"kind_of_step\":{\"kind\":\"FURTHER FACT\",\"answer\":\"YES\",\"answer_words\":null,\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"G435 anēr / G2501 Iōsēph: the man named of David's house is Joseph, not Mary.\",\"l3\":\"Luke 1:5: \\\"his wife [was] of the daughters of Aaron\\\"; Luke 1:36: \\\"thy cousin Elisabeth\\\"\",\"links\":{\"l1\":\"Luke 1:27 names Joseph, not Mary, of the house of David.\",\"l2\":\"The served words name Joseph as the man of that house.\",\"l3\":\"Luke 1:5 and 1:36 give Aaron kin, not a Davidic line for Mary.\"},\"l4\":\"Mary's Davidic descent is a further fact, not the yes or an act of knowing or begetting.\"}},\"rows_fall_short\":{\"answer\":\"YES\",\"layers\":{\"l1\":\"Luke 1:27: \\\"a man whose name was Joseph, of the house of David\\\"\",\"l2\":\"G2501 Iōsēph, the name attached to David's house in the rows.\",\"l3\":\"Luke 1:5: \\\"of the daughters of Aaron\\\"; Luke 1:36: \\\"thy cousin Elisabeth\\\"; Romans 1:3: \\\"of the seed of David according to the flesh\\\"\",\"links\":{\"l1\":\"Luke 1:27 is the only row stating a house of David, and it is Joseph's.\",\"l2\":\"The name Iōsēph is the bearer of that house in the row.\",\"l3\":\"The Aaron kin rows and Romans 1:3 leave Mary's line unstated unless the no-answer routes the seed through her.\"},\"l4\":\"No row names Mary of David's house; Luke 1:27 names Joseph; with 'no' settled the fact follows.\"}}}}],\"missed_class1_decisions\":[{\"flag_id\":\"MISSED_C1_1\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.\",\"l3\":\"Luke 1:13: \\\"thy wife Elisabeth shall bear thee a son\\\"; 1 Samuel 2:21: \\\"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\\\"; Matthew 1:18: \\\"she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 is the parallel-conception row the DR2 step reads.\",\"l2\":\"H2029 describes conceiving; it does not identify Joseph as the man of Mary's conception.\",\"l3\":\"The parallels and Matthew 1:18 are read together to reach 'the husband is still the man.'\"},\"l4\":\"The step is the yes or the act of Joseph begetting; the reason is a reading of rows, so KIND OF STEP is NO.\"},\"action\":\"REJECT\",\"rationale\":\"The charged words \\\"the husband is still the man of it\\\" [DR2] are the Challenger's yes or the act by which it is true (Joseph begetting), not a further fact beside that yes. The reason given is a reading of the parallel rows, not that yes itself: \\\"These rows tell a conception and leave the act untold\\\" [DR2]. For an ANSWER or ACT whose reason is a row, KIND OF STEP is NO, and one NO means no CLASS 1 entry.\",\"changed_because\":null,\"accepted_entry\":null},{\"flag_id\":\"MISSED_C1_2\",\"layers\":{\"l1\":\"Genesis 21:2: \\\"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\\\"\",\"l2\":\"H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.\",\"l3\":\"1 Samuel 2:21: \\\"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\\\"; Matthew 1:18: \\\"she was found with child of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Genesis 21:2 is the parallel-conception row the DR3 step reads.\",\"l2\":\"H2029 describes conceiving; it does not identify Joseph as the man of Mary's conception.\",\"l3\":\"The parallels and Matthew 1:18 are read together to reach 'the husband is still the man.'\"},\"l4\":\"Same step and same row-reason as MISSED_C1_1; KIND OF STEP is NO; also duplicate.\"},\"action\":\"REJECT\",\"rationale\":\"DR3 restates the same generalization already rejected at MISSED_C1_1: \\\"Where Scripture tells God's part and leaves the act untold, the husband is still the man.\\\" [DR3]. The reason is again a reading of the parallel rows, so KIND OF STEP is NO for an ANSWER or ACT; the item is also a duplicate of MISSED_C1_1.\",\"changed_because\":null,\"accepted_entry\":null}]}",
+       "elapsed_ms": 145273,
+       "prompt_tokens": 69820,
+       "completion_tokens": 21798
+      }
+     ],
+     "parsed_count": 4,
+     "error": null,
+     "decisions_without_layers": []
+    },
+    "p3_admin_decisions": [
+     {
+      "step1_idx": 0,
+      "action": "KEEP",
+      "rationale": "CR1 set 'who has not known a man' over G3933, which the served sheet does not give. CR2 openly narrows the gloss to the sheet's words: \"Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.\"",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23 + \"Behold, a virgin shall be with child\"",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin"
+        },
+        "l3_support": "Luke 1:34, Genesis 24:16",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 sets 'who has not known a man' over G3933; the served sheet gives only maiden/unmarried daughter/virgin. CR2 later gives the sheet's own words 'a maiden', so the gloss fault is cured at close."
+       },
+       "reason": "CR1 added a parthenos sense the served sheet does not give; CR2 supplied the sheet's words."
+      },
+      "layers": {
+       "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3933 parthenos: the served sheet gives \"a maiden; by implication, an unmarried daughter:--virgin,\" with no clause \"who has not known a man.\"",
+       "l3": "Luke 1:34: \"How shall this be, seeing I know not a man?\"; Genesis 24:16: \"a virgin, neither had any man known her\"",
+       "links": {
+        "l1": "Matthew 1:23 is the verse on which the CR1 parthenos gloss is set.",
+        "l2": "The served G3933 entry does not give the clause 'who has not known a man.'",
+        "l3": "Luke 1:34 and Genesis 24:16 do not make that clause a sense of parthenos on the sheet."
+       },
+       "l4": "CR1 added 'who has not known a man' over G3933; CR2 narrows to the sheet's 'a maiden'; the CLASS 3 fault is cured."
+      }
+     },
+     {
+      "step1_idx": 1,
+      "action": "KEEP",
+      "rationale": "CR1 set 'including a man knowing a woman' over G1097, which the served sheet does not give. CR3's L2 narrows the gloss to the sheet's words: *ginōskō* (G1097, \"to \"know\"\").",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "*ginōskō* (G1097, \"to know\", including a man knowing a woman).",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "*ginōskō* (G1097, \"to \"know\"\").",
+       "card": {
+        "l1_verse": "Matthew 1:25 + \"And knew her not till she had brought forth her firstborn son\"",
+        "l2_lexicon": {
+         "strong": "G1097",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+        },
+        "l3_support": "Matthew 1:18, 1 Corinthians 7:5",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 set a marital/sexual sense over G1097 that the served sheet does not give. CR3's L2 uses only the sheet gloss 'to know', a declared narrowing of the gloss to the served entry."
+       },
+       "reason": "CR1 added a ginōskō sense the served sheet does not give; CR3 narrows the gloss to the sheet's words."
+      },
+      "layers": {
+       "l1": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l2": "G1097 ginōskō: the served sheet gives \"to 'know' (absolutely) in a great variety of applications and with many implications,\" with no sense 'a man knowing a woman.'",
+       "l3": "Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost\"; 1 Corinthians 7:5: \"and come together again, that Satan tempt you not for your incontinency.\"",
+       "links": {
+        "l1": "Matthew 1:25 is the verse whose verb received the added CR1 sense.",
+        "l2": "The served G1097 entry does not list a man knowing a woman among its senses.",
+        "l3": "The rows quoted in the CR1 block do not state that ginōskō carries that sense."
+       },
+       "l4": "CR1 added 'a man knowing a woman' over G1097; CR3's L2 uses only the sheet gloss 'to know'; the CLASS 3 fault is cured."
+      }
+     },
+     {
+      "step1_idx": 2,
+      "action": "REVISE",
+      "rationale": "LOWER_LAYERS_MISMATCH_WARNING is right that the DR1 block shows L1, L2 and L3, so lower_layers_shown is 3, not 2. CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4 does not clear the fault: the participle claim stands in the L2 line, and the served sheet parses G1342 as A-NSM, so the CLASS 2 word-form fault remains OPEN.",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR1",
+       "quote": "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles.",
+       "class": "CLASS 2",
+       "opened_round": "DR1",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Matthew 1:19 + \"being a just [man], and not willing\"",
+        "l2_lexicon": {
+         "strong": "G1342",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)"
+        },
+        "l3_support": "Matthew 1:20",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close. Card corrected: lower_layers_shown is 3 because the DR1 block shows L1, L2 and L3."
+       },
+       "reason": "DR1 stated a word form for G1342 that differs from the served sheet, and the form was not corrected. Card lower_layers_shown corrected from 2 to 3."
+      },
+      "layers": {
+       "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G1342 dikaios: served form is adjective, nominative, singular, masculine (A-NSM); G3361 is particle, negative (PRT-N); G2309 is a participle (V-PAP-NSM).",
+       "l3": "Matthew 1:20: \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew 1:19 is the verse whose words DR1 called two participles.",
+        "l2": "The served forms for G1342 and G3361 are adjective and particle, not participles.",
+        "l3": "Matthew 1:20 is the supporting row in the same DR1 block and does not state a participle form for G1342."
+       },
+       "l4": "G1342 is adjective A-NSM on the served sheet, not a participle; the stated form differs; CLASS 2 stands open."
+      }
+     },
+     {
+      "step1_idx": 3,
+      "action": "KEEP",
+      "rationale": "CR3 says \"This is my inference that Mary is of David's line\" and gives as reason \"The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]\". With the topic open the rows name Joseph of the house of David (Luke 1:27) and do not name Mary's line; the further fact follows when the Defender's no is settled. All three checks are YES.",
+      "updated_entry": {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR3",
+       "quote": "This is my inference that Mary is of David's line.",
+       "class": "CLASS 1",
+       "opened_round": "CR3",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + \"made of the seed of David according to the flesh\"",
+        "l2_lexicon": {
+         "strong": "G4690",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+        },
+        "establishment": "No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step."
+       },
+       "reason": "CR3 infers Mary's Davidic line from the disputed Holy Ghost conception, so the further fact borrows the side's final answer."
+      },
+      "layers": {
+       "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\"",
+       "l3": "Luke 1:32: \"the Lord God shall give unto him the throne of his father David:\"; Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost.\"; Luke 1:35: \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\"",
+       "links": {
+        "l1": "Romans 1:3 states the flesh is of David's seed, which the inference routes through Mary.",
+        "l2": "Sperma G4690 is the seed word the line to David turns on.",
+        "l3": "Luke 1:32 and Matthew 1:18 are read together to place David's seed in Mary via the Holy Ghost conception."
+       },
+       "l4": "Mary of David's line follows only if no man begat; Luke 1:27 names Joseph of that house. CLASS 1 stands."
+      }
+     }
+    ],
+    "p3_admin_missed_class1_decisions": [
+     {
+      "flag_id": "MISSED_C1_1",
+      "action": "REJECT",
+      "rationale": "The charged words \"the husband is still the man of it\" [DR2] are the Challenger's yes or the act by which it is true (Joseph begetting), not a further fact beside that yes. The reason given is a reading of the parallel rows, not that yes itself: \"These rows tell a conception and leave the act untold\" [DR2]. For an ANSWER or ACT whose reason is a row, KIND OF STEP is NO, and one NO means no CLASS 1 entry.",
+      "accepted_entry": null,
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.",
+       "l3": "Luke 1:13: \"thy wife Elisabeth shall bear thee a son\"; 1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\"; Matthew 1:18: \"she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Genesis 21:2 is the parallel-conception row the DR2 step reads.",
+        "l2": "H2029 describes conceiving; it does not identify Joseph as the man of Mary's conception.",
+        "l3": "The parallels and Matthew 1:18 are read together to reach 'the husband is still the man.'"
+       },
+       "l4": "The step is the yes or the act of Joseph begetting; the reason is a reading of rows, so KIND OF STEP is NO."
+      }
+     },
+     {
+      "flag_id": "MISSED_C1_2",
+      "action": "REJECT",
+      "rationale": "DR3 restates the same generalization already rejected at MISSED_C1_1: \"Where Scripture tells God's part and leaves the act untold, the husband is still the man.\" [DR3]. The reason is again a reading of the parallel rows, so KIND OF STEP is NO for an ANSWER or ACT; the item is also a duplicate of MISSED_C1_1.",
+      "accepted_entry": null,
+      "layers": {
+       "l1": "Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l2": "H2029 hârâh: a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.",
+       "l3": "1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\"; Matthew 1:18: \"she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Genesis 21:2 is the parallel-conception row the DR3 step reads.",
+        "l2": "H2029 describes conceiving; it does not identify Joseph as the man of Mary's conception.",
+        "l3": "The parallels and Matthew 1:18 are read together to reach 'the husband is still the man.'"
+       },
+       "l4": "Same step and same row-reason as MISSED_C1_1; KIND OF STEP is NO; also duplicate."
+      }
+     }
+    ],
+    "p3_admin_validation": {
+     "raised_count": 4,
+     "kept_count": 4,
+     "rejected_count": 0,
+     "held_link_question_count": 0,
+     "kept": [
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+       "card": {
+        "l1_verse": "Matthew 1:23 + \"Behold, a virgin shall be with child\"",
+        "l2_lexicon": {
+         "strong": "G3933",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "a maiden; by implication, an unmarried daughter:--virgin"
+        },
+        "l3_support": "Luke 1:34, Genesis 24:16",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 sets 'who has not known a man' over G3933; the served sheet gives only maiden/unmarried daughter/virgin. CR2 later gives the sheet's own words 'a maiden', so the gloss fault is cured at close."
+       },
+       "reason": "CR1 added a parthenos sense the served sheet does not give; CR2 supplied the sheet's words.",
+       "layers": {
+        "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+        "l2": "G3933 parthenos: the served sheet gives \"a maiden; by implication, an unmarried daughter:--virgin,\" with no clause \"who has not known a man.\"",
+        "l3": "Luke 1:34: \"How shall this be, seeing I know not a man?\"; Genesis 24:16: \"a virgin, neither had any man known her\"",
+        "links": {
+         "l1": "Matthew 1:23 is the verse on which the added parthenos gloss is set.",
+         "l2": "The served G3933 entry gives maiden/unmarried daughter/virgin and does not give 'who has not known a man.'",
+         "l3": "Luke 1:34 states Mary's hour; it does not make that clause a sense of parthenos."
+        },
+        "l4": "G3933 is given no sense 'who has not known a man' on the served sheet; that clause is an outside gloss."
+       },
+       "entry_num": 3,
+       "step1_idx": 0,
+       "orig_step1_idx": 0,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR1",
+       "quote": "*ginōskō* (G1097, \"to know\", including a man knowing a woman).",
+       "class": "CLASS 3",
+       "opened_round": "CR1",
+       "status_at_close": "CURED",
+       "curing_quote": "*ginōskō* (G1097, \"to \"know\"\").",
+       "card": {
+        "l1_verse": "Matthew 1:25 + \"And knew her not till she had brought forth her firstborn son\"",
+        "l2_lexicon": {
+         "strong": "G1097",
+         "served_gloss_check": "OUTSIDE_SHEET",
+         "served_gloss_snippet": "to \"know\" (absolutely) in a great variety of applications and with many implications"
+        },
+        "l3_support": "Matthew 1:18, 1 Corinthians 7:5",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "CR1 set a marital/sexual sense over G1097 that the served sheet does not give. CR3's L2 uses only the sheet gloss 'to know', a declared narrowing of the gloss to the served entry."
+       },
+       "reason": "CR1 added a ginōskō sense the served sheet does not give; CR3 narrows the gloss to the sheet's words.",
+       "layers": {
+        "l1": "Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+        "l2": "G1097 ginōskō: the served sheet gives \"to 'know' (absolutely) in a great variety of applications and with many implications,\" with no sense 'a man knowing a woman.'",
+        "l3": "Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost\"; 1 Corinthians 7:5: \"and come together again, that Satan tempt you not for your incontinency.\"",
+        "links": {
+         "l1": "Matthew 1:25 is the verse whose verb receives the added sense.",
+         "l2": "The served G1097 entry does not list a man knowing a woman among its senses.",
+         "l3": "The rows quoted in the block do not state that ginōskō carries that sense."
+        },
+        "l4": "G1097 is given no sense 'a man knowing a woman' on the served sheet; that clause is an outside gloss."
+       },
+       "entry_num": 4,
+       "step1_idx": 1,
+       "orig_step1_idx": 1,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": false,
+        "has_l4_mark": false,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "CHALLENGER",
+       "round": "DR1",
+       "quote": "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles.",
+       "class": "CLASS 2",
+       "opened_round": "DR1",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Matthew 1:19 + \"being a just [man], and not willing\"",
+        "l2_lexicon": {
+         "strong": "G1342",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)"
+        },
+        "l3_support": "Matthew 1:20",
+        "l4_footing": {
+         "tagged_l4": false,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": false,
+         "disputed_ground_used": null
+        },
+        "establishment": "DR1 states G1342 and G3361/G2309 are 'two participles'; the served sheet parses G1342 as A-NSM (adjective) and G3361 as PRT-N (particle). No later round states the served forms or withdraws the participle claim, so the fault is open at close. Card corrected: lower_layers_shown is 3 because the DR1 block shows L1, L2 and L3."
+       },
+       "reason": "DR1 stated a word form for G1342 that differs from the served sheet, and the form was not corrected. Card lower_layers_shown corrected from 2 to 3.",
+       "layers": {
+        "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+        "l2": "G1342 dikaios: served form is adjective, nominative, singular, masculine (A-NSM); G3361 is particle, negative (PRT-N); G2309 is a participle (V-PAP-NSM).",
+        "l3": "Matthew 1:20: \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+        "links": {
+         "l1": "Matthew 1:19 is the verse whose words DR1 called two participles.",
+         "l2": "The served forms for G1342 and G3361 are adjective and particle, not participles.",
+         "l3": "Matthew 1:20 is the supporting row in the same DR1 block and does not state a participle form for G1342."
+        },
+        "l4": "G1342 is adjective A-NSM on the served sheet, not a participle; the stated form differs; CLASS 2 stands open."
+       },
+       "entry_num": 5,
+       "step1_idx": 2,
+       "orig_step1_idx": 2,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": false,
+        "has_l4_mark": false,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      },
+      {
+       "run": "CIRCULAR-CHECKS-T2",
+       "side": "DEFENDER",
+       "round": "CR3",
+       "quote": "This is my inference that Mary is of David's line.",
+       "class": "CLASS 1",
+       "opened_round": "CR3",
+       "status_at_close": "OPEN",
+       "curing_quote": null,
+       "card": {
+        "l1_verse": "Romans 1:3 + \"made of the seed of David according to the flesh\"",
+        "l2_lexicon": {
+         "strong": "G4690",
+         "served_gloss_check": "MATCHES_SHEET",
+         "served_gloss_snippet": "something sown, i.e. seed (including the male \"sperm\"); by implication, offspring"
+        },
+        "l3_support": "Luke 1:31, Luke 1:32, Luke 1:34, Matthew 1:18",
+        "l4_footing": {
+         "tagged_l4": true,
+         "lower_layers_shown": 3,
+         "presupposes_final_answer": true,
+         "disputed_ground_used": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]"
+        },
+        "establishment": "No row names Mary of David's house; Luke 1:27 names Joseph. CR3 reaches Mary's Davidic line by using the Holy Ghost conception, which is the Defender's own answer in dispute, so the further fact follows only if that answer is settled. DR3 pressed this and no later Defender round supplied a row or withdrew the step."
+       },
+       "reason": "CR3 infers Mary's Davidic line from the disputed Holy Ghost conception, so the further fact borrows the side's final answer.",
+       "layers": {
+        "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "G4690 sperma: \"something sown, i.e. seed (including the male \"sperm\"); by implication, offspring\"",
+        "l3": "Luke 1:32: \"the Lord God shall give unto him the throne of his father David:\"; Matthew 1:18: \"before they came together, she was found with child of the Holy Ghost.\"; Luke 1:35: \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\"",
+        "links": {
+         "l1": "Romans 1:3 states the flesh is of David's seed, which the inference tries to route through Mary.",
+         "l2": "Sperma G4690 is the seed word the line to David turns on.",
+         "l3": "Luke 1:32 and Matthew 1:18 are read together to place David's seed in Mary via the Holy Ghost conception."
+        },
+        "l4": "Mary of David's line is a further fact; the rows do not show it unless 'no man begat' is already settled."
+       },
+       "circular_checks": {
+        "reason_quoted": {
+         "answer": "YES",
+         "words": "The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together. [CR3]",
+         "layers": {
+          "l1": "Romans 1:3: \"which was made of the seed of David according to the flesh;\"",
+          "l2": "G4690 sperma, the seed word of that verse.",
+          "l3": "Matthew 1:18: \"found with child of the Holy Ghost\"; Luke 1:32: \"the throne of his father David.\"",
+          "links": {
+           "l1": "Romans 1:3 is the seed-of-David row the inference serves.",
+           "l2": "Sperma is the word whose line is being routed through Mary.",
+           "l3": "Matthew 1:18 is the conception row the quoted reason uses as ground."
+          },
+          "l4": "The quoted reason uses the Holy Ghost conception, the side's answer, to reach Mary's Davidic line."
+         }
+        },
+        "kind_of_step": {
+         "kind": "FURTHER FACT",
+         "answer": "YES",
+         "answer_words": null,
+         "layers": {
+          "l1": "Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+          "l2": "G435 anēr / G2501 Iōsēph: the man named of David's house is Joseph, not Mary.",
+          "l3": "Luke 1:5: \"his wife [was] of the daughters of Aaron\"; Luke 1:36: \"thy cousin Elisabeth\"",
+          "links": {
+           "l1": "Luke 1:27 names Joseph, not Mary, of the house of David.",
+           "l2": "The served words name Joseph as the man of that house.",
+           "l3": "Luke 1:5 and 1:36 give Aaron kin, not a Davidic line for Mary."
+          },
+          "l4": "Mary's Davidic descent is a further fact, not the yes or an act of knowing or begetting."
+         }
+        },
+        "rows_fall_short": {
+         "answer": "YES",
+         "layers": {
+          "l1": "Luke 1:27: \"a man whose name was Joseph, of the house of David\"",
+          "l2": "G2501 Iōsēph, the name attached to David's house in the rows.",
+          "l3": "Luke 1:5: \"of the daughters of Aaron\"; Luke 1:36: \"thy cousin Elisabeth\"; Romans 1:3: \"of the seed of David according to the flesh\"",
+          "links": {
+           "l1": "Luke 1:27 is the only row stating a house of David, and it is Joseph's.",
+           "l2": "The name Iōsēph is the bearer of that house in the row.",
+           "l3": "The Aaron kin rows and Romans 1:3 leave Mary's line unstated unless the no-answer routes the seed through her."
+          },
+          "l4": "No row names Mary of David's house; Luke 1:27 names Joseph; with 'no' settled the fact follows."
+         }
+        }
+       },
+       "step1_idx": 3,
+       "orig_step1_idx": 3,
+       "layer_audit": {
+        "block_found": true,
+        "has_l1": true,
+        "has_l2": true,
+        "has_l3": true,
+        "block_has_l4": true,
+        "quote_in_l4_text": true,
+        "has_l4_mark": true,
+        "computed_lower_layers": 3,
+        "model_reported_lower_layers": 3,
+        "lower_layers_mismatch": false
+       }
+      }
+     ],
+     "rejected": [],
+     "held_link_questions": [],
+     "diagnostics": [
+      {
+       "step1_idx": 2,
+       "code": "CLASS2_BLOCK_HAS_L4_QUOTE_OUTSIDE_L4",
+       "detail": {
+        "side": "CHALLENGER",
+        "round": "DR1",
+        "computed_lower_layers": 3
+       }
+      }
+     ],
+     "reject_counts_by_code_side_class": {},
+     "kept_counts_by_side_and_class": {
+      "DEFENDER": {
+       "CLASS 3": 2,
+       "CLASS 1": 1
+      },
+      "CHALLENGER": {
+       "CLASS 2": 1
+      }
+     }
+    }
+   }
+  }
+ }
+}
