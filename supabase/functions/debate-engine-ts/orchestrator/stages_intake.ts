@@ -174,6 +174,10 @@ export function stageInitSeats(cp: DebateCheckpoint): DebateCheckpoint {
   if (defProfile === 'oracle' && chalProfile === 'oracle') {
     throw new Error('INIT_SEATS: cannot assign oracle profile to both defender and challenger');
   }
+  // A new debate is never plain against plain. A regrade of a stored debate keeps the sides it had.
+  if (!rgToken && defProfile !== 'oracle' && chalProfile !== 'oracle') {
+    failInit('one side must be The Oracle.');
+  }
   const defBan = isDisallowedDebater(defEngine, defender.fam || '');
   if (defBan) {
     throw new Error(`INIT_SEATS: debater engine/family "${defBan}" is barred`);
