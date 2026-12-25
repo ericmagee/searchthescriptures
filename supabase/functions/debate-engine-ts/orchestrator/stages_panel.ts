@@ -8,6 +8,15 @@ import {
   mergeLayersSendBackReply,
   readersLayersRuleEnabled,
 } from '../core/readers_layers_rule.ts';
+import {
+  buildLastWordsSendBackPrompt,
+  checkLastWords,
+  enforcerLinkGrade,
+  lastWordsCheckEnabled,
+  lastWordsNoneChecked,
+  mergeLastWordsReply,
+  type LastWordsTable,
+} from '../core/last_words.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   appendDashboardBlockToUserMessages,
@@ -5010,6 +5019,7 @@ async function runWaveBjCentralEnforcer(
   let refTable: EnforcerReferenceTable = { items: [] };
   let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
   const ceAnchorWarnings: string[] = [];
+  let lastWords: LastWordsTable | null = lastWordsCheckEnabled() ? lastWordsNoneChecked(checklist) : null;
 
   if (transports && enfSeat) {
     const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -5200,6 +5210,72 @@ async function runWaveBjCentralEnforcer(
         }
       }
       const filterNotes: string[] = [];
+      const lastWordsTurns: Array<{ role: string; content: string }> = [];
+      if (lastWords && obj) {
+        const lwFaults = checkLastWords(obj.last_words, checklist, cp.rounds, id => enforcerLinkGrade(obj.items, id)).faults;
+        let lwReply: Record<string, unknown> | null = null;
+        if (lwFaults.length > 0) {
+          filterNotes.push(`last_words_faults=[${lwFaults.map(f => f.id).join(',')}]`);
+          if (stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000) {
+            filterNotes.push('last_words_sendback=NOT_SENT(out_of_step_time)');
+          } else {
+            const lwPrompt = buildLastWordsSendBackPrompt(lwFaults);
+            const lwT0 = Date.now();
+            try {
+              const lwRes = await transports.llm.call({
+                stage: 'WAVE_BJ_CENTRAL_ENFORCER_LAST_WORDS_SENDBACK',
+                seat: enfSeat.seat,
+                fam: enfSeat.fam,
+                model: enfSeat.api_model,
+                max_tokens: seatMaxTokens(enfSeat),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs,
+                cache_key: `${cp.run_token}:central_enforcer_last_words_sb:${enfSeat.seat}`,
+                conv_id: `${cp.run_token}:central_enforcer:${enfSeat.seat}`,
+                messages: [...msgs, { role: 'assistant', content: res.text }, { role: 'user', content: lwPrompt }],
+              });
+              newCosts.push(
+                toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_LAST_WORDS_SENDBACK', enfSeat.seat, enfSeat.api_model, lwRes),
+              );
+              const lwFr = lwRes.finish_reason ?? lwRes.normalized_finish_reason ?? null;
+              const lwTruncated = lwFr === 'length' || lwFr === 'max_tokens' || lwFr === 'MAX_TOKENS';
+              lwReply = lwTruncated ? null : parseWaveBjJsonObject(lwRes.text);
+              if (lwReply) {
+                lastWordsTurns.push({ role: 'user', content: lwPrompt }, { role: 'assistant', content: lwRes.text });
+              } else {
+                filterNotes.push(`last_words_sendback=${lwTruncated ? `truncated:${String(lwFr)}` : 'unparseable'}`);
+              }
+            } catch (lwErr) {
+              const lwMsg = lwErr instanceof Error ? lwErr.message : String(lwErr);
+              newCosts.push(
+                toFailedCallCostEntry(
+                  'WAVE_BJ_CENTRAL_ENFORCER_LAST_WORDS_SENDBACK',
+                  enfSeat.seat,
+                  enfSeat.api_model,
+                  Date.now() - lwT0,
+                  lwMsg,
+                ),
+              );
+              filterNotes.push('last_words_sendback=CALL_FAILED');
+            }
+          }
+        }
+        const lwMerged = mergeLastWordsReply(
+          { last_words: obj.last_words, items: obj.items },
+          lwReply,
+          lwFaults,
+          checklist,
+          cp.rounds,
+        );
+        lastWords = lwMerged.table;
+        obj.items = lwMerged.items;
+        if (lwMerged.grade_changes.length > 0) {
+          filterNotes.push(`last_words_grade_given_again=[${lwMerged.grade_changes.join(',')}]`);
+        }
+        if (lastWords.not_checked.length > 0) {
+          filterNotes.push(`last_words_not_checked=[${lastWords.not_checked.join(',')}]`);
+        }
+      }
       let ceLayersMissingAfter: string[] = [];
       let ceLayersSendBackFailed = false;
       if (readersLayersRuleEnabled() && obj) {
@@ -5230,6 +5306,7 @@ async function runWaveBjCentralEnforcer(
                 messages: [
                   ...msgs,
                   { role: 'assistant', content: res.text },
+                  ...lastWordsTurns,
                   { role: 'user', content: buildLayersSendBackPrompt(ceLayersMissingAfter) },
                 ],
               });
@@ -5547,7 +5624,7 @@ async function runWaveBjCentralEnforcer(
   return {
     ...cp,
     canonical_checklist: checklist,
-    central_enforcer_ref: refTable,
+    central_enforcer_ref: lastWords ? { ...refTable, last_words: lastWords } : refTable,
     ...(updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
       ? { bad_testimony_dashboard: updatedDashboard }
       : {}),
@@ -5729,7 +5806,7 @@ export async function runWaveBjReconPhaseForOutcomes(
       const userPrompt = buildReconsiderationUserPrompt(diffs, dualAlarm, phase2Notice, undefined, {
         defense: j.derived_outcome?.defense_standing || j.defense_standing,
         challenge: j.derived_outcome?.challenge_standing || j.challenge_standing,
-      });
+      }, ref.last_words);
       const msgs = appendDashboardPartBToUserMessages(
         [...baseThread, { role: 'user', content: userPrompt }],
         cp.bad_testimony_dashboard,
@@ -6289,6 +6366,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           }
         : undefined,
       ovAnchorWarnings,
+      ref.last_words,
     );
     if (ovAnchorWarnings.length > 0 && updatedDashboard) {
       updatedDashboard = {
