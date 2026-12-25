@@ -13,7 +13,7 @@ export const oneStepCountsOnceEnabled = (env?: Record<string, string | undefined
 /** C 1, first and second question, and the send-back: stands before "A CLASS 1 entry gives". */
 export const THREE_CHECKS_RULE =
   'THREE CHECKS, filled in before any CLASS 1 entry. The step is circular only where all three are YES. One NO, and there is no entry. Each answer shows its four layers.\n' +
-  '(1) REASON QUOTED. The words that the side gives as the reason for the step are copied, with the round tag.\n' +
+  '(1) REASON QUOTED. The words that the side gives as the reason for the step are copied, with the round tag. Where the reason and the step stand in one sentence, copy only the part that gives the reason.\n' +
   "(2) KIND OF STEP. ANSWER is that side's yes or no to the topic. ACT is an act by which that yes or no is true; who did it, with whom and when belong to the act. FURTHER FACT is any other fact. For a FURTHER FACT, YES. For an ANSWER or an ACT, YES only where the quoted reason is that yes or no itself, and `answer_words` copies those words from the reason. Where the reason is a row, or a reading of a row, NO. Where the reason gives a row, or a reading of a row, as well, set the answer's words aside and judge by the row: NO.\n" +
   "(3) THE ROWS FALL SHORT. Two answers. `topic_open`: with the topic left open, do the rows laid, read together, lead to the step? `answer_settled`: with that side's yes or no added to those rows as settled, do they lead to it? The check is YES only where the first answer is NO and the second is YES. None of these is by itself a reason for NO at the first: that no row states the step in so many words; that the other side reads the rows otherwise; that the rows tell like cases and not this one.";
 
@@ -112,6 +112,7 @@ export function responsePromptWithChecks(prompt: string, class1Rule: string): st
 
 export interface CircularChecks {
   reason_quoted: { answer: string; words: string; layers?: unknown };
+  /** `answer` is drawn by code for a FURTHER FACT: the rule says YES there (Wall 18769 B 3). */
   kind_of_step: { kind: string; answer: string; answer_words: string | null; layers?: unknown };
   /** `answer` is drawn by code from the two answers of the reader; empty where one of them is not given. */
   rows_fall_short: { answer: string; topic_open: string; answer_settled: string; layers?: unknown };
@@ -133,10 +134,11 @@ export function parseCircularChecks(raw: unknown): CircularChecks | null {
   if (!a || !b || !c) return null;
   const open = upper(c.topic_open);
   const settled = upper(c.answer_settled);
+  const kind = upper(b.kind).replace(/[_-]/g, ' ');
   const given = [open, settled].every(x => x === 'YES' || x === 'NO');
   return {
     reason_quoted: { answer: upper(a.answer), words: text(a.words), ...(a.layers ? { layers: a.layers } : {}) },
-    kind_of_step: { kind: upper(b.kind).replace(/[_-]/g, ' '), answer: upper(b.answer), answer_words: text(b.answer_words) || null, ...(b.layers ? { layers: b.layers } : {}) },
+    kind_of_step: { kind, answer: kind === 'FURTHER FACT' ? 'YES' : upper(b.answer), answer_words: text(b.answer_words) || null, ...(b.layers ? { layers: b.layers } : {}) },
     rows_fall_short: { answer: !given ? '' : open === 'NO' && settled === 'YES' ? 'YES' : 'NO', topic_open: open, answer_settled: settled, ...(c.layers ? { layers: c.layers } : {}) },
   };
 }
@@ -178,8 +180,10 @@ const untagged = (s: string): string => plain(String(s || '').replace(/\[?\b(?:C
 /**
  * Null where the three checks carry the entry, else why the entry is refused. `where` holds the block of the charged
  * line and the links that block names: a reason borrowed from elsewhere is not the reason for this step.
+ * Where the reader copied the whole line as its reason, `ground` is the reason, if it is a part of the line and the
+ * card says that the step presupposes the final answer (Wall 18769 B 1, 18775 B).
  */
-export function whyChecksRefuse(raw: unknown, quote: string, where: string[], layersAreValid: (layers: unknown) => boolean): string | null {
+export function whyChecksRefuse(raw: unknown, quote: string, where: string[], layersAreValid: (layers: unknown) => boolean, ground?: string | null, presupposesFinalAnswer?: boolean): string | null {
   const c = parseCircularChecks(raw);
   if (!c) return 'CLASS1_CHECK_MISSING';
   for (const k of CHECK_KEYS) {
@@ -188,9 +192,14 @@ export function whyChecksRefuse(raw: unknown, quote: string, where: string[], la
   }
   if (!['ANSWER', 'ACT', 'FURTHER FACT'].includes(c.kind_of_step.kind)) return 'CLASS1_CHECK_MISSING';
   if (CHECK_KEYS.some(k => !layersAreValid(c[k].layers))) return 'CLASS1_CHECK_WITHOUT_LAYERS';
-  const reason = untagged(c.reason_quoted.words);
+  let reason = untagged(c.reason_quoted.words);
   if (!reason || !where.some(w => plain(w).includes(reason))) return 'CLASS1_REASON_NOT_FOUND';
-  if (reason === plain(quote)) return 'CLASS1_REASON_IS_THE_LINE';
+  if (reason === plain(quote)) {
+    const part = untagged(ground || '');
+    if (!part || part === reason || !` ${reason} `.includes(` ${part} `)) return 'CLASS1_REASON_IS_THE_LINE';
+    if (presupposesFinalAnswer !== true) return 'CLASS1_GROUND_NOT_THE_ANSWER';
+    reason = part;
+  }
   if (c.kind_of_step.kind !== 'FURTHER FACT') {
     const words = untagged(c.kind_of_step.answer_words || '');
     if (!words || !` ${reason} `.includes(` ${words} `)) return 'CLASS1_ANSWER_WORDS_NOT_IN_REASON';

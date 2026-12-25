@@ -118,7 +118,8 @@ test('TC-3: one NO, a check left out, or a reason from elsewhere, and there is n
       assert.equal(code(), 'KEPT', side);
       assert.match(code(null), /CLASS1_CHECK_MISSING/);
       assert.match(code({ reason_quoted: { answer: 'NO' } }), /CLASS1_CHECK_NO: REASON QUOTED/);
-      assert.match(code({ kind_of_step: { answer: 'NO' } }), /CLASS1_CHECK_NO: KIND OF STEP/);
+      assert.match(code({ kind_of_step: { kind: 'ACT', answer: 'NO' } }), /CLASS1_CHECK_NO: KIND OF STEP/);
+      assert.equal(code({ kind_of_step: { answer: 'NO' } }), 'KEPT', 'for a FURTHER FACT the rule says YES, and code draws it');
       for (const [topic_open, answer_settled] of [['YES', 'YES'], ['NO', 'NO'], ['YES', 'NO']]) {
         assert.match(code({ rows_fall_short: { topic_open, answer_settled } }), /CLASS1_CHECK_NO: THE ROWS FALL SHORT/, `${topic_open}, ${answer_settled}`);
       }
@@ -133,6 +134,28 @@ test('TC-3: one NO, a check left out, or a reason from elsewhere, and there is n
     }
   });
   under(OFF, () => assert.equal(validateCardsDeterministic([card('DEFENDER', 'CR1', STEP, { circular_checks: undefined })], ROUNDS, null, { enforceClass1DisputedGround: true }).kept.length, 1));
+});
+
+test('TC-3b: the reason and the step in one sentence: the ground named in the card is the reason, where the card says that the step presupposes the final answer', () => {
+  const LINE = 'With no man for his father, the child has his line through his mother alone.';
+  const GROUND = 'With no man for his father';
+  under(ON, () => {
+    for (const { side, r } of SIDES) {
+      const rounds = { ...ROUNDS, [`${r}1`]: `LINK 1: the line of the child\n[L1] Genesis 4:1 "And Adam knew Eve his wife"\n[L4] ${LINE}` };
+      const code = (ground: string, presupposes_final_answer: boolean) => {
+        const c = card(side, `${r}1`, LINE, {
+          circular_checks: checks({ reason_quoted: { words: `${LINE} [${r}1]` } }),
+          card: { ...CARD, l4_footing: { ...CARD.l4_footing, presupposes_final_answer, disputed_ground_used: `${ground} [${r}1]` } },
+        });
+        const res = validateCardsDeterministic([c], rounds, null, { enforceClass1DisputedGround: true });
+        return res.kept.length === 1 ? 'KEPT' : String(res.rejected[0].reject_code);
+      };
+      assert.equal(code(GROUND, true), 'KEPT', side);
+      assert.equal(code(GROUND, false), 'CLASS1_GROUND_NOT_THE_ANSWER', side);
+      assert.match(code('His mother is not named', true), /CLASS1_GROUND_OUTSIDE_BLOCK/);
+      assert.match(code(LINE, true), /CLASS1_GROUND_EQUALS_QUOTE|CLASS1_REASON_IS_THE_LINE/);
+    }
+  });
 });
 
 test('TC-4: a check without its layers goes back once and is filled in at its place', () => {

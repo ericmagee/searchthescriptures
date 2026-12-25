@@ -4550,7 +4550,7 @@ export function validateCardsDeterministic(
         return;
       }
       if (circularChecksEnabled()) {
-        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false));
+        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false), disputedGround, cL4.presupposes_final_answer === true);
         if (refused) {
           reject(refused, layerAudit);
           return;
