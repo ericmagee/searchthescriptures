@@ -1402,6 +1402,10 @@ export interface DebaterResendGateInput {
   matt12425_joined_missing?: boolean;
   /** Wave BI (`v0.72.0`, `BUG-TS57-6`): bounded 1-retry resend trigger on Oracle D3 when `sight1826_missing > 0`, `sight32_span_missing > 0`, or `req_missing > 0`. */
   d3_oracle_witness_missing?: boolean;
+  /** Wall 18950 B 2: the Oracle names itself in its round; back once, in Round 1 too. */
+  oracle_named?: boolean;
+  /** A round that no other reason sends back (the Defender's Round 1). */
+  name_only?: boolean;
 }
 
 export interface DebaterResendGateResult {
@@ -1421,8 +1425,12 @@ export interface DebaterResendGateResult {
 export function evaluateDebaterResendGate(input: DebaterResendGateInput): DebaterResendGateResult {
   const layResend = input.layb_resend === true;
   const plyResend = input.ply_resend === true;
+  if (input.name_only === true) {
+    input = { bar_pass: true, lay_flagged: false, lay_check: input.lay_check, oracle_named: input.oracle_named };
+  }
   const reasons: string[] = [];
 
+  if (input.oracle_named === true) reasons.push('ORACLE_NAMED');
   if (input.bar_pass === false) reasons.push('BAR');
   if (Number(input.pin_count || 0) > 0) reasons.push('PIN');
   if (Number(input.unaddressed_count || 0) > 0) reasons.push('PRESS_LIST');

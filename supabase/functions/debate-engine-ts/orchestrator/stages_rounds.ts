@@ -84,6 +84,7 @@ import {
   stripStrongGlossParenRefs,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
+import { namesTheOracle, numbersOfMarkedReplies, ORACLE_NAME_LINE, withoutMarkLines } from '../core/marked_replies.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
   injectDebaterPostureMessages,
@@ -2773,7 +2774,9 @@ export async function stageSingleRound(
   let l2SheetText = '';
   if (!['D1', 'C1'].includes(roundKey) && citedRefs.length > 0) {
     const owRows = transports.db.readOriginalWords ? await transports.db.readOriginalWords(citedRefs) : [];
-    const proseStrongs = extractStrongsFromTexts(priorTexts);
+    // Wall 18949 D: the list is cut at its cap, so the words of the Oracle's own marked reply come first.
+    const replyStrongs = isOracle ? numbersOfMarkedReplies(cp.arsenal_raw?.conclusions_text || '', priorTexts) : [];
+    const proseStrongs = [...new Set([...replyStrongs, ...extractStrongsFromTexts(priorTexts)])];
     const allStrongsSet = new Set<string>(proseStrongs);
     for (const w of owRows) {
       const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
@@ -2917,7 +2920,8 @@ export async function stageSingleRound(
     toCallCostEntry(`ROUND_${roundKey}`, seatCfg.seat, seatCfg.api_model, res),
   ];
 
-  const finalText = res.text;
+  const finalText = isOracle ? withoutMarkLines(res.text) : res.text;
+  const oracleNamed = isOracle && namesTheOracle(finalText);
   let resendReasons: string[] = [];
   let laySuppressed = false;
   const nextSideHist = [...sideHist, { role: 'user', content: userPrompt }, { role: 'assistant', content: finalText }];
@@ -2958,7 +2962,7 @@ export async function stageSingleRound(
   const c3g = roundKey === 'C3' && !isTruncated ? checkC3Presses(finalText, presses) : { pass: true, missing: [], unanswered: [], ok: [], conceded: [] };
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
 
-  if (spec.hasGateB && !isTruncated) {
+  if ((spec.hasGateB || oracleNamed) && !isTruncated) {
     // Wave K (`WALL-14925 P1` + `WALL-14956 N5`) + Wave X (`BUG-TS20-1`): promote `matt12425_joined_missing`
     // to a bounded 1-retry resend trigger on Oracle rounds R2, R3, and R4 on whichever side is Oracle
     // (`D2/D3/D4` when Defender is Oracle; `C2/C3/C4` when Challenger is Oracle; never R1, never Plain).
@@ -3018,6 +3022,8 @@ export async function stageSingleRound(
       ply_resend: cp.flags.ply_resend,
       matt12425_joined_missing: matt12425Resend,
       d3_oracle_witness_missing: d3OracleWitnessResend,
+      oracle_named: oracleNamed,
+      name_only: !spec.hasGateB,
     });
     resendReasons = [
       ...gate.reasons,
@@ -3028,7 +3034,8 @@ export async function stageSingleRound(
 
     if (gate.resend || !c3g.pass || !c4g.pass) {
       const retryNoteParts: string[] = [];
-      if (!barCheck.pass) {
+      if (oracleNamed) retryNoteParts.push(ORACLE_NAME_LINE);
+      if (gate.reasons.includes('BAR')) {
         retryNoteParts.push(
           'BARRED MOVE DETECTED: remove or properly rebut each barred move from silence (' +
             barCheck.hits.map(h => h.sentence.slice(0, 120)).join('; ') +
@@ -3432,7 +3439,8 @@ export async function stageSingleRoundRetry(
   if (guarded.preserved && guarded.reason) {
     console.warn(`[debate-engine-ts] ${guarded.reason}`);
   }
-  let finalText = guarded.text;
+  const ownText = (t: string): string => (cp.arsenal?.oracle_side === pending.side ? withoutMarkLines(t) : t);
+  let finalText = ownText(guarded.text);
   const callCosts = [
     ...cp.call_costs,
     toCallCostEntry(`ROUND_${roundKey}B`, seatCfg.seat, seatCfg.api_model, retryRes),
@@ -3440,7 +3448,7 @@ export async function stageSingleRoundRetry(
 
   // Strike any remaining unfixed barred moves after *B retry (`BAR.strike`)
   const postBar = runBarCheck(finalText, cp.rounds);
-  if (!postBar.pass) {
+  if (!postBar.pass && ROUND_SPECS.find(r => r.key === roundKey)?.hasGateB) {
     for (const h of postBar.hits) {
       if (h.sentence && finalText.includes(h.sentence)) {
         finalText = finalText.replace(h.sentence, BAR_MARK);
@@ -3515,6 +3523,9 @@ export async function stageSingleRoundRetry(
           `[AUDIT: ORACLE PLY TELEMETRY (${roundKey} initial, superseded by ${roundKey}B, ` +
           postRetryNotes[ni].slice(priorPrefix.length);
       }
+    }
+    if (namesTheOracle(finalText)) {
+      postRetryNotes.push(`[AUDIT: ORACLE NAME (${roundKey}B) -- the round still names the Oracle after one return]`);
     }
     const postPly = computeOraclePlyTelemetry(cp, roundKey, finalText, true, `${roundKey}B, post-retry`);
     if (postPly.telemetryNote) {
@@ -3602,7 +3613,7 @@ export async function stageSingleRoundRetry(
             recheckC4g.missing.length <= postC4g.missing.length &&
             preservesLengthAndBody;
           if (retryImprovedWithoutRegression) {
-            finalText = retriedGrantText;
+            finalText = ownText(retriedGrantText);
             rounds[pending.map_key] = finalText;
             nextSideHist[nextSideHist.length - 1] = { role: 'assistant', content: finalText };
             roundRecords[roundRecords.length - 1] = {
