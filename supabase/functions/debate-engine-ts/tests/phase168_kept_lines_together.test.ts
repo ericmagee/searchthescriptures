@@ -16,6 +16,7 @@ import {
   missingFromKeptLines,
   parseKeptLinesReply,
   readKeptLines,
+  saysTheKeystone,
 } from '../core/kept_lines.ts';
 import { stageBadTestimonyDashboard } from '../orchestrator/stages_dashboard.ts';
 import { WORKING_BUILDS } from '../../../../vercel-dashboard/lib/working_builds.ts';
@@ -225,3 +226,23 @@ test('P168-7 a sentence affirmed in the last round goes onto the live question; 
     assert.equal(isDeclaredLink('Joseph is of the house of David.', claims('CHALLENGER')), true);
     assert.equal(isDeclaredLink(AFFIRMED.words, claims('DEFENDER')), false);
   }));
+
+test('P168-8 the contrary of the keystone or of a declared link is neither, on either side', () => {
+  const keystone = (line: string) => ({ keystone_line: line, later_restated_keystone_lines: [] });
+  const denies = keystone('Christ had no biological father: Joseph did not beget him, and no man begat him.');
+  const affirms = keystone('Yes, Christ had a biological father, Joseph, who begat him.');
+  for (const [ke, own, contrary] of [
+    [denies, 'No man begat him.', ['Joseph is the father of Christ.', 'Joseph begat Christ.']],
+    [affirms, 'Christ had a biological father.', ['Christ had no biological father.', 'Joseph never begat Christ.']],
+  ] as const) {
+    assert.equal(saysTheKeystone(own, ke), true, own);
+    for (const c of contrary) assert.equal(saysTheKeystone(c, ke), false, c);
+  }
+  for (const [claim, contrary] of [
+    ['Joseph did not beget the child.', 'Joseph did beget the child.'],
+    ['Joseph knew Mary within the espousal.', 'Joseph never knew Mary within the espousal.'],
+  ]) {
+    assert.equal(isDeclaredLink(claim, [claim]), true);
+    assert.equal(isDeclaredLink(contrary, [claim]), false, contrary);
+  }
+});
