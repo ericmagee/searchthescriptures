@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { onlyGroundIsSilence } from '/tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/tr/nx/supabase/functions/debate-engine-ts/core/silence_ground.ts';
+const f=JSON.parse(readFileSync('/root/.claude/projects/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/tool-results/mcp-Supabase-execute_sql-hxavtwsmtgqc.txt','utf8')).result as string;
+const s=f.indexOf('[{"strings_read"'); const e=f.lastIndexOf('}]')+2; const r=JSON.parse(f.slice(s,e))[0];
+console.log('strings',r.strings_read,'with such words',r.d.length, 'debates', new Set(r.d.map((x:any)=>x[0])).size);
+for(const x of r.d) if(onlyGroundIsSilence([x[4]])) console.log(x.join(' | '));
+console.log('--- near: a barred phrase beside other words');
+const near=/\bno (?:\w+ ){0,3}(?:row|verse|text|witness|line)s?\b|unstated|(?:does|do) not (?:state|narrate|say|tell)|nowhere/i;
+let n=0; for(const x of r.d) if(!onlyGroundIsSilence([x[4]]) && near.test(x[4])&&x[4].length<230 && n++<45) console.log(x[0],x[1],x[3],'|',x[4]);
+console.log(n);

@@ -1,0 +1,14 @@
+last sheets, links + answers + collisions:
+2026-12-20T00:10:02.237729 ergo V31 CHALLENGER MISSES | undefined | undefined | The sign rows do not state an exception to father-house pedigree reckoning.
+{ debates: 23, sheets: 63, dec: 4359, n: 1 }
+every stored l4, reason and why_not_fit of the judges (index 5 = answers on the report, no decision):
+strings 3824 with such words 516 debates 21
+12-24 22:20 | spark | 5 | l4 | No quoted row states Mary of David line and layers do not carry it, so fact not stated.
+12-24 22:20 | spark | 5 | l4 | No row states child came of Joseph body; pattern plus withholding does not state it.
+12-24 22:20 | spark | 13 | l4 | Husband wife plus pattern states no espousal relations; conceded.
+12-20 00:10 | ergo | 9 | l4 | The sign rows do not state an exception to father-house pedigree reckoning.
+quoted answers:
+12-25T00:04 sheet spark V6 DEFENDER MEETS | "I know not" is present tense, her state at that hour, spoken of a conception still to come
+sheets 311 1
+100480 reply spark ACCEPT V24 CHALLENGER MISSES | The row says "knew her not till", so it bounds the not-knowing at the birth, and the joined sentence begins that bound at the taking (Matthew 1:24-25).
+replies 171 1
