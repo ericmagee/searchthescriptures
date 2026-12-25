@@ -306,6 +306,10 @@ export const ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS =
     'Each later round answers your opponent\'s newest words on this point; it does not copy a block from an earlier round.',
   ].join('\n');
 
+/** Wall 18940 B. The Oracle's seat only. */
+export const ORACLE_IDENTITY_LINE =
+  'You are the DEBATE ORACLE. A reply marked ORACLE DEBATE in a served sight is yours; one marked ASK REPLY is not, and you do not use it. Never write your name or a BEGIN or END line in a round.';
+
 export const ORACLE_BLOCK_E15_WHOLE_ROWS =
   '\n\n' +
   [
@@ -623,7 +627,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         '\n\n' +
         stripOracleProvenance(REV50_PROVE9) +
         '\n\n' +
-        oracle9Text +
+        ORACLE_IDENTITY_LINE + '\n\n' + oracle9Text +
         '\n\n' +
         rcSection +
         stripOracleProvenance(burden(role)) +
