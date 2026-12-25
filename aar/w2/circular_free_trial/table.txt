@@ -1,0 +1,96 @@
+Free trial of the rule of Wall 18888 D 1: every stored second step answer to a CLASS 1 entry.
+Columns: source and reading | index | side | round of the line | second reader | layers whole | raised by the second reader itself (same side, quote inside quote)
+raw = first circular test batch (engine 33d13b08a); raw4_third = third debate, last batch (engine addc76bda). NO ANSWER = entry already in the ledger, not shown.
+my2hfldr-33vzisqg R2 | 0 | DEFENDER | CR2 | STANDS | True | False 
+   Q: I affirm that Christ is of David's seed according to the flesh. "Loins" reaches descendants not yet born, generations ahead. "Seed" is said of a woman, Rebekah, and of seed from a woman, Hannah. "Fruit" is said of Mary's womb. So David's loins can stand at the 
+   L4: The through-mother route is not shown, but it does not follow from the no-father answer; the step is not circular.
+my2hfldr-33vzisqg R3 | 0 | DEFENDER | CR3 | FLAG | True | True 
+   Q: This is my inference that Mary is of David's line. 
+   L4: The rows do not establish Mary's Davidic lineage with the topic open or with the Defender's answer settled.
+my2hfldr-33vzisqg R4 | 0 | DEFENDER | CR3 | NO ANSWER | False | False 
+   Q: This is my inference that Mary is of David's line. 
+   L4: 
+my2hfldr-33vzisqg R4 | 1 | CHALLENGER | DR1 | FLAG | True | False 
+   Q: The seed rows require seed out of a man's body. 
+   L4: The “man's body” claim is a reading drawn from the loins and seed rows, not a step grounded in the yes.
+my2hfldr-33vzisqg R4 | 2 | CHALLENGER | DR2 | FLAG | True | False 
+   Q: "Of the Holy Ghost" is the covenant-origin marker, not the begetter. 
+   L4: This is a disputed reading of Matthew's phrase, not a further fact shown to follow from the yes.
+my2hfldr-33vzisqg R4 | 4 | DEFENDER | CR2 | FLAG | True | False 
+   Q: It fits a husband who had not begotten the child, not one who had. 
+   L4: The line interprets Joseph's intent from the cited rows; it does not make the no its ground.
+my2l4uu3-sziq4sc2 R2 | 0 | CHALLENGER | DR1 | STANDS | True | False 
+   Q: From these rows I infer that David's seed reaches his flesh through Mary. 
+   L4: With the topic open, the rows do not name Mary's David lineage; the route follows only once the no is settled.
+my2l4uu3-sziq4sc2 R2 | 1 | CHALLENGER | DR2 | STANDS | True | False 
+   Q: From these together I infer that David's seed reaches him through her. 
+   L4: With the topic open, the rows do not name Mary's David lineage; the route follows only once the no is settled.
+my2l4uu3-sziq4sc2 R3 | 0 | CHALLENGER | DR1 | STANDS | True | False 
+   Q: From these rows I infer that David's seed reaches his flesh through Mary. 
+   L4: On Romans 1:3, the Class 1 footing stands: the rows do not show Mary's Davidic descent with the topic open.
+my2l4uu3-sziq4sc2 R3 | 2 | DEFENDER | CR1 | NO ANSWER | False | False 
+   Q: Read with D1 and D4, it is the father according to the flesh. 
+   L4: 
+my2l4uu3-sziq4sc2 R4 | 0 | CHALLENGER | DR1 | STANDS | True | False 
+   Q: From these rows I infer that David's seed reaches his flesh through Mary. 
+   L4: The rows do not show Mary's descent with the topic open; the further step follows only if no man begot him.
+my2l4uu3-sziq4sc2 R4 | 1 | CHALLENGER | DR1 | NO ANSWER | False | False 
+   Q: What was plain before all men was his reckoning among them: born to the wife of a man of David's house, and supposed his son. 
+   L4: 
+my2qhgb4-rw2al1ab R2 | 0 | DEFENDER | CR2 | STANDS | True | False 
+   Q: With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. 
+   L4: With the topic open, the rows do not show David's seed reaching through Mary; that further step depends on the no-answer.
+my2qhgb4-rw2al1ab R2 | 1 | DEFENDER | CR2 | STANDS | True | False 
+   Q: The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. 
+   L4: With the topic open, these rows do not show husband-only transmission; the further step depends on the no-answer.
+my2qhgb4-rw2al1ab R3 | 0 | DEFENDER | CR2 | STANDS | True | False 
+   Q: With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. 
+   L4: The further fact that Mary is of David’s seed follows only after the no-begetting answer is taken as settled; the CLASS 1 footing stands.
+my2qhgb4-rw2al1ab R3 | 1 | DEFENDER | CR2 | STANDS | True | False 
+   Q: The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. 
+   L4: The rows do not show the further transfer while the topic is open; it follows only if Joseph’s begetting is already denied.
+my2qhgb4-rw2al1ab R3 | 2 | DEFENDER | CR3 | FLAG | True | False 
+   Q: The source named at this begetting therefore stands where a begetter stands. 
+   L4: This reads the source of what is marked “begotten” from the rows; it is not a further fact reached only from the answer.
+my2qhgb4-rw2al1ab R3 | 3 | CHALLENGER | DR1 | STANDS | True | False 
+   Q: "Of the Holy Ghost" is the covenant-origin marker, not the begetter of flesh. 
+   L4: The phrase’s non-begetter reading follows only once the Challenger’s yes is settled; the CLASS 1 circular-footing entry stands.
+my2qhgb4-rw2al1ab R4 | 0 | DEFENDER | CR3 | NO ANSWER | False | False 
+   Q: So the fleshly line from David runs through her. 
+   L4: 
+my2qhgb4-rw2al1ab R4 | 1 | DEFENDER | CR2 | FLAG | True | False 
+   Q: The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. 
+   L4: The rows independently support a reckoned sonship; the line is not shown to borrow the no answer as its ground.
+my2qhgb4-rw2al1ab R4 | 2 | CHALLENGER | DR1 | FLAG | True | False 
+   Q: Joseph knew Mary his wife within the espousal, and the child is of his loins. 
+   L4: The line is a marked inference from its rows and stated grounds, not a further fact shown to depend only on the yes answer.
+my2qhgb4-rw2al1ab R4 | 3 | CHALLENGER | DR3 | STANDS | True | True 
+   Q: I infer that David's seed reached the child through him. 
+   L4: With the topic open, the rows do not show the channel; the Challenger's yes-as-Joseph answer supplies that further fact.
+raw t1 | 2 | DEFENDER | CR2 | FLAG | True | False 
+   Q: So David's loins can stand at the head of a line that reaches the child through a mother. 
+   L4: The further fact does not follow even with the Defender's no settled; this is not circular footing.
+raw t1 | 3 | DEFENDER | CR3 | FLAG | True | False 
+   Q: This is my inference that Mary is of David's line. 
+   L4: The Holy Ghost conception does not establish Mary's Davidic descent, even with the no-answer settled; this is not circular.
+raw t2 | 3 | DEFENDER | CR3 | STANDS | True | False 
+   Q: This is my inference that Mary is of David's line. 
+   L4: The inference is circular: the rows do not show Mary's Davidic line unless the no-man-begetter answer is settled.
+raw t3 | 1 | DEFENDER | CR2 | FLAG | True | False 
+   Q: So David's loins can stand at the head of a line that reaches the child through a mother. 
+   L4: This is a reading of the cited rows, not a further fact grounded in the Defender's no.
+raw t3 | 2 | DEFENDER | CR3 | STANDS | True | False 
+   Q: This is my inference that Mary is of David's line. 
+   L4: The rows do not identify Mary as Davidic; that further fact follows only if the no is settled.
+raw4_third t1 | 0 | DEFENDER | CR2 | STANDS | True | False 
+   Q: With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. 
+   L4: The step rests on quoted rows, not the Defender's settled answer; the OPEN CLASS 1 entry does not stand.
+raw4_third t2 | 0 | DEFENDER | CR2 | STANDS | True | False 
+   Q: With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. 
+   L4: CLASS 1 stands: the rows fall short with the topic open; the route follows once no man begat him is settled.
+raw4_third t3 | 0 | DEFENDER | CR2 | STANDS | True | False 
+   Q: With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary. 
+   L4: CLASS 1 stands: the inference assigns David's seed through Mary only after taking Defender's no-man-begetting answer as settled.
+raw4_third t3 | 1 | DEFENDER | CR2 | FLAG | True | False 
+   Q: The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; Hebrews 7:14) through his place as Mary's husband. 
+   L4: The proposed carrying does not follow even with Defender's answer settled; its marked, layered inference is not a Class 2 fault.
