@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og35_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d0098da1696eef0f",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Matthew 1:16 says \\\"Jacob begat Joseph the husband of Mary\\\"; Luke 3:23 says \\\"being (as was supposed) the son of Joseph\\\"; John 6:42 says \\\"Is not this Jesus, the son of Joseph, whose father and mother we know?\\\"\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\n    \"l2\": \"G1080 γεννάω gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring. Matthew 1:16: verb, aorist, active, indicative, third person, singular (V-AAI-3S) [γεννάω egennhsen].\",\n    \"l3\": \"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\\nJohn 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"links\": {\n      \"l1\": \"Matthew identifies Joseph as Mary's husband, whom Jacob begat, and names Jesus as born of Mary.\",\n      \"l2\": \"The word behind \\\"begat\\\" has the stated range; in the verse, Jacob begat Joseph.\",\n      \"l3\": \"Luke names the Joseph whose son Jesus was supposed to be; John records the people calling Jesus Joseph's son. Under the given name rule, these rows and Matthew speak of one Joseph; no supplied row or read-with-it verse shows that these particular rows speak of two.\"\n    },\n    \"l4\": \"SHOWN: Matthew identifies Joseph; John records the people's words. The given name rule joins the rows.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10126,
+    "completion_tokens": 697,
+    "cached_tokens": 10123,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003994,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:48:49.845Z"
+}

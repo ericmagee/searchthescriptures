@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og34_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "7165f8432dc81e4e",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 4:19 says, \\\"Lamech took unto him two wives\\\" and names Adah and Zillah; Genesis 5:28–29 says Lamech \\\"begat a son\\\" and \\\"called his name Noah.\\\" Under the given same-name rule, the rows still lead to the fact.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 4:19: \\\"And Lamech took unto him two wives: the name of the one [was] Adah, and the name of the other Zillah.\\\"\",\n    \"l2\": \"wives: H802 אִשָּׁה ʼishshâh: feminine of אִישׁ or אֱנוֹשׁ; irregular plural, נָשִׁים;(used in the same wide sense as אֱנוֹשׁ); a woman; (adulter) ess, each, every, female, [idiom] many, [phrase] none, one, [phrase] together, wife, woman. Often unexpressed in English. Form given for Genesis 4:19: noun, common, masculine, plural, absolute (HNcmpa) [נָשִׁ֑ים na.Shim].\",\n    \"l3\": \"Genesis 5:28: \\\"And Lamech lived an hundred eighty and two years, and begat a son:\\\"\\nGenesis 5:29: \\\"And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]\\\"\",\n    \"links\": {\n      \"l1\": \"Lamech took two wives, named Adah and Zillah.\",\n      \"l2\": \"The supplied range includes wife, while the verse itself specifies two wives.\",\n      \"l3\": \"Lamech begat a son and called him Noah. The given same-name rule connects him to the Lamech in Genesis 4:19.\"\n    },\n    \"l4\": \"SHOWN: The rows identify Noah's father as Lamech and name Lamech's two wives.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 9162,
+    "completion_tokens": 861,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013467,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:48:02.949Z"
+}

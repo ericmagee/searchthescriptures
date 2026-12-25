@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og33_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b185a77e4f555d58",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"An identification of Judas who asked the question with Judas Iscariot, contrary to the words “not Iscariot.”\",\n  \"other\": \"NO LONGER LEADS: John 14:22 says “Judas saith unto him, not Iscariot”; the rows do not lead to the fact under either side’s answer.\",\n  \"part\": \"Judas Iscariot asked Jesus\",\n  \"layers\": {\n    \"l1\": \"John 14:22: \\\"Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?\\\"\",\n    \"l2\": \"G3756 οὐ ou: a primary word; the absolute negative (compare μή) adverb; no or not:--+ long, nay, neither, never, no (X man), none, (can-)not, + nothing, + special, un(-worthy), when, + without, + yet but. See also οὐ μή, μῆκος. John 14:22 G3756: particle, negative (PRT-N) [οὐ ouc]\",\n    \"l3\": \"John 13:26: \\\"Jesus answered, He it is, to whom I shall give a sop, when I have dipped [it]. And when he had dipped the sop, he gave [it] to Judas Iscariot, [the son] of Simon. [sop: or, morsel]\\\"\",\n    \"links\": {\n      \"l1\": \"The question is asked by Judas, expressly identified as not Iscariot.\",\n      \"l2\": \"The negative corresponds to “not” in the identification “not Iscariot.”\",\n      \"l3\": \"The recipient of the sop is identified as Judas Iscariot, unlike the questioner in John 14:22.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows distinguish the questioner from Judas Iscariot.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8411,
+    "completion_tokens": 685,
+    "cached_tokens": 8408,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003848,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:47:52.443Z"
+}
