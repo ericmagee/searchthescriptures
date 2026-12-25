@@ -4,11 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from '../core/break_rule.ts';
-import { deriveSeatOutcome, isWeighFirstFormDefect, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
+import { deriveSeatOutcome, hasValidLayerLinks, isWeighFirstFormDefect, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
 import {
   buildCentralEnforcerMessages, buildFinalOversightMessages, buildPhase2OversightFindingPrompt, buildReconsiderationUserPrompt,
   buildVerdictLedgerJudgeMessages, buildVerdictLedgerRetryUserPrompt, POSTURE_PART2,
 } from '../prompts/panel_prompts.ts';
+import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 
 const SWITCH = 'BREAK_RULE_SIGNED_WORDS_ENABLED';
 function withEnv<T>(set: Record<string, string | undefined>, fn: () => T): T {
@@ -57,12 +58,13 @@ const T1_IN = `COLLISIONS are graded by Commitment 7 of the Judges' Agreement: "
 const T2 = ` By Commitment 7: "${SIGNED[3]}" Rule the meaning of the pressed verse before you grade the answer: "MEETS" is given only where the answer shows the fit.`;
 const T3 = 'by Commitment 3, "no verse states it", "the text nowhere narrates it" and "no witness\'s own words state it" are never a ground, for either side';
 const T8 = ' On an `UNDERDETERMINED` collision `reason` also names the other link by its number, and quotes nothing: the words that each link agrees with stand in `layers`, those of the pressed verse in `layers.l1`, those of any other verse in `layers.l3`.';
+const T9 = ' On a link entry, `links` shows for each lower layer "the link from each to the inference": the inference is that side\'s own [L4], and not your grade. Where that side laid no such link for a layer, say so in that sentence; a layer without its link does not count toward the two.';
 const silence = (q: string) => `mere non-statement without proved textual contradiction or exclusion is ${q}UNDERDETERMINED${q}, not a break`;
 const FOOTING = [T1_IN, T1_OUT] as const;
 const CHANGES: Record<keyof typeof pages, ReadonlyArray<readonly [string, string]>> = {
-  judge: [FOOTING, [T2, ''], [T3, silence('"')], ['graded "MEETS" for that side', 'graded "MEETS" or "UNDERDETERMINED" for that side'], [T8, '']],
-  enforcer: [FOOTING, [T2, ''], [T3, silence('`')], ['graded `MEETS` for that side', 'graded `MEETS` or `UNDERDETERMINED` for that side'], [`.${T8}`, '']],
-  oversight: [FOOTING, ['whose only ground is that no verse states the link. Never VETO a break merely because the point is disputed.', 'that relies on mere non-statement rather than proved textual exclusion.']],
+  judge: [FOOTING, [T2, ''], [T3, silence('"')], ['graded "MEETS" for that side', 'graded "MEETS" or "UNDERDETERMINED" for that side'], [T8, ''], [T9, '']],
+  enforcer: [FOOTING, [T2, ''], [T3, silence('`')], ['graded `MEETS` for that side', 'graded `MEETS` or `UNDERDETERMINED` for that side'], [`.${T8}`, ''], [`.${T9}`, '']],
+  oversight: [FOOTING, [`-${T9}\n`, ''], ['whose only ground is that no verse states the link. Never VETO a break merely because the point is disputed.', 'that relies on mere non-statement rather than proved textual exclusion.']],
   reconsider: [
     ['ONLY by directly refuting the `[L1]-[L3]` rows of your own grade across all four layers (`layers.l1`..`layers.l4`).', 'with full 4-layer grounding (`layers.l1`..`layers.l4`).'],
     ['- That the Enforcer graded otherwise is never a ground.\n', ''],
@@ -169,5 +171,17 @@ test('BR-7: another collision left open at the deciding verse no longer sends a 
     assert.ok(today[0].toLowerCase().endsWith(`${end} or UNDERDETERMINED for ${c.pressed}`.toLowerCase()), today[0]);
     assert.deepEqual(now, []);
     assert.ok(on(() => back('MEETS'))[0].toLowerCase().endsWith(`${end} for ${c.pressed}`.toLowerCase()));
+  }
+});
+
+test('BR-8: Chapter 2 is quoted by its own words, and a sentence that says no link is laid passes the check of form', () => {
+  assert.ok(CHAPTER2_LAYER4_RULE_VERBATIM.includes('shown, with the link from each to the inference.'));
+  const l = (l3: string): any => ({ l1: 'Romans 1:3 "x"', l2: 'sperma G4690', l3: 'Luke 1:42 "y"', links: { l1: 'His flesh is of the seed of David.', l2: 'The word is seed, offspring.', l3 }, l4: 'x' });
+  for (const says of ['No link is laid from this verse to the inference.', 'That side laid no link for this layer.', 'Not laid: no row leads from her to David.']) assert.equal(hasValidLayerLinks(l(says), true), true, says);
+  // Where no layer may be skipped, links from two of the three are enough (Wall 18397 B 2); else each layer shown needs one.
+  for (const [required, want] of [['true', true], [undefined, false]] as const) {
+    withEnv({ FOUR_LAYERS_REQUIRED_ENABLED: required }, () => {
+      for (const empty of ['', 'NOT LAID', 'NONE']) assert.equal(hasValidLayerLinks(l(empty), true), want, `${required}: ${empty}`);
+    });
   }
 });
