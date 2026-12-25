@@ -66,6 +66,8 @@ for (const side of ['DEFENDER', 'CHALLENGER']) {
     const other = side === 'DEFENDER' ? 'Challenger' : 'Defender';
     assert.ok(text.includes(`${other}, lines questioned after the last round and not shown to the judges: 0`));
     assert.ok(renderStudentBadTestimonyReportSection(state(side, 'OPEN')).includes(`${label}, lines questioned after the last round and not shown to the judges: 0`));
-    assert.ok(!renderStudentBadTestimonyReportSection({ ...state(side), phase2_ledger: undefined }).includes('not shown to the judges'), 'no ledger, no figure');
+    const none = renderStudentBadTestimonyReportSection({ ...state(side), phase2_ledger: undefined });
+    assert.ok(none.includes('lines questioned after the last round: not counted, this debate holds no ledger'));
+    assert.ok(!none.includes('not shown to the judges'));
   });
 }

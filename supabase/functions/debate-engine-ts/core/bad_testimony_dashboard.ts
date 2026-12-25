@@ -12109,11 +12109,12 @@ export function buildStudentBadTestimonyReportJson(
   const readingNotes = (state.phase2_reading_notes || [])
     .map(n => String(n || '').trim())
     .filter(Boolean);
-  // Without a ledger nothing was counted, so no figure is given.
-  if (Array.isArray(state.phase2_ledger)) for (const [side, label] of [['DEFENDER', 'Defender'], ['CHALLENGER', 'Challenger']] as const) {
-    const late = ledger.filter(e => e.side === side && e.status === 'NOT_SHOWN').length;
-    readingNotes.push(`${label}, lines questioned after the last round and not shown to the judges: ${late}`);
-  }
+  if (Array.isArray(state.phase2_ledger)) {
+    for (const [side, label] of [['DEFENDER', 'Defender'], ['CHALLENGER', 'Challenger']] as const) {
+      const late = ledger.filter(e => e.side === side && e.status === 'NOT_SHOWN').length;
+      readingNotes.push(`${label}, lines questioned after the last round and not shown to the judges: ${late}`);
+    }
+  } else readingNotes.push('lines questioned after the last round: not counted, this debate holds no ledger');
   const unnumberedAdded = Array.isArray(state.unnumbered_l2_added)
     ? state.unnumbered_l2_added.filter(x => x && String(x.strongs_number || '').trim())
     : [];
