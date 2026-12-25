@@ -22,3 +22,16 @@ Mary his wife within the espousal", "So the act falls within the espousal") is e
 by one alone, and no such flag is accepted in the send-back; the Defender's line on Mary is entered in every one; the
 Defender's own act ("no man begat him") in none; no answer to an entry is counted as a laying; each check shows its
 layers; an unfinished reply is asked once more and named.
+
+## Luna 6 alone (Wall 18591 B), where no z.ai key is there
+
+Add `--luna-only`: trials 1 to 3 with `--after 3`, then with `--after 4`. OPENAI_API_KEY alone is needed. GLM 5.3 is never
+asked; code gives a reply in its place that enters, accepts and answers nothing. Replies go to reports/raw_luna_only.
+Stop: $1.50. Price by the stored tokens: about $0.013 a trial after Round 3 and $0.033 after Round 4.
+
+- After Round 3, Luna 6 reads the rounds by itself, as in the debate.
+- After Round 4 it does not go on from the trial: it starts from the six entries as they stood after Round 3 (inputs,
+  `ledger_after_round3`: what the debate stored, with what Round 4 added taken off), the three false ones included. So
+  Luna 6 is asked about the Oracle's Round 4 answers to them: laid again or not, NOT CIRCULAR or not.
+- NOT TESTED: GLM 5.3 in every part, and Luna 6 in its audit of GLM's entries, which is asked only where GLM has entries.
+- Read by hand from the raw replies: the ledger needs both readers, so it shows Luna's readings as DISPUTED or not at all.

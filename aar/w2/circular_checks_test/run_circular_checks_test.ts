@@ -30,6 +30,8 @@ const AFTER = Number(arg('--after') || 3) as 3 | 4;
 assert([1, 2, 3].includes(TRIAL) && [3, 4].includes(AFTER), '--trial 1..3 and --after 3|4');
 const LIVE = has('--live');
 const WALK = has('--walk');
+/** Luna 6 alone (Wall 18591 B): GLM 5.3 is never asked; in its place stands a reply that enters, accepts and answers nothing. */
+const LUNA_ONLY = has('--luna-only');
 assert(!(LIVE && WALK), '--live and --walk do not go together.');
 const SHA = execFileSync('git', ['-C', WT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (LIVE) assert(arg('--expected-sha'), 'A live start names the graded commit: --expected-sha <sha>.');
@@ -55,14 +57,14 @@ const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const { THREE_CHECKS_RULE } = await load('core/circular_checks.ts');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
-const CAP_USD = 3.5;
+const CAP_USD = LUNA_ONLY ? 1.5 : 3.5;
 /** Dollars for a million tokens, from the table model_prices, read 01:15 CST 12-25. */
 const PRICES: Record<string, { input: number; cache: number; output: number }> = {
   glm: { input: 1.4, cache: 0.26, output: 4.4 },
   luna: { input: 0.1, cache: 0.005, output: 0.5 },
 };
 const priceOf = (model: string) => (/glm-5\.3/.test(model) ? PRICES.glm : /gpt-6-luna/.test(model) ? PRICES.luna : null);
-const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, 'reports/raw');
+const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : 'reports/raw');
 const stateFile = (after: number) => path.join(OUT, `state_t${TRIAL}_after${after}.json`);
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
@@ -70,12 +72,12 @@ const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs
 const roundNo = (r: string) => Number(String(r).slice(-1));
 
 function startState(): any {
-  if (AFTER === 4 && !WALK) {
+  if (AFTER === 4 && !WALK && !LUNA_ONLY) {
     assert(fs.existsSync(stateFile(3)), 'The reading after Round 4 goes on from --after 3 of the same trial.');
     const cp = readJson(stateFile(3));
     return { ...cp, stage_cursor: 'BAD_TESTIMONY_DASHBOARD' };
   }
-  const { stored_dashboard: d, first_debate_ledger: _, ...cp } = input;
+  const { stored_dashboard: d, first_debate_ledger: _, ledger_after_round3, ...cp } = input;
   return {
     ...cp,
     run_token: `CIRCULAR-CHECKS-T${TRIAL}`,
@@ -84,10 +86,13 @@ function startState(): any {
     assume_check: { skipped: false, both_not_stated: d.facts_marked_not_stated.map((s: string) => ({ side: s.slice(0, s.indexOf(':')), fact: s.slice(s.indexOf(':') + 1).trim() })) },
     call_costs: [],
     enforcer_log: [],
-    stage_cursor: `PHASE2_READINGS_R3_STEP1`,
+    stage_cursor: AFTER === 4 ? 'BAD_TESTIMONY_DASHBOARD' : 'PHASE2_READINGS_R3_STEP1',
     bad_testimony_dashboard: {
       enabled: true, zero_verdict_authority: true, status: 'COMPLETED', config: d.config, warnings: [], sign_offs: [], final_entries: [],
-      keystone_grants_entries: [], phase2_ledger: d.phase2_ledger, phase2_reading_notes: [], phase2_refusal_notes: [],
+      keystone_grants_entries: [],
+      // Luna 6 alone after Round 4: the six entries as they stood after Round 3, the three false ones included, so that
+      // it is asked about the Oracle's Round 4 answers to them.
+      phase2_ledger: AFTER === 4 && LUNA_ONLY ? ledger_after_round3 : d.phase2_ledger, phase2_reading_notes: [], phase2_refusal_notes: [],
       // The words that the engine had looked up in the database for the rounds read so far.
       unnumbered_l2_added: d.unnumbered_l2_added.filter((w: any) => roundNo(w.round) <= AFTER),
       word_form_lines: d.word_form_lines,
@@ -134,6 +139,14 @@ function walkReply(stage: string): string {
   return JSON.stringify({ flags: [], decisions: [], missed_class1_decisions: [], items: [] });
 }
 
+/** In the place of GLM 5.3, by code and free. */
+function silentGlm(stage: string, nums: number[]): string {
+  if (stage.includes('_P5_')) {
+    return JSON.stringify({ items: nums.map(num => ({ num, laid_again: 'NO', laid_quote: null, response: 'NONE', layers_round: null, response_quote: null, carries: null, check: null, why: 'NOT ASKED', layers: LAYERS })) });
+  }
+  return JSON.stringify({ link_steps: [], entries: [], flags: [], decisions: [], missed_class1_decisions: [], items: [], contradictions: [] });
+}
+
 const calls: any[] = [];
 let stopped: string | null = null;
 let seq = 0;
@@ -150,7 +163,7 @@ async function main() {
       })
     : null;
   if (LIVE) {
-    assert((process.env.Z_ai_API_KEY || process.env.Z_AI_API_KEY || process.env.ZAI_API_KEY || '').trim(), 'No z.ai key here: GLM 5.3 cannot be asked. Nothing was paid.');
+    if (!LUNA_ONLY) assert((process.env.Z_ai_API_KEY || process.env.Z_AI_API_KEY || process.env.ZAI_API_KEY || '').trim(), 'No z.ai key here: GLM 5.3 cannot be asked. Nothing was paid.');
     assert((process.env.OPENAI_API_KEY || '').trim(), 'No OpenAI key here: Luna 6 cannot be asked. Nothing was paid.');
   }
   if (LIVE || WALK) fs.mkdirSync(OUT, { recursive: true });
@@ -162,6 +175,10 @@ async function main() {
         const text = req.messages.map((m: any) => String(m.content || '')).join('\n');
         const p = priceOf(String(req.model));
         assert(p, `No price for ${req.model}`);
+        if (LUNA_ONLY && /glm/i.test(String(req.model))) {
+          calls.push({ stage: req.stage, model: req.model, not_asked: true });
+          return { text: silentGlm(String(req.stage), (cp.bad_testimony_dashboard.phase2_ledger || []).map((e: any) => e.num)), prompt_tokens: 0, completion_tokens: 0, finish_reason: 'stop' };
+        }
         const reading = /_P[135]_/.test(req.stage);
         if (reading && !/SIGN|LAYERS|LINK/.test(req.stage)) assert(text.includes(THREE_CHECKS_RULE), `${req.stage}: the three checks are not asked for`);
         const tag = `t${TRIAL}_a${AFTER}_${String(++seq).padStart(2, '0')}_${String(req.stage).replace(/[^\w.-]/g, '_')}`;
@@ -223,12 +240,13 @@ async function main() {
   if (!stopped) fs.writeFileSync(stateFile(AFTER), JSON.stringify(cp));
   const short = (e: any) => ({ num: e.num, side: e.side, round: e.round, class: e.class, status: e.status, count: e.count, entered_after_round: e.entered_after_round, laid: e.laid_quotes, quote: e.quote, glm: e.glm_reading, luna: e.luna_reading, glm_checks: e.glm_circular_checks, luna_checks: e.luna_circular_checks, not_circular: e.not_circular });
   const report = {
-    mode: LIVE ? 'LIVE' : 'WALK', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls,
+    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls,
     ledger: (dash.phase2_ledger || []).map(short), refused: dash.phase2_refusal_notes, notes: dash.phase2_reading_notes, warnings: dash.warnings,
+    backup_reading: { kept: dash.backup_step1_validation?.kept, rejected: dash.backup_step1_validation?.rejected },
     send_back: { flags: dash.backup_audit_flags, decisions: dash.admin_sendback_decisions, missed: dash.admin_sendback_missed_class1_decisions, readings: dash.phase2_readings_by_round },
   };
   fs.writeFileSync(path.join(OUT, `report_t${TRIAL}_after${AFTER}.json`), JSON.stringify(report, null, 1));
-  console.log(JSON.stringify({ ...report, send_back: undefined }, null, 1));
+  console.log(JSON.stringify({ ...report, backup_reading: undefined, send_back: undefined }, null, 1));
   console.log(`Written: ${OUT}`);
 }
 
