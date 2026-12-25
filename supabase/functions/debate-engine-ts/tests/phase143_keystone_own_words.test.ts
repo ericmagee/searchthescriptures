@@ -325,7 +325,7 @@ test('P143-9 a line that presses the other side\'s keystone, or repeats its own,
     assert.ok(p.warnings.some(w => w.includes("presses the other side's link")));
     const r = run({ ...ROUNDS, DR4: restate }, restate, 'later');
     assert.equal(r.decision, null);
-    assert.ok(r.warnings.some(w => w.includes('repeats the keystone')));
+    assert.ok(r.warnings.some(w => w.includes('says or names the keystone')));
     // The same two places, where the side gives its keystone up in the first person: entered.
     assert.ok(run({ ...ROUNDS, DR3: block(`[L4] ${B1}`) }, `[L4] ${B1}`, 'grants').decision);
     // Under its own link the line is the side's own.

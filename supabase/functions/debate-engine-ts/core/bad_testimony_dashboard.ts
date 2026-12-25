@@ -12932,15 +12932,17 @@ export function evaluateOrder7KeystoneJoin(params: {
       return 'NO';
     }
     // A line that repeats the keystone, or that presses a link of the other side, speaks against the side's own
-    // keystone only where it also grants, withdraws or gives up in the side's own first person.
+    // keystone only where it also grants, withdraws or gives up in the side's own first person. So does a line that is
+    // asked and stands off the page (asked_off_page): it was taken for a word on the keystone, and does not say it.
     const restated = keystoneEntry.later_restated_keystone_lines.some(r => r.num === cl.num);
+    const offPage = (keystoneEntry.asked_off_page || []).some(r => r.num === cl.num);
     if (
-      (restated || standsUnderOtherSidesLink(cl.quote, cl.round, side, rounds)) &&
+      (restated || offPage || standsUnderOtherSidesLink(cl.quote, cl.round, side, rounds)) &&
       !matchesPartAOwnExplicitConcession(cl.quote, side)
     ) {
       warnings.push(
         `Keystone own words (${side}, ${readerLabel}, line ${cl.num}): YES not taken; the line ${
-          restated ? 'repeats the keystone' : "presses the other side's link"
+          restated || offPage ? 'says or names the keystone' : "presses the other side's link"
         } and gives nothing up.`,
       );
       return 'NO';
