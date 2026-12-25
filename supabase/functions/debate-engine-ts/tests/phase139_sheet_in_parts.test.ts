@@ -77,9 +77,9 @@ const CHECKLIST = {
   ],
 } as unknown as CanonicalChecklist;
 const ROUNDS = {
-  cr1: `D1. ${q('Romans 1:3')} ${q('Acts 2:30')} ${q('Matthew 1:20')}`, dr1: `C1. ${q('Matthew 1:18')} ${q('Luke 1:34')}`,
-  cr2: q('Romans 1:3'), dr2: q('Matthew 1:18'), cr3: q('Acts 2:30'), dr3: q('Luke 1:34'),
-  cr4: q('Romans 1:3'), dr4: q('Matthew 1:18'),
+  CR1: `D1. ${q('Romans 1:3')} ${q('Acts 2:30')} ${q('Matthew 1:20')}`, DR1: `C1. ${q('Matthew 1:18')} ${q('Luke 1:34')}`,
+  CR2: q('Romans 1:3'), DR2: q('Matthew 1:18'), CR3: q('Acts 2:30'), DR3: q('Luke 1:34'),
+  CR4: q('Romans 1:3'), DR4: q('Matthew 1:18'),
 };
 const ALL = [
   ...CHECKLIST.defender_links.map(l => l.id), ...CHECKLIST.challenger_links.map(l => l.id),
@@ -580,11 +580,7 @@ test('SP-11: a second judging is given in parts, in its own conversation; the fi
 
 test('SP-W12: weigh first ON: a collision with no meanings goes back before the next part, once', async () => {
   await withEnv({ ...ON, JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' }, async () => {
-    const m = (d = 'AGREES', c = 'AGREES') => [
-      { side: 'DEFENDER', meaning: 'It names the birth.', laid: [], ruling: d },
-      { side: 'CHALLENGER', meaning: 'It names the birth.', laid: [], ruling: c },
-    ];
-    const good = (id: string) => entry(id, 'UNDERDETERMINED', { meanings: m(), both_agree: 'The birth is told.' });
+    const good = (id: string) => entry(id, 'UNDERDETERMINED', { meanings: ruled('AGREES', 'AGREES'), both_agree: 'The birth is told.' });
     const goodAll = { P1: good('P1'), P2: good('P2'), P3: good('P3') };
     for (const [id, wrong] of [['P1', entry('P1', 'UNDERDETERMINED')], ['P2', entry('P2', 'UNDERDETERMINED')]] as const) {
       for (const mend of [true, false]) {
@@ -612,9 +608,17 @@ test('SP-W12: weigh first ON: a collision with no meanings goes back before the 
 });
 
 const WEIGH = { ...ON, JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' };
+/** The form of weigh first draft 8: each ruling carries its own field, quoted from a row that side laid. */
+const meant = (side: string, row: string, words: string, ruling: string) => ({
+  side, meaning: 'It names the birth.', ruling,
+  ...(ruling === 'AGREES' ? { footing: [{ row, layer: 'L1', words, link: 'The row states it.' }] } : {}),
+  ...(ruling === 'RULED AGAINST' ? { against: { row, words, why: 'The row does not carry it.' } } : {}),
+  ...(ruling === 'UNFOOTED' ? { unlinked: 'It names the birth.' } : {}),
+});
+const wordsOf = (ref: string) => q(ref).split('"')[1].split(' ').slice(0, 6).join(' ');
 const ruled = (d: string, c: string) => [
-  { side: 'DEFENDER', meaning: 'It names the birth.', laid: [], ruling: d },
-  { side: 'CHALLENGER', meaning: 'It names the birth.', laid: [], ruling: c },
+  meant('DEFENDER', 'Romans 1:3', wordsOf('Romans 1:3'), d),
+  meant('CHALLENGER', 'Matthew 1:18', wordsOf('Matthew 1:18'), c),
 ];
 const evenCols = () =>
   Object.fromEntries(
@@ -636,7 +640,7 @@ test('SP-W10: a meaning ruled against in the first part and MEETS there later: t
       const r = await walk(checkpoint([pendingSeat('sol')]), transports(judge, seen));
       const back = seen.filter(s => s.stage.endsWith('STEP2_RETRY'));
       assert.equal(back.length, 1);
-      const line = lastUser(back[0]).split('\n').find(l => new RegExp(`^\\d+\\. ${v}: MEETS`).test(l));
+      const line = lastUser(back[0]).split('\n').find(l => new RegExp(`^\\d+\\. ${v}: At .* marked its answer "MEETS"`).test(l));
       assert.ok(line, `${v} is named`);
       assert.match(line!, new RegExp(`Collision ${p} \\(`));
       assert.equal(r.cp.panel_judgments[0].verdict_ledger!.collisions.find(c => c.id === p)!.grade, 'UNDERDETERMINED');

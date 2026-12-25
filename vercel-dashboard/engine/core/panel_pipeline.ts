@@ -9615,6 +9615,7 @@ function collectLaidVersesForLinkInRounds(
 
 export interface LaidVerseDetailsInRounds {
   laid: string[];
+  marked: string[];
   has_l2: boolean;
   has_answer_block: boolean;
   has_press_line: boolean;
@@ -9635,37 +9636,51 @@ function collectLaidVersesAndMetaInRounds(
 ): LaidVerseDetailsInRounds {
   const targetRefs = extractAllCanonicalKjvRefs(String(pressedVerse || ''));
   if (!targetRefs.length) {
-    return { laid: [], has_l2: false, has_answer_block: false, has_press_line: false };
+    return { laid: [], marked: [], has_l2: false, has_answer_block: false, has_press_line: false };
   }
   const targetKeySet = new Set(targetRefs.map(r => canonKjvRefStr(r).toLowerCase()));
 
   const anyBlockHeadRe =
     /^(?:ANSWER\s*:|LINK\s+\d+\b|[DC]\d+(?:\s*[:.)]|\s+|-)|UNSUPPORTED-L4\s+PREMISES|GAPS\s+LEFT\s+OPEN|DECLARED\s+CHAIN|CLOSING\s+STATEMENT|OPPONENT['\u2019]?S\s+)/i;
+  const answerSectionHeadRe = /^(?:ANSWERS?\s+TO\b|ANSWERING\s+OPPONENT|ANSWERS?\s+ON\b)/i;
+  const nonAnswerSectionHeadRe =
+    /^(?:UNSUPPORTED-L4\s+PREMISES|GAPS\s+LEFT\s+OPEN|DECLARED\s+CHAIN|CLOSING\s+STATEMENT|OPPONENT['\u2019]?S\s+PRESSES|PRESSES\s+ON\b|STRIKES?\b)/i;
 
   const laidSeen = new Set<string>();
   const laidVerses: string[] = [];
+  let lastAnswerBlockRefs: string[] = [];
+  let sawExplicitAnswerBlock = false;
+  let lastQuotingBlockRefs: string[] = [];
   let hasL2 = false;
   let hasAnswerBlock = false;
   let hasPressLine = false;
 
-  const addRefsFrom = (text: string) => {
+  const extractBlockRefs = (text: string): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
     for (const r of extractAllCanonicalKjvRefs(text)) {
       const c = canonKjvRefStr(r);
       const k = c.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(c);
+      }
       if (!laidSeen.has(k)) {
         laidSeen.add(k);
         laidVerses.push(c);
       }
     }
+    return out;
   };
 
   for (const roundText of sideRounds) {
     if (!roundText) continue;
     let inTarget = false;
+    let targetIsExplicitAnswer = false;
+    let inAnswerSection = false;
     let blockLines: string[] = [];
     const flushBlock = () => {
       if (!blockLines.length) return;
-      hasAnswerBlock = true;
       for (const l of blockLines) {
         if (/\[L2\]/i.test(l) && isSubstantiveL2Clause(l.slice(l.search(/\[L2\]/i)))) {
           hasL2 = true;
@@ -9673,12 +9688,32 @@ function collectLaidVersesAndMetaInRounds(
       }
       const layerLines = blockLines.filter(l => /^\s*[*_`>\-\u2022]*\s*\[L[123]\]/i.test(l));
       const sourceText = layerLines.length > 0 ? layerLines.join('\n') : blockLines.join('\n');
-      addRefsFrom(sourceText);
+      const blockRefs = extractBlockRefs(sourceText).filter(v => !targetKeySet.has(v.toLowerCase()));
+      lastQuotingBlockRefs = blockRefs;
+      if (targetIsExplicitAnswer) {
+        hasAnswerBlock = true;
+        sawExplicitAnswerBlock = true;
+        lastAnswerBlockRefs = blockRefs;
+      }
       blockLines = [];
+      targetIsExplicitAnswer = false;
     };
     for (const rawLine of String(roundText).split(/\r?\n/)) {
       const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-\u2022]+\s*)+/, '').trim();
-      // Draft 7 s3.1 (#5992 / #5993 / WALL-17746 #3 / WALL-17782 F-A): per-line `-- MEANS:` press-line
+      if (answerSectionHeadRe.test(cleanLine)) {
+        if (inTarget) {
+          flushBlock();
+          inTarget = false;
+        }
+        inAnswerSection = true;
+      } else if (nonAnswerSectionHeadRe.test(cleanLine)) {
+        if (inTarget) {
+          flushBlock();
+          inTarget = false;
+        }
+        inAnswerSection = false;
+      }
+      // Draft 7/8 s3.1 (#5992 / #5993 / WALL-17746 #3 / WALL-17782 F-A): per-line `-- MEANS:` press-line
       // extraction is gated strictly behind `includePressLines` so switch-OFF matches live `d22cc7e2e`.
       const meansIdx = includePressLines ? cleanLine.search(/--\s*MEANS\s*:/i) : -1;
       if (meansIdx > 0) {
@@ -9692,6 +9727,8 @@ function collectLaidVersesAndMetaInRounds(
           hasPressLine = true;
           const tail = cleanLine.slice(meansIdx);
           const l2l3Re = /\[(L[23])\]([\s\S]*?)(?=\[L[1-4]\]|\|\s*(?:PROVEN|NOT\s+STATED)\b|$)/gi;
+          const pressBlockRefs: string[] = [];
+          const pressSeen = new Set<string>();
           let m: RegExpExecArray | null;
           while ((m = l2l3Re.exec(tail)) !== null) {
             const tag = m[1].toUpperCase();
@@ -9699,7 +9736,16 @@ function collectLaidVersesAndMetaInRounds(
             if (tag === 'L2' && isSubstantiveL2Clause(`[L2] ${seg}`)) {
               hasL2 = true;
             }
-            addRefsFrom(seg);
+            for (const c of extractBlockRefs(seg)) {
+              const k = c.toLowerCase();
+              if (!targetKeySet.has(k) && !pressSeen.has(k)) {
+                pressSeen.add(k);
+                pressBlockRefs.push(c);
+              }
+            }
+          }
+          if (pressBlockRefs.length > 0) {
+            lastQuotingBlockRefs = pressBlockRefs;
           }
         }
         continue;
@@ -9719,12 +9765,14 @@ function collectLaidVersesAndMetaInRounds(
         if (inTarget) flushBlock();
         if (matchesTarget && !/^(?:OPPONENT['\u2019]?S\s+|GAPS\s+LEFT\s+OPEN)/i.test(cleanLine)) {
           inTarget = true;
+          targetIsExplicitAnswer = /^ANSWER\s*:/i.test(cleanLine);
           blockLines = [rawLine];
         } else {
           inTarget = false;
         }
       } else if (isDirectL1TargetHead) {
         inTarget = true;
+        targetIsExplicitAnswer = false;
         blockLines = [rawLine];
       } else if (inTarget) {
         if (!cleanLine && blockLines.some(l => /\[L4\]/i.test(l))) {
@@ -9737,8 +9785,10 @@ function collectLaidVersesAndMetaInRounds(
     }
     if (inTarget) flushBlock();
   }
+  const marked = sawExplicitAnswerBlock ? lastAnswerBlockRefs : lastQuotingBlockRefs;
   return {
     laid: laidVerses,
+    marked,
     has_l2: hasL2,
     has_answer_block: hasAnswerBlock,
     has_press_line: hasPressLine,
@@ -9808,11 +9858,17 @@ export function extractLaidVersesForAnswerCheckAndComputeOmitted(
 }
 
 export const ROWS_NOT_ANSWERED_LABEL = 'ROWS NOT ANSWERED';
+export const RULED_AGAINST_WITHOUT_ROW_LABEL = 'RULED AGAINST WITHOUT A ROW';
+export const AGREES_WITHOUT_FOOTING_LABEL = 'AGREES WITHOUT FOOTING';
+export const UNFOOTED_WITHOUT_PART_LABEL = 'UNFOOTED WITHOUT THE PART';
+export const MEANING_LAID_BUT_MARKED_NOT_SHOWN_LABEL = 'MEANING LAID BUT MARKED NOT SHOWN';
+export const VERSE_NOT_OF_THIS_COLLISION_LABEL = 'VERSE NOT OF THIS COLLISION';
+export const FIELD_LEFT_EMPTY_LABEL = 'FIELD LEFT EMPTY';
 export const RULING_AND_GRADE_DIFFER_LABEL = 'RULING AND GRADE DIFFER';
 export const ANSWER_ROWS_NOT_SHOWN_LABEL = ROWS_NOT_ANSWERED_LABEL;
 
 /**
- * Commit 8 Draft 7 (`be9f32056`): default-OFF switch; turned on ONLY when BOTH
+ * Commit 8 Draft 8 (`5fa54f082`): default-OFF switch; turned on ONLY when BOTH
  * `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED=true` AND `JUDGES_LAYERS_RULE_ENABLED=true`.
  */
 export function judgesWeighFirstOverrideEnabled(
@@ -9828,18 +9884,38 @@ export function judgesWeighFirstOverrideEnabled(
   }
 }
 
+/**
+ * Draft 8 s7.1 / WALL-18064: independent default-OFF switch for the keystone override rule
+ * (`OVERRIDE_KEYSTONE_FACT_ENABLED=true` AND `JUDGES_LAYERS_RULE_ENABLED=true`).
+ * Weigh First carries none of the override-of-a-concede code.
+ */
+export function overrideKeystoneFactEnabled(
+  env?: Record<string, string | undefined>,
+): boolean {
+  try {
+    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    const okf = /^(?:1|true|yes|on)$/i.test(String(e?.OVERRIDE_KEYSTONE_FACT_ENABLED ?? '').trim());
+    const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
+    return okf && jl;
+  } catch {
+    return false;
+  }
+}
+
 export interface LaidRowsAtVerseResult {
   pressed_refs: string[];
   laid: string[];
+  marked: string[];
   has_l2: boolean;
   has_answer_block: boolean;
   has_press_line: boolean;
 }
 
 /**
- * Commit 8 Draft 7 (`be9f32056` s3.1 + #5992/#5993): extracts all canonical KJV references laid by
- * `side` at `pressedVerse` from its ANSWER blocks and from the `[L2]` and `[L3]` of its `-- MEANS:`
- * press lines across all 4 rounds (`CR1..CR4` vs `DR1..DR4`), with `pressedVerse` left out, no cut.
+ * Commit 8 Draft 8 (`8a7f80e2b` s3.1): extracts all canonical KJV references laid by `side` at
+ * `pressedVerse` across all 4 rounds (`CR1..CR4` vs `DR1..DR4`), with `pressedVerse` left out,
+ * plus `marked` (the rows of that side's LAST ANSWER block at that verse; fallback: last block
+ * that quotes the verse).
  */
 export function extractLaidRowsAtVerse(
   rounds: Record<string, string | null | undefined>,
@@ -9865,6 +9941,7 @@ export function extractLaidRowsAtVerse(
   return {
     pressed_refs: pressedRefs,
     laid: meta.laid.filter(v => !pressedSeen.has(v.toLowerCase())),
+    marked: meta.marked.filter(v => !pressedSeen.has(v.toLowerCase())),
     has_l2: meta.has_l2,
     has_answer_block: meta.has_answer_block,
     has_press_line: meta.has_press_line,
